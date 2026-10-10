@@ -1564,6 +1564,8 @@ callers pattern already in §6.3.
    type reference, the first name of a dotted type (`Color` of `Color.Red`) and the
    first name after `typeof`. Built-in names are dropped. A word in a comment, a string
    or a property key is not a name, and a name need not begin with a capital (D149).
+   Nor is a type parameter of the function, of its class, or of a function type
+   inside the annotation, whatever type shares its name (D173).
 2. For each type name, resolve the declaration using this priority order:
    a. **Same file first:** a `symbols` row of the containing file with that name that
       is not a re-export marker. This handles types defined alongside the function.

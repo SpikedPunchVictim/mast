@@ -823,7 +823,8 @@ function paramsOf(node: SyntaxNode, src: string): ParamEntry[] {
 
 /**
  * The type names in a function's parameter annotations and return type. A
- * `type_identifier` is a reference to a type; the name after `typeof` is a
+ * `type_identifier` is a reference to a type, unless a type parameter around
+ * it has the name; the name after `typeof` is a
  * value, kept because a class is both; the first name of `a.b.C` is kept
  * because an enum or a namespace is found by it.
  */
@@ -831,8 +832,10 @@ function typeNamesOf(node: SyntaxNode): string[] {
   const names = new Set<string>();
   const collect = (within: SyntaxNode): void => {
     const type = nodeType(within);
-    if (type === 'type_identifier') names.add(within.text);
-    else if (type === 'nested_type_identifier') {
+    if (type === 'type_identifier') {
+      // A type parameter is no declaration of the file's, whatever shares its name (D173).
+      if (typeParameterAround(within, within.text) === null) names.add(within.text);
+    } else if (type === 'nested_type_identifier') {
       // `Color.Red`: the first name is the enum or namespace the file imports
       // or declares, and the last is collected as a `type_identifier` below.
       let first = within.childForFieldName('module');

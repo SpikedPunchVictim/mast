@@ -133,6 +133,9 @@ beforeAll(async () => {
     'export enum Color { Red, Green }',
     'export class Tool { static depth = 1; }',
     'export function dotted(a: Color.Red, b: typeof Tool.depth): void { void a; void b; }',
+    // A type parameter with the name of a type the file declares is not that type.
+    'export function scoped<Plain extends { a: number }, U>(a: Plain, b: U, c: Key): U { void a; void c; return b; }',
+    'export class Held<Plain> { take(a: Plain, b: Key): void { void a; void b; } }',
     '',
   ].join('\n'));
 
@@ -469,6 +472,14 @@ it('resolves the first name of a dotted type and of a `typeof`', async () => {
 const res = await call('mast_signature', { symbol: 'dotted' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
 
 expect(res.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Color', 'Tool']);
+});
+
+it('does not take a type parameter of the function or of its class for the type of that name', async () => {
+const ofFunction = await call('mast_signature', { symbol: 'scoped' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+const ofMethod = await call('mast_signature', { symbol: 'Held.take' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+
+expect(ofFunction.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Key']);
+expect(ofMethod.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Key']);
 });
 
 it('does not take a property key or a string in a type for a type name', async () => {
@@ -902,7 +913,7 @@ describe('mast_status', () => {
     // wall-clock or environment-dependent, so they are pinned exactly rather
     // than merely bounded.
     expect(res.indexed_files).toBe(7);
-    expect(res.chunk_count).toBe(82);
+    expect(res.chunk_count).toBe(85);
     expect(res.stale_files).toBe(0);
     expect(res.index_fresh).toBe(true);
   });
