@@ -1324,3 +1324,74 @@ has, which stores no edge either way.
   file, and `.tsx` were not run.
 - vscode's 12 unexplained wrong pairs are untouched: no pair moved there.
 
+
+## Why each lacking pair is lacking, measured (2026-10-10): spike only
+
+P3 was held "until P1 and P2 are done and the remaining gap is measured again". This is
+that measurement. `spikes/s20-what-still-lacks/why-lacking.mjs` finds again each of the
+12,313 call pairs the 80-project union of `d7fe019` lacks on n8n, and records for its first
+call site what the receiver is and whether a resolver that follows only what is **declared**
+would reach the compiler's own target.
+
+**Cross-check (measured, and recomputed by me from the per-pair records).** 12,313 pairs
+classified, 12,313 distinct, none not found again, and the count per "written as" row equals
+`s19-type-names-and-this-sides/n8n-80.json` in all 13 rows.
+
+**The split.** Distinct call pairs, each classified by its first call site.
+
+| Written as | Pairs | Declared | Declared, plus a type read off a call's argument | Needs inference | Declarations lead elsewhere |
+|---|---|---|---|---|---|
+| `expr.m()` | 4,359 | 2,729 | 540 | 1,070 | 20 |
+| `ident.m()` | 3,915 | 2,513 | 257 | 1,135 | 10 |
+| `this.m()` | 1,935 | 1,933 | 0 | 0 | 2 |
+| `this.field.m()` | 1,716 | 1,563 | 132 | 21 | 0 |
+| `f()` | 369 | 345 | 0 | 24 | 0 |
+| `new X()` | 19 | 16 | 0 | 3 | 0 |
+| All | 12,313 | 9,099 | 929 | 2,253 | 32 |
+
+"Declared" is an **upper bound**, not a forecast. The simulated resolver follows annotations
+of fields (inherited too), parameters and variables, declared return types, `new X()`,
+`extends`, type aliases, and unions and intersections member by member; it asks the compiler
+which declaration a name binds to and never for a type. Several of those steps the resolver
+does not take today, and its name binding is by import rows, not by the compiler. The third
+column is nearly all `Container.get(X)`.
+
+**What the largest groups are** (pairs):
+
+| Group | Pairs |
+|---|---|
+| `this.m()` where `this` is a `this` parameter typed by a union (705), a type alias (741), an interface that inherits the method through a type alias (169), or in a method of an object literal (273) | 1,933 |
+| `this.helpers.x()` on such a `this` parameter: a member of a member of its type | 995 |
+| `ident.m()`, a local constant with no annotation, set from a call with a declared return type | 752 |
+| `ident.m()`, an imported constant (`Container = new ContainerClass()`, `i18n`) | 706 |
+| `ident.m()`, a local constant with no annotation: needs inference | 578 |
+| `ident.m()` and `f()`, a destructured binding | 515 + 171 |
+| `ident.m()`, an annotated parameter whose type is an alias, a union, or an interface extending an alias | 406 |
+| `ident.m()`, a parameter with no annotation (386 of them a callback's): needs inference | 406 |
+| `this.field.m()`, own field with no annotation (250 of them `= new X()`) | 285 |
+| `this.field.m()`, own annotated field, mostly `X \| null` or `X \| undefined` | 134 |
+| `this.field.m()`, inherited field (118 annotated, 82 not, 11 parameter properties) | 211 |
+| `this.field.m()`, a constructor parameter property with `readonly` only (25) or a type that is not a plain name (37) | 62 |
+| `expr.m()`, declared: a chain through fields and declared return types | 2,729 |
+| `expr.m()`, needs inference: `ReturnType<typeof f>` of a function with an inferred return type | 496 |
+
+Where the call sits explains 181 pairs by itself: 99 in a class's `extends` clause, 34 in a
+decorator, 20 in the initializer of a top-level constant that is not a function, 18 where
+tree-sitter-typescript 0.23.2 reads `!f<T>(x)` or `f<typeof import('x')>(q)` differently
+from the compiler, 10 in a class that is not top-level.
+
+**Confidence.** The counts and the cross-check are measured. That a given group is lacking
+*because* the resolver does not take a given step is read from
+`src/ast/extractors/typescript.ts` by the spike's author and was run on no fixture; each is
+to be reproduced as a failing test before anything is built on it. I opened two sampled
+pairs from each of the twelve largest groups and found none misfiled; the spike's author
+opened three from each of the 26 largest. Smaller groups were not opened. A pair is
+classified by its first site only. Only n8n was run. The 32 pairs where the declarations
+lead to another target than the compiler's were not read one by one.
+
+**What it says about the order.** 2,253 pairs (18% of the gap) need a compiler whatever is
+built; P3 stays the only route to them. Of the rest, the two `this`-parameter groups are
+2,928 pairs behind one question (what a `this` parameter's type alias or union is made of),
+and four small groups (a field set from `new X()`, a field typed `X | null`, a `readonly`
+parameter property, an inherited field) are about 690 pairs, each a local rule. Those go
+first, smallest rule first, each with its own tests and corpus run.
