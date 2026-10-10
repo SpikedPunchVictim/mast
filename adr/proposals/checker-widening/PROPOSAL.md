@@ -1360,7 +1360,7 @@ column is nearly all `Container.get(X)`.
 
 | Group | Pairs |
 |---|---|
-| `this.m()` where `this` is a `this` parameter typed by a union (705), a type alias (741), an interface that inherits the method through a type alias (169), or in a method of an object literal (273) | 1,933 |
+| `this.m()` where `this` is a `this` parameter: of a top-level function or a class's method, typed by a union (718), a type alias (761) or an interface (169); of a method of an object literal (273); of a nested function (11); of a function expression (1) | 1,933 |
 | `this.helpers.x()` on such a `this` parameter: a member of a member of its type | 995 |
 | `ident.m()`, a local constant with no annotation, set from a call with a declared return type | 752 |
 | `ident.m()`, an imported constant (`Container = new ContainerClass()`, `i18n`) | 706 |
