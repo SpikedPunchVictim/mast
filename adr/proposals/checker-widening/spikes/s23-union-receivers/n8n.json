@@ -1,0 +1,45 @@
+{
+ "spike": "checker-widening s23-union-receivers",
+ "ran_at": "2026-10-10T22:00:12.359Z",
+ "projects": 80,
+ "projects_failed": [],
+ "union_lacking_pairs": 10938,
+ "Q1_sites_with_a_union_receiver": 1451,
+ "Q1_by_how_the_union_is_written": {
+  "inline union": 1210,
+  "behind a name (no type arguments)": 229,
+  "other (UnionType)": 7,
+  "other (IndexedAccessType)": 3,
+  "behind a name (with type arguments)": 2
+ },
+ "Q1_by_what_the_receiver_is": {
+  "`this` with a `this` parameter": 840,
+  "a parameter": 478,
+  "a field, this.f": 73,
+  "a field (parameter property)": 23,
+  "a property, x.f": 23,
+  "a variable": 14
+ },
+ "Q2_sites_where_every_member_declares_an_indexed_method": 805,
+ "Q2_why_not_for_the_rest": {
+  "a member declares it somewhere with no method row (a property, an object type, a library or package file)": 557,
+  "a member has no such property": 89
+ },
+ "Q2_sites_by_number_of_targets": {
+  "1": 791,
+  "2": 4,
+  "3": 10
+ },
+ "Q2_edges_that_would_be_stored_site_by_site": 829,
+ "Q2_by_how_the_union_is_written": {
+  "inline union": 697,
+  "behind a name (no type arguments)": 108
+ },
+ "Q3_against_the_compiler_at_the_call": {
+  "the same set": 805
+ },
+ "Q3_edges_the_compiler_does_not_name_at_narrowed_sites": 0,
+ "Q3_narrowed_sites": [],
+ "Q4_lacking_pairs_matched_by_whole_sites": 641,
+ "Q4_lacking_pairs_matched_only_by_sites_that_are_not_whole": 348
+}

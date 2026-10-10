@@ -1533,3 +1533,48 @@ one file's parent edges being inserted in one pass; a file with more parent edge
 insert batch was not tried. Overloads in an object-type part. Index time is one run each:
 the `edges` phase on n8n was 16.9 s at `ae60932` and 11.3 s here, which says only that it
 is not visibly slower.
+
+## A receiver declared with a union, measured (2026-10-10): spike only
+
+The question was whether a call on `A | B` should store an edge to each member's method,
+with a column saying the edge is one of N. `spikes/s23-union-receivers/union-receivers.mjs`
+counts, over n8n's 80 projects, every call `recv.m()` whose receiver is declared (a `this`
+parameter, a parameter, a field or a variable with an annotation) with a union of two or
+more object types once `null` and `undefined` are taken out. The questions are in the
+script's header and were written before the run.
+
+**Measured, n8n only** (`n8n.json`; per-site records in `sites.jsonl.gz`):
+
+| | Sites |
+|---|---|
+| Receiver declared with a union of two or more object types | 1,451 (840 a `this` parameter, 478 a parameter, 133 a field, property or variable) |
+| … written as an inline union / behind a name | 1,210 / 231 (10 other) |
+| Every member declares the method in a row the index holds | 805 |
+| … and all members lead to ONE declaration | 791 |
+| … and the members lead to two or three declarations | 14 (4 with two, 10 with three) |
+| The compiler names the same set at the call | 805 of 805; none narrowed |
+
+So the case the question was about, several targets for one call, is 14 sites on n8n, all
+on one alias (`N8nOutputParser`, three classes with their own `parse` and `getSchema`). The
+other 791 are unions whose members inherit the method from one interface
+(`IExecuteFunctions | ILoadOptionsFunctions` and its like: 190 sites for that annotation
+alone), and for those one edge is the whole answer and needs no marker.
+
+Of the union's 10,938 lacking pairs, the one-declaration sites match 618 and the 14
+several-target sites 23 more. A match is by the caller's file and the target, not the
+scorecard's caller key, so read these as close counts and not exact ones.
+
+The 646 sites that do not qualify: 557 have a member that declares the method where there
+is no method row, 89 a member without the property. 347 of the 557 are `getNodeParameter`,
+which `IExecuteFunctions` takes from an object type in a namespace
+(`ExecuteFunctions.GetNodeParameterFn`), and which each of the other interfaces declares
+for itself. Those need both a row for an object type's method and several targets. They
+match 348 lacking pairs that no qualifying site matches.
+
+**What this says, and its limits.** One edge where every member of the union leads to the
+same declaration reaches about 618 pairs with no change to the schema. Several edges per
+call would add about 23 on this corpus. This is one corpus; vscode and nest were not
+measured. The declared type was read with the checker, so 805 is an upper bound on what a
+reader of the annotation's syntax reaches: an inline union of plain names (697 of the 805)
+is within reach of what s22 built, a union behind a name (108) needs the alias read as a
+union. Whether a guard narrows the receiver was answered only for the 805: it never did.

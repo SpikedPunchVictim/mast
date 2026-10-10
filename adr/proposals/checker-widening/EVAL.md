@@ -244,3 +244,11 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-80-before-review.json` | The same union for the build before the review's two fixes |
 | `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of ae60932> <new card>`. The cards are not kept |
 | `review/` | The cases the adversarial review built (`*.ts.txt`) and its compiler probe (`probe.cjs`); `not-indexed` there was a stub package |
+
+## s23 — a receiver declared with a union (`spikes/s23-union-receivers/`)
+
+| File | What it is |
+|---|---|
+| `union-receivers.mjs` | Counts the call sites whose receiver is declared with a union, whether every member declares the method in an indexed row, how many declarations the members lead to, and whether the compiler names the same set at the call. Reads the corpus, a `graph.db` and the s1 cards; writes only to its out dir and a scratch dir |
+| `n8n.json`, `summary.txt` | Its result on n8n, with the graph and cards of `ddd2a7f` (s22) |
+| `sites.jsonl.gz` | One record per site |
