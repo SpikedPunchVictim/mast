@@ -263,7 +263,8 @@ export function shadowedWrapper(this: Partial<Model>): void { this.m(); }
 `,
     });
 
-    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+    // The file's `Partial` is an alias of `Holder`, and the member is found there.
+    await expectEdges(dir, ['POTENTIAL_CALL src/model.ts:shadowedWrapper -> src/model.ts:Holder.m'], ['POTENTIAL_CALL']);
   });
 
   it('reads a wrapper as the file\'s own however the file declares or imports a type of the name', async () => {

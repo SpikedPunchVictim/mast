@@ -1,5 +1,5 @@
 import type { extractFile } from '../ast/extract.js';
-import type { Db } from '../graph/db.js';
+import { PARENT_EDGE_TYPES, type Db } from '../graph/db.js';
 import {
   changedExports,
   classesAtOrBelow,
@@ -272,7 +272,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const batchData = await prepareReResolve(batch);
     filesReResolved += batchData.filter((file) => !writtenPaths.has(file.filePath)).length;
     await insertGraphEdges(db, batchData, inLock);
-    if (batchData.some((file) => file.edges.some((edge) => edge.edgeType === 'EXTENDS'))) {
+    if (batchData.some((file) => file.edges.some((edge) => PARENT_EDGE_TYPES.includes(edge.edgeType)))) {
       await queue(await filesToResolveAfter([], new Set(batch)));
     }
     await inLock(() => clearEdgeRepairsPending(db, batch));

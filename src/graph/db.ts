@@ -99,6 +99,8 @@ interface SymbolsTable {
  * - `POTENTIAL_CALL` — name-resolved call site
  * - `IMPLEMENTS` — class implements interface
  * - `EXTENDS` — class/interface extends another
+ * - `MADE_OF` — a type alias to a type it names: `type A = B & C` is made of `B` and `C`
+ * - `UNPLACED_PARENT` — a row to itself, where a parent it names has no row
  * - `RE_EXPORTS` — symbol-to-symbol re-export
  * - `PARENT_OF` — class → method (class body decomposition)
  */
@@ -752,11 +754,19 @@ export const EdgeType = {
   POTENTIAL_CALL: 'POTENTIAL_CALL',
   IMPLEMENTS:     'IMPLEMENTS',
   EXTENDS:        'EXTENDS',
+  MADE_OF:        'MADE_OF',
+  UNPLACED_PARENT: 'UNPLACED_PARENT',
   RE_EXPORTS:     'RE_EXPORTS',
   PARENT_OF:      'PARENT_OF',
 } as const;
 
 export type EdgeType = (typeof EdgeType)[keyof typeof EdgeType];
+
+/**
+ * The edges a member is looked for along when the receiver's own row does not
+ * declare it: to the class or interface above, and to what a type alias names.
+ */
+export const PARENT_EDGE_TYPES: readonly string[] = [EdgeType.EXTENDS, EdgeType.MADE_OF];
 
 export const SymbolKind = {
   FUNCTION:  'function',

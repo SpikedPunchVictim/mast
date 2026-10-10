@@ -124,7 +124,7 @@ export class MemoryStore implements Store {
     await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:byParam -> src/impl.ts:MemoryStore.get'], ['POTENTIAL_CALL']);
   });
 
-  it('is found on the interface above, and not when two are above', async () => {
+  it('is found on the interface above, and on the first of two above that declares it', async () => {
     writeFiles(dir, {
       'src/base.ts': `export interface Readable { read(): string; }\nexport interface Closable { close(): void; }\n`,
       'src/file.ts': `import type { Closable, Readable } from './base.js';
@@ -137,7 +137,11 @@ export function two(file: File): void { file.read(); }
 `,
     });
 
-    await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:one -> src/base.ts:Readable.read'], ['POTENTIAL_CALL']);
+    await expectEdges(
+      dir,
+      ['POTENTIAL_CALL src/use.ts:one -> src/base.ts:Readable.read', 'POTENTIAL_CALL src/use.ts:two -> src/base.ts:Readable.read'],
+      ['POTENTIAL_CALL'],
+    );
   });
 
   // The nearest declaration is the property, and what it holds is not stored.

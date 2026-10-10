@@ -1,5 +1,5 @@
 import { WHOLE_MODULE, type ImportRecord } from '../ast/types.js';
-import type { Db } from './db.js';
+import { PARENT_EDGE_TYPES, type Db } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { fieldNamesOf } from './class-fields.js';
@@ -314,7 +314,7 @@ export function classKey(ref: ClassRef): string {
   return `${ref.path}\n${ref.name}`;
 }
 
-/** Every stored `EXTENDS` edge. Read before a write to know what the write removes. */
+/** Every stored `EXTENDS` and `MADE_OF` edge. Read before a write to know what the write removes. */
 export async function readHierarchy(db: Db): Promise<Hierarchy> {
   const rows = await db
     .selectFrom('edges as e')
@@ -323,7 +323,7 @@ export async function readHierarchy(db: Db): Promise<Hierarchy> {
     .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
     .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
     .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName'])
-    .where('e.edge_type', '=', 'EXTENDS')
+    .where('e.edge_type', 'in', PARENT_EDGE_TYPES)
     .execute();
   const hierarchy = new Map<string, { child: ClassRef; parents: ClassRef[] }>();
   for (const row of rows) {

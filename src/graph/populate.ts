@@ -1,5 +1,6 @@
-import { sql, type Db } from './db.js';
+import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
 import type { Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import { UNLISTED_MEMBERS } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
@@ -989,7 +990,13 @@ async function insertEdgesReportingUnresolved(
         : structuralToMap.get(structuralKey(edge));
     if (from_id === undefined || to_id === undefined) {
       unresolved.push(edge);
-      return [];
+      // A parent with no row is kept as an edge from the row to itself, in its
+      // place among the row's parents: a member may be that parent's, and a
+      // walk that reaches it has to stop (D174). Only the first is kept, by
+      // the primary key, and the first is where a walk stops.
+      return from_id !== undefined && PARENT_EDGE_TYPES.includes(edge.edgeType)
+        ? [{ from_id, to_id: from_id, edge_type: EdgeType.UNPLACED_PARENT, resolution: null, call_line: null, context: null }]
+        : [];
     }
     return [{
       from_id,
@@ -1285,11 +1292,13 @@ function memberSideOf(edge: EdgeRecord): MemberSide | null {
  * the name the class has there. No name is matched across the graph.
  *
  * Null, and so no edge, when a class on the way has no stored parent (a class
- * outside the index, a default import, a mixin), when the chain comes back to a
- * class it has passed, and when the row has two stored parents (an interface
- * that extends two): which of them declares the member is not decided here. A
- * class merged with an interface is two rows, and the class's is the one
- * followed (D121).
+ * outside the index, a default import, a mixin) and when the chain comes back
+ * to a class it has passed. A row with several parents (an interface that
+ * extends two, a type alias of an intersection) is read in the order they are
+ * written, which is where the compiler reads a member two of them declare; the
+ * walk ends with no edge at a parent written after one that was not placed
+ * (D174). A class merged with an interface is two rows, and the class's is the
+ * one followed (D121).
  *
  * Null also when a class on the way, the receiver's included, has a field of
  * the name. A field has no symbol row and is still the nearest declaration:
@@ -1316,33 +1325,62 @@ async function resolveInheritedMember(
   const className = toName.slice(0, dot);
 
   // `this` is the class the call is written in, which is in this file.
-  let current = resolution === 'this_method'
+  const current = resolution === 'this_method'
     ? await resolveSameFileScoped(db, fromFileId, className)
     : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className);
   if (current === null) return null;
-  const own = await db.selectFrom('symbols').select(['name', 'file_id']).where('id', '=', current).executeTakeFirst();
+  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
   if (own === undefined || await declaresField(db, own.file_id, own.name, side, member.slice(1))) return null;
+  // A type alias is read for a receiver declared with it and for nothing else:
+  // `X.m()`, `super.m()` and `new X()` name the value `X`, which is another row's.
+  const isDeclaredType = resolution === 'field_type' || resolution === 'parameter_type';
+  if (own.kind === ALIAS_KIND && (side === 'static' || !isDeclaredType)) return null;
 
-  const passed = new Set<number>();
-  while (current !== null && !passed.has(current)) {
-    passed.add(current);
-    const parents: { id: number; name: string; file_id: number }[] = await db
-      .selectFrom('edges as e')
-      .innerJoin('symbols as p', 'p.id', 'e.to_id')
-      .select(['p.id', 'p.name', 'p.file_id'])
-      .where('e.from_id', '=', current)
-      .where('e.edge_type', '=', 'EXTENDS')
-      .limit(2)
-      .execute();
-    const parent = parents[0];
-    if (parent === undefined || parents.length > 1) return null;
+  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set());
+  return typeof found === 'number' ? found : null;
+}
+
+/**
+ * The member of the nearest row above `current`, parents in the order they are
+ * written and each with all above it before the next. `'stop'` when the walk
+ * must end with no edge: a field of the name, a parent with no row, a type
+ * alias reached from a class or for a static member, or a type alias that has
+ * a part nobody read. Null when nothing above declares the member.
+ */
+async function memberAbove(
+  db: Db,
+  current: { readonly id: number; readonly name: string; readonly file_id: number; readonly kind: string },
+  member: string,
+  side: MemberSide,
+  passed: Set<number>,
+): Promise<number | 'stop' | null> {
+  if (passed.has(current.id)) return null;
+  passed.add(current.id);
+  const parents = await db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as p', 'p.id', 'e.to_id')
+    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type'])
+    .where('e.from_id', '=', current.id)
+    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+    .orderBy(sql`e.rowid`, 'asc')
+    .execute();
+  for (const parent of parents) {
+    if (parent.edge_type === EdgeType.UNPLACED_PARENT) return 'stop';
+    // A type alias is not a value: it has no static side, and the name after
+    // `extends` in a class is the value of that name, which is another row's.
+    if (parent.kind === ALIAS_KIND && (side === 'static' || current.kind === 'class')) return 'stop';
     const declared = await resolveSameFileScoped(db, parent.file_id, `${parent.name}${member}`, side);
     if (declared !== null) return declared;
-    if (await declaresField(db, parent.file_id, parent.name, side, member.slice(1))) return null;
-    current = parent.id;
+    if (await declaresField(db, parent.file_id, parent.name, side, member.slice(1))) return 'stop';
+    const above = await memberAbove(db, parent, member, side, passed);
+    if (above !== null) return above;
   }
-  return null;
+  // A type alias with a part nobody read: the member may be that part's.
+  return (await declaresField(db, current.file_id, current.name, 'instance', UNLISTED_MEMBERS)) ? 'stop' : null;
 }
+
+/** The `kind` of a type alias's row. */
+const ALIAS_KIND = 'type';
 
 /** Whether a row called `name` in the file lists `field` among its fields of that side. */
 async function declaresField(db: Db, fileId: number, name: string, side: MemberSide, field: string): Promise<boolean> {

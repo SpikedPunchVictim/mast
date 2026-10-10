@@ -1442,3 +1442,94 @@ parameter in the new tests. `isParameterAround` now reads names only.
 
 **Not done, not checked.** No adversarial review pass was run on this change. Index time
 was not measured. `typeof X` on a field or parameter still binds nothing.
+
+## A receiver typed with a type alias, and a row with several parents (2026-10-10): built, D174
+
+The second of the groups of s20: `this.m()` through a `this` parameter typed with an alias
+(761 pairs there) or with an interface that inherits the method through two parents.
+
+**What the compiler does**, measured with `spikes/s22-alias-receivers/tsc-view.mjs` before
+anything was built: for `interface X extends A, B` where both declare `m`, the declaration
+of `x.m` is `A`'s, the first written. For an alias `A & B` the property has a declaration in
+each part, and the scorecard reference has a pair to each. A mapped type or an object type
+among the parts declares the members it names.
+
+**The change.**
+
+- A type alias stores a `MADE_OF` edge to each type it names, in order (`aliasPartsOf` in
+  `src/ast/extractors/typescript.ts`). The names its object types declare go on its row as
+  fields, and `*` is listed with them when a part could not be read (a union, a mapped
+  type, `Pick`, `Omit`, a type parameter, anything that is not a name).
+- The walk for a member the receiver's row does not declare (`memberAbove` in
+  `src/graph/populate.ts`) follows `EXTENDS` and `MADE_OF`, parents in the order written,
+  depth first. Before, a row with two stored parents stopped it.
+- A parent with no row is stored as an `UNPLACED_PARENT` edge from the row to itself, in
+  that parent's place, and the walk ends there. That is the fix of **D174**: with the first
+  of two parents outside the index, the old walk counted one stored edge and read the
+  second parent as the only one.
+- An incremental run reads `MADE_OF` with `EXTENDS` when it decides which callers to
+  resolve again.
+
+**Measured** (`spikes/s22-alias-receivers/`), against the cards of `ae60932`:
+
+| Corpus | Call pairs newly agreeing | Newly wrong | Agreeing pairs lost |
+|---|---|---|---|
+| n8n, 80 projects | 1,052 (agree 54,743 to 55,795; lacks 11,990 to 10,938) | 0 | 0 |
+| nest | 0 (agree 3,932, lacks 471, as before) | 0 | 0 |
+| vscode | 608 (agree 184,420 to 185,028; lacks 51,680 to 51,072) | 2 (216 to 218) | 0 |
+| shapes fixture, new package `alias-receiver` | 15 of its 27 pairs; 12 lack by design | 0 | 0 |
+| this repository | 21 new pairs from the changed source, 1 gone with the line that made it | 0 | 0 |
+
+The four `compare` runs against the baselines pass, and the `EXTENDS` line item is
+unchanged on every corpus (vscode 8,124 agree, 2 wrong, 27 lacking, before and after): the
+scorecard does not read `MADE_OF` or `UNPLACED_PARENT`. On n8n the gain is 904 pairs
+written `this.m()` in another file (1,794 to 2,698 agreeing, 1,029 still lacking), 136
+written `ident.m()` and 12 written `this.field.m()`. The index holds 534 `MADE_OF` and 799
+`UNPLACED_PARENT` edges on n8n, and 491 and 1,072 on vscode.
+
+The 2 wrong pairs on vscode I read at the call site. Both are a receiver declared with an
+interface and narrowed by `instanceof` to a class before the call
+(`PieceTreeTextBuffer.equals`: `other: ITextBuffer`, then `other.getEOL()`), where the
+interface inherits the method through the first of two parents. That is the edge to the
+declared type's method on a narrowed receiver, accepted earlier; it is new here because
+an interface with two parents was not walked before.
+
+**Reviewed before the commit, and wrong twice.** An adversarial pass, briefed to construct
+cases and to ask the compiler, found two families of wrong edge in the first form of the
+change. I reproduced both as failing tests before changing anything
+(`spikes/s22-alias-receivers/review/` holds its cases and its compiler probe).
+
+1. *The D174 fix covered one arm.* It marked the parents written after an unplaced one, so
+   a row whose only parent was unplaced carried nothing, and a walk that came to it from
+   below went on to the next sibling: `interface B extends Outside {}; interface A extends
+   B, Third {}` stored `a -> Third.getNode`, where the compiler has `Outside.getNode`. The
+   same through a class that extends a package's class, `extends mixin(Base)`, `ns.T` and
+   `Pick<…>`. Seven cases, all stored a wrong or unsupported edge. The marker is now on
+   the row itself.
+2. *A value and an alias of one name.* `const Foo = {…}; type Foo = Real;` and then
+   `Foo.create()` stored `-> Real.create`; a class that `extends` such a name had
+   `this.run()` and `super.run()` stored to the alias's first part. Five wrong edges in the
+   case. An alias is now read only for a receiver declared with it, never for a static
+   call, `super`, or from a class's `extends`.
+
+Neither reached n8n: the union before the review fix (`n8n-80-before-review.json`) has the
+same 55,795 agreeing and 0 wrong. So the corpora did not show either defect, and the
+review did. Neither shipped, so neither has a ledger row; D174's row records the missed arm.
+
+The review also ran, with no difference between an incremental run and a full index:
+the first parent's file added later and deleted again, a parent moved behind a barrel,
+parent order swapped, a parent turned into an alias with an unread part and back. I added
+one of these as a test (`alias-receiver-edges.test.ts`, 'reads the first parent first when
+its file is added in an incremental run').
+
+**Known to lack, by design.** The second declarer of a member two parts of an intersection
+declare (the reference has both; mast stores the first). A union behind an alias. A member
+an object type of the alias declares, which has no row. A member past `Pick`, `Omit`, a
+mapped type or a type parameter.
+
+**Not checked.** The watcher path of `mast serve` and the checker-resolver pass were not
+exercised with the new edge types beyond the suite. Rowid order as written order rests on
+one file's parent edges being inserted in one pass; a file with more parent edges than one
+insert batch was not tried. Overloads in an object-type part. Index time is one run each:
+the `edges` phase on n8n was 16.9 s at `ae60932` and 11.3 s here, which says only that it
+is not visibly slower.

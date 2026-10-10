@@ -1,0 +1,99 @@
+before: eval-suite/baselines/mast.json
+after:  $T/s22b/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 8         8         8         0         0         0         0
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1139      1090      1090         0        49         0         0
+                                            +20       +20       +20         .         .         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       814       814       814         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                    955       955       955         0         0         0         0
+                                             +6        +6        +6         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            535       535       535         0         0         0         0
+                                             +5        +5        +5         .         .         .         .
+symbol: interface                           212       212       212         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 64        64        64         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: absent -> agree (21)
+    src/ast/extractors/typescript.ts:aliasPartsOf > src/ast/extractors/typescript.ts:readAliasParts
+    src/ast/extractors/typescript.ts:emitAliasEdges > src/ast/extractors/typescript.ts:aliasPartsOf
+    src/ast/extractors/typescript.ts:emitAliasEdges > src/ast/extractors/typescript.ts:nodeStartLine
+    src/ast/extractors/typescript.ts:emitChunksForNode > src/ast/extractors/typescript.ts:aliasPartsOf
+    src/ast/extractors/typescript.ts:emitInterfaceEdges > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:extractEdges > src/ast/extractors/typescript.ts:emitAliasEdges
+    src/ast/extractors/typescript.ts:namespaceTypeOf > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:namespaceTypeOf > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:namespaceTypeOf > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:isTypeNameOfFile
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:membersOf
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:namespaceTypeOf
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:readAliasParts
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:typeParameterAround
+    src/ast/extractors/typescript.ts:readAliasParts > src/ast/extractors/typescript.ts:typesIn
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:declaresField
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:memberAbove
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:resolveSameFileScoped
+    ... 1 more, in the JSON
+  edge: POTENTIAL_CALL: agree -> absent (1)
+    src/ast/extractors/typescript.ts:emitInterfaceEdges > src/ast/extractors/typescript.ts:nodeNamedChildren
+  import: named binding: absent -> agree (7)
+    src/ast/extractors/typescript.ts { UNLISTED_MEMBERS } from '../types.js'
+    src/ast/extractors/typescript.ts { UNNAMED_PARENT } from '../types.js'
+    src/graph/importer-repair.ts { PARENT_EDGE_TYPES } from './db.js'
+    src/graph/populate.ts { EdgeType } from './db.js'
+    src/graph/populate.ts { PARENT_EDGE_TYPES } from './db.js'
+    src/graph/populate.ts { UNLISTED_MEMBERS } from '../ast/types.js'
+    src/indexer/edge-repair.ts { PARENT_EDGE_TYPES } from '../graph/db.js'
+  symbol flag: is_exported: absent -> agree (6)
+    src/ast/extractors/typescript.ts:AliasParts exported=false
+    src/ast/extractors/typescript.ts:aliasPartsOf exported=false
+    src/ast/extractors/typescript.ts:emitAliasEdges exported=false
+    src/ast/extractors/typescript.ts:namespaceTypeOf exported=false
+    src/ast/extractors/typescript.ts:readAliasParts exported=false
+    src/graph/populate.ts:memberAbove exported=false
+  symbol: function: absent -> agree (5)
+    src/ast/extractors/typescript.ts:aliasPartsOf
+    src/ast/extractors/typescript.ts:emitAliasEdges
+    src/ast/extractors/typescript.ts:namespaceTypeOf
+    src/ast/extractors/typescript.ts:readAliasParts
+    src/graph/populate.ts:memberAbove
+  symbol: interface: absent -> agree (1)
+    src/ast/extractors/typescript.ts:AliasParts
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 333       333       333         0         0         0         0
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          62        62        62         0         0         0         0
+call edge, stored as same_file              653       653       653         0         0         0         0
+                                            +20       +20       +20         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         0         0         0         5         0         0
+call written as f(), other file             337       333       333         0         4         0         0
+call written as f(), same file              654       653       653         0         1         0         0
+                                            +20       +20       +20         .         .         .         .
+call written as ident.m(), other file        37        31        31         0         6         0         0
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

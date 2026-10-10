@@ -77,6 +77,20 @@ export interface ClassFieldNames {
 }
 
 /**
+ * Listed among the instance names of a type alias that has a part the
+ * extractor could not read (a mapped type, a union, `Pick<…>`): after the
+ * types it names, it has members nobody listed. No member is called `*`.
+ */
+export const UNLISTED_MEMBERS = '*';
+
+/**
+ * The name of a parent record for a parent with no one name (`extends ns.T`,
+ * `extends mixin(Base)`). No row has it, so the record is never placed, and a
+ * parent that is not placed is where a walk for a member stops.
+ */
+export const UNNAMED_PARENT = '?';
+
+/**
  * What a namespace import's local name stands for in an import record's
  * `aliases`: every export of the module. No export can have this name.
  */

@@ -1,0 +1,6 @@
+import { Real, Other } from './k.js';
+export const Foo = { create(): number { return 1; }, run(): void {} };
+export type Foo = Real;
+export function mk(): typeof Other { return Other; }
+export const Mixed = mk();
+export type Mixed = Real & Other;

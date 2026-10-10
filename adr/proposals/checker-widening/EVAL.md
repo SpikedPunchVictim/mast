@@ -233,3 +233,14 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-80.json` | The 80-project union. Its base is `s19-type-names-and-this-sides/n8n-80.json` |
 | `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of d7fe019> <new card>`. The cards are not kept |
 | `vscode-newly-wrong-and-unjudged.txt` | The 12 and the 7 keys |
+
+## s22 — a receiver typed with a type alias (`spikes/s22-alias-receivers/`)
+
+| File | What it is |
+|---|---|
+| `tsc-view.mjs` | Prints the declarations the compiler names for each `x.m()` in a file. Used to settle which parent or part declares a member before the change was designed |
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card made by `s17-interface-method-rows-built/run-all.sh` with the baseline of `ae60932` it replaced. All four pass |
+| `n8n-80.json` | The 80-project union. Its base is `s21-field-bindings/n8n-80.json` |
+| `n8n-80-before-review.json` | The same union for the build before the review's two fixes |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of ae60932> <new card>`. The cards are not kept |
+| `review/` | The cases the adversarial review built (`*.ts.txt`) and its compiler probe (`probe.cjs`); `not-indexed` there was a stub package |

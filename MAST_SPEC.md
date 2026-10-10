@@ -291,7 +291,7 @@ CREATE TABLE IF NOT EXISTS edges (
                       -- Additive values, no schema change.
   call_line  INTEGER, -- POTENTIAL_CALL only: 1-indexed source line of the call site
   context    TEXT,    -- POTENTIAL_CALL only: trimmed source text of the call-site line
-  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | RE_EXPORTS | PARENT_OF
+  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | MADE_OF | RE_EXPORTS | PARENT_OF
   -- POTENTIAL_CALL: name-resolved reference. The local heuristic resolver (see §10.3)
   --                 produces these edges when it can statically link the receiver of a
   --                 method call to a known symbol. Coverage is partial by design — see
@@ -302,6 +302,13 @@ CREATE TABLE IF NOT EXISTS edges (
   -- PARENT_OF:      class symbol → method symbol. Emitted once per method during
   --                 class_body decomposition (see §10.1). Enables "list all methods of X"
   --                 queries via a single indexed lookup.
+  -- MADE_OF:        type alias → a type it names (`type A = B & C` is made of B and C).
+  --                 Read only to find the member a call on an alias-typed receiver goes
+  --                 to (§10.3.1). No tool lists it, and it is not an `extends`.
+  -- UNPLACED_PARENT: a row → itself, where a parent it names (by `extends`, or as a
+  --                 part of an alias) has no row. Stored in that parent's place among
+  --                 the row's EXTENDS / MADE_OF edges, once, for the first such parent.
+  --                 A walk for a member stops at it (§10.3.1). No tool lists it.
   PRIMARY KEY (from_id, to_id, edge_type)
 );
 
@@ -2346,6 +2353,9 @@ After Phase 1 chunking, mast populates `graph.db` for each indexed file:
   edges).
 - **`IMPLEMENTS` / `EXTENDS` edges**: from `class_declaration` nodes with
   `implements_clause` or `extends_clause`, resolve the named type and insert the edge.
+  An interface gets one `EXTENDS` edge for each interface it extends, in the order written.
+- **`MADE_OF` edges**: from a `type_alias_declaration`, one for each type it names, in the
+  order written (see "A receiver typed as a type alias" in §10.3.1).
 - **`identifier_fts` rows**: extract every identifier token in the chunk (function
   names, method names, type names, variable references) via tree-sitter `identifier`
   node enumeration. Deduplicate per chunk. Insert one row per chunk with
@@ -2479,12 +2489,17 @@ the identifier match still lands in `identifier_fts` and surfaces as
 - **An inherited member whose chain of classes is not all stored.** A call of a member
   the receiver's class inherits is caught by following stored `EXTENDS` edges (see "A
   member the receiver's class does not declare" below). It is not caught when a class on
-  the way extends one outside the index, one named by a namespace import, an
-  expression (`extends mixin(Base)`), or has two stored `EXTENDS` edges. `new Sub()`
+  the way extends one outside the index, one named by a namespace import, or an
+  expression (`extends mixin(Base)`). `new Sub()`
   where `Sub` inherits its constructor goes to `Sub`, not to the constructor inherited.
 - **A receiver annotated with a union of two types.** `function f(repo: UserRepository |
-  AdminRepository) { repo.find() }`. `UserRepository | undefined` is read as
-  `UserRepository` (see "What a field or a parameter holds" below).
+  AdminRepository) { repo.find() }`, and the same union behind a type alias.
+  `UserRepository | undefined` is read as `UserRepository` (see "What a field or a
+  parameter holds" below).
+- **A member of a type alias that a part with no row declares, or that comes after a part
+  that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
+  `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
+  alias" below).
 - **An element or property of a typed value.** `repos[0].find()`, `this.ctx.repo.find()`.
 - **Namespace imports.** `import * as lib from './lib'; lib.Repo.create()`. A default
   import is tracked since 2026-10-09 (D130): `import Repo from './repo'` is stored as an
@@ -2570,9 +2585,15 @@ a parameter or `new`, and the static `X.foo()`) and that class has no `foo`,
 the stored `EXTENDS` edges are followed upward from it and the edge goes to
 `foo` on the nearest class that declares it. The `resolution` is the one the
 call would have had (`this_method`, `parameter_type`, and so on). The walk
-stops with no edge at a class that has no stored `EXTENDS` edge, at one that
-has two (the name after `extends` matched an interface and a class, say), and
-at a class it has already passed. `EXTENDS` edges are therefore written before
+ends with no edge at a class that has no stored `EXTENDS` edge and at a class
+it has already passed. Where a row has several parents they are taken in the
+order they are written, each with everything above it before the next, and the
+first that declares the member has the edge. A parent with no row ends the
+walk for good, wherever above the receiver it is: a class that extends one
+from a package, one named by a namespace import or an expression
+(`extends mixin(Base)`), since the member may be declared there. Such a parent
+is stored as an `UNPLACED_PARENT` edge from the row to itself, in the parent's
+place among the row's parent edges. `EXTENDS` edges are therefore written before
 any call is resolved (`insertGraphEdges`), so the result does not depend on
 the order files were walked in.
 
@@ -2583,9 +2604,44 @@ runs is not known from the call, and `mast_implementors Store` lists the candida
 A call on a receiver typed as the class goes to the class's method, as before, so
 `mast_callers MemoryStore.get` does not list the calls made through `Store`: ask for
 `Store.get` as well. When the interface does not declare the method, its `EXTENDS`
-edge is followed as a class's is, and stops as a class's does: at an interface that
-extends two (`interface File extends Readable, Closable`), and at one that declares
-the name as a property, in any of its declarations in the file (D168).
+edges are followed as a class's is. An interface that extends two
+(`interface File extends Readable, Closable`) is read parent by parent in the order
+written, which is the declaration the compiler names when both declare the member.
+The walk stops with no edge at an interface that declares the name as a property, in
+any of its declarations in the file (D168), and at a parent written after one that
+has no row: `interface File extends Outside, Closable` with `Outside` from a package
+gets no edge for `file.close()`, since `Outside` may declare `close` first. Before
+2026-10-10 the walk went on to `Closable` as if `Outside` were not written (D174).
+
+**A receiver typed as a type alias.** `type Ctx = Base & Extra` stores a `MADE_OF`
+edge from `Ctx` to `Base` and to `Extra`, in that order, and the walk above follows
+them as it follows `EXTENDS`: `this.shared()` with `this: Ctx` goes to `Base.shared`
+when `Base` declares it and to `Extra.shared` when only `Extra` does. For an
+intersection the compiler has the call at every part that declares the member, so
+where two do, the second pair is lacking. An alias is read only for a receiver
+declared with it (a field, a parameter, a `this` parameter) or reached from an
+interface or another alias. `X.m()`, `super.m()` and a class's `extends X` name the
+value `X`, which a file may declare beside `type X`, so none of them is read through
+an alias. The parts of an alias are read like this:
+
+- a type name is a part; an alias of an alias is followed row by row;
+- an intersection is its members in order, and parentheses are read through;
+- `Readonly<X>`, `Required<X>`, `Partial<X>` and the other wrappers that keep a
+  type's members are read as `X`;
+- an object type (`{ log(): void }`) declares the names of its property and method
+  signatures. They are kept on the alias's row as its fields, so a call of one gets
+  no edge and is not looked for in a later part; an index signature declares nothing;
+- the library's `Record<K, V>` declares nothing;
+- `ns.T` is read when `ns` is a namespace declared in the same file and `T` is an
+  object type there.
+
+Anything else is a part that was not read: a union of two types, a mapped type, a
+conditional type, `Pick` and `Omit` (which leave members out), a type parameter of
+the alias, a function type, and a name with no row. The parts written before it are
+kept, and a member none of them declares gets no edge: the alias's row lists `*`
+among its fields to say a part is unread, and a part with no row is an
+`UNPLACED_PARENT` edge as above. A local alias in a function body is not read (the name is not the
+file's).
 
 Two edges this writes differ from the compiler's. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`
@@ -2748,8 +2804,8 @@ same false-green class for `mast_rename_impact`'s `barrel_exports`
 (IMPLEMENTATION_PLAN_VEXP.md §P, "Sibling false-green").
 
 **Structural edges follow file evidence too, with no fallback (2026-10-06).**
-`PARENT_OF` resolves a member in its class's own file. `IMPLEMENTS` and
-`EXTENDS` resolve the target through the file's own imports, then its own
+`PARENT_OF` resolves a member in its class's own file. `IMPLEMENTS`,
+`EXTENDS` and `MADE_OF` resolve the target through the file's own imports, then its own
 declarations. With neither — a built-in such as `Error` or `Record`, a default
 import — no edge is recorded. Before this, all three
 matched the name against the whole graph and took the first row, so the target
@@ -2776,7 +2832,7 @@ over, and a name nothing exports gets no edge (ledger D120).
 
 **Pass 2 is staged, so the graph does not depend on walk order.**
 `insertGraphEdges` writes every file's star rows, then `RE_EXPORTS` edges
-repeated until a round adds none, then `EXTENDS`, `IMPLEMENTS` and `PARENT_OF`
+repeated until a round adds none, then `EXTENDS`, `MADE_OF`, `IMPLEMENTS` and `PARENT_OF`
 edges, then calls. Written file by file, a caller that sorted before its barrel
 got no edge (ledger D083), and a call of an inherited member is resolved along
 the `EXTENDS` edges, which have to be there first.
@@ -2832,7 +2888,7 @@ in-project import that matched nothing (ledger D093).
 
 A call of an inherited member depends on every class above its receiver's, and
 the file holding it neither imports those classes nor holds an edge into them.
-So the `EXTENDS` edges are read before the first file is re-written and again
+So the `EXTENDS` and `MADE_OF` edges are read before the first file is re-written and again
 after each group of files is resolved. A class counts as changed when its file
 gained or lost a declaration of it or of one of its members, or when what it
 extends differs between two readings. For each changed class and every class

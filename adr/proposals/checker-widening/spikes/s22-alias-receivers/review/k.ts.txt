@@ -1,0 +1,2 @@
+export class Real { static create(): Real { return new Real(); } run(): void {} static helper(): void {} }
+export class Other { run(): void {} }

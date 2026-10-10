@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
 import type { Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry } from '../types.js';
-import { WHOLE_MODULE } from '../types.js';
+import { UNLISTED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -452,10 +452,14 @@ function emitChunksForNode(
 
     case 'type_alias_declaration': {
       const name = node.childForFieldName('name')?.text ?? null;
+      const parts = aliasPartsOf(node);
+      const declared = [...parts.members, ...(parts.isWhole ? [] : [UNLISTED_MEMBERS])].sort();
       pushChunks(chunks, {
         chunkType: 'type',
         symbolName: name,
         parentSymbol: null,
+        // The members of the alias's object types stop a walk as a field does (D115).
+        classFields: declared.length === 0 ? {} : { class_fields: { instance: declared, static: [] } },
         isExported,
         startLine,
         endLine,
@@ -1707,6 +1711,8 @@ export function extractEdges(
       emitClassEdges(declNode, edges, seedFileScope, lines, onCallSite);
     } else if (t === 'interface_declaration') {
       emitInterfaceEdges(declNode, edges);
+    } else if (t === 'type_alias_declaration') {
+      emitAliasEdges(declNode, edges);
     } else if (t === 'function_declaration' || t === 'generator_function_declaration') {
       const name = declNode.childForFieldName('name')?.text ?? null;
       const body = declNode.childForFieldName('body');
@@ -1788,6 +1794,9 @@ function emitClassEdges(
         break; // a class extends at most one base
       }
     }
+    // `extends mixin(Base)`, `extends ns.Base`: a parent all the same, and one
+    // that is never placed, so a member is not looked for past this class.
+    if (baseClassName === null) edges.push({ fromName: className, fromLine: classLine, toName: UNNAMED_PARENT, edgeType: 'EXTENDS' });
   }
 
   // A decorator written before `export` is a child of the export statement.
@@ -1914,9 +1923,107 @@ function emitInterfaceEdges(ifaceNode: SyntaxNode, edges: EdgeRecord[]): void {
   const extendsClause = findChildByType(ifaceNode, 'extends_type_clause')
     ?? findChildByType(ifaceNode, 'extends_clause');
   if (extendsClause === null) return;
-  for (const typeRef of nodeNamedChildren(extendsClause)) {
+  for (const typeRef of typesIn(extendsClause)) {
     const baseName = typeRefName(typeRef);
-    if (baseName !== null) edges.push({ fromName: name, fromLine: nodeStartLine(ifaceNode), toName: baseName, edgeType: 'EXTENDS' });
+    // A parent with no one name (`ns.T`) is kept as a parent that is never
+    // placed: a member may be its own (D174).
+    edges.push({ fromName: name, fromLine: nodeStartLine(ifaceNode), toName: baseName ?? UNNAMED_PARENT, edgeType: 'EXTENDS' });
+  }
+}
+
+/**
+ * What a type alias is made of, as far as a call of a member on it goes: the
+ * types it names, in the order written, and the members its object types
+ * declare, which have no row.
+ */
+interface AliasParts {
+  readonly parents: string[];
+  readonly members: Set<string>;
+  /** Whether every part was read. */
+  readonly isWhole: boolean;
+}
+
+/**
+ * The parts of a type alias up to the first that cannot be read. `X`, `X<…>`
+ * and `Readonly<X>` are `X`; an intersection is its members in order; an
+ * object type is the names it declares; `ns.T` is the object type a namespace
+ * of the file declares as `T`. A mapped type, a union, a type parameter,
+ * `Pick<…>` and anything else end the reading: a member found after one could be its own.
+ */
+function aliasPartsOf(aliasNode: SyntaxNode): AliasParts {
+  const parts = { parents: [], members: new Set<string>() };
+  const value = aliasNode.childForFieldName('value');
+  return { ...parts, isWhole: value !== null && readAliasParts(value, parts, true, 0) };
+}
+
+/** Reads `type` into `parts`. False when it, or a part of it, could not be read. */
+function readAliasParts(type: SyntaxNode, parts: Pick<AliasParts, 'parents' | 'members'>, mayName: boolean, depth: number): boolean {
+  if (depth > 8) return false;
+  const read = (inner: SyntaxNode | undefined): boolean => inner !== undefined && readAliasParts(inner, parts, mayName, depth + 1);
+  const t = nodeType(type);
+  if (t === 'parenthesized_type') return read(typesIn(type)[0]);
+  if (t === 'intersection_type') return membersOf(type).every(read);
+  if (t === 'object_type') {
+    for (const member of typesIn(type)) {
+      const mt = nodeType(member);
+      if (mt === 'property_signature' || mt === 'method_signature') {
+        const name = member.childForFieldName('name');
+        if (name === null || nodeType(name) !== 'property_identifier') return false;
+        parts.members.add(name.text);
+      } else if (mt !== 'index_signature' || findChildByType(member, 'mapped_type_clause') !== null) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (t === 'nested_type_identifier') {
+    // The names a namespace's type is written with are the namespace's, so
+    // only an object type is read there.
+    const held = namespaceTypeOf(type);
+    return held !== null && readAliasParts(held, parts, false, depth + 1);
+  }
+  const name = t === 'generic_type' ? type.childForFieldName('name') : type;
+  if (name === null || nodeType(name) !== 'type_identifier' || !mayName) return false;
+  if (typeParameterAround(name, name.text) !== null) return false;
+  if (t === 'generic_type' && !isTypeNameOfFile(name, name.text)) {
+    const first = typesIn(type.childForFieldName('type_arguments') ?? type)[0];
+    // `Record<…>` declares no member by name.
+    if (name.text === 'Record') return true;
+    // `Pick<X, …>` has some of the members of `X`: one it leaves out is looked
+    // for in the parts after it, and which those are is not stored.
+    if (name.text === 'Pick' || name.text === 'Omit') return false;
+    if (SAME_MEMBERS_WRAPPERS.has(name.text)) return read(first);
+  }
+  parts.parents.push(name.text);
+  return true;
+}
+
+/** The type a namespace declared at the top of the file holds under `ns.T`, or null. */
+function namespaceTypeOf(nested: SyntaxNode): SyntaxNode | null {
+  const [namespace, name] = typesIn(nested);
+  if (namespace === undefined || name === undefined || nodeType(namespace) !== 'identifier') return null;
+  let root = nested;
+  while (root.parent !== null) root = root.parent;
+  const unwrapped = (statement: SyntaxNode): SyntaxNode => {
+    const t = nodeType(statement);
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    return inner === null ? statement : unwrapped(inner);
+  };
+  const declared = nodeNamedChildren(root).map(unwrapped).filter((d) => (nodeType(d) === 'internal_module' || nodeType(d) === 'module') && d.childForFieldName('name')?.text === namespace.text);
+  // A namespace written twice is one namespace; which part holds the type is not looked for.
+  const body = declared.length === 1 ? declared[0]?.childForFieldName('body') ?? null : null;
+  if (body === null) return null;
+  const aliases = nodeNamedChildren(body).map(unwrapped).filter((d) => d.childForFieldName('name')?.text === name.text);
+  const alias = aliases.length === 1 ? aliases[0] : undefined;
+  return alias !== undefined && nodeType(alias) === 'type_alias_declaration' ? alias.childForFieldName('value') : null;
+}
+
+/** MADE_OF for each type a type alias names, so that a member is looked for in them. */
+function emitAliasEdges(aliasNode: SyntaxNode, edges: EdgeRecord[]): void {
+  const name = aliasNode.childForFieldName('name')?.text ?? null;
+  if (name === null) return;
+  for (const parent of aliasPartsOf(aliasNode).parents) {
+    edges.push({ fromName: name, fromLine: nodeStartLine(aliasNode), toName: parent, edgeType: 'MADE_OF' });
   }
 }
 

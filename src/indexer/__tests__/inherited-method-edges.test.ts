@@ -147,14 +147,18 @@ export function byStatic(): void { Leaf.create(); }
   });
 
   // Which of two parents declares the method is not decided here.
-  it('links nothing when the receiver has two stored parents', async () => {
+  it('reads two stored parents in the order they are written', async () => {
     writeFiles(dir, {
       'src/parents.ts': `export class A { a(): void {} }\nexport class B { b(): void {} }\n`,
       'src/x.ts': `import { A, B } from './parents.js';\nexport interface X extends A, B {}\n`,
-      'src/use.ts': `import { X } from './x.js';\nexport function byParam(x: X): void { x.a(); }\n`,
+      'src/use.ts': `import { X } from './x.js';\nexport function byParam(x: X): void { x.a(); x.b(); }\n`,
     });
 
-    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+    await expectEdges(
+      dir,
+      ['POTENTIAL_CALL src/use.ts:byParam -> src/parents.ts:A.a', 'POTENTIAL_CALL src/use.ts:byParam -> src/parents.ts:B.b'],
+      ['POTENTIAL_CALL'],
+    );
   });
 
   // D083 for this walk: a caller resolved before the classes between it and
