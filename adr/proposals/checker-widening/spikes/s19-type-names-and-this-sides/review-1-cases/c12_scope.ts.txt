@@ -1,0 +1,11 @@
+export class Store { get(k: string): string { return k; } }
+export function paramBeforeLocal(s: Store): void { class Store { get(): number { return 1; } } void Store; s.get('a'); }
+export function inSwitchBlock(n: number): void { switch (n) { case 1: { type Store = { get(k: string): number }; const f = (s: Store): void => { s.get('a'); }; void f; } } }
+export function inSwitchCase(n: number): void { switch (n) { case 1: class Store { get(k: string): number { return k.length; } } const f = (s: Store): void => { s.get('a'); }; void f; } }
+export function inFor(): void { for (let i = 0; i < 1; i++) { interface Store { get(k: string): number } const f = (s: Store): void => { s.get('a'); }; void f; } }
+export function inTry(): void { try { class Store { get(k: string): number { return k.length; } } const f = (s: Store): void => { s.get('a'); }; void f; } catch { const g = (s: Store): void => { s.get('a'); }; void g; } }
+export function defaultParam(cb = (s: Store): string => s.get('a')): void { class Store {} void Store; void cb; }
+export function genericArrowSibling(): void { const a = <Store,>(x: Store): void => { void x; }; const b = (s: Store): void => { s.get('a'); }; void a; void b; }
+export function innerOwnBody(): void { const f = (s: Store): void => { class Store {} void Store; s.get('a'); }; void f; }
+export function localEnum(): void { enum Store { A } const f = (s: Store): void => { s.toString(); }; void f; }
+export function fnType(cb: <Store extends { get(k: string): number }>(s: Store) => void, s: Store): void { void cb; s.get('a'); }

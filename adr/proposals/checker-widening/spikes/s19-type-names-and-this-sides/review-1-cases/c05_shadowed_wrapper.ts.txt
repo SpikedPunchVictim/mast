@@ -1,0 +1,4 @@
+export class Holder<T> { constructor(public inner: T) {} m(): void {} }
+export class Model { m(): void {} }
+type Partial<T> = Holder<T>;
+export function f(this: Partial<Model>): void { this.m(); }

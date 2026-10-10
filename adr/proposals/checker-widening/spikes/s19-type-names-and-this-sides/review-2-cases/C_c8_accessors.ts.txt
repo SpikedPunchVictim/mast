@@ -1,0 +1,10 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Box<Store extends Alt> {
+  @Dec((s: Store) => s.c2())
+  get g(): number { return 1; }
+  @Dec((s: Store) => s.c3())
+  accessor a = 1;
+  set h(@Dec((s: Store) => s.c5()) v: number) {}
+}

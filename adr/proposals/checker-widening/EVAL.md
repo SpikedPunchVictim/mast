@@ -202,3 +202,17 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `vscode-analysis.out.txt`, `nest-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <s17 card> <new card>`, with the build after the review. The cards are not kept |
 | `vscode-wrong-gone.txt` | The six call pairs that were `wrong` in s17's vscode card and are in no bucket now |
 | `*-compare-after-review.out.txt` | `graph-scorecard.mjs compare` of each card made after the review with the baseline of `09cbdd5` it replaced. All four pass |
+
+## s19 — a type name read where it is written, a `this` parameter read as a type (`spikes/s19-type-names-and-this-sides/`)
+
+| File | What it is |
+|---|---|
+| `shapes-before-the-fix-compare.out.txt` | `graph-scorecard.mjs compare` of the shapes baseline of `453a042` with a card of the fixture's two new files as first written, indexed by the build of `453a042`: 4 pairs wrong, 6 lacking |
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | The same comparison for each card made with the final build by `s17-interface-method-rows-built/run-all.sh`. All four pass |
+| `n8n-80.json` | The 80-project union with the final build. Its base is `s18-this-parameter/n8n-80.json`, and the totals and both breakdowns are equal |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 453a042> <new card>`: no call pair changed bucket. The cards are not kept |
+| `vscode-analysis-first-cut.out.txt` | The same for the first cut, before either review: no pair changed either |
+| `review-1-cases/`, `review-2-cases/` | The TypeScript the two review passes wrote, one case a file, stored as `.ts.txt` so that no index reads them |
+| `tsc-view.mjs` | `node tsc-view.mjs <dir>`: what the compiler resolves each call in each `.ts` file of a directory to. Written by the first reviewer; `$R` in its import is this repository |
+| `mutations.py` | `python3 mutations.py <copy of the extractor>` from the repository root: applies each of 31 mutations to `src/ast/extractors/typescript.ts`, runs the two test files, and restores the copy |
+

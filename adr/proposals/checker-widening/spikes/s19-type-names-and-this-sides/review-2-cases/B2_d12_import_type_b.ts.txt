@@ -1,0 +1,6 @@
+import type { Partial } from './p';
+export class Model {
+  m(): void {}
+  f(this: Partial<Model>): void { this.m(); }
+  g(this: Readonly<Model>): void { this.m(); }
+}

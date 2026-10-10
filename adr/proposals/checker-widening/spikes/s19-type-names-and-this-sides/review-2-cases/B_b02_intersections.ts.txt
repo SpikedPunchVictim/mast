@@ -1,0 +1,16 @@
+export interface Mixin { mx(): void; both(): void; }
+export class Other { o1(): void {} both(): void {} }
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} }
+export class Model {
+  repo: Repo = new Repo();
+  m1(): void {} m2(): void {} m3(): void {} m4(): void {} m5(): void {} both(): void {}
+  i1(this: Mixin & Model): void { this.m1(); this.repo.a(); this.mx(); }
+  i2(this: Other & Model): void { this.m2(); this.repo.b(); }
+  i3(this: Record<string, unknown> & Model): void { this.m3(); }
+  i4(this: Model & Other): void { this.o1(); this.repo.c(); }
+  i5(this: Model & { extra(): void }): void { this.m5(); this.repo.d(); }
+  i6(this: Other & Model): void { this.both(); }
+  i7(this: Model & Other): void { this.both(); }
+  i8(this: Mixin & Model): void { this.both(); }
+}
+export function free(this: Mixin & Model): void { this.m4(); }

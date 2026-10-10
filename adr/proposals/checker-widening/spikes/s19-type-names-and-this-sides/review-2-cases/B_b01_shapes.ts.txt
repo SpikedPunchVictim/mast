@@ -1,0 +1,40 @@
+export class Other { o1(): void {} o2(): void {} }
+export class Model {
+  x = 1;
+  static s30(): void {} static s12(): void {} static s40(): void {}
+  m1(): void {} m2(): void {} m3(): void {} m4(): void {} m5(): void {} m6(): void {} m7(): void {} m8(): void {} m9(): void {}
+  m10(): void {} m11(): void {} m13(): void {} m18(): void {} m19(): void {} m21(): void {} m22(): void {} m23(): void {} m24(): void {}
+  m25(): void {} m26(): void {} m27(): void {} m31(): void {} m32(): void {} m33(): void {} m35(): void {} m36(): void {} m37(): void {} m38(): void {}
+  u1(this: Model | undefined): void { this.m1(); }
+  u2(this: Model | null | undefined): void { this?.m2(); }
+  u3(this: Model | void): void { this.m3(); }
+  u4(this: Model | never): void { this.m4(); }
+  u5(this: Model | unknown): void { this.m5(); }
+  u6(this: (Model)): void { this.m6(); }
+  u7(this: (Model | undefined)): void { this.m7(); }
+  u8(this: Model[]): void { this.m8(); }
+  u9(this: [Model]): void { this.m9(); }
+  u10(this: keyof Model): void { this.m10(); }
+  u11(this: Model extends Other ? Model : never): void { this.m11(); }
+  static u12(this: typeof this): void { this.s12(); }
+  u13(this: Model['x']): void { this.m13(); }
+  u18(this: Model | Model): void { this.m18(); }
+  u19(this: undefined | Model): void { this.m19(); }
+  u21(this: Pick<Model, 'm21'>): void { this.m21(); }
+  u22(this: Omit<Model, 'm22'>): void { this.m22(); }
+  u23(this: Pick<Model, 'm21'>): void { this.m23(); }
+  u24(this: Omit<Model, 'x'>): void { this.m24(); }
+  u25(this: /* c */ Model): void { this.m25(); }
+  u26(this: Readonly</* c */ Model>): void { this.m26(); }
+  u27(this: Partial<Model>): void { this.m27(); }
+  static u30(this: typeof Model | undefined): void { this.s30(); }
+  u31(this: InstanceType<typeof Model> | undefined): void { this.m31(); }
+  u32(this: NonNullable<Model | undefined>): void { this.m32(); }
+  u33(this: Extract<Model, Other>): void { this.m33(); }
+  u35(this: Model): void { this?.m35(); }
+  u36(this: Required<Readonly<Partial<Model>>>): void { this.m36(); }
+  u37(this: Model | Other): void { this.m37(); }
+  u38(this: null | (undefined | (Model))): void { this.m38(); }
+  u40(this: InstanceType<typeof Model>, Model: Other): void { this.m1(); }
+  static u41(this: typeof Model, Model: Other): void { this.s40(); }
+}

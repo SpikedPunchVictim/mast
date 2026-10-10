@@ -1,0 +1,15 @@
+export class Other { m(): void {} }
+export class Model {
+  m(): void {}
+  outer(this: Other): void {
+    const arrow = (): void => { this.m(); };
+    const fn = function (this: Model): void { this.m(); };
+    const obj = { m(): void {}, run(): void { this.m(); } };
+    void arrow; void fn; void obj;
+  }
+  plain(): void {
+    const fn = function (this: Other): void { this.m(); };
+    void fn;
+  }
+  field = function (this: Other): void { this.m(); };
+}

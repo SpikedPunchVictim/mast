@@ -1,0 +1,95 @@
+before: eval-suite/baselines/mast.json
+after:  $T/s19c/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 8         8         8         0         0         0         0
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1115      1065      1065         0        50         0         0
+                                            +25       +25       +25         .         .         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       807       807       807         0         0         0         0
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                    948       948       948         0         0         0         0
+                                             +8        +8        +8         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            529       529       529         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+symbol: interface                           211       211       211         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 64        64        64         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: absent -> agree (27)
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:isDeclaredInABlock
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:typeParameterAround
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:classSideOf
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:isParameterAround
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:isTypeNameOfFile
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:membersOf
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:typeParameterAround
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:collectClassFieldBindings > src/ast/extractors/typescript.ts:isStaticMember
+    src/ast/extractors/typescript.ts:emitCallEdges > src/ast/extractors/typescript.ts:classSideOf
+    src/ast/extractors/typescript.ts:isDeclaredInABlock > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:isDeclaredInABlock > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:isParameterAround > src/ast/extractors/typescript.ts:declaredParams
+    src/ast/extractors/typescript.ts:isParameterAround > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:isTypeNameOfFile > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:isTypeNameOfFile > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:isTypeNameOfFile > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:membersOf > src/ast/extractors/typescript.ts:membersOf
+    src/ast/extractors/typescript.ts:membersOf > src/ast/extractors/typescript.ts:nodeType
+    ... 7 more, in the JSON
+  edge: POTENTIAL_CALL: agree -> absent (2)
+    src/ast/extractors/typescript.ts:emitCallEdges > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:emitCallEdges > src/ast/extractors/typescript.ts:nodeNamedChildren
+  symbol flag: is_exported: absent -> agree (8)
+    src/ast/extractors/typescript.ts:ClassSide exported=false
+    src/ast/extractors/typescript.ts:classSideOf exported=false
+    src/ast/extractors/typescript.ts:isDeclaredInABlock exported=false
+    src/ast/extractors/typescript.ts:isParameterAround exported=false
+    src/ast/extractors/typescript.ts:isTypeNameOfFile exported=false
+    src/ast/extractors/typescript.ts:membersOf exported=false
+    src/ast/extractors/typescript.ts:typeParameterAround exported=false
+    src/ast/extractors/typescript.ts:typesIn exported=false
+  symbol: function: absent -> agree (7)
+    src/ast/extractors/typescript.ts:classSideOf
+    src/ast/extractors/typescript.ts:isDeclaredInABlock
+    src/ast/extractors/typescript.ts:isParameterAround
+    src/ast/extractors/typescript.ts:isTypeNameOfFile
+    src/ast/extractors/typescript.ts:membersOf
+    src/ast/extractors/typescript.ts:typeParameterAround
+    src/ast/extractors/typescript.ts:typesIn
+  symbol: interface: absent -> agree (1)
+    src/ast/extractors/typescript.ts:ClassSide
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 333       333       333         0         0         0         0
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          61        61        61         0         0         0         0
+call edge, stored as same_file              629       629       629         0         0         0         0
+                                            +25       +25       +25         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         0         0         0         5         0         0
+call written as f(), other file             337       333       333         0         4         0         0
+call written as f(), same file              630       629       629         0         1         0         0
+                                            +25       +25       +25         .         .         .         .
+call written as ident.m(), other file        37        30        30         0         7         0         0
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

@@ -2584,16 +2584,13 @@ edge is followed as a class's is, and stops as a class's does: at an interface t
 extends two (`interface File extends Readable, Closable`), and at one that declares
 the name as a property, in any of its declarations in the file (D168).
 
-Three edges this writes differ from the compiler's. When the receiver is narrowed to
+Two edges this writes differ from the compiler's. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`
 with `hasModel(): this is ActiveEditor`), the compiler's target is the subtype's
 method and the edge goes to the method of the declared type. The declared type's
 method is the one the subtype's overrides, and the edge is kept
 (adr/proposals/checker-widening, "A row for each method of an interface, built").
-The other two are defects. A type parameter, or a class or interface declared inside
-a function, that has the name of a top-level class or interface is taken for it
-(D169, open; it was so for a class before interfaces had methods to point at). And
-an interface that shares its name with a constant holding a class expression
+The other is a defect: an interface that shares its name with a constant holding a class expression
 (`interface E { on(): void }` beside `const E = class { on() {} }`) takes the calls
 on an instance of that class, which are the class expression's to the compiler; the
 two differ only when the class's instances are not of the interface's type.
@@ -2605,16 +2602,42 @@ it, and in an arrow inside it, is then a call on a receiver of that type, with t
 only defaulted to `this` (`self = this`) is not one. A member of a member of the
 parameter's type (`this.helpers.request()`) is not read.
 
-In a method, whether the class is still the receiver is decided by the words of the
-annotation. When it names neither the class, nor the class it extends, nor `this`
-(`execute(this: Context)`, `this: { run(): void }`), the class is not the receiver:
-`this.m()` and `this.field.m()` are not read against it (D170). When it does
-(`this: this`, `this: Foo`, `Readonly<Foo>`, `Foo & { x: number }`,
-`{ new (): T } & typeof BaseEntity`, or a type parameter of the method constrained to
-one of these), `this` is read as it is in any other method of the class. That second
-half is a guess by words and is wrong for some types that mention the class without
-being it: `InstanceType<typeof C>` in a static method, `typeof C` in an instance
-method, `Holder<typeof C>` (D171, open).
+What the type is, is read from its shape and not from its words (D171). `X` and
+`X<…>` are an instance of `X`; `Readonly<X>`, `Required<X>`, `Partial<X>`,
+`NonNullable<X>`, `Pick<X, …>` and `Omit<X, …>` are what `X` is; `typeof X` is the
+class `X` itself, and a call on it is stored as one written on the class
+(`static_method`); `InstanceType<typeof X>` is an instance again; a type parameter is
+what it is constrained to, and nothing when it has no constraint; the `this` type is
+the class the method is written in; `X | undefined` and `X | null` are `X`; an
+intersection is read by its first member that names a class, which is where the
+compiler reads a method two members declare (`Record<…>` names none). A method only
+a later member declares then has no edge. A union of two types, an object type, a
+constructor type and `typeof a.B` are no one class, and `this.m()` then has no edge.
+The names are read where they are written: a wrapper is the file's and not the
+library's when the file imports the name or declares a type of it at top level, and the name after
+`typeof` is not the class when a parameter of the function has the name.
+
+In a method, `this` is left as it is in any other method of the class only when the
+type names that class on the method's own side: an instance in an instance method
+(`this: Foo`, `Readonly<this>`, `Foo & { x: number }`), the class in a static one
+(`{ new (): T } & typeof BaseEntity`, `<T extends typeof Foo>(this: T)`). Any other
+type takes the class's place (D170): `execute(this: Context)` calls `Context`'s
+methods, `static of(this: Model)` the instance methods of `Model`,
+`run(this: typeof Model)` its statics, `static wrapped(this: Holder<typeof Model>)`
+the methods of `Holder`, and `mixed(this: Mixin & Model)` those of `Mixin`.
+
+A field (`this.field.m()`) is read while `this` is the class the method is written
+in, and on the side `this` is: a static field in a static method, in a static
+field's initializer or under `this: typeof C`, an instance field otherwise (D172). A
+constructor's parameter property is an instance field.
+
+**A type name is read where it is written.** The type a parameter or a field is
+annotated with names nothing, and the call on it has no edge, when the name is a
+type parameter of a function, a method or a class around the annotation, or a
+class, an interface, a type alias or an enum declared in a block of a function
+around it (D169). A decorator is outside what it is on: the type parameters of a
+class are not in reach of the class's own decorators, nor those of a method in reach
+of its parameters' decorators, while a member's decorator is inside the class.
 
 The walk also stops with no edge at a class that has a field of the name, the
 receiver's own class included: `handle = () => {}`, `declare handle: …` and

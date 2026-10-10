@@ -66,6 +66,8 @@ commit that files it. The directory is left out of this repository's own index
 | `tagged-template` | D165, a scorecard defect, fixed: a tagged template, bare, through a namespace import and with a tag a constant holds, was `unjudged` |
 | `interface-method` | none: calls on a parameter and a field typed as an interface, on an interface above it, and on a class merged with an interface (MAST_SPEC §10.1, the methods of an interface). A receiver narrowed to an interface that declares the method again has its edge on the declared type's method: that is in the baseline as `wrong`, and was accepted (`adr/proposals/checker-widening/PROPOSAL.md`, "A row for each method of an interface, built") |
 | `this-parameter` | D170: a method with a `this` parameter had its calls on `this` stored to the class it is written in. Also the calls the parameter now reaches, from a function and from an arrow in it (MAST_SPEC §10.3.1) |
+| `this-parameter` (`sides.ts`) | D171: what the type of a `this` parameter says of the class and its side (an instance in a static, the class in an instance method, another class that holds it), and the forms a review of the first fix found lost or wrong (`Readonly<this>`, `Pick`, `X \| undefined`, an intersection read by its first member). D172: a field declared on both sides of a class |
+| `type-name-scope` | D169: a receiver typed with a type parameter, or with a class declared in a function, that has the name of a top-level class |
 
 The n8n copy has to have its workspace packages built, as for the graph-reference spike
 (`adr/proposals/graph-reference/spikes/RESULTS.md`). `packages/cli` takes about 15 s and

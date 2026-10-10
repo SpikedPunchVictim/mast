@@ -1,0 +1,33 @@
+// What the type of a `this` parameter says of the class and its side (D171).
+export class Holder<T> {
+  constructor(public inner: T) {}
+  held(): void {}
+}
+
+export class Model {
+  static onClass(): void {}
+  onInstance(): void {}
+  // an instance of the class, in a static
+  static viaInstanceType(this: InstanceType<typeof Model>): void {
+    this.onInstance();
+  }
+  static viaInstance(this: Model): void {
+    this.onInstance();
+  }
+  // the class, in an instance method
+  viaCtor(this: typeof Model): void {
+    this.onClass();
+  }
+  // another class, which only holds this one
+  static wrapped(this: Holder<typeof Model>): void {
+    this.held();
+  }
+}
+
+export function onCtor(this: typeof Model): void {
+  this.onClass();
+}
+
+export function onReadonly(this: Readonly<Model>): void {
+  this.onInstance();
+}

@@ -1,0 +1,10 @@
+export class Other { m(): void {} }
+export class Base { static s(): void {} m(): void {} static s2(): void {} m2(): void {} static s3(): number { return 1; } m3(): void {} }
+export class D extends Base {
+  static t(): void { super.s(); }
+  u(): void { super.m(); }
+  static f(this: typeof Base): void { super.s2(); this.s2(); }
+  g(this: Other): void { super.m2(); this.m(); }
+  static k = super.s3();
+  arrow = (): void => super.m3();
+}

@@ -1,0 +1,1 @@
+export default class Readonly<T> { m(): void {} t!: T }

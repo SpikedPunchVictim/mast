@@ -1,0 +1,7 @@
+export class Partial2 {}
+export { Partial2 as Partial };
+export class Model {
+  m(): void {}
+  f(this: Partial<Model>): void { this.m(); }
+  g(this: Readonly<Model>): void { this.m(); }
+}

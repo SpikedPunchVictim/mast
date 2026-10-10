@@ -1,0 +1,7 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Outer<Store extends Alt> {
+  @Dec(() => { @Dec((s: Store) => s.c1()) class In { x = 1; } return In; })
+  m(): void {}
+}

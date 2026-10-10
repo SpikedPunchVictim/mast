@@ -1,0 +1,6 @@
+export class Model {
+  other(): void {}
+  a(this: Readonly<this>): void { this.other(); }
+  b(this: this & { extra: number }): void { this.other(); }
+  c<T extends this>(this: T): void { this.other(); }
+}

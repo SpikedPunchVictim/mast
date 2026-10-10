@@ -1,0 +1,9 @@
+export interface Mixin { m(): void }
+export class Model {
+  m(): void {}
+  f(this: Mixin & Model): void { this.m(); }
+}
+export class A { m(): void {} }
+export class B { m(): void {} }
+export function g(this: A & B): void { this.m(); }
+export function h(this: B & A): void { this.m(); }

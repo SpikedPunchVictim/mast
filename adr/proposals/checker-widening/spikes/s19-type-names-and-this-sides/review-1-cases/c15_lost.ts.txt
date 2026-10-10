@@ -1,0 +1,13 @@
+export class Model {
+  a(): void {}
+  b(): void {}
+  viaPick(this: Pick<Model, 'a'>): void { this.a(); }
+  viaOmit(this: Omit<Model, 'b'>): void { this.a(); }
+  viaUnion(this: Model | Sub): void { this.a(); }
+  viaRecord(this: Record<string, unknown> & Model): void { this.a(); }
+  viaNullable(this: Model | undefined): void { this?.a(); }
+  viaConstrained<T extends Pick<Model, 'a'>>(this: T): void { this.a(); }
+  static viaCtorPick(this: Pick<typeof Model, 'make'>): void { this.make(); }
+  static make(): void {}
+}
+export class Sub extends Model {}

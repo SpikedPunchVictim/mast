@@ -1236,3 +1236,91 @@ are `Node.same` and `Node.again`. The four `compare` runs pass.
 **Not checked.** F2's forms are pinned by tests and one fixture case, not by a corpus:
 no corpus has a pair that moved. Why 1,933 pairs on n8n still lack was not looked into.
 The review's own completeness was not tested by a second pass.
+
+## A type name read where it is written, and a `this` parameter read as a type (2026-10-10): D169, D171, D172
+
+Two open defects, and a third the review of their fix found. All three are the
+resolver reading a name without asking where it is written.
+
+**Prior decisions.** "Better no edge than a wrong one" and the heuristic resolver as the
+default stand. The scope walk for value names (`localDeclarations`,
+`visibleDeclaration`; D101, D123, D163) is the precedent: this is the same question
+asked of a type name. Nothing in `adr/`, `MAST_SPEC.md` or `FINDINGS.md` decides how a
+type annotation's name is scoped.
+
+**No spike apart from the build.** Both rows were already reproduced with a scored
+fixture when they were filed, and neither form is in a corpus card, so there was no
+yield to count first. The measurement below is the one a spike would have made.
+
+**What changed.**
+
+- *D169.* The name a parameter or a field is annotated with names nothing, and the
+  call has no edge, when it is a type parameter in reach of the annotation or a class,
+  interface, alias or enum declared in a block around it.
+- *D171.* The type of a `this` parameter is read by its shape for a class and a side,
+  and `this` is left as the method's own class only when the type names that class on
+  the method's own side. Any other class takes its place (MAST_SPEC §10.3.1 has the
+  forms).
+- *D172.* `this.field.m()` is read on the side `this` is. A class with a field of one
+  name on both sides had the first read for both.
+
+**Two review passes, before the commit.** Each finding was reproduced as a failing
+test before it was acted on; the compiler's side of each was recomputed with
+`tsc-view.mjs`.
+
+| Pass | Finding | Kind | Outcome |
+|---|---|---|---|
+| 1 | `typeof Model` beside a parameter called `Model` read as the class | new wrong edge | fixed |
+| 1 | A file's own `type Partial<T>` read as the library's | new wrong edge | fixed |
+| 1 | `Mixin & Model` read as `Model`; the compiler reads a method both declare from the first | wrong edge, older | fixed: first member that names a class |
+| 1 | A field declared on both sides read by the first | wrong edge, older | D172, fixed |
+| 1 | `Readonly<this>`, `this & {…}`, `T extends this` | 3 right edges lost | fixed |
+| 1 | `Pick`, `Omit`, `X \| undefined`, a type parameter constrained to them | 5 right edges lost | fixed |
+| 1 | `Model \| Sub` | right edge lost | kept lost: a union of two is no one class |
+| 1 | A comment in the annotation | right edge lost | fixed |
+| 1 | A class's or a method's type parameter read as in reach of its decorator | 2 right edges lost | fixed |
+| 2 | `static x = this.repo.a()`: the initializer read as an instance's | 2 right edges lost by the D172 fix | fixed, and the older mirror of it (an instance field read in a static initializer) with it |
+| 2 | `Record<string, unknown> & Model` read as a `Record` | right edge lost | fixed |
+| 2 | `Mixin & Model` calling a method only `Model` declares | right edges lost | kept lost: which member declares a method is not known where the edge is written |
+| 2 | A wrapper's name in a module's path, or a function of the name, read as a declaration of it | right edges lost | fixed |
+| 2 | `declare class Readonly`, `import Readonly = a.B` not seen as declarations | wrong edge, older | fixed |
+| 2 | `Pick`/`Omit` store an edge to a member the type removed | not compiling code | left |
+
+The namespace exemption the first cut had in the block walk was removed: nothing inside
+a namespace is read (pass 2, part D), so it could not be reached, and with it gone a
+name declared in a namespace would get no edge if namespaces are ever read.
+
+**Against the compiler** (`spikes/s19-type-names-and-this-sides/`; the base is the
+baselines and cards of `453a042`). All measured, with the final build.
+
+| | n8n, 80 projects | vscode | nest | shapes fixture |
+|---|---|---|---|---|
+| call pairs that changed bucket | 0 | 0 | 0 | 19 newly agree, 1 newly lacks |
+| agree | 54,420 | not recounted | not recounted | 105 |
+| wrong | 0 | not recounted | not recounted | 1, as before |
+
+No call pair moved on any corpus, with the first cut or the final build: none of the
+three defects, and none of what the first cut lost, is in n8n, nest or vscode. The
+evidence that the fix is right is the fixture and the tests, not a corpus. On the
+fixture, before the fix and with the fixture's first version, the new files had 4
+wrong pairs and 6 lacking (`shapes-before-the-fix-compare.out.txt`); after, every
+new pair agrees except one the reference counts twice (`Shapes.mixed`, typed
+`Mixin & Shapes`, has a pair to each member's method and the edge goes to the first).
+The four `compare` runs pass. This repository's card gains 27 call pairs, the calls of
+the helpers the fix added.
+
+**Tests.** `type-name-scope-edges.test.ts` (5; three fail without the fix, two are
+controls) and `this-parameter-edges.test.ts` (18). Of 31 mutations of the new branches
+(`mutations.py`), 30 fail a test; the survivor reads `typeof a.B` as a name no symbol
+has, which stores no edge either way.
+
+**Not done, not checked.**
+
+- No third review pass was run on the fixes for the second.
+- `typeNamesOf`, which feeds `mast_signature`'s type context, reads an annotation's
+  name with no scope question. Inferred from the code by the first reviewer; not run.
+- A wrapper redefined by another file's `declare global` is read as the library's.
+- Standard decorators without `experimentalDecorators`, JSDoc `@this` in a `.js`
+  file, and `.tsx` were not run.
+- vscode's 12 unexplained wrong pairs are untouched: no pair moved there.
+

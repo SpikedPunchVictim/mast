@@ -1827,7 +1827,8 @@ function emitClassEdges(
       emitDecoratorEdges(className, classLine, decoratorsOf(member), edges, seedFileScope, lines, onCallSite);
       const value = member.childForFieldName('value');
       if (value !== null) {
-        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite);
+        // A static field's initializer has the class for its `this`, as a static method has.
+        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member));
       }
       continue;
     }
@@ -1993,22 +1994,23 @@ function emitCallEdges(
 ): void {
   const env = new LocalTypeEnvironment();
   seedFileScope(env);
-  // A `this` parameter typed as something else says `this` is not the class the
-  // method is written in, and the class's fields are not the receiver's (D170).
-  // One whose type is made of the class is left alone: `this: this`,
-  // `Readonly<Foo>`, typeorm's `{ new (): T } & typeof BaseEntity`, `typeof` the
-  // class above, a type parameter constrained to any of them.
+  // A `this` parameter says what `this` is, in place of the method it is
+  // written in (D170). Its type is read for the class and the side it names
+  // (D171): only when that is this class on this method's own side is `this`
+  // left as the class's own.
+  const className = classScopeBindings.find((b) => b.receiver === 'this')?.type;
+  const own: ClassSide | null = className === undefined ? null : { name: className, side: isStaticScope ? 'static' : 'instance' };
   const thisType = thisParameterType(paramsNode);
-  const ownNames = new Set(['this', ...classScopeBindings.filter((b) => b.receiver === 'this' || b.receiver === 'super').map((b) => b.type)]);
-  // `this: T` is read by what `T` is constrained to. A type parameter the
-  // annotation only uses (`this: Ctor<T>`) says nothing of what `this` is.
-  const typeParameters = paramsNode?.parent == null ? null : findChildByType(paramsNode.parent, 'type_parameters');
-  const ownTypeParameter = thisType === null || typeParameters === null ? undefined
-    : nodeNamedChildren(typeParameters).find((p) => p.childForFieldName('name')?.text === thisType.replace(/^:\s*/, '').trim());
-  const dropsClassThis = thisType !== null && !`${thisType} ${ownTypeParameter?.text ?? ''}`.split(/[^\w$]+/).some((word) => ownNames.has(word));
+  const said = thisType === null ? own : classSideOf(thisType, own);
+  const isOwn = said !== null && said.name === own?.name && said.side === own.side;
+  if (said !== null && !isOwn) {
+    // Stored as a call on a value of the class, or as one written on the class.
+    env.recordReceiverType('this', said.name, said.side === 'static' ? 'static_method' : 'parameter_type');
+  }
   for (const b of classScopeBindings) {
-    const isOfThis = b.receiver === 'this' || b.receiver.startsWith('this.');
-    if (!(dropsClassThis && isOfThis)) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    // A field is read while `this` is the class, and on the side `this` is (D172).
+    const isOfOtherSide = b.receiver.startsWith('this.') && (said === null || said.name !== className || (b.isStatic === true) !== (said.side === 'static'));
+    if (!(isOfOtherSide || (b.receiver === 'this' && !isOwn))) env.recordReceiverType(b.receiver, b.type, b.resolution);
   }
   if (paramsNode !== null) {
     for (const b of collectParamBindings(paramsNode)) env.recordReceiverType(b.receiver, b.type, b.resolution);
@@ -2089,6 +2091,8 @@ interface ReceiverBinding {
   readonly receiver: string;
   readonly type: string;
   readonly resolution: CallerResolution;
+  /** A `this.field` binding of a static field, which the class has and an instance has not. */
+  readonly isStatic?: boolean;
 }
 
 /** Constructor parameter properties + plain field declarations → `this.x` bindings. */
@@ -2099,7 +2103,7 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
     if (mt === 'public_field_definition' || mt === 'property_signature') {
       const name = member.childForFieldName('name')?.text ?? null;
       const type = annotationTypeName(member);
-      if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type' });
+      if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type', isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {
@@ -2122,10 +2126,152 @@ function isThisParameter(param: SyntaxNode): boolean {
   return pattern !== null && nodeType(pattern) === 'this';
 }
 
-/** The annotation of the `this` parameter, as written, or null when there is none. */
-function thisParameterType(paramsNode: SyntaxNode | null): string | null {
+/** The type the `this` parameter is annotated with, or null when there is none. */
+function thisParameterType(paramsNode: SyntaxNode | null): SyntaxNode | null {
   const param = paramsNode === null ? undefined : nodeNamedChildren(paramsNode).find(isThisParameter);
-  return param === undefined ? null : findChildByType(param, 'type_annotation')?.text ?? null;
+  const annotation = param === undefined ? null : findChildByType(param, 'type_annotation');
+  return annotation === null ? null : typesIn(annotation)[0] ?? null;
+}
+
+/** The types written directly in a node. A comment among them is not one. */
+function typesIn(node: SyntaxNode): SyntaxNode[] {
+  return nodeNamedChildren(node).filter((child) => nodeType(child) !== 'comment');
+}
+
+/** The members of `A | B | C` or `A & B & C`, which the grammar nests two at a time. */
+function membersOf(type: SyntaxNode): SyntaxNode[] {
+  return typesIn(type).flatMap((member) => (nodeType(member) === nodeType(type) ? membersOf(member) : [member]));
+}
+
+/** The members a value has: those of an instance of the class called `name`, or the class's statics. */
+interface ClassSide {
+  readonly name: string;
+  readonly side: 'instance' | 'static';
+}
+
+/** `Wrapper<X, …>` has the members `X` has, or some of them, as far as a call on it goes. */
+const SAME_MEMBERS_WRAPPERS = new Set(['Readonly', 'Required', 'Partial', 'NonNullable', 'Pick', 'Omit']);
+
+/**
+ * The class a type names and the side of it, or null when the type is not one
+ * class: `X` and `Readonly<X>` are an instance, `typeof X` is the class,
+ * `InstanceType<typeof X>` an instance again, a type parameter is what it is
+ * constrained to, and the `this` type is `own`. `Holder<X>` is a `Holder`.
+ * `X | undefined` is `X`. An intersection is read by its first member that
+ * names a class, which is where the compiler reads a method two of them
+ * declare; `Record<…>` names none, having no method. A union of two, an object type and a constructor type are no one
+ * class.
+ *
+ * Each name is read where it is written: a wrapper the file declares or
+ * imports under that name is not the library's, and the name after `typeof`
+ * is not the class when a parameter around it has the name.
+ */
+function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassSide | null {
+  // `T extends U, U extends T` does not compile, and must not loop here.
+  if (depth > 8) return null;
+  const read = (inner: SyntaxNode | undefined): ClassSide | null => (inner === undefined ? null : classSideOf(inner, own, depth + 1));
+  const t = nodeType(type);
+  if (t === 'this_type') return own;
+  if (t === 'parenthesized_type') return read(typesIn(type)[0]);
+  if (t === 'type_query') {
+    const named = typesIn(type)[0];
+    return named !== undefined && nodeType(named) === 'identifier' && !isParameterAround(type, named.text) ? { name: named.text, side: 'static' } : null;
+  }
+  if (t === 'intersection_type') {
+    return membersOf(type).map(read).find((side) => side !== null) ?? null;
+  }
+  if (t === 'union_type') {
+    const present = membersOf(type).filter((member) => !(nodeType(member) === 'literal_type' && (member.text === 'undefined' || member.text === 'null')));
+    return present.length === 1 ? read(present[0]) : null;
+  }
+  if (t === 'type_identifier') {
+    const typeParameter = typeParameterAround(type, type.text);
+    if (typeParameter === null) return { name: type.text, side: 'instance' };
+    const constraint = typeParameter.childForFieldName('constraint');
+    return constraint === null ? null : read(typesIn(constraint)[0]);
+  }
+  if (t === 'generic_type') {
+    const name = type.childForFieldName('name');
+    const typeArguments = type.childForFieldName('type_arguments');
+    if (name === null || nodeType(name) !== 'type_identifier') return null;
+    const first = typeArguments === null ? undefined : typesIn(typeArguments)[0];
+    const isTheLibrarys = typeParameterAround(name, name.text) === null && !isTypeNameOfFile(name, name.text);
+    if (isTheLibrarys && name.text === 'Record') return null;
+    if (isTheLibrarys && SAME_MEMBERS_WRAPPERS.has(name.text)) return read(first);
+    if (isTheLibrarys && name.text === 'InstanceType') {
+      const made = read(first);
+      return made !== null && made.side === 'static' ? { name: made.name, side: 'instance' } : null;
+    }
+    return read(name);
+  }
+  return null;
+}
+
+/** Whether a function around `at` has a parameter called `name`. */
+function isParameterAround(at: SyntaxNode, name: string): boolean {
+  for (let node = at.parent; node !== null; node = node.parent) {
+    if (NESTED_FUNCTION_TYPES.has(nodeType(node)) && declaredParams(node).has(name)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the file of `at` imports `name` or declares a type of that name at
+ * top level, exported or not, `declare`d or not. A module's path is not a
+ * name, and a function is not a type.
+ */
+function isTypeNameOfFile(at: SyntaxNode, name: string): boolean {
+  let root = at;
+  while (root.parent !== null) root = root.parent;
+  return nodeNamedChildren(root).some((statement) => {
+    const t = nodeType(statement);
+    if (t === 'import_statement') return (findChildByType(statement, 'import_clause')?.text ?? '').split(/[^\w$]+/).includes(name);
+    // `import X = a.B`
+    if (t === 'import_alias') return findChildByType(statement, 'identifier')?.text === name;
+    const exported = t === 'export_statement' ? statement.childForFieldName('declaration') : statement;
+    const declaration = exported !== null && nodeType(exported) === 'ambient_declaration' ? exported.namedChildren[0] ?? null : exported;
+    return declaration !== null && LOCAL_TYPE_DECLARATION_TYPES.has(nodeType(declaration)) && declaration.childForFieldName('name')?.text === name;
+  });
+}
+
+/**
+ * The type parameter called `name` that the code at `at` is in the reach of,
+ * or null. A decorator is outside what it is on: one on a class is not in the
+ * reach of the class's type parameters, nor one on a parameter of its
+ * function's. A member's decorator is inside the class.
+ */
+function typeParameterAround(at: SyntaxNode, name: string): SyntaxNode | null {
+  let outside: SyntaxNode | null = null;
+  for (let node = at.parent, below = at; node !== null; below = node, node = node.parent) {
+    if (nodeType(below) === 'decorator') {
+      // On a parameter, the function is two up: the parameter list is between.
+      outside = NESTED_CLASS_TYPES.has(nodeType(node)) ? node : PARAMETER_TYPES.has(nodeType(node)) ? node.parent?.parent ?? null : null;
+    }
+    if (outside !== null && node.id === outside.id) continue;
+    const list = findChildByType(node, 'type_parameters');
+    const found = list === null ? undefined : nodeNamedChildren(list).find((p) => p.childForFieldName('name')?.text === name);
+    if (found !== undefined) return found;
+  }
+  return null;
+}
+
+const PARAMETER_TYPES = new Set(['required_parameter', 'optional_parameter']);
+const LOCAL_TYPE_DECLARATION_TYPES = new Set([
+  'class_declaration', 'abstract_class_declaration', 'interface_declaration', 'type_alias_declaration', 'enum_declaration',
+]);
+
+/**
+ * Whether a block around `at` declares a type called `name`. A type is
+ * visible in the whole of its block, before its declaration too.
+ */
+function isDeclaredInABlock(at: SyntaxNode, name: string): boolean {
+  for (let node = at.parent; node !== null; node = node.parent) {
+    if (!BLOCK_SCOPE_TYPES.has(nodeType(node))) continue;
+    // A `case` is not a block of its own: its statements are the switch's.
+    const statements = nodeNamedChildren(node).flatMap((child) => (nodeType(child) === 'switch_case' || nodeType(child) === 'switch_default' ? nodeNamedChildren(child) : [child]));
+    if (statements.some((child) => LOCAL_TYPE_DECLARATION_TYPES.has(nodeType(child)) && child.childForFieldName('name')?.text === name)) return true;
+  }
+  return false;
 }
 
 /** Annotated (non-property) parameters → bare-name receiver bindings. */
@@ -2135,8 +2281,8 @@ function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
     const pt = nodeType(param);
     if (pt !== 'required_parameter' && pt !== 'optional_parameter') continue;
     if (findChildByType(param, 'accessibility_modifier') !== null) continue; // handled as a field
-    // `this: T` says what `this` is in the function, in place of the class it is written in.
-    const name = findChildByType(param, 'identifier')?.text ?? (isThisParameter(param) ? 'this' : null);
+    // A `this` parameter is not here: `emitCallEdges` reads its type whole.
+    const name = isThisParameter(param) ? null : findChildByType(param, 'identifier')?.text ?? null;
     const type = annotationTypeName(param);
     if (name !== null && type !== null) bindings.push({ receiver: name, type, resolution: 'parameter_type' });
   }
@@ -2574,14 +2720,21 @@ function typeRefName(typeRef: SyntaxNode): string | null {
   return null;
 }
 
-/** Resolve the named type from a node's `type_annotation` child, if simple. */
+/**
+ * Resolve the named type from a node's `type_annotation` child, if simple.
+ * Null for a name that is a type parameter where it is written, or a type
+ * declared in a block around it: neither is the file's declaration of that
+ * name (D169).
+ */
 function annotationTypeName(node: SyntaxNode): string | null {
   const annotation = findChildByType(node, 'type_annotation');
   if (annotation === null) return null;
   for (const child of nodeNamedChildren(annotation)) {
     const t = nodeType(child);
-    if (t === 'type_identifier') return child.text;
-    if (t === 'generic_type') return specifierName(child, 'name') ?? null;
+    const name = t === 'type_identifier' ? child.text : t === 'generic_type' ? specifierName(child, 'name') ?? null : undefined;
+    if (name === undefined) continue;
+    if (name === null) return null;
+    return typeParameterAround(child, name) !== null || isDeclaredInABlock(child, name) ? null : name;
   }
   return null;
 }

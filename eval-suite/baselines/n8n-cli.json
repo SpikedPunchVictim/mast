@@ -1,7 +1,7 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-10T17:07:40.754Z",
+  "ran_at": "2026-10-10T19:18:10.258Z",
   "typescript": "5.9.3",
   "label": "interface methods",
   "root": "n8n-ref",
@@ -14,8 +14,8 @@
   "corpus_hash": "8eb64b26d2896eeaf36bf7f35719d4b09c7448adf183a792bd03511455e71620",
   "program_source_files": 9589,
   "repeated_symbol_rows": 4,
-  "wall_ms": 12586,
-  "peak_rss_mb": 2458
+  "wall_ms": 14889,
+  "peak_rss_mb": 1858
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 4965,

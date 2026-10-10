@@ -1,0 +1,2 @@
+export class Store { get(k: string): string { return k; } }
+export class Box<Store> { static make(s: Store): void { s.get('a'); } }

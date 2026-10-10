@@ -1,0 +1,15 @@
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} e(): void {} f(): void {} g(): void {} h(): void {} i(): void {} j(): void {} k(): void {} l(): void {} m2(): void {} n(): void {} o(): void {} }
+export abstract class M {
+  accessor acc: Repo = new Repo();
+  static accessor sacc: Repo = new Repo();
+  declare decl: Repo;
+  declare static sdecl: Repo;
+  abstract abs: Repo;
+  private static ps: Repo = new Repo();
+  static readonly sr: Repo = new Repo();
+  static #priv: Repo = new Repo();
+  #ipriv: Repo = new Repo();
+  opt?: Repo;
+  inst(): void { this.acc.a(); this.decl.b(); this.abs.c(); this.ps.d(); this.sacc.e(); this.sdecl.f(); this.#ipriv.n(); this.opt?.o(); }
+  static stat(): void { this.sacc.g(); this.sdecl.h(); this.ps.i(); this.sr.j(); this.acc.k(); this.decl.l(); this.abs.m2(); }
+}
