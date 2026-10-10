@@ -1,0 +1,6 @@
+extensions/copilot/src/util/vs/base/common/observableInternal/observables/baseObservable.ts:ConvenientObservable.flatten > extensions/copilot/src/util/vs/base/common/observableInternal/observables/baseObservable.ts:ConvenientObservable.read
+src/vs/base/common/observableInternal/observables/baseObservable.ts:ConvenientObservable.flatten > src/vs/base/common/observableInternal/observables/baseObservable.ts:ConvenientObservable.read
+src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.createAppend > src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.createObservable
+src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.createInContents > src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.createAppend
+src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.instantiateAppend > src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.instantiateObservable
+src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.instantiateInContents > src/vs/platform/domWidget/browser/domWidget.ts:DomWidget.instantiateAppend

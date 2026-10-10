@@ -23,6 +23,15 @@ export class Node {
     this.getInput();
     this.helpers.request();
   }
+  // made of the class: `this` is still the class
+  same(this: Readonly<Node>): void {
+    this.getInput();
+  }
+  // defaulted to `this`, which is not a `this` parameter
+  again(self = this): void {
+    void self;
+    this.getInput();
+  }
   static make(): Node {
     return new Node(new Client());
   }

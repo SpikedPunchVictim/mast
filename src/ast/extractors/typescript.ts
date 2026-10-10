@@ -1993,16 +1993,19 @@ function emitCallEdges(
 ): void {
   const env = new LocalTypeEnvironment();
   seedFileScope(env);
-  // A `this` parameter says what `this` is, whatever it is typed as: the class
-  // the method is written in is then not the receiver, and its fields are not
-  // the receiver's (D170).
-  // Not when the type is written with `typeof` the class, as typeorm's statics
-  // are (`this: { new (): T } & typeof BaseEntity`): that says it is the class.
-  const thisParam = paramsNode === null ? undefined : nodeNamedChildren(paramsNode).find((param) => findChildByType(param, 'this') !== null);
-  const className = classScopeBindings.find((b) => b.receiver === 'this')?.type;
-  const thisType = thisParam === undefined ? '' : findChildByType(thisParam, 'type_annotation')?.text ?? '';
-  const isTheClass = className !== undefined && thisType.split(/[^\w$]+/).some((word, i, words) => word === className && words[i - 1] === 'typeof');
-  const dropsClassThis = thisParam !== undefined && !isTheClass;
+  // A `this` parameter typed as something else says `this` is not the class the
+  // method is written in, and the class's fields are not the receiver's (D170).
+  // One whose type is made of the class is left alone: `this: this`,
+  // `Readonly<Foo>`, typeorm's `{ new (): T } & typeof BaseEntity`, `typeof` the
+  // class above, a type parameter constrained to any of them.
+  const thisType = thisParameterType(paramsNode);
+  const ownNames = new Set(['this', ...classScopeBindings.filter((b) => b.receiver === 'this' || b.receiver === 'super').map((b) => b.type)]);
+  // `this: T` is read by what `T` is constrained to. A type parameter the
+  // annotation only uses (`this: Ctor<T>`) says nothing of what `this` is.
+  const typeParameters = paramsNode?.parent == null ? null : findChildByType(paramsNode.parent, 'type_parameters');
+  const ownTypeParameter = thisType === null || typeParameters === null ? undefined
+    : nodeNamedChildren(typeParameters).find((p) => p.childForFieldName('name')?.text === thisType.replace(/^:\s*/, '').trim());
+  const dropsClassThis = thisType !== null && !`${thisType} ${ownTypeParameter?.text ?? ''}`.split(/[^\w$]+/).some((word) => ownNames.has(word));
   for (const b of classScopeBindings) {
     const isOfThis = b.receiver === 'this' || b.receiver.startsWith('this.');
     if (!(dropsClassThis && isOfThis)) env.recordReceiverType(b.receiver, b.type, b.resolution);
@@ -2113,6 +2116,18 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
   return bindings;
 }
 
+/** Whether a parameter is the `this` parameter. One that is only defaulted to `this` is not. */
+function isThisParameter(param: SyntaxNode): boolean {
+  const pattern = param.childForFieldName('pattern');
+  return pattern !== null && nodeType(pattern) === 'this';
+}
+
+/** The annotation of the `this` parameter, as written, or null when there is none. */
+function thisParameterType(paramsNode: SyntaxNode | null): string | null {
+  const param = paramsNode === null ? undefined : nodeNamedChildren(paramsNode).find(isThisParameter);
+  return param === undefined ? null : findChildByType(param, 'type_annotation')?.text ?? null;
+}
+
 /** Annotated (non-property) parameters → bare-name receiver bindings. */
 function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
   const bindings: ReceiverBinding[] = [];
@@ -2121,7 +2136,7 @@ function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
     if (pt !== 'required_parameter' && pt !== 'optional_parameter') continue;
     if (findChildByType(param, 'accessibility_modifier') !== null) continue; // handled as a field
     // `this: T` says what `this` is in the function, in place of the class it is written in.
-    const name = findChildByType(param, 'identifier')?.text ?? findChildByType(param, 'this')?.text ?? null;
+    const name = findChildByType(param, 'identifier')?.text ?? (isThisParameter(param) ? 'this' : null);
     const type = annotationTypeName(param);
     if (name !== null && type !== null) bindings.push({ receiver: name, type, resolution: 'parameter_type' });
   }

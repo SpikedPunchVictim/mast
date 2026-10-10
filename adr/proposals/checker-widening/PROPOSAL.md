@@ -1184,6 +1184,55 @@ class: `this.m()` in the same file went from 8,997 agreeing to 8,965
 `this` as the class. The union total alone would not have shown it: it was read by call
 form.
 
-**Not done.** No adversarial review pass was run on this change. A `this` parameter typed
-`this: typeof Other` or with a type that has no one name binds nothing, so those calls
-have no edge. A nested function with its own `this` parameter is not read.
+**Not done.** A `this` parameter typed `this: typeof Other` or with a type that has no
+one name binds nothing, so those calls have no edge. A nested function with its own
+`this` parameter is not read. The review this paragraph first said had not been run is
+the next section; the table above is as committed in `09cbdd5` and its numbers for n8n,
+vscode and nest still hold after the review's changes.
+
+## A `this` parameter, reviewed (2026-10-10)
+
+An adversarial review pass was run on `09cbdd5` after it was committed, so what follows
+is a correction, not a check. Each finding was reproduced before it was acted on.
+
+**What the review found.**
+
+| | Finding | Outcome |
+|---|---|---|
+| F1 | A parameter whose default value is `this` (`again(self = this)`) was taken for a `this` parameter: the first `this` node under the parameter was read, and the default is one | Fixed. The parameter's pattern is read, not its first `this` child. Test and fixture case `Node.again` |
+| F2 | The class was dropped as the receiver for every annotation except `typeof` the class, so `this: this`, `this: Foo`, `Readonly<Foo>`, `Foo & {…}`, `<T extends typeof Foo>(this: T)` and `typeof` the class above lost a right edge. None of n8n's, vscode's or nest's pairs was one of these, which is why the corpus did not show it | Fixed, by the rule below. Test and fixture case `Node.same` |
+| F3 | An annotation that mentions the class without being it (`InstanceType<typeof Model>` in a static, `typeof Model` in an instance method, `Holder<typeof Model>`) leaves `this` as the class on the scope's side | Open, D171. Reproduced on a small scratch fixture, indexed and scored: reference 6, mast 3, agree 0, wrong 3. No pair of this form is in any corpus card |
+| T | The test "drops the class's field bindings" used a field with no type annotation, which binds nothing, so it passed with the drop removed. The ledger said both tests had been seen failing | The field is annotated, the test was seen failing with the drop removed, and D170's row is corrected |
+| D | `MAST_SPEC.md` described the exception as wider than the code; the claims for nest and vscode had no file kept | Spec paragraph rewritten; `nest-analysis.out.txt` and `vscode-wrong-gone.txt` kept |
+
+**The rule now.** The class stops being the receiver only when the annotation's words
+mention none of `this`, the class's name and the name of the class above it. When the
+annotation is exactly one of the method's own type parameters, that parameter's
+constraint is read with it. It is a rule over words, not types, and it errs toward
+keeping the class: D171 is what that costs.
+
+**A second cut that was wrong, and vscode caught it.** The constraint of every type
+parameter of the method was read at first. `DomWidget`'s statics are written
+`static createAppend<TArgs extends unknown[], T extends DomWidget>(this: DomWidgetCtor<TArgs, T>, …)`: the class's name
+is in a type parameter the annotation only uses, so four of the six wrong edges came
+back (two gone, not six). Only the type parameter that is the annotation is read now. A
+test pins it, and the six that are gone are listed in `vscode-wrong-gone.txt`.
+
+**Against the compiler, after the review** (same script, same corpora; the base is the
+baselines of `09cbdd5` for the four comparisons, and s17's cards for the rest).
+
+| | n8n, 80 projects | vscode | nest | this repository | shapes fixture |
+|---|---|---|---|---|---|
+| agree | 54,420 | 177,960 | 3,792 | 1,040 | +2 |
+| wrong | 0 | 204 | 0 | 0 | 0 |
+| agreed in s17, not now | 0 | 0 | 0 | not counted | not counted |
+| wrong in s17, gone | 0 | 6 | 0 | 0 | 0 |
+
+All measured. n8n's `this.m()` to another file is 1,794 agreeing and 1,933 lacking, and
+in the same file 8,997 and 2, as before the review. This repository's five more than
+`09cbdd5` are calls of the two helpers the fix added to the extractor; the fixture's two
+are `Node.same` and `Node.again`. The four `compare` runs pass.
+
+**Not checked.** F2's forms are pinned by tests and one fixture case, not by a corpus:
+no corpus has a pair that moved. Why 1,933 pairs on n8n still lack was not looked into.
+The review's own completeness was not tested by a second pass.

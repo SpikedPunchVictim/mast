@@ -198,4 +198,7 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each new card with the baseline it replaced (s17's). Made with `s17-interface-method-rows-built/run-all.sh`; the shapes card was made again after the fixture gained its last case |
 | `n8n-80.json` | The 80-project union with the final build. Its base is `s17-interface-method-rows-built/n8n-80.json` |
 | `n8n-80-first-cut.json` | The same with the first cut, which dropped the class's `this` for any `this` parameter: 32 pairs written `this.m()`, same file, no longer agree |
-| `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <s17 card> <new card>`. The cards are not kept |
+| `n8n-80.json` (replaced) | Made again with the build after the review; the totals are the same as the one committed in `09cbdd5` |
+| `vscode-analysis.out.txt`, `nest-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <s17 card> <new card>`, with the build after the review. The cards are not kept |
+| `vscode-wrong-gone.txt` | The six call pairs that were `wrong` in s17's vscode card and are in no bucket now |
+| `*-compare-after-review.out.txt` | `graph-scorecard.mjs compare` of each card made after the review with the baseline of `09cbdd5` it replaced. All four pass |

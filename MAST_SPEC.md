@@ -2601,13 +2601,20 @@ two differ only when the class's instances are not of the interface's type.
 **A `this` parameter.** A function may say what its `this` is:
 `function run(this: Context)`, or `execute(this: Context)` as a method. `this.m()` in
 it, and in an arrow inside it, is then a call on a receiver of that type, with the
-`resolution` of any other annotated parameter (`parameter_type`). In a method the
-class it is written in is not the receiver: neither `this.m()` nor `this.field.m()`
-is read against the class, whatever the parameter's type is (D170). One form is the
-exception: a type written with `typeof` the class, as in
-`static count<T>(this: { new (): T } & typeof BaseEntity)`, says the receiver is the
-class, and `this` stays the class. A member of a member of the parameter's type
-(`this.helpers.request()`) is not read.
+`resolution` of any other annotated parameter (`parameter_type`). A parameter that is
+only defaulted to `this` (`self = this`) is not one. A member of a member of the
+parameter's type (`this.helpers.request()`) is not read.
+
+In a method, whether the class is still the receiver is decided by the words of the
+annotation. When it names neither the class, nor the class it extends, nor `this`
+(`execute(this: Context)`, `this: { run(): void }`), the class is not the receiver:
+`this.m()` and `this.field.m()` are not read against it (D170). When it does
+(`this: this`, `this: Foo`, `Readonly<Foo>`, `Foo & { x: number }`,
+`{ new (): T } & typeof BaseEntity`, or a type parameter of the method constrained to
+one of these), `this` is read as it is in any other method of the class. That second
+half is a guess by words and is wrong for some types that mention the class without
+being it: `InstanceType<typeof C>` in a static method, `typeof C` in an instance
+method, `Holder<typeof C>` (D171, open).
 
 The walk also stops with no edge at a class that has a field of the name, the
 receiver's own class included: `handle = () => {}`, `declare handle: …` and

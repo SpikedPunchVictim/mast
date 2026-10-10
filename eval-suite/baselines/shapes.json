@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-10T08:41:50.114Z",
+  "ran_at": "2026-10-10T17:06:03.951Z",
   "typescript": "5.9.3",
-  "label": "this parameter",
+  "label": "interface methods",
   "root": "resolver-shapes",
   "tsconfig": "tsconfig.json",
   "prefix": "",
@@ -11,11 +11,11 @@
   "workspace_packages_mapped_to_source": 3,
   "scored_typescript_files": 55,
   "tsconfig_files": 54,
-  "corpus_hash": "8496a9a60eb16eef44370e80db7193de61b96ecc923be53dcd63652c35960d17",
+  "corpus_hash": "4eb373f2d559b9da6fe6b061364308a1cbb6202abd580afaf06c1f623d158630",
   "program_source_files": 232,
   "repeated_symbol_rows": 3,
-  "wall_ms": 437,
-  "peak_rss_mb": 318
+  "wall_ms": 390,
+  "peak_rss_mb": 316
  },
  "notes": {
   "call through a variable, judged by its signature": 2,
@@ -103,12 +103,14 @@
     "packages/static-instance/src/st.ts:P > packages/static-instance/src/st.ts:P.save",
     "packages/this-parameter/src/types.ts:Client > packages/this-parameter/src/types.ts:Client.request",
     "packages/this-parameter/src/types.ts:Context > packages/this-parameter/src/types.ts:Context.getInput",
+    "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.again",
     "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.build",
     "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.constructor",
     "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.execute",
     "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.make",
-    "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.plain"
+    "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.plain",
+    "packages/this-parameter/src/use.ts:Node > packages/this-parameter/src/use.ts:Node.same"
    ],
    "wrong": [],
    "lacks": [],
@@ -194,12 +196,14 @@
     "packages/tagged-template/src/use.ts:bare > packages/tagged-template/src/tag.ts:css",
     "packages/tagged-template/src/use.ts:heldByAConstant > packages/tagged-template/src/tag.ts:html",
     "packages/tagged-template/src/use.ts:viaNamespace > packages/tagged-template/src/tag.ts:css",
+    "packages/this-parameter/src/use.ts:Node.again > packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:Node.build > packages/this-parameter/src/use.ts:Node.make",
     "packages/this-parameter/src/use.ts:Node.execute > packages/this-parameter/src/types.ts:Context.getInput",
     "packages/this-parameter/src/use.ts:Node.make > packages/this-parameter/src/types.ts:Client",
     "packages/this-parameter/src/use.ts:Node.make > packages/this-parameter/src/use.ts:Node.constructor",
     "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/types.ts:Client.request",
     "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/use.ts:Node.getInput",
+    "packages/this-parameter/src/use.ts:Node.same > packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:run > packages/this-parameter/src/types.ts:Context.getInput"
    ],
    "wrong": [
@@ -566,12 +570,14 @@
     "packages/this-parameter/src/types.ts:Context exported=true",
     "packages/this-parameter/src/types.ts:Context.getInput exported=true",
     "packages/this-parameter/src/use.ts:Node exported=true",
+    "packages/this-parameter/src/use.ts:Node.again exported=true",
     "packages/this-parameter/src/use.ts:Node.build exported=true",
     "packages/this-parameter/src/use.ts:Node.constructor exported=true",
     "packages/this-parameter/src/use.ts:Node.execute exported=true",
     "packages/this-parameter/src/use.ts:Node.getInput exported=true",
     "packages/this-parameter/src/use.ts:Node.make exported=true",
     "packages/this-parameter/src/use.ts:Node.plain exported=true",
+    "packages/this-parameter/src/use.ts:Node.same exported=true",
     "packages/this-parameter/src/use.ts:run exported=true",
     "packages/ui/src/components/Button.ts:Button exported=true",
     "packages/ui/src/index.ts:Button exported=true"
@@ -788,12 +794,14 @@
     "packages/static-instance/src/st.ts:P.save",
     "packages/this-parameter/src/types.ts:Client.request",
     "packages/this-parameter/src/types.ts:Context.getInput",
+    "packages/this-parameter/src/use.ts:Node.again",
     "packages/this-parameter/src/use.ts:Node.build",
     "packages/this-parameter/src/use.ts:Node.constructor",
     "packages/this-parameter/src/use.ts:Node.execute",
     "packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:Node.make",
-    "packages/this-parameter/src/use.ts:Node.plain"
+    "packages/this-parameter/src/use.ts:Node.plain",
+    "packages/this-parameter/src/use.ts:Node.same"
    ],
    "wrong": [],
    "lacks": [],
@@ -966,8 +974,10 @@
     "packages/property-override/src/child.ts:Over.use > packages/property-override/src/child.ts:Over.acc@26",
     "packages/property-override/src/child.ts:Over.use > packages/property-override/src/child.ts:Over.m",
     "packages/static-instance/src/st.ts:K.inst > packages/static-instance/src/st.ts:P.save",
+    "packages/this-parameter/src/use.ts:Node.again > packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:Node.build > packages/this-parameter/src/use.ts:Node.make",
-    "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/use.ts:Node.getInput"
+    "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/use.ts:Node.getInput",
+    "packages/this-parameter/src/use.ts:Node.same > packages/this-parameter/src/use.ts:Node.getInput"
    ],
    "wrong": [],
    "lacks": [],
@@ -1142,8 +1152,10 @@
     "packages/property-override/src/child.ts:Over.use > packages/property-override/src/child.ts:Over.acc@26",
     "packages/property-override/src/child.ts:Over.use > packages/property-override/src/child.ts:Over.m",
     "packages/static-instance/src/st.ts:K.inst > packages/static-instance/src/st.ts:P.save",
+    "packages/this-parameter/src/use.ts:Node.again > packages/this-parameter/src/use.ts:Node.getInput",
     "packages/this-parameter/src/use.ts:Node.build > packages/this-parameter/src/use.ts:Node.make",
-    "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/use.ts:Node.getInput"
+    "packages/this-parameter/src/use.ts:Node.plain > packages/this-parameter/src/use.ts:Node.getInput",
+    "packages/this-parameter/src/use.ts:Node.same > packages/this-parameter/src/use.ts:Node.getInput"
    ],
    "wrong": [],
    "lacks": [],
