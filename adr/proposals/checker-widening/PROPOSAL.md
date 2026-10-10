@@ -1395,3 +1395,50 @@ built; P3 stays the only route to them. Of the rest, the two `this`-parameter gr
 and four small groups (a field set from `new X()`, a field typed `X | null`, a `readonly`
 parameter property, an inherited field) are about 690 pairs, each a local rule. Those go
 first, smallest rule first, each with its own tests and corpus run.
+
+## What a field or a parameter holds, read from more than one plain name (2026-10-10): built
+
+The first of the small groups of s20. Each claim the spike read off the extractor was
+first reproduced as a failing test (`field-binding-edges.test.ts`): four of its six tests
+failed for a missing edge, two are controls.
+
+**The change**, all in `src/ast/extractors/typescript.ts`:
+
+- An annotation is read by `classSideOf`, as a `this` parameter's type already was, and
+  binds when it is an instance of one class: `X | null`, `X | undefined`, `(X)`,
+  `Readonly<X>`, a type parameter constrained to `X`. `typeof X` and a union of two bind
+  nothing.
+- A field with no annotation that is set from `new X()` is an `X`.
+- A constructor parameter is a field when marked `readonly` or `override` only, and a
+  parameter property is also a parameter of the constructor under its bare name.
+
+**Measured** (`spikes/s21-field-bindings/`), against the cards of `d7fe019`:
+
+| Corpus | Call pairs newly agreeing | Newly wrong | Newly unjudged |
+|---|---|---|---|
+| n8n, 80 projects | 323 (agree 54,420 to 54,743; lacks 12,313 to 11,990) | 0 | 0 |
+| nest | 140 | 0 | 0 |
+| vscode | 6,460 (agree 177,960 to 184,420) | 12 | 7 |
+| shapes fixture, new package `field-binding` | 16 of its 20 pairs; 4 lack by design | 0 | 0 |
+| this repository | 1 (and 9 new pairs, 5 gone, from the changed source) | 0 | 0 |
+
+The four `compare` runs against the baselines pass. On n8n the gain is 284 pairs written
+`this.field.m()` and 39 written `ident.m()`; s20 put the groups this reaches at about 450,
+and its count was by first call site, so the two are not the same measure.
+
+The 12 wrong pairs on vscode are one case: the receiver is declared `ICodeEditor |
+undefined` (or `| null`) and a guard narrows it before the call, so the compiler has the
+narrower type's method (`IActiveCodeEditor.getModel`, 9 of the 12). That is the edge to the
+declared type's method on a narrowed receiver, accepted earlier; each has a lacking pair of
+the same caller and method name. I read the list and opened one site; the other 11 are
+classed by the analysis script's pairing, not by reading. The 7 unjudged are calls
+between two classes declared in a namespace in one file, which the reference does not read.
+
+**A defect caught on the way, not shipped.** Reading a parameter's type asked which
+parameters the functions around it have, which read their types again: a stack overflow on
+`f(c: typeof X)`, which the indexer reports as a parse warning and then stores nothing for
+the file. This repository's own call oracle test caught it; it is pinned by a `typeof`
+parameter in the new tests. `isParameterAround` now reads names only.
+
+**Not done, not checked.** No adversarial review pass was run on this change. Index time
+was not measured. `typeof X` on a field or parameter still binds nothing.

@@ -2105,14 +2105,16 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
     const mt = nodeType(member);
     if (mt === 'public_field_definition' || mt === 'property_signature') {
       const name = member.childForFieldName('name')?.text ?? null;
-      const type = annotationTypeName(member);
+      // With no annotation, a field set from `new X()` is an X.
+      const type = findChildByType(member, 'type_annotation') !== null
+        ? annotationTypeName(member)
+        : constructionIn(member.childForFieldName('value'))?.className ?? null;
       if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type', isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {
         for (const param of nodeNamedChildren(params)) {
-          // A constructor parameter property carries an accessibility modifier.
-          if (findChildByType(param, 'accessibility_modifier') === null) continue;
+          if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
           const name = findChildByType(param, 'identifier')?.text ?? null;
           const type = annotationTypeName(param);
           if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type' });
@@ -2213,7 +2215,7 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassS
 /** Whether a function around `at` has a parameter called `name`. */
 function isParameterAround(at: SyntaxNode, name: string): boolean {
   for (let node = at.parent; node !== null; node = node.parent) {
-    if (NESTED_FUNCTION_TYPES.has(nodeType(node)) && declaredParams(node).has(name)) return true;
+    if (NESTED_FUNCTION_TYPES.has(nodeType(node)) && declaredParamNames(node).has(name)) return true;
   }
   return false;
 }
@@ -2277,13 +2279,12 @@ function isDeclaredInABlock(at: SyntaxNode, name: string): boolean {
   return false;
 }
 
-/** Annotated (non-property) parameters → bare-name receiver bindings. */
+/** Annotated parameters → bare-name receiver bindings. A parameter property is a parameter too. */
 function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
   const bindings: ReceiverBinding[] = [];
   for (const param of nodeNamedChildren(paramsNode)) {
     const pt = nodeType(param);
     if (pt !== 'required_parameter' && pt !== 'optional_parameter') continue;
-    if (findChildByType(param, 'accessibility_modifier') !== null) continue; // handled as a field
     // A `this` parameter is not here: `emitCallEdges` reads its type whole.
     const name = isThisParameter(param) ? null : findChildByType(param, 'identifier')?.text ?? null;
     const type = annotationTypeName(param);
@@ -2514,6 +2515,21 @@ function declaredParams(fn: SyntaxNode): Map<string, string | null> {
   return declared;
 }
 
+/**
+ * The names of the parameters a function-like node declares. `declaredParams`
+ * reads their types too, and reading a type asks this of the functions around it.
+ */
+function declaredParamNames(fn: SyntaxNode): Set<string> {
+  const single = fn.childForFieldName('parameter');
+  const names = new Set<string>(single === null ? [] : [single.text]);
+  const list = fn.childForFieldName('parameters');
+  for (const param of list === null ? [] : nodeNamedChildren(list)) {
+    const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
+    for (const name of pattern === null ? [] : namesBoundBy(pattern)) names.add(name);
+  }
+  return names;
+}
+
 /** The parameters in a parameter list: name to annotated type, or null. */
 function paramsIn(list: SyntaxNode): Map<string, string | null> {
   const declared = new Map<string, string | null>();
@@ -2724,22 +2740,18 @@ function typeRefName(typeRef: SyntaxNode): string | null {
 }
 
 /**
- * Resolve the named type from a node's `type_annotation` child, if simple.
- * Null for a name that is a type parameter where it is written, or a type
- * declared in a block around it: neither is the file's declaration of that
- * name (D169).
+ * The class an annotated node holds an instance of, read as `classSideOf`
+ * reads a type: `X`, `X | null`, `Readonly<X>`, a type parameter constrained
+ * to `X`. Null for a union of two, for `typeof X`, and for a name that is a
+ * type declared in a block around it, which is not the file's declaration of
+ * that name (D169).
  */
 function annotationTypeName(node: SyntaxNode): string | null {
   const annotation = findChildByType(node, 'type_annotation');
-  if (annotation === null) return null;
-  for (const child of nodeNamedChildren(annotation)) {
-    const t = nodeType(child);
-    const name = t === 'type_identifier' ? child.text : t === 'generic_type' ? specifierName(child, 'name') ?? null : undefined;
-    if (name === undefined) continue;
-    if (name === null) return null;
-    return typeParameterAround(child, name) !== null || isDeclaredInABlock(child, name) ? null : name;
-  }
-  return null;
+  const type = annotation === null ? undefined : typesIn(annotation)[0];
+  // `typeof X` is the class and not an instance: a binding has no side to say so.
+  const named = type === undefined ? null : classSideOf(type, null);
+  return type === undefined || named === null || named.side !== 'instance' || isDeclaredInABlock(type, named.name) ? null : named.name;
 }
 
 /**

@@ -68,6 +68,7 @@ commit that files it. The directory is left out of this repository's own index
 | `this-parameter` | D170: a method with a `this` parameter had its calls on `this` stored to the class it is written in. Also the calls the parameter now reaches, from a function and from an arrow in it (MAST_SPEC §10.3.1) |
 | `this-parameter` (`sides.ts`) | D171: what the type of a `this` parameter says of the class and its side (an instance in a static, the class in an instance method, another class that holds it), and the forms a review of the first fix found lost or wrong (`Readonly<this>`, `Pick`, `X \| undefined`, an intersection read by its first member). D172: a field declared on both sides of a class |
 | `type-name-scope` | D169: a receiver typed with a type parameter, or with a class declared in a function, that has the name of a top-level class |
+| `field-binding` | s20: a field set from `new X()` with no annotation, a type written `X \| null`, a constructor parameter marked `readonly` only, a type parameter constrained to a class. Three calls there have no edge by design: a field set from a call, a union of two classes, `typeof X` |
 
 The n8n copy has to have its workspace packages built, as for the graph-reference spike
 (`adr/proposals/graph-reference/spikes/RESULTS.md`). `packages/cli` takes about 15 s and

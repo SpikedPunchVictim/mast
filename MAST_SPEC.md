@@ -1681,7 +1681,7 @@ differently:
   symbol. The `resolution` field names how: nine values come from the local heuristic
   resolver (§10.3) — `import` (a call of a top-level named import), `same_file` (call
   site and definition in the same file), `field_type` (`this.x.m()` where `x` is a
-  class field with a type annotation), `parameter_type` (a method call on a parameter
+  class field with a type annotation, or one set from `new Foo()`), `parameter_type` (a method call on a parameter
   property or annotated parameter), `new_expression` (a method call on a local bound
   by `const x = new Foo()`), `this_method` (`this.m()`, on the class or the class it
   extends), `super_method` (`super.m()`), `construction` (`new Foo()` itself) and
@@ -2482,8 +2482,9 @@ the identifier match still lands in `identifier_fts` and surfaces as
   the way extends one outside the index, one named by a namespace import, an
   expression (`extends mixin(Base)`), or has two stored `EXTENDS` edges. `new Sub()`
   where `Sub` inherits its constructor goes to `Sub`, not to the constructor inherited.
-- **A receiver annotated with a union.** `function f(repo: UserRepository | undefined) {
-  repo?.find() }`.
+- **A receiver annotated with a union of two types.** `function f(repo: UserRepository |
+  AdminRepository) { repo.find() }`. `UserRepository | undefined` is read as
+  `UserRepository` (see "What a field or a parameter holds" below).
 - **An element or property of a typed value.** `repos[0].find()`, `this.ctx.repo.find()`.
 - **Namespace imports.** `import * as lib from './lib'; lib.Repo.create()`. A default
   import is tracked since 2026-10-09 (D130): `import Repo from './repo'` is stored as an
@@ -2633,11 +2634,23 @@ in, and on the side `this` is: a static field in a static method, in a static
 field's initializer or under `this: typeof C`, an instance field otherwise (D172). A
 constructor's parameter property is an instance field.
 
+**What a field or a parameter holds.** The annotation of a field, a parameter
+property, a parameter or a nested function's parameter is read as the type of a
+`this` parameter is, above, and binds the name when it is an instance of one class:
+`X`, `X | null`, `X | undefined`, `(X)`, `Readonly<X>`, a type parameter constrained
+to `X`. A union of two types, an object type and `typeof X` bind nothing (a binding
+has no side to say "the class itself"). A field with no annotation that is set from
+`new X()` is an `X`; one set from anything else binds nothing, and an annotation
+is read in place of the initializer when a field has both. A constructor parameter
+is a field when it is marked with an accessibility modifier, `readonly` or
+`override`, and is also a parameter of the constructor under its bare name.
+
 **A type name is read where it is written.** The type a parameter or a field is
-annotated with names nothing, and the call on it has no edge, when the name is a
-type parameter of a function, a method or a class around the annotation, or a
+annotated with is not the file's declaration of that name when the name is a
+type parameter of a function, a method or a class around the annotation (it is then
+what the type parameter is constrained to, or nothing), or a
 class, an interface, a type alias or an enum declared in a block of a function
-around it (D169). A decorator is outside what it is on: the type parameters of a
+around it, which names nothing and leaves the call with no edge (D169). A decorator is outside what it is on: the type parameters of a
 class are not in reach of the class's own decorators, nor those of a method in reach
 of its parameters' decorators, while a member's decorator is inside the class.
 

@@ -224,3 +224,12 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `why-lacking.mjs <corpus root> <graph.db> <s1 summary.json> <s1 work dir of cards> <scratch dir> <out dir> [--jobs N]` | For every call pair the 80-project union lacks: what the receiver of its first call site is, what the callee is, and whether a resolver following only declared types reaches the compiler's target. Reads the corpus, the index and s1's cards; writes `n8n.json` and `summary.txt` to the out dir and `pairs.jsonl` to the scratch dir. The scorecard's pair-forming code is copied into it (the scorecard runs on import), and the copy is checked by finding every lacking pair again with the same "written as" row. About 85 s with `--jobs 4` |
 | `n8n.json` | Counts per group, with up to five example sites each. Paths are relative to the n8n root. Over the index and cards of `d7fe019` (`s19-type-names-and-this-sides/n8n-80.json`) |
 | `summary.txt` | The same as text: the cross-check, the split by verdict, and the groups per "written as" row |
+
+## s21 — what a field or a parameter holds (`spikes/s21-field-bindings/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card made by `s17-interface-method-rows-built/run-all.sh` with the baseline of `d7fe019` it replaced. All four pass |
+| `n8n-80.json` | The 80-project union. Its base is `s19-type-names-and-this-sides/n8n-80.json` |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of d7fe019> <new card>`. The cards are not kept |
+| `vscode-newly-wrong-and-unjudged.txt` | The 12 and the 7 keys |
