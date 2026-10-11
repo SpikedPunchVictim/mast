@@ -1543,7 +1543,7 @@ parameter, a parameter, a field or a variable with an annotation) with a union o
 more object types once `null` and `undefined` are taken out. The questions are in the
 script's header and were written before the run.
 
-**Measured, n8n only** (`n8n.json`; per-site records in `sites.jsonl.gz`):
+**Measured, n8n** (`n8n.json`; per-site records in `n8n-sites.jsonl.gz`):
 
 | | Sites |
 |---|---|
@@ -1578,3 +1578,39 @@ measured. The declared type was read with the checker, so 805 is an upper bound 
 reader of the annotation's syntax reaches: an inline union of plain names (697 of the 805)
 is within reach of what s22 built, a union behind a name (108) needs the alias read as a
 union. Whether a guard narrows the receiver was answered only for the 805: it never did.
+
+### The same count on vscode: the opposite picture
+
+Run the same day with `--single` on the graph and card of `ddd2a7f` (`vscode.json`,
+`vscode-sites.jsonl.gz`). The n8n run was repeated after the script gained that mode and
+gave the same numbers.
+
+| | n8n | vscode |
+|---|---|---|
+| Sites with a receiver declared with a union of object types | 1,451 | 802 |
+| Every member declares the method in an indexed row | 805 | 423 |
+| … all members lead to one declaration | 791 | 65 |
+| … the members lead to several | 14 | 358 (223 with two, 54 with three, 37 with sixteen) |
+| Edges, one per declaration per site | 829 | 1,475 |
+| The compiler names the same set at the call | 805 | 359 |
+| The compiler names fewer: the receiver was narrowed | 0 | 59 sites, 85 edges it does not name |
+| Lacking pairs matched by one-declaration sites | 618 | 87 |
+| Lacking pairs matched only by several-declaration sites | 23 | 1,349 |
+
+On vscode a union is mostly of classes or interfaces that each declare the method
+(`CodeEditorWidget | DiffEditorWidget`, `CustomTask | ContributedTask`), and the 37 sites
+with sixteen targets are one alias, `ContextKeyExpression`. There the one-declaration rule
+reaches 87 pairs and several edges per call about 1,349 more, of 51,072 lacking.
+
+The 59 narrowed sites are a guard between the declaration and the call
+(`if (a instanceof X) a.m()`), so an edge to each member would include 85 the compiler does
+not name there, and the scorecard would count them wrong. They are edges to a method of
+the declared type on a narrowed receiver, the class already accepted for a single type;
+with a union it is 85 edges at once and not one. 5 more sites differ from the compiler in
+some other way and were not read.
+
+**What the two together say.** The first corpus alone said several edges per call were not
+worth a column. The second says they are most of the gain where unions are of classes. The
+one-declaration rule is still the cheap first step and is safe on both (every such site
+agrees with the compiler on both corpora, 791 and 65). Several edges per call with a
+marker is a real second step, and it needs the narrowing question answered first.

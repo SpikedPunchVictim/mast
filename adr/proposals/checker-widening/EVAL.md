@@ -251,4 +251,5 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 |---|---|
 | `union-receivers.mjs` | Counts the call sites whose receiver is declared with a union, whether every member declares the method in an indexed row, how many declarations the members lead to, and whether the compiler names the same set at the call. Reads the corpus, a `graph.db` and the s1 cards; writes only to its out dir and a scratch dir |
 | `n8n.json`, `summary.txt` | Its result on n8n, with the graph and cards of `ddd2a7f` (s22) |
-| `sites.jsonl.gz` | One record per site |
+| `vscode.json`, `vscode-summary.txt` | Its result on vscode (`--single src/tsconfig.json`), same build |
+| `n8n-sites.jsonl.gz`, `vscode-sites.jsonl.gz` | One record per site |

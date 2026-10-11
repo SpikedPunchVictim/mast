@@ -8,6 +8,16 @@
  *   e.g.  node union-receivers.mjs $T/n8n-ref $T/s22b/n8n/graph.db \
  *              ../s22-alias-receivers/n8n-80.json $T/s22b/work-n8n $T/s23 .
  *
+ * A corpus scored as one project with one card (vscode) is run with
+ *
+ *   node union-receivers.mjs <corpus root> <graph.db> --single <tsconfig> <card.json[.gz]> <scratch dir> <out dir> [name]
+ *
+ *   e.g.  node union-receivers.mjs $T/vscode-ref $T/s22b/vscode/graph.db --single src/tsconfig.json \
+ *              $T/s22b/vscode.json.gz $T/s23-vscode . vscode
+ *
+ * which scores every indexed TypeScript file, as `run-all.sh` does for it, and writes
+ * `<name>.json` and `<name>-summary.txt`.
+ *
  * Reads (never writes): the corpus, the graph.db (read-only), the s1 summary and the cards.
  * Writes: `<out dir>/n8n.json`, `<out dir>/summary.txt`; per-site records go to
  * `<scratch dir>/sites.jsonl`.
@@ -40,6 +50,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 const slugOf = (project) => project.replace(/[^A-Za-z0-9]+/g, '_') || 'root';
@@ -48,23 +59,27 @@ if (process.argv[2] === '--child') await child(JSON.parse(process.argv[3]));
 else parent();
 
 function parent() {
-  const [rootArg, db, summaryPath, cardsDir, scratch, outDir] = process.argv.slice(2);
+  const [rootArg, db, summaryPath, cardsDir, scratch, outDir, name = 'n8n'] = process.argv.slice(2);
+  const single = summaryPath === '--single';
   if (!rootArg || !db || !summaryPath || !cardsDir || !scratch || !outDir) {
     console.error('usage: union-receivers.mjs <corpus root> <graph.db> <s1 summary.json> <cards dir> <scratch dir> <out dir>');
     process.exit(2);
   }
   const root = resolve(rootArg);
-  mkdirSync(scratch, { recursive: true });
-  const sitesPath = join(scratch, 'sites.jsonl');
+  const readCard = (path) => JSON.parse((path.endsWith('.gz') ? gunzipSync(readFileSync(path)) : readFileSync(path)).toString('utf8'));
+  // `--single <tsconfig> <card>`: `cardsDir` is the tsconfig and `scratch`, `outDir`, `name` move one along.
+  const [singleCard, scratchDir, out, outName] = single ? [scratch, outDir, name, process.argv[9] ?? 'corpus'] : [null, scratch, outDir, name];
+  const projects = single ? [''] : JSON.parse(readFileSync(summaryPath, 'utf8')).projects.filter((p) => p.exit === 0).map((p) => p.project);
+
+  mkdirSync(scratchDir, { recursive: true });
+  const sitesPath = join(scratchDir, 'sites.jsonl');
   rmSync(sitesPath, { force: true });
-  const summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
-  const projects = summary.projects.filter((p) => p.exit === 0).map((p) => p.project);
 
   // The union of s1: lacking in some card, agreeing in none.
   const agree = new Set();
   const lacks = new Set();
   for (const project of projects) {
-    const card = JSON.parse(readFileSync(join(cardsDir, `${slugOf(project)}.json`), 'utf8'));
+    const card = readCard(singleCard ?? join(cardsDir, `${slugOf(project)}.json`));
     const calls = card.items['edge: POTENTIAL_CALL'];
     for (const pair of calls.agree) agree.add(pair);
     for (const pair of calls.lacks) lacks.add(pair);
@@ -82,8 +97,8 @@ function parent() {
   const failed = [];
   for (const project of projects) {
     const prefix = project === '' || project === '.' ? '' : `${project}/`;
-    const job = { root, db: resolve(db), tsconfig: join(project, 'tsconfig.json'), prefix, project, out: sitesPath };
-    const run = spawnSync(process.execPath, ['--max-old-space-size=8000', fileURLToPath(import.meta.url), '--child', JSON.stringify(job)], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const job = { root, db: resolve(db), tsconfig: single ? cardsDir : join(project, 'tsconfig.json'), prefix, project, out: sitesPath };
+    const run = spawnSync(process.execPath, [`--max-old-space-size=${single ? '14000' : '8000'}`, fileURLToPath(import.meta.url), '--child', JSON.stringify(job)], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (run.status !== 0) failed.push({ project, error: (run.stderr ?? '').trim().split('\n').slice(-2).join(' | ') });
   }
 
@@ -132,13 +147,13 @@ function parent() {
     Q4_lacking_pairs_matched_by_whole_sites: matched.size,
     Q4_lacking_pairs_matched_only_by_sites_that_are_not_whole: matchedWhenNotWhole.size,
   };
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, 'n8n.json'), `${JSON.stringify(result, null, 1)}\n`);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, `${outName}.json`), `${JSON.stringify(result, null, 1)}\n`);
   const text = Object.entries(result)
     .filter(([key]) => key !== 'Q3_narrowed_sites')
     .map(([key, value]) => `${key}: ${typeof value === 'object' ? `\n${Object.entries(value).map(([k, v]) => `  ${String(v).padStart(7)}  ${k}`).join('\n')}` : value}`)
     .join('\n');
-  writeFileSync(join(outDir, 'summary.txt'), `${text}\n`);
+  writeFileSync(join(out, outName === 'n8n' ? 'summary.txt' : `${outName}-summary.txt`), `${text}\n`);
   console.log(text);
 }
 
