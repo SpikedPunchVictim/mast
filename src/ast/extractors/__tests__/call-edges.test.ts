@@ -753,13 +753,15 @@ describe('extractEdges — a name declared in a block, read by block (D117, D123
     `)).toEqual(['main -> ./local:run']);
   });
 
-  it('stores nothing through a static member of a name another block takes from a dynamic import', () => {
+  // The constant is `pick`, so the call is the one `pick.make()` is (stage 3
+  // of the member types); nothing is stored to `./remote`.
+  it('reads a static member of a constant as its own, not as the dynamic import another block takes', () => {
     expect(calls(`
       export async function main(flag: boolean): Promise<void> {
         if (flag) { const { Other } = await import('./remote'); void Other; }
         else { const Other = pick; Other.make(); }
       }
-    `)).toEqual([]);
+    `)).toEqual(['main -> ./local:pick.make']);
   });
 
   it('stores nothing for a method on `new` of a local that has an imported class\'s name', () => {

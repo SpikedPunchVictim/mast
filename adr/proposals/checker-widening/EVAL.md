@@ -301,3 +301,22 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `before-the-review-fixes/` | The same six outputs for the build the review was given, before the D183 and D184 fixes and the three never-committed ones. Its `n8n-80.json` was not kept: the union totals were the same |
 | `review/` | The adversarial review: its four projects, the author's reproductions (`author/`), scripts, outputs, and `findings.txt`, which says what each finding became and what is still open |
 
+
+## s29 — `ident.m()`, what the receivers are (`spikes/s29-ident-receivers/`)
+
+| File | What it is |
+|---|---|
+| `why-lacking-summary.txt`, `why-lacking-n8n.json`, `why-lacking-pairs.jsonl.gz` | `s20-what-still-lacks/why-lacking.mjs` run again on the n8n index and the 80-project card of `20cc5c3`: each of the 7,767 lacking pairs by how it is written, what its receiver is and whether declarations alone reach the compiler's target. The list under `== ident.m()` is what stage 3 was planned from |
+
+## s30 — a call on a local constant, built (`spikes/s30-local-constants/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card of the stage 3a build with the baseline of `20cc5c3` it replaced. All four pass. The shapes card has the new `local-constant` package in it; it and the card of this repository were made again after the package and the documents were written |
+| `n8n-80.json` | The 80-project union. Its base is `s28-call-in-chain/n8n-80.json` |
+| `mast-analysis.out.txt`, `n8n-core-analysis.out.txt`, `n8n-cli-analysis.out.txt`, `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 20cc5c3> <new card>`. The nest and vscode cards are not kept |
+| `vscode-newly-wrong.txt`, `vscode-newly-wrong-sites.out.txt` | The 17 pairs wrong on vscode's card of this build and not on the card of `20cc5c3`, and for each the call with the lines before it that narrow the constant. `swapDiffSides` has no lines printed by the script; its guard, `!(diffInput instanceof DiffEditorInput)` four lines above the call, was read by hand |
+| `before-the-review-fixes/` | The union and the five analyses for the build before the fixes for an annotated constant, a JSDoc `@type`, an awaited constant and an intersection |
+| `review/` | The adversarial review: its projects, scripts and outputs, and `findings-as-reported.txt`, its report as handed back |
+| `author/` | The author's project for D187 and D188, and `pins.mjs` with its output: 15 mutations against the test file after the fixes |
+| `findings.txt` | What each finding became, what was run again by the author, and what was not checked |

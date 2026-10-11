@@ -1,0 +1,18 @@
+import { Tool, Other, Holder, SubHolder } from './types.js';
+export function jsAnnotated() {
+  const s = new SubHolder();
+  /** @type {Tool} */
+  const t = s.tool;
+  t.run();
+}
+export function jsCast() {
+  const h = new Holder();
+  const t = /** @type {Other} */ (h.tool);
+  t.run();
+}
+export function jsCastDestructured() {
+  const h = new Holder();
+  /** @type {{ tool: Other }} */
+  const { tool } = /** @type {any} */ (h);
+  tool.run();
+}

@@ -1,0 +1,39 @@
+import { Tool, Other, Holder, Maker, Fake } from './types.js';
+const mod = new Maker();
+const modT = mod.make();
+const { tool: modTool } = new Holder();
+const modH = mod.holder();
+export const exp = mod.holder();
+declare const dc: Maker;
+const fk = new Fake();
+export function useMod(): void { modT.run(); }
+export function useMod2(): void { modTool.run(); }
+export function useMod3(): void { modH.tool.run(); }
+export function useMod4(): void { const t = modH.tool; t.run(); }
+export function useMod5(): void { const t = mod.make(); t.run(); }
+export function useMod6(): void { const t = modT; t.run(); }
+export function shadowParam(modT: Other): void { modT.run(); }
+export function shadowMod(mod: Fake): void { const t = mod.make(); t.run(); }
+export function shadowMod2(): void { const mod = fk; const t = mod.make(); t.run(); }
+export function shadowMod3(): void { const t = mod.make(); { const mod = fk; void mod; t.run(); } }
+export function shadowMod4(): void { const t = mod.make(); const g = (mod: Fake): void => { void mod; t.run(); }; void g; }
+export function useExp(): void { exp.tool.run(); }
+export function useExp2(): void { const { tool } = exp; tool.run(); }
+export function useDc(): void { const t = dc.make(); t.run(); }
+export namespace NS { const t = mod.make(); export function f(): void { t.run(); } export function g(): void { const u = mod.holder(); u.tool.run(); } }
+export class WithStatic {
+  static { const t = mod.make(); t.run(); }
+  field = ((): void => { const t = mod.make(); return t.run(); })();
+  arrow = (): void => { const t = mod.make(); t.run(); };
+  static sarrow = (h: Holder): void => { const { tool } = h; tool.run(); };
+  fn = function (h: Holder): void { const t = h.tool; t.run(); };
+  viaOuter = (): void => { modH.tool.run(); };
+}
+const top = mod.make();
+top.run();
+{ const blk = mod.holder(); blk.tool.run(); }
+if (top) { const t = fk.make(); t.run(); }
+export function sameName1(h: Holder): void { const x = h.tool; x.run(); }
+export function sameName2(h: Holder): void { const x = h.other; x.run(); }
+export class SameName { a(h: Holder): void { const x = h.tool; x.run(); } b(h: Holder): void { const x = h.other; x.run(); } }
+export default function (h: Holder): void { const t = h.tool; t.run(); }

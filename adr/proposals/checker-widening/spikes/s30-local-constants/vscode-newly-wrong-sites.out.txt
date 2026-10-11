@@ -1,0 +1,98 @@
+
+## hoverColorPickerParticipant.ts renderHoverParts .getModel
+   111: const editor = this._editor;
+   112: if (hoverParts.length === 0 || !editor.hasModel()) {
+   115: const minimumHeight = editor.getOption(EditorOption.lineHeight) + 8;
+ > 120: const editorModel = editor.getModel();
+
+## copyPasteController.ts doPasteInline .getModel
+   326: if (!editor.hasModel()) {
+   330: const editorStateCts = new EditorStateCancellationTokenSource(editor, CodeEditorStateFlag.Value | CodeEditorStateFlag.Selection, undefined);
+   333: const editor = this._editor;
+   334: if (!editor.hasModel()) {
+ > 337: const model = editor.getModel();
+
+## copyPasteController.ts showPasteAsPick .getModel
+   420: const editor = this._editor;
+   421: if (!editor.hasModel()) {
+ > 424: const model = editor.getModel();
+
+## fileService.ts cloneFile .cloneFile
+   1115: const sourceProvider = await this.withProvider(source);
+   1118: if (sourceProvider === targetProvider && this.getExtUri(sourceProvider).providerExtUri.isEqual(source, target)) {
+   1123: if (sourceProvider === targetProvider && hasFileCloneCapability(sourceProvider)) {
+ > 1124: return sourceProvider.cloneFile(source, target);
+
+## fileService.ts cloneFile .copy
+   1115: const sourceProvider = await this.withProvider(source);
+   1118: if (sourceProvider === targetProvider && this.getExtUri(sourceProvider).providerExtUri.isEqual(source, target)) {
+   1123: if (sourceProvider === targetProvider && hasFileCloneCapability(sourceProvider)) {
+   1136: if (sourceProvider === targetProvider && hasFileFolderCopyCapability(sourceProvider)) {
+ > 1137: return this.writeQueue.queueFor(source, () => sourceProvider.copy(source, target, { overwrite: true }), this.getExtUri(sourceProvider).providerExtUri)
+
+## mainThreadEditors.ts $getDiffInformation .getModel
+   377: const codeEditor = editor.getCodeEditor();
+   378: if (!codeEditor) {
+   382: const codeEditorId = codeEditor.getId();
+   390: if (!codeEditor.hasModel()) {
+ > 394: const quickDiffModelRef = this._quickDiffModelService.createQuickDiffModelReference(codeEditor.getModel().uri);
+
+## mainThreadNotebookEditors.ts $tryRevealRange .cellAt
+   127: const notebookEditor = editor;
+   128: if (!notebookEditor.hasModel()) {
+   132: if (range.start >= notebookEditor.getLength()) {
+ > 136: const cell = notebookEditor.cellAt(range.start);
+
+## diffEditorCommandsService.ts swapDiffSides .toUntyped
+
+## agentSessionsViewer.ts groupSessionsIntoSections .compare
+   1226: const sorter = this.sorter;
+   1227: const sortedSessions = sorter instanceof AgentSessionsSorter
+ > 1228: ? sessions.sort((a, b) => sorter.compare(a, b, true /* prioritize active sessions to keep in-progress/needs-input ones top within each group */))
+
+## chatListRenderer.ts checkpointRestoreNeedsConfirmation .hasEditsInRequest
+   1117: const session = model?.editingSession;
+   1118: if (!model || !(session instanceof AgentHostSnapshotController)) {
+ > 1128: return requests.slice(index).some(request => session.hasEditsInRequest(request.id));
+
+## toggleColumnSelection.ts run ._getViewModel
+   44: const codeEditor = this._getCodeEditor(codeEditorService);
+   47: if (!codeEditor || codeEditor !== this._getCodeEditor(codeEditorService) || oldValue === newValue || !codeEditor.hasModel() || typeof oldValue !== 'bo
+ > 50: const viewModel = codeEditor._getViewModel();
+
+## toggleWordWrap.ts _ensureSyncedWordWrapToggle .getModel
+   192: const originalEditor = this._diffEditor.getOriginalEditor();
+   195: if (!originalEditor.hasModel() || !modifiedEditor.hasModel()) {
+ > 199: const originalTransientState = readTransientState(originalEditor.getModel(), this._codeEditorService);
+   193: const modifiedEditor = this._diffEditor.getModifiedEditor();
+   195: if (!originalEditor.hasModel() || !modifiedEditor.hasModel()) {
+ > 200: const modifiedTransientState = readTransientState(modifiedEditor.getModel(), this._codeEditorService);
+
+## callStackEditorContribution.ts createCallStackDecorations .getModel
+   148: const focusedStackFrame = this.debugService.getViewModel().focusedStackFrame;
+ > 150: this.debugService.getModel().getSessions().forEach(s => {
+   143: const editor = this.editor;
+   144: if (!editor.hasModel()) {
+ > 165: if (candidateStackFrame && this.uriIdentityService.extUri.isEqual(candidateStackFrame.source.uri, editor.getModel()?.uri)) {
+
+## localHistoryFileSystemProvider.ts readFile .readFile
+   133: const provider = await this.withProvider(location);
+   134: if (hasReadWriteCapability(provider)) {
+ > 135: return provider.readFile(location);
+
+## notebookEditorWidget.ts _setMarkupCellEditState .updateEditState
+   3110: const cell = this._getCellById(cellId);
+   3111: if (cell instanceof MarkupCellViewModel) {
+ > 3113: cell.updateEditState(editState, 'setMarkdownCellEditState');
+
+## notebookOutlineDataSource.ts recomputeActive .cellAt
+   193: const notebookEditorWidget = this._editor;
+   195: if (notebookEditorWidget) {//TODO don't check for widget, only here if we do have
+   196: if (notebookEditorWidget.hasModel() && notebookEditorWidget.getLength() > 0) {
+ > 197: const cell = notebookEditorWidget.cellAt(notebookEditorWidget.getFocus().start);
+
+## notebookOutlineDataSource.ts recomputeActive .getFocus
+   193: const notebookEditorWidget = this._editor;
+   195: if (notebookEditorWidget) {//TODO don't check for widget, only here if we do have
+   196: if (notebookEditorWidget.hasModel() && notebookEditorWidget.getLength() > 0) {
+ > 197: const cell = notebookEditorWidget.cellAt(notebookEditorWidget.getFocus().start);

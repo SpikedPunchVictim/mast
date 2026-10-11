@@ -1,0 +1,269 @@
+import { rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, it } from 'vitest';
+import { expectEdges, makeProject, writeFiles } from './graph-fixture.js';
+
+// ---------------------------------------------------------------------------
+// A method called on a local constant (`const q = repo.find(); q.run()`): the
+// constant is what it was set from, so the call is read as one on that
+// expression, by the chain rules (checker-widening, stage 3 of the member
+// types). A name destructured from a constant or a parameter is the member
+// of that name.
+// ---------------------------------------------------------------------------
+
+const TYPES = `export class Tool { run(): void {} }
+export class Other { run(): void {} }
+export class Holder { tool!: Tool; maker!: Maker; }
+export class Maker {
+  make(): Tool { return new Tool(); }
+  later(): Promise<Tool> { return Promise.resolve(new Tool()); }
+  holder(): Holder { return new Holder(); }
+}
+`;
+const TYPES_CALLS = [
+  'POTENTIAL_CALL src/types.ts:Maker.holder -> src/types.ts:Holder',
+  'POTENTIAL_CALL src/types.ts:Maker.later -> src/types.ts:Tool',
+  'POTENTIAL_CALL src/types.ts:Maker.make -> src/types.ts:Tool',
+];
+const RUN = 'src/types.ts:Tool.run';
+
+describe('a call on a local constant', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('local-binding-chain-edges');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads the constant as the expression it was set from', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import type { Holder, Maker } from './types.js';
+export function fromACall(m: Maker): void { const t = m.make(); t.run(); }
+export async function fromAnAwait(m: Maker): Promise<void> { const t = await m.later(); t.run(); }
+export function fromAField(h: Holder): void { const t = h.tool; t.run(); }
+export function fromAName(m: Maker): void { const same = m; same.make(); }
+export function twoSteps(m: Maker): void { const h = m.holder(); const t = h.tool; t.run(); }
+export function aChainAfter(m: Maker): void { const h = m.holder(); h.maker.make().run(); }
+export function inAClosure(m: Maker): () => void { const t = m.make(); return () => t.run(); }
+export class User {
+  constructor(private readonly holder: Holder) {}
+  fromThis(): void { const h = this.holder; h.tool.run(); }
+  fromThisItself(): void { const self = this; self.fromThis(); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/use.ts:User.fromThis -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:User.fromThisItself -> src/use.ts:User.fromThis',
+        'POTENTIAL_CALL src/use.ts:aChainAfter -> src/types.ts:Maker.holder',
+        'POTENTIAL_CALL src/use.ts:aChainAfter -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:aChainAfter -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:fromACall -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:fromACall -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:fromAField -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:fromAName -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:fromAnAwait -> src/types.ts:Maker.later',
+        'POTENTIAL_CALL src/use.ts:fromAnAwait -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:inAClosure -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:inAClosure -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:twoSteps -> src/types.ts:Maker.holder',
+        'POTENTIAL_CALL src/use.ts:twoSteps -> ' + RUN,
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('reads a destructured name as the member of that name', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import type { Holder, Maker } from './types.js';
+export function fromAParameter(h: Holder): void { const { tool } = h; tool.run(); }
+export function renamed(h: Holder): void { const { tool: mine } = h; mine.run(); }
+export function nested(m: { holder: Holder }, h: Holder): void { const { maker: { make } , maker } = h; void make; maker.make(); }
+export function fromACall(m: Maker): void { const { tool } = m.holder(); tool.run(); }
+export function inTheParameter({ tool, maker: made }: Holder): void { tool.run(); made.make(); }
+export class User {
+  holder!: Holder;
+  fromThis(): void { const { holder } = this; holder.tool.run(); }
+  inAMethodParameter({ tool }: Holder): void { tool.run(); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/use.ts:User.fromThis -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:User.inAMethodParameter -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:fromACall -> src/types.ts:Maker.holder',
+        'POTENTIAL_CALL src/use.ts:fromACall -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:fromAParameter -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:inTheParameter -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:inTheParameter -> ' + RUN,
+        'POTENTIAL_CALL src/use.ts:nested -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:renamed -> ' + RUN,
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where the name may be something else at the call', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import type { Holder, Maker, Other, Tool } from './types.js';
+declare function free(): Tool;
+interface Fake { make(): Other }
+export function reassignable(m: Maker): void { let t = m.make(); t.run(); }
+export function aVar(m: Maker): void { var t = m.make(); t.run(); }
+export function fromAFunction(): void { const t = free(); t.run(); }
+export function defaulted(h: Holder, o: Tool): void { const { tool = o } = h; tool.run(); }
+export function fromAnArray(m: Maker): void { const [t] = [m.make()]; t.run(); }
+export function theRest(h: Holder): void { const { ...rest } = h; rest.tool.run(); }
+export function computedKey(h: Holder): void { const { ['tool']: t } = h; t.run(); }
+export function hiddenInABlock(m: Maker, o: unknown): void { const t = m.make(); { const t = o as { run(): void }; t.run(); } }
+export function rootIsABlockConstantAtTheCall(m: Maker, fake: Fake): void { const t = m.make(); { const m = fake; void m; t.run(); } }
+export function rootIsAParameterAtTheCall(m: Maker, list: Fake[]): void { const t = m.make(); list.forEach((m: Fake) => { void m; t.run(); }); }
+export function defaultedParameter({ tool = undefined as never }: Holder): void { tool.run(); }
+export function annotated(m: Maker): void { const t: { run(): void } = m.make(); t.run(); }
+export function conditional(m: Maker, a: boolean): void { const t = a ? m.make() : m.make(); t.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/use.ts:aVar -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:annotated -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:conditional -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:fromAFunction -> src/use.ts:free',
+        'POTENTIAL_CALL src/use.ts:fromAnArray -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:hiddenInABlock -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:reassignable -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:rootIsABlockConstantAtTheCall -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:rootIsAParameterAtTheCall -> src/types.ts:Maker.make',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  // The review's wrong edges (spikes/s30-local-constants/review/findings.txt).
+  it('stores no edge where a comment, an await or an intersection says the type is another', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Other { run(): void {} }
+export class SubTool extends Tool { override run(): void {} }
+export class Res { run(): void {} then(cb: (t: Tool) => void): void { cb(new Tool()); } }
+export class Holder { tool!: Tool; res!: Res; }
+export class SubHolder { tool!: SubTool; }
+`,
+      'src/a.js': `export function jsAnnotated(/** @type {import('./types.js').SubHolder} */ s) {
+  /** @type {import('./types.js').Tool} */
+  const t = s.tool;
+  t.run();
+}
+export function jsCast(/** @type {import('./types.js').Holder} */ h) {
+  const t = /** @type {import('./types.js').Other} */ (h.tool);
+  t.run();
+}
+export function jsCastOfAMember(/** @type {import('./types.js').Holder} */ h) {
+  const t = /** @type {{ tool: import('./types.js').Other }} */ (h).tool;
+  t.run();
+}
+`,
+      'src/b.js': `import { Holder, SubHolder } from './types.js';
+export function jsAnnotated() {
+  const s = new SubHolder();
+  /** @type {import('./types.js').Tool} */
+  const t = s.tool;
+  t.run();
+}
+export function jsCast() {
+  const h = new Holder();
+  const t = /** @type {import('./types.js').Other} */ (h.tool);
+  t.run();
+}
+export function jsCastOfAMember() {
+  const h = new Holder();
+  const t = /** @type {{ tool: import('./types.js').Other }} */ (h).tool;
+  t.run();
+}
+export function jsCastDestructured() {
+  const h = new Holder();
+  /** @type {{ tool: import('./types.js').Other }} */
+  const { tool } = /** @type {any} */ (h);
+  tool.run();
+}
+`,
+      'src/use.ts': `import type { Holder, Other } from './types.js';
+export async function thenableConstant(h: Holder): Promise<void> { const r = h.res; (await r).run(); }
+export async function thenableParameter({ res }: Holder): Promise<void> { (await res).run(); }
+export function omitted({ tool }: Omit<Holder, 'tool'> & { tool: Other }): void { tool.run(); }
+export function anyMember({ tool }: Holder & { tool: any }): void { tool.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/b.js:jsAnnotated -> src/types.ts:SubHolder',
+        'POTENTIAL_CALL src/b.js:jsCast -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:jsCastDestructured -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:jsCastOfAMember -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/types.ts:Res.then -> src/types.ts:Tool',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('reads the name as what hides it: a local or a callback parameter over a destructured parameter', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import type { Holder, Maker, Other } from './types.js';
+interface Fake { make(): Other }
+export function underABlockConstant({ tool }: Holder, o: Other): void { void tool; { const tool = o; tool.run(); } }
+export function underACallbackParameter({ tool }: Holder, list: unknown[]): void { void tool; list.forEach((tool) => { (tool as Other).run(); tool.run(); }); }
+export function underALoopConstant({ tool }: Holder, list: unknown[]): void { void tool; for (const tool of list) { tool.run(); } }
+export function rootOfTwoLocals(k: Fake, j: Maker): void { for (const m = k, t = m.make(); ;) { const m = j; void m; t.run(); break; } }
+export function nestedKeys(h: Holder): void { const { maker: { make: mk }, maker: { holder } } = h; void mk; void holder; }
+export function nestedPath(m: { holder: Holder }): void { void m; }
+export function fourDeep(m: Maker): void { const a = m; const b = a; const c = b; const d = c; d.make(); }
+export function fiveDeep(m: Maker): void { const a = m; const b = a; const c = b; const d = c; const e = d; e.make(); }
+export function inParentheses(m: Maker): void { const s = (m); s.make(); }
+export function sureOfIt(m: Maker): void { const s = m!; s.make(); }
+`,
+      'src/deep.ts': `import type { Holder } from './types.js';
+export class Outer { inner!: Inner; }
+export class Inner { holder!: Holder; }
+export function twoKeys(o: Outer): void { const { inner: { holder } } = o; holder.tool.run(); }
+export function twoKeysInAParameter({ inner: { holder } }: Outer): void { holder.maker.make(); }
+`,
+      // Does not compile (each is read before it is set); it must still be indexed.
+      'src/cycle.ts': `import type { Maker } from './types.js';
+export function cycle(m: Maker): void { const a: any = b; const b = a2; const a2 = b; b.make(); void m; void a; }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/deep.ts:twoKeys -> ' + RUN,
+        'POTENTIAL_CALL src/deep.ts:twoKeysInAParameter -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:fourDeep -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:inParentheses -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:rootOfTwoLocals -> src/use.ts:Fake.make',
+        'POTENTIAL_CALL src/use.ts:sureOfIt -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/use.ts:underABlockConstant -> src/types.ts:Other.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+});

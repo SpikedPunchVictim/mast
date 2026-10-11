@@ -1,0 +1,3 @@
+MAST-ONLY src/w.ts:35	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from e29]
+   tsc: src/types.ts:Other.run@2
+   src: export function e29(x: Omit<UA, 'tool'> & { tool: Other }): void { x.tool.run(); }

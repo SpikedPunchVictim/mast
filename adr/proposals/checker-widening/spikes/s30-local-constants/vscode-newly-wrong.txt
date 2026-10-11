@@ -1,0 +1,17 @@
+src/vs/editor/contrib/colorPicker/browser/hoverColorPicker/hoverColorPickerParticipant.ts:HoverColorPickerParticipant.renderHoverParts > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteController.ts:CopyPasteController.doPasteInline > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/editor/contrib/dropOrPasteInto/browser/copyPasteController.ts:CopyPasteController.showPasteAsPick > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/platform/files/common/fileService.ts:FileService.cloneFile > src/vs/platform/files/common/files.ts:IFileSystemProvider.cloneFile
+src/vs/platform/files/common/fileService.ts:FileService.cloneFile > src/vs/platform/files/common/files.ts:IFileSystemProvider.copy
+src/vs/workbench/api/browser/mainThreadEditors.ts:MainThreadTextEditors.$getDiffInformation > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/api/browser/mainThreadNotebookEditors.ts:MainThreadNotebookEditors.$tryRevealRange > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:INotebookEditor.cellAt
+src/vs/workbench/browser/parts/editor/diffEditorCommandsService.ts:DiffEditorCommandsService.swapDiffSides > src/vs/workbench/common/editor/editorInput.ts:EditorInput.toUntyped
+src/vs/workbench/contrib/chat/browser/agentSessions/agentSessionsViewer.ts:AgentSessionsDataSource.groupSessionsIntoSections > src/vs/base/browser/ui/tree/tree.ts:ITreeSorter.compare
+src/vs/workbench/contrib/chat/browser/widget/chatListRenderer.ts:ChatListItemRenderer.checkpointRestoreNeedsConfirmation > src/vs/workbench/contrib/chat/common/editing/chatEditingService.ts:IChatEditingSession.hasEditsInRequest
+src/vs/workbench/contrib/codeEditor/browser/toggleColumnSelection.ts:ToggleColumnSelectionAction.run > src/vs/editor/browser/editorBrowser.ts:ICodeEditor._getViewModel
+src/vs/workbench/contrib/codeEditor/browser/toggleWordWrap.ts:DiffToggleWordWrapController._ensureSyncedWordWrapToggle > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/debug/browser/callStackEditorContribution.ts:CallStackEditorContribution.createCallStackDecorations > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/localHistory/browser/localHistoryFileSystemProvider.ts:LocalHistoryFileSystemProvider.readFile > src/vs/platform/files/common/files.ts:IFileSystemProvider.readFile
+src/vs/workbench/contrib/notebook/browser/notebookEditorWidget.ts:NotebookEditorWidget._setMarkupCellEditState > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:ICellViewModel.updateEditState
+src/vs/workbench/contrib/notebook/browser/viewModel/notebookOutlineDataSource.ts:NotebookCellOutlineDataSource.recomputeActive > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:INotebookEditor.cellAt
+src/vs/workbench/contrib/notebook/browser/viewModel/notebookOutlineDataSource.ts:NotebookCellOutlineDataSource.recomputeActive > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:INotebookEditor.getFocus

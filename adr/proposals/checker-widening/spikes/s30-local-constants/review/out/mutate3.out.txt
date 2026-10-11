@@ -1,0 +1,56 @@
+SURVIVED M00 no mutation (control)  [123 passed (123)]
+killed   M01 let/var read as their value too (isConst dropped)  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+killed   M02 annotated const read as its value  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+killed   M03 any lexical declaration is const (let too)  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+SURVIVED M04 pair key need not be a property_identifier  [123 passed (123)]
+killed   M05 pair key not added to the path  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+killed   M06 shorthand name not added to the path  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+SURVIVED M07 no depth guard  [123 passed (123)]
+SURVIVED M08 MAX_LOCAL_SOURCES 4 -> 2  [123 passed (123)]
+SURVIVED M08b MAX_LOCAL_SOURCES 4 -> 40  [123 passed (123)]
+SURVIVED M09 paramSources without receiver === root  [123 passed (123)]
+SURVIVED M10 disagreeing declarations keep `from`  [123 passed (123)]
+killed   M11 through concatenated in the other order (resolveCallSite)  [2 failed | 121 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads the constant as the expression it was set from
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+killed   M12 direct.through dropped (resolveCallSite)  [2 failed | 121 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads the constant as the expression it was set from
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+killed   M13 path before the source chain (resolveLocalSource)  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+killed   M14 no isSameDeclaration check  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+killed   M15 isSameDeclaration: one side undeclared counts as same  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+SURVIVED M16 isSameDeclaration compares scope start only  [123 passed (123)]
+SURVIVED M16b isSameDeclaration compares scope end only  [123 passed (123)]
+killed   M17 isSameDeclaration: two declared never same  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads the constant as the expression it was set from
+SURVIVED M17b isSameDeclaration: two declared always same  [123 passed (123)]
+SURVIVED M18 parameterSources: pattern need not be an object pattern  [123 passed (123)]
+SURVIVED M20 value not unwrapped in resolveLocalSource  [123 passed (123)]
+SURVIVED M21 `this` not special-cased as a whole value  [123 passed (123)]
+killed   M22 a name the pattern gives no path is read as the whole value  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+SURVIVED M23 resolveReceiver hands depth 0 on  [123 passed (123)]
+SURVIVED M24 depth not incremented  [123 passed (123)]
+SURVIVED M26 `this` root goes through isSameDeclaration  [123 passed (123)]
+SURVIVED M27 parameterSources enters a bare-identifier parameter  [123 passed (123)]
+killed   M29 isSameDeclaration asked at the call for both  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+SURVIVED M30 from consulted before constructed  [123 passed (123)]
+SURVIVED M31 paramSources consulted for a receiver the declarations hide (moved before)  [123 passed (123)]
+SURVIVED M32 paramSources consulted before nested parameters  [123 passed (123)]
+SURVIVED M33 memberPathsBoundBy: nested object pattern keeps no outer path  [123 passed (123)]
+killed   M34 parameterSources reads a parameter with no annotation as `this` class (type null kept out dropped)  [32 failed | 91 passed (123)]
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads the constant as the expression it was set from
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > reads a destructured name as the member of that name
+      src/indexer/__tests__/local-binding-chain-edges.test.ts > a call on a local constant > stores no edge where the name may be something else at the call
+killed   M35 parseReceiver: no construction branch  [1 failed | 122 passed (123)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+SURVIVED M36 const source ignored when a chain follows (receiver !== root kept null) inverted: from used for a.b roots  [123 passed (123)]

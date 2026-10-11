@@ -1980,3 +1980,122 @@ name with an interface in one file stores no return type at all, though most suc
 declare each method once. `(await a.b<T>().c()).m()` is not read. A function's return type
 (`f().m()`) is not stored.
 
+
+## The declared type of a member, stored, stage 3a (2026-10-11): a call on a local constant
+
+Stage 3 of the member types is `ident.m()`. It is built in two parts. This one (3a) changes
+only the extractor. The other (3b: the declared type of a top-level constant and of a
+function's return, so that an imported constant and `f().m()` can be walked) needs a stored
+row and is not built.
+
+**What was looked at first.** `FINDINGS.md` §1 and §3 were searched for a local constant, a
+destructured name and a binding followed to its value: nothing there, read or refuted. The
+classifier of s20 was run again on the index and the cards of `20cc5c3`
+(`spikes/s29-ident-receivers/`). Of the 7,767 call pairs n8n lacks, 3,649 are written
+`ident.m()`, and by the classifier's simulated resolver 2,248 of those can be reached by
+declarations alone, 257 more with a generic step read off a call, and 1,134 need inference.
+By what the name is, among the 2,248 and the 257:
+
+| What the receiver is | Declared | With a generic step |
+|---|---|---|
+| a local `const` with no annotation | 751 | 250 |
+| a named import of a constant | 706 | |
+| a destructured binding | 514 | |
+| an annotated parameter | 156 | |
+| an annotated `let` or `var` | 47 | |
+| a `for`-`of` variable | 27 | |
+| an annotated local `const` | 16 | |
+| a top-level constant of the file | 13 | 6 |
+
+The rows are the classifier's own (`why-lacking-summary.txt`, the list under
+`== ident.m()`); the rows not listed here have 6 pairs or fewer. 3a is for the first and
+the third row. The second is 3b.
+
+**The rule.** A `const` with no annotation is what it was set from, wherever it is read. So
+a call on it is read as a call on that expression, by the rules a chain is already read by:
+`const t = m.make(); t.run()` as `m.make().run()`. A name an object pattern takes out is the
+member of that name: `const { a: { b } } = x; b.run()` as `x.a.b.run()`. The value may be a
+name, `this`, a chain of fields and calls with an `await`, or another such constant (four
+deep at most). A name destructured in a function's own parameter list from a parameter
+annotated with one type is read the same way, from that type.
+
+No edge is stored for `let` and `var` (the name may hold something else at the call), for an
+annotated constant (its type is what the annotation says, not what the value is), for a
+name with a default, a rest, an element of an array pattern, or a name under a computed key,
+and for a value that is not one of the forms above (a conditional, a cast, a call of a
+function). The name the value starts at must be the same declaration at the call as at the
+constant. A block or a callback between the two that declares the name again ends it: the
+expression is read again where the call is, and there the name would be the other thing.
+That loses calls that are right (the constant keeps its value whatever is declared later),
+and it is the cheap way to never read the wrong one.
+
+Nothing is stored that was not stored before: no table, no column, no change to the walk.
+
+**Built (2026-10-11), D187 and D188 filed.** The extractor writes the call out with the
+chain it stands for (`resolveLocalSource`, `parameterSources` in
+`src/ast/extractors/typescript.ts`). Tests: `src/indexer/__tests__/local-binding-chain-edges.test.ts`.
+
+**What was measured.** Cards of this build against the cards of `20cc5c3`, made by
+`s17-interface-method-rows-built/run-all.sh`; the outputs are in `spikes/s30-local-constants/`.
+
+| Corpus | Call pairs that agree with the compiler | Newly wrong | Agreed before, lacking now |
+|---|---|---|---|
+| n8n, 80 projects (union) | 58,966 to 59,924 (+958); lacking 7,767 to 6,809 | 1 | 0 |
+| n8n `packages/core` | +17 | 0 | 0 |
+| n8n `packages/cli` | +196 | 0 | 0 |
+| nest | +34 | 0 | 0 |
+| vscode | +4,252 | 17 | 0 |
+| this repository | +27, with 3 pairs gone: lines the change added and took out | 0 | 0 |
+
+On n8n, 835 of the 958 are calls written `ident.m()` (agreeing 2,645 to 3,480 over "other
+file" and "same file"; lacking 3,649 to 2,814) and 123 are `expr.m()`, a chain that starts
+at a constant (2,415 to 2,538). The classifier counted 751 pairs on a local constant and
+514 on a destructured name as reachable by declarations; whether the 835 are among those
+was not checked pair by pair. `chain_reads` on n8n went from 3,586 rows to 5,140;
+`member_types` is 12,010 as before.
+
+**The 18 newly wrong pairs are one thing**, and each was opened
+(`vscode-newly-wrong-sites.out.txt`): a constant narrowed between where it is set and the
+call, by `instanceof` (5) or by a type guard (13: `editor.hasModel()`,
+`hasReadWriteCapability(provider)`).
+
+```ts
+const editor = this._editor;
+if (!editor.hasModel()) { return; }
+const model = editor.getModel();   // stored: ICodeEditor.getModel; the compiler: IActiveCodeEditor.getModel
+```
+
+This is the edge the spec accepts for a parameter and a field: the method of the declared
+type. vscode's card had 224 wrong pairs before this build and has 241 now; n8n's had none
+and has one. They are kept. s23 looked at seeing such a guard in the syntax and was not
+built.
+
+**The review** (`spikes/s30-local-constants/findings.txt`; its own report beside it)
+compared 947 call sites of four scratch projects with the compiler, ran 48 edit sequences
+incremental against full (174 states, none differ), and applied 36 one-line mutations. It
+found three kinds of wrong edge the change introduced. Each was seen as a failing test by
+the author before anything was changed, and none was committed:
+
+- A JavaScript constant typed by a JSDoc `@type`, on its declaration or as a cast of its
+  value, was read as the value. Fixed. The cast written in place (`/** @type {X} */
+  (h.tool).run()`) is wrong on `20cc5c3`: **D188**, open.
+- `(await t).m()` on a constant or a destructured parameter whose class has a `then`.
+  Fixed for those two; the same with a plain parameter is D185, open.
+- A destructured parameter annotated with an intersection whose later part types the
+  member again. Fixed. `x.tool.run()` on a parameter so annotated is wrong on `20cc5c3`:
+  **D187**, open.
+
+One more was found by the author while the review ran: a constant with an annotation was
+read as its value. Fixed, never committed.
+
+The fixes cost 7 agreeing pairs on n8n (965 gained before them, 958 after), 1 on
+`packages/cli` and 17 on vscode (4,269 and 4,252), and took 1 wrong pair off n8n and 4 off
+vscode. Which fix took which was not broken down. After the fixes 15 mutations of the new
+code all fail a test (`author/pins.out.txt`). The incremental scenarios were run before the
+last three fixes and not after.
+
+**Left as it is.** A constant narrowed before the call (above). A constant whose value's
+first name is declared again between the constant and the call: no edge, though the call
+is known. `let` and `var`, an annotated local, a `for`-`of` variable, a name with a
+default. A constant set from a call of a function (`const t = make()`), an imported
+constant and a top-level constant of the file: 3b.

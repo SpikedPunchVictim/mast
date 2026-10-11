@@ -1,0 +1,103 @@
+import { Tool, Other, Holder, Maker, Fake, FakeHolder, SubHolder, Box, BoxT, shared, sharedHolder } from './types.js';
+import * as ns from './types.js';
+export function t01a(h: Holder): void { const t = h.opt; t?.run(); }
+export function t01b(h: Holder): void { const t = h.opt; t!.run(); }
+export function t02(h: Holder): void { const t = h.got; t.run(); }
+export function t03a(): void { const t = Holder.tool; t.run(); }
+export function t03b(): void { const { tool } = Holder; tool.run(); }
+export function t03c(): void { const H = Holder; H.tool.run(); }
+export function t03d(h: Holder): void { const t = h.tool; t.run(); }
+export function t03e(): void { const mk = Maker.create(); mk.make().run(); }
+export function t03f(): void { const K = Maker; K.create().make(); }
+export function t03g(): void { const K = Maker; K.make().run(); }
+export function t03h(m: Maker): void { const t = m.make(); t.run(); }
+export function t03i(): void { const t = Maker.make(); t.run(); }
+export function t03j(): void { const { inst } = Holder; inst.run(); }
+export function t03k(h: Holder): void { const { inst } = h; inst.run(); }
+export function t03l(): void { const K = Maker; const t = K.make(); t.run(); }
+export function t03m(): void { const K = Maker; const k = new K(); k.make().run(); }
+export function t04a(h: Holder): void { const t = h.un; t.run(); }
+export function t04b(h: Holder): void { const t = h.arr; t.tool.run(); }
+export function t04c(h: Holder): void { const t = h.ready; t.then(() => {}); }
+export function t04d(h: Holder): void { const f = h.fn; f.call(undefined).run(); }
+export async function t05a(h: Holder): Promise<void> { const t = await h.res; t.run(); }
+export async function t05b(m: Maker): Promise<void> { const t = await m.res(); t.run(); }
+export async function t05c(h: Holder): Promise<void> { (await h.res).run(); }
+export async function t05d(m: Maker): Promise<void> { (await m.res()).run(); }
+export async function t05e(h: Holder): Promise<void> { const t = h.res; (await t).run(); }
+export async function t05f(h: Holder): Promise<void> { const { res } = h; (await res).run(); }
+export async function t05g(h: Holder): Promise<void> { const t = await h.ready; t.run(); }
+export async function t05h(h: Holder): Promise<void> { const { ready } = h; (await ready).run(); }
+export async function t05i(h: Holder): Promise<void> { const t = await h.tool; t.run(); }
+export async function t05j(r: import('./types.js').Res): Promise<void> { const t = await r; t.run(); }
+export async function t05k(r: import('./types.js').Res): Promise<void> { const t = (await r); t.run(); }
+export function t06a(m: Maker): void { const t = m.later(); t.then(() => {}); }
+export async function t06b(m: Maker): Promise<void> { const t = m.later(); (await t).run(); }
+export async function t06c(m: Maker): Promise<void> { const p = m.later(); const t = await p; t.run(); }
+export async function t06d(m: Maker): Promise<void> { const t = await m.later(); (await t).run(); }
+export async function t06e(m: Maker): Promise<void> { const t = await (m.later()); t.run(); }
+export async function t06f(m: Maker): Promise<void> { const t = (await m.later()); t.run(); }
+export function t06g(m: Maker): void { const t = m.later(); t.finally(() => {}); }
+export function t07(h: Holder, c: boolean): void { const t = c ? h.tool : h.other; t.run(); }
+export function t08a(m: Maker): void { const f = m.make; f(); }
+export function t08b(m: Maker): void { const { make } = m; make(); }
+export function t08c(h: Holder): void { const run = h.tool.run; run(); }
+export function t08d(m: Maker): void { const f = m.make; f.call(m).run(); }
+export function t09a(m: Maker): void { const t = m.gen<Other>(); t.run(); }
+export async function t09b(m: Maker): Promise<void> { const t = await m.laterOf<number>(); t.run(); }
+export async function t09c(m: Maker): Promise<void> { const t = await m.makeOf<number>(); t.run(); }
+export function t09d(m: Maker): void { const t = m.tag`x`; t.run(); }
+export function t09e(m: Maker): void { const t = m.makeOf<number>(); t.run(); }
+export async function t09f(m: Maker): Promise<void> { const t = (await m.laterOf<number>()); t.run(); }
+export async function t09g(m: Maker): Promise<void> { const t = m.laterOf<number>(); t.then(() => {}); }
+export async function t09h(m: Maker): Promise<void> { const h = await m.self<never>().holder(); h.tool.run(); }
+export function t10a(m: Maker): void { const t = m?.make(); t.run(); }
+export function t10b(mm: Maker | undefined): void { const t = mm?.make(); t?.run(); }
+export function t10c(h: Holder): void { const t = h?.tool; t.run(); }
+export function t10d(h: Holder): void { const t = h.inner?.tool; t.run(); }
+export function t11(h: Holder): void { const t = h['tool']; t.run(); }
+export function t13a(): void { const t = ns.shared; t.run(); }
+export function t13b(): void { const n = ns; n.free(); }
+export function t13c(): void { const { free } = ns; free(); }
+export function t13d(): void { const { shared } = ns; shared.run(); }
+export function t13e(): void { const { sharedHolder: { tool } } = ns; tool.run(); }
+export function t13f(): void { const K = ns.Maker; K.create(); }
+export function t13g(): void { const { Maker: K } = ns; K.create(); }
+export function t14a(): void { const t = shared; t.run(); }
+export function t14b(): void { const t = sharedHolder.tool; t.run(); }
+export function t14c(): void { const { tool } = sharedHolder; tool.run(); }
+export function t15a(b: Box<Tool>): void { const t = b.value; t.run(); }
+export function t15b(b: Box<Tool>): void { const t = b.get(); t.run(); }
+export function t15c(b: BoxT<Other>): void { const t = b.value; t.run(); }
+export function t15d(b: BoxT<Other>): void { const { value } = b; value.run(); }
+export class T16 extends Holder { f(): void { const t = super.getTool(); t.run(); } g(): void { const t = new.target; void t; } }
+export function t17(m: Maker): void { const t = m.self(); t.make().run(); }
+export function t17b(m: Maker): void { const t = m.self().self(); const u = t.holder(); u.tool.run(); }
+export function t20a(m: Maker): void { const t = m.pick(1); t.run(); }
+export function t20b(m: Maker): void { const t = m.pick('a'); t.run(); }
+export function t21a(s: SubHolder): void { const t = s.tool; t.run(); }
+export function t21b(s: SubHolder): void { s.tool.run(); }
+export function t21c(s: SubHolder): void { const { tool } = s; tool.run(); }
+export function t21d({ tool }: SubHolder): void { tool.run(); }
+export function t21e(s: SubHolder): void { const { inner } = s; inner.tool.run(); }
+export function t22(h: Holder): void { const t = h.quoted; t.run(); }
+export function t23(h: Holder, k: FakeHolder): void { if (h.inner instanceof SubHolder) { const t = h.inner; t.tool.run(); } void k; }
+export function t24(f: Fake): void { const t = f.holder(); const u = t.maker; const v = u.holder(); v.tool.run(); }
+export function t25(h: Holder): void { const t = h.tool.next(); t.next().run(); }
+export function t26(h: Holder): void { const t = new Maker().make(); t.run(); }
+export function t27(h: Holder): void { const t = (new Maker()).holder(); t.tool.run(); }
+export function t28(): void { const mk = new Maker(); const t = mk.make(); t.run(); }
+export function t29(): void { const mk = new Maker(), t = mk.holder(); t.tool.run(); }
+export function t30(): void { let mk = new Maker(); const t = mk.make(); t.run(); }
+export function t31(k: Fake): void { let mk = new Maker(); mk = k as never; const t = mk.make(); t.run(); }
+export function t32(h: Holder): void { const t = h.maker.self; t().make(); }
+export function t33(h: Holder): void { const { getTool } = h; getTool.call(h).run(); }
+export function t34(h: Holder): void { const g = h.getTool; g.bind(h)().run(); }
+export function t35(h: Holder): void { const t = h.tool; t.next().next().run(); }
+export function t36(h: Holder): void { const t = h.other; t.make().run(); }
+export function t37(h: Holder): void { const t = typeof h === 'object' ? h : null; t!.tool.run(); }
+export function t38(h: Holder): void { const t = void 0 as unknown as Holder; t.tool.run(); void h; }
+export function t39(h: Holder): void { const t = [h][0]; t!.tool.run(); }
+export function t40(h: Holder): void { const t = { ...h }; t.tool.run(); }
+export function t41(h: Holder): void { const t = { tool: new Other() }; t.tool.run(); void h; }
+export function t42(h: Holder, k: FakeHolder): void { const t = Object.assign(k, {}); t.tool.run(); void h; }

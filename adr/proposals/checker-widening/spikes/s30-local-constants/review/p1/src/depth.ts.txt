@@ -1,0 +1,8 @@
+import { Tool, Other, Holder, Maker, Fake } from './types.js';
+export function c01a(m: Maker): void { const a = m; const b = a; const c = b; c.make(); }
+export function c01b(m: Maker): void { const a = m; const b = a; const c = b; const d = c; d.make(); }
+export function c01c(m: Maker): void { const a = m; const b = a; const c = b; const d = c; const e = d; e.make(); }
+export function c01d(m: Maker): void { const a = m; const b = a; const c = b; const d = c; const e = d; const f = e; f.make(); }
+export function c05a(m: Maker): void { const a = m.holder(); const b = a.maker; const c = b.holder(); const d = c.tool; d.run(); }
+export function c05b(m: Maker): void { const a = m.holder(); const b = a.maker; const c = b.holder(); const d = c.inner; const e = d.tool; e.run(); }
+export function c05c(m: Maker): void { const a = m.holder(); const b = a.maker; const c = b.holder(); const d = c.inner; d.inner.inner.tool.run(); }

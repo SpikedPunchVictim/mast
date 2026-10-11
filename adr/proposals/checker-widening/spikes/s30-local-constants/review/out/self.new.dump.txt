@@ -1,0 +1,1488 @@
+## edges
+ast/extract.ts:	ast/extractor.ts:FileExtraction@39	MADE_OF  from ExtractResult
+ast/extract.ts:	ast/extractors/typescript.ts:ExtractedSignature@661	RE_EXPORTS  from ExtractedSignature
+ast/extract.ts:112	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL import from dedupeChunkIds
+ast/extract.ts:173	ast/parser.ts:parseSource@26	POTENTIAL_CALL import from extractFileSignatures
+ast/extract.ts:174	ast/extractors/typescript.ts:extractSignatures@682	POTENTIAL_CALL import from extractFileSignatures
+ast/extract.ts:81	ast/extract.ts:dedupeChunkIds@106	POTENTIAL_CALL same_file from extractFile
+ast/extract.ts:84	ast/extract.ts:remapIdentifierRows@138	POTENTIAL_CALL same_file from extractFile
+ast/extractor.ts:	ast/extractor.ts:LanguageExtractor.extract@92	PARENT_OF  from LanguageExtractor
+ast/extractors/__tests__/fixtures/basic.ts:	ast/extractors/__tests__/fixtures/basic.ts:AuthService.constructor@21	PARENT_OF  from AuthService
+ast/extractors/__tests__/fixtures/basic.ts:	ast/extractors/__tests__/fixtures/basic.ts:AuthService.hash@30	PARENT_OF  from AuthService
+ast/extractors/__tests__/fixtures/basic.ts:	ast/extractors/__tests__/fixtures/basic.ts:AuthService.validate@26	PARENT_OF  from AuthService
+ast/extractors/__tests__/fixtures/basic.ts:	ast/extractors/__tests__/fixtures/basic.ts:Greeter.greet@13	PARENT_OF  from Greeter
+ast/extractors/__tests__/fixtures/two-pass-exports.ts:	ast/extractors/__tests__/fixtures/two-pass-exports.ts:InternalService.run@6	PARENT_OF  from InternalService
+ast/extractors/markdown.ts:	ast/extractor.ts:LanguageExtractor@78	IMPLEMENTS  from MarkdownExtractor
+ast/extractors/markdown.ts:	ast/extractors/markdown.ts:MarkdownExtractor.extract@57	PARENT_OF  from MarkdownExtractor
+ast/extractors/markdown.ts:	ast/extractors/markdown.ts:MarkdownExtractor.extractChunks@62	PARENT_OF  from MarkdownExtractor
+ast/extractors/markdown.ts:133	ast/extractors/markdown.ts:pushSectionChunks@173	POTENTIAL_CALL same_file from MarkdownExtractor.extractChunks
+ast/extractors/markdown.ts:188	ast/extractors/typescript.ts:chunkId@1521	POTENTIAL_CALL import from pushSectionChunks
+ast/extractors/markdown.ts:203	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL import from pushSectionChunks
+ast/extractors/markdown.ts:58	ast/extractors/markdown.ts:MarkdownExtractor.extractChunks@62	POTENTIAL_CALL this_method from MarkdownExtractor.extract
+ast/extractors/markdown.ts:76	ast/extractors/markdown.ts:fileNameOf@152	POTENTIAL_CALL same_file from MarkdownExtractor.extractChunks
+ast/extractors/typescript.ts:	ast/extractor.ts:LanguageExtractor@78	IMPLEMENTS  from TypeScriptExtractor
+ast/extractors/typescript.ts:	ast/extractors/typescript.ts:TypeScriptExtractor.bodyHash@269	PARENT_OF  from TypeScriptExtractor
+ast/extractors/typescript.ts:	ast/extractors/typescript.ts:TypeScriptExtractor.declarationHash@265	PARENT_OF  from TypeScriptExtractor
+ast/extractors/typescript.ts:	ast/extractors/typescript.ts:TypeScriptExtractor.extract@26	PARENT_OF  from TypeScriptExtractor
+ast/extractors/typescript.ts:	ast/extractors/typescript.ts:TypeScriptExtractor.extractChunks@138	PARENT_OF  from TypeScriptExtractor
+ast/extractors/typescript.ts:1012	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from fieldNameOf
+ast/extractors/typescript.ts:1025	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from assignedOnThis
+ast/extractors/typescript.ts:1032	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from assignedOnThis
+ast/extractors/typescript.ts:1043	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isMergedWithNamespace
+ast/extractors/typescript.ts:1048	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from isMergedWithNamespace
+ast/extractors/typescript.ts:1056	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isUnderAnotherSpelling
+ast/extractors/typescript.ts:1070	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isDeclaredOnce
+ast/extractors/typescript.ts:1075	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from isDeclaredOnce
+ast/extractors/typescript.ts:1087	ast/extractors/typescript.ts:assignedOnThis@1022	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1089	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1090	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1092	ast/extractors/typescript.ts:fieldNameOf@1010	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1094	ast/extractors/typescript.ts:isStaticMember@913	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1095	ast/extractors/typescript.ts:isUnderAnotherSpelling@1055	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1105	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1106	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from classFieldsOf
+ast/extractors/typescript.ts:1117	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1118	ast/extractors/typescript.ts:isClassShellMember@991	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1118	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1119	ast/extractors/typescript.ts:getLeadingComment@1130	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1120	ast/extractors/typescript.ts:extractSignatureText@646	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1123	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from classShellBodyHashOf
+ast/extractors/typescript.ts:1131	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from getLeadingComment
+ast/extractors/typescript.ts:1138	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from getLeadingComment
+ast/extractors/typescript.ts:115	ast/extractors/typescript.ts:extractIdentifiers@3380	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:1175	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from findChildByType
+ast/extractors/typescript.ts:1176	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from findChildByType
+ast/extractors/typescript.ts:1187	ast/extractors/typescript.ts:unwrapAmbient@1230	POTENTIAL_CALL same_file from getWrappedDeclaration
+ast/extractors/typescript.ts:1190	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from getWrappedDeclaration
+ast/extractors/typescript.ts:1191	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from getWrappedDeclaration
+ast/extractors/typescript.ts:1231	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from unwrapAmbient
+ast/extractors/typescript.ts:1232	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from unwrapAmbient
+ast/extractors/typescript.ts:1245	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from defaultExportName
+ast/extractors/typescript.ts:1246	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from defaultExportName
+ast/extractors/typescript.ts:1247	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from defaultExportName
+ast/extractors/typescript.ts:1257	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from topLevelDeclaration
+ast/extractors/typescript.ts:1257	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from topLevelDeclaration
+ast/extractors/typescript.ts:1257	ast/extractors/typescript.ts:unwrapAmbient@1230	POTENTIAL_CALL same_file from topLevelDeclaration
+ast/extractors/typescript.ts:126	ast/extractors/typescript.ts:appendQualifiedCompounds@3397	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:1266	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isAmbientFunction
+ast/extractors/typescript.ts:1279	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1280	ast/extractors/typescript.ts:hasFromClause@1299	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1281	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1282	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1284	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1286	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1289	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from localExportAliases
+ast/extractors/typescript.ts:1300	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from hasFromClause
+ast/extractors/typescript.ts:1301	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from hasFromClause
+ast/extractors/typescript.ts:1317	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from defaultImportName
+ast/extractors/typescript.ts:1317	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from defaultImportName
+ast/extractors/typescript.ts:1333	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from specifierName
+ast/extractors/typescript.ts:1339	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from namedImportBindings
+ast/extractors/typescript.ts:1340	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from namedImportBindings
+ast/extractors/typescript.ts:1344	ast/extractors/typescript.ts:defaultImportName@1316	POTENTIAL_CALL same_file from namedImportBindings
+ast/extractors/typescript.ts:1349	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from namedImportBindings
+ast/extractors/typescript.ts:1351	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from namedImportBindings
+ast/extractors/typescript.ts:1368	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from namespaceImportModules
+ast/extractors/typescript.ts:1369	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from namespaceImportModules
+ast/extractors/typescript.ts:1416	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1417	ast/extractors/typescript.ts:namedImportBindings@1336	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1420	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1421	ast/extractors/typescript.ts:hasFromClause@1299	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1424	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1424	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1425	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1427	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:1433	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from extractReExports
+ast/extractors/typescript.ts:147	ast/extractors/typescript.ts:languageFromExt@1526	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1474	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from getDeclName
+ast/extractors/typescript.ts:148	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1484	ast/extractors/typescript.ts:isAmbientFunction@1265	POTENTIAL_CALL same_file from getDeclName
+ast/extractors/typescript.ts:1490	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from getDeclName
+ast/extractors/typescript.ts:1502	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from hasPrivateModifier
+ast/extractors/typescript.ts:1503	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from hasPrivateModifier
+ast/extractors/typescript.ts:1522	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from chunkId
+ast/extractors/typescript.ts:1563	ast/extractors/typescript.ts:chunkTypeToKind@3408	POTENTIAL_CALL same_file from symbolsFromChunks
+ast/extractors/typescript.ts:159	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1591	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1593	ast/extractors/typescript.ts:localsExportedByName@1713	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1596	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1599	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:160	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1619	ast/extractors/typescript.ts:defaultImportName@1316	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:162	ast/extractors/typescript.ts:getDeclName@1473	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1634	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1636	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1645	ast/extractors/typescript.ts:renamedBy@1730	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1652	ast/extractors/typescript.ts:isTypeOnlyExport@1702	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1653	ast/extractors/typescript.ts:namespaceExportName@1688	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1669	ast/extractors/typescript.ts:destructuredFromDynamicImport@2310	POTENTIAL_CALL same_file from extractImports
+ast/extractors/typescript.ts:1689	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from namespaceExportName
+ast/extractors/typescript.ts:169	ast/extractors/typescript.ts:unwrapAmbient@1230	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1692	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from namespaceExportName
+ast/extractors/typescript.ts:1692	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from namespaceExportName
+ast/extractors/typescript.ts:1703	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from isTypeOnlyExport
+ast/extractors/typescript.ts:1704	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isTypeOnlyExport
+ast/extractors/typescript.ts:1716	ast/extractors/typescript.ts:hasFromClause@1299	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1716	ast/extractors/typescript.ts:isTypeOnlyExport@1702	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1716	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1717	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1717	ast/extractors/typescript.ts:getWrappedDeclaration@1185	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1718	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1719	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1720	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from localsExportedByName
+ast/extractors/typescript.ts:1766	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1768	ast/extractors/typescript.ts:languageFromExt@1526	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1773	ast/extractors/typescript.ts:namedImportBindings@1336	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1775	ast/extractors/typescript.ts:namespaceImportModules@1365	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1778	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1779	ast/extractors/typescript.ts:topLevelDeclaration@1256	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1781	ast/extractors/typescript.ts:getDeclName@1473	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1786	graph/local-type-env.ts:LocalTypeEnvironment.recordImport@37	POTENTIAL_CALL parameter_type from extractEdges
+ast/extractors/typescript.ts:1787	graph/local-type-env.ts:LocalTypeEnvironment.recordNamespaceImport@27	POTENTIAL_CALL parameter_type from extractEdges
+ast/extractors/typescript.ts:1788	graph/local-type-env.ts:LocalTypeEnvironment.recordSameFileSymbol@42	POTENTIAL_CALL parameter_type from extractEdges
+ast/extractors/typescript.ts:179	ast/extractors/typescript.ts:hasFromClause@1299	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1797	ast/extractors/typescript.ts:emitClassEdges@1844	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1799	ast/extractors/typescript.ts:emitInterfaceEdges@2001	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1801	ast/extractors/typescript.ts:emitAliasEdges@2142	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1806	ast/extractors/typescript.ts:emitCallEdges@2209	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1806	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1809	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:1812	ast/extractors/typescript.ts:isFunctionValue@792	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:182	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1822	ast/extractors/typescript.ts:placedByImport@1830	POTENTIAL_CALL same_file from extractEdges
+ast/extractors/typescript.ts:185	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1854	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1857	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1862	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1863	ast/extractors/typescript.ts:typeRefName@3231	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:187	ast/extractors/typescript.ts:specifierName@1330	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:1890	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1891	ast/extractors/typescript.ts:decoratorsOf@1971	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1892	ast/extractors/typescript.ts:emitDecoratorEdges@1984	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1898	ast/extractors/typescript.ts:emitMemberTypes@3319	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1907	ast/extractors/typescript.ts:collectClassFieldBindings@2341	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1933	ast/extractors/typescript.ts:emitCallEdges@2209	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1933	ast/extractors/typescript.ts:isStaticMember@913	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1937	ast/extractors/typescript.ts:isMethodMember@917	POTENTIAL_CALL same_file from emitClassEdges
+ast/extractors/typescript.ts:1972	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from decoratorsOf
+ast/extractors/typescript.ts:1972	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from decoratorsOf
+ast/extractors/typescript.ts:1995	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from emitDecoratorEdges
+ast/extractors/typescript.ts:1996	ast/extractors/typescript.ts:emitCallEdges@2209	POTENTIAL_CALL same_file from emitDecoratorEdges
+ast/extractors/typescript.ts:2005	ast/extractors/typescript.ts:emitMemberTypes@3319	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2005	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2006	ast/extractors/typescript.ts:interfaceMethodsOf@937	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2015	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2018	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2019	ast/extractors/typescript.ts:typeRefName@3231	POTENTIAL_CALL same_file from emitInterfaceEdges
+ast/extractors/typescript.ts:2050	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from aliasPartsOf
+ast/extractors/typescript.ts:2050	ast/extractors/typescript.ts:unionPartsOf@2059	POTENTIAL_CALL same_file from aliasPartsOf
+ast/extractors/typescript.ts:2051	ast/extractors/typescript.ts:readAliasParts@2080	POTENTIAL_CALL same_file from aliasPartsOf
+ast/extractors/typescript.ts:2060	ast/extractors/typescript.ts:membersOf@2386	POTENTIAL_CALL same_file from unionPartsOf
+ast/extractors/typescript.ts:2060	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from unionPartsOf
+ast/extractors/typescript.ts:2066	ast/extractors/typescript.ts:readAliasParts@2080	POTENTIAL_CALL same_file from unionPartsOf
+ast/extractors/typescript.ts:2082	ast/extractors/typescript.ts:readAliasParts@2080	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2083	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2084	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2085	ast/extractors/typescript.ts:membersOf@2386	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2093	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2102	ast/extractors/typescript.ts:namespaceTypeOf@2122	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2107	ast/extractors/typescript.ts:typeParameterAround@2516	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2108	ast/extractors/typescript.ts:isTypeNameOfFile@2496	POTENTIAL_CALL same_file from readAliasParts
+ast/extractors/typescript.ts:2123	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from namespaceTypeOf
+ast/extractors/typescript.ts:2124	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from namespaceTypeOf
+ast/extractors/typescript.ts:2132	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from namespaceTypeOf
+ast/extractors/typescript.ts:2145	ast/extractors/typescript.ts:aliasPartsOf@2047	POTENTIAL_CALL same_file from emitAliasEdges
+ast/extractors/typescript.ts:2147	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from emitAliasEdges
+ast/extractors/typescript.ts:2165	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from calleeLine
+ast/extractors/typescript.ts:2226	graph/local-type-env.ts:LocalTypeEnvironment@17	POTENTIAL_CALL construction from emitCallEdges
+ast/extractors/typescript.ts:2234	ast/extractors/typescript.ts:thisParameterType@2374	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2235	ast/extractors/typescript.ts:classSideOf@2417	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2239	graph/local-type-env.ts:LocalTypeEnvironment.recordReceiverType@51	POTENTIAL_CALL new_expression from emitCallEdges
+ast/extractors/typescript.ts:2247	ast/extractors/typescript.ts:collectParamBindings@2551	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2249	ast/extractors/typescript.ts:localDeclarations@2659	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2249	ast/extractors/typescript.ts:ownParamNames@2644	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2249	ast/extractors/typescript.ts:parameterSources@2631	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2251	ast/extractors/typescript.ts:collectCallSites@2790	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2253	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2254	ast/extractors/typescript.ts:parseCallee@3095	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2254	ast/extractors/typescript.ts:parseConstructed@3083	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2259	ast/extractors/typescript.ts:resolveCallSite@2930	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:226	ast/extractors/typescript.ts:isAmbientFunction@1265	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:2276	ast/extractors/typescript.ts:calleeLine@2163	POTENTIAL_CALL same_file from emitCallEdges
+ast/extractors/typescript.ts:2300	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from dynamicImportSpecifier
+ast/extractors/typescript.ts:2313	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from destructuredFromDynamicImport
+ast/extractors/typescript.ts:2315	ast/extractors/typescript.ts:dynamicImportSpecifier@2299	POTENTIAL_CALL same_file from destructuredFromDynamicImport
+ast/extractors/typescript.ts:2318	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from destructuredFromDynamicImport
+ast/extractors/typescript.ts:232	ast/extractors/typescript.ts:emitChunksForNode@278	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:2343	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2344	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2348	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2349	ast/extractors/typescript.ts:annotationTypeName@3245	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2350	ast/extractors/typescript.ts:constructionIn@2724	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2351	ast/extractors/typescript.ts:isStaticMember@913	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2356	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from collectClassFieldBindings
+ast/extractors/typescript.ts:2370	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isThisParameter
+ast/extractors/typescript.ts:2375	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from thisParameterType
+ast/extractors/typescript.ts:2376	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from thisParameterType
+ast/extractors/typescript.ts:2377	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from thisParameterType
+ast/extractors/typescript.ts:2382	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from typesIn
+ast/extractors/typescript.ts:2382	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from typesIn
+ast/extractors/typescript.ts:2387	ast/extractors/typescript.ts:membersOf@2386	POTENTIAL_CALL same_file from membersOf
+ast/extractors/typescript.ts:2387	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from membersOf
+ast/extractors/typescript.ts:2387	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from membersOf
+ast/extractors/typescript.ts:2420	ast/extractors/typescript.ts:classSideOf@2417	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2421	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2423	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2426	ast/extractors/typescript.ts:isParameterAround@2484	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2435	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2436	ast/extractors/typescript.ts:membersOf@2386	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2461	ast/extractors/typescript.ts:typeParameterAround@2516	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2471	ast/extractors/typescript.ts:isTypeNameOfFile@2496	POTENTIAL_CALL same_file from classSideOf
+ast/extractors/typescript.ts:2486	ast/extractors/typescript.ts:declaredParamNames@2852	POTENTIAL_CALL same_file from isParameterAround
+ast/extractors/typescript.ts:2486	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isParameterAround
+ast/extractors/typescript.ts:2499	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from isTypeNameOfFile
+ast/extractors/typescript.ts:2500	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isTypeNameOfFile
+ast/extractors/typescript.ts:2501	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from isTypeNameOfFile
+ast/extractors/typescript.ts:251	ast/extractors/typescript.ts:localExportAliases@1274	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:2519	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from typeParameterAround
+ast/extractors/typescript.ts:2524	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from typeParameterAround
+ast/extractors/typescript.ts:2525	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from typeParameterAround
+ast/extractors/typescript.ts:2542	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isDeclaredInABlock
+ast/extractors/typescript.ts:2544	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from isDeclaredInABlock
+ast/extractors/typescript.ts:2553	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from collectParamBindings
+ast/extractors/typescript.ts:2554	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from collectParamBindings
+ast/extractors/typescript.ts:2557	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from collectParamBindings
+ast/extractors/typescript.ts:2557	ast/extractors/typescript.ts:isThisParameter@2368	POTENTIAL_CALL same_file from collectParamBindings
+ast/extractors/typescript.ts:2558	ast/extractors/typescript.ts:annotationTypeName@3245	POTENTIAL_CALL same_file from collectParamBindings
+ast/extractors/typescript.ts:256	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from TypeScriptExtractor.extractChunks
+ast/extractors/typescript.ts:2616	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from memberPathsBoundBy
+ast/extractors/typescript.ts:2619	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from memberPathsBoundBy
+ast/extractors/typescript.ts:2633	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from parameterSources
+ast/extractors/typescript.ts:2634	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from parameterSources
+ast/extractors/typescript.ts:2636	ast/extractors/typescript.ts:annotationTypeName@3245	POTENTIAL_CALL same_file from parameterSources
+ast/extractors/typescript.ts:2638	ast/extractors/typescript.ts:memberPathsBoundBy@2613	POTENTIAL_CALL same_file from parameterSources
+ast/extractors/typescript.ts:2646	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from ownParamNames
+ast/extractors/typescript.ts:2647	ast/extractors/typescript.ts:paramsIn@2864	POTENTIAL_CALL same_file from ownParamNames
+ast/extractors/typescript.ts:266	ast/extractors/typescript.ts:declHashOf@889	POTENTIAL_CALL same_file from TypeScriptExtractor.declarationHash
+ast/extractors/typescript.ts:2669	ast/extractors/typescript.ts:memberPathsBoundBy@2613	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2670	ast/extractors/typescript.ts:namesBoundBy@2886	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2677	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2688	ast/extractors/typescript.ts:declaredParams@2836	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:270	ast/extractors/typescript.ts:bodyHashOf@894	POTENTIAL_CALL same_file from TypeScriptExtractor.bodyHash
+ast/extractors/typescript.ts:2704	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2708	ast/extractors/typescript.ts:destructuredFromDynamicImport@2310	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2711	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2714	ast/extractors/typescript.ts:constructionIn@2724	POTENTIAL_CALL same_file from localDeclarations
+ast/extractors/typescript.ts:2725	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from constructionIn
+ast/extractors/typescript.ts:2793	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from collectCallSites
+ast/extractors/typescript.ts:28	ast/parser.ts:parseSource@26	POTENTIAL_CALL import from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:2800	ast/extractors/typescript.ts:declaredParams@2836	POTENTIAL_CALL same_file from collectCallSites
+ast/extractors/typescript.ts:2804	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from collectCallSites
+ast/extractors/typescript.ts:2832	ast/extractors/typescript.ts:collectCallSites@2790	POTENTIAL_CALL same_file from collectCalls
+ast/extractors/typescript.ts:2844	ast/extractors/typescript.ts:paramsIn@2864	POTENTIAL_CALL same_file from declaredParams
+ast/extractors/typescript.ts:2856	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from declaredParamNames
+ast/extractors/typescript.ts:2857	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from declaredParamNames
+ast/extractors/typescript.ts:2858	ast/extractors/typescript.ts:namesBoundBy@2886	POTENTIAL_CALL same_file from declaredParamNames
+ast/extractors/typescript.ts:2866	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from paramsIn
+ast/extractors/typescript.ts:2867	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from paramsIn
+ast/extractors/typescript.ts:2869	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from paramsIn
+ast/extractors/typescript.ts:2870	ast/extractors/typescript.ts:annotationTypeName@3245	POTENTIAL_CALL same_file from paramsIn
+ast/extractors/typescript.ts:2874	ast/extractors/typescript.ts:namesBoundBy@2886	POTENTIAL_CALL same_file from paramsIn
+ast/extractors/typescript.ts:2889	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from namesBoundBy
+ast/extractors/typescript.ts:2896	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from namesBoundBy
+ast/extractors/typescript.ts:29	ast/extractors/typescript.ts:TypeScriptExtractor.extractChunks@138	POTENTIAL_CALL this_method from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:290	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:291	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:292	ast/extractors/typescript.ts:nodeEndLine@1162	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:2939	ast/extractors/typescript.ts:resolveReceiver@2986	POTENTIAL_CALL same_file from resolveCallSite
+ast/extractors/typescript.ts:2946	ast/extractors/typescript.ts:resolveCallSite@2930	POTENTIAL_CALL same_file from resolveCallSite
+ast/extractors/typescript.ts:296	ast/extractors/typescript.ts:isAmbientFunction@1265	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:2967	ast/extractors/typescript.ts:unwrapValue@3127	POTENTIAL_CALL same_file from resolveLocalSource
+ast/extractors/typescript.ts:2968	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from resolveLocalSource
+ast/extractors/typescript.ts:2969	ast/extractors/typescript.ts:parseReceiver@3117	POTENTIAL_CALL same_file from resolveLocalSource
+ast/extractors/typescript.ts:2972	ast/extractors/typescript.ts:isSameDeclaration@2978	POTENTIAL_CALL same_file from resolveLocalSource
+ast/extractors/typescript.ts:2974	ast/extractors/typescript.ts:resolveCallSite@2930	POTENTIAL_CALL same_file from resolveLocalSource
+ast/extractors/typescript.ts:2979	ast/extractors/typescript.ts:visibleDeclaration@2736	POTENTIAL_CALL same_file from isSameDeclaration
+ast/extractors/typescript.ts:2995	ast/extractors/typescript.ts:methodOfConstructed@3045	POTENTIAL_CALL same_file from resolveReceiver
+ast/extractors/typescript.ts:2996	ast/extractors/typescript.ts:resolveName@3059	POTENTIAL_CALL same_file from resolveReceiver
+ast/extractors/typescript.ts:300	ast/extractors/typescript.ts:pushChunks@544	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:3000	ast/extractors/typescript.ts:visibleDeclaration@2736	POTENTIAL_CALL same_file from resolveReceiver
+ast/extractors/typescript.ts:3005	graph/local-type-env.ts:LocalTypeEnvironment.namespaceModule@32	POTENTIAL_CALL parameter_type from resolveReceiver
+ast/extractors/typescript.ts:3018	ast/extractors/typescript.ts:resolveLocalSource@2965	POTENTIAL_CALL same_file from resolveReceiver
+ast/extractors/typescript.ts:3032	graph/local-type-env.ts:LocalTypeEnvironment.resolveCall@64	POTENTIAL_CALL parameter_type from resolveReceiver
+ast/extractors/typescript.ts:3046	ast/extractors/typescript.ts:visibleDeclaration@2736	POTENTIAL_CALL same_file from methodOfConstructed
+ast/extractors/typescript.ts:3060	ast/extractors/typescript.ts:visibleDeclaration@2736	POTENTIAL_CALL same_file from resolveName
+ast/extractors/typescript.ts:3066	graph/local-type-env.ts:LocalTypeEnvironment.resolveCall@64	POTENTIAL_CALL parameter_type from resolveName
+ast/extractors/typescript.ts:3086	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from parseConstructed
+ast/extractors/typescript.ts:3101	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from parseCallee
+ast/extractors/typescript.ts:3111	ast/extractors/typescript.ts:parseReceiver@3117	POTENTIAL_CALL same_file from parseCallee
+ast/extractors/typescript.ts:3119	ast/extractors/typescript.ts:constructionIn@2724	POTENTIAL_CALL same_file from parseReceiver
+ast/extractors/typescript.ts:3119	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from parseReceiver
+ast/extractors/typescript.ts:3121	ast/extractors/typescript.ts:receiverString@3211	POTENTIAL_CALL same_file from parseReceiver
+ast/extractors/typescript.ts:3123	ast/extractors/typescript.ts:parseChain@3140	POTENTIAL_CALL same_file from parseReceiver
+ast/extractors/typescript.ts:3128	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from unwrapValue
+ast/extractors/typescript.ts:313	ast/extractors/typescript.ts:declHashOf@889	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:3130	ast/extractors/typescript.ts:unwrapValue@3127	POTENTIAL_CALL same_file from unwrapValue
+ast/extractors/typescript.ts:314	ast/extractors/typescript.ts:bodyHashOf@894	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:3142	ast/extractors/typescript.ts:unwrapValue@3127	POTENTIAL_CALL same_file from parseChain
+ast/extractors/typescript.ts:3147	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from parseChain
+ast/extractors/typescript.ts:3160	ast/extractors/typescript.ts:closingParenthesisIn@3186	POTENTIAL_CALL same_file from parseChain
+ast/extractors/typescript.ts:3179	ast/extractors/typescript.ts:constructionIn@2724	POTENTIAL_CALL same_file from parseChain
+ast/extractors/typescript.ts:3188	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from closingParenthesisIn
+ast/extractors/typescript.ts:3203	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from unwrapAwaitedReceiver
+ast/extractors/typescript.ts:321	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:3212	ast/extractors/typescript.ts:unwrapAwaitedReceiver@3202	POTENTIAL_CALL same_file from receiverString
+ast/extractors/typescript.ts:3213	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from receiverString
+ast/extractors/typescript.ts:3232	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from typeRefName
+ast/extractors/typescript.ts:324	ast/extractors/typescript.ts:isFunctionValue@792	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:3246	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from annotationTypeName
+ast/extractors/typescript.ts:3246	ast/extractors/typescript.ts:instanceNameIn@3250	POTENTIAL_CALL same_file from annotationTypeName
+ast/extractors/typescript.ts:3251	ast/extractors/typescript.ts:instanceNameOf@3255	POTENTIAL_CALL same_file from instanceNameIn
+ast/extractors/typescript.ts:3251	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from instanceNameIn
+ast/extractors/typescript.ts:3257	ast/extractors/typescript.ts:classSideOf@2417	POTENTIAL_CALL same_file from instanceNameOf
+ast/extractors/typescript.ts:3259	ast/extractors/typescript.ts:isDeclaredInABlock@2540	POTENTIAL_CALL same_file from instanceNameOf
+ast/extractors/typescript.ts:3283	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from declaredTypeIn
+ast/extractors/typescript.ts:3284	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from declaredTypeIn
+ast/extractors/typescript.ts:3286	ast/extractors/typescript.ts:promisedBy@3294	POTENTIAL_CALL same_file from declaredTypeIn
+ast/extractors/typescript.ts:3289	ast/extractors/typescript.ts:instanceNameOf@3255	POTENTIAL_CALL same_file from declaredTypeIn
+ast/extractors/typescript.ts:3295	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from promisedBy
+ast/extractors/typescript.ts:3299	ast/extractors/typescript.ts:isTypeNameOfFile@2496	POTENTIAL_CALL same_file from promisedBy
+ast/extractors/typescript.ts:3299	ast/extractors/typescript.ts:typeParameterAround@2516	POTENTIAL_CALL same_file from promisedBy
+ast/extractors/typescript.ts:3300	ast/extractors/typescript.ts:typesIn@2381	POTENTIAL_CALL same_file from promisedBy
+ast/extractors/typescript.ts:3321	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3329	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3331	ast/extractors/typescript.ts:isStaticMember@913	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3334	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3335	ast/extractors/typescript.ts:declaredTypeIn@3282	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3337	ast/extractors/typescript.ts:constructionIn@2724	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3343	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3350	ast/extractors/typescript.ts:fieldNameOf@1010	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:3362	ast/extractors/typescript.ts:isDeclaredOnce@1066	POTENTIAL_CALL same_file from emitMemberTypes
+ast/extractors/typescript.ts:34	ast/extractors/typescript.ts:languageFromExt@1526	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:351	ast/extractors/typescript.ts:synthesiseClassShell@608	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:353	ast/extractors/typescript.ts:chunkId@1521	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:365	ast/extractors/typescript.ts:classShellBodyHashOf@1115	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:365	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:366	ast/extractors/typescript.ts:classFieldsOf@1085	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:366	ast/extractors/typescript.ts:isMergedWithNamespace@1039	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:371	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:372	ast/extractors/typescript.ts:isMethodMember@917	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:376	ast/extractors/typescript.ts:hasPrivateModifier@1501	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:380	ast/extractors/typescript.ts:expandContent@1535	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:39	indexer/import-resolver.ts:getImportResolver@105	POTENTIAL_CALL import from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:396	ast/extractors/typescript.ts:isStaticMember@913	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:40	ast/extractors/typescript.ts:extractImports@1590	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:427	ast/extractors/typescript.ts:interfaceMethodsOf@937	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:457	ast/extractors/typescript.ts:aliasPartsOf@2047	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:48	ast/extractors/typescript.ts:extractReExports@1413	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:496	ast/extractors/typescript.ts:getDeclName@1473	POTENTIAL_CALL same_file from emitChunksForNode
+ast/extractors/typescript.ts:550	ast/extractors/typescript.ts:chunkId@1521	POTENTIAL_CALL same_file from pushChunks
+ast/extractors/typescript.ts:554	ast/extractors/typescript.ts:expandContent@1535	POTENTIAL_CALL same_file from pushChunks
+ast/extractors/typescript.ts:578	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from pushChunks
+ast/extractors/typescript.ts:623	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from synthesiseClassShell
+ast/extractors/typescript.ts:624	ast/extractors/typescript.ts:isClassShellMember@991	POTENTIAL_CALL same_file from synthesiseClassShell
+ast/extractors/typescript.ts:624	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from synthesiseClassShell
+ast/extractors/typescript.ts:627	ast/extractors/typescript.ts:getLeadingComment@1130	POTENTIAL_CALL same_file from synthesiseClassShell
+ast/extractors/typescript.ts:631	ast/extractors/typescript.ts:extractSignatureText@646	POTENTIAL_CALL same_file from synthesiseClassShell
+ast/extractors/typescript.ts:647	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from extractSignatureText
+ast/extractors/typescript.ts:686	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:687	ast/extractors/typescript.ts:topLevelDeclaration@1256	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:692	ast/extractors/typescript.ts:isAmbientFunction@1265	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:693	ast/extractors/typescript.ts:getDeclName@1473	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:694	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:700	ast/extractors/typescript.ts:signatureFor@773	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:705	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:708	ast/extractors/typescript.ts:isFunctionValue@792	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:709	ast/extractors/typescript.ts:arrowSignatureFor@798	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:719	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:720	ast/extractors/typescript.ts:extractSignatureText@646	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:724	ast/extractors/typescript.ts:getLeadingComment@1130	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:728	ast/extractors/typescript.ts:interfaceMethodsOf@937	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:749	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:75	ast/extractors/typescript.ts:defaultExportName@1243	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:75	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:750	ast/extractors/typescript.ts:isMethodMember@917	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:764	ast/extractors/typescript.ts:localExportAliases@1274	POTENTIAL_CALL same_file from extractSignatures
+ast/extractors/typescript.ts:77	ast/extractors/typescript.ts:symbolsFromChunks@1556	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:776	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:777	ast/extractors/typescript.ts:extractSignatureText@646	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:778	ast/extractors/typescript.ts:paramsOf@816	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:779	ast/extractors/typescript.ts:returnTypeOf@869	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:780	ast/extractors/typescript.ts:typeNamesOf@837	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:781	ast/extractors/typescript.ts:getLeadingComment@1130	POTENTIAL_CALL same_file from signatureFor
+ast/extractors/typescript.ts:794	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isFunctionValue
+ast/extractors/typescript.ts:806	ast/extractors/typescript.ts:nodeStartLine@1158	POTENTIAL_CALL same_file from arrowSignatureFor
+ast/extractors/typescript.ts:808	ast/extractors/typescript.ts:paramsOf@816	POTENTIAL_CALL same_file from arrowSignatureFor
+ast/extractors/typescript.ts:809	ast/extractors/typescript.ts:returnTypeOf@869	POTENTIAL_CALL same_file from arrowSignatureFor
+ast/extractors/typescript.ts:810	ast/extractors/typescript.ts:typeNamesOf@837	POTENTIAL_CALL same_file from arrowSignatureFor
+ast/extractors/typescript.ts:811	ast/extractors/typescript.ts:getLeadingComment@1130	POTENTIAL_CALL same_file from arrowSignatureFor
+ast/extractors/typescript.ts:817	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from paramsOf
+ast/extractors/typescript.ts:82	ast/extractors/typescript.ts:localExportAliases@1274	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:820	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from paramsOf
+ast/extractors/typescript.ts:821	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from paramsOf
+ast/extractors/typescript.ts:825	ast/extractors/typescript.ts:typeAnnotationText@877	POTENTIAL_CALL same_file from paramsOf
+ast/extractors/typescript.ts:840	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from typeNamesOf
+ast/extractors/typescript.ts:843	ast/extractors/typescript.ts:typeParameterAround@2516	POTENTIAL_CALL same_file from typeNamesOf
+ast/extractors/typescript.ts:85	ast/extractors/typescript.ts:extractEdges@1759	POTENTIAL_CALL same_file from TypeScriptExtractor.extract
+ast/extractors/typescript.ts:856	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from typeNamesOf
+ast/extractors/typescript.ts:858	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from typeNamesOf
+ast/extractors/typescript.ts:872	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from returnTypeOf
+ast/extractors/typescript.ts:878	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from typeAnnotationText
+ast/extractors/typescript.ts:880	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from typeAnnotationText
+ast/extractors/typescript.ts:890	ast/extractors/typescript.ts:extractSignatureText@646	POTENTIAL_CALL same_file from declHashOf
+ast/extractors/typescript.ts:890	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from declHashOf
+ast/extractors/typescript.ts:895	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from bodyHashOf
+ast/extractors/typescript.ts:896	ast/extractors/typescript.ts:sha256@1517	POTENTIAL_CALL same_file from bodyHashOf
+ast/extractors/typescript.ts:914	ast/extractors/typescript.ts:nodeChildren@1166	POTENTIAL_CALL same_file from isStaticMember
+ast/extractors/typescript.ts:914	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isStaticMember
+ast/extractors/typescript.ts:918	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from isMethodMember
+ast/extractors/typescript.ts:922	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from isMethodMember
+ast/extractors/typescript.ts:941	ast/extractors/typescript.ts:methodNamesDeclaredElsewhere@961	POTENTIAL_CALL same_file from interfaceMethodsOf
+ast/extractors/typescript.ts:943	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from interfaceMethodsOf
+ast/extractors/typescript.ts:944	ast/extractors/typescript.ts:interfaceMethodName@953	POTENTIAL_CALL same_file from interfaceMethodsOf
+ast/extractors/typescript.ts:954	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from interfaceMethodName
+ast/extractors/typescript.ts:966	ast/extractors/typescript.ts:nodeNamedChildren@1170	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+ast/extractors/typescript.ts:967	ast/extractors/typescript.ts:topLevelDeclaration@1256	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+ast/extractors/typescript.ts:971	ast/extractors/typescript.ts:nodeType@1154	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+ast/extractors/typescript.ts:972	ast/extractors/typescript.ts:findChildByType@1174	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+ast/extractors/typescript.ts:976	ast/extractors/typescript.ts:isMethodMember@917	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+ast/extractors/typescript.ts:977	ast/extractors/typescript.ts:interfaceMethodName@953	POTENTIAL_CALL same_file from methodNamesDeclaredElsewhere
+cli/docs-cmd.ts:	cli/docs-cmd.ts:DocsError@17	UNPLACED_PARENT  from DocsError
+cli/docs-cmd.ts:105	cli/skill-install.ts:installSkillInto@71	POTENTIAL_CALL import from registerSkillCommand
+cli/docs-cmd.ts:39	cli/docs-cmd.ts:DocsError@17	POTENTIAL_CALL construction from readDoc
+cli/docs-cmd.ts:69	cli/docs-cmd.ts:listDocs@52	POTENTIAL_CALL same_file from registerDocsCommand
+cli/docs-cmd.ts:69	cli/docs-cmd.ts:readDoc@36	POTENTIAL_CALL same_file from registerDocsCommand
+cli/docs-cmd.ts:85	cli/docs-cmd.ts:readDoc@36	POTENTIAL_CALL same_file from registerSkillCommand
+cli/docs-cmd.ts:91	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from registerSkillCommand
+cli/docs-cmd.ts:92	cli/skill-install.ts:detectSkillTargets@43	POTENTIAL_CALL import from registerSkillCommand
+cli/hook-cmd.ts:12	cli/hook.ts:runHookFromProcess@225	POTENTIAL_CALL import from registerHookCommand
+cli/hook-state-dir.ts:34	cli/hook-state-dir.ts:readJsonObject@48	POTENTIAL_CALL same_file from resolveHookConfigLight
+cli/hook-state-dir.ts:38	cli/hook-state-dir.ts:stateDirOf@55	POTENTIAL_CALL same_file from resolveHookConfigLight
+cli/hook-state-dir.ts:41	cli/hook-state-dir.ts:stringArrayOf@62	POTENTIAL_CALL same_file from resolveHookConfigLight
+cli/hook.ts:	cli/hook.ts:HookIo.cwd@18	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.fileExists@19	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.isDirectory@20	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.prime@22	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.readStdin@14	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.warn@16	PARENT_OF  from HookIo
+cli/hook.ts:	cli/hook.ts:HookIo.write@15	PARENT_OF  from HookIo
+cli/hook.ts:102	cli/hook.ts:stringField@87	POTENTIAL_CALL same_file from isScopedAwayFromIndex
+cli/hook.ts:103	cli/hook.ts:anyIn@65	POTENTIAL_CALL same_file from isScopedAwayFromIndex
+cli/hook.ts:107	cli/hook.ts:globExtensions@76	POTENTIAL_CALL same_file from isScopedAwayFromIndex
+cli/hook.ts:111	cli/hook.ts:trailingExtension@70	POTENTIAL_CALL same_file from isScopedAwayFromIndex
+cli/hook.ts:132	cli/hook.ts:isHarness@57	POTENTIAL_CALL same_file from decide
+cli/hook.ts:132	cli/hook.ts:isHookEvent@61	POTENTIAL_CALL same_file from decide
+cli/hook.ts:133	cli/hook.ts:envelope@117	POTENTIAL_CALL same_file from decide
+cli/hook.ts:134	cli/hook.ts:isScopedAwayFromIndex@97	POTENTIAL_CALL same_file from decide
+cli/hook.ts:148	cli/hook.ts:isRecord@53	POTENTIAL_CALL same_file from searchPathOf
+cli/hook.ts:148	cli/hook.ts:stringField@87	POTENTIAL_CALL same_file from searchPathOf
+cli/hook.ts:160	cli/hook.ts:isHarness@57	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:160	cli/hook.ts:isHookEvent@61	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:161	cli/hook.ts:HookIo.warn@16	POTENTIAL_CALL parameter_type from runHook
+cli/hook.ts:165	cli/hook.ts:HookIo.readStdin@14	POTENTIAL_CALL parameter_type from runHook
+cli/hook.ts:177	cli/hook.ts:isRecord@53	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:182	cli/hook.ts:HookIo.cwd@18	POTENTIAL_CALL parameter_type from runHook
+cli/hook.ts:182	cli/hook.ts:projectRootOf@139	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:183	cli/hook.ts:decide@131	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:183	cli/hook.ts:gatherFacts@190	POTENTIAL_CALL same_file from runHook
+cli/hook.ts:184	cli/hook.ts:HookIo.write@15	POTENTIAL_CALL parameter_type from runHook
+cli/hook.ts:199	cli/hook.ts:HookIo.prime@22	POTENTIAL_CALL parameter_type from gatherFacts
+cli/hook.ts:204	cli/hook-state-dir.ts:resolveHookConfigLight@29	POTENTIAL_CALL import from gatherFacts
+cli/hook.ts:205	cli/hook.ts:searchPathOf@146	POTENTIAL_CALL same_file from gatherFacts
+cli/hook.ts:207	cli/hook.ts:HookIo.fileExists@19	POTENTIAL_CALL parameter_type from gatherFacts
+cli/hook.ts:209	cli/hook.ts:HookIo.isDirectory@20	POTENTIAL_CALL parameter_type from gatherFacts
+cli/hook.ts:226	cli/hook.ts:runHook@159	POTENTIAL_CALL same_file from runHookFromProcess
+cli/hook.ts:238	cli/status.ts:buildStatus@60	POTENTIAL_CALL import from runHookFromProcess
+cli/hook.ts:239	cli/prime-cmd.ts:renderPrime@20	POTENTIAL_CALL import from runHookFromProcess
+cli/hook.ts:83	cli/hook.ts:trailingExtension@70	POTENTIAL_CALL same_file from globExtensions
+cli/hook.ts:98	cli/hook.ts:isRecord@53	POTENTIAL_CALL same_file from isScopedAwayFromIndex
+cli/index-cmd.ts:160	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from registerIndexCommand
+cli/index-cmd.ts:164	store/config.ts:assertProjectRootIsDirectory@285	POTENTIAL_CALL import from registerIndexCommand
+cli/index-cmd.ts:172	cli/index-cmd.ts:parseMebibytes@48	POTENTIAL_CALL same_file from registerIndexCommand
+cli/index-cmd.ts:191	cli/index-cmd.ts:resolveSkipFtsDeletes@99	POTENTIAL_CALL same_file from registerIndexCommand
+cli/index-cmd.ts:196	cli/index-cmd.ts:isPhaseTimingEnabled@23	POTENTIAL_CALL same_file from registerIndexCommand
+cli/index-cmd.ts:196	graph/populate.ts:newWriteSpans@164	POTENTIAL_CALL import from registerIndexCommand
+cli/index-cmd.ts:209	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from registerIndexCommand
+cli/index-cmd.ts:284	cli/index-cmd.ts:shouldPrintPragmas@73	POTENTIAL_CALL same_file from registerIndexCommand
+cli/index-cmd.ts:304	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from registerIndexCommand
+cli/index-cmd.ts:305	store/sqliteChunkStore.ts:SqliteChunkStore.constructor@63	POTENTIAL_CALL construction from registerIndexCommand
+cli/index-cmd.ts:307	graph/checker-resolver.ts:runCheckerPass@573	POTENTIAL_CALL import from registerIndexCommand
+cli/init.ts:30	cli/init.ts:parseCommaSeparatedList@7	POTENTIAL_CALL same_file from parseExtensionsFlag
+cli/init.ts:39	cli/init.ts:parseCommaSeparatedList@7	POTENTIAL_CALL same_file from parseExcludeFlag
+cli/init.ts:56	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from registerInitCommand
+cli/init.ts:59	cli/init.ts:parseExtensionsFlag@28	POTENTIAL_CALL same_file from registerInitCommand
+cli/init.ts:60	cli/init.ts:parseExcludeFlag@37	POTENTIAL_CALL same_file from registerInitCommand
+cli/init.ts:62	store/config.ts:assertProjectRootIsDirectory@285	POTENTIAL_CALL import from registerInitCommand
+cli/init.ts:64	store/lock.ts:initLockMarkers@62	POTENTIAL_CALL import from registerInitCommand
+cli/init.ts:65	store/config.ts:writeStateConfig@302	POTENTIAL_CALL import from registerInitCommand
+cli/init.ts:69	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from registerInitCommand
+cli/installed-artifacts.ts:52	cli/installed-artifacts.ts:hasMastHook@43	POTENTIAL_CALL same_file from findInstalledArtifacts
+cli/installed-artifacts.ts:52	cli/setup-command.ts:hookFilePath@26	POTENTIAL_CALL import from findInstalledArtifacts
+cli/installed-artifacts.ts:57	cli/setup-rules.ts:cursorRulesPath@88	POTENTIAL_CALL import from findInstalledArtifacts
+cli/installed-artifacts.ts:58	cli/setup-rules.ts:windsurfRulesPaths@90	POTENTIAL_CALL import from findInstalledArtifacts
+cli/metrics-cmd.ts:118	telemetry/lockMetricsSummary.ts:readLockMetricsSummary@161	POTENTIAL_CALL import from printLocksReport
+cli/metrics-cmd.ts:131	cli/metrics-cmd.ts:printLocksTable@83	POTENTIAL_CALL same_file from printLocksReport
+cli/metrics-cmd.ts:166	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from registerMetricsCommand
+cli/metrics-cmd.ts:171	cli/metrics-cmd.ts:printLocksReport@117	POTENTIAL_CALL same_file from registerMetricsCommand
+cli/metrics-cmd.ts:178	user-error.ts:UserError.constructor@11	POTENTIAL_CALL construction from registerMetricsCommand
+cli/metrics-cmd.ts:181	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from registerMetricsCommand
+cli/metrics-cmd.ts:186	telemetry/metrics.ts:rollupMetrics@273	POTENTIAL_CALL import from registerMetricsCommand
+cli/metrics-cmd.ts:192	telemetry/metrics.ts:vacuumMetrics@285	POTENTIAL_CALL import from registerMetricsCommand
+cli/metrics-cmd.ts:197	cli/metrics-cmd.ts:parseSince@24	POTENTIAL_CALL same_file from registerMetricsCommand
+cli/metrics-cmd.ts:198	telemetry/metrics.ts:queryMetricsSummaryWithPercentiles@198	POTENTIAL_CALL import from registerMetricsCommand
+cli/metrics-cmd.ts:202	cli/metrics-cmd.ts:printTable@39	POTENTIAL_CALL same_file from registerMetricsCommand
+cli/prime-cmd.ts:140	cli/status.ts:buildStatus@60	POTENTIAL_CALL import from registerPrimeCommand
+cli/prime-cmd.ts:142	cli/prime-cmd.ts:renderPrime@20	POTENTIAL_CALL same_file from registerPrimeCommand
+cli/prime-cmd.ts:56	cli/prime-cmd.ts:describeAge@122	POTENTIAL_CALL same_file from renderPrime
+cli/prime-cmd.ts:58	cli/prime-cmd.ts:describeDrift@77	POTENTIAL_CALL same_file from renderPrime
+cli/program.ts:34	cli/init.ts:registerInitCommand@42	POTENTIAL_CALL import from buildProgram
+cli/program.ts:35	cli/index-cmd.ts:registerIndexCommand@114	POTENTIAL_CALL import from buildProgram
+cli/program.ts:36	cli/search-cmd.ts:registerSearchCommand@154	POTENTIAL_CALL import from buildProgram
+cli/program.ts:37	cli/serve.ts:registerServeCommand@9	POTENTIAL_CALL import from buildProgram
+cli/program.ts:38	cli/status.ts:registerStatusCommand@133	POTENTIAL_CALL import from buildProgram
+cli/program.ts:39	cli/walk-cmd.ts:registerWalkCommand@181	POTENTIAL_CALL import from buildProgram
+cli/program.ts:40	cli/install-hooks.ts:registerInstallHooksCommand@16	POTENTIAL_CALL import from buildProgram
+cli/program.ts:41	cli/metrics-cmd.ts:registerMetricsCommand@144	POTENTIAL_CALL import from buildProgram
+cli/program.ts:42	cli/query.ts:registerQueryCommand@231	POTENTIAL_CALL import from buildProgram
+cli/program.ts:43	cli/docs-cmd.ts:registerDocsCommand@63	POTENTIAL_CALL import from buildProgram
+cli/program.ts:44	cli/docs-cmd.ts:registerSkillCommand@77	POTENTIAL_CALL import from buildProgram
+cli/program.ts:45	cli/prime-cmd.ts:registerPrimeCommand@131	POTENTIAL_CALL import from buildProgram
+cli/program.ts:46	cli/hook-cmd.ts:registerHookCommand@4	POTENTIAL_CALL import from buildProgram
+cli/program.ts:47	cli/setup-cmd.ts:registerSetupCommand@234	POTENTIAL_CALL import from buildProgram
+cli/program.ts:48	cli/upgrade-cmd.ts:registerUpgradeCommand@186	POTENTIAL_CALL import from buildProgram
+cli/program.ts:55	cli/program.ts:buildProgram@28	POTENTIAL_CALL same_file from registeredCommandNames
+cli/program.ts:69	cli/program.ts:buildProgram@28	POTENTIAL_CALL same_file from runCli
+cli/query.ts:	cli/query.ts:QueryError@26	UNPLACED_PARENT  from QueryError
+cli/query.ts:137	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from runQuery
+cli/query.ts:147	cli/query.ts:QueryError@26	POTENTIAL_CALL construction from runQuery
+cli/query.ts:160	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from runQuery
+cli/query.ts:187	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from runQuery
+cli/query.ts:189	store/sqliteChunkStore.ts:SqliteChunkStore.constructor@63	POTENTIAL_CALL construction from runQuery
+cli/query.ts:195	cli/query.ts:createCaptureServer@52	POTENTIAL_CALL same_file from runQuery
+cli/query.ts:196	mcp/register-tools.ts:registerAllTools@32	POTENTIAL_CALL import from runQuery
+cli/query.ts:73	cli/query.ts:createCaptureServer@52	POTENTIAL_CALL same_file from listRegisteredToolNames
+cli/query.ts:81	mcp/register-tools.ts:registerAllTools@32	POTENTIAL_CALL import from listRegisteredToolNames
+cli/search-cmd.ts:168	cli/search-cmd.ts:buildSearchArgs@26	POTENTIAL_CALL same_file from registerSearchCommand
+cli/search-cmd.ts:171	cli/search-cmd.ts:formatSearchResults@69	POTENTIAL_CALL same_file from registerSearchCommand
+cli/search-cmd.ts:32	cli/query.ts:QueryError@26	POTENTIAL_CALL construction from buildSearchArgs
+cli/serve.ts:30	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from registerServeCommand
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.directoryExists@50	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.err@52	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.fileExists@49	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.out@51	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.readFile@45	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.removeFile@48	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:	cli/setup-cmd.ts:SetupIo.writeFileAtomic@47	PARENT_OF  from SetupIo
+cli/setup-cmd.ts:109	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from reportProblem
+cli/setup-cmd.ts:118	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from runSetup
+cli/setup-cmd.ts:125	cli/setup-static.ts:runStaticSetup@117	POTENTIAL_CALL import from runSetup
+cli/setup-cmd.ts:128	cli/setup-cmd.ts:runHookSetup@136	POTENTIAL_CALL same_file from runSetup
+cli/setup-cmd.ts:132	cli/setup-static.ts:runCursorRules@65	POTENTIAL_CALL import from runSetup
+cli/setup-cmd.ts:138	cli/setup-command.ts:hookFilePath@26	POTENTIAL_CALL import from runHookSetup
+cli/setup-cmd.ts:144	cli/setup-command.ts:localBinCandidates@47	POTENTIAL_CALL import from runHookSetup
+cli/setup-cmd.ts:145	cli/setup-cmd.ts:SetupIo.fileExists@49	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:147	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:154	cli/setup-cmd.ts:buildCommands@72	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:163	cli/setup-cmd.ts:SetupIo.readFile@45	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:166	cli/setup-cmd.ts:parseJson@64	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:168	cli/setup-cmd.ts:reportProblem@108	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:173	cli/setup-plan.ts:planFor@261	POTENTIAL_CALL import from runHookSetup
+cli/setup-cmd.ts:182	cli/setup-cmd.ts:SetupIo.out@51	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:192	cli/setup-cmd.ts:describePlan@102	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:196	cli/setup-cmd.ts:serialize@56	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:199	cli/setup-cmd.ts:SetupIo.removeFile@48	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:200	cli/setup-cmd.ts:SetupIo.writeFileAtomic@47	POTENTIAL_CALL parameter_type from runHookSetup
+cli/setup-cmd.ts:204	cli/setup-cmd.ts:notesFor@85	POTENTIAL_CALL same_file from runHookSetup
+cli/setup-cmd.ts:246	cli/setup-cmd.ts:runSetup@114	POTENTIAL_CALL same_file from registerSetupCommand
+cli/setup-cmd.ts:248	cli/docs-cmd.ts:readDoc@36	POTENTIAL_CALL import from registerSetupCommand
+cli/setup-cmd.ts:248	cli/upgrade-cmd.ts:detectInstallKind@67	POTENTIAL_CALL import from registerSetupCommand
+cli/setup-cmd.ts:249	cli/setup-cmd.ts:createNodeSetupIo@212	POTENTIAL_CALL same_file from registerSetupCommand
+cli/setup-cmd.ts:75	cli/setup-command.ts:buildHookCommand@82	POTENTIAL_CALL import from buildCommands
+cli/setup-command.ts:70	cli/setup-command.ts:escapeForDoubleQuotes@62	POTENTIAL_CALL same_file from localCommand
+cli/setup-command.ts:94	cli/setup-command.ts:localCommand@66	POTENTIAL_CALL same_file from buildHookCommand
+cli/setup-plan.ts:107	cli/setup-plan.ts:readRoot@89	POTENTIAL_CALL same_file from planClaude
+cli/setup-plan.ts:108	cli/setup-plan.ts:fail@93	POTENTIAL_CALL same_file from planClaude
+cli/setup-plan.ts:116	cli/setup-plan.ts:readTyped@78	POTENTIAL_CALL same_file from planClaude
+cli/setup-plan.ts:119	cli/setup-command.ts:isMastCommand@98	POTENTIAL_CALL import from planClaude
+cli/setup-plan.ts:133	cli/setup-plan.ts:hooksOf@95	POTENTIAL_CALL same_file from planClaude
+cli/setup-plan.ts:187	cli/setup-plan.ts:readRoot@89	POTENTIAL_CALL same_file from planFlat
+cli/setup-plan.ts:188	cli/setup-plan.ts:fail@93	POTENTIAL_CALL same_file from planFlat
+cli/setup-plan.ts:202	cli/setup-plan.ts:readTyped@78	POTENTIAL_CALL same_file from planFlat
+cli/setup-plan.ts:205	cli/setup-command.ts:isMastCommand@98	POTENTIAL_CALL import from planFlat
+cli/setup-plan.ts:212	cli/setup-plan.ts:hooksOf@95	POTENTIAL_CALL same_file from planFlat
+cli/setup-plan.ts:258	cli/setup-plan.ts:planFlat@186	POTENTIAL_CALL same_file from planCursor
+cli/setup-plan.ts:259	cli/setup-plan.ts:planFlat@186	POTENTIAL_CALL same_file from planVscode
+cli/setup-plan.ts:262	cli/setup-plan.ts:planClaude@106	POTENTIAL_CALL same_file from planFor
+cli/setup-plan.ts:263	cli/setup-plan.ts:planCursor@258	POTENTIAL_CALL same_file from planFor
+cli/setup-plan.ts:263	cli/setup-plan.ts:planVscode@259	POTENTIAL_CALL same_file from planFor
+cli/setup-plan.ts:86	cli/setup-plan.ts:passThrough@72	POTENTIAL_CALL same_file from readTyped
+cli/setup-plan.ts:90	cli/setup-plan.ts:readTyped@78	POTENTIAL_CALL same_file from readRoot
+cli/setup-rules.ts:67	cli/setup-rules.ts:hasBlock@51	POTENTIAL_CALL same_file from planMarkedBlock
+cli/setup-rules.ts:68	cli/setup-rules.ts:withoutBlock@56	POTENTIAL_CALL same_file from planMarkedBlock
+cli/setup-rules.ts:69	cli/skill-install.ts:spliceSkillBlock@53	POTENTIAL_CALL import from planMarkedBlock
+cli/setup-rules.ts:97	cli/setup-rules.ts:windsurfRulesPaths@90	POTENTIAL_CALL same_file from chooseWindsurfRulesPath
+cli/setup-static.ts:100	cli/setup-rules.ts:firstExisting@84	POTENTIAL_CALL import from runZed
+cli/setup-static.ts:105	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from runZed
+cli/setup-static.ts:119	cli/setup-cmd.ts:SetupIo.out@51	POTENTIAL_CALL parameter_type from runStaticSetup
+cli/setup-static.ts:125	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from runStaticSetup
+cli/setup-static.ts:128	cli/setup-static.ts:guarded@55	POTENTIAL_CALL same_file from runStaticSetup
+cli/setup-static.ts:128	cli/setup-static.ts:runWindsurf@74	POTENTIAL_CALL same_file from runStaticSetup
+cli/setup-static.ts:128	cli/setup-static.ts:runZed@83	POTENTIAL_CALL same_file from runStaticSetup
+cli/setup-static.ts:29	cli/setup-cmd.ts:SetupIo.out@51	POTENTIAL_CALL parameter_type from applyTextTarget
+cli/setup-static.ts:44	cli/setup-cmd.ts:SetupIo.removeFile@48	POTENTIAL_CALL parameter_type from applyTextTarget
+cli/setup-static.ts:45	cli/setup-cmd.ts:SetupIo.writeFileAtomic@47	POTENTIAL_CALL parameter_type from applyTextTarget
+cli/setup-static.ts:52	cli/setup-cmd.ts:SetupIo.readFile@45	POTENTIAL_CALL parameter_type from runOwnedFile
+cli/setup-static.ts:52	cli/setup-rules.ts:planOwnedFile@44	POTENTIAL_CALL import from runOwnedFile
+cli/setup-static.ts:52	cli/setup-static.ts:applyTextTarget@26	POTENTIAL_CALL same_file from runOwnedFile
+cli/setup-static.ts:59	cli/setup-cmd.ts:SetupIo.err@52	POTENTIAL_CALL parameter_type from guarded
+cli/setup-static.ts:67	cli/setup-cmd.ts:SetupIo.out@51	POTENTIAL_CALL parameter_type from runCursorRules
+cli/setup-static.ts:70	cli/setup-rules.ts:cursorRulesPath@88	POTENTIAL_CALL import from runCursorRules
+cli/setup-static.ts:71	cli/setup-rules.ts:renderOwnedRules@30	POTENTIAL_CALL import from runCursorRules
+cli/setup-static.ts:71	cli/setup-static.ts:guarded@55	POTENTIAL_CALL same_file from runCursorRules
+cli/setup-static.ts:71	cli/setup-static.ts:runOwnedFile@51	POTENTIAL_CALL same_file from runCursorRules
+cli/setup-static.ts:75	cli/setup-cmd.ts:SetupIo.directoryExists@50	POTENTIAL_CALL parameter_type from runWindsurf
+cli/setup-static.ts:75	cli/setup-rules.ts:chooseWindsurfRulesPath@96	POTENTIAL_CALL import from runWindsurf
+cli/setup-static.ts:76	cli/setup-rules.ts:renderOwnedRules@30	POTENTIAL_CALL import from runWindsurf
+cli/setup-static.ts:76	cli/setup-static.ts:runOwnedFile@51	POTENTIAL_CALL same_file from runWindsurf
+cli/setup-static.ts:78	cli/setup-cmd.ts:SetupIo.readFile@45	POTENTIAL_CALL parameter_type from runWindsurf
+cli/setup-static.ts:78	cli/setup-rules.ts:windsurfRulesPaths@90	POTENTIAL_CALL import from runWindsurf
+cli/setup-static.ts:84	cli/setup-cmd.ts:SetupIo.fileExists@49	POTENTIAL_CALL parameter_type from runZed
+cli/setup-static.ts:92	cli/setup-cmd.ts:SetupIo.readFile@45	POTENTIAL_CALL parameter_type from runZed
+cli/setup-static.ts:92	cli/setup-rules.ts:planMarkedBlock@66	POTENTIAL_CALL import from runZed
+cli/setup-static.ts:95	cli/setup-static.ts:applyTextTarget@26	POTENTIAL_CALL same_file from runZed
+cli/setup-static.ts:97	cli/setup-cmd.ts:SetupIo.out@51	POTENTIAL_CALL parameter_type from runZed
+cli/skill-install.ts:78	cli/skill-install.ts:spliceSkillBlock@53	POTENTIAL_CALL same_file from installSkillInto
+cli/status.ts:100	indexer/freshness.ts:measureFreshness@96	POTENTIAL_CALL import from buildStatus
+cli/status.ts:105	store/index-stamp.ts:stampFreshnessCause@179	POTENTIAL_CALL import from buildStatus
+cli/status.ts:112	store/index-stamp.ts:stampedVersion@171	POTENTIAL_CALL import from buildStatus
+cli/status.ts:122	indexer/freshness.ts:stalePathsSample@81	POTENTIAL_CALL import from buildStatus
+cli/status.ts:128	indexer/index.ts:freshnessCause@1039	POTENTIAL_CALL import from buildStatus
+cli/status.ts:143	cli/status.ts:buildStatus@60	POTENTIAL_CALL same_file from registerStatusCommand
+cli/status.ts:166	cli/status.ts:formatAge@246	POTENTIAL_CALL same_file from registerStatusCommand
+cli/status.ts:187	cli/status.ts:stalePathLines@231	POTENTIAL_CALL same_file from registerStatusCommand
+cli/status.ts:194	cli/status.ts:stampAdvice@209	POTENTIAL_CALL same_file from registerStatusCommand
+cli/status.ts:63	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from buildStatus
+cli/status.ts:64	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL import from buildStatus
+cli/status.ts:97	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from buildStatus
+cli/upgrade-cmd.ts:108	cli/upgrade-cmd.ts:afterUpgradingLines@119	POTENTIAL_CALL same_file from buildUpgradeReport
+cli/upgrade-cmd.ts:163	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from gatherUpgradeFacts
+cli/upgrade-cmd.ts:177	cli/upgrade-cmd.ts:detectInstallKind@67	POTENTIAL_CALL same_file from gatherUpgradeFacts
+cli/upgrade-cmd.ts:178	cli/upgrade-cmd.ts:detectPackageManager@152	POTENTIAL_CALL same_file from gatherUpgradeFacts
+cli/upgrade-cmd.ts:182	cli/installed-artifacts.ts:findInstalledArtifacts@46	POTENTIAL_CALL import from gatherUpgradeFacts
+cli/upgrade-cmd.ts:193	cli/upgrade-cmd.ts:buildUpgradeReport@85	POTENTIAL_CALL same_file from registerUpgradeCommand
+cli/upgrade-cmd.ts:193	cli/upgrade-cmd.ts:gatherUpgradeFacts@159	POTENTIAL_CALL same_file from registerUpgradeCommand
+cli/upgrade-cmd.ts:90	cli/upgrade-cmd.ts:upgradeCommandFor@73	POTENTIAL_CALL same_file from buildUpgradeReport
+cli/upgrade-cmd.ts:91	cli/upgrade-cmd.ts:compareVersions@45	POTENTIAL_CALL same_file from buildUpgradeReport
+cli/walk-cmd.ts:100	cli/walk-cmd.ts:directoryOf@74	POTENTIAL_CALL same_file from buildWalkReport
+cli/walk-cmd.ts:118	indexer/scope.ts:isFileInDotScope@97	POTENTIAL_CALL import from buildWalkReport
+cli/walk-cmd.ts:122	cli/walk-cmd.ts:statusOfUnwalked@41	POTENTIAL_CALL same_file from buildWalkReport
+cli/walk-cmd.ts:165	cli/walk-cmd.ts:plural@144	POTENTIAL_CALL same_file from formatWalkReport
+cli/walk-cmd.ts:202	cli/walk-cmd.ts:parseDepth@177	POTENTIAL_CALL same_file from registerWalkCommand
+cli/walk-cmd.ts:211	cli/walk-cmd.ts:buildWalkReport@91	POTENTIAL_CALL same_file from registerWalkCommand
+cli/walk-cmd.ts:227	cli/walk-cmd.ts:formatWalkReport@148	POTENTIAL_CALL same_file from registerWalkCommand
+cli/walk-cmd.ts:94	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from buildWalkReport
+cli/walk-cmd.ts:95	store/config.ts:assertProjectRootIsDirectory@285	POTENTIAL_CALL import from buildWalkReport
+cli/walk-cmd.ts:96	indexer/walker.ts:walkProject@94	POTENTIAL_CALL import from buildWalkReport
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectHandle.classify@304	PARENT_OF  from RealTsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectHandle.constructor@299	PARENT_OF  from RealTsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectHandle.dispose@351	PARENT_OF  from RealTsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectResolver.constructor@362	PARENT_OF  from RealTsProjectResolver
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectResolver.discoverProjects@364	PARENT_OF  from RealTsProjectResolver
+graph/checker-resolver.ts:	graph/checker-resolver.ts:RealTsProjectResolver.loadProgram@368	PARENT_OF  from RealTsProjectResolver
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectHandle.classify@190	PARENT_OF  from TsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectHandle.dispose@192	PARENT_OF  from TsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectHandle@189	IMPLEMENTS  from RealTsProjectHandle
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectResolver.discoverProjects@205	PARENT_OF  from TsProjectResolver
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectResolver.loadProgram@206	PARENT_OF  from TsProjectResolver
+graph/checker-resolver.ts:	graph/checker-resolver.ts:TsProjectResolver@204	IMPLEMENTS  from RealTsProjectResolver
+graph/checker-resolver.ts:123	graph/checker-resolver.ts:relPath@88	POTENTIAL_CALL same_file from discoverTsConfigProjects
+graph/checker-resolver.ts:285	graph/checker-resolver.ts:isCallShaped@222	POTENTIAL_CALL same_file from findIdentifierOccurrences
+graph/checker-resolver.ts:314	graph/checker-resolver.ts:findIdentifierOccurrences@273	POTENTIAL_CALL same_file from RealTsProjectHandle.classify
+graph/checker-resolver.ts:335	graph/checker-resolver.ts:relPath@88	POTENTIAL_CALL same_file from RealTsProjectHandle.classify
+graph/checker-resolver.ts:342	graph/checker-resolver.ts:decoratedMemberLine@241	POTENTIAL_CALL same_file from RealTsProjectHandle.classify
+graph/checker-resolver.ts:365	graph/checker-resolver.ts:discoverTsConfigProjects@108	POTENTIAL_CALL same_file from RealTsProjectResolver.discoverProjects
+graph/checker-resolver.ts:369	graph/checker-resolver.ts:RealTsProjectHandle.constructor@299	POTENTIAL_CALL construction from RealTsProjectResolver.loadProgram
+graph/checker-resolver.ts:502	graph/queries.ts:querySymbolByName@220	POTENTIAL_CALL import from callerRow
+graph/checker-resolver.ts:504	graph/checker-resolver.ts:rowOnLine@519	POTENTIAL_CALL same_file from callerRow
+graph/checker-resolver.ts:562	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from loadFileMetaByPath
+graph/checker-resolver.ts:580	graph/checker-resolver.ts:RealTsProjectResolver.constructor@362	POTENTIAL_CALL construction from runCheckerPass
+graph/checker-resolver.ts:595	store/lock.ts:withLock@209	POTENTIAL_CALL import from runCheckerPass
+graph/checker-resolver.ts:596	graph/populate.ts:removeCheckerResults@80	POTENTIAL_CALL import from runCheckerPass
+graph/checker-resolver.ts:597	graph/checker-resolver.ts:indexedTreeStamp@435	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:625	graph/checker-resolver.ts:relPath@88	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:641	store/sqliteChunkStore.ts:ChunkStore.getAllChunks@58	POTENTIAL_CALL parameter_type from runCheckerPass
+graph/checker-resolver.ts:659	graph/queries.ts:queryVerifiedCallers@36	POTENTIAL_CALL import from runCheckerPass
+graph/checker-resolver.ts:663	search/potential-matches.ts:collectPotentialMatchCandidates@121	POTENTIAL_CALL import from runCheckerPass
+graph/checker-resolver.ts:705	graph/checker-resolver.ts:loadFileMetaByPath@557	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:713	graph/checker-resolver.ts:bareName@374	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:754	graph/checker-resolver.ts:isInnermostDeclaration@458	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:755	graph/checker-resolver.ts:callerRow@489	POTENTIAL_CALL same_file from runCheckerPass
+graph/checker-resolver.ts:762	graph/queries.ts:constructorIdsOf@142	POTENTIAL_CALL import from runCheckerPass
+graph/db.ts:	graph/db.ts:BoolCol@14	UNPLACED_PARENT  from BoolCol
+graph/db.ts:	graph/db.ts:Db@362	UNPLACED_PARENT  from Db
+graph/db.ts:	graph/db.ts:FtsRowidCol@23	UNPLACED_PARENT  from FtsRowidCol
+graph/importer-repair.ts:	graph/importer-repair.ts:ClassRef@306	EXTENDS  from ParentRef
+graph/importer-repair.ts:	graph/importer-repair.ts:Hierarchy@321	UNPLACED_PARENT  from Hierarchy
+graph/importer-repair.ts:	graph/importer-repair.ts:MemberTypes@410	UNPLACED_PARENT  from MemberTypes
+graph/importer-repair.ts:103	graph/importer-repair.ts:symmetricDifference@78	POTENTIAL_CALL same_file from changedExports
+graph/importer-repair.ts:159	graph/importer-repair.ts:adjacency@141	POTENTIAL_CALL same_file from namesExportedThrough
+graph/importer-repair.ts:159	graph/importer-repair.ts:closure@128	POTENTIAL_CALL same_file from namesExportedThrough
+graph/importer-repair.ts:159	graph/importer-repair.ts:loadStarRows@118	POTENTIAL_CALL same_file from namesExportedThrough
+graph/importer-repair.ts:161	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from namesExportedThrough
+graph/importer-repair.ts:214	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from findImportersOfNames
+graph/importer-repair.ts:242	graph/importer-repair.ts:adjacency@141	POTENTIAL_CALL same_file from findImportersOfNames
+graph/importer-repair.ts:242	graph/importer-repair.ts:loadStarRows@118	POTENTIAL_CALL same_file from findImportersOfNames
+graph/importer-repair.ts:243	graph/importer-repair.ts:closure@128	POTENTIAL_CALL same_file from findImportersOfNames
+graph/importer-repair.ts:262	graph/exported-as.ts:namesExportedAs@2	POTENTIAL_CALL import from findImportersOfNames
+graph/importer-repair.ts:291	graph/importer-repair.ts:bindsWholeModule@178	POTENTIAL_CALL same_file from findImportersOfNames
+graph/importer-repair.ts:342	graph/importer-repair.ts:classKey@323	POTENTIAL_CALL same_file from readHierarchy
+graph/importer-repair.ts:357	graph/importer-repair.ts:classKey@323	POTENTIAL_CALL same_file from classesWithChangedParents
+graph/importer-repair.ts:378	graph/importer-repair.ts:classKey@323	POTENTIAL_CALL same_file from classesAtOrBelow
+graph/importer-repair.ts:415	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from readMemberTypes
+graph/importer-repair.ts:432	graph/importer-repair.ts:classKey@323	POTENTIAL_CALL same_file from readMemberTypes
+graph/importer-repair.ts:457	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from findChainReaders
+graph/importer-repair.ts:485	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from findImportersOfFiles
+graph/importer-repair.ts:54	graph/class-fields.ts:fieldNamesOf@11	POTENTIAL_CALL import from readExportSurface
+graph/importer-repair.ts:550	graph/path-range.ts:pathPrefixUpperBound@40	POTENTIAL_CALL import from findFilesShadowedBy
+graph/importer-repair.ts:584	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from replaceImports
+graph/importer-repair.ts:597	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from markEdgeRepairsPending
+graph/importer-repair.ts:610	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from clearEdgeRepairsPending
+graph/importer-repair.ts:649	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from findReExporters
+graph/importer-repair.ts:68	graph/exported-as.ts:namesExportedAs@2	POTENTIAL_CALL import from readExportSurface
+graph/index.ts:	ast/types.ts:DependencyEntry@842	RE_EXPORTS  from DependencyEntry
+graph/index.ts:	ast/types.ts:ImplementorResult@877	RE_EXPORTS  from ImplementorResult
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.namespaceModule@32	PARENT_OF  from LocalTypeEnvironment
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.recordImport@37	PARENT_OF  from LocalTypeEnvironment
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.recordNamespaceImport@27	PARENT_OF  from LocalTypeEnvironment
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.recordReceiverType@51	PARENT_OF  from LocalTypeEnvironment
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.recordSameFileSymbol@42	PARENT_OF  from LocalTypeEnvironment
+graph/local-type-env.ts:	graph/local-type-env.ts:LocalTypeEnvironment.resolveCall@64	PARENT_OF  from LocalTypeEnvironment
+graph/populate.ts:	ast/types.ts:EdgeRecord@200	RE_EXPORTS  from EdgeRecord
+graph/populate.ts:	ast/types.ts:ImportRecord@178	RE_EXPORTS  from ImportRecord
+graph/populate.ts:	ast/types.ts:SymbolRecord@160	RE_EXPORTS  from SymbolRecord
+graph/populate.ts:1005	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from insertEdgesReportingUnresolved
+graph/populate.ts:1028	graph/populate.ts:resolveInFileOrReExportChain@1886	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:1107	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from findFilesWithEdgesInto
+graph/populate.ts:1229	graph/populate.ts:insertReExportFiles@2176	POTENTIAL_CALL same_file from insertGraphEdges
+graph/populate.ts:1234	graph/populate.ts:insertReExportAliases@2158	POTENTIAL_CALL same_file from insertGraphEdges
+graph/populate.ts:1239	graph/populate.ts:insertEdgesReportingUnresolved@873	POTENTIAL_CALL same_file from insertGraphEdges
+graph/populate.ts:1248	graph/populate.ts:insertEdges@812	POTENTIAL_CALL same_file from insertGraphEdges
+graph/populate.ts:1286	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from resolveCallTarget
+graph/populate.ts:1306	graph/populate.ts:resolveInFileOrReExportChain@1886	POTENTIAL_CALL same_file from resolveCallTarget
+graph/populate.ts:1319	graph/populate.ts:resolveQualifiedNameScoped@1742	POTENTIAL_CALL same_file from resolveCallTarget
+graph/populate.ts:1420	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from resolveInheritedMember
+graph/populate.ts:1421	graph/populate.ts:resolveQualifiedNameScoped@1742	POTENTIAL_CALL same_file from resolveInheritedMember
+graph/populate.ts:1424	graph/populate.ts:declaresField@1632	POTENTIAL_CALL same_file from resolveInheritedMember
+graph/populate.ts:1430	graph/populate.ts:memberAbove@1463	POTENTIAL_CALL same_file from resolveInheritedMember
+graph/populate.ts:1452	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from methodProbe
+graph/populate.ts:1453	graph/populate.ts:declaresField@1632	POTENTIAL_CALL same_file from methodProbe
+graph/populate.ts:1470	graph/populate.ts:firstAbove@1477	POTENTIAL_CALL same_file from memberAbove
+graph/populate.ts:1470	graph/populate.ts:methodProbe@1450	POTENTIAL_CALL same_file from memberAbove
+graph/populate.ts:1502	graph/populate.ts:firstAbove@1477	POTENTIAL_CALL same_file from firstAbove
+graph/populate.ts:1521	graph/populate.ts:declaresField@1632	POTENTIAL_CALL same_file from firstAbove
+graph/populate.ts:1561	graph/populate.ts:declaresField@1632	POTENTIAL_CALL same_file from memberTypeProbe
+graph/populate.ts:1562	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from memberTypeProbe
+graph/populate.ts:1586	graph/populate.ts:memberSideOf@1371	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1594	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1595	graph/populate.ts:resolveQualifiedNameScoped@1742	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1606	graph/populate.ts:memberTypeProbe@1542	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1607	graph/populate.ts:firstAbove@1477	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1613	graph/populate.ts:methodProbe@1450	POTENTIAL_CALL same_file from resolveThroughChain
+graph/populate.ts:1635	graph/class-fields.ts:fieldNamesOf@11	POTENTIAL_CALL import from declaresField
+graph/populate.ts:1665	graph/populate.ts:orderOf@1710	POTENTIAL_CALL same_file from resolveSameFileScoped
+graph/populate.ts:1728	graph/populate.ts:orderOf@1710	POTENTIAL_CALL same_file from rowOfMeaning
+graph/populate.ts:1756	graph/populate.ts:resolveInFileOrReExportChain@1886	POTENTIAL_CALL same_file from resolveQualifiedNameScoped
+graph/populate.ts:1767	graph/populate.ts:resolveSameFileScoped@1651	POTENTIAL_CALL same_file from resolveQualifiedNameScoped
+graph/populate.ts:1810	graph/populate.ts:importResolvedPathFor@1866	POTENTIAL_CALL same_file from importPlacerFor
+graph/populate.ts:1863	graph/populate.ts:buildFileImportIndex@1837	POTENTIAL_CALL same_file from fileImportIndexLoader
+graph/populate.ts:1900	graph/path-range.ts:pathPrefixUpperBound@40	POTENTIAL_CALL import from resolveInFileOrReExportChain
+graph/populate.ts:1916	graph/populate.ts:moduleExportedAs@2018	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:1920	graph/populate.ts:resolveInFileOrReExportChain@1886	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:1954	graph/populate.ts:orderOf@1710	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:1980	graph/populate.ts:declarationBehindLocalAlias@2130	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:1997	graph/populate.ts:followReExportEdgeChain@2035	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:1998	graph/populate.ts:rowOfMeaning@1719	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:2004	graph/populate.ts:resolveThroughStarChain@2069	POTENTIAL_CALL same_file from resolveInFileOrReExportChain
+graph/populate.ts:2026	graph/exported-as.ts:namesExportedAs@2	POTENTIAL_CALL import from moduleExportedAs
+graph/populate.ts:2104	graph/populate.ts:orderOf@1710	POTENTIAL_CALL same_file from resolveThroughStarChain
+graph/populate.ts:2110	graph/populate.ts:declarationBehindLocalAlias@2130	POTENTIAL_CALL same_file from resolveThroughStarChain
+graph/populate.ts:2113	graph/populate.ts:followReExportEdgeChain@2035	POTENTIAL_CALL same_file from resolveThroughStarChain
+graph/populate.ts:2114	graph/populate.ts:rowOfMeaning@1719	POTENTIAL_CALL same_file from resolveThroughStarChain
+graph/populate.ts:2212	graph/path-range.ts:pathPrefixUpperBound@40	POTENTIAL_CALL import from insertReExportFiles
+graph/populate.ts:2269	graph/populate.ts:deleteFtsRowidBlock@477	POTENTIAL_CALL same_file from removeDeletedFiles
+graph/populate.ts:2288	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from removeDeletedFiles
+graph/populate.ts:369	graph/populate.ts:timed@184	POTENTIAL_CALL same_file from populateFile
+graph/populate.ts:383	graph/populate.ts:writePopulatedFileRows@497	POTENTIAL_CALL same_file from populateFile
+graph/populate.ts:385	graph/importer-repair.ts:markEdgeRepairsPending@596	POTENTIAL_CALL import from populateFile
+graph/populate.ts:513	graph/populate.ts:timed@184	POTENTIAL_CALL same_file from writePopulatedFileRows
+graph/populate.ts:536	graph/populate.ts:reserveFtsBlock@446	POTENTIAL_CALL same_file from writePopulatedFileRows
+graph/populate.ts:540	graph/populate.ts:removeCheckerResults@80	POTENTIAL_CALL same_file from writePopulatedFileRows
+graph/populate.ts:573	graph/populate.ts:replaceChunksInline@739	POTENTIAL_CALL same_file from writePopulatedFileRows
+graph/populate.ts:611	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from writePopulatedFileRows
+graph/populate.ts:687	graph/populate.ts:deleteFtsRowidBlock@477	POTENTIAL_CALL same_file from writePopulatedFileRows
+graph/populate.ts:798	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from replaceChunksInline
+graph/populate.ts:813	graph/populate.ts:insertMemberTypes@828	POTENTIAL_CALL same_file from insertEdges
+graph/populate.ts:814	graph/populate.ts:insertEdgesReportingUnresolved@873	POTENTIAL_CALL same_file from insertEdges
+graph/populate.ts:832	graph/populate.ts:fileImportIndexLoader@1861	POTENTIAL_CALL same_file from insertMemberTypes
+graph/populate.ts:838	graph/populate.ts:resolveMemberRow@1677	POTENTIAL_CALL same_file from insertMemberTypes
+graph/populate.ts:847	graph/populate.ts:importPlacerFor@1806	POTENTIAL_CALL same_file from insertMemberTypes
+graph/populate.ts:847	graph/populate.ts:resolveQualifiedNameScoped@1742	POTENTIAL_CALL same_file from insertMemberTypes
+graph/populate.ts:855	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from insertMemberTypes
+graph/populate.ts:893	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from insertEdgesReportingUnresolved
+graph/populate.ts:942	graph/populate.ts:fileImportIndexLoader@1861	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:970	graph/populate.ts:resolveMemberRow@1677	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:971	graph/populate.ts:importPlacerFor@1806	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:971	graph/populate.ts:resolveQualifiedNameScoped@1742	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:981	graph/populate.ts:chainKey@1525	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:981	graph/populate.ts:memberSideOf@1371	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:997	graph/populate.ts:resolveThroughChain@1577	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:998	graph/populate.ts:resolveCallTarget@1274	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/populate.ts:999	graph/populate.ts:resolveInheritedMember@1405	POTENTIAL_CALL same_file from insertEdgesReportingUnresolved
+graph/queries.ts:351	graph/queries.ts:trigrams@334	POTENTIAL_CALL same_file from trigramSimilarity
+graph/queries.ts:389	graph/queries.ts:trigramSimilarity@350	POTENTIAL_CALL same_file from querySymbolsBySimilarity
+graph/queries.ts:50	graph/populate.ts:declarationBehindLocalAlias@2130	POTENTIAL_CALL import from queryVerifiedCallers
+graph/queries.ts:509	graph/queries.ts:resolveOneType@516	POTENTIAL_CALL same_file from resolveTypeContext
+graph/queries.ts:51	graph/queries.ts:constructorIdsOf@142	POTENTIAL_CALL same_file from queryVerifiedCallers
+graph/queries.ts:537	graph/queries.ts:buildEntry@618	POTENTIAL_CALL same_file from resolveOneType
+graph/queries.ts:553	graph/queries.ts:exportedNameOf@600	POTENTIAL_CALL same_file from resolveOneType
+graph/queries.ts:560	graph/populate.ts:resolveInFileOrReExportChain@1886	POTENTIAL_CALL import from resolveOneType
+graph/queries.ts:670	graph/path-range.ts:pathPrefixUpperBound@40	POTENTIAL_CALL import from queryProjectSkeleton
+graph/sqliteBatch.ts:59	graph/sqliteBatch.ts:chunk@93	POTENTIAL_CALL same_file from chunkRowsForSqlite
+graph/sqliteBatch.ts:89	graph/sqliteBatch.ts:chunk@93	POTENTIAL_CALL same_file from chunkValuesForSqlite
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:BaseError.describe@11	PARENT_OF  from BaseError
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:NotFoundError.status@4	PARENT_OF  from NotFoundError
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/errors.ts:NotFoundError@3	UNPLACED_PARENT  from NotFoundError
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/handler.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/handler.ts:Handler.run@3	PARENT_OF  from Handler
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/handler.ts:Handler@2	IMPLEMENTS  from Main
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:Main.read@11	PARENT_OF  from Main
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:Main.run@6	PARENT_OF  from Main
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:12	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:FileStore.get@4	POTENTIAL_CALL parameter_type from Main.read
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:8	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:Main.read@11	POTENTIAL_CALL this_method from Main.run
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/main.ts:8	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:FileStore@3	POTENTIAL_CALL construction from Main.run
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:CacheStore.get@10	PARENT_OF  from CacheStore
+indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/app/src/stores.ts:FileStore.get@4	PARENT_OF  from FileStore
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:BaseError.describe@2	PARENT_OF  from BaseError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:BaseError@1	UNPLACED_PARENT  from BaseError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/user.error.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:BaseError@1	EXTENDS  from UserError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/user.error.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/user.error.ts:UserError.hint@4	PARENT_OF  from UserError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/user.error.ts:5	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:BaseError.describe@2	POTENTIAL_CALL super_method from UserError.hint
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/index.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/base.error.ts:BaseError@1	RE_EXPORTS  from BaseError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/index.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/errors/base/user.error.ts:UserError@3	RE_EXPORTS  from UserError
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/index.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/logger.ts:createLogger@5	RE_EXPORTS  from createLogger
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/logger.ts:6	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/logger.ts:format@1	POTENTIAL_CALL same_file from createLogger
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/memory-store.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/memory-store.ts:MemoryStore.get@4	PARENT_OF  from MemoryStore
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/memory-store.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/ports.ts:Store@1	IMPLEMENTS  from MemoryStore
+indexer/__tests__/fixtures/edge-monorepo/packages/core/src/ports.ts:	indexer/__tests__/fixtures/edge-monorepo/packages/core/src/ports.ts:Store.get@2	PARENT_OF  from Store
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/equivalence-scenarios.ts:Scenario@15	EXTENDS  from GeneratedScenario
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Dice.below@97	PARENT_OF  from Dice
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Dice.chance@101	PARENT_OF  from Dice
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Dice.constructor@95	PARENT_OF  from Dice
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Dice.pick@105	PARENT_OF  from Dice
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Dice.some@109	PARENT_OF  from Dice
+indexer/__tests__/generated-edits.ts:	indexer/__tests__/generated-edits.ts:Project@80	UNPLACED_PARENT  from Project
+indexer/__tests__/generated-edits.ts:106	indexer/__tests__/generated-edits.ts:Dice.below@97	POTENTIAL_CALL this_method from Dice.pick
+indexer/__tests__/generated-edits.ts:110	indexer/__tests__/generated-edits.ts:Dice.chance@101	POTENTIAL_CALL this_method from Dice.some
+indexer/__tests__/generated-edits.ts:128	indexer/__tests__/generated-edits.ts:specifier@120	POTENTIAL_CALL same_file from render
+indexer/__tests__/generated-edits.ts:175	indexer/__tests__/generated-edits.ts:stemOf@114	POTENTIAL_CALL same_file from randomFile
+indexer/__tests__/generated-edits.ts:177	indexer/__tests__/generated-edits.ts:Dice.chance@101	POTENTIAL_CALL parameter_type from randomFile
+indexer/__tests__/generated-edits.ts:183	indexer/__tests__/generated-edits.ts:Dice.some@109	POTENTIAL_CALL parameter_type from randomFile
+indexer/__tests__/generated-edits.ts:194	indexer/__tests__/generated-edits.ts:Dice.below@97	POTENTIAL_CALL parameter_type from randomFile
+indexer/__tests__/generated-edits.ts:197	indexer/__tests__/generated-edits.ts:Dice.pick@105	POTENTIAL_CALL parameter_type from randomFile
+indexer/__tests__/generated-edits.ts:221	indexer/__tests__/generated-edits.ts:interfacesInScope@169	POTENTIAL_CALL same_file from randomFile
+indexer/__tests__/generated-edits.ts:296	indexer/__tests__/generated-edits.ts:randomFile@174	POTENTIAL_CALL same_file from addAFile
+indexer/__tests__/generated-edits.ts:314	indexer/__tests__/generated-edits.ts:stemOf@114	POTENTIAL_CALL same_file from moveAFile
+indexer/__tests__/generated-edits.ts:333	indexer/__tests__/generated-edits.ts:stemOf@114	POTENTIAL_CALL same_file from rePoint
+indexer/__tests__/generated-edits.ts:389	indexer/__tests__/generated-edits.ts:interfacesInScope@169	POTENTIAL_CALL same_file from changeWhatAClassImplements
+indexer/__tests__/generated-edits.ts:432	indexer/__tests__/generated-edits.ts:stemOf@114	POTENTIAL_CALL same_file from stemToImportFrom
+indexer/__tests__/generated-edits.ts:433	indexer/__tests__/generated-edits.ts:Dice.pick@105	POTENTIAL_CALL parameter_type from stemToImportFrom
+indexer/__tests__/generated-edits.ts:434	indexer/__tests__/generated-edits.ts:Dice.chance@101	POTENTIAL_CALL parameter_type from stemToImportFrom
+indexer/__tests__/generated-edits.ts:439	indexer/__tests__/generated-edits.ts:namesInFile@412	POTENTIAL_CALL same_file from withDeepClass
+indexer/__tests__/generated-edits.ts:440	indexer/__tests__/generated-edits.ts:Dice.pick@105	POTENTIAL_CALL parameter_type from withDeepClass
+indexer/__tests__/generated-edits.ts:444	indexer/__tests__/generated-edits.ts:Dice.chance@101	POTENTIAL_CALL parameter_type from withDeepClass
+indexer/__tests__/generated-edits.ts:447	indexer/__tests__/generated-edits.ts:stemToImportFrom@429	POTENTIAL_CALL same_file from withDeepClass
+indexer/__tests__/generated-edits.ts:451	indexer/__tests__/generated-edits.ts:withImport@416	POTENTIAL_CALL same_file from withDeepClass
+indexer/__tests__/generated-edits.ts:455	indexer/__tests__/generated-edits.ts:Dice.some@109	POTENTIAL_CALL parameter_type from withDeepClass
+indexer/__tests__/generated-edits.ts:462	indexer/__tests__/generated-edits.ts:isDeep@408	POTENTIAL_CALL same_file from pickDeepClass
+indexer/__tests__/generated-edits.ts:464	indexer/__tests__/generated-edits.ts:Dice.pick@105	POTENTIAL_CALL parameter_type from pickDeepClass
+indexer/__tests__/generated-edits.ts:473	indexer/__tests__/generated-edits.ts:pickDeepClass@460	POTENTIAL_CALL same_file from addOrRemoveAMethodUpTheChain
+indexer/__tests__/generated-edits.ts:479	indexer/__tests__/generated-edits.ts:replaceClass@467	POTENTIAL_CALL same_file from addOrRemoveAMethodUpTheChain
+indexer/__tests__/generated-edits.ts:484	indexer/__tests__/generated-edits.ts:pickDeepClass@460	POTENTIAL_CALL same_file from changeWhatADeepClassExtends
+indexer/__tests__/generated-edits.ts:487	indexer/__tests__/generated-edits.ts:isDeep@408	POTENTIAL_CALL same_file from changeWhatADeepClassExtends
+indexer/__tests__/generated-edits.ts:487	indexer/__tests__/generated-edits.ts:namesInFile@412	POTENTIAL_CALL same_file from changeWhatADeepClassExtends
+indexer/__tests__/generated-edits.ts:490	indexer/__tests__/generated-edits.ts:replaceClass@467	POTENTIAL_CALL same_file from changeWhatADeepClassExtends
+indexer/__tests__/generated-edits.ts:496	indexer/__tests__/generated-edits.ts:pickDeepClass@460	POTENTIAL_CALL same_file from addOrRemoveADeepClass
+indexer/__tests__/generated-edits.ts:498	indexer/__tests__/generated-edits.ts:replaceClass@467	POTENTIAL_CALL same_file from addOrRemoveADeepClass
+indexer/__tests__/generated-edits.ts:504	indexer/__tests__/generated-edits.ts:withDeepClass@438	POTENTIAL_CALL same_file from addOrRemoveADeepClass
+indexer/__tests__/generated-edits.ts:516	indexer/__tests__/generated-edits.ts:stemToImportFrom@429	POTENTIAL_CALL same_file from importOrDropADeepClass
+indexer/__tests__/generated-edits.ts:524	indexer/__tests__/generated-edits.ts:withImport@416	POTENTIAL_CALL same_file from importOrDropADeepClass
+indexer/__tests__/generated-edits.ts:554	indexer/__tests__/generated-edits.ts:render@125	POTENTIAL_CALL same_file from renderAll
+indexer/__tests__/generated-edits.ts:564	indexer/__tests__/generated-edits.ts:Dice.constructor@95	POTENTIAL_CALL construction from generateScenario
+indexer/__tests__/generated-edits.ts:564	indexer/__tests__/generated-edits.ts:randomSource@83	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:569	indexer/__tests__/generated-edits.ts:Dice.chance@101	POTENTIAL_CALL new_expression from generateScenario
+indexer/__tests__/generated-edits.ts:569	indexer/__tests__/generated-edits.ts:randomFile@174	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:572	indexer/__tests__/generated-edits.ts:withDeepClass@438	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:576	indexer/__tests__/generated-edits.ts:Dice.pick@105	POTENTIAL_CALL new_expression from generateScenario
+indexer/__tests__/generated-edits.ts:576	indexer/__tests__/generated-edits.ts:namesInFile@412	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:577	indexer/__tests__/generated-edits.ts:stemToImportFrom@429	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:578	indexer/__tests__/generated-edits.ts:withImport@416	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:581	indexer/__tests__/generated-edits.ts:renderAll@553	POTENTIAL_CALL same_file from generateScenario
+indexer/__tests__/generated-edits.ts:588	indexer/__tests__/generated-edits.ts:Dice.below@97	POTENTIAL_CALL new_expression from generateScenario
+indexer/__tests__/graph-fixture.ts:148	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from dumpSymbols
+indexer/__tests__/graph-fixture.ts:148	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from dumpSymbols
+indexer/__tests__/graph-fixture.ts:171	indexer/__tests__/graph-fixture.ts:indexFull@82	POTENTIAL_CALL same_file from expectEdges
+indexer/__tests__/graph-fixture.ts:172	indexer/__tests__/graph-fixture.ts:expectStoredEdges@176	POTENTIAL_CALL same_file from expectEdges
+indexer/__tests__/graph-fixture.ts:181	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from expectStoredEdges
+indexer/__tests__/graph-fixture.ts:181	indexer/__tests__/graph-fixture.ts:dumpGraph@95	POTENTIAL_CALL same_file from expectStoredEdges
+indexer/__tests__/graph-fixture.ts:195	indexer/__tests__/graph-fixture.ts:indexFull@82	POTENTIAL_CALL same_file from expectEdgeRows
+indexer/__tests__/graph-fixture.ts:196	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from expectEdgeRows
+indexer/__tests__/graph-fixture.ts:196	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from expectEdgeRows
+indexer/__tests__/graph-fixture.ts:226	indexer/__tests__/graph-fixture.ts:indexFull@82	POTENTIAL_CALL same_file from expectMemberTypes
+indexer/__tests__/graph-fixture.ts:227	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from expectMemberTypes
+indexer/__tests__/graph-fixture.ts:227	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from expectMemberTypes
+indexer/__tests__/graph-fixture.ts:268	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from dumpStoredRows
+indexer/__tests__/graph-fixture.ts:331	indexer/__tests__/graph-fixture.ts:indexFull@82	POTENTIAL_CALL same_file from expectGraphEqualsFullIndex
+indexer/__tests__/graph-fixture.ts:332	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from expectGraphEqualsFullIndex
+indexer/__tests__/graph-fixture.ts:332	indexer/__tests__/graph-fixture.ts:dumpGraph@95	POTENTIAL_CALL same_file from expectGraphEqualsFullIndex
+indexer/__tests__/graph-fixture.ts:335	indexer/__tests__/graph-fixture.ts:dumpStoredRows@267	POTENTIAL_CALL same_file from expectGraphEqualsFullIndex
+indexer/__tests__/graph-fixture.ts:76	store/config.ts:resolveConfig@210	POTENTIAL_CALL import from configFor
+indexer/__tests__/graph-fixture.ts:83	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from indexFull
+indexer/__tests__/graph-fixture.ts:83	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from indexFull
+indexer/__tests__/graph-fixture.ts:87	indexer/__tests__/graph-fixture.ts:configFor@75	POTENTIAL_CALL same_file from indexIncremental
+indexer/__tests__/graph-fixture.ts:87	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from indexIncremental
+indexer/__tests__/graph-fixture.ts:99	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from dumpGraph
+indexer/edge-repair.ts:101	graph/importer-repair.ts:readMemberTypes@413	POTENTIAL_CALL import from memberTypeChanges
+indexer/edge-repair.ts:104	graph/importer-repair.ts:ownersWithChangedMemberTypes@441	POTENTIAL_CALL import from memberTypeChanges
+indexer/edge-repair.ts:112	graph/importer-repair.ts:readHierarchy@328	POTENTIAL_CALL import from rememberBeforeRemoval
+indexer/edge-repair.ts:113	graph/populate.ts:findFilesWithEdgesInto@1105	POTENTIAL_CALL import from rememberBeforeRemoval
+indexer/edge-repair.ts:115	indexer/edge-repair.ts:rememberMemberTypes@86	POTENTIAL_CALL same_file from rememberBeforeRemoval
+indexer/edge-repair.ts:116	graph/importer-repair.ts:findReExporters@647	POTENTIAL_CALL import from rememberBeforeRemoval
+indexer/edge-repair.ts:118	graph/importer-repair.ts:readExportSurface@48	POTENTIAL_CALL import from rememberBeforeRemoval
+indexer/edge-repair.ts:184	graph/populate.ts:clearOutgoingEdges@1160	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:190	indexer/edge-repair.ts:rememberMemberTypes@86	POTENTIAL_CALL same_file from repairEdgesAfterWrites
+indexer/edge-repair.ts:192	graph/importer-repair.ts:replaceImports@570	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:200	graph/importer-repair.ts:listPendingEdgeRepairs@619	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:211	graph/importer-repair.ts:findFilesShadowedBy@542	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:213	graph/importer-repair.ts:listFilesWithUnresolvedStars@520	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:214	graph/importer-repair.ts:listFilesWithUnresolvedImports@504	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:218	graph/populate.ts:findFilesWithEdgesInto@1105	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:221	graph/importer-repair.ts:findImportersOfFiles@483	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:228	graph/populate.ts:insertReExportFiles@2176	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:236	graph/importer-repair.ts:readExportSurface@48	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:237	graph/importer-repair.ts:changedExports@97	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:244	graph/importer-repair.ts:namesExportedThrough@157	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:245	graph/importer-repair.ts:findImportersOfNames@203	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:256	graph/importer-repair.ts:clearEdgeRepairsPending@609	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:257	graph/importer-repair.ts:markEdgeRepairsPending@596	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:266	graph/importer-repair.ts:readHierarchy@328	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:269	graph/importer-repair.ts:classesAtOrBelow@374	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:269	graph/importer-repair.ts:classesWithChangedParents@355	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:275	graph/importer-repair.ts:findChainReaders@452	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:286	indexer/edge-repair.ts:memberTypeChanges@97	POTENTIAL_CALL same_file from repairEdgesAfterWrites
+indexer/edge-repair.ts:293	graph/importer-repair.ts:findReExporters@647	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:299	graph/populate.ts:insertGraphEdges@1215	POTENTIAL_CALL import from repairEdgesAfterWrites
+indexer/edge-repair.ts:90	graph/importer-repair.ts:readMemberTypes@413	POTENTIAL_CALL import from rememberMemberTypes
+indexer/freshness.ts:102	indexer/walker.ts:walkProject@94	POTENTIAL_CALL import from measureFreshness
+indexer/freshness.ts:139	graph/importer-repair.ts:countPendingEdgeRepairs@630	POTENTIAL_CALL import from measureFreshness
+indexer/import-resolver.ts:	indexer/import-resolver.ts:ImportResolver.drainMiscased@98	PARENT_OF  from ImportResolver
+indexer/import-resolver.ts:	indexer/import-resolver.ts:ImportResolver.resolve@90	PARENT_OF  from ImportResolver
+indexer/import-resolver.ts:109	indexer/import-resolver.ts:buildResolver@126	POTENTIAL_CALL same_file from getImportResolver
+indexer/import-resolver.ts:127	indexer/import-resolver.ts:buildTsconfigMatchers@396	POTENTIAL_CALL same_file from buildResolver
+indexer/import-resolver.ts:128	indexer/import-resolver.ts:buildWorkspaceMap@476	POTENTIAL_CALL same_file from buildResolver
+indexer/import-resolver.ts:133	indexer/import-resolver.ts:safeRealpath@620	POTENTIAL_CALL same_file from buildResolver
+indexer/import-resolver.ts:190	indexer/import-resolver.ts:isFile@594	POTENTIAL_CALL same_file from buildResolver
+indexer/import-resolver.ts:267	indexer/import-resolver.ts:resolveWorkspace@296	POTENTIAL_CALL same_file from buildResolver
+indexer/import-resolver.ts:305	indexer/import-resolver.ts:sourceOf@356	POTENTIAL_CALL same_file from resolveWorkspace
+indexer/import-resolver.ts:407	indexer/import-resolver.ts:isInside@441	POTENTIAL_CALL same_file from buildTsconfigMatchers
+indexer/import-resolver.ts:410	indexer/import-resolver.ts:buildTsconfigMatcher@446	POTENTIAL_CALL same_file from buildTsconfigMatchers
+indexer/import-resolver.ts:412	indexer/import-resolver.ts:nestedMatcher@429	POTENTIAL_CALL same_file from buildTsconfigMatchers
+indexer/import-resolver.ts:432	indexer/import-resolver.ts:buildTsconfigMatcher@446	POTENTIAL_CALL same_file from nestedMatcher
+indexer/import-resolver.ts:478	indexer/import-resolver.ts:findWorkspaceRoot@499	POTENTIAL_CALL same_file from buildWorkspaceMap
+indexer/import-resolver.ts:481	indexer/import-resolver.ts:readWorkspaceGlobs@514	POTENTIAL_CALL same_file from buildWorkspaceMap
+indexer/import-resolver.ts:492	indexer/import-resolver.ts:readWorkspacePackage@538	POTENTIAL_CALL same_file from buildWorkspaceMap
+indexer/import-resolver.ts:539	indexer/import-resolver.ts:readPackageJson@583	POTENTIAL_CALL same_file from readWorkspacePackage
+indexer/import-resolver.ts:551	indexer/import-resolver.ts:isRecord@579	POTENTIAL_CALL same_file from readWorkspacePackage
+indexer/import-resolver.ts:553	indexer/import-resolver.ts:exportTargets@572	POTENTIAL_CALL same_file from readWorkspacePackage
+indexer/import-resolver.ts:575	indexer/import-resolver.ts:isRecord@579	POTENTIAL_CALL same_file from exportTargets
+indexer/import-resolver.ts:588	indexer/import-resolver.ts:isRecord@579	POTENTIAL_CALL same_file from readPackageJson
+indexer/index.ts:1056	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL import from loadIndexMeta
+indexer/index.ts:1067	indexer/index.ts:writeIndexMeta@1076	POTENTIAL_CALL same_file from markIndexCleared
+indexer/index.ts:326	indexer/index.ts:runIndexCounted@332	POTENTIAL_CALL same_file from runIndex
+indexer/index.ts:339	store/lock.ts:initLockMarkers@62	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:345	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:346	store/index-stamp.ts:NewerIndexError.constructor@32	POTENTIAL_CALL construction from runIndexCounted
+indexer/index.ts:361	store/lock.ts:withLock@209	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:362	store/derived-state.ts:clearDerivedState@27	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:365	indexer/index.ts:markIndexCleared@1066	POTENTIAL_CALL same_file from runIndexCounted
+indexer/index.ts:373	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:377	store/index-stamp.ts:rebuildNotice@126	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:385	store/sqliteChunkStore.ts:SqliteChunkStore.constructor@63	POTENTIAL_CALL construction from runIndexCounted
+indexer/index.ts:407	indexer/walker.ts:walkProject@94	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:408	indexer/walker.ts:diffManifest@159	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:424	indexer/edge-repair.ts:newEdgeRepairMemo@81	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:427	indexer/edge-repair.ts:rememberBeforeRemoval@111	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:430	graph/populate.ts:removeCheckerResults@80	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:431	graph/populate.ts:removeDeletedFiles@2246	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:548	indexer/index.ts:statMtimeSecondsOrFallback@231	POTENTIAL_CALL same_file from runIndexCounted
+indexer/index.ts:554	indexer/index.ts:isFileUnchanged@841	POTENTIAL_CALL same_file from runIndexCounted
+indexer/index.ts:616	graph/populate.ts:populateFile@351	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:701	indexer/edge-repair.ts:repairEdgesAfterWrites@158	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:724	graph/populate.ts:insertGraphEdges@1215	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:748	indexer/walker.ts:buildManifest@147	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:771	graph/db.ts:readPragmaValue@607	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:797	indexer/import-resolver.ts:getImportResolver@105	POTENTIAL_CALL import from runIndexCounted
+indexer/index.ts:909	store/sqliteChunkStore.ts:ChunkStore.getChunksByFilePath@55	POTENTIAL_CALL parameter_type from isFileUnchanged
+indexer/index.ts:922	indexer/index.ts:symbolSignature@978	POTENTIAL_CALL same_file from isFileUnchanged
+indexer/index.ts:934	indexer/index.ts:importSignature@943	POTENTIAL_CALL same_file from isFileUnchanged
+indexer/scope.ts:	indexer/scope.ts:InvalidDotDirError.constructor@15	PARENT_OF  from InvalidDotDirError
+indexer/scope.ts:	user-error.ts:UserError@10	EXTENDS  from InvalidDotDirError
+indexer/scope.ts:100	indexer/scope.ts:segmentsBelow@86	POTENTIAL_CALL same_file from isFileInDotScope
+indexer/scope.ts:111	indexer/scope.ts:isFileInDotScope@97	POTENTIAL_CALL same_file from isDirectoryInDotScope
+indexer/scope.ts:50	indexer/scope.ts:InvalidDotDirError.constructor@15	POTENTIAL_CALL construction from normalizeDotDirs
+indexer/scope.ts:98	indexer/scope.ts:hasDotSegment@81	POTENTIAL_CALL same_file from isFileInDotScope
+indexer/walker.ts:102	indexer/scope.ts:stateDirBelowRoot@122	POTENTIAL_CALL import from walkProject
+indexer/walker.ts:117	indexer/walker.ts:unreadableDirectoryError@69	POTENTIAL_CALL same_file from walkProject
+indexer/walker.ts:73	user-error.ts:UserError.constructor@11	POTENTIAL_CALL construction from unreadableDirectoryError
+indexer/walker.ts:97	indexer/scope.ts:walkPatterns@73	POTENTIAL_CALL import from walkProject
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.add@296	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.close@297	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.getWatched@295	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.onError@294	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.onFileEvent@292	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:FsWatcher.onReady@293	PARENT_OF  from FsWatcher
+indexer/watcher.ts:	indexer/watcher.ts:WatchHandle.close@313	PARENT_OF  from WatchHandle
+indexer/watcher.ts:	indexer/watcher.ts:WatchHandle.stop@325	PARENT_OF  from WatchHandle
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.armTimer@78	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.close@64	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.constructor@52	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.notify@57	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.run@86	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:	indexer/watcher.ts:WatchScheduler.whenIdle@73	PARENT_OF  from WatchScheduler
+indexer/watcher.ts:112	indexer/watcher.ts:WatchScheduler.armTimer@78	POTENTIAL_CALL this_method from WatchScheduler.run
+indexer/watcher.ts:150	indexer/scope.ts:stateDirBelowRoot@122	POTENTIAL_CALL import from isInStateDir
+indexer/watcher.ts:160	indexer/watcher.ts:isInStateDir@149	POTENTIAL_CALL same_file from shouldWatchPath
+indexer/watcher.ts:163	indexer/watcher.ts:leavesRoot@139	POTENTIAL_CALL same_file from shouldWatchPath
+indexer/watcher.ts:164	indexer/scope.ts:isFileInDotScope@97	POTENTIAL_CALL import from shouldWatchPath
+indexer/watcher.ts:211	indexer/watcher.ts:leavesRoot@139	POTENTIAL_CALL same_file from isInsideRoot
+indexer/watcher.ts:256	indexer/watcher.ts:isInsideRoot@209	POTENTIAL_CALL same_file from findUnwatchedEntries
+indexer/watcher.ts:417	indexer/watcher.ts:WatchScheduler.constructor@52	POTENTIAL_CALL construction from startWatchMode
+indexer/watcher.ts:437	indexer/watcher.ts:leavesRoot@139	POTENTIAL_CALL same_file from startWatchMode
+indexer/watcher.ts:445	indexer/watcher.ts:shouldWatchPath@159	POTENTIAL_CALL same_file from startWatchMode
+indexer/watcher.ts:446	indexer/watcher.ts:isInStateDir@149	POTENTIAL_CALL same_file from startWatchMode
+indexer/watcher.ts:451	indexer/scope.ts:isDirectoryInDotScope@110	POTENTIAL_CALL import from startWatchMode
+indexer/watcher.ts:467	indexer/watcher.ts:findUnwatchedEntries@224	POTENTIAL_CALL same_file from startWatchMode
+indexer/watcher.ts:485	indexer/watcher.ts:WatchScheduler.notify@57	POTENTIAL_CALL new_expression from startWatchMode
+indexer/watcher.ts:495	indexer/watcher.ts:delay@281	POTENTIAL_CALL same_file from startWatchMode
+indexer/watcher.ts:526	indexer/watcher.ts:WatchScheduler.close@64	POTENTIAL_CALL new_expression from startWatchMode
+indexer/watcher.ts:527	indexer/watcher.ts:WatchScheduler.whenIdle@73	POTENTIAL_CALL new_expression from startWatchMode
+indexer/watcher.ts:60	indexer/watcher.ts:WatchScheduler.armTimer@78	POTENTIAL_CALL this_method from WatchScheduler.notify
+indexer/watcher.ts:82	indexer/watcher.ts:WatchScheduler.run@86	POTENTIAL_CALL this_method from WatchScheduler.armTimer
+mcp/freshness-probe.ts:	mcp/freshness-probe.ts:FreshnessProbe.invalidate@66	PARENT_OF  from FreshnessProbe
+mcp/freshness-probe.ts:	mcp/freshness-probe.ts:FreshnessProbe.peekUnindexed@55	PARENT_OF  from FreshnessProbe
+mcp/freshness-probe.ts:	mcp/freshness-probe.ts:FreshnessProbe.refresh@69	PARENT_OF  from FreshnessProbe
+mcp/freshness-probe.ts:	mcp/freshness-probe.ts:FreshnessProbe.settled@78	PARENT_OF  from FreshnessProbe
+mcp/register-tools.ts:33	mcp/tools/search.ts:registerSearchTool@12	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:34	mcp/tools/project-skeleton.ts:registerProjectSkeletonTool@11	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:35	mcp/tools/exports.ts:registerExportsTool@12	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:36	mcp/tools/signature.ts:registerSignatureTool@23	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:37	mcp/tools/callers.ts:registerCallersTool@16	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:38	mcp/tools/dependencies.ts:registerDependenciesTool@11	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:39	mcp/tools/implementors.ts:registerImplementorsTool@12	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:40	mcp/tools/reindex.ts:registerReindexTool@7	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:41	mcp/tools/status.ts:registerStatusTool@9	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:42	mcp/tools/efficiency.ts:registerEfficiencyTool@8	POTENTIAL_CALL import from registerAllTools
+mcp/register-tools.ts:43	mcp/tools/rename-impact.ts:registerRenameImpactTool@31	POTENTIAL_CALL import from registerAllTools
+mcp/server.ts:	mcp/server.ts:NeverIndexedError@31	UNPLACED_PARENT  from NeverIndexedError
+mcp/server.ts:104	mcp/server.ts:isNeverIndexed@70	POTENTIAL_CALL same_file from assertServableIndex
+mcp/server.ts:105	mcp/server.ts:NeverIndexedError@31	POTENTIAL_CALL construction from assertServableIndex
+mcp/server.ts:157	mcp/freshness-probe.ts:FreshnessProbe.invalidate@66	POTENTIAL_CALL parameter_type from reindexAndRemeasure
+mcp/server.ts:158	mcp/freshness-probe.ts:FreshnessProbe.refresh@69	POTENTIAL_CALL parameter_type from reindexAndRemeasure
+mcp/server.ts:202	mcp/startup.ts:bootstrapState@86	POTENTIAL_CALL import from serve
+mcp/server.ts:207	mcp/server.ts:assertServableIndex@99	POTENTIAL_CALL same_file from serve
+mcp/server.ts:209	graph/db.ts:openDatabase@622	POTENTIAL_CALL import from serve
+mcp/server.ts:214	store/sqliteChunkStore.ts:SqliteChunkStore.constructor@63	POTENTIAL_CALL construction from serve
+mcp/server.ts:222	mcp/freshness-probe.ts:createFreshnessProbe@89	POTENTIAL_CALL import from serve
+mcp/server.ts:232	mcp/server.ts:createMastServer@39	POTENTIAL_CALL same_file from serve
+mcp/server.ts:234	mcp/register-tools.ts:registerAllTools@32	POTENTIAL_CALL import from serve
+mcp/server.ts:249	indexer/watcher.ts:startWatchMode@407	POTENTIAL_CALL import from serve
+mcp/server.ts:255	mcp/server.ts:reindexAndRemeasure@141	POTENTIAL_CALL same_file from serve
+mcp/server.ts:283	mcp/shutdown.ts:leaveWhenWorkIsDone@36	POTENTIAL_CALL import from serve
+mcp/server.ts:73	indexer/index.ts:loadIndexMeta@1055	POTENTIAL_CALL import from isNeverIndexed
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.closeIndex@13	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.exit@16	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.isIndexing@6	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.stopWatching@4	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.wait@8	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:	mcp/shutdown.ts:ShutdownDeps.warn@15	PARENT_OF  from ShutdownDeps
+mcp/shutdown.ts:38	mcp/shutdown.ts:ShutdownDeps.stopWatching@4	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/shutdown.ts:40	mcp/shutdown.ts:ShutdownDeps.warn@15	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/shutdown.ts:42	mcp/shutdown.ts:ShutdownDeps.isIndexing@6	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/shutdown.ts:42	mcp/shutdown.ts:ShutdownDeps.wait@8	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/shutdown.ts:44	mcp/shutdown.ts:ShutdownDeps.closeIndex@13	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/shutdown.ts:49	mcp/shutdown.ts:ShutdownDeps.exit@16	POTENTIAL_CALL parameter_type from leaveWhenWorkIsDone
+mcp/staleness.ts:220	ast/extract.ts:extractFile@44	POTENTIAL_CALL import from checkAndRefreshIfStale
+mcp/staleness.ts:253	indexer/edge-repair.ts:newEdgeRepairMemo@81	POTENTIAL_CALL import from checkAndRefreshIfStale
+mcp/staleness.ts:257	indexer/edge-repair.ts:rememberBeforeRemoval@111	POTENTIAL_CALL import from checkAndRefreshIfStale
+mcp/staleness.ts:276	mcp/staleness.ts:isRetryableBusySnapshot@52	POTENTIAL_CALL same_file from checkAndRefreshIfStale
+mcp/staleness.ts:294	graph/populate.ts:withBoundedWriteWait@280	POTENTIAL_CALL import from checkAndRefreshIfStale
+mcp/staleness.ts:295	indexer/edge-repair.ts:repairEdgesAfterWrites@158	POTENTIAL_CALL import from checkAndRefreshIfStale
+mcp/staleness.ts:53	mcp/staleness.ts:hasSqliteCode@23	POTENTIAL_CALL same_file from isRetryableBusySnapshot
+mcp/startup.ts:	store/derived-state.ts:clearDerivedState@27	RE_EXPORTS  from clearDerivedState
+mcp/startup.ts:100	mcp/startup.ts:cleanupOrphanedVectorState@45	POTENTIAL_CALL same_file from bootstrapState
+mcp/startup.ts:103	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL import from bootstrapState
+mcp/startup.ts:104	store/index-stamp.ts:NewerIndexError.constructor@32	POTENTIAL_CALL construction from bootstrapState
+mcp/startup.ts:107	store/lock.ts:withLock@209	POTENTIAL_CALL import from bootstrapState
+mcp/startup.ts:108	store/derived-state.ts:clearDerivedState@27	POTENTIAL_CALL import from bootstrapState
+mcp/startup.ts:109	indexer/index.ts:markIndexCleared@1066	POTENTIAL_CALL import from bootstrapState
+mcp/startup.ts:94	store/lock.ts:initLockMarkers@62	POTENTIAL_CALL import from bootstrapState
+mcp/startup.ts:95	store/config.ts:writeStateConfig@302	POTENTIAL_CALL import from bootstrapState
+mcp/tools/_helpers.ts:	indexer/walker.ts:globToRegex@38	RE_EXPORTS  from globToRegex
+mcp/tools/_helpers.ts:	search/potential-matches.ts:ChunkByIdSource@36	RE_EXPORTS  from ChunkByIdSource
+mcp/tools/_helpers.ts:	search/potential-matches.ts:PotentialMatchCandidate@47	RE_EXPORTS  from PotentialMatchCandidate
+mcp/tools/_helpers.ts:	search/potential-matches.ts:PotentialMatchCandidatesResult@100	RE_EXPORTS  from PotentialMatchCandidatesResult
+mcp/tools/_helpers.ts:	search/potential-matches.ts:PotentialMatchesResult@160	RE_EXPORTS  from PotentialMatchesResult
+mcp/tools/_helpers.ts:	search/potential-matches.ts:collectPotentialMatchCandidates@121	RE_EXPORTS  from collectPotentialMatchCandidates
+mcp/tools/_helpers.ts:	search/potential-matches.ts:collectPotentialMatches@186	RE_EXPORTS  from collectPotentialMatches
+mcp/tools/_helpers.ts:118	mcp/staleness.ts:checkAndRefreshIfStale@191	POTENTIAL_CALL import from jitRefreshFile
+mcp/tools/_helpers.ts:139	graph/importer-repair.ts:countPendingEdgeRepairs@630	POTENTIAL_CALL import from pendingEdgeRepairsField
+mcp/tools/_helpers.ts:41	store/sqliteChunkStore.ts:ChunkStore.chunkCount@59	POTENTIAL_CALL parameter_type from isIndexEmpty
+mcp/tools/_helpers.ts:88	mcp/freshness-probe.ts:FreshnessProbe.peekUnindexed@55	POTENTIAL_CALL parameter_type from unindexedFilesField
+mcp/tools/callers.ts:110	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:144	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:147	telemetry/metrics.ts:buildArgsJson@358	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:148	telemetry/metrics.ts:buildResultsJson@392	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:27	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:36	mcp/tools/_helpers.ts:jitRefreshFile@107	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:40	graph/queries.ts:querySymbolByName@220	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:47	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:54	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:55	mcp/tools/_helpers.ts:pendingEdgeRepairsField@136	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:63	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:65	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:76	graph/queries.ts:declarationsOf@214	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:76	graph/queries.ts:queryVerifiedCallers@36	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/callers.ts:96	search/potential-matches.ts:collectPotentialMatches@186	POTENTIAL_CALL import from registerCallersTool
+mcp/tools/dependencies.ts:19	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:22	mcp/tools/_helpers.ts:jitRefreshFile@107	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:24	graph/queries.ts:queryDependencies@403	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:27	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:28	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:32	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:40	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:42	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/dependencies.ts:44	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerDependenciesTool
+mcp/tools/efficiency.ts:19	telemetry/metrics.ts:querySessionSummary@232	POTENTIAL_CALL import from registerEfficiencyTool
+mcp/tools/efficiency.ts:20	telemetry/metrics.ts:queryMetricsSummary@104	POTENTIAL_CALL import from registerEfficiencyTool
+mcp/tools/exports.ts:21	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:24	mcp/tools/_helpers.ts:jitRefreshFile@107	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:26	store/sqliteChunkStore.ts:ChunkStore.getChunksByFilePath@55	POTENTIAL_CALL parameter_type from registerExportsTool
+mcp/tools/exports.ts:30	ast/extract.ts:extractFileSignatures@168	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:51	mcp/tools/_helpers.ts:extractDoc@93	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:56	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:57	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:61	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:71	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:73	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:76	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:79	telemetry/metrics.ts:buildArgsJson@358	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/exports.ts:80	telemetry/metrics.ts:buildResultsJson@392	POTENTIAL_CALL import from registerExportsTool
+mcp/tools/implementors.ts:21	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:24	graph/queries.ts:queryImplementors@432	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:39	mcp/staleness.ts:findStaleFiles@118	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:47	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:48	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:52	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:59	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:60	mcp/tools/_helpers.ts:pendingEdgeRepairsField@136	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:61	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/implementors.ts:63	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerImplementorsTool
+mcp/tools/project-skeleton.ts:21	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:25	graph/queries.ts:queryProjectSkeleton@654	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:39	indexer/walker.ts:globToRegex@38	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:57	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:60	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:63	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:69	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:70	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/project-skeleton.ts:72	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerProjectSkeletonTool
+mcp/tools/reindex.ts:15	indexer/index.ts:runIndex@323	POTENTIAL_CALL import from registerReindexTool
+mcp/tools/reindex.ts:18	mcp/freshness-probe.ts:FreshnessProbe.invalidate@66	POTENTIAL_CALL parameter_type from registerReindexTool
+mcp/tools/reindex.ts:20	mcp/tools/reindex.ts:toReindexResult@33	POTENTIAL_CALL same_file from registerReindexTool
+mcp/tools/rename-impact.ts:112	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:113	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:122	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:133	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:134	mcp/tools/_helpers.ts:pendingEdgeRepairsField@136	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:143	mcp/tools/rename-impact.ts:buildChecklist@23	POTENTIAL_CALL same_file from registerRenameImpactTool
+mcp/tools/rename-impact.ts:149	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:151	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:40	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:51	mcp/tools/_helpers.ts:jitRefreshFile@107	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:55	graph/queries.ts:querySymbolByName@220	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:79	graph/queries.ts:declarationsOf@214	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:79	graph/queries.ts:queryVerifiedCallers@36	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:88	search/potential-matches.ts:collectPotentialMatches@186	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/rename-impact.ts:94	graph/queries.ts:queryBarrelExports@277	POTENTIAL_CALL import from registerRenameImpactTool
+mcp/tools/search.ts:25	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:27	search/fused.ts:fusedSearch@114	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:40	mcp/staleness.ts:findStaleFiles@118	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:51	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:52	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:56	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:68	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:74	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:84	telemetry/metrics.ts:buildDeclexJson@423	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:85	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:88	telemetry/metrics.ts:buildArgsJson@358	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/search.ts:89	telemetry/metrics.ts:buildResultsJson@392	POTENTIAL_CALL import from registerSearchTool
+mcp/tools/signature.ts:113	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:114	telemetry/tokenizer.ts:estimateFullFileBound@169	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:121	mcp/tools/_helpers.ts:isIndexEmpty@40	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:134	mcp/tools/_helpers.ts:unindexedFilesField@82	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:136	telemetry/metrics.ts:buildToolStats@305	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:142	telemetry/metrics.ts:recordToolCall@32	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:145	telemetry/metrics.ts:buildArgsJson@358	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:146	telemetry/metrics.ts:buildResultsJson@392	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:33	store/index-stamp.ts:assertIndexOfThisVersion@162	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:43	mcp/tools/_helpers.ts:jitRefreshFile@107	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:47	graph/queries.ts:querySymbolByName@220	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:64	ast/extract.ts:extractFileSignatures@168	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/signature.ts:95	graph/queries.ts:resolveTypeContext@498	POTENTIAL_CALL import from registerSignatureTool
+mcp/tools/status.ts:16	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL import from registerStatusTool
+mcp/tools/status.ts:18	store/index-stamp.ts:stampFreshnessCause@179	POTENTIAL_CALL import from registerStatusTool
+mcp/tools/status.ts:22	indexer/freshness.ts:measureFreshness@96	POTENTIAL_CALL import from registerStatusTool
+mcp/tools/status.ts:28	store/index-stamp.ts:stampedVersion@171	POTENTIAL_CALL import from registerStatusTool
+mcp/tools/status.ts:38	indexer/freshness.ts:stalePathsSample@81	POTENTIAL_CALL import from registerStatusTool
+mcp/tools/status.ts:46	indexer/index.ts:freshnessCause@1039	POTENTIAL_CALL import from registerStatusTool
+search/declex.ts:122	search/declex.ts:escapeLikeToken@85	POTENTIAL_CALL same_file from matchToken
+search/declex.ts:252	search/declex.ts:deriveRankerDTerms@44	POTENTIAL_CALL same_file from searchRankerD
+search/declex.ts:258	search/declex.ts:matchToken@120	POTENTIAL_CALL same_file from searchRankerD
+search/declex.ts:290	search/declex.ts:applyScope@168	POTENTIAL_CALL same_file from searchRankerD
+search/declex.ts:290	search/scope.ts:compileScopeMatcher@52	POTENTIAL_CALL import from searchRankerD
+search/declex.ts:297	search/declex.ts:finalDotSegment@177	POTENTIAL_CALL same_file from searchRankerD
+search/declex.ts:72	search/declex.ts:deriveRankerDTerms@44	POTENTIAL_CALL same_file from deriveEligiblePrimaryTerms
+search/fts.ts:128	search/fts.ts:buildIdentifierMatchExpr@228	POTENTIAL_CALL same_file from searchIdentifiers
+search/fts.ts:151	search/fts.ts:buildIdentifierMatchExpr@228	POTENTIAL_CALL same_file from countIdentifierMatches
+search/fts.ts:48	search/fts.ts:toFtsMatch@257	POTENTIAL_CALL same_file from searchFts
+search/fts.ts:55	search/scope.ts:resolveScopedPaths@82	POTENTIAL_CALL import from searchFts
+search/fts.ts:99	graph/sqliteBatch.ts:chunkValuesForSqlite@79	POTENTIAL_CALL import from searchFts
+search/fused.ts:136	search/fts.ts:searchFts@39	POTENTIAL_CALL import from fusedSearch
+search/fused.ts:160	search/declex.ts:searchRankerD@247	POTENTIAL_CALL import from fusedSearch
+search/fused.ts:175	search/fused.ts:rrfScore@20	POTENTIAL_CALL same_file from fusedSearch
+search/fused.ts:183	store/sqliteChunkStore.ts:ChunkStore.getChunksByIds@57	POTENTIAL_CALL parameter_type from fusedSearch
+search/fused.ts:261	search/fused.ts:dedupShellMethodCollisions@326	POTENTIAL_CALL same_file from fusedSearch
+search/fused.ts:289	search/fused.ts:gatherSuggestions@417	POTENTIAL_CALL same_file from fusedSearch
+search/fused.ts:424	search/scope.ts:resolveScopedPaths@82	POTENTIAL_CALL import from gatherSuggestions
+search/fused.ts:438	graph/queries.ts:querySymbolsBySimilarity@374	POTENTIAL_CALL import from gatherSuggestions
+search/fused.ts:441	search/fts.ts:splitIdentifierTerms@202	POTENTIAL_CALL import from gatherSuggestions
+search/fused.ts:444	search/fts.ts:searchFts@39	POTENTIAL_CALL import from gatherSuggestions
+search/fused.ts:447	store/sqliteChunkStore.ts:ChunkStore.getChunksByIds@57	POTENTIAL_CALL parameter_type from gatherSuggestions
+search/fused.ts:451	search/fts.ts:searchIdentifierNearMiss@172	POTENTIAL_CALL import from gatherSuggestions
+search/potential-matches.ts:	search/potential-matches.ts:ChunkByIdSource.getChunksByIds@37	PARENT_OF  from ChunkByIdSource
+search/potential-matches.ts:128	search/fts.ts:searchIdentifiers@123	POTENTIAL_CALL import from collectPotentialMatchCandidates
+search/potential-matches.ts:129	search/potential-matches.ts:ChunkByIdSource.getChunksByIds@37	POTENTIAL_CALL parameter_type from collectPotentialMatchCandidates
+search/potential-matches.ts:139	search/potential-matches.ts:isCoveredBy@94	POTENTIAL_CALL same_file from collectPotentialMatchCandidates
+search/potential-matches.ts:153	search/fts.ts:countIdentifierMatches@150	POTENTIAL_CALL import from collectPotentialMatchCandidates
+search/potential-matches.ts:194	search/potential-matches.ts:collectPotentialMatchCandidates@121	POTENTIAL_CALL same_file from collectPotentialMatches
+search/potential-matches.ts:195	graph/queries.ts:queryCheckerVerdicts@179	POTENTIAL_CALL import from collectPotentialMatches
+search/scope.ts:57	indexer/walker.ts:globToRegex@38	POTENTIAL_CALL import from compileScopeMatcher
+search/scope.ts:83	search/scope.ts:compileScopeMatcher@52	POTENTIAL_CALL same_file from resolveScopedPaths
+store/config.ts:	ast/types.ts:MastConfig@276	EXTENDS  from ResolvedConfig
+store/config.ts:159	store/config.ts:isStringArray@123	POTENTIAL_CALL same_file from pickStateConfigCustomization
+store/config.ts:231	user-error.ts:UserError.constructor@11	POTENTIAL_CALL construction from resolveConfig
+store/config.ts:241	store/config.ts:loadStateConfig@295	POTENTIAL_CALL same_file from resolveConfig
+store/config.ts:241	store/config.ts:pickStateConfigCustomization@151	POTENTIAL_CALL same_file from resolveConfig
+store/config.ts:255	store/config.ts:isStringArray@123	POTENTIAL_CALL same_file from resolveConfig
+store/config.ts:269	indexer/scope.ts:normalizeDotDirs@48	POTENTIAL_CALL import from resolveConfig
+store/config.ts:287	user-error.ts:UserError.constructor@11	POTENTIAL_CALL construction from assertProjectRootIsDirectory
+store/derived-state.ts:30	graph/db.ts:clearDerivedTables@757	POTENTIAL_CALL import from clearDerivedState
+store/index-stamp.ts:	store/index-stamp.ts:NewerIndexError.constructor@32	PARENT_OF  from NewerIndexError
+store/index-stamp.ts:	store/index-stamp.ts:OlderIndexError.constructor@47	PARENT_OF  from OlderIndexError
+store/index-stamp.ts:	user-error.ts:UserError@10	EXTENDS  from NewerIndexError
+store/index-stamp.ts:	user-error.ts:UserError@10	EXTENDS  from OlderIndexError
+store/index-stamp.ts:114	store/index-stamp.ts:compareVersions@76	POTENTIAL_CALL same_file from readIndexStamp
+store/index-stamp.ts:163	store/index-stamp.ts:readIndexStamp@91	POTENTIAL_CALL same_file from assertIndexOfThisVersion
+store/index-stamp.ts:164	store/index-stamp.ts:NewerIndexError.constructor@32	POTENTIAL_CALL construction from assertIndexOfThisVersion
+store/index-stamp.ts:165	store/index-stamp.ts:isEmptiedForRebuild@147	POTENTIAL_CALL same_file from assertIndexOfThisVersion
+store/index-stamp.ts:166	store/index-stamp.ts:OlderIndexError.constructor@47	POTENTIAL_CALL construction from assertIndexOfThisVersion
+store/index-stamp.ts:77	store/index-stamp.ts:versionParts@70	POTENTIAL_CALL same_file from compareVersions
+store/lock.ts:	store/lock.ts:LockCompromisedError.constructor@43	PARENT_OF  from LockCompromisedError
+store/lock.ts:	store/lock.ts:LockCompromisedError@39	UNPLACED_PARENT  from LockCompromisedError
+store/lock.ts:129	store/lockMetrics.ts:createFileLockMetricsSink@87	POTENTIAL_CALL import from acquireLock
+store/lock.ts:132	store/lock.ts:markerPath@54	POTENTIAL_CALL same_file from acquireLock
+store/lock.ts:159	store/lock.ts:LockCompromisedError.constructor@43	POTENTIAL_CALL construction from acquireLock
+store/lock.ts:215	store/lock.ts:acquireLock@120	POTENTIAL_CALL same_file from withLock
+store/lock.ts:217	store/lock.ts:markerPath@54	POTENTIAL_CALL same_file from withLock
+store/lock.ts:219	store/lock.ts:installSignalHandlerOnce@183	POTENTIAL_CALL same_file from withLock
+store/lock.ts:65	store/lock.ts:markerPath@54	POTENTIAL_CALL same_file from initLockMarkers
+store/lockMetrics.ts:	store/lockMetrics.ts:LockMetricsSink.record@70	PARENT_OF  from LockMetricsSink
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.chunkCount@59	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.deleteChunksForFiles@54	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.getAllChunks@58	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.getChunksByFilePath@55	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.getChunksByIds@57	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore.replaceChunksForFile@52	PARENT_OF  from ChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:ChunkStore@50	IMPLEMENTS  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.chunkCount@149	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.constructor@63	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.deleteChunksForFiles@99	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.getAllChunks@144	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.getChunksByFilePath@116	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.getChunksByIds@125	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:	store/sqliteChunkStore.ts:SqliteChunkStore.replaceChunksForFile@72	PARENT_OF  from SqliteChunkStore
+store/sqliteChunkStore.ts:91	graph/sqliteBatch.ts:chunkRowsForSqlite@43	POTENTIAL_CALL import from SqliteChunkStore.replaceChunksForFile
+telemetry/lockMetricsSummary.ts:133	telemetry/metrics.ts:computeDurationPercentiles@168	POTENTIAL_CALL import from summarizeLockMetricsJsonl
+telemetry/lockMetricsSummary.ts:168	telemetry/lockMetricsSummary.ts:summarizeLockMetricsJsonl@81	POTENTIAL_CALL same_file from readLockMetricsSummary
+telemetry/metrics.ts:	telemetry/metrics.ts:MetricsSummary@88	EXTENDS  from MetricsSummaryWithPercentiles
+telemetry/metrics.ts:203	telemetry/metrics.ts:queryMetricsSummary@104	POTENTIAL_CALL same_file from queryMetricsSummaryWithPercentiles
+telemetry/metrics.ts:224	telemetry/metrics.ts:computeDurationPercentiles@168	POTENTIAL_CALL same_file from queryMetricsSummaryWithPercentiles
+telemetry/tokenizer.ts:144	telemetry/tokenizer.ts:cacheTouch@120	POTENTIAL_CALL same_file from __seedFullFileCacheForTests
+telemetry/tokenizer.ts:193	telemetry/tokenizer.ts:cacheTouch@120	POTENTIAL_CALL same_file from estimateFullFileBound
+telemetry/tokenizer.ts:210	telemetry/tokenizer.ts:countTokens@32	POTENTIAL_CALL same_file from estimateFullFileBound
+user-error.ts:	user-error.ts:UserError.constructor@11	PARENT_OF  from UserError
+user-error.ts:	user-error.ts:UserError@10	UNPLACED_PARENT  from UserError
+## member_types
+ast/extractor.ts:FileExtraction@39.language is ast/types.ts:Language@18 (type)
+ast/extractor.ts:LanguageExtractor@78.extract() is ast/extractor.ts:FileExtraction@39 (interface)
+ast/extractor.ts:LanguageExtractor@78.language is ast/types.ts:Language@18 (type)
+ast/extractors/markdown.ts:MarkdownExtractor@53.extract() is ast/extractor.ts:FileExtraction@39 (interface)
+ast/extractors/typescript.ts:LocalDeclaration@2565.constructed is ast/extractors/typescript.ts:Construction@2592 (interface)
+ast/extractors/typescript.ts:LocalDeclaration@2565.from is ast/extractors/typescript.ts:LocalSource@2580 (interface)
+ast/extractors/typescript.ts:LocalDeclaration@2565.imported is ast/extractors/typescript.ts:ImportBinding@1307 (interface)
+ast/extractors/typescript.ts:ParsedCallee@3070.constructed is ast/extractors/typescript.ts:Construction@2592 (interface)
+ast/extractors/typescript.ts:PushChunksOpts@520.chunkType is ast/types.ts:ChunkType@7 (type)
+ast/extractors/typescript.ts:PushChunksOpts@520.language is ast/types.ts:Language@18 (type)
+ast/extractors/typescript.ts:ReceiverBinding@2332.resolution is ast/types.ts:CallerResolution@625 (type)
+ast/extractors/typescript.ts:ResolvedCall@2908.resolution is ast/types.ts:CallerResolution@625 (type)
+ast/extractors/typescript.ts:TypeScriptExtractor@22.extract() is ast/extractor.ts:FileExtraction@39 (interface)
+ast/types.ts:CallersResponse@686._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:Chunk@27.chunk_type is ast/types.ts:ChunkType@7 (type)
+ast/types.ts:Chunk@27.class_fields is ast/types.ts:ClassFieldNames@74 (interface)
+ast/types.ts:Chunk@27.language is ast/types.ts:Language@18 (type)
+ast/types.ts:DependenciesResponse@849._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:EdgeRecord@200.member is ast/types.ts:TypedMember@116 (interface)
+ast/types.ts:EdgeRecord@200.resolution is ast/types.ts:CallerResolution@625 (type)
+ast/types.ts:ExportsResponse@501._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:ImplementorsResponse@902._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:ProjectSkeletonResponse@468._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:RenameImpactResponse@789._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:SearchInput@344.chunk_type is ast/types.ts:ChunkType@7 (type)
+ast/types.ts:SearchInput@344.language is ast/types.ts:Language@18 (type)
+ast/types.ts:SearchResponse@411._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:SearchResult@365.chunk_type is ast/types.ts:ChunkType@7 (type)
+ast/types.ts:SearchResult@365.related is ast/types.ts:RelatedHint@361 (type)
+ast/types.ts:SignatureResponse@574._stats is ast/types.ts:ToolStats@328 (interface)
+ast/types.ts:StatusResult@1054.freshness_cause is ast/types.ts:FreshnessCause@1013 (type)
+ast/types.ts:StatusResult@1054.stale_breakdown is ast/types.ts:StaleBreakdown@1032 (interface)
+ast/types.ts:StatusResult@1054.stale_paths is ast/types.ts:StalePaths@1048 (interface)
+ast/types.ts:SymbolRecord@160.fields is ast/types.ts:ClassFieldNames@74 (interface)
+ast/types.ts:VerifiedCaller@670.resolution is ast/types.ts:CallerResolution@625 (type)
+cli/query.ts:CapturedTool@33.handler is cli/query.ts:ToolHandler@31 (type)
+cli/setup-cmd.ts:SetupEnv@35.installKind is cli/upgrade-cmd.ts:InstallKind@27 (type)
+cli/setup-command.ts:HookCommandInput@7.event is cli/hook.ts:HookEvent@10 (type)
+cli/setup-command.ts:HookCommandInput@7.harness is cli/hook.ts:Harness@9 (type)
+cli/setup-command.ts:HookCommandInput@7.installKind is cli/upgrade-cmd.ts:InstallKind@27 (type)
+cli/setup-command.ts:HookCommandInput@7.scope is cli/setup-command.ts:SetupScope@5 (type)
+cli/setup-plan.ts:HookDef@9.event is cli/hook.ts:HookEvent@10 (type)
+cli/setup-plan.ts:PlanItem@41.state is cli/setup-plan.ts:ItemState@40 (type)
+cli/setup-rules.ts:TextPlan@11.state is cli/setup-rules.ts:TextState@9 (type)
+cli/skill-install.ts:InstallOutcome@66.target is cli/skill-install.ts:SkillTarget@22 (interface)
+cli/status.ts:StatusReport@11.stale_breakdown is ast/types.ts:StaleBreakdown@1032 (interface)
+cli/status.ts:StatusReport@11.stale_paths is ast/types.ts:StalePaths@1048 (interface)
+cli/upgrade-cmd.ts:UpgradeFacts@30.installKind is cli/upgrade-cmd.ts:InstallKind@27 (type)
+cli/upgrade-cmd.ts:UpgradeFacts@30.installed is cli/installed-artifacts.ts:InstalledArtifacts@13 (interface)
+cli/upgrade-cmd.ts:UpgradeFacts@30.packageManager is cli/upgrade-cmd.ts:PackageManager@28 (type)
+cli/walk-cmd.ts:IncludedDotDir@30.status is cli/walk-cmd.ts:IncludedDotDirStatus@28 (type)
+graph/checker-resolver.ts:CheckerPassOptions@383.resolver is graph/checker-resolver.ts:TsProjectResolver@204 (interface)
+graph/checker-resolver.ts:RealTsProjectHandle@295.classify() is graph/checker-resolver.ts:CallSiteClassification@163 (type)
+graph/checker-resolver.ts:RealTsProjectResolver@361.discoverProjects() is graph/checker-resolver.ts:TsProjectDiscoveryResult@51 (interface)
+graph/checker-resolver.ts:RealTsProjectResolver@361.loadProgram() is graph/checker-resolver.ts:TsProjectHandle@189 (interface)
+graph/checker-resolver.ts:TsProjectHandle@189.classify() is graph/checker-resolver.ts:CallSiteClassification@163 (type)
+graph/checker-resolver.ts:TsProjectResolver@204.discoverProjects() is graph/checker-resolver.ts:TsProjectDiscoveryResult@51 (interface)
+graph/checker-resolver.ts:TsProjectResolver@204.loadProgram() is graph/checker-resolver.ts:TsProjectHandle@189 (interface)
+graph/db.ts:ChunksTable@290.is_exported is graph/db.ts:BoolCol@14 (type)
+graph/db.ts:FilesTable@25.chunk_fts_hi is graph/db.ts:FtsRowidCol@23 (type)
+graph/db.ts:FilesTable@25.chunk_fts_lo is graph/db.ts:FtsRowidCol@23 (type)
+graph/db.ts:FilesTable@25.ident_fts_hi is graph/db.ts:FtsRowidCol@23 (type)
+graph/db.ts:FilesTable@25.ident_fts_lo is graph/db.ts:FtsRowidCol@23 (type)
+graph/db.ts:ImportsTable@187.is_external is graph/db.ts:BoolCol@14 (type)
+graph/db.ts:MastDatabase@343.chain_reads is graph/db.ts:ChainReadsTable@145 (interface)
+graph/db.ts:MastDatabase@343.checker_verdicts is graph/db.ts:CheckerVerdictsTable@262 (interface)
+graph/db.ts:MastDatabase@343.chunk_fts is graph/db.ts:ChunkFtsTable@311 (interface)
+graph/db.ts:MastDatabase@343.chunks is graph/db.ts:ChunksTable@290 (interface)
+graph/db.ts:MastDatabase@343.edge_repair_pending is graph/db.ts:EdgeRepairPendingTable@156 (interface)
+graph/db.ts:MastDatabase@343.edges is graph/db.ts:EdgesTable@108 (interface)
+graph/db.ts:MastDatabase@343.files is graph/db.ts:FilesTable@25 (interface)
+graph/db.ts:MastDatabase@343.identifier_fts is graph/db.ts:IdentifierFtsTable@330 (interface)
+graph/db.ts:MastDatabase@343.imports is graph/db.ts:ImportsTable@187 (interface)
+graph/db.ts:MastDatabase@343.member_types is graph/db.ts:MemberTypesTable@131 (interface)
+graph/db.ts:MastDatabase@343.metrics is graph/db.ts:MetricsTable@201 (interface)
+graph/db.ts:MastDatabase@343.metrics_daily is graph/db.ts:MetricsDailyTable@271 (interface)
+graph/db.ts:MastDatabase@343.re_export_files is graph/db.ts:ReExportFilesTable@121 (interface)
+graph/db.ts:MastDatabase@343.reexport_aliases is graph/db.ts:ReexportAliasesTable@181 (interface)
+graph/db.ts:MastDatabase@343.star_reexport_unresolved is graph/db.ts:StarReexportUnresolvedTable@170 (interface)
+graph/db.ts:MastDatabase@343.symbols is graph/db.ts:SymbolsTable@67 (interface)
+graph/db.ts:SymbolsTable@67.is_exported is graph/db.ts:BoolCol@14 (type)
+graph/populate.ts:FileIndexData@20.language is ast/types.ts:Language@18 (type)
+graph/populate.ts:PopulateFileOptions@205.chunkWriter is graph/populate.ts:ChunkWriter@99 (type)
+graph/populate.ts:PopulateFileOptions@205.spans is graph/populate.ts:WriteSpansMs@123 (interface)
+graph/populate.ts:PopulateFileResult@43.checkerResultsRemoved is graph/populate.ts:CheckerResultCounts@62 (interface)
+indexer/__tests__/generated-edits.ts:FileSpec@69.damage is indexer/__tests__/generated-edits.ts:Damage@67 (type)
+indexer/__tests__/generated-edits.ts:ImportSpec@51.stem is indexer/__tests__/generated-edits.ts:Stem@49 (type)
+indexer/edge-repair.ts:EdgeRepairInput@126.memo is indexer/edge-repair.ts:EdgeRepairMemo@54 (interface)
+indexer/edge-repair.ts:EdgeRepairMemo@54.hierarchy is graph/importer-repair.ts:Hierarchy@321 (type)
+indexer/freshness.ts:IndexFreshness@37.paths is ast/types.ts:StalePaths@1048 (interface)
+indexer/import-resolver.ts:ImportResolver@89.drainMiscased() is indexer/import-resolver.ts:MiscasedImportReport@67 (interface)
+indexer/import-resolver.ts:ImportResolver@89.resolve() is indexer/import-resolver.ts:ResolvedImport@82 (interface)
+indexer/index.ts:IndexOptions@138.chunkStoreOverride is store/sqliteChunkStore.ts:ChunkStore@50 (interface)
+indexer/index.ts:IndexOptions@138.dbOptions is graph/db.ts:OpenDatabaseOptions@567 (interface)
+indexer/index.ts:IndexOptions@138.lockMetricsSink is store/lockMetrics.ts:LockMetricsSink@68 (interface)
+indexer/index.ts:IndexOptions@138.writeSpans is graph/populate.ts:WriteSpansMs@123 (interface)
+indexer/index.ts:IndexResult@27.checkerResultsRemoved is graph/populate.ts:CheckerResultCounts@62 (interface)
+indexer/index.ts:IndexResult@27.miscasedImports is indexer/import-resolver.ts:MiscasedImportReport@67 (interface)
+indexer/watcher.ts:StartWatchModeOptions@328.config is store/config.ts:ResolvedConfig@77 (interface)
+indexer/watcher.ts:StartWatchModeOptions@328.watcherFactory is indexer/watcher.ts:FsWatcherFactory@309 (type)
+indexer/watcher.ts:WatchScheduler@43.options is indexer/watcher.ts:WatchSchedulerOptions@13 (interface)
+mcp/context.ts:AppContext@17.chunkStore is store/sqliteChunkStore.ts:ChunkStore@50 (interface)
+mcp/context.ts:AppContext@17.config is store/config.ts:ResolvedConfig@77 (interface)
+mcp/context.ts:AppContext@17.db is graph/db.ts:Db@362 (type)
+mcp/context.ts:AppContext@17.freshness is mcp/freshness-probe.ts:FreshnessProbe@46 (interface)
+mcp/server.ts:ServeOptions@162.config is store/config.ts:ResolvedConfig@77 (interface)
+search/declex.ts:DeclexSearchOptions@203.scope is search/scope.ts:SearchScope@35 (interface)
+search/declex.ts:DeclexSearchResult@218.diagnostics is search/declex.ts:DeclexDiagnostics@193 (interface)
+search/fused.ts:KeptEntry@300.chunk is store/sqliteChunkStore.ts:ChunkRecord@31 (interface)
+store/lock.ts:AcquireOptions@69.sink is store/lockMetrics.ts:LockMetricsSink@68 (interface)
+store/sqliteChunkStore.ts:SqliteChunkStore@62.db is graph/db.ts:Db@362 (type)
+## chain_reads
+ast/extractors/typescript.ts read ast/types.ts:EdgeRecord@200
+cli/setup-static.ts read cli/setup-rules.ts:TextPlan@11
+cli/upgrade-cmd.ts read cli/installed-artifacts.ts:InstalledArtifacts@13
+graph/checker-resolver.ts read graph/db.ts:Db@362
+graph/checker-resolver.ts read store/sqliteChunkStore.ts:ChunkStore@50
+graph/importer-repair.ts read graph/db.ts:Db@362
+graph/populate.ts read ast/types.ts:EdgeRecord@200
+graph/populate.ts read graph/db.ts:Db@362
+graph/queries.ts read graph/db.ts:Db@362
+indexer/freshness.ts read ast/types.ts:StalePaths@1048
+indexer/freshness.ts read graph/db.ts:Db@362
+indexer/index.ts read store/sqliteChunkStore.ts:ChunkStore@50
+indexer/watcher.ts read ast/types.ts:MastConfig@276
+indexer/watcher.ts read store/config.ts:ResolvedConfig@77
+mcp/staleness.ts read graph/db.ts:Db@362
+mcp/tools/_helpers.ts read graph/db.ts:Db@362
+mcp/tools/_helpers.ts read mcp/context.ts:AppContext@17
+mcp/tools/_helpers.ts read mcp/freshness-probe.ts:FreshnessProbe@46
+mcp/tools/_helpers.ts read store/sqliteChunkStore.ts:ChunkStore@50
+mcp/tools/exports.ts read mcp/context.ts:AppContext@17
+mcp/tools/exports.ts read store/sqliteChunkStore.ts:ChunkStore@50
+mcp/tools/reindex.ts read mcp/context.ts:AppContext@17
+mcp/tools/reindex.ts read mcp/freshness-probe.ts:FreshnessProbe@46
+search/declex.ts read graph/db.ts:Db@362
+search/fts.ts read graph/db.ts:Db@362
+search/fused.ts read store/sqliteChunkStore.ts:ChunkStore@50
+search/scope.ts read graph/db.ts:Db@362
+store/sqliteChunkStore.ts read graph/db.ts:Db@362
+telemetry/metrics.ts read graph/db.ts:Db@362
+telemetry/metrics.ts read search/fused.ts:DeclexTelemetry@80
+## orphans
+orphan member_types|0
+orphan chain_reads|0

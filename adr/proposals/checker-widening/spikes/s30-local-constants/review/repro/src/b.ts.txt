@@ -1,0 +1,7 @@
+import type { Holder, Other, Res } from './types.js';
+export async function thenableConst(h: Holder): Promise<void> { const r = h.res; (await r).run(); }
+export async function thenableParam({ res }: Holder): Promise<void> { (await res).run(); }
+export async function thenableBase(r: Res): Promise<void> { (await r).run(); }
+export function omitted({ tool }: Omit<Holder, 'tool'> & { tool: Other }): void { tool.run(); }
+export function omittedBase(x: Omit<Holder, 'tool'> & { tool: Other }): void { x.tool.run(); }
+export function anyMember({ tool }: Holder & { tool: any }): void { tool.run(); }

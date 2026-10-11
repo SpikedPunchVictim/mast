@@ -1,0 +1,3 @@
+import type { Holder, Other } from './types.js';
+export function intersectionParameter(x: Omit<Holder, 'tool'> & { tool: Other }): void { x.tool.run(); }
+export function anyParameter(x: Holder & { tool: any }): void { x.tool.run(); }

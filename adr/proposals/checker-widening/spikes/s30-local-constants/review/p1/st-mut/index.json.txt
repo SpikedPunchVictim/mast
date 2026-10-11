@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.4.0",
+  "last_indexed": "2026-10-11T20:18:11.293Z",
+  "file_count": 15,
+  "chunk_count": 468,
+  "parse_errors": 1
+}

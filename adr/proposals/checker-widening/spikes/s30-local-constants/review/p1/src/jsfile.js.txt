@@ -1,0 +1,13 @@
+import { Tool, Other, Holder, Maker, SubHolder } from './types.js';
+export function j1() { const m = new Maker(); const t = m.make(); t.run(); }
+export function j2() { const h = new Holder(); const t = /** @type {Other} */ (/** @type {unknown} */ (h.tool)); t.run(); }
+export function j3() { const h = new Holder(); /** @type {Other} */ const t = /** @type {any} */ (h.tool); t.run(); }
+export function j4() { const s = new SubHolder(); /** @type {Tool} */ const t = s.tool; t.run(); }
+/** @param {Holder} h */
+export function j5(h) { const { tool } = h; tool.run(); }
+export function j6() { const h = new Holder(); (/** @type {Other} */ (/** @type {unknown} */ (h.tool))).run(); }
+export function j7() { const h = new Holder(); const { tool } = h; tool.run(); }
+export function j8() { const h = new Holder(); const { tool } = /** @type {import('./types.js').FakeHolder} */ (/** @type {unknown} */ (h)); tool.run(); }
+export function j9() { const h = new Holder(); const a = /** @type {import('./types.js').FakeHolder} */ (/** @type {unknown} */ (h)); a.tool.run(); }
+export function j10() { const h = new Holder(); /** @type {import('./types.js').FakeHolder} */ const a = /** @type {any} */ (h); a.tool.run(); }
+export function j11() { const h = new Holder(); /** @type {{ tool: Other }} */ const { tool } = /** @type {any} */ (h); tool.run(); }

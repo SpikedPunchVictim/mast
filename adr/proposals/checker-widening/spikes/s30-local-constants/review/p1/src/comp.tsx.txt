@@ -1,0 +1,4 @@
+import { Holder, Maker } from './types.js';
+export function Comp(m: Maker): null { const t = m.make(); t.run(); return null; }
+export function Comp2({ tool }: Holder): null { tool.run(); return null; }
+export const Comp3 = (h: Holder): null => { const { tool } = h; tool.run(); return null; };

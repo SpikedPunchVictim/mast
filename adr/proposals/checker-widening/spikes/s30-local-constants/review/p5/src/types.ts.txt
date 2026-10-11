@@ -1,0 +1,41 @@
+export class Tool { run(): void {} next(): Tool { return this; } }
+export class Other { run(): void {} make(): Other { return this; } }
+export class SubTool extends Tool { override run(): void {} }
+export class Res { run(): void {} then(cb: (t: Tool) => void): void { cb(new Tool()); } }
+export class Holder {
+  tool!: Tool; other!: Other; maker!: Maker; opt?: Tool; inner!: Holder; ready!: Promise<Tool>; res!: Res;
+  un!: Tool | Other; arr!: Tool[]; fn!: () => Tool; 'quoted': Tool; 0: Tool;
+  static tool: Other; static inst: Other;
+  inst!: Tool;
+  get got(): Tool { return this.tool; }
+  set got(v: Tool) { this.tool = v; }
+  getTool(): Tool { return this.tool; }
+}
+export class SubHolder extends Holder { override tool!: SubTool; }
+export class Maker {
+  spare!: Other;
+  make(): Tool { return new Tool(); }
+  later(): Promise<Tool> { return Promise.resolve(new Tool()); }
+  holder(): Holder { return new Holder(); }
+  self(): this { return this; }
+  gen<T>(): T { return null as never; }
+  makeOf<T>(): Tool { return new Tool(); }
+  laterOf<T>(): Promise<Tool> { return Promise.resolve(new Tool()); }
+  tag(s: TemplateStringsArray): Tool { void s; return new Tool(); }
+  res(): Res { return new Res(); }
+  pick(a: string): Tool;
+  pick(a: number): Other;
+  pick(a: unknown): unknown { return a; }
+  static create(): Maker { return new Maker(); }
+  static make(): Other { return new Other(); }
+}
+export class Fake { tool!: Other; make(): Other { return new Other(); } holder(): FakeHolder { return new FakeHolder(); } }
+export class FakeHolder { tool!: Other; maker!: Fake; inner!: FakeHolder; }
+export class Box<T> { value!: T; get(): T { return this.value; } }
+export class BoxT<Tool> { value!: Tool; tool!: Other; }
+export interface IHolder { tool: Tool; }
+export type H2 = Holder;
+export type Wrap<T> = { tool: Other; w: T };
+export const shared = new Tool();
+export const sharedHolder = new Holder();
+export function free(): Tool { return new Tool(); }

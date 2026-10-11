@@ -1,0 +1,13 @@
+call pairs that changed bucket:
+      21 absent -> agree
+       3 agree -> absent
+
+absent -> agree, by how the call is written:
+      21 call written as f()
+
+absent -> lacks, by how the call is written:
+
+absent -> agree, by the rule that stored the edge:
+      21 call edge, stored as same_file
+
+absent -> wrong: 0; with no lacking pair of the same caller and method name: 0

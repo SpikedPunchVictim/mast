@@ -2501,7 +2501,10 @@ the identifier match still lands in `identifier_fts` and surfaces as
   `export { type as ns }` where the namespace import is itself called `type`
   (adr/proposals/checker-widening, "A namespace another file exports").
 - **Factory return types without annotation.** `const repo = makeRepository(); repo.findById(id)`
-  — `repo`'s type is inferred and the resolver does not run inference.
+  — `repo`'s type is inferred and the resolver does not run inference. A constant set
+  from a chain of members that each declare a type is caught (see "A call on a local
+  constant" below); a constant set from a call of a function is not, whatever the
+  function declares.
 - **DI container lookups.** `container.get(UserRepository).findById(id)` — the
   generic erases at the resolver level.
 - **Chained calls without intermediate binding.** `getUserService().findById(id)`.
@@ -2758,6 +2761,34 @@ written or deleted, when the member types an owner stores change because its own
 was resolved again, and when a row's parents change. As with a receiver declared with
 one class, the edge is to the method of the declared type: a field declared `Base`
 that holds a `Sub` at the call has the edge to `Base`'s method.
+
+**A call on a local constant.** `const repo = this.ctx.repo; repo.find()` and
+`const { repo } = this.ctx; repo.find()`. A `const` of a function body with no
+annotation is what it was set from wherever it is read, so a call on it is read as a
+call on that expression, by the rules above: `const t = m.make(); t.run()` as
+`m.make().run()`, `const t = await m.later(); t.run()` as `(await m.later()).run()`.
+A name an object pattern takes out is the member of that name, read as a field:
+`const { a: { b } } = x; b.m()` as `x.a.b.m()`. The expression may be a name, `this`,
+a chain as above, `(x)` and `x!`, or another such constant,
+four deep at most. A name destructured in the parameter list of the function itself,
+from a parameter annotated with one type (`function f({ repo }: Ctx)`), is read the
+same way from that type. The extractor writes the call out with the chain it stands
+for; nothing more is stored, and the walk is the one above.
+
+No edge is stored through a `let` or a `var`, which may hold something else at the
+call; through a constant that is annotated, which has the type the annotation says
+(`const q: Base = this.sub()`), or that has a JSDoc `@type` before its declaration
+or before its value (D188); through a name with a default, a rest, an element of an
+array pattern, or a name under a computed or a quoted key; through a value of another
+form (a conditional, `a ?? b`, a cast, a call of a function); through a destructured
+parameter annotated with an intersection (D187); or for `(await t).m()` on such a
+name (D185). The name the expression starts at has to be the same declaration where
+the call is as where the constant is: the expression is read where the call is, and a
+block or a callback between the two that declares the name again ends it with no
+edge, though the constant holds what it held. A constant narrowed before the call
+(`if (t instanceof Sub) t.m()`, `if (editor.hasModel()) editor.getModel()`) has the
+edge to the declared type's method, as a parameter does. A constant at the top level
+of a file, and one imported, are not read this way.
 
 Some edges this writes differ from the compiler's. One kind is kept. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`

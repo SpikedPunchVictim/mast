@@ -1,0 +1,49 @@
+same fieldTypeChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 21/8/4 21/8/3
+same fieldTypeChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 21/8/4 21/8/3
+same fieldBecomesUnion_a-use  calls/member_types/chain_reads per step: 21/8/3 12/7/3 21/8/3
+same fieldBecomesUnion_z-use  calls/member_types/chain_reads per step: 21/8/3 12/7/3 21/8/3
+same fieldBecomesOptional_a-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 12/7/3 21/8/3
+same fieldBecomesOptional_z-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 12/7/3 21/8/3
+same fieldRemoved_a-use  calls/member_types/chain_reads per step: 21/8/3 12/7/3 21/8/3
+same fieldRemoved_z-use  calls/member_types/chain_reads per step: 21/8/3 12/7/3 21/8/3
+same fieldBecomesMethod_a-use  calls/member_types/chain_reads per step: 21/8/3 12/8/3 21/8/4 21/8/3
+same fieldBecomesMethod_z-use  calls/member_types/chain_reads per step: 21/8/3 12/8/3 21/8/4 21/8/3
+same fieldBecomesStatic_a-use  calls/member_types/chain_reads per step: 21/8/3 12/8/3 21/9/3 21/8/3
+same fieldBecomesStatic_z-use  calls/member_types/chain_reads per step: 21/8/3 12/8/3 21/9/3 21/8/3
+same returnChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 20/8/4 18/7/3 21/8/3
+same returnChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 20/8/4 18/7/3 21/8/3
+same promiseToggles_a-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 18/8/3 21/8/3
+same promiseToggles_z-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 18/8/3 21/8/3
+same holderReturnChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 18/8/3 20/8/3 21/8/3
+same holderReturnChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 18/8/3 20/8/3 21/8/3
+same innerChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 19/8/3 19/7/3 21/9/3 21/8/3
+same innerChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 19/8/3 19/7/3 21/9/3 21/8/3
+same makerFieldChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 18/8/3 18/8/3 21/8/3
+same makerFieldChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 18/8/3 18/8/3 21/8/3
+same toolRenamed_a-use  calls/member_types/chain_reads per step: 21/8/3 8/5/2 21/8/3
+same toolRenamed_z-use  calls/member_types/chain_reads per step: 21/8/3 8/5/2 21/8/3
+same toolRunMoves_a-use  calls/member_types/chain_reads per step: 21/8/3 21/8/4 9/8/3 21/8/3
+same toolRunMoves_z-use  calls/member_types/chain_reads per step: 21/8/3 21/8/4 9/8/3 21/8/3
+same toolFileDeleted_a-use  calls/member_types/chain_reads per step: 21/8/3 8/5/2 21/8/3
+same toolFileDeleted_z-use  calls/member_types/chain_reads per step: 21/8/3 8/5/2 21/8/3
+same typesFileDeleted_a-use  calls/member_types/chain_reads per step: 21/8/3 0/0/0 21/8/3
+same typesFileDeleted_z-use  calls/member_types/chain_reads per step: 21/8/3 0/0/0 21/8/3
+same typesCreatedLate_a-use  calls/member_types/chain_reads per step: 0/0/0 21/8/3
+same typesCreatedLate_z-use  calls/member_types/chain_reads per step: 0/0/0 21/8/3
+same typesMoved_a-use  calls/member_types/chain_reads per step: 21/8/3 3/7/0 21/8/3
+same typesMoved_z-use  calls/member_types/chain_reads per step: 21/8/3 3/7/0 21/8/3
+same constBecomesLet_a-use  calls/member_types/chain_reads per step: 21/8/3 20/8/3 21/8/3
+same constBecomesLet_z-use  calls/member_types/chain_reads per step: 21/8/3 20/8/3 21/8/3
+same constSourceChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 20/8/3 21/8/3
+same constSourceChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 21/8/3 20/8/3 21/8/3
+same constShadowAdded_a-use  calls/member_types/chain_reads per step: 21/8/3 20/8/3 21/8/3
+same constShadowAdded_z-use  calls/member_types/chain_reads per step: 21/8/3 20/8/3 21/8/3
+same paramAnnotationChanges_a-use  calls/member_types/chain_reads per step: 21/8/3 19/8/3 19/8/3 21/8/3
+same paramAnnotationChanges_z-use  calls/member_types/chain_reads per step: 21/8/3 19/8/3 19/8/3 21/8/3
+same callerDeletedAndBack_a-use  calls/member_types/chain_reads per step: 21/8/3 3/7/0 21/8/3
+same callerDeletedAndBack_z-use  calls/member_types/chain_reads per step: 21/8/3 3/7/0 21/8/3
+same subclassAdded_a-use  calls/member_types/chain_reads per step: 21/8/3 24/9/7 23/9/7 22/9/6 21/8/3
+same subclassAdded_z-use  calls/member_types/chain_reads per step: 21/8/3 24/9/7 23/9/7 22/9/6 21/8/3
+same barrel_a-use  calls/member_types/chain_reads per step: 21/8/3 11/8/3 21/8/3 11/7/3 21/8/3
+same barrel_z-use  calls/member_types/chain_reads per step: 21/8/3 11/8/3 21/8/3 11/7/3 21/8/3
+48 scenarios, 174 states compared, 0 differ

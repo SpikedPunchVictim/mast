@@ -1,0 +1,5 @@
+import { Holder } from './types.js';
+export function castInPlace() {
+  const h = new Holder();
+  /** @type {import('./types.js').Other} */ (h.tool).run();
+}

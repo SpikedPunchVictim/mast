@@ -1,0 +1,131 @@
+## edges
+src/types.ts:	src/types.ts:Box.get@34	PARENT_OF  from Box
+src/types.ts:	src/types.ts:Fake.holder@32	PARENT_OF  from Fake
+src/types.ts:	src/types.ts:Fake.make@32	PARENT_OF  from Fake
+src/types.ts:	src/types.ts:Holder.getTool@12	PARENT_OF  from Holder
+src/types.ts:	src/types.ts:Holder.got@10	PARENT_OF  from Holder
+src/types.ts:	src/types.ts:Holder.got@11	PARENT_OF  from Holder
+src/types.ts:	src/types.ts:Holder@5	EXTENDS  from SubHolder
+src/types.ts:	src/types.ts:Holder@5	MADE_OF  from H2
+src/types.ts:	src/types.ts:Maker.create@29	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.gen@21	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.holder@19	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.later@18	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.laterOf@23	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.make@17	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.make@30	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.makeOf@22	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.pick@28	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.res@25	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.self@20	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Maker.tag@24	PARENT_OF  from Maker
+src/types.ts:	src/types.ts:Other.make@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Other.run@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Res.run@4	PARENT_OF  from Res
+src/types.ts:	src/types.ts:Res.then@4	PARENT_OF  from Res
+src/types.ts:	src/types.ts:SubTool.run@3	PARENT_OF  from SubTool
+src/types.ts:	src/types.ts:Tool.next@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool.run@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@1	EXTENDS  from SubTool
+src/types.ts:17	src/types.ts:Tool@1	POTENTIAL_CALL construction from Maker.make
+src/types.ts:18	src/types.ts:Tool@1	POTENTIAL_CALL construction from Maker.later
+src/types.ts:19	src/types.ts:Holder@5	POTENTIAL_CALL construction from Maker.holder
+src/types.ts:22	src/types.ts:Tool@1	POTENTIAL_CALL construction from Maker.makeOf
+src/types.ts:23	src/types.ts:Tool@1	POTENTIAL_CALL construction from Maker.laterOf
+src/types.ts:24	src/types.ts:Tool@1	POTENTIAL_CALL construction from Maker.tag
+src/types.ts:25	src/types.ts:Res@4	POTENTIAL_CALL construction from Maker.res
+src/types.ts:29	src/types.ts:Maker@15	POTENTIAL_CALL construction from Maker.create
+src/types.ts:30	src/types.ts:Other@2	POTENTIAL_CALL construction from Maker.make
+src/types.ts:32	src/types.ts:FakeHolder@33	POTENTIAL_CALL construction from Fake.holder
+src/types.ts:32	src/types.ts:Other@2	POTENTIAL_CALL construction from Fake.make
+src/types.ts:4	src/types.ts:Tool@1	POTENTIAL_CALL construction from Res.then
+src/types.ts:41	src/types.ts:Tool@1	POTENTIAL_CALL construction from free
+src/v.ts:	src/types.ts:FakeHolder@33	MADE_OF  from HF
+src/v.ts:	src/types.ts:FakeHolder@33	MADE_OF  from HP
+src/v.ts:	src/types.ts:FakeHolder@33	ONE_OF  from HU
+src/v.ts:	src/types.ts:Holder@5	MADE_OF  from HI
+src/v.ts:	src/types.ts:Holder@5	MADE_OF  from HN
+src/v.ts:	src/types.ts:Holder@5	ONE_OF  from HU
+src/v.ts:	src/v.ts:HF@31	MADE_OF  from HG
+src/v.ts:	src/v.ts:ST.f@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:ST.g@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:ST.h@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:ST.i@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:ST.j@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:ST.k@54	PARENT_OF  from ST
+src/v.ts:	src/v.ts:TP.plain@50	PARENT_OF  from TP
+src/v.ts:	src/v.ts:TP.shadowT@50	PARENT_OF  from TP
+src/v.ts:	src/v.ts:UA.run@2	PARENT_OF  from UA
+src/v.ts:	src/v.ts:UA@2	EXTENDS  from UL
+src/v.ts:	src/v.ts:UF.tool@4	PARENT_OF  from UF
+src/v.ts:	src/v.ts:UK.tool@9	PARENT_OF  from UK
+src/v.ts:4	src/types.ts:Tool@1	POTENTIAL_CALL construction from UF.tool
+src/v.ts:50	src/types.ts:Tool@1	POTENTIAL_CALL construction from TP.plain
+src/v.ts:51	src/v.ts:TP.shadowT@50	POTENTIAL_CALL parameter_type from x01
+src/v.ts:52	src/v.ts:TP.shadowT@50	POTENTIAL_CALL parameter_type from x02
+src/v.ts:53	src/v.ts:TP.shadowT@50	POTENTIAL_CALL parameter_type from x03
+src/v.ts:54	src/types.ts:Other.run@2	POTENTIAL_CALL field_type from ST.k
+src/v.ts:54	src/types.ts:Tool.run@1	POTENTIAL_CALL field_type from ST.j
+src/v.ts:61	src/types.ts:Holder@5	POTENTIAL_CALL construction from y07
+src/v.ts:62	src/types.ts:Holder@5	POTENTIAL_CALL construction from y08
+src/v.ts:66	src/types.ts:Holder@5	POTENTIAL_CALL construction from y12
+src/v.ts:66	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from y12
+src/v.ts:67	src/types.ts:Holder@5	POTENTIAL_CALL construction from y13
+src/v.ts:69	src/types.ts:Holder@5	POTENTIAL_CALL construction from y15
+src/v.ts:70	src/types.ts:Holder@5	POTENTIAL_CALL construction from y16
+src/v.ts:71	src/types.ts:Holder@5	POTENTIAL_CALL construction from y17
+src/v.ts:72	src/types.ts:Holder@5	POTENTIAL_CALL construction from y18
+src/v.ts:73	src/types.ts:Holder@5	POTENTIAL_CALL construction from y19
+src/v.ts:74	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from z01
+src/v.ts:9	src/types.ts:Tool@1	POTENTIAL_CALL construction from UK.tool
+## member_types
+src/types.ts:BoxT@35.tool is src/types.ts:Other@2 (class)
+src/types.ts:Fake@32.holder() is src/types.ts:FakeHolder@33 (class)
+src/types.ts:Fake@32.make() is src/types.ts:Other@2 (class)
+src/types.ts:Fake@32.tool is src/types.ts:Other@2 (class)
+src/types.ts:FakeHolder@33.inner is src/types.ts:FakeHolder@33 (class)
+src/types.ts:FakeHolder@33.maker is src/types.ts:Fake@32 (class)
+src/types.ts:FakeHolder@33.tool is src/types.ts:Other@2 (class)
+src/types.ts:Holder@5.getTool() is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@5.got is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@5.inner is src/types.ts:Holder@5 (class)
+src/types.ts:Holder@5.inst is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@5.maker is src/types.ts:Maker@15 (class)
+src/types.ts:Holder@5.opt is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@5.other is src/types.ts:Other@2 (class)
+src/types.ts:Holder@5.ready is promise of src/types.ts:Tool@1 (class)
+src/types.ts:Holder@5.res is src/types.ts:Res@4 (class)
+src/types.ts:Holder@5.tool is src/types.ts:Tool@1 (class)
+src/types.ts:IHolder@36.tool is src/types.ts:Tool@1 (class)
+src/types.ts:Maker@15.holder() is src/types.ts:Holder@5 (class)
+src/types.ts:Maker@15.later() is promise of src/types.ts:Tool@1 (class)
+src/types.ts:Maker@15.laterOf() is promise of src/types.ts:Tool@1 (class)
+src/types.ts:Maker@15.make() is src/types.ts:Tool@1 (class)
+src/types.ts:Maker@15.makeOf() is src/types.ts:Tool@1 (class)
+src/types.ts:Maker@15.res() is src/types.ts:Res@4 (class)
+src/types.ts:Maker@15.self() is ITSELF src/types.ts:Maker@15 (class)
+src/types.ts:Maker@15.spare is src/types.ts:Other@2 (class)
+src/types.ts:Maker@15.tag() is src/types.ts:Tool@1 (class)
+src/types.ts:Other@2.make() is src/types.ts:Other@2 (class)
+src/types.ts:SubHolder@14.tool is src/types.ts:SubTool@3 (class)
+src/types.ts:Tool@1.next() is src/types.ts:Tool@1 (class)
+src/v.ts:ST@54.tool is src/types.ts:Tool@1 (class)
+src/v.ts:TP@50.plain() is src/types.ts:Tool@1 (class)
+src/v.ts:UA@2.tool is src/types.ts:Tool@1 (class)
+src/v.ts:UI@7.tool is src/types.ts:Tool@1 (class)
+src/v.ts:UJ@8.tool is promise of src/types.ts:Tool@1 (class)
+src/v.ts:UK@9.tool() is src/types.ts:Tool@1 (class)
+src/v.ts:UL@10.tool is src/types.ts:SubTool@3 (class)
+static src/types.ts:Holder@5.inst is src/types.ts:Other@2 (class)
+static src/types.ts:Holder@5.tool is src/types.ts:Other@2 (class)
+static src/types.ts:Maker@15.create() is src/types.ts:Maker@15 (class)
+static src/types.ts:Maker@15.make() is src/types.ts:Other@2 (class)
+static src/v.ts:ST@54.tool is src/types.ts:Other@2 (class)
+## chain_reads
+src/v.ts read src/types.ts:FakeHolder@33
+src/v.ts read src/types.ts:Holder@5
+src/v.ts read src/types.ts:Maker@15
+src/v.ts read src/types.ts:Tool@1
+## orphans
+orphan member_types|0
+orphan chain_reads|0

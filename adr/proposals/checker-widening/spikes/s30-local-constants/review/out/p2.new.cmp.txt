@@ -1,0 +1,42 @@
+MAST-ONLY src/js2.js:11	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k2]
+   tsc: src/types.ts:Other.run@2
+   src: t.run();
+MAST-ONLY src/js2.js:17	src/types.ts:SubTool.run@3	[POTENTIAL_CALL new_expression from k3]
+   tsc: src/types.ts:Tool.run@1
+   src: t.run();
+MAST-ONLY src/js2.js:23	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k4]
+   tsc: src/types.ts:Other.run@2
+   src: a.tool.run();
+MAST-ONLY src/js2.js:34	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k6]
+   tsc: src/types.ts:Other.run@2
+   src: tool.run();
+MAST-ONLY src/js2.js:38	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k7]
+   tsc: src/types.ts:Other.run@2
+   src: /** @type {Other} */ (h.tool).run();
+MAST-ONLY src/js2.js:47	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k9]
+   tsc: src/types.ts:Other.run@2
+   src: t.run();
+MAST-ONLY src/js2.js:53	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k10]
+   tsc: src/types.ts:Other.run@2
+   src: t.run();
+MAST-ONLY src/js2.js:6	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k1]
+   tsc: src/types.ts:Other.run@2
+   src: t.run();
+MAST-ONLY src/js2.js:67	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k13]
+   tsc: src/types.ts:Other.run@2
+   src: t.run(); void u;
+MAST-ONLY src/u.ts:17	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from u11]
+   tsc: <none>
+   src: export function u11({ tool }: UA | null): void { tool.run(); }
+MAST-ONLY src/u.ts:51	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from f3a]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function f3a(r: Res): Promise<void> { (await r).run(); }
+MAST-ONLY src/u.ts:53	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from f3c]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function f3c(h: Holder): Promise<void> { const r = h.res; (await r).run(); }
+MAST-ONLY src/u.ts:54	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from f3d]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function f3d({ res }: Holder): Promise<void> { (await res).run(); }
+MAST-ONLY src/u.ts:56	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from f3f]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function f3f(r: Res): Promise<void> { const s = r; (await s).run(); }

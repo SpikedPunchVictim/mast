@@ -2246,7 +2246,7 @@ function emitCallEdges(
   if (paramsNode !== null) {
     for (const b of collectParamBindings(paramsNode)) env.recordReceiverType(b.receiver, b.type, b.resolution);
   }
-  const names: ScopeNames = { declarations: localDeclarations(bodyNode), ownParams: ownParamNames(paramsNode) };
+  const names: ScopeNames = { declarations: localDeclarations(bodyNode), ownParams: ownParamNames(paramsNode), paramSources: parameterSources(paramsNode) };
 
   for (const site of collectCallSites(bodyNode, paramsNode)) {
     const { call } = site;
@@ -2572,6 +2572,20 @@ interface LocalDeclaration {
   readonly constructed: Construction | null;
   /** What the name is in its module, when it is destructured from `await import()`. */
   readonly imported: ImportBinding | null;
+  /** What a `const` was set from, when its pattern says which member of that it is. */
+  readonly from?: LocalSource;
+}
+
+/** The expression a constant was set from, and the members of it the name was destructured by. */
+interface LocalSource {
+  readonly value: SyntaxNode;
+  readonly path: readonly string[];
+}
+
+/** The declared type of a destructured parameter, and the members of it a name was destructured by. */
+interface ParameterSource {
+  readonly type: string;
+  readonly path: readonly string[];
 }
 
 /** `new X()`: the name written, and the expression, which is where the name is read. */
@@ -2586,6 +2600,48 @@ interface ScopeNames {
   readonly declarations: readonly LocalDeclaration[];
   /** The declaration's own parameters, visible in all of it. */
   readonly ownParams: ReadonlySet<string>;
+  /** Those of them destructured from a parameter annotated with one type. */
+  readonly paramSources: ReadonlyMap<string, ParameterSource>;
+}
+
+/**
+ * Each name an object pattern binds, with the members read to reach it
+ * (`{ a: { b } }` binds `b` by `a`, `b`). A name with a default, a rest, an
+ * element of an array and a name under a computed key are left out: what
+ * such a name holds is not a member read by name.
+ */
+function memberPathsBoundBy(pattern: SyntaxNode): Map<string, readonly string[]> {
+  const bound = new Map<string, readonly string[]>();
+  const visit = (node: SyntaxNode, path: readonly string[]): void => {
+    const t = nodeType(node);
+    if (t === 'identifier') bound.set(node.text, path);
+    else if (t === 'shorthand_property_identifier_pattern') bound.set(node.text, [...path, node.text]);
+    else if (t === 'object_pattern') for (const child of nodeNamedChildren(node)) visit(child, path);
+    else if (t === 'pair_pattern') {
+      const key = node.childForFieldName('key');
+      const value = node.childForFieldName('value');
+      if (key !== null && value !== null && nodeType(key) === 'property_identifier') visit(value, [...path, key.text]);
+    }
+  };
+  visit(pattern, []);
+  return bound;
+}
+
+/** The names destructured from a parameter that is annotated with one type. */
+function parameterSources(paramsNode: SyntaxNode | null): Map<string, ParameterSource> {
+  const sources = new Map<string, ParameterSource>();
+  if (paramsNode === null || nodeType(paramsNode) === 'identifier') return sources;
+  for (const param of nodeNamedChildren(paramsNode)) {
+    const pattern = param.childForFieldName('pattern');
+    // An intersection is not read: a later part of it may type the member again.
+    const annotation = findChildByType(param, 'type_annotation');
+    const written = annotation === null ? undefined : typesIn(annotation)[0];
+    if (pattern === null || nodeType(pattern) !== 'object_pattern' || written === undefined || nodeType(written) === 'intersection_type') continue;
+    const type = annotationTypeName(param);
+    if (type === null) continue;
+    for (const [name, path] of memberPathsBoundBy(pattern)) sources.set(name, { type, path });
+  }
+  return sources;
 }
 
 /** The names of a parameter list; `x => ...` hands in its one bare identifier in place of a list. */
@@ -2611,10 +2667,14 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
     scope: SyntaxNode,
     constructed: Construction | null = null,
     imported: ReadonlyMap<string, ImportBinding> = new Map(),
+    value: SyntaxNode | null = null,
   ): void => {
     if (pattern === null) return;
+    const paths = value === null ? null : memberPathsBoundBy(pattern);
     for (const name of namesBoundBy(pattern)) {
-      found.push({ name, scope, isNestedParam: false, constructed, imported: imported.get(name) ?? null });
+      const path = paths?.get(name);
+      const from = value === null || path === undefined ? {} : { from: { value, path } };
+      found.push({ name, scope, isNestedParam: false, constructed, imported: imported.get(name) ?? null, ...from });
     }
   };
   const visit = (node: SyntaxNode, block: SyntaxNode, fn: SyntaxNode): void => {
@@ -2650,7 +2710,12 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
         const pattern = declarator.childForFieldName('name');
         const isOneName = pattern !== null && nodeType(pattern) === 'identifier';
         const imported = new Map(destructuredFromDynamicImport(declarator).map(({ local, binding }) => [local, binding]));
-        declare(pattern, scope, isOneName ? constructionIn(declarator.childForFieldName('value')) : null, imported);
+        // Only a `const` is what it was set from wherever it is read, and one
+        // with an annotation has the type that says, not its value's.
+        const isConst = t === 'lexical_declaration' && nodeChildren(node).some((child) => nodeType(child) === 'const');
+        const value = declarator.childForFieldName('value');
+        const readAsValue = isConst && declarator.childForFieldName('type') === null && !isTypedByAComment(node) && (value === null || !isTypedByAComment(value));
+        declare(pattern, scope, isOneName ? constructionIn(value) : null, imported, readAsValue ? value : null);
       }
     }
     for (const child of nodeNamedChildren(node)) visit(child, innerBlock, innerFn);
@@ -2687,7 +2752,7 @@ function visibleDeclaration(declarations: readonly LocalDeclaration[], name: str
       declaration.imported?.module === first.imported?.module &&
       declaration.imported?.exported === first.imported?.exported,
   );
-  return agree ? first : { ...first, constructed: null, imported: null };
+  return agree ? first : { name: first.name, scope: first.scope, isNestedParam: first.isNestedParam, constructed: null, imported: null };
 }
 
 /** A call found in a scope, with what the functions nested around it change. */
@@ -2872,9 +2937,10 @@ function resolveCallSite(
   parsed: ParsedCallee,
   names: ScopeNames,
   isConstruction = false,
+  depth = 0,
 ): ResolvedCall | null {
   const { through } = parsed;
-  const direct = resolveReceiver(env, site, parsed, names, isConstruction);
+  const direct = resolveReceiver(env, site, parsed, names, isConstruction, depth);
   if (through === undefined) {
     // `this.f.m()` where the class has no binding for `f` (it inherits the
     // field, or `this` is what a `this` parameter says): `f` read as a member
@@ -2886,7 +2952,50 @@ function resolveCallSite(
   // A chain goes on from one class placed by the file's own evidence: not
   // from a module (`ns.a.m()`) and not from a union.
   if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
-  return { ...direct, through };
+  // The receiver may be a constant that was itself set from a chain.
+  return { ...direct, through: [...(direct.through ?? []), ...through] };
+}
+
+/** Whether a JSDoc `@type` is written just before `node`: on a declaration, or as a cast of an expression. */
+function isTypedByAComment(node: SyntaxNode): boolean {
+  const before = node.previousNamedSibling;
+  return before !== null && nodeType(before) === 'comment' && before.text.includes('@type');
+}
+
+/** Whether what `call` is called on is written `(await x)`. */
+function isOnAnAwaited(call: SyntaxNode): boolean {
+  const object = call.childForFieldName('function')?.childForFieldName('object') ?? null;
+  return object !== null && unwrapAwaitedReceiver(object) !== object;
+}
+
+/** How many constants set one from another are followed (`const a = x.f(); const b = a.g(); b.m()`). */
+const MAX_LOCAL_SOURCES = 4;
+
+/**
+ * `method` called on a constant, read as called on the expression the
+ * constant was set from (`const q = repo.find(); q.m()` as `repo.find().m()`)
+ * and on the member the pattern took out of it. Null when the expression is
+ * not one a call can be written on by the rules above, and when the name it
+ * starts at is another declaration's at the call than at the constant.
+ */
+function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: LocalSource, method: string, names: ScopeNames, depth: number): ResolvedCall | null {
+  if (depth >= MAX_LOCAL_SOURCES) return null;
+  const value = unwrapValue(source.value);
+  const t = nodeType(value);
+  const parsed = t === 'identifier' || t === 'this' ? { receiver: value.text, method } : parseReceiver(value, method);
+  if (parsed === null) return null;
+  const root = parsed.receiver?.split('.')[0];
+  if (root !== undefined && root !== 'this' && !isSameDeclaration(names, root, source.value, site.call)) return null;
+  const through = [...(parsed.through ?? []), ...source.path.map((member) => ({ member }))];
+  return resolveCallSite(env, site, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
+}
+
+/** Whether `name` is declared by the same thing where it is read at `a` and at `b`. */
+function isSameDeclaration(names: ScopeNames, name: string, a: SyntaxNode, b: SyntaxNode): boolean {
+  const atA = visibleDeclaration(names.declarations, name, a);
+  const atB = visibleDeclaration(names.declarations, name, b);
+  if (atA === null || atB === null) return atA === atB;
+  return atA.scope.startIndex === atB.scope.startIndex && atA.scope.endIndex === atB.scope.endIndex;
 }
 
 /** `resolveCallSite` for the receiver as the existing rules read it, before any chain. */
@@ -2896,6 +3005,7 @@ function resolveReceiver(
   parsed: ParsedCallee,
   names: ScopeNames,
   isConstruction: boolean,
+  depth = 0,
 ): ResolvedCall | null {
   const { receiver, method } = parsed;
   if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
@@ -2920,13 +3030,23 @@ function resolveReceiver(
     if (declared.imported !== null) {
       return { callee: `${declared.imported.exported}.${method}`, resolution: 'static_method', importModule: declared.imported.module };
     }
-    return declared.constructed === null ? null : methodOfConstructed(declared.constructed, method, names);
+    if (declared.constructed !== null) return methodOfConstructed(declared.constructed, method, names);
+    // `(await t).m()` is not read through a constant: what `await` gives is
+    // not what the constant holds when that has a `then` (D185).
+    return declared.from === undefined || isOnAnAwaited(site.call) ? null : resolveLocalSource(env, site, declared.from, method, names, depth);
   }
   if (site.nestedParams.has(root)) {
     const type = site.nestedParams.get(root) ?? null;
     return type === null || receiver !== root
       ? null
       : { callee: `${type}.${method}`, resolution: 'parameter_type' };
+  }
+  // A name destructured in the scope's own parameter list is a member of what
+  // the parameter is annotated with.
+  const source = receiver === root ? names.paramSources.get(root) : undefined;
+  if (source !== undefined) {
+    if (isOnAnAwaited(site.call)) return null;
+    return { callee: `${source.type}.${method}`, resolution: 'parameter_type', through: source.path.map((member) => ({ member })) };
   }
   const resolved = env.resolveCall(receiver, method);
   // The scope's own parameter has the type it is annotated with. With none,
@@ -3007,14 +3127,19 @@ function parseCallee(call: SyntaxNode): ParsedCallee | null {
     const method = fn.childForFieldName('property')?.text ?? null;
     const objectNode = fn.childForFieldName('object');
     if (method === null || objectNode === null) return null;
-    // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
-    const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' ? (objectNode.namedChildren[0] ?? null) : objectNode);
-    if (constructed !== null) return { receiver: null, method, constructed };
-    const receiver = receiverString(objectNode);
-    if (receiver !== null) return { receiver, method };
-    return parseChain(objectNode, method);
+    return parseReceiver(objectNode, method);
   }
   return null;
+}
+
+/** `method` called on the expression `objectNode`, as `parseCallee` reads what is before the dot. */
+function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | null {
+  // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
+  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' ? (objectNode.namedChildren[0] ?? null) : objectNode);
+  if (constructed !== null) return { receiver: null, method, constructed };
+  const receiver = receiverString(objectNode);
+  if (receiver !== null) return { receiver, method };
+  return parseChain(objectNode, method);
 }
 
 /** `(x)` and `x!` read as `x`. */

@@ -1,0 +1,74 @@
+### M04
+### M07
+  p1 only-unmutated: src/cyc.ts:9	src/types.ts:Other@2	POTENTIAL_CALL construction from m10
+  p1 only-mutant:    src/depth.ts:4	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01c
+  p1 only-mutant:    src/depth.ts:5	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01d
+  p1 only-mutant:    src/depth.ts:7	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05b
+### M08
+  p1 only-unmutated: src/depth.ts:2	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01a
+  p1 only-unmutated: src/depth.ts:3	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01b
+  p1 only-unmutated: src/depth.ts:6	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05a
+  p1 only-unmutated: src/depth.ts:8	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05c
+  p1 only-unmutated: src/traps.ts:85	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from t24
+### M08b
+  p1 only-mutant:    src/depth.ts:4	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01c
+  p1 only-mutant:    src/depth.ts:5	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01d
+  p1 only-mutant:    src/depth.ts:7	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05b
+### M09
+### M10
+### M16
+### M16b
+  p2 only-mutant:    src/u.ts:70	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from forHead
+### M17b
+  p1 only-mutant:    src/shadow.ts:33	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from s23
+  p1 only-mutant:    src/shadow.ts:52	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from s42
+  p2 only-mutant:    src/u.ts:70	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from forHead
+  p2 only-mutant:    src/u.ts:71	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from forHead2
+### M18
+### M20
+  p1 only-unmutated: src/destruct.ts:23	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from d12a
+  p1 only-unmutated: src/destruct.ts:26	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from d12d
+  p1 only-unmutated: src/jsfile.js:12	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from j10
+  p1 only-unmutated: src/jsfile.js:13	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from j11
+  p1 only-mutant:    src/traps.ts:51	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from t09f
+  p2 only-unmutated: src/js2.js:23	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from k4
+  p2 only-unmutated: src/js2.js:34	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from k6
+  p2 only-unmutated: src/u.ts:72	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from parenWhole
+  p2 only-unmutated: src/u.ts:73	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from bangWhole
+  p2 only-unmutated: src/u.ts:74	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from thisWhole
+### M21
+### M23
+  p1 only-unmutated: src/cyc.ts:9	src/types.ts:Other@2	POTENTIAL_CALL construction from m10
+  p1 only-mutant:    src/depth.ts:4	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01c
+  p1 only-mutant:    src/depth.ts:5	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01d
+  p1 only-mutant:    src/depth.ts:7	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05b
+### M24
+  p1 only-unmutated: src/cyc.ts:9	src/types.ts:Other@2	POTENTIAL_CALL construction from m10
+  p1 only-mutant:    src/depth.ts:4	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01c
+  p1 only-mutant:    src/depth.ts:5	src/types.ts:Maker.make@17	POTENTIAL_CALL parameter_type from c01d
+  p1 only-mutant:    src/depth.ts:7	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from c05b
+### M26
+### M27
+### M30
+### M31
+  p1 only-unmutated: src/params.ts:37	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p17a
+  p1 only-mutant:    src/params.ts:37	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17a
+  p1 only-mutant:    src/params.ts:38	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17b
+  p1 only-mutant:    src/params.ts:39	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17c
+  p1 only-mutant:    src/params.ts:43	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17g
+  p1 only-mutant:    src/params.ts:44	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17h
+  p1 only-unmutated: src/params.ts:46	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p17j
+  p1 only-unmutated: src/params.ts:47	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p17k
+  p1 only-mutant:    src/params.ts:46	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17j
+  p1 only-mutant:    src/params.ts:47	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17k
+  p1 only-mutant:    src/params.ts:48	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17l
+### M32
+  p1 only-unmutated: src/params.ts:42	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p17f
+  p1 only-mutant:    src/params.ts:41	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17e
+  p1 only-mutant:    src/params.ts:42	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p17f
+  p1 only-mutant:    src/params.ts:69	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p35
+  p1 only-unmutated: src/params.ts:70	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p36
+  p1 only-mutant:    src/params.ts:70	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from p36
+### M33
+  p1 only-unmutated: src/destruct.ts:14	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from d06c
+  p1 only-unmutated: src/params.ts:52	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from p20b
