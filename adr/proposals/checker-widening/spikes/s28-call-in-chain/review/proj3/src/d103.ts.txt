@@ -1,0 +1,20 @@
+import { Tool } from './tool.js';
+export class Row { catch(): void {} finally(): void {} save(): Tool { return new Tool(); } }
+export class Repo {
+  find<T>(id?: T): Promise<Row> { return null!; }
+  findNow<T>(id?: T): Row { return new Row(); }
+  conn!: Promise<Repo>;
+}
+export class Svc { repo!: Repo; }
+export async function d1(r: Repo) { await r.find<string>().catch(); }
+export async function d2(r: Repo) { await r.find<string>('a').finally(); }
+export async function d3(s: Svc) { await s.repo.find<string>('a').finally(); }
+export async function d4(s: Svc) { return await s.repo.find<string>('a').catch(); }
+export async function d5(r: Repo) { await r.findNow<string>().save().run(); }
+export async function d6(r: Repo) { const x = await r.find<string>().catch(); }
+export async function d7(r: Repo) { (await r.find<string>()).catch(); }
+export async function d8(r: Repo) { await r.find<string>()!.catch(); }
+export async function d9(r: Repo) { await (r.find<string>()).catch(); }
+export async function d10(r: Repo) { await r.find<string>().catch<number>(); }
+export async function d11(r: Repo) { await r.conn.find<string>(); }
+export async function d12(r: Repo) { (await r.conn).find<string>(); }

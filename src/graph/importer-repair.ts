@@ -419,7 +419,7 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
       .innerJoin('files as owner_f', 'owner_f.id', 'owner.file_id')
       .innerJoin('symbols as type', 'type.id', 'm.type_id')
       .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
-      .select(['owner_f.path as ownerPath', 'owner.name as ownerName', 'm.member', 'm.is_static', 'm.is_call', 'm.awaited', 'type_f.path as typePath', 'type.name as typeName'])
+      .select(['owner_f.path as ownerPath', 'owner.name as ownerName', 'm.member', 'm.is_static', 'm.is_call', 'm.awaited', 'm.is_self', 'type_f.path as typePath', 'type.name as typeName'])
       .where('owner_f.path', 'in', batch)
       .orderBy('m.member')
       .orderBy('m.is_static')
@@ -430,7 +430,7 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
     for (const row of rows) {
       const owner = { path: row.ownerPath, name: row.ownerName };
       const entry = read.get(classKey(owner)) ?? { owner, members: '' };
-      entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}\n${row.typePath}\n${row.typeName}\n\n`;
+      entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}${String(row.is_self)}\n${row.typePath}\n${row.typeName}\n\n`;
       read.set(classKey(owner), entry);
     }
   }

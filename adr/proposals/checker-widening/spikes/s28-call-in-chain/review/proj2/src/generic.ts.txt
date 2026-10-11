@@ -1,0 +1,58 @@
+import { Tool, Other, Tagged } from './tool.js';
+export class Box<T> {
+  constructor(public value: T) {}
+  get(): T { return this.value; }
+  map<U>(u: U): Box<U> { return new Box(u); }
+  self(): this { return this; }
+  tool(): Tool { return new Tool(); }
+  both(): T & Tagged { return this.value as T & Tagged; }
+  bothField!: T & Tagged;
+  later(): Promise<T> { return Promise.resolve(this.value); }
+  run(): void {}
+}
+export class Shadow<Tool> {
+  constructor(public value: Tool) {}
+  get(): Tool { return this.value; }
+  later(): Promise<Tool> { return Promise.resolve(this.value); }
+}
+export class MShadow {
+  get<Tool extends { run(): void }>(t: Tool): Tool { return t; }
+  later<Other extends { run(): void }>(t: Other): Promise<Other> { return Promise.resolve(t); }
+  con<T extends Tool>(t: T): T { return t; }
+  def<T = Tool>(): Box<T> { return null!; }
+}
+type Id<T> = T;
+type Al = Tool;
+type Un = Tool | Other;
+type Inter = Tool & Tagged;
+type RevInter = { run(): void } & Tool;
+export class Aliased {
+  id(): Id<Tool> { return new Tool(); }
+  al(): Al { return new Tool(); }
+  un(): Un { return new Tool(); }
+  inter(): Inter { return null!; }
+  rev(): RevInter { return null!; }
+  inl(): Tool & Tagged { return null!; }
+  inl2(): Tagged & Tool { return null!; }
+}
+export function g_1(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.get().run(); }
+export function g_2(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.map(o).get().run(); }
+export function g_3(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.map(o).run(); }
+export function g_4(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.self().get().run(); }
+export function g_5(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.self().tool().run(); }
+export function g_6(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.both().run(); }
+export function g_7(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.bothField.run(); }
+export function g_8(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { s.get().run(); }
+export function g_9(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { m.get(o).run(); }
+export function g_10(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { m.con(new Tool()).run(); }
+export function g_11(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { m.def<Other>().get().run(); }
+export function g_12(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.id().run(); }
+export function g_13(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.al().run(); }
+export function g_14(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.un().run(); }
+export function g_15(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.inter().run(); }
+export function g_16(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.rev().run(); }
+export function g_17(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.inl().run(); }
+export function g_18(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { a.inl2().run(); }
+export async function ga_1(b: Box<Tool>, s: Shadow<Other>, m: MShadow, o: Other) { (await b.later()).run(); }
+export async function ga_2(b: Box<Tool>, s: Shadow<Other>, m: MShadow, o: Other) { (await s.later()).run(); }
+export async function ga_3(b: Box<Tool>, s: Shadow<Other>, m: MShadow, o: Other) { (await m.later(o)).run(); }

@@ -1,0 +1,11 @@
+import { Tool } from './tool.js';
+export class Ug { make(): GlobalTool { return null!; } ev(): Event { return null!; } hold(): GlobalHolder { return null!; } }
+export async function ug_1(a: Ug, h: GlobalHolder, m: GlobalMerged) { a.make().run(); }
+export async function ug_2(a: Ug, h: GlobalHolder, m: GlobalMerged) { a.ev().run(); }
+export async function ug_3(a: Ug, h: GlobalHolder, m: GlobalMerged) { a.hold().make().run(); }
+export async function ug_4(a: Ug, h: GlobalHolder, m: GlobalMerged) { h.make().run(); }
+export async function ug_5(a: Ug, h: GlobalHolder, m: GlobalMerged) { GlobalHolder.create().make().run(); }
+export async function ug_6(a: Ug, h: GlobalHolder, m: GlobalMerged) { (await h.later()).run(); }
+export async function ug_7(a: Ug, h: GlobalHolder, m: GlobalMerged) { h.over(1).run(); }
+export async function ug_8(a: Ug, h: GlobalHolder, m: GlobalMerged) { m.get(1).run(); }
+export async function ug_9(a: Ug, h: GlobalHolder, m: GlobalMerged) { new Tool().run(); }

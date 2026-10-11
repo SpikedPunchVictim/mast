@@ -1908,3 +1908,75 @@ the tables were added to schema 1.4.0 with no bump. A member typed `Omit<X, 'm'>
 as `X`, as a receiver is. A union written in an annotation starts no chain; an alias of a
 union does, when every member declares the field with one type.
 
+## The declared type of a member, stored, stage 2 (2026-10-11): a call in the chain, built, D183 to D186
+
+Stage 2 of the section before last: a step of the chain may be a call. `ident.m()` and the
+generic step are not built.
+
+**What is stored and read.** A method stores the one type its return annotation names, as
+what calling it gives (`is_call = 1`), in a class, an interface and an abstract class.
+A type inside the library's `Promise<…>` is stored marked, for a field and a getter too,
+and is read only at a step that is awaited. A type written `this` is stored as such (a new
+column, `is_self`, in the unreleased schema 1.4.0, no bump): the walk stays on the row it
+was on. Overloads store a type only when every signature says the same one. The chain may
+start as before and have `a.b()`, `(await a.b())` and `(await a.b)` as steps. `f().m()`,
+`a.b()().m()` and `(await a).b.m()` are not read.
+
+**What was measured.** Cards of this build against the cards of `7712ff8`, made by
+`s17-interface-method-rows-built/run-all.sh`; the outputs are in `spikes/s28-call-in-chain/`.
+
+| Corpus | Call pairs that agree with the compiler | Newly wrong | Agreed before, lacking now |
+|---|---|---|---|
+| n8n, 80 projects (union) | 57,580 to 58,966 (+1,386); lacking 9,153 to 7,767 | 0 | 0 |
+| n8n `packages/core` | +5 | 0 | 0 |
+| n8n `packages/cli` | +382 | 0 | 0 |
+| nest | +20 | 0 | 0 |
+| vscode | +1,297 | 0 | 0 |
+| this repository | +17, with 17 more reference pairs: lines the change added | 0 | 0 |
+
+On n8n, 1,385 of the 1,386 are calls written `expr.m()` (agreeing 1,030 to 2,415 over both
+"other file" and "same file"; lacking 3,338 to 1,953) and one is `ident.m()`. s25 counted
+1,485 pairs with a call in the chain; whether the 1,385 are among those 1,485 was not
+checked pair by pair.
+
+Rows in `member_types` after this build: n8n 12,010 (3,080 of them for a call, 1,712
+inside a promise, 256 `this`), vscode 54,632 (14,025; 4,190; 194), nest 922 (318; 58; 63).
+`chain_reads`: 3,586, 11,130 and 216.
+
+**The review** (`spikes/s28-call-in-chain/review/findings.txt`) compared 1,056 call sites
+of four scratch projects with the compiler, ran 68 edit scenarios incremental against
+full (240 states, none differ), and applied 38 one-line mutations. It found wrong edges of
+five kinds. Each was run again by the author before anything was changed:
+
+- Never committed, fixed: `await a.b<T>().m()` was read as awaiting the step `b`, by the
+  grammar's reading of `await` before type arguments (D103).
+- Never committed, fixed: a method declared in two bodies of one name, or under a quoted
+  name beside a plain one, was read from the one declaration that stored a type. No
+  return type is stored now for an owner the file declares twice or for a body with a
+  method under a computed name, and `m`, `'m'` and `['m']` are grouped as one.
+- **D183**, wrong on `7712ff8` for the first hop: a subclass declaring the method as
+  `'make'()` or `[key]()` was not known to declare it. Fixed; the call has no edge now.
+- **D184**, wrong on `7712ff8` for a field: `T & X` and `this & X` were read as `X`. Fixed.
+- **D185**, wrong on `7712ff8`, open for a receiver with no chain: `(await x).m()` where
+  the type of `x` has a `then`. A step of a chain is checked.
+- **D186**, wrong on `7712ff8` for the first hop, **open, and this change adds a wrong
+  second hop to it**: a method that a `declare module './x'` block in another file adds
+  to a class. No corpus above has a newly wrong pair from it.
+
+The fixes cost 126 agreeing pairs on vscode (1,423 gained before them, 1,297 after; the
+cards before the fixes are in `before-the-review-fixes/`) and none on n8n or nest. Which of
+the fixes took them was not broken down.
+
+After the fixes 15 mutations of the new code, one or more for each fix, all fail a test
+(`review/out/pins.out.txt`). The incremental scenarios were run before the fixes and not
+after.
+
+**What it costs.** The edges phase of the n8n index was 14.6 s on the card run of
+`7712ff8` and 15.7 s on this one, single runs. Not a measurement of the difference.
+
+**Left as it is.** Everything "left as it is" by stage 1. A method with no return
+annotation ends the walk (4,787 methods on n8n by s26's count). A class that shares its
+name with an interface in one file stores no return type at all, though most such pairs
+declare each method once. `(await a.b<T>().c()).m()` is not read. A function's return type
+(`f().m()`) is not stored.
+

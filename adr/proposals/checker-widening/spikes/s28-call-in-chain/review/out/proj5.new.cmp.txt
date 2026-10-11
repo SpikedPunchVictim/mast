@@ -1,0 +1,9 @@
+MAST-ONLY src/r3.ts:16	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL parameter_type from a2]
+   tsc: src/tool.ts:Tool.run@1 , src/r3.ts:As.nested@6
+   src: export async function a2(a: As) { (await a.nested()).run(); }
+MAST-ONLY src/r3.ts:19	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL parameter_type from a5]
+   tsc: src/tool.ts:Tool.run@1
+   src: export async function a5(a: As) { (await a.tool).run(); }
+MAST-ONLY src/r3.ts:20	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL parameter_type from a6]
+   tsc: src/tool.ts:Tool.run@1
+   src: export async function a6(a: As) { (await a.ptool).run(); }

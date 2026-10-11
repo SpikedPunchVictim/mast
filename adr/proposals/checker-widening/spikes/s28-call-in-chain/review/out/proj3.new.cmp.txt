@@ -1,0 +1,66 @@
+MAST-ONLY src/d103.ts:10	src/d103.ts:Row.finally@2	[POTENTIAL_CALL parameter_type from d2]
+   tsc: <lib>:finally , src/d103.ts:Repo.find@4
+   src: export async function d2(r: Repo) { await r.find<string>('a').finally(); }
+MAST-ONLY src/d103.ts:11	src/d103.ts:Row.finally@2	[POTENTIAL_CALL parameter_type from d3]
+   tsc: <lib>:finally , src/d103.ts:Repo.find@4
+   src: export async function d3(s: Svc) { await s.repo.find<string>('a').finally(); }
+MAST-ONLY src/d103.ts:12	src/d103.ts:Row.catch@2	[POTENTIAL_CALL parameter_type from d4]
+   tsc: <lib>:catch , src/d103.ts:Repo.find@4
+   src: export async function d4(s: Svc) { return await s.repo.find<string>('a').catch(); }
+MAST-ONLY src/d103.ts:14	src/d103.ts:Row.catch@2	[POTENTIAL_CALL parameter_type from d6]
+   tsc: <lib>:catch , src/d103.ts:Repo.find@4
+   src: export async function d6(r: Repo) { const x = await r.find<string>().catch(); }
+MAST-ONLY src/d103.ts:16	src/d103.ts:Row.catch@2	[POTENTIAL_CALL parameter_type from d8]
+   tsc: <lib>:catch , src/d103.ts:Repo.find@4
+   src: export async function d8(r: Repo) { await r.find<string>()!.catch(); }
+MAST-ONLY src/d103.ts:18	src/d103.ts:Row.catch@2	[POTENTIAL_CALL parameter_type from d10]
+   tsc: <lib>:catch , src/d103.ts:Repo.find@4
+   src: export async function d10(r: Repo) { await r.find<string>().catch<number>(); }
+MAST-ONLY src/d103.ts:9	src/d103.ts:Row.catch@2	[POTENTIAL_CALL parameter_type from d1]
+   tsc: <lib>:catch , src/d103.ts:Repo.find@4
+   src: export async function d1(r: Repo) { await r.find<string>().catch(); }
+MAST-ONLY src/hide.ts:13	src/hide.ts:Par.make@3	[POTENTIAL_CALL parameter_type from h3]
+   tsc: src/tool.ts:Other.run@2 , src/hideaug.ts:./hide.js.AugSub.make@3
+   src: export function h3(a: AugSub) { a.make().run(); }
+MAST-ONLY src/hide.ts:13	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from h3]
+   tsc: src/tool.ts:Other.run@2 , src/hideaug.ts:./hide.js.AugSub.make@3
+   src: export function h3(a: AugSub) { a.make().run(); }
+MAST-ONLY src/hide.ts:18	src/hide.ts:Par.make@3	[POTENTIAL_CALL parameter_type from h8]
+   tsc: src/tool.ts:Other.run@2 , src/hideaug.ts:./hide.js.AugSub.make@3
+   src: export function h8(a: Deep) { a.make().run(); }
+MAST-ONLY src/hide.ts:18	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from h8]
+   tsc: src/tool.ts:Other.run@2 , src/hideaug.ts:./hide.js.AugSub.make@3
+   src: export function h8(a: Deep) { a.make().run(); }
+MAST-ONLY src/inter.ts:12	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from i1]
+   tsc: src/tool.ts:Tool.run@1 , src/inter.ts:G.one@3
+   src: export function i1(g: G<Tool>) { g.one().run(); }
+MAST-ONLY src/inter.ts:14	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from i3]
+   tsc: src/tool.ts:Tool.run@1 , src/inter.ts:G.three@5
+   src: export async function i3(g: G<Tool>) { (await g.three()).run(); }
+MAST-ONLY src/inter.ts:16	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from i5]
+   tsc: src/inter.ts:G.run@10 , src/inter.ts:G.five@7
+   src: export function i5(g: G<Tool>) { g.five().run(); }
+MAST-ONLY src/inter.ts:17	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from i6]
+   tsc: src/inter.ts:G.run@10 , src/inter.ts:G.six@8
+   src: export async function i6(g: G<Tool>) { (await g.six()).run(); }
+MAST-ONLY src/inter.ts:18	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from i7]
+   tsc: src/tool.ts:Tool.run@1 , src/inter.ts:G.seven@9
+   src: export function i7(g: G<Tool>) { g.seven().run(); }
+MAST-ONLY src/ovl2.ts:30	src/ovl2.ts:NoRet.g@21	[POTENTIAL_CALL parameter_type from o8]
+   tsc: src/tool.ts:Other.run@2 , src/ovl2.ts:NoRet@19
+   src: export function o8(n: NoRet) { n.g(1).run(); }
+MAST-ONLY src/ovl2.ts:30	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from o8]
+   tsc: src/tool.ts:Other.run@2 , src/ovl2.ts:NoRet@19
+   src: export function o8(n: NoRet) { n.g(1).run(); }
+MAST-ONLY src/ovl2.ts:40	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from o11]
+   tsc: <none> , src/ovl2.ts:K1.m@38
+   src: export function o11(i: K1) { i.m(1).run(); }
+MAST-ONLY src/ovl2.ts:46	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from o13]
+   tsc: src/tool.ts:Other.run@2 , src/ovl2.ts:M1.m@45
+   src: export function o13(i: M1) { i.m(1).run(); }
+MAST-ONLY src/ovl2.ts:49	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from o14]
+   tsc: src/tool.ts:Other.run@2 , src/ovl2.ts:N1.m@48
+   src: export function o14(i: N1, o: Other) { i.m(o).run(); }
+MAST-ONLY src/ovl2.ts:52	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from o15]
+   tsc: src/tool.ts:Other.run@2 , src/ovl2.ts:P1.m@51
+   src: export async function o15(i: P1) { (await i.m(1)).run(); }

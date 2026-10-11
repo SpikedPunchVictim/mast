@@ -1,0 +1,20 @@
+import { Tool } from './tool.js';
+export namespace N {
+  export class Promise<T> { constructor(public v: T) {} run(): void {} }
+  export class Np { later(): Promise<Tool> { return null!; } }
+}
+export async function np_1(a: N.Np) { (await a.later()).run(); }
+export function scoped() {
+  class Promise<T> { constructor(public v: T) {} run(): void {} }
+  class Sp { later(): Promise<Tool> { return null!; } }
+  return async (a: Sp) => {
+    (await a.later()).run();
+  };
+}
+export function scopedTool() {
+  class Tool { run(): void {} }
+  class St { make(): Tool { return new Tool(); } }
+  return (a: St) => {
+    a.make().run();
+  };
+}

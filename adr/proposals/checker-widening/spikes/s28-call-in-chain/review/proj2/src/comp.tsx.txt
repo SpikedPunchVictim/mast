@@ -1,0 +1,8 @@
+import { Tool, Other } from './tool.js';
+declare namespace JSX { interface IntrinsicElements { div: any } }
+export class Tx { make(): Tool { return new Tool(); } gen<T>(): Tool { return new Tool(); } later(): Promise<Tool> { return null!; } }
+export async function tx(a: Tx) {
+  const el = <div onClick={() => a.make().run()}>{a.gen<string>().run()}</div>;
+  (await a.later()).run();
+  return el;
+}

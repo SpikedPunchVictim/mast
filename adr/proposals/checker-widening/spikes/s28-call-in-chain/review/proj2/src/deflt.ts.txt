@@ -1,0 +1,2 @@
+import { Tool } from './tool.js';
+export default class DefC { make(): Tool { return new Tool(); } static create(): DefC { return new DefC(); } }

@@ -1,0 +1,6 @@
+MAST-ONLY src/f3.ts:2	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL parameter_type from t1]
+   tsc: src/tool.ts:Tool.run@1
+   src: export async function t1(x: Thenable) { (await x).run(); }
+MAST-ONLY src/f3.ts:4	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL field_type from H.go]
+   tsc: src/tool.ts:Tool.run@1
+   src: export class H { th!: Thenable; async go() { (await this.th).run(); } }

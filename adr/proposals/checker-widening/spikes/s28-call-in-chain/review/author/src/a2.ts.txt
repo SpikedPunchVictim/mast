@@ -1,0 +1,9 @@
+import { Tool, Other } from './t.js';
+export interface Mg { get(a: string): Tool }
+export interface Mg { get(a: number): Other }
+export function a2twice(a: Mg) { a.get(1).run(); }
+export class Mc { get(a: string): Tool { return new Tool(); } }
+export interface Mc { get(a: number, b: number): Other }
+export function a2merged(d: Mc) { d.get(1, 2).run(); }
+export abstract class Q { 'quoted'(a: number): Other; quoted(a: string): Tool; quoted(a: unknown): Tool | Other { return new Tool(); } }
+export function a2quoted(o: Q) { o.quoted(1).run(); }

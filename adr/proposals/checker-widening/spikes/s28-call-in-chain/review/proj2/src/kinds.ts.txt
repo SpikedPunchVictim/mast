@@ -1,0 +1,83 @@
+import { Tool, Other } from './tool.js';
+export class Par { make(): Tool { return new Tool(); } fld!: Tool; static make(): Other { return new Other(); } get acc(): Tool { return new Tool(); } }
+export class C1 extends Par { declare make: any; }
+export class C2 extends Par { make() { return new Other() as any; } }
+export class C3 extends Par { make(): Other { return new Other(); } }
+export class C4 extends Par { get make(): any { return () => new Other(); } }
+export class C5 extends Par { ['make'](): Other { return new Other(); } }
+export class C6 extends Par { 'make'(): Other { return new Other(); } }
+export class C7 extends Par { }
+export interface C7 { make(): Other }
+export class C8 extends Par { make = (): Other => new Other(); }
+export class C10 extends Par { static make(): Tool { return new Tool(); } }
+function Mixin<T extends new (...a: any[]) => object>(b: T) { return class extends b { make(): Other { return new Other(); } }; }
+export class C11 extends Mixin(Par) { }
+export class C12 extends Par { fld(): Other { return new Other(); } }
+export class C13 extends Par { acc(): Other { return new Other(); } }
+export class C14 extends Par { [k: string]: any; }
+export class C15 extends Par { set make(v: any) {} }
+export class C16 extends Par { static [k: string]: () => Tool; }
+const key = 'make' as const;
+export class C17 extends Par { [key](): Other { return new Other(); } }
+export class C18 extends Par { #make(): Other { return new Other(); } go() { this.#make().run(); this.make().run(); } }
+export class C19 extends Par { accessor tool: Tool = new Tool(); accessor mk: () => Other = () => new Other(); }
+export class C20 extends Par { make?(): Other; }
+export class NsC { make(): Tool { return new Tool(); } }
+export namespace NsC { export function make(): Other { return new Other(); } export function only(): Tool { return new Tool(); } }
+export interface IP { make(): Tool; opt?(): Tool; prop: () => Tool; call: Callable; }
+export interface Callable { (): Other; run(): void; make(): Tool; }
+export interface IC1 extends IP { make: () => Tool & { extra: 1 } }
+export interface IC2 extends IP { make(): any }
+export interface IC3 extends IP { [k: string]: any }
+export type TA = { make(): Other };
+export type TB = Par & { make(): Other };
+export type TC = { make(): Other } & Par;
+export type TD = Omit<Par, 'make'> & { make(): Other };
+export type TE = Partial<IP>;
+export enum En { A, B }
+export class WithEnum { color(): En { return En.A; } }
+export function k_1(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c1.make().run(); }
+export function k_2(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c2.make().run(); }
+export function k_3(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c3.make().run(); }
+export function k_4(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c4.make().run(); }
+export function k_5(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c5.make().run(); }
+export function k_6(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c6.make().run(); }
+export function k_7(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c7.make().run(); }
+export function k_8(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c8.make().run(); }
+export function k_9(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c10.make().run(); }
+export function k_10(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { C10.make().run(); }
+export function k_11(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { Par.make().run(); }
+export function k_12(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { C3.make().run(); }
+export function k_13(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c11.make().run(); }
+export function k_14(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c12.fld().run(); }
+export function k_15(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c13.acc().run(); }
+export function k_16(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c14.make().run(); }
+export function k_17(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c14.other().run(); }
+export function k_18(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c15.make().run(); }
+export function k_19(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { C16.make().run(); }
+export function k_20(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c17.make().run(); }
+export function k_21(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c19.tool.run(); }
+export function k_22(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c19.mk().run(); }
+export function k_23(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c19.make().run(); }
+export function k_24(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c20.make!().run(); }
+export function k_25(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { c20.make?.().run(); }
+export function k_26(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { NsC.make().run(); }
+export function k_27(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { NsC.only().run(); }
+export function k_28(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C17, c19: C19, c20: C20) { new NsC().make().run(); }
+export function k2_1(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.make().run(); }
+export function k2_2(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.opt?.().run(); }
+export function k2_3(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.opt!().run(); }
+export function k2_4(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.prop().run(); }
+export function k2_5(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.call().run(); }
+export function k2_6(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.call.make().run(); }
+export function k2_7(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { p.call.run(); }
+export function k2_8(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { i1.make().run(); }
+export function k2_9(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { i2.make().run(); }
+export function k2_10(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { i3.make().run(); }
+export function k2_11(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { a.make().run(); }
+export function k2_12(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { b.make().run(); }
+export function k2_13(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { c.make().run(); }
+export function k2_14(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { d.make().run(); }
+export function k2_15(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { e.make?.().run(); }
+export function k2_16(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { e.make!().run(); }
+export function k2_17(p: IP, i1: IC1, i2: IC2, i3: IC3, a: TA, b: TB, c: TC, d: TD, e: TE, w: WithEnum) { w.color().toString(); }

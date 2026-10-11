@@ -1,0 +1,8 @@
+import { Decl, DN } from './decl.js';
+export async function ud_1(d: Decl, i: DN.Inner) { d.make().run(); }
+export async function ud_2(d: Decl, i: DN.Inner) { Decl.create().make().run(); }
+export async function ud_3(d: Decl, i: DN.Inner) { (await d.later()).run(); }
+export async function ud_4(d: Decl, i: DN.Inner) { d.over(1).run(); }
+export async function ud_5(d: Decl, i: DN.Inner) { d.self().make().run(); }
+export async function ud_6(d: Decl, i: DN.Inner) { d.fn().run(); }
+export async function ud_7(d: Decl, i: DN.Inner) { i.make().run(); }

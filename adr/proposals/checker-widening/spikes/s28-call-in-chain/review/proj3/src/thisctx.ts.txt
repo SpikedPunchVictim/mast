@@ -1,0 +1,34 @@
+import { Tool, Other } from './tool.js';
+export class Lit { mk(): Lit { return this; } make(): Tool { return new Tool(); } field!: Lit; }
+export class Ctx {
+  mk(): Ctx { return this; }
+  make(): Tool { return new Tool(); }
+  field!: Ctx;
+  arrow = () => { this.mk().make().run(); };
+  constructor() { this.mk().make().run(); }
+  static { new Ctx().mk().make().run(); }
+  get g(): Tool { return this.mk().make(); }
+  objLit(): void {
+    const o = { mk(): Lit { return new Lit(); }, field: new Lit(), go() { this.mk().make().run(); }, go2() { this.field.make().run(); } };
+    o.go();
+  }
+  classExpr(): void {
+    const K = class { mk(): Lit { return new Lit(); } go() { this.mk().make().run(); } };
+    new K().go();
+  }
+  fnExpr(): void {
+    const f = function (this: Lit) { this.mk().make().run(); };
+    f.call(new Lit());
+  }
+  nestedClass(): void {
+    class In { mk(): Lit { return new Lit(); } go() { this.mk().make().run(); } }
+    new In().go();
+  }
+  def(x = this.mk().make()): void { x.run(); }
+}
+export class SubCtx extends Ctx {
+  override mk(): SubCtx { return this; }
+  override make(): Tool { return new Tool(); }
+  go(): void { this.mk().make().run(); }
+  go2(): void { super.mk().make().run(); }
+}

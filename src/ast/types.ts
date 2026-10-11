@@ -122,6 +122,11 @@ export interface TypedMember {
   readonly awaited: boolean;
   /** Read off `= new X()` and not off an annotation, so the name is a value's. */
   readonly constructed?: true;
+  /**
+   * The type is written `this`: whatever the member was read on, which is the
+   * owner or a type below it. The record names the owner.
+   */
+  readonly self?: true;
 }
 
 /** One member read on the way to the method a chained call ends with. */

@@ -1,0 +1,69 @@
+same retChange_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 22/5/3
+same retChange_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 22/5/3
+same retRemoved_a-use  calls/member_types/chain_reads per step: 22/5/3 17/4/3 22/5/3
+same retRemoved_z-use  calls/member_types/chain_reads per step: 22/5/3 17/4/3 22/5/3
+same overloadAdded_a-use  calls/member_types/chain_reads per step: 22/5/3 17/4/3 22/5/3 22/5/3
+same overloadAdded_z-use  calls/member_types/chain_reads per step: 22/5/3 17/4/3 22/5/3 22/5/3
+same overloadFromDiffer_a-use  calls/member_types/chain_reads per step: 17/4/3 22/5/3
+same overloadFromDiffer_z-use  calls/member_types/chain_reads per step: 17/4/3 22/5/3
+same toFieldAndBack_a-use  calls/member_types/chain_reads per step: 22/5/3 11/4/3 22/5/3
+same toFieldAndBack_z-use  calls/member_types/chain_reads per step: 22/5/3 11/4/3 22/5/3
+same toTypedFieldAndBack_a-use  calls/member_types/chain_reads per step: 22/5/3 12/5/3 22/5/3
+same toTypedFieldAndBack_z-use  calls/member_types/chain_reads per step: 22/5/3 12/5/3 22/5/3
+same toGetterAndBack_a-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same toGetterAndBack_z-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same promiseAdded_a-use  calls/member_types/chain_reads per step: 22/5/3 17/5/3 22/5/3
+same promiseAdded_z-use  calls/member_types/chain_reads per step: 22/5/3 17/5/3 22/5/3
+same promiseRemoved_a-use  calls/member_types/chain_reads per step: 17/5/3 22/5/3
+same promiseRemoved_z-use  calls/member_types/chain_reads per step: 17/5/3 22/5/3
+same thisToName_a-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same thisToName_z-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same nameToThis_a-use  calls/member_types/chain_reads per step: 18/5/3 22/5/3
+same nameToThis_z-use  calls/member_types/chain_reads per step: 18/5/3 22/5/3
+same thisToPromiseThis_a-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same thisToPromiseThis_z-use  calls/member_types/chain_reads per step: 22/5/3 18/5/3 22/5/3
+same thisToPromiseName_a-use  calls/member_types/chain_reads per step: 11/3/3 13/3/3 13/3/3 17/3/3
+same thisToPromiseName_z-use  calls/member_types/chain_reads per step: 11/3/3 13/3/3 13/3/3 17/3/3
+same readyChanges_a-use  calls/member_types/chain_reads per step: 22/5/3 19/4/3 18/4/4 22/5/3
+same readyChanges_z-use  calls/member_types/chain_reads per step: 22/5/3 19/4/3 18/4/4 22/5/3
+same staticToInstance_a-use  calls/member_types/chain_reads per step: 22/5/3 18/4/3 22/5/3
+same staticToInstance_z-use  calls/member_types/chain_reads per step: 22/5/3 18/4/3 22/5/3
+same toolFileRenamed_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/3 22/5/3
+same toolFileRenamed_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/3 22/5/3
+same toolFileDeleted_a-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolFileDeleted_z-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolFileMovedOnly_a-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolFileMovedOnly_z-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolRenamedInFile_a-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolRenamedInFile_z-use  calls/member_types/chain_reads per step: 22/5/3 12/2/2 22/5/3
+same toolBecomesAlias_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 14/2/2 22/5/3 22/5/3
+same toolBecomesAlias_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 14/2/2 22/5/3 22/5/3
+same toolRunMovesUp_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 14/5/4 14/5/4 22/5/3
+same toolRunMovesUp_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 14/5/4 14/5/4 22/5/3
+same parentChanges_a-use  calls/member_types/chain_reads per step: 23/7/3 23/7/5 15/7/3 23/7/3
+same parentChanges_z-use  calls/member_types/chain_reads per step: 23/7/3 23/7/5 15/7/3 23/7/3
+same methodMovesToBase_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 19/5/4 3/2/3 22/5/3
+same methodMovesToBase_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/4 19/5/4 3/2/3 22/5/3
+same midInserted_a-use  calls/member_types/chain_reads per step: 22/5/3 23/6/5 17/5/4 22/5/4 14/5/4 22/5/3
+same midInserted_z-use  calls/member_types/chain_reads per step: 22/5/3 23/6/5 17/5/4 22/5/4 14/5/4 22/5/3
+same subOverrides_a-use  calls/member_types/chain_reads per step: 22/5/3 21/5/3 22/6/3 17/4/3 22/5/3
+same subOverrides_z-use  calls/member_types/chain_reads per step: 22/5/3 21/5/3 22/6/3 17/4/3 22/5/3
+same barrelRepointed_a-use  calls/member_types/chain_reads per step: 18/4/3 18/4/4 18/4/3 13/4/4 12/2/3 18/4/3
+same barrelRepointed_z-use  calls/member_types/chain_reads per step: 18/4/3 18/4/4 18/4/3 13/4/4 12/2/3 18/4/3
+same twoHop_a-use  calls/member_types/chain_reads per step: 30/7/6 18/4/4 30/7/6 23/7/5 22/6/5 28/6/6 3/1/2 28/6/6
+same twoHop_z-use  calls/member_types/chain_reads per step: 30/7/6 18/4/4 30/7/6 23/7/5 22/6/5 28/6/6 3/1/2 28/6/6
+same mergedInterfaceAdded_a-use  calls/member_types/chain_reads per step: 17/4/3 13/5/3 17/4/3
+same mergedInterfaceAdded_z-use  calls/member_types/chain_reads per step: 17/4/3 13/5/3 17/4/3
+same makerDeletedAndBack_a-use  calls/member_types/chain_reads per step: 22/5/3 1/1/1 22/5/3
+same makerDeletedAndBack_z-use  calls/member_types/chain_reads per step: 22/5/3 1/1/1 22/5/3
+same makerCreatedLate_a-use  calls/member_types/chain_reads per step: 1/1/1 22/5/3
+same makerCreatedLate_z-use  calls/member_types/chain_reads per step: 1/1/1 22/5/3
+same toolCreatedLate_a-use  calls/member_types/chain_reads per step: 12/2/2 22/5/3
+same toolCreatedLate_z-use  calls/member_types/chain_reads per step: 12/2/2 22/5/3
+same callerEdited_a-use  calls/member_types/chain_reads per step: 22/5/3 21/5/3 22/5/3
+same callerEdited_z-use  calls/member_types/chain_reads per step: 22/5/3 21/5/3 22/5/3
+same subFileRenamed_a-use  calls/member_types/chain_reads per step: 22/5/3 22/5/3 22/5/3
+same subFileRenamed_z-use  calls/member_types/chain_reads per step: 22/5/3 22/5/3 22/5/3
+same jsToTs_a-use  calls/member_types/chain_reads per step: 5/1/2 22/5/3 5/1/2
+same jsToTs_z-use  calls/member_types/chain_reads per step: 5/1/2 22/5/3 5/1/2
+68 scenarios, 240 states compared, 0 differ

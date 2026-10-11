@@ -1,0 +1,4 @@
+import { Tool, Other } from './t.js';
+export class Par { make(): Tool { return new Tool(); } }
+export class AugSub extends Par {}
+export function a6(a: AugSub) { a.make().run(); }

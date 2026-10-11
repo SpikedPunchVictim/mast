@@ -1,0 +1,110 @@
+import { Tool, Other } from './tool.js';
+export class Mk {
+  make(): Tool { return new Tool(); }
+  other(): Other { return new Other(); }
+  mk(): Mk { return this; }
+  tag(s: TemplateStringsArray): Tool { return new Tool(); }
+  gen<T>(): Tool { return new Tool(); }
+  ctor(): typeof Tool { return Tool; }
+  inst(): InstanceType<typeof Tool> { return new Tool(); }
+  list(): Tool[] { return []; }
+  fn(): () => Tool { return () => new Tool(); }
+  pred(x: unknown): x is Tool { return true; }
+  isMk(): this is Mk { return true; }
+  assertIt(x: unknown): asserts x is Tool {}
+  static create(): Mk { return new Mk(); }
+  static tool: Tool;
+  field!: Mk;
+  run(): void {}
+}
+export class SubMk extends Mk {
+  override make(): Tool { return super.make(); }
+  viaSuper(): void {
+    super.make().run();
+    super.mk().make().run();
+  }
+  viaThis(): void {
+    this.mk().make().run();
+    const f = () => { this.mk().make().run(); };
+    function g(this: Other) { this.run(); }
+    const h = function (this: any) { this.mk().make().run(); };
+  }
+  static viaStatic(): void {
+    this.create().make().run();
+    SubMk.create().make().run();
+  }
+}
+declare function free(): Mk;
+declare const anyv: any;
+export function sx_1(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.make()!.run(); }
+export function sx_2(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.make()?.run(); }
+export function sx_3(a: Mk, o: Other, c: boolean, arr: Mk[]) { a?.make().run(); }
+export function sx_4(a: Mk, o: Other, c: boolean, arr: Mk[]) { a!.make().run(); }
+export function sx_5(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a).make().run(); }
+export function sx_6(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make()).run(); }
+export function sx_7(a: Mk, o: Other, c: boolean, arr: Mk[]) { ((a.make())).run(); }
+export function sx_8(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make() as Other).run(); }
+export function sx_9(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make() as unknown as Other).run(); }
+export function sx_10(a: Mk, o: Other, c: boolean, arr: Mk[]) { (<Other>a.make()).run(); }
+export function sx_11(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make() satisfies Tool).run(); }
+export function sx_12(a: Mk, o: Other, c: boolean, arr: Mk[]) { (0, a.make()).run(); }
+export function sx_13(a: Mk, o: Other, c: boolean, arr: Mk[]) { (c ? a.make() : o).run(); }
+export function sx_14(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make() || o).run(); }
+export function sx_15(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.make() ?? o).run(); }
+export function sx_16(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.tag`x`.run(); }
+export function sx_17(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.gen<string>().run(); }
+export function sx_18(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().mk().make().run(); }
+export function sx_19(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().field.mk().make().run(); }
+export function sx_20(a: Mk, o: Other, c: boolean, arr: Mk[]) { a['make']().run(); }
+export function sx_21(a: Mk, o: Other, c: boolean, arr: Mk[]) { a['mk']().make().run(); }
+export function sx_22(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.list()[0]!.run(); }
+export function sx_23(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.fn()().run(); }
+export function sx_24(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.make.call(a).run(); }
+export function sx_25(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.make.bind(a)().run(); }
+export function sx_26(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().make.call(a).run(); }
+export function sx_27(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.ctor().prototype.run(); }
+export function sx_28(a: Mk, o: Other, c: boolean, arr: Mk[]) { new (a.ctor())().run(); }
+export function sx_29(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.inst().run(); }
+export function sx_30(a: Mk, o: Other, c: boolean, arr: Mk[]) { new Mk().mk().make().run(); }
+export function sx_31(a: Mk, o: Other, c: boolean, arr: Mk[]) { new Mk().make().run(); }
+export function sx_32(a: Mk, o: Other, c: boolean, arr: Mk[]) { (new Mk()).mk().make().run(); }
+export function sx_33(a: Mk, o: Other, c: boolean, arr: Mk[]) { Mk.create().make().run(); }
+export function sx_34(a: Mk, o: Other, c: boolean, arr: Mk[]) { Mk.create().mk().other().run(); }
+export function sx_35(a: Mk, o: Other, c: boolean, arr: Mk[]) { Mk.tool.run(); }
+export function sx_36(a: Mk, o: Other, c: boolean, arr: Mk[]) { free().make().run(); }
+export function sx_37(a: Mk, o: Other, c: boolean, arr: Mk[]) { free().mk().make().run(); }
+export function sx_38(a: Mk, o: Other, c: boolean, arr: Mk[]) { arr[0]!.mk().make().run(); }
+export function sx_39(a: Mk, o: Other, c: boolean, arr: Mk[]) { anyv.mk().make().run(); }
+export function sx_40(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().isMk(); }
+export function sx_41(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().pred(o); }
+export function sx_42(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.pred(o).valueOf(); }
+export function sx_43(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.isMk().valueOf(); }
+export function sx_44(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk /* c */ ().make().run(); }
+export function sx_45(a: Mk, o: Other, c: boolean, arr: Mk[]) { a./* c */mk().make().run(); }
+export function sx_46(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk().make().run(); a.mk().other().run(); }
+export function sx_47(a: Mk, o: Other, c: boolean, arr: Mk[]) { a .mk() .make() .run(); }
+export function sx_48(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk?.().make().run(); }
+export function sx_49(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk!().make().run(); }
+export function sx_50(a: Mk, o: Other, c: boolean, arr: Mk[]) { (a.mk)().make().run(); }
+export function sx_51(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.mk()!.mk()?.make().run(); }
+export function sx_52(a: Mk, o: Other, c: boolean, arr: Mk[]) { void a.mk().make().run(); }
+export function sx_53(a: Mk, o: Other, c: boolean, arr: Mk[]) { typeof a.mk().make().run(); }
+export function sx_54(a: Mk, o: Other, c: boolean, arr: Mk[]) { [a.mk().make().run()]; }
+export function sx_55(a: Mk, o: Other, c: boolean, arr: Mk[]) { `${a.mk().make().run()}`; }
+export function sx_56(a: Mk, o: Other, c: boolean, arr: Mk[]) { o.run(a.mk().make().run() as never); }
+export function shadow_1(Mk: Other, Tool: Mk) { Mk.run(); }
+export function shadow_2(Mk: Other, Tool: Mk) { Tool.mk().make().run(); }
+export function shadow_3(Mk: Other, Tool: Mk) { Tool.make().run(); }
+export function shadow2(a: Mk) {
+  { const a = new Other(); a.run(); }
+  const b = a; const Other2 = a;
+  b.mk().make().run();
+  Other2.mk().other().run();
+  for (const a of [new Other()]) { a.run(); }
+  ((a: Other) => a.run())(new Other());
+  ((a: Other) => { (a as any).mk().make().run(); })(new Other());
+  ((a: Other) => { (a as any as Mk).mk().make().run(); })(new Other());
+}
+export function shadow3_1(a: Mk) { return (a: SubMk2) => a.mk().make().run(); }
+export function shadow4_1(a: Mk) { { let a: SubMk2 = new SubMk2(); a.mk().make().run(); } }
+export class SubMk2 extends Mk { override mk(): SubMk2 { return this; } override make(): Tool { return new Tool(); } }

@@ -290,3 +290,14 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-80.json` | The 80-project union. Its base is `s25-expr-chains/n8n-80.json` |
 | `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of f15c28a> <new card>`. The cards are not kept |
 | `review/` | The adversarial review: its project, scripts, outputs, and `findings.txt`, which says what each finding became and what is still open. Its outputs were made before the D179 to D182 fixes |
+
+## s28 — a call in the chain, built (`spikes/s28-call-in-chain/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card of the stage 2 build with the card of `7712ff8` (for shapes, the baseline it replaced). All four pass. The shapes card has the four new call-in-chain functions of `member-chain` in it |
+| `n8n-80.json` | The 80-project union. Its base is `s27-member-chains/n8n-80.json` |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 7712ff8> <new card>`. The cards are not kept |
+| `before-the-review-fixes/` | The same six outputs for the build the review was given, before the D183 and D184 fixes and the three never-committed ones. Its `n8n-80.json` was not kept: the union totals were the same |
+| `review/` | The adversarial review: its four projects, the author's reproductions (`author/`), scripts, outputs, and `findings.txt`, which says what each finding became and what is still open |
+

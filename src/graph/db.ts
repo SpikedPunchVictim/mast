@@ -136,6 +136,8 @@ interface MemberTypesTable {
   readonly is_call: number;
   /** 1 when the type is written inside `Promise<…>`. */
   readonly awaited: number;
+  /** 1 when the type is written `this`: the row the member was read on. `type_id` is then the owner. */
+  readonly is_self: number;
   readonly type_id: number;
 }
 
@@ -416,6 +418,7 @@ CREATE TABLE IF NOT EXISTS member_types (
   is_static  INTEGER NOT NULL,
   is_call    INTEGER NOT NULL,
   awaited    INTEGER NOT NULL,
+  is_self    INTEGER NOT NULL,
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );

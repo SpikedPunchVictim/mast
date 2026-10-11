@@ -1,0 +1,19 @@
+import { Tool, Other, Tagged } from './tool.js';
+export class G<T> {
+  one(): T & Tagged { return null!; }
+  two(): Tagged & T { return null!; }
+  three(): Promise<T & Tagged> { return null!; }
+  four(): (Tool | Other) & Tagged { return null!; }
+  five(): this & Tagged { return null!; }
+  six(): Promise<this & Tagged> { return null!; }
+  seven(): Readonly<T> & Tagged { return null!; }
+  run(): Tool { return new Tool(); }
+}
+export function i1(g: G<Tool>) { g.one().run(); }
+export function i2(g: G<Tool>) { g.two().run(); }
+export async function i3(g: G<Tool>) { (await g.three()).run(); }
+export function i4(g: G<Tool>) { g.four().tag(); }
+export function i5(g: G<Tool>) { g.five().run(); }
+export async function i6(g: G<Tool>) { (await g.six()).run(); }
+export function i7(g: G<Tool>) { g.seven().run(); }
+export function i8(g: G<Tool>) { g.one().tag(); }

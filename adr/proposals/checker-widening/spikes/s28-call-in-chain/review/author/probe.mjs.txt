@@ -1,0 +1,8 @@
+import ts from '$R/node_modules/typescript/lib/typescript.js';
+const cfg = ts.getParsedCommandLineOfConfigFile('tsconfig.json', {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} });
+const prog = ts.createProgram(cfg.fileNames, cfg.options); const ch = prog.getTypeChecker();
+for (const sf of prog.getSourceFiles()) { if (sf.isDeclarationFile) continue;
+  const visit = (n) => { if (ts.isCallExpression(n)) { const d = ch.getResolvedSignature(n)?.declaration; const f = d?.getSourceFile();
+      const owner = d && d.parent && d.parent.name ? d.parent.name.getText() + '.' : '';
+      console.log(sf.fileName.split('/').pop() + ':' + (sf.getLineAndCharacterOfPosition(n.getStart()).line + 1), n.expression.getText().slice(0, 40), '=>', d ? (f.isDeclarationFile ? 'lib:' : f.fileName.split('/').pop() + ':') + owner + (d.name?.getText() ?? '?') : 'none'); }
+    ts.forEachChild(n, visit); }; visit(sf); }

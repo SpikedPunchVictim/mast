@@ -1,0 +1,20 @@
+import { Tool, Other } from './tool.js';
+export class Js {
+  /** @returns {Tool} */
+  make() { return new Tool(); }
+  /** @returns {Promise<Tool>} */
+  later() { return Promise.resolve(new Tool()); }
+  /** @returns {this} */
+  self() { return this; }
+  static create() { return new Js(); }
+}
+/** @param {Js} a */
+export async function js_1(a) { a.make().run(); }
+/** @param {Js} a */
+export async function js_2(a) { (await a.later()).run(); }
+/** @param {Js} a */
+export async function js_3(a) { a.self().make().run(); }
+/** @param {Js} a */
+export async function js_4(a) { Js.create().make().run(); }
+/** @param {Js} a */
+export async function js_5(a) { new Js().make().run(); }

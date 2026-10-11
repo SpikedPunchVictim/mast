@@ -1,0 +1,3 @@
+import { JsOver } from './jsover.js';
+export function ujo_1(a: JsOver) { a.make().run(); }
+export function ujo_2(a: JsOver) { new JsOver().make().run(); }

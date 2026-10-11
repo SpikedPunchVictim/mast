@@ -16,8 +16,14 @@ export function ofStatic(): void { Holder.shared.tool.run(); }
 export function ofNew(c: Context): void { new Holder(c.port, undefined).tool.run(); }
 export function service(c: Context, h: Holder): Service { return new Service(c, h); }
 
+// A call in the chain, read by the return type the method declares.
+export function afterCall(h: Holder): void { h.make().run(); }
+export async function afterAwait(h: Holder): Promise<void> { (await h.later()).run(); }
+export function afterThis(h: Holder): void { h.self().make().run(); }
+export function afterStatic(c: Context): void { Holder.create(c).tool.run(); }
+
 // No edge for these, by design: a member declared with a union of two, an element of an
-// array, and a call in the chain (what a method returns is not read yet).
+// array, and a call to a method that declares no return type.
 export function union(h: Holder): void { (h.either as { run(): void }).run(); }
 export function element(h: Holder): void { h.list[0]?.run(); }
-export function afterCall(h: Holder): void { h.make().run(); }
+export function afterInferred(h: Holder): void { h.inferred().run(); }

@@ -1,0 +1,65 @@
+import { Tool, Other, Thenable } from './tool.js';
+export interface Deferred extends Promise<Tool> { run(): void }
+export class MyPromise extends Promise<Tool> { run(): void {} }
+export class Pr {
+  later(): Promise<Tool> { return null!; }
+  async asyncLater(): Promise<Tool> { return new Tool(); }
+  like(): PromiseLike<Tool> { return null!; }
+  maybe(): Promise<Tool | undefined> { return null!; }
+  maybeP(): Promise<Tool> | undefined { return undefined; }
+  arr(): Promise<Tool>[] { return []; }
+  nested(): Promise<Promise<Tool>> { return null!; }
+  un(): Promise<Tool | Other> { return null!; }
+  ro(): Promise<Readonly<Tool>> { return null!; }
+  paren(): (Promise<Tool>) { return null!; }
+  thenable(): Thenable { return new Thenable(); }
+  deferred(): Deferred { return null!; }
+  mine(): MyPromise { return null!; }
+  plain(): Tool { return new Tool(); }
+  ready!: Promise<Tool>;
+  get got(): Promise<Tool> { return null!; }
+  static sLater(): Promise<Pr> { return null!; }
+  awaitedT(): Awaited<Promise<Tool>> { return new Tool(); }
+  *gen(): Generator<Tool> { yield new Tool(); }
+  async *agen(): AsyncGenerator<Tool> { yield new Tool(); }
+  constructor(readonly cp: Promise<Tool>) {}
+}
+export async function p_1(a: Pr) { (await a.later()).run(); }
+export async function p_2(a: Pr) { (await a.asyncLater()).run(); }
+export async function p_3(a: Pr) { (await a.like()).run(); }
+export async function p_4(a: Pr) { (await a.maybe())?.run(); }
+export async function p_5(a: Pr) { (await a.maybe())!.run(); }
+export async function p_6(a: Pr) { (await a.maybeP())!.run(); }
+export async function p_7(a: Pr) { (await a.nested()).run(); }
+export async function p_8(a: Pr) { (await a.ro()).run(); }
+export async function p_9(a: Pr) { (await a.paren()).run(); }
+export async function p_10(a: Pr) { (await a.thenable()).run(); }
+export async function p_11(a: Pr) { (await a.deferred()).run(); }
+export async function p_12(a: Pr) { (await a.mine()).run(); }
+export async function p_13(a: Pr) { (await a.plain()).run(); }
+export async function p_14(a: Pr) { (await a.ready).run(); }
+export async function p_15(a: Pr) { (await a.got).run(); }
+export async function p_16(a: Pr) { (await a.cp).run(); }
+export async function p_17(a: Pr) { (await Pr.sLater()).plain().run(); }
+export async function p_18(a: Pr) { (await (await Pr.sLater()).later()).run(); }
+export async function p_19(a: Pr) { a.awaitedT().run(); }
+export async function p_20(a: Pr) { a.later().finally(); }
+export async function p_21(a: Pr) { a.later().catch(); }
+export async function p_22(a: Pr) { a.later().then((t) => t.run()); }
+export async function p_23(a: Pr) { a.thenable().run(); }
+export async function p_24(a: Pr) { a.deferred().run(); }
+export async function p_25(a: Pr) { a.mine().run(); }
+export async function p_26(a: Pr) { a.ready.finally(); }
+export async function p_27(a: Pr) { (await a.later().finally()).run(); }
+export async function p_28(a: Pr) { await a.later().finally(); }
+export async function p_29(a: Pr) { (await (a.later())).run(); }
+export async function p_30(a: Pr) { (await (a).later()).run(); }
+export async function p_31(a: Pr) { (await a!.later())!.run(); }
+export async function p_32(a: Pr) { (await a?.later())?.run(); }
+export async function p_33(a: Pr) { (await a.later)().run(); }
+export async function p_34(a: Pr) { (await a).later().finally(); }
+export async function p_35(a: Pr) { (await a).plain().run(); }
+export async function p_36(a: Pr) { await a.plain().run(); }
+export async function p_37(a: Pr) { void (await a.later()).run(); }
+export function* gen_1(a: Pr): Generator<unknown, void, Tool> { (yield a.plain()).run(); }
+export function* gen_2(a: Pr): Generator<unknown, void, Tool> { a.gen().next(); }

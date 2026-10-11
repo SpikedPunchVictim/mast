@@ -1,0 +1,72 @@
+MAST-ONLY src/augment.ts:5	src/overloads.ts:Aug.get@48	[POTENTIAL_CALL parameter_type from aug_1]
+   tsc: src/augment.ts:./overloads.js.Aug.get.{type}.run@3 , src/augment.ts:./overloads.js.Aug.get@3
+   src: export function aug_1(f: Aug) { f.get(1).run(); }
+MAST-ONLY src/augment.ts:5	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from aug_1]
+   tsc: src/augment.ts:./overloads.js.Aug.get.{type}.run@3 , src/augment.ts:./overloads.js.Aug.get@3
+   src: export function aug_1(f: Aug) { f.get(1).run(); }
+MAST-ONLY src/awaits.ts:14	src/awaits.ts:Res.finally@2	[POTENTIAL_CALL parameter_type from aw_3]
+   tsc: <lib>:finally , src/awaits.ts:Aw.laterOf@5
+   src: export async function aw_3(a: Aw) { await a.laterOf<string>().finally(); }
+MAST-ONLY src/awaits.ts:18	src/awaits.ts:Aw.later@4	[POTENTIAL_CALL parameter_type from aw_7]
+   tsc: <none> , src/awaits.ts:Aw.chainOf@9
+   src: export async function aw_7(a: Aw) { await a.chainOf<string>().later(); }
+MAST-ONLY src/awaits.ts:21	src/awaits.ts:Res.finally@2	[POTENTIAL_CALL parameter_type from aw_10]
+   tsc: <lib>:finally , src/awaits.ts:Aw.laterOf@5 , src/awaits.ts:Aw.chain@8
+   src: export async function aw_10(a: Aw) { await (await a.chain()).laterOf<number>().finally(); }
+MAST-ONLY src/generic.ts:43	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from g_6]
+   tsc: src/tool.ts:Tool.run@1 , src/generic.ts:Box.both@8
+   src: export function g_6(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.both().run(); }
+MAST-ONLY src/generic.ts:44	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from g_7]
+   tsc: src/tool.ts:Tool.run@1
+   src: export function g_7(b: Box<Tool>, s: Shadow<Other>, m: MShadow, a: Aliased, o: Other) { b.bothField.run(); }
+MAST-ONLY src/kinds.ts:43	src/kinds.ts:Par.make@2	[POTENTIAL_CALL parameter_type from k_5]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C5@7
+   src: export function k_5(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C
+MAST-ONLY src/kinds.ts:43	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from k_5]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C5@7
+   src: export function k_5(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C
+MAST-ONLY src/kinds.ts:44	src/kinds.ts:Par.make@2	[POTENTIAL_CALL parameter_type from k_6]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C6.make@8
+   src: export function k_6(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C
+MAST-ONLY src/kinds.ts:44	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from k_6]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C6.make@8
+   src: export function k_6(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: C
+MAST-ONLY src/kinds.ts:58	src/kinds.ts:Par.make@2	[POTENTIAL_CALL parameter_type from k_20]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C17@21
+   src: export function k_20(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: 
+MAST-ONLY src/kinds.ts:58	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from k_20]
+   tsc: src/tool.ts:Other.run@2 , src/kinds.ts:C17@21
+   src: export function k_20(c1: C1, c2: C2, c3: C3, c4: C4, c5: C5, c6: C6, c7: C7, c8: C8, c10: C10, c11: C11, c12: C12, c13: C13, c14: C14, c15: C15, c17: 
+MAST-ONLY src/overloads.ts:33	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from u_5]
+   tsc: src/tool.ts:Other.run@2 , src/overloads.ts:Ov.quoted@14
+   src: export function u_5(o: Ov) { o.quoted(1).run(); }
+MAST-ONLY src/overloads.ts:49	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from v_1]
+   tsc: src/overloads.ts:Mg.get.{type}.run@39 , src/overloads.ts:Mg.get@39
+   src: export function v_1(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { a.get(1).run(); }
+MAST-ONLY src/overloads.ts:52	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from v_4]
+   tsc: src/overloads.ts:Mc.get.{type}.run@45 , src/overloads.ts:Mc.get@45
+   src: export function v_4(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { d.get(1, 2).run(); }
+MAST-ONLY src/overloads.ts:54	src/overloads.ts:Aug.get@48	[POTENTIAL_CALL parameter_type from v_6]
+   tsc: src/augment.ts:./overloads.js.Aug.get.{type}.run@3 , src/augment.ts:./overloads.js.Aug.get@3
+   src: export function v_6(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { f.get(1).run(); }
+MAST-ONLY src/overloads.ts:54	src/tool.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from v_6]
+   tsc: src/augment.ts:./overloads.js.Aug.get.{type}.run@3 , src/augment.ts:./overloads.js.Aug.get@3
+   src: export function v_6(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { f.get(1).run(); }
+MAST-ONLY src/promise.ts:36	src/tool.ts:Thenable.run@5	[POTENTIAL_CALL parameter_type from p_10]
+   tsc: src/tool.ts:Tool.run@1 , src/promise.ts:Pr.thenable@15
+   src: export async function p_10(a: Pr) { (await a.thenable()).run(); }
+MAST-ONLY src/promise.ts:37	src/promise.ts:Deferred.run@2	[POTENTIAL_CALL parameter_type from p_11]
+   tsc: src/tool.ts:Tool.run@1 , src/promise.ts:Pr.deferred@16
+   src: export async function p_11(a: Pr) { (await a.deferred()).run(); }
+MAST-ONLY src/promise.ts:38	src/promise.ts:MyPromise.run@3	[POTENTIAL_CALL parameter_type from p_12]
+   tsc: src/tool.ts:Tool.run@1 , src/promise.ts:Pr.mine@17
+   src: export async function p_12(a: Pr) { (await a.mine()).run(); }
+MAST-ONLY src/self.ts:60	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from s_21]
+   tsc: src/self.ts:Fl.run@12 , src/self.ts:Fl.and@9
+   src: export function s_21(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.and()
+MAST-ONLY src/self.ts:62	src/tool.ts:Tagged.run@4	[POTENTIAL_CALL parameter_type from s_23]
+   tsc: src/self.ts:Fl.run@12
+   src: export function s_23(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.andFi
+MAST-ONLY src/syntax.ts:54	src/syntax.ts:Mk.tag@6	[POTENTIAL_CALL parameter_type from sx_16]
+   tsc: src/tool.ts:Tool.run@1
+   src: export function sx_16(a: Mk, o: Other, c: boolean, arr: Mk[]) { a.tag`x`.run(); }

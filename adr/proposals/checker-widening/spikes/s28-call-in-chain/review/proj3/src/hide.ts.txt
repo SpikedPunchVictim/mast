@@ -1,0 +1,18 @@
+import { Tool, Other } from './tool.js';
+export interface Callable { (): Other; run(): void; }
+export class Par { make(): Tool { return new Tool(); } tool(): Tool { return new Tool(); } self(): this { return this; } later(): Promise<Tool> { return null!; } }
+export class PP extends Par { constructor(public make: any, readonly tool: any) { super(); } }
+export class AugSub extends Par { }
+export class SelfOver extends Par { override self(): any { return new Other(); } }
+export class SelfOver2 extends Par { override self(): this { return this; } make(): Other { return new Other(); } }
+export class LaterOver extends Par { override later(): any { return new Other(); } }
+export class LaterOver2 extends Par { override later(): Promise<any> { return null!; } }
+export class Deep extends AugSub { }
+export function h1(a: PP) { a.make().run(); }
+export function h2(a: PP) { a.tool().run(); }
+export function h3(a: AugSub) { a.make().run(); }
+export function h4(a: SelfOver) { a.self().make().run(); }
+export function h5(a: SelfOver2) { a.self().make().run(); }
+export async function h6(a: LaterOver) { (await a.later()).run(); }
+export async function h7(a: LaterOver2) { (await a.later()).run(); }
+export function h8(a: Deep) { a.make().run(); }

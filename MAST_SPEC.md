@@ -331,6 +331,7 @@ CREATE TABLE IF NOT EXISTS member_types (
   is_static  INTEGER NOT NULL,
   is_call    INTEGER NOT NULL,  -- 1: what calling the member returns; 0: what reading it gives
   awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
+  is_self    INTEGER NOT NULL,  -- 1: the type is written `this`; type_id is then the owner
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );
@@ -2526,9 +2527,10 @@ the identifier match still lands in `identifier_fts` and surfaces as
   that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
   `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
   alias" below).
-- **An element of a typed value, and a chain with a call or an untyped member in it.**
-  `repos[0].find()`, `this.makeRepo().find()`. A chain of fields each declared with one
-  type is caught (see "A call through a chain of members" below).
+- **An element of a typed value, and a chain with an untyped member in it.**
+  `repos[0].find()`, and `this.makeRepo().find()` where `makeRepo` declares no return
+  type. A chain of fields and calls each declared with one type is caught (see "A call
+  through a chain of members" below).
 - **Namespace imports.** `import * as lib from './lib'; lib.Repo.create()`. A default
   import is tracked since 2026-10-09 (D130): `import Repo from './repo'` is stored as an
   import of `default` under the name `Repo`, and is placed on the declaration `./repo`
@@ -2696,15 +2698,27 @@ class. In an annotation that is an intersection, a union among the members is pa
 over like a member that names no class: `(Exec | Load) & Extra` is read as `Extra`.
 
 **A call through a chain of members.** `a.b.m()`, `this.ctx.repo.find()`,
-`new Holder().tool.run()`, `Registry.shared.get()`. What the chain starts at (a name,
+`new Holder().tool.run()`, `Registry.shared.get()`, `this.makeRepo().find()`,
+`(await this.connect()).query()`. What the chain starts at (a name,
 `this`, a `new X()`) is placed by the rule that reads it with no chain. Each member
 after it is read by what its declaration says it is, which is stored when the
 declaring file is indexed (`member_types`): a field or an interface's property
 annotated with one type, a field with no annotation set from `new X()`, a constructor
-parameter property, a getter by its return type. `X | undefined` is `X`, as for a
-receiver. A member whose type is a union of two, an array, a type parameter (its
-constraint is what it is inside the declaration, not outside it), `this`, or a name
-with no row stores nothing. A class in a JavaScript file stores nothing either: what a
+parameter property, a getter by its return type, and a method by its return type,
+stored as what calling it gives and apart from what reading it gives. `X | undefined`
+is `X`, as for a receiver. A type written inside the library's `Promise<…>` is stored
+as that type and marked: it is what the member gives once awaited. A type written
+`this` is stored as such, and is the type the member was read on, which may be below
+the one that declares it; a static member stores none. A method declared more than
+once (overloads, in a class or an interface) is read by its signatures and stores a
+type only when all of them say the same one; `m`, `'m'` and `['m']` are one method.
+No method of a body stores a return type when the file declares another class or
+interface of the owner's name, which may declare the method again, or when the body
+has a method under a computed name that is not a string written out. An intersection
+is read for a member's type only when its first part names a class: `T & X` and
+`this & X` store nothing (D184). A member whose type is a union of two,
+an array, a type parameter (its constraint is what it is inside the declaration, not
+outside it), a type predicate, or a name with no row stores nothing. A class in a JavaScript file stores nothing either: what a
 member is there can be said by an assignment to `this.a` or by a JSDoc tag, and
 neither is read (D181). `this.f.m()` where the class has no annotation of its own
 for `f` is read the same way: `f` is a member of what `this` is, inherited or declared
@@ -2717,12 +2731,26 @@ no stored type ends the walk with no edge: it is the nearest declaration, and a 
 stored further up is not what the member is. A row declares a member under a quoted
 name (`'a'`) as under a plain one (D179). A field with a computed name, and a
 namespace of a class's name for its static side (D180), are members nobody can name:
-a row that has one ends every walk that reaches it, a walk for a method included. In
+a row that has one ends every walk that reaches it, a walk for a method included. A
+method under a quoted or a computed name is listed with the fields in the same way,
+its row being named as it is written and not found by the name (D183). In
 a JavaScript file a name assigned as `this.a = …` in a class body is a field of the
 class. The method is then looked for on the last
-row as on any receiver's type. `a?.b`, `a!.b` and `(a.b)` are read as `a.b`. A computed
-member (`a[k]`), a call in the chain, a chain that starts at a namespace import, and a
-receiver declared with a union are not read.
+row as on any receiver's type. `a?.b`, `a!.b` and `(a.b)` are read as `a.b`.
+
+A step that is a call (`a.b().m()`) takes the type stored for calling the member, and
+a step that is not takes the type stored for reading it: a field that is called and a
+method that is read end the walk. A type marked as inside a promise is taken only
+when the step is awaited (`(await a.b()).m()`, `(await a.ready).m()`); `a.b().m()` on
+such a member has no edge. An awaited step whose type is not inside a promise is
+read as if it were not awaited, unless the type or a type above it declares a `then`
+or has a parent with no row: awaiting such a value gives what its `then` says, and
+the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>().m()`
+(D103), is an `await` of the whole expression and of no step; in
+`(await a.b<T>().c()).m()` it is on a step the grammar does not say, and the chain is
+not read. A computed member (`a[k]`), a call of anything but a
+member (`f().m()`, `a.b()().m()`), an `await` of what the chain starts at, a chain
+that starts at a namespace import, and a receiver declared with a union are not read.
 
 Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
 edge. An incremental run resolves the file again when the file of one of those rows is
@@ -2731,13 +2759,17 @@ was resolved again, and when a row's parents change. As with a receiver declared
 one class, the edge is to the method of the declared type: a field declared `Base`
 that holds a `Sub` at the call has the edge to `Base`'s method.
 
-Two edges this writes differ from the compiler's. When the receiver is narrowed to
+Some edges this writes differ from the compiler's. One kind is kept. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`
 with `hasModel(): this is ActiveEditor`), the compiler's target is the subtype's
 method and the edge goes to the method of the declared type. The declared type's
 method is the one the subtype's overrides, and the edge is kept
 (adr/proposals/checker-widening, "A row for each method of an interface, built").
-The other is a defect: an interface that shares its name with a constant holding a class expression
+The others are defects, open. A member that a module augmentation in another file
+declares (`declare module './x' { interface X { make(): Other } }`) is not seen, so a
+call of it and a chain through it are read by the declarations in `X`'s own file
+(D186). `(await x).m()` with no chain is read as `x.m()` even where the type of
+`x` has a `then` (D185). And an interface that shares its name with a constant holding a class expression
 (`interface E { on(): void }` beside `const E = class { on() {} }`) takes the calls
 on an instance of that class, which are the class expression's to the compiler; the
 two differ only when the class's instances are not of the interface's type.

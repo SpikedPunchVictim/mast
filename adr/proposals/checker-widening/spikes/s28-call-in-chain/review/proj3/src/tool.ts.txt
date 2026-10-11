@@ -1,0 +1,6 @@
+export class Tool { run(): void {} finally(): void {} catch(): void {} }
+export class Other { run(): void {} }
+export class Third { run(): void {} }
+export class Tagged { run(): void {} tag(): void {} }
+export class Thenable { then(cb: (t: Tool) => void): void { cb(new Tool()); } run(): void {} }
+export class Event { run(): void {} }

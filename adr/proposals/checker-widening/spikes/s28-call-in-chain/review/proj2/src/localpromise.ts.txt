@@ -1,0 +1,5 @@
+import { Tool } from './tool.js';
+export class Promise<T> { constructor(public v: T) {} run(): void {} }
+export class Lp { later(): Promise<Tool> { return null!; } }
+export async function lp_1(a: Lp) { (await a.later()).run(); }
+export async function lp_2(a: Lp) { a.later().run(); }

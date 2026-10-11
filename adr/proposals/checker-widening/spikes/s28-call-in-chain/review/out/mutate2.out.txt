@@ -1,0 +1,81 @@
+SURVIVED X01 D103 branch without !awaited  [34 passed (34)]
+killed   X02 no D103 branch in parseChain  [1 failed | 33 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+SURVIVED X03 no `if (awaited || called) return null`  [34 passed (34)]
+SURVIVED X04 await operand not unwrapped  [34 passed (34)]
+SURVIVED X05 a setter is a method  [34 passed (34)]
+SURVIVED X06 `this` stored for a static member  [34 passed (34)]
+killed   X07 no overload agreement check  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores no edge where the call on the way does not say one type
+killed   X08 implementation counted among the signatures  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+SURVIVED X09 overload key ignores static  [34 passed (34)]
+SURVIVED X10 Promise: no isTypeNameOfFile check  [34 passed (34)]
+SURVIVED X11 Promise: no typeParameterAround check  [34 passed (34)]
+SURVIVED X12 Promise with two type arguments read  [34 passed (34)]
+killed   X13a a promised named type not marked awaited  [3 failed | 31 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows the chain in an incremental run when 'the method comes to return a promise'
+killed   X13b a promised `this` not marked awaited  [1 failed | 33 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+killed   X14 `this` inside Promise not read  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+SURVIVED X15 union of two stored  [34 passed (34)]
+killed   X16 return type read by constraint  [3 failed | 31 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores no edge where the call on the way does not say one type
+      src/indexer/__tests__/member-chain-edges.test.ts > a call on a member of a member > stores no edge where a member on the way does not say one type
+killed   X18 method signatures not stored  [3 failed | 31 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+killed   X19 abstract signature not a signature  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+killed   X20 a method stored as a read (isCall false)  [7 failed | 27 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+killed   X22 called flag never set on a step  [7 failed | 27 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows a call in the chain by the return type the method declares
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+killed   X23 awaited flag never set on a step  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+SURVIVED X24 overloads agree whatever awaited says  [34 passed (34)]
+killed   X25 overloads agree whatever name says  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores no edge where the call on the way does not say one type
+SURVIVED X27 annotation need not be a type_annotation  [34 passed (34)]
+killed   X28 a constructed field marked awaited  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-chain-edges.test.ts > a call on a member of a member > stores what each member is declared to be, for the forms that name one type
+      src/indexer/__tests__/member-chain-edges.test.ts > a call on a member of a member > reads each form of member, and a member written with `?.`, `!` or parentheses
+killed   P01 an awaited type read without await  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows the chain in an incremental run when 'the method comes to return a promise'
+killed   P02 SELF moves to the owner row  [1 failed | 33 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+killed   P03 no `typed !== SELF` guard  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows the chain in an incremental run when 'the method comes to return `this`'
+killed   P04 self stored with is_self 0  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads a method that returns `this` as the type it was called on
+killed   P05 probe ignores is_call  [2 failed | 32 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores no edge where the call on the way does not say one type
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > follows the chain in an incremental run when 'the method becomes a field'
+SURVIVED P06 chainKey ignores called  [34 passed (34)]
+killed   P07 chainKey ignores awaited  [1 failed | 33 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > reads through a promise only where the value is awaited
+SURVIVED P08 member types compared without is_self  [34 passed (34)]
+SURVIVED P09 member types compared without awaited  [34 passed (34)]
+SURVIVED P10 two stored types: first taken  [34 passed (34)]
+killed   P11 self stored never awaited  [1 failed | 33 passed (34)]
+      src/indexer/__tests__/member-call-chain-edges.test.ts > a call on what a call returns > stores what calling each method returns, for the forms that name one type
+SURVIVED P12 member types compared without is_call  [34 passed (34)]
+SURVIVED P13 probe distinct ignores is_self (select)  [34 passed (34)]

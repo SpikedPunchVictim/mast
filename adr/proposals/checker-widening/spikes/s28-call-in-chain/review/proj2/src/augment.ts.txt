@@ -1,0 +1,6 @@
+import type { Aug } from './overloads.js';
+declare module './overloads.js' {
+  interface Aug { get(a: number): { run(): void } }
+}
+export function aug_1(f: Aug) { f.get(1).run(); }
+export function aug_2(f: Aug) { f.get('a').run(); }

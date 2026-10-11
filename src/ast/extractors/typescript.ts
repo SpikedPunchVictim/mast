@@ -1048,6 +1048,33 @@ function isMergedWithNamespace(node: SyntaxNode, className: string): boolean {
   return nodeNamedChildren(root).some(isTheNamespace);
 }
 
+/** The node types of a method in a class or interface body, with or without a body of its own. */
+const METHOD_MEMBER_TYPES = new Set(['method_definition', 'method_signature', 'abstract_method_signature']);
+
+/** Whether a member is a method whose name is quoted or computed (`'a'() {}`, `[k]() {}`). */
+function isUnderAnotherSpelling(member: SyntaxNode): boolean {
+  if (!METHOD_MEMBER_TYPES.has(nodeType(member))) return false;
+  const name = member.childForFieldName('name');
+  return name !== null && (nodeType(name) === 'string' || nodeType(name) === 'computed_property_name');
+}
+
+/**
+ * Whether the file declares, at its top level, one class or interface of the
+ * name and no more. Two of a name are one type to the compiler, and a method
+ * may be declared in each.
+ */
+function isDeclaredOnce(node: SyntaxNode, name: string): boolean {
+  let root = node;
+  while (root.parent !== null) root = root.parent;
+  const declares = (statement: SyntaxNode): boolean => {
+    const t = nodeType(statement);
+    if (t === 'class_declaration' || t === 'abstract_class_declaration' || t === 'interface_declaration') return statement.childForFieldName('name')?.text === name;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    return inner !== null && declares(inner);
+  };
+  return nodeNamedChildren(root).filter(declares).length <= 1;
+}
+
 /**
  * The fields of a class body as `{ class_fields }`, or `{}` when it has none
  * (D115). A field written `static` is a member of the class itself, and so is
@@ -1065,6 +1092,12 @@ function classFieldsOf(bodyNode: SyntaxNode | null, hasNamespace = false, isJava
       const name = fieldNameOf(member.childForFieldName('name'));
       if (name === null) continue;
       (isStaticMember(member) ? statics : instance).add(name);
+    } else if (isUnderAnotherSpelling(member)) {
+      // A method under a quoted or a computed name has no row a walk finds by
+      // the name. Listed here it ends the walk as a field of the name does,
+      // where it would go on to a parent's method (D183).
+      const name = fieldNameOf(member.childForFieldName('name'));
+      if (name !== null) (isStaticMember(member) ? statics : instance).add(name);
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       for (const param of nodeNamedChildren(member.childForFieldName('parameters') ?? member)) {
         const pt = nodeType(param);
@@ -2404,6 +2437,10 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0, readsCo
       if (namesAMember(member)) return null;
       const side = read(member);
       if (side !== null && !side.name.includes(UNION_SEPARATOR)) return side;
+      // Read from outside the declaration, a member that names no class may
+      // be a type parameter or `this`, which is then whatever the use site
+      // has and comes first (D184).
+      if (!readsConstraint) return null;
     }
     return null;
   }
@@ -2988,18 +3025,48 @@ function unwrapValue(node: SyntaxNode): SyntaxNode {
 }
 
 /**
- * The receiver `a.b.c` of `a.b.c.m()` as what it starts at (a name, `this`, a
- * `new X()`) and the members read after it. Null when a step is computed
- * (`a[k]`) or a call, and when it starts at anything else.
+ * The receiver `a.b().c` of `a.b().c.m()` as what it starts at (a name, `this`,
+ * a `new X()`) and the members read after it, each with whether it is called
+ * and whether what it gives is awaited. Null when a step is computed (`a[k]`),
+ * when what is called or awaited is not a member (`f().m()`, `a.b()().m()`,
+ * `(await a).b.m()`), and when it starts at anything else.
  */
 function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null {
   const through: ChainStep[] = [];
   let current = unwrapValue(objectNode);
-  while (nodeType(current) === 'member_expression') {
-    const object = current.childForFieldName('object');
-    const property = current.childForFieldName('property');
+  for (;;) {
+    let node = current;
+    let awaited = false;
+    let called = false;
+    if (nodeType(node) === 'await_expression') {
+      const inner = node.namedChildren[0];
+      if (inner === undefined) return null;
+      awaited = true;
+      node = unwrapValue(inner);
+    }
+    if (nodeType(node) === 'call_expression') {
+      let fn = node.childForFieldName('function');
+      // `await a.b<T>()` is read by the grammar as `(await a.b)<T>()` (D103).
+      // The `await` is on everything up to the parenthesis that closes it:
+      // this call when that is the next thing, the whole statement when there
+      // is none in the chain, and a later step otherwise, which is not read.
+      if (fn !== null && nodeType(fn) === 'await_expression' && !awaited) {
+        const closing = closingParenthesisIn(node, objectNode);
+        if (closing !== null && closing !== node.parent) return null;
+        awaited = closing !== null;
+        fn = fn.namedChildren[0] ?? null;
+      }
+      if (fn === null) return null;
+      called = true;
+      node = fn;
+    }
+    // What is called or awaited and is no member leaves `current` at the call
+    // or the `await`, which the chain cannot start at.
+    if (nodeType(node) !== 'member_expression') break;
+    const object = node.childForFieldName('object');
+    const property = node.childForFieldName('property');
     if (object === null || property === null || !WRITTEN_MEMBER_NAMES.has(nodeType(property))) return null;
-    through.unshift({ member: property.text });
+    through.unshift({ member: property.text, ...(called ? { called: true as const } : {}), ...(awaited ? { awaited: true as const } : {}) });
     current = unwrapValue(object);
   }
   if (through.length === 0) return null;
@@ -3007,6 +3074,14 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
   if (constructed !== null) return { receiver: null, method, constructed, through };
   const t = nodeType(current);
   return t === 'identifier' || t === 'this' ? { receiver: current.text, method, through } : null;
+}
+
+/** The nearest parenthesized expression around `node` that is `within` or inside it, or null. */
+function closingParenthesisIn(node: SyntaxNode, within: SyntaxNode): SyntaxNode | null {
+  for (let at = node.parent; at !== null && at.startIndex >= within.startIndex && at.endIndex <= within.endIndex; at = at.parent) {
+    if (nodeType(at) === 'parenthesized_expression') return at;
+  }
+  return null;
 }
 
 /**
@@ -3067,7 +3142,11 @@ function annotationTypeName(node: SyntaxNode): string | null {
 
 /** `annotationTypeName` for the annotation itself, which a return type is too. */
 function instanceNameIn(annotation: SyntaxNode | null, readsConstraint = true): string | null {
-  const type = annotation === null ? undefined : typesIn(annotation)[0];
+  return instanceNameOf(annotation === null ? undefined : typesIn(annotation)[0], readsConstraint);
+}
+
+/** `instanceNameIn` for the type itself. */
+function instanceNameOf(type: SyntaxNode | undefined, readsConstraint: boolean): string | null {
   // `typeof X` is the class and not an instance: a binding has no side to say so.
   const named = type === undefined ? null : classSideOf(type, null, 0, readsConstraint);
   if (type === undefined || named === null || named.side !== 'instance') return null;
@@ -3081,33 +3160,107 @@ function instanceNameIn(annotation: SyntaxNode | null, readsConstraint = true): 
  */
 const WRITTEN_MEMBER_NAMES = new Set(['property_identifier', 'private_property_identifier', 'identifier']);
 
+/** What a member's annotation says it is, as a `TYPED_AS` record holds it. */
+interface DeclaredType {
+  /** The one type named, or null when the type is written `this`. */
+  readonly name: string | null;
+  readonly awaited: boolean;
+}
+
+/**
+ * The one type an annotation names for a value read from outside the
+ * declaration, looked for inside `Promise<…>` too. Null for a union of two,
+ * an array, a type parameter, a type predicate, and `Promise` when the file
+ * declares or imports a type of that name.
+ */
+function declaredTypeIn(annotation: SyntaxNode | null): DeclaredType | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  const written = typesIn(annotation)[0];
+  if (written === undefined) return null;
+  const promised = promisedBy(written);
+  const type = promised ?? written;
+  if (nodeType(type) === 'this_type') return { name: null, awaited: promised !== null };
+  const name = instanceNameOf(type, false);
+  return name === null || name.includes(UNION_SEPARATOR) ? null : { name, awaited: promised !== null };
+}
+
+/** `X` of the library's `Promise<X>`, or null for any other type. */
+function promisedBy(type: SyntaxNode): SyntaxNode | null {
+  if (nodeType(type) !== 'generic_type') return null;
+  const name = type.childForFieldName('name');
+  const typeArguments = type.childForFieldName('type_arguments');
+  if (name === null || name.text !== 'Promise' || typeArguments === null) return null;
+  if (typeParameterAround(name, name.text) !== null || isTypeNameOfFile(name, name.text)) return null;
+  const [only, ...others] = typesIn(typeArguments);
+  return only === undefined || others.length > 0 ? null : only;
+}
+
+/** The node types of a method declared in a class or interface body with no body of its own. */
+const METHOD_SIGNATURE_TYPES = new Set(['method_signature', 'abstract_method_signature']);
+
 /**
  * A `TYPED_AS` record for each member of a class or interface body that says
  * the one type it is: a field or property by its annotation, or by `new X()`
  * when it has none; a constructor parameter property; a getter by its return
- * type. A member whose type is a union of two, an array, a type parameter or
- * `this` has no record, and a walk that reaches it stops (§10.3.1).
+ * type; and a method by its return type, as what calling it gives. A type
+ * inside `Promise<…>` is recorded as awaited, and `this` as the owner itself.
+ * A member whose type is a union of two, an array or a type parameter has no
+ * record, and a walk that reaches it stops (§10.3.1).
+ *
+ * A method declared more than once is read by its signatures, which are what
+ * a caller sees, and has a record only when all of them say the same.
  */
 function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxNode, edges: EdgeRecord[]): void {
-  const push = (name: SyntaxNode | null, type: string | null, about: Omit<TypedMember, 'name' | 'isCall' | 'awaited'>): void => {
-    if (name === null || !WRITTEN_MEMBER_NAMES.has(nodeType(name)) || type === null || type.includes(UNION_SEPARATOR)) return;
-    edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type, edgeType: TYPED_AS, member: { name: name.text, isCall: false, awaited: false, ...about } });
+  const push = (name: SyntaxNode | null, type: DeclaredType | null, about: Omit<TypedMember, 'name' | 'awaited' | 'self'>): void => {
+    if (name === null || !WRITTEN_MEMBER_NAMES.has(nodeType(name)) || type === null) return;
+    // `this` is no type in a static member.
+    if (type.name === null && about.isStatic) return;
+    const member: TypedMember = { name: name.text, awaited: type.awaited, ...about, ...(type.name === null ? { self: true as const } : {}) };
+    edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type.name ?? ownerName, edgeType: TYPED_AS, member });
   };
+  let hasAMethodNobodyCanName = false;
+  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null }[]>();
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     const isStatic = isStaticMember(member);
+    const name = member.childForFieldName('name');
     if (mt === 'public_field_definition' || mt === 'property_signature') {
       const annotation = findChildByType(member, 'type_annotation');
-      if (annotation !== null) push(member.childForFieldName('name'), instanceNameIn(annotation, false), { isStatic });
-      else push(member.childForFieldName('name'), constructionIn(member.childForFieldName('value'))?.className ?? null, { isStatic, constructed: true });
-    } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
+      if (annotation !== null) push(name, declaredTypeIn(annotation), { isStatic, isCall: false });
+      else {
+        const made = constructionIn(member.childForFieldName('value'))?.className ?? null;
+        push(name, made === null ? null : { name: made, awaited: false }, { isStatic, isCall: false, constructed: true });
+      }
+    } else if (mt === 'method_definition' && name?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       for (const param of params === null ? [] : nodeNamedChildren(params)) {
         if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
-        push(findChildByType(param, 'identifier'), instanceNameIn(findChildByType(param, 'type_annotation'), false), { isStatic: false });
+        push(findChildByType(param, 'identifier'), declaredTypeIn(findChildByType(param, 'type_annotation')), { isStatic: false, isCall: false });
       }
     } else if (mt === 'method_definition' && nodeChildren(member).some((child) => nodeType(child) === 'get')) {
-      push(member.childForFieldName('name'), instanceNameIn(member.childForFieldName('return_type'), false), { isStatic });
+      push(name, declaredTypeIn(member.childForFieldName('return_type')), { isStatic, isCall: false });
+    } else if (name !== null && (METHOD_SIGNATURE_TYPES.has(mt) || (mt === 'method_definition' && !nodeChildren(member).some((child) => nodeType(child) === 'set')))) {
+      // `a`, `'a'` and `['a']` are one method, and a computed name may be any.
+      const spelled = fieldNameOf(name);
+      if (spelled === null) continue;
+      if (spelled === UNNAMED_MEMBERS) hasAMethodNobodyCanName = true;
+      const key = `${String(isStatic)} ${spelled}`;
+      const declared = methods.get(key) ?? [];
+      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')) });
+      methods.set(key, declared);
+    }
+  }
+  // What calling a method returns is said by every declaration of it. One in
+  // another body of the owner's name, or under a name nobody can read, is not
+  // among those compared below.
+  if (hasAMethodNobodyCanName || !isDeclaredOnce(bodyNode, ownerName)) return;
+  for (const declared of methods.values()) {
+    const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
+    const [first] = seen;
+    if (first === undefined || first.type === null) continue;
+    const { type } = first;
+    if (seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) {
+      push(seen.find((each) => WRITTEN_MEMBER_NAMES.has(nodeType(each.name)))?.name ?? null, type, { isStatic: first.isStatic, isCall: true });
     }
   }
 }

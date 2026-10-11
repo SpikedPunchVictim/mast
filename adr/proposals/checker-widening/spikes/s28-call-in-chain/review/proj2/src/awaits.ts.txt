@@ -1,0 +1,38 @@
+import { Tool, Other } from './tool.js';
+export class Res { run(): void {} finally(): void {} then2(): void {} value(): Tool { return new Tool(); } }
+export class Aw {
+  later(): Promise<Res> { return null!; }
+  laterOf<T>(t?: T): Promise<Res> { return null!; }
+  now(): Res { return new Res(); }
+  nowOf<T>(t?: T): Res { return new Res(); }
+  chain(): Promise<Aw> { return null!; }
+  chainOf<T>(): Promise<Aw> { return null!; }
+  ready!: Promise<Aw>;
+}
+export async function aw_1(a: Aw) { (await a.later()).run(); }
+export async function aw_2(a: Aw) { (await a.laterOf<string>()).run(); }
+export async function aw_3(a: Aw) { await a.laterOf<string>().finally(); }
+export async function aw_4(a: Aw) { await a.laterOf().finally(); }
+export async function aw_5(a: Aw) { await a.later().finally(); }
+export async function aw_6(a: Aw) { await a.nowOf<string>().finally(); }
+export async function aw_7(a: Aw) { await a.chainOf<string>().later(); }
+export async function aw_8(a: Aw) { (await a.chainOf<string>()).later(); }
+export async function aw_9(a: Aw) { (await (await a.chainOf<string>()).laterOf<number>()).finally(); }
+export async function aw_10(a: Aw) { await (await a.chain()).laterOf<number>().finally(); }
+export async function aw_11(a: Aw) { (await a.chain()).later().finally(); }
+export async function aw_12(a: Aw) { (await (await a.chain()).later()).finally(); }
+export async function aw_13(a: Aw) { (await a.ready).later().finally(); }
+export async function aw_14(a: Aw) { (await (await a.ready).later()).finally(); }
+export async function aw_15(a: Aw) { await a.ready.later(); }
+export async function aw_16(a: Aw) { (await (await a.ready).ready).now().run(); }
+export async function aw_17(a: Aw) { (await a.chain().later()).run(); }
+export async function aw_18(a: Aw) { for await (const x of [a.later()]) x.run(); }
+export async function aw_19(a: Aw) { const r = await a.later(); r.run(); }
+export async function aw_20(a: Aw) { (await a.now()).value().run(); }
+export async function aw_21(a: Aw) { await a.chainOf<string>().ready; }
+export async function aw_22(a: Aw) { (await a.chainOf<string>().ready).now().run(); }
+export function notAsync_1(a: Aw) { a.later().finally(); }
+export function notAsync_2(a: Aw) { a.laterOf<string>().finally(); }
+export function notAsync_3(a: Aw) { a.chain().later(); }
+export function notAsync_4(a: Aw) { a.ready.later(); }
+export function notAsync_5(a: Aw) { a.ready.now(); }

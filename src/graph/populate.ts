@@ -831,12 +831,16 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   if (file === undefined) return;
   const imports = fileImportIndexLoader(db, file.id);
   const typeRows = new Map<string, number | null>();
-  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; type_id: number }[] = [];
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number }[] = [];
   for (const record of records) {
     const { member } = record;
     if (member === undefined) continue;
     const owner_id = await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
     if (owner_id === null) continue;
+    if (member.self === true) {
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id });
+      continue;
+    }
     const meaning: Meaning = member.constructed === true ? 'value' : 'type';
     const key = `${meaning}::${record.toName}::${String(record.importModule)}`;
     if (!typeRows.has(key)) {
@@ -846,7 +850,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     }
     const type_id = typeRows.get(key) ?? null;
     if (type_id === null) continue;
-    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, type_id });
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id });
   }
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
@@ -1523,6 +1527,13 @@ function chainKey(edge: EdgeRecord): string {
 }
 
 /**
+ * What a probe answers for a member declared `this`: the walk stays on the
+ * row it was asking about, which may be below the one that declares the
+ * member. No row has this id. The members of a union that all answer it agree.
+ */
+const SELF = -1;
+
+/**
  * The stored type of `step` on a row: what the rows of its name in its file
  * say the member is. `'stop'` when they say two things, when the type is
  * inside a promise the step does not await, and when the row declares the
@@ -1533,7 +1544,7 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
     const typed = await db
       .selectFrom('member_types as m')
       .innerJoin('symbols as o', 'o.id', 'm.owner_id')
-      .select(['m.type_id', 'm.awaited'])
+      .select(['m.type_id', 'm.awaited', 'm.is_self'])
       .distinct()
       .where('o.file_id', '=', row.file_id)
       .where('o.name', '=', row.name)
@@ -1542,7 +1553,10 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
       .where('m.is_call', '=', step.called === true ? 1 : 0)
       .execute();
     const [only] = typed;
-    if (only !== undefined) return typed.length === 1 && (only.awaited === 0 || step.awaited === true) ? only.type_id : 'stop';
+    if (only !== undefined) {
+      if (typed.length !== 1 || (only.awaited === 1 && step.awaited !== true)) return 'stop';
+      return only.is_self === 1 ? SELF : only.type_id;
+    }
     const declares =
       (await declaresField(db, row.file_id, row.name, side, step.member)) ||
       (await resolveSameFileScoped(db, row.file_id, `${row.name}.${step.member}`, side)) !== null;
@@ -1591,8 +1605,14 @@ async function resolveThroughChain(
     reads.set(current.id, current.file_id);
     const probe = memberTypeProbe(db, step, side);
     const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
-    current = typeof typed === 'number' ? await rowOf(typed) : undefined;
+    if (typed !== SELF) current = typeof typed === 'number' ? await rowOf(typed) : undefined;
     side = 'instance';
+    // Awaiting a value that has a `then` gives what the `then` says, which
+    // nothing stored names. A parent with no row may declare one.
+    if (step.awaited === true && current !== undefined && typed !== 'stop' && typed !== null) {
+      const then = methodProbe(db, '.then', 'instance');
+      if (((await then(current)) ?? (await firstAbove(db, current, 'instance', then, new Set(), reads))) !== null) return null;
+    }
   }
   if (current === undefined) return null;
   reads.set(current.id, current.file_id);

@@ -1,0 +1,2 @@
+export class Cj { make() { return new Cj(); } run() {} }
+export function cjj_1() { new Cj().make().run(); }

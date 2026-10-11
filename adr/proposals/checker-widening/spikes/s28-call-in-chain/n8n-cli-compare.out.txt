@@ -1,0 +1,79 @@
+before: $T/s28/n8n-cli.json
+after:  $T/s30/n8n-cli.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                               336       336       336         0         0         0         0
+edge: IMPLEMENTS                            202       202       202         0         0         0         0
+edge: PARENT_OF                            7716      7716      7716         0         0         0         0
+edge: POTENTIAL_CALL                      24210     21727     21727         0      2483         0         0
+                                              .      +382      +382         .      -382         .         .
+edge: RE_EXPORTS (to the declaration)       151       151       151         0         0         0         0
+export * (file to file)                      20        20        20         0         0         0         0
+file: indexed                              3029      1748      1748         0      1281         0         0
+import: named binding                     18316     18316     18316         0         0         0         0
+import: the file it resolves to           10257     10258     10257         0         0         0         1
+symbol flag: is_exported                  12975     12975     12975         0         0         0         0
+symbol: class                              1141      1141      1141         0         0         0         0
+symbol: export                              174       174       174         0         0         0         0
+symbol: function                           2407      2407      2407         0         0         0         0
+symbol: interface                           739       739       739         0         0         0         0
+symbol: method                             7712      7712      7712         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                976       976       976         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: lacks -> agree (382)
+    packages/cli/src/controllers/telemetry.controller.ts:TelemetryController.sourceConfig > packages/@n8n/backend-network/src/http/outbound-http.ts:HttpRequestClient.request
+    packages/cli/src/credentials-helper.ts:CredentialsHelper.preAuthentication > packages/core/src/credentials.ts:Credentials.getData
+    packages/cli/src/evaluation.ee/insights/eval-insights.service.ts:EvalInsightsService.invokeAgent > packages/@n8n/agents/src/sdk/agent.ts:Agent.instructions
+    packages/cli/src/evaluation.ee/insights/eval-insights.service.ts:EvalInsightsService.invokeAgent > packages/@n8n/agents/src/sdk/agent.ts:Agent.structuredOutput
+    packages/cli/src/executions/execution-data/db-store.ts:DbStore.getDataByteSize > packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:SelectQueryBuilder.getRawOne
+    packages/cli/src/executions/execution-data/db-store.ts:DbStore.getDataByteSize > packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:SelectQueryBuilder.select
+    packages/cli/src/executions/execution-data/db-store.ts:DbStore.getDataByteSize > packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:SelectQueryBuilder.where
+    packages/cli/src/modules/agent-evals/agent-eval-case-generation.service.ts:AgentEvalCaseGenerationService.invokeModel > packages/@n8n/agents/src/sdk/agent.ts:Agent.instructions
+    packages/cli/src/modules/agent-evals/agent-eval-case-generation.service.ts:AgentEvalCaseGenerationService.invokeModel > packages/@n8n/agents/src/sdk/agent.ts:Agent.structuredOutput
+    packages/cli/src/modules/agents/agent-knowledge-file-store.ts:AgentKnowledgeFileStore.readAsBuffer > packages/@n8n/blob-storage/src/types.ts:ByteStore.read
+    packages/cli/src/modules/agents/agent-knowledge-file-store.ts:AgentKnowledgeFileStore.write > packages/@n8n/blob-storage/src/types.ts:ByteStore.write
+    packages/cli/src/modules/agents/agent-run-tracing.service.ts:AgentRunTracingService.build > packages/@n8n/agents/src/sdk/telemetry.ts:Telemetry.build
+    packages/cli/src/modules/agents/agent-run-tracing.service.ts:AgentRunTracingService.build > packages/@n8n/agents/src/sdk/telemetry.ts:Telemetry.metadata
+    packages/cli/src/modules/agents/agent-run-tracing.service.ts:AgentRunTracingService.build > packages/@n8n/agents/src/sdk/telemetry.ts:Telemetry.recordInputs
+    packages/cli/src/modules/agents/agent-run-tracing.service.ts:AgentRunTracingService.build > packages/@n8n/agents/src/sdk/telemetry.ts:Telemetry.recordOutputs
+    packages/cli/src/modules/agents/agents-tools.service.ts:AgentsToolsService.buildGetNodeTypesTool > packages/@n8n/agents/src/sdk/tool.ts:Tool.build
+    packages/cli/src/modules/agents/agents-tools.service.ts:AgentsToolsService.buildGetNodeTypesTool > packages/@n8n/agents/src/sdk/tool.ts:Tool.handler
+    packages/cli/src/modules/agents/agents-tools.service.ts:AgentsToolsService.buildGetNodeTypesTool > packages/@n8n/agents/src/sdk/tool.ts:Tool.input
+    packages/cli/src/modules/agents/agents-tools.service.ts:AgentsToolsService.buildListCredentialsTool > packages/@n8n/agents/src/sdk/tool.ts:Tool.build
+    packages/cli/src/modules/agents/agents-tools.service.ts:AgentsToolsService.buildListCredentialsTool > packages/@n8n/agents/src/sdk/tool.ts:Tool.handler
+    ... 362 more, in the JSON
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction               1758      1758      1758         0         0         0         0
+call edge, stored as field_type                 7151      7151      7151         0         0         0         0
+call edge, stored as import                     4678      4678      4678         0         0         0         0
+call edge, stored as new_expression              251       251       251         0         0         0         0
+                                                +100      +100      +100         .         .         .         .
+call edge, stored as parameter_type              520       520       520         0         0         0         0
+                                                 +13       +13       +13         .         .         .         .
+call edge, stored as same_file                  1911      1911      1911         0         0         0         0
+call edge, stored as static_method               126       126       126         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as super_method                 16        16        16         0         0         0         0
+call edge, stored as this_method                5316      5316      5316         0         0         0         0
+                                                +268      +268      +268         .         .         .         .
+call written as expr.m(), other file            1277       586       586         0       691         0         0
+                                                   .      +382      +382         .      -382         .         .
+call written as expr.m(), same file               27         6         6         0        21         0         0
+call written as f(), other file                 4684      4604      4604         0        80         0         0
+call written as f(), same file                  1924      1911      1911         0        13         0         0
+call written as ident.m(), other file           2127       692       692         0      1435         0         0
+call written as ident.m(), same file              68        57        57         0        11         0         0
+call written as new X(), other file             1711      1708      1708         0         3         0         0
+call written as new X(), same file                50        50        50         0         0         0         0
+call written as super.m(), other file             16        16        16         0         0         0         0
+call written as this.field.m(), other file      7398      7170      7170         0       228         0         0
+call written as this.field.m(), same file         24        24        24         0         0         0         0
+call written as this.m(), other file             226       225       225         0         1         0         0
+call written as this.m(), same file             4678      4678      4678         0         0         0         0

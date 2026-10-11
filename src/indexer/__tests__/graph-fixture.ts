@@ -211,11 +211,12 @@ export async function expectEdgeRows(
   }
 }
 
-/** One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ]file:Type`. */
+/** One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself)`. */
 const MEMBER_TYPE_LINES = sql<{ line: string }>`
   SELECT CASE WHEN m.is_static = 1 THEN 'static ' ELSE '' END || of.path || ':' || o.name || '.' || m.member ||
          CASE WHEN m.is_call = 1 THEN '()' ELSE '' END || ' is ' ||
-         CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END || tf.path || ':' || t.name AS line
+         CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END ||
+         CASE WHEN m.is_self = 1 THEN 'itself' ELSE tf.path || ':' || t.name END AS line
   FROM member_types m
   JOIN symbols o ON o.id = m.owner_id JOIN files of ON of.id = o.file_id
   JOIN symbols t ON t.id = m.type_id  JOIN files tf ON tf.id = t.file_id`;

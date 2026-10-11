@@ -1,0 +1,7 @@
+import { Par } from './kinds.js';
+import { Other } from './tool.js';
+export class JsOver extends Par { make() { return new Other(); } }
+/** @param {JsOver} a */
+export function jo_1(a) { a.make().run(); }
+/** @param {JsOver} a */
+export function jo_2(a) { new JsOver().make().run(); }
