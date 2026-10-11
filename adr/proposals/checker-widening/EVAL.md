@@ -264,3 +264,13 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-80.json` | The 80-project union. Its base is `s22-alias-receivers/n8n-80.json` |
 | `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of ddd2a7f> <new card>`. The cards are not kept |
 | `review/findings.txt` | What the adversarial review found and where each case now lives as a test. Its scratch projects were not kept |
+
+## s25 — `expr.m()`, and `new X().m()` built (`spikes/s25-expr-chains/`)
+
+| File | What it is |
+|---|---|
+| `why-lacking-n8n.json`, `why-lacking-summary.txt`, `why-lacking-pairs.jsonl.gz` | `s20-what-still-lacks/why-lacking.mjs` run unchanged on the graph and cards of `616bead`, with its per-pair records (one line for each of the 10,330 lacking pairs) |
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card of the `new X().m()` build with the baseline of `616bead` it replaced. All four pass |
+| `n8n-80.json` | The 80-project union. Its base is `s24-union-one-declaration/n8n-80.json` |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 616bead> <new card>`. The cards are not kept |
+| `review/` | The adversarial review's project (`*.ts.txt`), its compiler probe (`probe.mjs`), and what the change (`new.txt`), `616bead` (`old.txt`) and the compiler (`tsc.txt`) each gave. Made before the D177 fix |

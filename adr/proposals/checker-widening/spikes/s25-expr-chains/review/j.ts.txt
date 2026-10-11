@@ -1,0 +1,5 @@
+namespace A { export class P { run(): void {} } }
+namespace B { export class P { run(): void {} } export function f(): void { new P().run(); } }
+class P { run(): void {} }
+namespace C { class P { other(): void {} } export function g(): void { new P().run(); } }
+export function top(): void { new P().run(); void A; void B; void C; }

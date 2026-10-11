@@ -1,0 +1,6 @@
+import { Tool, Other } from './lib.js';
+export function forVarOf(): void { for (var Tool of [Other]) { void Tool; } new Tool().build(); }
+export function forVarOfConst(): void { for (var Tool of [Other]) { void Tool; } const c = new Tool(); c.build(); }
+export function forVarIn(o: Record<string, unknown>): void { for (var Tool in o) { void Tool; } new Tool().build(); }
+export function forVarOfInner(): void { for (var Tool of [Other]) { new Tool().build(); } }
+export function accessorConst(): void { const c = new Tool(); c.acc(); }

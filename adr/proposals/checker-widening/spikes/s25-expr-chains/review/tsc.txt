@@ -1,0 +1,135 @@
+a.ts:3 [Other].forEach((Tool) => { new Tool().build(); }) -> lib.es5.d.ts:Array.forEach@1464 (MethodSignature) 
+a.ts:3 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:4 new Tool().build() -> <none> 
+a.ts:5 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:6 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:7 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:8 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:9 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:10 new (Tool as any)().build() -> <none> TS2351
+a.ts:10 new Tool().build() -> <none> TS2351
+a.ts:11 new Tool().build() -> a.ts:localClass.Tool.build@11 (MethodDeclaration) 
+a.ts:12 new Tool().build() -> <none> TS7009
+a.ts:13 new Tool().build() -> <none> 
+a.ts:14 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:15 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:16 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:17 new (Tool)().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:18 new Gen<string>().get() -> lib.ts:Gen.get@18 (MethodDeclaration) 
+a.ts:19 new Tool().field() -> lib.ts:Tool.field@6 (ArrowFunction) 
+a.ts:20 new Tool().acc() -> lib.ts:Tool.acc.{fntype}@7 (FunctionType) 
+a.ts:21 new Tool()?.build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:22 new Tool()!.build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:24 (new Tool() as unknown as Other).build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:25 (<Other><unknown>new Tool()).build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:26 (new Tool() satisfies Tool).build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:27 (await new Tool()).build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:28 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:29 new Gen<string>().get() -> lib.ts:Gen.get@18 (MethodDeclaration) 
+a.ts:30 new Ret().build() -> lib.ts:Ret.build@17 (MethodDeclaration) 
+a.ts:31 new Def().go() -> lib.ts:Def.go@13 (MethodDeclaration) 
+a.ts:32 new Fn().build() -> <none> TS7009
+a.ts:33 new Obj().build() -> <none> TS2351
+a.ts:34 new Tool().build().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:34 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:35 new Tool().both() -> lib.ts:Tool.both@8 (MethodDeclaration) 
+a.ts:36 new Sub().describe() -> lib.ts:Base.describe@1 (MethodDeclaration) 
+a.ts:37 new Shape().build() -> lib.ts:Shape.build@21 (MethodSignature) 
+a.ts:38 new Over().m(1) -> lib.ts:Over.m@23 (MethodDeclaration) 
+a.ts:39 new Conc().build() -> lib.ts:Conc.build@25 (MethodDeclaration) 
+a.ts:40 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:41 new Tool().build() -> <none> TS7009
+a.ts:42 new Tool().build() -> a.ts:classExprName.k.Tool.build@42 (MethodDeclaration) 
+a.ts:43 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) TS2373
+a.ts:44 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:45 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:46 new Tool().build() -> <none> TS7006
+a.ts:47 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:48 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:50 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:51 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:52 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:54 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:55 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:56 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:57 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:58 new this.X().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:59 new Tool().both() -> lib.ts:Tool.both@8 (MethodDeclaration) 
+a.ts:60 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:63 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:65 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:67 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:72 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:72 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:75 new Tool().build() -> a.ts:N.Tool.build@75 (MethodDeclaration) 
+a.ts:76 new Tool()['build']() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:77 new Tool().build.call(new Tool()) -> lib.es5.d.ts:CallableFunction.call@350 (MethodSignature) 
+a.ts:78 (new Other(), new Tool()).build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:79 new N.Inner().build() -> a.ts:N.Inner.build@80 (MethodDeclaration) 
+a.ts:81 new C().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:81 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:82 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+a.ts:83 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+a.ts:84 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) TS2448,TS2454
+a.ts:85 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+c.ts:1 new Other().build() -> <none> TS2304
+c.ts:2 new Date().getTime() -> lib.es5.d.ts:Date.getTime@788 (MethodSignature) 
+d.ts:3 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+d.ts:4 c.build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+g.ts:3 new M().build() -> <none> TS2339
+g.ts:6 new F().build() -> <none> TS7009
+g.ts:8 new O().build() -> <none> TS2351
+g.ts:10 new E().build() -> <none> TS2351
+h.ts:3 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+h.ts:4 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+h.ts:6 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+i.ts:3 new Tool().build() -> barrel.ts:Tool.build@3 (MethodDeclaration) 
+i.ts:4 new Renamed().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+i.ts:5 new Tool3().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+i.ts:6 new lib.Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+j.ts:2 new P().run() -> j.ts:B.P.run@2 (MethodDeclaration) 
+j.ts:4 new P().run() -> <none> TS2339
+j.ts:5 new P().run() -> j.ts:P.run@3 (MethodDeclaration) 
+k.ts:4 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+lib.ts:26 new Priv().#p() -> lib.ts:Priv.#p@26 (MethodDeclaration) 
+m.ts:3 new Tool().build() -> lib.ts:NS.Tool.build@19 (MethodDeclaration) 
+n.ts:4 new P().run() -> n.ts:B.P.run@2 (MethodDeclaration) 
+n.ts:5 c.run() -> n.ts:B.P.run@2 (MethodDeclaration) 
+o.ts:3 new Q().run() -> o.ts:Q.{type}.run@2 (MethodSignature) 
+o.ts:4 c.run() -> o.ts:Q.{type}.run@2 (MethodSignature) 
+o.ts:7 new W().run() -> o.ts:W.{type}.run@6 (MethodSignature) 
+o.ts:8 c.run() -> o.ts:W.{type}.run@6 (MethodSignature) 
+p.ts:4 new X0().m() -> p.ts:mix.m@2 (MethodDeclaration) 
+p.ts:7 new Y0().m() -> p.ts:Y0.m@6 (MethodSignature) 
+q.ts:3 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:4 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:5 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:6 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:8 [Other].map((Tool) => new Tool().build()) -> lib.es5.d.ts:Array.map@1470 (MethodSignature) 
+q.ts:8 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:9 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:10 [Other].map(function (Tool) { new Tool().build();  -> lib.es5.d.ts:Array.map@1470 (MethodSignature) 
+q.ts:10 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:11 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:12 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+q.ts:13 new Tool().build() -> <none> TS7009
+q.ts:14 new Tool().build() -> <none> TS7009
+q.ts:15 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) 
+q.ts:16 new Tool().build() -> <none> TS2351
+q.ts:17 new Tool().build() -> <none> 
+q.ts:18 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) TS2454
+q.ts:19 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:20 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:21 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:22 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+q.ts:23 new Tool().build() -> lib.ts:Tool.build@4 (MethodDeclaration) TS1235
+q.ts:25 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+r.ts:2 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) TS2454
+r.ts:3 c.build() -> lib.ts:Other.build@12 (MethodDeclaration) TS2454
+r.ts:4 new Tool().build() -> <none> TS2351,TS2454
+r.ts:5 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+r.ts:6 c.acc() -> lib.ts:Tool.acc.{fntype}@7 (FunctionType) 
+s.ts:4 c.build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+s.ts:5 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+t.ts:2 new Tool().build() -> lib.ts:Other.build@12 (MethodDeclaration) 
+t.ts:3 c.build() -> lib.ts:Other.build@12 (MethodDeclaration) 

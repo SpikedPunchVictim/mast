@@ -1705,3 +1705,61 @@ class. None was newly wrong on any corpus above.
 are what check them. Receivers the extractor does not bind (`x.f.m()`, a local variable
 with no annotation) are untouched. The reviewer did not try a recursive alias called
 directly, enum members, or declarations merged across files.
+
+## `expr.m()`: what the receivers are, and `new X().m()` built (2026-10-11): D177, D178
+
+**Measured again** on the build of `616bead` (`spikes/s25-expr-chains/why-lacking-*`, the s20
+script run unchanged; its cross-check holds: 10,330 pairs classified, 10,330 lacking on the
+card, every "written as" row equal). `expr.m()` is 4,359 of them, the same as at s20:
+nothing built since then reads a receiver that is not a name.
+
+| What the receiver is | Pairs | What reaching it needs |
+|---|---|---|
+| Declared: `new X()` with nothing after it | 168 | The class constructed. Built below |
+| Declared: one or more fields, no call (`a.b`, `this.b.b`, `this.b.b.b`) | 1,076 | The declared type of a field of another type |
+| Declared: at least one call in the chain (`this.b()`, `new X().b().b()`, `a.b().b()`) | 1,485 | The declared return type of a method, most of them also a field's type |
+| Declared, plus a type read off an argument (`Container.get(X)`, 529 of 540) | 540 | A return type that is the call's own type argument |
+| Needs inference (496 of them `ReturnType<typeof f>` of an inferred return) | 1,070 | A compiler |
+| Declarations lead elsewhere | 20 | Not read one by one |
+
+The three "declared" rows sum to 2,729, the script's own count. The split of that count
+into the three rows is mine, by counting `()` and `.b` in each record's `root` after its
+start; a chain with both a call and a field is in the third row.
+
+**Built: `new X().m()`.** A method called on a `new` expression written in its place is read
+as `const c = new X(); c.m()` already was, by the same function (`methodOfConstructed`).
+`(new X()).m()` too. Nothing after the first call is read.
+
+| Corpus | Call pairs newly agreeing | Newly wrong | Agreeing pairs lost |
+|---|---|---|---|
+| n8n, 80 projects | 160 (56,403 → 56,563; lacks 10,330 → 10,170) | 0 (0 wrong before and after) | 0 |
+| n8n `packages/core` | 2 | 0 | 0 |
+| n8n `packages/cli` | 33 | 0 | 0 |
+| vscode | 187 | 0 | 0 |
+| nest | 7 | 0 | 0 |
+| this repository | 3, all in lines the change added | 0 | 0 |
+
+s25 had 168 such pairs on n8n; 160 came. The 8 that did not were not looked up.
+
+**The review before the commit** (`spikes/s25-expr-chains/review/`: about 140 call shapes,
+indexed with the change and with `616bead`, and the compiler asked at each) found no edge
+lost and three it called wrong, all three stored already for `const c = new X(); c.m()`:
+
+- **D177, fixed:** `for (var X of …)` was read as declaring `X` in the loop only, so a
+  `new X()` after the loop was read as the imported class.
+- **D178, open:** `import type { Tool }` beside `const Tool = Other` in one file. The value
+  is read as the import. Neither the extractor nor the import rows record that an import is
+  type-only. The reproduction is in the ledger row; no test holds it.
+- Not a defect, kept: `new Tool().acc()` where `acc` is a getter that returns a function
+  has an edge to the getter. The getter does run; the compiler names the function type in
+  its annotation.
+
+The review did not check `.js`, `.jsx` or `.tsx` files, or an incremental run. The fix of
+D177 had no second pass.
+
+**What is next, not built: the declared type of a member.** 2,561 of the pairs above, and by
+s20's count about 1,450 of the `ident.m()` ones (a local constant set from a call with a
+declared return type, an imported constant), wait on one thing the graph does not hold: what
+a field is declared to be and what a method is declared to return. A field has no row
+(D115) and a method's row has no type. The design is to be proposed and spiked before any
+of it is built.

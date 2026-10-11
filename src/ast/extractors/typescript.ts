@@ -2170,7 +2170,7 @@ function emitCallEdges(
     // choose between the class and its constructor.
     const resolved = linked !== null && isConstruction ? { ...linked, resolution: 'construction' as const } : linked;
     if (resolved === null) {
-      onCallSite?.(parsed.receiver === null ? 'bare_call_unresolved' : 'unresolved_receiver');
+      onCallSite?.(parsed.receiver === null && parsed.constructed === undefined ? 'bare_call_unresolved' : 'unresolved_receiver');
       continue;
     }
     // A receiver declared with a union: one record for each name in it.
@@ -2529,7 +2529,8 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
       innerBlock = node;
     }
 
-    if (t === 'for_in_statement') declare(node.childForFieldName('left'), node);
+    // `for (var x of xs)` declares `x` for the whole function, as any `var` does (D177).
+    if (t === 'for_in_statement') declare(node.childForFieldName('left'), node.childForFieldName('kind')?.text === 'var' ? fn : node);
     if (t === 'catch_clause') declare(node.childForFieldName('parameter'), node);
     if (t === 'variable_declaration' || t === 'lexical_declaration') {
       const scope = t === 'variable_declaration' ? fn : block;
@@ -2746,11 +2747,12 @@ interface ResolvedCall {
 function resolveCallSite(
   env: LocalTypeEnvironment,
   site: CallSite,
-  parsed: { receiver: string | null; method: string },
+  parsed: ParsedCallee,
   names: ScopeNames,
   isConstruction = false,
 ): ResolvedCall | null {
   const { receiver, method } = parsed;
+  if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
   if (receiver === null) return resolveName(env, method, site.call, names);
 
   const root = receiver.split('.')[0] ?? receiver;
@@ -2772,16 +2774,7 @@ function resolveCallSite(
     if (declared.imported !== null) {
       return { callee: `${declared.imported.exported}.${method}`, resolution: 'static_method', importModule: declared.imported.module };
     }
-    if (declared.constructed === null) return null;
-    // The class is the name as the `new` reads it, which a local or a
-    // parameter can be (D123). A name the file does not know is kept: whether
-    // it is a class is settled when the edge is stored.
-    const { className, at } = declared.constructed;
-    const classDeclared = visibleDeclaration(names.declarations, className, at);
-    if (classDeclared !== null && classDeclared.imported !== null) {
-      return { callee: `${classDeclared.imported.exported}.${method}`, resolution: 'new_expression', importModule: classDeclared.imported.module };
-    }
-    return classDeclared !== null || names.ownParams.has(className) ? null : { callee: `${className}.${method}`, resolution: 'new_expression' };
+    return declared.constructed === null ? null : methodOfConstructed(declared.constructed, method, names);
   }
   if (site.nestedParams.has(root)) {
     const type = site.nestedParams.get(root) ?? null;
@@ -2794,6 +2787,20 @@ function resolveCallSite(
   // it is not the class of the same name.
   if (resolved?.resolution === 'static_method' && names.ownParams.has(root)) return null;
   return resolved;
+}
+
+/**
+ * `method` of the class a `new` constructed. The class is the name as the
+ * `new` reads it, which a local or a parameter can be (D123). A name the file
+ * does not know is kept: whether it is a class is settled when the edge is
+ * stored.
+ */
+function methodOfConstructed({ className, at }: Construction, method: string, names: ScopeNames): ResolvedCall | null {
+  const classDeclared = visibleDeclaration(names.declarations, className, at);
+  if (classDeclared !== null && classDeclared.imported !== null) {
+    return { callee: `${classDeclared.imported.exported}.${method}`, resolution: 'new_expression', importModule: classDeclared.imported.module };
+  }
+  return classDeclared !== null || names.ownParams.has(className) ? null : { callee: `${className}.${method}`, resolution: 'new_expression' };
 }
 
 /**
@@ -2812,11 +2819,19 @@ function resolveName(env: LocalTypeEnvironment, name: string, at: SyntaxNode, na
   return names.ownParams.has(name) ? null : env.resolveCall(null, name);
 }
 
+/** A call as it is written: the method, and what it is called on. */
+interface ParsedCallee {
+  readonly receiver: string | null;
+  readonly method: string;
+  /** Set when the method is called on a `new X()` written in its place. */
+  readonly constructed?: Construction;
+}
+
 /**
  * The class a `new` expression names: a bare callee for `new X()`, `B` on the
  * receiver `a` for `new a.B()`, and null for anything else.
  */
-function parseConstructed(expr: SyntaxNode): { receiver: string | null; method: string } | null {
+function parseConstructed(expr: SyntaxNode): ParsedCallee | null {
   const ctor = expr.childForFieldName('constructor') ?? expr.namedChildren[0] ?? null;
   if (ctor === null) return null;
   if (nodeType(ctor) === 'identifier') return { receiver: null, method: ctor.text };
@@ -2828,7 +2843,7 @@ function parseConstructed(expr: SyntaxNode): { receiver: string | null; method: 
 }
 
 /** Extract `{ receiver, method }` from a call expression, or null if unhandled. */
-function parseCallee(call: SyntaxNode): { receiver: string | null; method: string } | null {
+function parseCallee(call: SyntaxNode): ParsedCallee | null {
   const written = call.childForFieldName('function') ?? call.namedChildren[0] ?? null;
   if (written === null) return null;
   // tree-sitter-typescript 0.23.2 reads `await f<T>(x)` as `(await f)<T>(x)`,
@@ -2844,6 +2859,9 @@ function parseCallee(call: SyntaxNode): { receiver: string | null; method: strin
     const method = fn.childForFieldName('property')?.text ?? null;
     const objectNode = fn.childForFieldName('object');
     if (method === null || objectNode === null) return null;
+    // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
+    const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' ? (objectNode.namedChildren[0] ?? null) : objectNode);
+    if (constructed !== null) return { receiver: null, method, constructed };
     const receiver = receiverString(objectNode);
     if (receiver === null) return null;
     return { receiver, method };

@@ -1,0 +1,3 @@
+import { Tool, Other } from './lib.js';
+export function forVarClosure(): void { for (var Tool of [Other]) { void Tool; } const g = (): void => { new Tool().build(); }; g(); }
+export function forVarClosureConst(): void { for (var Tool of [Other]) { void Tool; } const g = (): void => { const c = new Tool(); c.build(); }; g(); }

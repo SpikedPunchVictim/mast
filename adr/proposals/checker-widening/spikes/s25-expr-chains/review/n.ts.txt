@@ -1,0 +1,5 @@
+namespace A { export class P { run(): void {} } }
+namespace B { export class P { run(): void {} } }
+const P = B.P;
+export function pick(): void { new P().run(); void A; }
+export function pickConst(): void { const c = new P(); c.run(); }

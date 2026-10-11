@@ -1,0 +1,25 @@
+import { Tool, Other } from './lib.js';
+declare function wrap<T>(f: T): T;
+export const fe = function (Tool: typeof Other): void { new Tool().build(); };
+export const CE = class { m(Tool: typeof Other): void { new Tool().build(); } };
+export const o2 = { a: { m(Tool: typeof Other): void { new Tool().build(); } } };
+export const w = wrap((Tool: typeof Other): void => { new Tool().build(); });
+export class K2 {
+  f = [Other].map((Tool) => new Tool().build());
+  g = function (Tool: typeof Other): void { new Tool().build(); };
+  h(): void { [Other].map(function (Tool) { new Tool().build(); }); }
+  i(): void { const Tool = Other; const a = (): void => { new Tool().build(); }; a(); }
+  j(): void { try { throw 0; } catch { new Tool().build(); } }
+  k(): void { function Tool(this: any): void {} new Tool().build(); }
+  l(): void { new Tool().build(); function Tool(this: any): void {} }
+  n(): void { type Tool = Other; const x: Tool | null = null; void x; new Tool().build(); }
+  o(): void { enum Tool { a } new Tool().build(); }
+  p(): void { new Tool().build(); { var Tool: any; } }
+  q(): void { for (var Tool of [Other]) { void Tool; } new Tool().build(); }
+  r(): void { const [Tool] = [Other]; new Tool().build(); }
+  s(): void { const { x: Tool } = { x: Other }; new Tool().build(); }
+  t(): void { const { x: { Tool } } = { x: { Tool: Other } }; new Tool().build(); }
+  u(): void { let Tool; Tool = Other; new Tool().build(); }
+  v(): void { if (1) { namespace Z {} } new Tool().build(); }
+}
+export default function (Tool: typeof Other): void { new Tool().build(); }

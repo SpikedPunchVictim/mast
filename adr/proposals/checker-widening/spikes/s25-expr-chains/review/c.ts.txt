@@ -1,0 +1,2 @@
+export function unimported(): void { new Other().build(); }
+export function globalDate(): number { return new Date().getTime(); }

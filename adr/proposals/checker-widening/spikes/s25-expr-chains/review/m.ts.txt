@@ -1,0 +1,3 @@
+import * as lib from './lib.js';
+import Tool = lib.NS.Tool;
+export function importAlias(): void { new Tool().build(); }

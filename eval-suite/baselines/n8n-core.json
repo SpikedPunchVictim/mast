@@ -1,7 +1,7 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-11T05:08:52.034Z",
+  "ran_at": "2026-10-11T07:30:50.698Z",
   "typescript": "5.9.3",
   "label": "interface methods",
   "root": "n8n-ref",
@@ -14,8 +14,8 @@
   "corpus_hash": "198b715210b0497e0055446c9b802e30e539d7ece7fe5f2653f11ee9d10f0273",
   "program_source_files": 3119,
   "repeated_symbol_rows": 0,
-  "wall_ms": 3581,
-  "peak_rss_mb": 769
+  "wall_ms": 5391,
+  "peak_rss_mb": 699
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 62,
@@ -970,6 +970,7 @@
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getInputItems > packages/workflow/src/errors/base/unexpected.error.ts:UnexpectedError.constructor",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getInputSourceData > packages/workflow/src/errors/base/unexpected.error.ts:UnexpectedError.constructor",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.constructor",
+    "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.getDataProxy",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.isConsoleOutputRedacted > packages/workflow/src/redaction-channels.ts:shouldRedactConsoleOutput",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.redactedConsoleArgs > packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.isConsoleOutputRedacted",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.sendMessageToUI > packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.isConsoleOutputRedacted",
@@ -1307,6 +1308,7 @@
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnections > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnection",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNode",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph",
+    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.getConnections",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.getNodes",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.depthFirstSearch > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.depthFirstSearchRecursive",
@@ -1710,7 +1712,6 @@
     "packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/core/src/execution-engine/execution-context.service.ts:ExecutionContextService.augmentExecutionContextWithHooks",
     "packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/core/src/execution-engine/execution-context.service.ts:ExecutionContextService.augmentSubExecutionContext",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getRunnerStatus > packages/workflow/src/interfaces.ts:IWorkflowExecuteAdditionalData.getRunnerStatus",
-    "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.getDataProxy",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.onExecutionFinish > packages/@n8n/backend-common/src/logging/logger.ts:Logger.warn",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.onExecutionFinish > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.addHandler",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.sendMessageToUI > packages/@n8n/backend-common/src/logging/logger.ts:Logger.warn",
@@ -1807,7 +1808,6 @@
     "packages/core/src/execution-engine/node-execution-context/webhook-context.ts:WebhookContext.checkTriggerCredentialStatus > packages/workflow/src/interfaces.ts:IWorkflowExecuteAdditionalData.checkTriggerCredentialStatus",
     "packages/core/src/execution-engine/node-execution-context/webhook-context.ts:WebhookContext.establishTriggerIdentity > packages/workflow/src/interfaces.ts:IWorkflowExecuteAdditionalData.establishTriggerIdentity",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnections",
-    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes",
     "packages/core/src/execution-engine/partial-execution-utils/filter-disabled-nodes.ts:filterDisabledNodes > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.getNodes",
     "packages/core/src/execution-engine/partial-execution-utils/filter-disabled-nodes.ts:filterDisabledNodes > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.removeNode",
     "packages/core/src/execution-engine/partial-execution-utils/find-subgraph.ts:findSubgraph > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.getParentConnections",
@@ -6576,8 +6576,10 @@
    "agree": [
     "packages/core/nodes-testing/node-test-harness.ts:NodeTestHarness.executeWorkflow > packages/core/nodes-testing/credentials-helper.ts:CredentialsHelper.setCredentials",
     "packages/core/nodes-testing/node-test-harness.ts:NodeTestHarness.executeWorkflow > packages/workflow/src/workflow.ts:Workflow.getStartNode",
+    "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.getDataProxy",
     "packages/core/src/execution-engine/node-execution-context/supply-data-context.ts:SupplyDataContext.cloneWith > packages/core/src/execution-engine/node-execution-context/supply-data-context.ts:SupplyDataContext.addInputData",
     "packages/core/src/execution-engine/node-execution-context/utils/get-input-connection-data.ts:createHitlToolSupplyData > packages/core/src/execution-engine/node-execution-context/supply-data-context.ts:SupplyDataContext.getInputConnectionData",
+    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.fromNodesAndConnections > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnection",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.fromNodesAndConnections > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes",
     "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.fromWorkflow > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnection",
@@ -7156,13 +7158,14 @@
    "unjudged": []
   },
   "call written as expr.m(), other file": {
-   "agree": [],
+   "agree": [
+    "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.getDataProxy"
+   ],
    "wrong": [],
    "lacks": [
     "packages/core/src/execution-engine/active-workflow-triggers.ts:ActiveWorkflowTriggers.activatePollTrigger > packages/core/src/execution-engine/workflow-active-triggers-state.ts:WorkflowActiveTriggersState.isCurrent",
     "packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/@n8n/backend-common/src/logging/logger.ts:Logger.error",
     "packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/core/src/execution-engine/execution-context.service.ts:ExecutionContextService.augmentSubExecutionContext",
-    "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.getWorkflowDataProxy > packages/workflow/src/workflow-data-proxy.ts:WorkflowDataProxy.getDataProxy",
     "packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:BaseExecuteContext.onExecutionFinish > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.addHandler",
     "packages/core/src/execution-engine/node-execution-context/execute-context.ts:ExecuteContext.sendChunk > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.runHook",
     "packages/core/src/execution-engine/node-execution-context/execute-context.ts:ExecuteContext.sendResponse > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.runHook",
@@ -7238,11 +7241,12 @@
    "unjudged": []
   },
   "call written as expr.m(), same file": {
-   "agree": [],
+   "agree": [
+    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes"
+   ],
    "wrong": [],
    "lacks": [
-    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnections",
-    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addNodes"
+    "packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.clone > packages/core/src/execution-engine/partial-execution-utils/directed-graph.ts:DirectedGraph.addConnections"
    ],
    "extra": [],
    "unjudged": []

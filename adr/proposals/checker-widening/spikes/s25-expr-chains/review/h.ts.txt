@@ -1,0 +1,9 @@
+import { Tool, Other } from './lib.js';
+function dec(_: unknown): any { return () => {}; }
+@dec(new Tool().build())
+export class D { @dec(new Tool().build()) m(): void {} }
+export function decoratedInner(Tool: typeof Other): void {
+  @dec(new Tool().build())
+  class Q {}
+  void Q;
+}

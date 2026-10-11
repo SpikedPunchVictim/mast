@@ -1,0 +1,7 @@
+class B0 { m(): void {} }
+function mix<T extends new (...a: any[]) => object>(C: T) { return class extends C { m(): void {} }; }
+class X0 extends mix(B0) {}
+export function mixed(): void { new X0().m(); }
+class Y0 {}
+interface Y0 { m(): void }
+export function ifaceMerged(): void { new Y0().m(); }

@@ -1,0 +1,64 @@
+src/a.ts:16 blockLater -> src/lib.ts:Tool.constructor@3 [construction] export function blockLater(): void { { new Tool().build(); } { const Tool = Other; void Tool; } }
+src/a.ts:18 generic -> src/lib.ts:Gen@18 [construction] export function generic(): void { new Gen<string>().get(); }
+src/a.ts:19 fieldFn -> src/lib.ts:Tool.constructor@3 [construction] export function fieldFn(): void { new Tool().field(); }
+src/a.ts:20 accessor -> src/lib.ts:Tool.constructor@3 [construction] export function accessor(): void { new Tool().acc(); }
+src/a.ts:21 optional -> src/lib.ts:Tool.constructor@3 [construction] export function optional(): void { new Tool()?.build(); }
+src/a.ts:22 nonNull -> src/lib.ts:Tool.constructor@3 [construction] export function nonNull(): void { new Tool()!.build(); }
+src/a.ts:23 nonNullMethod -> src/lib.ts:Tool.constructor@3 [construction] export function nonNullMethod(): void { new Tool().build!(); }
+src/a.ts:24 asCast -> src/lib.ts:Tool.constructor@3 [construction] export function asCast(): void { (new Tool() as unknown as Other).build(); }
+src/a.ts:25 angleCast -> src/lib.ts:Tool.constructor@3 [construction] export function angleCast(): void { (<Other><unknown>new Tool()).build(); }
+src/a.ts:26 satisfiesCast -> src/lib.ts:Tool.constructor@3 [construction] export function satisfiesCast(): void { (new Tool() satisfies Tool).build(); }
+src/a.ts:27 awaitInner -> src/lib.ts:Tool.constructor@3 [construction] export async function awaitInner(): Promise<void> { (await new Tool()).build(); }
+src/a.ts:28 awaitOuter -> src/lib.ts:Tool.constructor@3 [construction] export async function awaitOuter(): Promise<void> { await new Tool().build(); }
+src/a.ts:29 awaitGeneric -> src/lib.ts:Gen@18 [construction] export async function awaitGeneric(): Promise<void> { await new Gen<string>().get(); }
+src/a.ts:30 ctorReturns -> src/lib.ts:Ret.constructor@17 [construction] export function ctorReturns(): void { new Ret().build(); }
+src/a.ts:31 deflt -> src/lib.ts:Def@13 [construction] export function deflt(): void { new Def().go(); }
+src/a.ts:32 fnNs -> src/lib.ts:Fn@14 [construction] export function fnNs(): void { new Fn().build(); }
+src/a.ts:34 chain -> src/lib.ts:Tool.constructor@3 [construction] export function chain(): void { new Tool().build().build(); }
+src/a.ts:35 bothSides -> src/lib.ts:Tool.constructor@3 [construction] export function bothSides(): void { new Tool().both(); }
+src/a.ts:36 subStatic -> src/lib.ts:Sub@11 [construction] export function subStatic(): void { new Sub().describe(); }
+src/a.ts:37 ifaceConst -> src/lib.ts:Shape@21 [construction] export function ifaceConst(): void { new Shape().build(); }
+src/a.ts:38 overload -> src/lib.ts:Over@23 [construction] export function overload(): void { new Over().m(1); }
+src/a.ts:39 abstractBase -> src/lib.ts:Conc@25 [construction] export function abstractBase(): void { new Conc().build(); }
+src/a.ts:50 K -> src/lib.ts:Tool.constructor@3 [construction] f = new Tool().build();
+src/a.ts:59 K.st -> src/lib.ts:Tool.constructor@3 [construction] static st(): void { new Tool().both(); }
+src/a.ts:60 K.generic -> src/lib.ts:Tool.constructor@3 [construction] generic<Tool extends Other>(x: Tool): void { new Tool().build(); void x; }
+src/a.ts:76 subscript -> src/lib.ts:Tool.constructor@3 [construction] export function subscript(): void { new Tool()['build'](); }
+src/a.ts:77 viaCall -> src/lib.ts:Tool.constructor@3 [construction] export function viaCall(): void { new Tool().build.call(new Tool()); }
+src/a.ts:78 comma -> src/lib.ts:Other@12 [construction] export function comma(): void { (new Other(), new Tool()).build(); }
+src/a.ts:78 comma -> src/lib.ts:Tool.constructor@3 [construction] export function comma(): void { (new Other(), new Tool()).build(); }
+src/a.ts:81 typeParam -> src/lib.ts:Tool.constructor@3 [construction] export function typeParam<Tool extends Other>(C: new () => Tool): void { new C().build(); new Tool().build(); }
+src/a.ts:83 withLabel -> src/lib.ts:Tool.constructor@3 [construction] export function withLabel(): void { if (Math.random()) { const Tool = Other; void Tool; } else { new Tool().build(); } }
+src/g.ts:3 merged -> src/g.ts:M@1 [construction] export function merged(): void { new M().build(); }
+src/g.ts:6 fnMerged -> src/g.ts:F@4 [construction] export function fnMerged(): void { new F().build(); }
+src/h.ts:3 D -> src/h.ts:dec@2 [same_file] @dec(new Tool().build())
+src/h.ts:3 D -> src/lib.ts:Tool.constructor@3 [construction] @dec(new Tool().build())
+src/h.ts:4 D.m -> src/h.ts:dec@2 [same_file] export class D { @dec(new Tool().build()) m(): void {} }
+src/h.ts:4 D.m -> src/lib.ts:Tool.constructor@3 [construction] export class D { @dec(new Tool().build()) m(): void {} }
+src/i.ts:3 barrelOwn -> src/barrel.ts:Tool@3 [construction] export function barrelOwn(): void { new Tool().build(); }
+src/i.ts:4 barrelRenamed -> src/lib.ts:Other@12 [construction] export function barrelRenamed(): void { new Renamed().build(); }
+src/i.ts:5 aliasedImport -> src/lib.ts:Other@12 [construction] export function aliasedImport(): void { new Tool3().build(); }
+src/i.ts:6 nsImport -> src/lib.ts:Tool.constructor@3 [construction] export function nsImport(): void { new lib.Tool().build(); }
+src/j.ts:5 top -> src/j.ts:P@3 [construction] export function top(): void { new P().run(); void A; void B; void C; }
+src/k.ts:4 typeOnly -> src/lib.ts:Tool.constructor@3 [construction] export function typeOnly(): void { new Tool().build(); }
+src/lib.ts:17 Ret.constructor -> src/lib.ts:Other@12 [construction] export class Ret { constructor() { return new Other() as any; } build(): void {} }
+src/lib.ts:26 Priv.go -> src/lib.ts:Priv@26 [construction] export class Priv { #p(): void {} go(): void { new Priv().#p(); } }
+src/lib.ts:5 Tool.make -> src/lib.ts:Tool.constructor@3 [construction] static make(): Tool { return new Tool('m'); }
+src/p.ts:4 mixed -> src/p.ts:X0@3 [construction] export function mixed(): void { new X0().m(); }
+src/p.ts:7 ifaceMerged -> src/p.ts:Y0@5 [construction] export function ifaceMerged(): void { new Y0().m(); }
+src/q.ts:12 K2.j -> src/lib.ts:Tool.constructor@3 [construction] j(): void { try { throw 0; } catch { new Tool().build(); } }
+src/q.ts:15 K2.n -> src/lib.ts:Tool.constructor@3 [construction] n(): void { type Tool = Other; const x: Tool | null = null; void x; new Tool().build(); }
+src/q.ts:18 K2.q -> src/lib.ts:Tool.constructor@3 [construction] q(): void { for (var Tool of [Other]) { void Tool; } new Tool().build(); }
+src/q.ts:23 K2.v -> src/lib.ts:Tool.constructor@3 [construction] v(): void { if (1) { namespace Z {} } new Tool().build(); }
+src/r.ts:2 forVarOf -> src/lib.ts:Tool.constructor@3 [construction] export function forVarOf(): void { for (var Tool of [Other]) { void Tool; } new Tool().build(); }
+src/r.ts:3 forVarOfConst -> src/lib.ts:Tool.build@4 [new_expression] export function forVarOfConst(): void { for (var Tool of [Other]) { void Tool; } const c = new Tool(); c.build(); }
+src/r.ts:3 forVarOfConst -> src/lib.ts:Tool.constructor@3 [construction] export function forVarOfConst(): void { for (var Tool of [Other]) { void Tool; } const c = new Tool(); c.build(); }
+src/r.ts:4 forVarIn -> src/lib.ts:Tool.constructor@3 [construction] export function forVarIn(o: Record<string, unknown>): void { for (var Tool in o) { void Tool; } new Tool().build(); }
+src/r.ts:6 accessorConst -> src/lib.ts:Tool.acc@7 [new_expression] export function accessorConst(): void { const c = new Tool(); c.acc(); }
+src/r.ts:6 accessorConst -> src/lib.ts:Tool.constructor@3 [construction] export function accessorConst(): void { const c = new Tool(); c.acc(); }
+src/s.ts:4 typeOnlyConstForm -> src/lib.ts:Tool.build@4 [new_expression] export function typeOnlyConstForm(): void { const c = new Tool(); c.build(); }
+src/s.ts:4 typeOnlyConstForm -> src/lib.ts:Tool.constructor@3 [construction] export function typeOnlyConstForm(): void { const c = new Tool(); c.build(); }
+src/s.ts:5 typeOnlyDirect -> src/lib.ts:Tool.constructor@3 [construction] export function typeOnlyDirect(): void { new Tool().build(); }
+src/t.ts:2 forVarClosure -> src/lib.ts:Tool.constructor@3 [construction] export function forVarClosure(): void { for (var Tool of [Other]) { void Tool; } const g = (): void => { new Tool().build(); }; g(); }
+src/t.ts:3 forVarClosureConst -> src/lib.ts:Tool.build@4 [new_expression] export function forVarClosureConst(): void { for (var Tool of [Other]) { void Tool; } const g = (): void => { const c = new Tool(); c.build(); }; g(); }
+src/t.ts:3 forVarClosureConst -> src/lib.ts:Tool.constructor@3 [construction] export function forVarClosureConst(): void { for (var Tool of [Other]) { void Tool; } const g = (): void => { const c = new Tool(); c.build(); }; g(); }

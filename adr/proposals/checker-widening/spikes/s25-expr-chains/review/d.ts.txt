@@ -1,0 +1,4 @@
+import { Tool as T2, Other } from './lib.js';
+const Tool = Other;
+export function aliased(): void { new Tool().build(); void T2; }
+export function aliasedConst(): void { const c = new Tool(); c.build(); }

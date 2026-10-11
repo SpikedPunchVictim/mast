@@ -1,0 +1,85 @@
+import { Tool, Other, Gen, Fn, Obj, Ret, Sub, Shape, Over, Conc } from './lib.js';
+import Def from './lib.js';
+export function nestedParam(): void { [Other].forEach((Tool) => { new Tool().build(); }); }
+export function catchVar(): void { try {} catch (Tool: any) { new Tool().build(); } }
+export function destructured(o: { Tool: typeof Other }): void { const { Tool } = o; new Tool().build(); }
+export function destructuredParam({ Tool }: { Tool: typeof Other }): void { new Tool().build(); }
+export function renamedDestructuredParam({ x: Tool }: { x: typeof Other }): void { new Tool().build(); }
+export function arrayDestructuredParam([Tool]: [typeof Other]): void { new Tool().build(); }
+export function defaultParam(Tool: typeof Other = Other): void { new Tool().build(); }
+export function restParam(...Tool: any[]): void { new (Tool as any)().build(); new Tool().build(); }
+export function localClass(): void { class Tool { build(): void {} } new Tool().build(); }
+export function localFn(): void { function Tool(this: any): void {} new Tool().build(); }
+export function laterVar(): void { new Tool().build(); var Tool: any; }
+export function forOf(): void { for (const Tool of [Other]) new Tool().build(); }
+export function forLet(): void { for (let Tool = Other; ;) { new Tool().build(); break; } }
+export function blockLater(): void { { new Tool().build(); } { const Tool = Other; void Tool; } }
+export function parenNew(): void { new (Tool)().build(); }
+export function generic(): void { new Gen<string>().get(); }
+export function fieldFn(): void { new Tool().field(); }
+export function accessor(): void { new Tool().acc(); }
+export function optional(): void { new Tool()?.build(); }
+export function nonNull(): void { new Tool()!.build(); }
+export function nonNullMethod(): void { new Tool().build!(); }
+export function asCast(): void { (new Tool() as unknown as Other).build(); }
+export function angleCast(): void { (<Other><unknown>new Tool()).build(); }
+export function satisfiesCast(): void { (new Tool() satisfies Tool).build(); }
+export async function awaitInner(): Promise<void> { (await new Tool()).build(); }
+export async function awaitOuter(): Promise<void> { await new Tool().build(); }
+export async function awaitGeneric(): Promise<void> { await new Gen<string>().get(); }
+export function ctorReturns(): void { new Ret().build(); }
+export function deflt(): void { new Def().go(); }
+export function fnNs(): void { new Fn().build(); }
+export function obj(): void { new Obj().build(); }
+export function chain(): void { new Tool().build().build(); }
+export function bothSides(): void { new Tool().both(); }
+export function subStatic(): void { new Sub().describe(); }
+export function ifaceConst(): void { new Shape().build(); }
+export function overload(): void { new Over().m(1); }
+export function abstractBase(): void { new Conc().build(); }
+export function switchCase(n: number): void { switch (n) { case 1: { break; } default: const Tool = Other; new Tool().build(); } }
+export function fnExprName(): void { const f = function Tool(this: any): void { new Tool().build(); }; void f; }
+export function classExprName(): void { const k = class Tool { build(): void {} go(): void { new Tool().build(); } }; void k; }
+export function argDefault(a = new Tool().build(), Tool = Other): void { void a; void Tool; }
+export const arrowParam = (Tool: typeof Other): void => { new Tool().build(); };
+export const arrowExprParam = (Tool: typeof Other): void => new Tool().build();
+export const arrowSingle = Tool => new Tool().build();
+export const objLit = { m(Tool: typeof Other): void { new Tool().build(); } };
+export const objArrow = { m: (Tool: typeof Other): void => { new Tool().build(); } };
+export class K {
+  f = new Tool().build();
+  static s = new Tool().build();
+  static { new Tool().build(); }
+  X = Other;
+  m(Tool: typeof Other): void { new Tool().build(); }
+  constructor(Tool: typeof Other) { new Tool().build(); }
+  set v(Tool: typeof Other) { new Tool().build(); }
+  arrow = (Tool: typeof Other): void => { new Tool().build(); };
+  viaThis(): void { new this.X().build(); }
+  static st(): void { new Tool().both(); }
+  generic<Tool extends Other>(x: Tool): void { new Tool().build(); void x; }
+}
+export function outerParam(Tool: typeof Other): void {
+  class Inner { m(): void { new Tool().build(); } }
+  void Inner;
+  function inner(): void { new Tool().build(); }
+  inner();
+  const o = { m(): void { new Tool().build(); } };
+  void o;
+}
+export function outerLocal(): void {
+  const Tool = Other;
+  class Inner2 { m(): void { new Tool().build(); } f = new Tool().build(); }
+  void Inner2;
+}
+export namespace N { class Tool { build(): void {} } export function inNs(): void { new Tool().build(); } }
+export function subscript(): void { new Tool()['build'](); }
+export function viaCall(): void { new Tool().build.call(new Tool()); }
+export function comma(): void { (new Other(), new Tool()).build(); }
+export function nsNew(): void { new N.Inner().build(); }
+export namespace N { export class Inner { build(): void {} } }
+export function typeParam<Tool extends Other>(C: new () => Tool): void { new C().build(); new Tool().build(); }
+export function generator(): void { function* g(Tool: typeof Other): Generator<void> { new Tool().build(); } void g; }
+export function withLabel(): void { if (Math.random()) { const Tool = Other; void Tool; } else { new Tool().build(); } }
+export function tdz(): void { { new Tool().build(); const Tool = Other; void Tool; } }
+new Tool().build();
