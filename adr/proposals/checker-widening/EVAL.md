@@ -253,3 +253,5 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n.json`, `summary.txt` | Its result on n8n, with the graph and cards of `ddd2a7f` (s22) |
 | `vscode.json`, `vscode-summary.txt` | Its result on vscode (`--single src/tsconfig.json`), same build |
 | `n8n-sites.jsonl.gz`, `vscode-sites.jsonl.gz` | One record per site |
+| `narrowing.mjs` | For the sites whose members lead to several declarations: whether a guard on the receiver is visible to the parser before the call, under six rules. Reads the corpus and a sites file; writes its out file only |
+| `vscode-narrowing.json`, `n8n-narrowing.json` | Its results |

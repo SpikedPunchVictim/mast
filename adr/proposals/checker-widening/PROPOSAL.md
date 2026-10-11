@@ -1614,3 +1614,33 @@ worth a column. The second says they are most of the gain where unions are of cl
 one-declaration rule is still the cheap first step and is safe on both (every such site
 agrees with the compiler on both corpora, 791 and 65). Several edges per call with a
 marker is a real second step, and it needs the narrowing question answered first.
+
+### Can a narrowing guard be seen in the syntax? (2026-10-10, spike only)
+
+`spikes/s23-union-receivers/narrowing.mjs` takes the several-declaration sites above and,
+with the parser alone, looks in the function the call is in, before the call, for a guard on
+the receiver as written. Rules A, B, C and D were written before the first run; B2 and C2
+were added after it, when B turned out to refuse 116 sites for a plain `if (x)`.
+
+On vscode there are 294 sites where the compiler names every member's declaration (1,224
+edges) and 59 where it names fewer (176 edges: 91 it names, 85 it does not).
+
+| Rule: no edges for the call when, before it, the receiver… | Narrowed sites caught | Unnamed edges left | Good sites refused | Good edges lost |
+|---|---|---|---|---|
+| (no rule: store every member's edge) | 0 of 59 | 85 | 0 | 0 |
+| A: is in `instanceof`, `typeof` or `in` | 17 | 65 | 7 | 14 |
+| B2: A, or is read in a condition, a plain test for being there not counted | 47 | 12 | 78 | 248 |
+| C2: B2, or is assigned to | 59 | 0 | 90 | 273 |
+| C: any mention in a condition, or assigned to | 59 | 0 | 126 | 598 |
+| D: any mention at all | 59 | 0 | 161 | 699 |
+
+With C2, 951 of the 1,224 edges the compiler agrees with are stored and none of the 85 it
+does not name. With no rule, all 1,224 and 91 more at the narrowed sites, and the 85. On
+n8n there is no narrowed site; C2 refuses 4 of its 14 several-declaration sites.
+
+C2 is the rule to build with when several edges per call are built: nothing wrong on the
+one corpus that has the case, for about a fifth of the edges. Its limit is plain: it was
+shaped on these 59 sites, so "59 of 59" is a fit and not a test. A guard that reaches the
+receiver through another name (`const y = x; if (y instanceof A)`), or in a function that
+calls this one, is not seen by any of the rules. The one-declaration rule needs none of
+this: a guard cannot change which declaration the call goes to when there is only one.

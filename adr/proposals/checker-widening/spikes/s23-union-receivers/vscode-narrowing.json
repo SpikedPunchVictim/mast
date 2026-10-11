@@ -1,0 +1,77 @@
+{
+ "spike": "checker-widening s23-union-receivers, narrowing",
+ "ran_at": "2026-10-11T04:49:08.789Z",
+ "several_declaration_sites": 358,
+ "sites_not_found_again_in_the_syntax": 0,
+ "rules": {
+  "A": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 17,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 20,
+   "edges_the_compiler_names_lost_at_caught_sites": 17,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 7,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 14
+  },
+  "B2": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 47,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 73,
+   "edges_the_compiler_names_lost_at_caught_sites": 79,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 78,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 248
+  },
+  "C2": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 59,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 85,
+   "edges_the_compiler_names_lost_at_caught_sites": 91,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 90,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 273
+  },
+  "B": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 52,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 78,
+   "edges_the_compiler_names_lost_at_caught_sites": 84,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 116,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 577
+  },
+  "C": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 59,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 85,
+   "edges_the_compiler_names_lost_at_caught_sites": 91,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 126,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 598
+  },
+  "D": {
+   "narrowed_sites": 59,
+   "narrowed_sites_caught": 59,
+   "edges_the_compiler_does_not_name": 85,
+   "of_those_edges_avoided": 85,
+   "edges_the_compiler_names_lost_at_caught_sites": 91,
+   "same_set_sites": 294,
+   "same_set_sites_refused_for_nothing": 161,
+   "same_set_edges": 1224,
+   "same_set_edges_lost": 699
+  }
+ },
+ "narrowed_sites_rule_C2_misses": [],
+ "narrowed_sites_no_rule_catches": [],
+ "narrowed_sites_only_rule_D_catches": []
+}
