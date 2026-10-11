@@ -291,7 +291,7 @@ CREATE TABLE IF NOT EXISTS edges (
                       -- Additive values, no schema change.
   call_line  INTEGER, -- POTENTIAL_CALL only: 1-indexed source line of the call site
   context    TEXT,    -- POTENTIAL_CALL only: trimmed source text of the call-site line
-  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | MADE_OF | RE_EXPORTS | PARENT_OF
+  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | MADE_OF | ONE_OF | RE_EXPORTS | PARENT_OF
   -- POTENTIAL_CALL: name-resolved reference. The local heuristic resolver (see §10.3)
   --                 produces these edges when it can statically link the receiver of a
   --                 method call to a known symbol. Coverage is partial by design — see
@@ -305,6 +305,8 @@ CREATE TABLE IF NOT EXISTS edges (
   -- MADE_OF:        type alias → a type it names (`type A = B & C` is made of B and C).
   --                 Read only to find the member a call on an alias-typed receiver goes
   --                 to (§10.3.1). No tool lists it, and it is not an `extends`.
+  -- ONE_OF:         type alias → a member of the union it is (`type A = B | C`). Read
+  --                 like MADE_OF, with the rule for a union (§10.3.1). No tool lists it.
   -- UNPLACED_PARENT: a row → itself, where a parent it names (by `extends`, or as a
   --                 part of an alias) has no row. Stored in that parent's place among
   --                 the row's EXTENDS / MADE_OF edges, once, for the first such parent.
@@ -2492,10 +2494,12 @@ the identifier match still lands in `identifier_fts` and surfaces as
   the way extends one outside the index, one named by a namespace import, or an
   expression (`extends mixin(Base)`). `new Sub()`
   where `Sub` inherits its constructor goes to `Sub`, not to the constructor inherited.
-- **A receiver annotated with a union of two types.** `function f(repo: UserRepository |
-  AdminRepository) { repo.find() }`, and the same union behind a type alias.
-  `UserRepository | undefined` is read as `UserRepository` (see "What a field or a
-  parameter holds" below).
+- **A receiver annotated with a union whose members declare the method each for
+  itself.** `function f(repo: UserRepository | AdminRepository) { repo.find() }` where
+  each class has its own `find`: the call may run either, and one edge would name half
+  of it. A union whose members inherit the method from one declaration has the edge
+  (see "A receiver declared with a union" below). `UserRepository | undefined` is read as
+  `UserRepository`.
 - **A member of a type alias that a part with no row declares, or that comes after a part
   that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
   `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
@@ -2635,13 +2639,37 @@ an alias. The parts of an alias are read like this:
 - `ns.T` is read when `ns` is a namespace declared in the same file and `T` is an
   object type there.
 
-Anything else is a part that was not read: a union of two types, a mapped type, a
+Anything else is a part that was not read: a union inside an intersection, a mapped type, a
 conditional type, `Pick` and `Omit` (which leave members out), a type parameter of
 the alias, a function type, and a name with no row. The parts written before it are
 kept, and a member none of them declares gets no edge: the alias's row lists `*`
 among its fields to say a part is unread, and a part with no row is an
 `UNPLACED_PARENT` edge as above. A local alias in a function body is not read (the name is not the
 file's).
+
+**A receiver declared with a union.** `this: Exec | Load`, a parameter or a field
+annotated so, and `type Ctx = Exec | Load` behind any of them. A value of the union is
+any one of its members, so the call has an edge only when every member leads to the
+same declaration of the method: `this.getNode()` goes to `Base.getNode` when `Exec` and
+`Load` both inherit it from `Base`. When two members declare the method each for
+itself, when one of them has no such method, or when one cannot be placed (a type from
+a package, an object type, a type parameter), there is no edge. On n8n 791 of the 805
+union receivers whose members all declare the method are of the first kind; on vscode
+65 of 423 (adr/proposals/checker-widening, s23), so this rule is most of the answer on
+one and little of it on the other.
+
+For a union written in the annotation the extractor writes one call record for each
+name, each carrying the union in `oneOf`, and the writer stores the edge when all of
+them are placed on one row. A union behind an alias is stored as `ONE_OF` edges from
+the alias to each member, when every member is one name; `null` and `undefined` are
+left out, and `type M = X | undefined` is made of `X`. The walk for a member takes the
+members of a `ONE_OF` row together and ends with no edge unless all agree. A guard
+that narrows the receiver to some of the members does not change the answer: every
+member leads to the one declaration. A guard that narrows it to a subclass which is not
+in the union and declares the method again does (`if (x instanceof Sub) x.m()`), and the
+edge is then to the declared type's method, as it is for a receiver declared with one
+class. In an annotation that is an intersection, a union among the members is passed
+over like a member that names no class: `(Exec | Load) & Extra` is read as `Extra`.
 
 Two edges this writes differ from the compiler's. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`

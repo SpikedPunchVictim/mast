@@ -255,3 +255,12 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-sites.jsonl.gz`, `vscode-sites.jsonl.gz` | One record per site |
 | `narrowing.mjs` | For the sites whose members lead to several declarations: whether a guard on the receiver is visible to the parser before the call, under six rules. Reads the corpus and a sites file; writes its out file only |
 | `vscode-narrowing.json`, `n8n-narrowing.json` | Its results |
+
+## s24 — a union receiver with one declaration, built (`spikes/s24-union-one-declaration/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card made by `s17-interface-method-rows-built/run-all.sh` with the baseline of `ddd2a7f` it replaced. All four pass |
+| `n8n-80.json` | The 80-project union. Its base is `s22-alias-receivers/n8n-80.json` |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of ddd2a7f> <new card>`. The cards are not kept |
+| `review/findings.txt` | What the adversarial review found and where each case now lives as a test. Its scratch projects were not kept |

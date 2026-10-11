@@ -236,6 +236,7 @@ export class Box<T extends /* held */ Model> { read(this: T): void { this.onInst
     writeFiles(dir, {
       'src/model.ts': `export class Model { onInstance(): void {} static onClass(): void {} }
 export class Sub extends Model {}
+// a union is read when all of it leads to one declaration (union-receiver-edges.test.ts)
 export function onEither(this: Model | Sub): void { this.onInstance(); }
 // an instance has no instance of its own
 export function onMadeOfInstance(this: InstanceType<Model>): void { this.onInstance(); }
@@ -247,7 +248,10 @@ export function read(this: Model): void { this.onInstance(); }
 `,
     });
 
-    await expectEdges(dir, ['POTENTIAL_CALL src/model.ts:read -> src/model.ts:Model.onInstance'], ['POTENTIAL_CALL']);
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/model.ts:onEither -> src/model.ts:Model.onInstance',
+      'POTENTIAL_CALL src/model.ts:read -> src/model.ts:Model.onInstance',
+    ], ['POTENTIAL_CALL']);
   });
 
   // The name after \`typeof\` is a value's, and a wrapper's is a type's: each is

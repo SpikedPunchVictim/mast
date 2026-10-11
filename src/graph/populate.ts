@@ -928,17 +928,13 @@ async function insertEdgesReportingUnresolved(
     if (targetId !== null) structuralToMap.set(key, targetId);
   }
 
-  // POTENTIAL_CALL edges: resolve each unique (toName) once, file-scoped by
-  // the resolution rule's own evidence (§10.3.1). A bare name has a single
-  // deterministic resolution per file (LocalTypeEnvironment's "first
-  // recorded wins" seeding — import beats same-file, and receiver bindings
-  // are keyed by receiver, not by callee name), so it is safe to resolve
-  // once per toName rather than once per edge.
-  //
-  // Construction is keyed apart: `new X()` and a call `X()` name the same
-  // thing and can land on different symbols (the constructor, the class).
+  // POTENTIAL_CALL edges: each distinct (rule, toName, module, side) is placed
+  // once, file-scoped by the rule's own evidence (§10.3.1). The rule is in the
+  // key because it decides the placing: `new X()` and a call `X()` can land on
+  // different symbols (the constructor, the class), and a receiver declared
+  // `x: X` reads a type alias `X` where `new X()` names the value (D175).
   const callKey = (e: EdgeRecord): string =>
-    `${e.resolution === 'construction' ? 'new ' : ''}${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}`;
+    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}`;
   const callEdgesByKey = new Map<string, EdgeRecord>();
   for (const e of edges) {
     if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByKey.has(callKey(e))) {
@@ -980,8 +976,26 @@ async function insertEdgesReportingUnresolved(
     if (targetId !== null) reExportToMap.set(key, targetId);
   }
 
+  // A call on a receiver declared with a union has an edge only when the
+  // record of every name in the union is placed, and all on one row.
+  const unionKey = (e: EdgeRecord): string => `${e.fromName}@${String(e.fromLine)}::${String(e.oneOf)}::${e.toName.slice(e.toName.indexOf('.'))}`;
+  const unionTargets = new Map<string, Set<number | undefined>>();
+  for (const e of edges) {
+    if (e.oneOf === undefined) continue;
+    const targets = unionTargets.get(unionKey(e)) ?? new Set();
+    unionTargets.set(unionKey(e), targets.add(callToMap.get(callKey(e))));
+  }
+  const isSplitUnion = (e: EdgeRecord): boolean => {
+    const targets = e.oneOf === undefined ? undefined : unionTargets.get(unionKey(e));
+    return targets !== undefined && (targets.size !== 1 || targets.has(undefined));
+  };
+
   const unresolved: EdgeRecord[] = [];
   const edgeValues = edges.flatMap((edge) => {
+    if (isSplitUnion(edge)) {
+      unresolved.push(edge);
+      return [];
+    }
     const from_id = fromRowOf(edge)?.id;
     const to_id = edge.edgeType === 'POTENTIAL_CALL'
       ? callToMap.get(callKey(edge))
@@ -1364,7 +1378,7 @@ async function memberAbove(
     .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
     .orderBy(sql`e.rowid`, 'asc')
     .execute();
-  for (const parent of parents) {
+  const memberAt = async (parent: (typeof parents)[number], seen: Set<number>): Promise<number | 'stop' | null> => {
     if (parent.edge_type === EdgeType.UNPLACED_PARENT) return 'stop';
     // A type alias is not a value: it has no static side, and the name after
     // `extends` in a class is the value of that name, which is another row's.
@@ -1372,7 +1386,22 @@ async function memberAbove(
     const declared = await resolveSameFileScoped(db, parent.file_id, `${parent.name}${member}`, side);
     if (declared !== null) return declared;
     if (await declaresField(db, parent.file_id, parent.name, side, member.slice(1))) return 'stop';
-    const above = await memberAbove(db, parent, member, side, passed);
+    return memberAbove(db, parent, member, side, seen);
+  };
+  // A union: the value is any one of its members, so the member is theirs
+  // only when every one of them leads to the same declaration. Each is walked
+  // with its own record of rows passed, since they meet at that declaration's row.
+  if (parents.some((parent) => parent.edge_type === EdgeType.ONE_OF)) {
+    let found: number | null = null;
+    for (const parent of parents) {
+      const at = await memberAt(parent, new Set(passed));
+      if (typeof at !== 'number' || (found !== null && at !== found)) return 'stop';
+      found = at;
+    }
+    return found ?? 'stop';
+  }
+  for (const parent of parents) {
+    const above = await memberAt(parent, passed);
     if (above !== null) return above;
   }
   // A type alias with a part nobody read: the member may be that part's.

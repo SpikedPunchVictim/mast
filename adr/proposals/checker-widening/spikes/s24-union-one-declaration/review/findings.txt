@@ -1,0 +1,45 @@
+Adversarial review of the one-declaration rule for union receivers, run before the commit
+(2026-10-10). The reviewer indexed small projects with the working tree and with HEAD
+(ddd2a7f), and asked the compiler for the declarations at each call. Each finding below was
+then reproduced as a failing test in src/indexer/__tests__/union-receiver-edges.test.ts
+before it was fixed; the test named is where the case now lives.
+
+(a) One wrong edge. A value and a type alias under one name, both called in one file:
+      export const Dual = class { getNode(): number { return 1; } };
+      export type Dual = Exec | Load;          // or Exec & Load, which is ddd2a7f's case
+      function typeFirst(x: Dual) { x.getNode(); }
+      function valueAfter() { const c = new Dual(); c.getNode(); }
+    Stored: valueAfter -> Base.getNode. With the functions in the other order, typeAfter(x: Dual)
+    stored nothing. Cause: one placing per (name, module, side), decided by the first record's rule.
+    In committed code for the intersection: D175.
+    Test: 'keeps a value and … alias of one name apart, whichever is called first'.
+
+(b) Four right edges lost. An intersection whose first member is a union was read as the union:
+      x: (Exec | Alone) & OnlyC          x: (Exec | Load) & OnlyC
+      x: Readonly<Exec | Alone> & OnlyC  <T extends (Exec | Alone) & OnlyC>(x: T)
+    each with x.c(); ddd2a7f stored -> OnlyC.c, the working tree nothing. Never committed.
+    Test: 'reads past a union written inside an intersection, to the member that names one type'.
+
+(c) An incremental run differing from a full index, after ctx.ts (`export type Ctx = …`) is edited:
+      Exec | Load  ->  Exec & Load            (new with the change)
+      Exec & Load  ->  Exec | Load            (new with the change)
+      Exec | Load  ->  Exec | Load | Outside  (new with the change)
+      Exec & Load  ->  Load & Exec            (in ddd2a7f: D176)
+      Exec & Load  ->  Outside & Exec & Load  (in ddd2a7f: D176)
+    Test: 'follows the alias in an incremental run when …' (five cases).
+
+Not a defect, and kept: a guard that narrows to a subclass outside the union which declares the
+method again (`narrow3(x: CA | CB) { if (x instanceof CB2) x.m() }`, CB2 extends CB) stores the
+edge to the declared type's method where the compiler has CB2.m. The same holds for a receiver
+declared with one class, and was accepted for it.
+
+Tried by the reviewer and held (not rerun here): no stored name contains `|`; a plain receiver
+beside a split union in one caller; shadowing type parameters; `Box<string> | Box<number>`;
+overloads; `| string`, `| never`, `| any`, `| unknown`, `| typeof X` (no edge); alias of alias;
+thirteen further incremental edits equal to a full index.
+
+Not checked by the reviewer: a recursive alias called directly, enum members, declaration
+merging across files, `mast_signature` and chunk output, any real corpus.
+
+The three fixes were not given a second review pass. What checks them is the tests above and the
+corpus comparison in this directory.

@@ -1644,3 +1644,64 @@ shaped on these 59 sites, so "59 of 59" is a fit and not a test. A guard that re
 receiver through another name (`const y = x; if (y instanceof A)`), or in a function that
 calls this one, is not seen by any of the rules. The one-declaration rule needs none of
 this: a guard cannot change which declaration the call goes to when there is only one.
+
+## A receiver declared with a union, one declaration (2026-10-10): built, D175, D176
+
+Step 1 of the two that s23 set out: the edge that needs no new column. Several edges for
+one call, and the guard rule C2 with them, are not built.
+
+**The change.**
+
+- A receiver declared with a union of two or more names (`this: Exec | Load`, a parameter,
+  a field) has one call record for each name, each carrying the union (`oneOf` on the
+  record, not stored). The writer stores the edge when every record of the group is placed,
+  and all on one row (`isSplitUnion` in `src/graph/populate.ts`).
+- `type Ctx = Exec | Load` stores a `ONE_OF` edge to each member, when every member is one
+  name; `null` and `undefined` are left out. The walk (`memberAbove`) takes the members of
+  such a row together and ends with no edge unless all lead to one row.
+- No schema column. `ONE_OF` is a new edge type in the unreleased 1.4.0.
+
+**Measured** (`spikes/s24-union-one-declaration/`), against the cards of `ddd2a7f`:
+
+| Corpus | Call pairs newly agreeing | Newly wrong | Agreeing pairs lost |
+|---|---|---|---|
+| n8n, 80 projects | 608 (55,795 → 56,403; lacks 10,938 → 10,330) | 0 (0 wrong before and after) | 0 |
+| n8n `packages/core` | 11 | 0 | 0 |
+| n8n `packages/cli` | 1 | 0 | 0 |
+| vscode | 42 | 0 | 0 |
+| nest | 0 | 0 | 0 |
+| this repository | 6, all in lines the change added | 0 | 0 |
+
+On n8n the 608 are 505 `this.m()`, 89 `ident.m()` and 14 `this.field.m()`, all to another
+file; 594 are stored as `parameter_type` and 14 as `field_type`. s23 had put the pairs
+behind one-declaration sites at about 618 on n8n and about 87 on vscode. The n8n figure
+holds. The vscode one is half: 42. Not measured why. Inferred from the two counts: s23
+counted every receiver the compiler types with a union, and 144 of vscode's 802 sites are a
+property of another value (`x.f`) or a variable, which this rule does not read; on n8n those
+are 37 of 1,451.
+
+**The review before the commit** (`spikes/s24-union-one-declaration/review/findings.txt`)
+found three things, each reproduced as a failing test before it was fixed:
+
+- **D175**, in `ddd2a7f` already: a call record was placed once for each (name, module,
+  side) in a file, by the rule of the first record. With a value and an alias of one name,
+  `new Dual()` then `c.getNode()` was placed through the alias when `x: Dual` was called
+  first, and `x: Dual` had no edge when it was called second. The rule is now in the key.
+- Four right edges lost, never committed: `(Exec | Load) & OnlyC` was read as the union.
+  A union among the members of an intersection is passed over, as it was.
+- **D176**, two cases in `ddd2a7f` already and three new: after an alias was edited, an
+  incremental run kept or lacked edges a full index does not, when the edit changed the
+  order of the parts, `&` to `|`, or added a part with no row. The comparison that decides
+  who is resolved again now reads order, kind of edge and the unplaced marker.
+
+**A correction to the section above.** "A guard cannot change which declaration the call
+goes to when there is only one" is true of a guard that narrows to some of the members. A
+guard that narrows to a subclass outside the union which declares the method again
+(`x: CA | CB`, `if (x instanceof CB2) x.m()`) does change it, and the stored edge is then
+to the declared type's method. That is the case accepted for a receiver declared with one
+class. None was newly wrong on any corpus above.
+
+**Not done.** The three fixes had no second review pass; the tests and the comparison above
+are what check them. Receivers the extractor does not bind (`x.f.m()`, a local variable
+with no annotation) are untouched. The reviewer did not try a recursive alias called
+directly, enum members, or declarations merged across files.

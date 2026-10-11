@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
 import type { Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry } from '../types.js';
-import { UNLISTED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
+import { UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -1941,6 +1941,8 @@ interface AliasParts {
   readonly members: Set<string>;
   /** Whether every part was read. */
   readonly isWhole: boolean;
+  /** Whether the parents are the members of a union, any one of which a value may be. */
+  readonly isUnion: boolean;
 }
 
 /**
@@ -1953,7 +1955,33 @@ interface AliasParts {
 function aliasPartsOf(aliasNode: SyntaxNode): AliasParts {
   const parts = { parents: [], members: new Set<string>() };
   const value = aliasNode.childForFieldName('value');
-  return { ...parts, isWhole: value !== null && readAliasParts(value, parts, true, 0) };
+  if (value !== null && nodeType(value) === 'union_type') return unionPartsOf(value);
+  return { ...parts, isWhole: value !== null && readAliasParts(value, parts, true, 0), isUnion: false };
+}
+
+/**
+ * The parts of an alias written as a union. `X | undefined` is `X`. A union
+ * of two or more is read only when each member is one name: a member that is
+ * an object type, an intersection or anything unread leaves the alias unread.
+ */
+function unionPartsOf(union: SyntaxNode): AliasParts {
+  const present = membersOf(union).filter((member) => !(nodeType(member) === 'literal_type' && (member.text === 'undefined' || member.text === 'null')));
+  const unread: AliasParts = { parents: [], members: new Set(), isWhole: false, isUnion: false };
+  const [only] = present;
+  if (only === undefined) return unread;
+  if (present.length === 1) {
+    const parts = { parents: [], members: new Set<string>() };
+    return { ...parts, isWhole: readAliasParts(only, parts, true, 0), isUnion: false };
+  }
+  const names = new Set<string>();
+  for (const member of present) {
+    const parts: { parents: string[]; members: Set<string> } = { parents: [], members: new Set() };
+    const isRead = readAliasParts(member, parts, true, 0);
+    const [name] = parts.parents;
+    if (!isRead || name === undefined || parts.parents.length !== 1 || parts.members.size > 0) return unread;
+    names.add(name);
+  }
+  return { parents: [...names], members: new Set(), isWhole: true, isUnion: true };
 }
 
 /** Reads `type` into `parts`. False when it, or a part of it, could not be read. */
@@ -2022,8 +2050,9 @@ function namespaceTypeOf(nested: SyntaxNode): SyntaxNode | null {
 function emitAliasEdges(aliasNode: SyntaxNode, edges: EdgeRecord[]): void {
   const name = aliasNode.childForFieldName('name')?.text ?? null;
   if (name === null) return;
-  for (const parent of aliasPartsOf(aliasNode).parents) {
-    edges.push({ fromName: name, fromLine: nodeStartLine(aliasNode), toName: parent, edgeType: 'MADE_OF' });
+  const parts = aliasPartsOf(aliasNode);
+  for (const parent of parts.parents) {
+    edges.push({ fromName: name, fromLine: nodeStartLine(aliasNode), toName: parent, edgeType: parts.isUnion ? 'ONE_OF' : 'MADE_OF' });
   }
 }
 
@@ -2144,19 +2173,29 @@ function emitCallEdges(
       onCallSite?.(parsed.receiver === null ? 'bare_call_unresolved' : 'unresolved_receiver');
       continue;
     }
+    // A receiver declared with a union: one record for each name in it.
+    const dot = resolved.callee.indexOf('.');
+    const union = dot !== -1 && resolved.callee.slice(0, dot).includes(UNION_SEPARATOR) ? resolved.callee.slice(0, dot) : null;
+    if (union !== null && resolved.resolution !== 'parameter_type' && resolved.resolution !== 'field_type') {
+      onCallSite?.('unresolved_receiver');
+      continue;
+    }
     onCallSite?.('edge_emitted');
     const line = calleeLine(call);
-    edges.push({
-      fromName,
-      fromLine,
-      toName: resolved.callee,
-      ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
-      ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
-      edgeType: 'POTENTIAL_CALL',
-      resolution: resolved.resolution,
-      callLine: line,
-      context: (lines[line - 1] ?? '').trim(),
-    });
+    for (const callee of union === null ? [resolved.callee] : union.split(UNION_SEPARATOR).map((name) => `${name}${resolved.callee.slice(dot)}`)) {
+      edges.push({
+        fromName,
+        fromLine,
+        toName: callee,
+        ...(union === null ? {} : { oneOf: union }),
+        ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
+        ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
+        edgeType: 'POTENTIAL_CALL',
+        resolution: resolved.resolution,
+        callLine: line,
+        context: (lines[line - 1] ?? '').trim(),
+      });
+    }
   }
 }
 
@@ -2290,11 +2329,22 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassS
     return named !== undefined && nodeType(named) === 'identifier' && !isParameterAround(type, named.text) ? { name: named.text, side: 'static' } : null;
   }
   if (t === 'intersection_type') {
-    return membersOf(type).map(read).find((side) => side !== null) ?? null;
+    // A union among the members is passed over, as a member that names no
+    // class is: the one read is the first that names a single class.
+    return membersOf(type).map(read).find((side) => side !== null && !side.name.includes(UNION_SEPARATOR)) ?? null;
   }
   if (t === 'union_type') {
     const present = membersOf(type).filter((member) => !(nodeType(member) === 'literal_type' && (member.text === 'undefined' || member.text === 'null')));
-    return present.length === 1 ? read(present[0]) : null;
+    if (present.length === 1) return read(present[0]);
+    // A union of instances is every one of them: the names, for a call that
+    // has an edge only when all of them lead to one declaration.
+    const sides = present.map(read);
+    const names = new Set<string>();
+    for (const side of sides) {
+      if (side === null || side.side !== 'instance') return null;
+      for (const name of side.name.split(UNION_SEPARATOR)) names.add(name);
+    }
+    return { name: [...names].join(UNION_SEPARATOR), side: 'instance' };
   }
   if (t === 'type_identifier') {
     const typeParameter = typeParameterAround(type, type.text);
@@ -2858,7 +2908,8 @@ function annotationTypeName(node: SyntaxNode): string | null {
   const type = annotation === null ? undefined : typesIn(annotation)[0];
   // `typeof X` is the class and not an instance: a binding has no side to say so.
   const named = type === undefined ? null : classSideOf(type, null);
-  return type === undefined || named === null || named.side !== 'instance' || isDeclaredInABlock(type, named.name) ? null : named.name;
+  if (type === undefined || named === null || named.side !== 'instance') return null;
+  return named.name.split(UNION_SEPARATOR).some((name) => isDeclaredInABlock(type, name)) ? null : named.name;
 }
 
 /**

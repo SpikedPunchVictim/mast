@@ -1,7 +1,7 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-10T21:34:56.346Z",
+  "ran_at": "2026-10-11T05:09:07.384Z",
   "typescript": "5.9.3",
   "label": "interface methods",
   "root": "n8n-ref",
@@ -14,8 +14,8 @@
   "corpus_hash": "8eb64b26d2896eeaf36bf7f35719d4b09c7448adf183a792bd03511455e71620",
   "program_source_files": 9589,
   "repeated_symbol_rows": 4,
-  "wall_ms": 13692,
-  "peak_rss_mb": 2033
+  "wall_ms": 15118,
+  "peak_rss_mb": 1630
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 4965,
@@ -10793,6 +10793,7 @@
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.processLoggedLine > packages/cli/src/eventbus/event-message-classes/event-message-confirm.ts:isEventMessageConfirm",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.processLoggedLine > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getEventMessageObjectByType",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.processLoggedLine > packages/workflow/src/utils.ts:jsonParse",
+    "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.putMessage > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:AbstractEventMessage.serialize",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.readFromFileByExecutionId > packages/@n8n/backend-common/src/logging/logger.ts:Logger.error",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.readFromFileByExecutionId > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:isEventMessageOptions",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.readFromFileByExecutionId > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getEventMessageObjectByType",
@@ -29846,7 +29847,6 @@
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.constructor > packages/@n8n/di/src/di.ts:ContainerClass.get",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getInstance > packages/@n8n/di/src/di.ts:ContainerClass.get",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getInstance > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.startThread",
-    "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.putMessage > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:AbstractEventMessage.serialize",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.spawnThread > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.startThread",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.startThread > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.spawnThread",
     "packages/cli/src/events/relays/telemetry.event-relay.ts:TelemetryEventRelay.getOtelTelemetryInfo > packages/@n8n/di/src/di.ts:ContainerClass.get",
@@ -104286,6 +104286,7 @@
     "packages/cli/src/evaluation.ee/evaluation-concurrency.helper.ts:resolveEvaluationConcurrencyLimit > packages/cli/src/license.ts:License.getPlanName",
     "packages/cli/src/evaluation.ee/insights/eval-insights.service.ts:EvalInsightsService.generateValidated > packages/@n8n/agents/src/sdk/agent.ts:Agent.generate",
     "packages/cli/src/evaluation.ee/metric-scales.ts:resolveConfigMetricScales > packages/@n8n/db/src/repositories/evaluation-config.repository.ts:EvaluationConfigRepository.findByIdAndWorkflowId",
+    "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.putMessage > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:AbstractEventMessage.serialize",
     "packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts:ModulesHooksRegistry.addHooks > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.addHandler",
     "packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts:duplicateBinaryDataToParent > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.duplicateBinaryData",
     "packages/cli/src/execution-lifecycle/execution-lifecycle-hooks.ts:hookFunctionsExternalHooks > packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.addHandler",
@@ -119709,6 +119710,7 @@
     "packages/cli/src/evaluation.ee/test-runner/test-runner.service.ee.ts:TestRunnerService.executeTestRun > packages/cli/src/evaluation.ee/test-runner/evaluation-metrics.ee.ts:EvaluationMetrics.getAggregatedMetrics",
     "packages/cli/src/evaluation.ee/test-runner/test-runner.service.ee.ts:TestRunnerService.executeTestRun > packages/cli/src/evaluation.ee/test-runner/evaluation-metrics.ee.ts:EvaluationMetrics.mergeContribution",
     "packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:WorkflowCompilerService.modelExpectsResourceLocator > packages/workflow/src/node-helpers.ts:displayParameter",
+    "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.putMessage > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:AbstractEventMessage.serialize",
     "packages/cli/src/eventbus/message-event-bus/message-event-bus.ts:MessageEventBus.initialize > packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getInstance",
     "packages/cli/src/events/relays/telemetry.event-relay.ts:TelemetryEventRelay.workflowCreated > packages/workflow/src/telemetry-helpers.ts:generateNodesGraph",
     "packages/cli/src/events/relays/telemetry.event-relay.ts:TelemetryEventRelay.workflowPostExecute > packages/workflow/src/telemetry-helpers.ts:extractLastExecutedNodeCredentialData",
@@ -120506,7 +120508,6 @@
     "packages/cli/src/evaluation.ee/test-runner/test-runner.service.ee.ts:TestRunnerService.executeTestRun > packages/@n8n/typeorm/src/entity-manager/EntityManager.ts:EntityManager.transaction",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.constructor > packages/@n8n/di/src/di.ts:ContainerClass.get",
     "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.getInstance > packages/@n8n/di/src/di.ts:ContainerClass.get",
-    "packages/cli/src/eventbus/message-event-bus-writer/message-event-bus-log-writer.ts:MessageEventBusLogWriter.putMessage > packages/cli/src/eventbus/event-message-classes/abstract-event-message.ts:AbstractEventMessage.serialize",
     "packages/cli/src/events/relays/telemetry.event-relay.ts:TelemetryEventRelay.getOtelTelemetryInfo > packages/@n8n/di/src/di.ts:ContainerClass.get",
     "packages/cli/src/execution-lifecycle/execute-error-workflow.ts:executeErrorWorkflow > packages/@n8n/backend-common/src/logging/logger.ts:Logger.debug",
     "packages/cli/src/execution-lifecycle/execute-error-workflow.ts:executeErrorWorkflow > packages/@n8n/backend-common/src/logging/logger.ts:Logger.error",

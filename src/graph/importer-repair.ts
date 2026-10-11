@@ -1,5 +1,6 @@
 import { WHOLE_MODULE, type ImportRecord } from '../ast/types.js';
-import { PARENT_EDGE_TYPES, type Db } from './db.js';
+import { sql } from 'kysely';
+import { EdgeType, PARENT_EDGE_TYPES, type Db } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { fieldNamesOf } from './class-fields.js';
@@ -307,14 +308,23 @@ export interface ClassRef {
   readonly name: string;
 }
 
-/** Each class with a stored `EXTENDS` edge, and what it extends. Keyed by `classKey`. */
-export type Hierarchy = ReadonlyMap<string, { readonly child: ClassRef; readonly parents: readonly ClassRef[] }>;
+/** A parent of a row, and the kind of edge that says so. */
+export interface ParentRef extends ClassRef {
+  readonly edgeType: string;
+}
+
+/**
+ * Each row with a stored parent edge, and its parents in the order they are
+ * written. A parent with no row is there as the row itself, under
+ * `UNPLACED_PARENT`. Keyed by `classKey`.
+ */
+export type Hierarchy = ReadonlyMap<string, { readonly child: ClassRef; readonly parents: readonly ParentRef[] }>;
 
 export function classKey(ref: ClassRef): string {
   return `${ref.path}\n${ref.name}`;
 }
 
-/** Every stored `EXTENDS` and `MADE_OF` edge. Read before a write to know what the write removes. */
+/** Every stored parent edge. Read before a write to know what the write removes. */
 export async function readHierarchy(db: Db): Promise<Hierarchy> {
   const rows = await db
     .selectFrom('edges as e')
@@ -322,23 +332,29 @@ export async function readHierarchy(db: Db): Promise<Hierarchy> {
     .innerJoin('files as child_f', 'child_f.id', 'child.file_id')
     .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
     .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
-    .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName'])
-    .where('e.edge_type', 'in', PARENT_EDGE_TYPES)
+    .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
+    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+    .orderBy(sql`e.rowid`)
     .execute();
-  const hierarchy = new Map<string, { child: ClassRef; parents: ClassRef[] }>();
+  const hierarchy = new Map<string, { child: ClassRef; parents: ParentRef[] }>();
   for (const row of rows) {
     const child = { path: row.childPath, name: row.childName };
     const entry = hierarchy.get(classKey(child)) ?? { child, parents: [] };
-    entry.parents.push({ path: row.parentPath, name: row.parentName });
+    entry.parents.push({ path: row.parentPath, name: row.parentName, edgeType: row.edgeType });
     hierarchy.set(classKey(child), entry);
   }
   return hierarchy;
 }
 
-/** The classes whose parents differ between two readings. */
+/**
+ * The classes whose parents differ between two readings: another parent, the
+ * same ones in another order, or under another kind of edge. Each of the three
+ * changes what a walk up from the class finds (`memberAbove`), so none of them
+ * is put aside by sorting or by comparing the names alone (D176).
+ */
 export function classesWithChangedParents(before: Hierarchy, after: Hierarchy): ClassRef[] {
   const parentsIn = (hierarchy: Hierarchy, key: string): string =>
-    (hierarchy.get(key)?.parents ?? []).map(classKey).sort().join('\n\n');
+    (hierarchy.get(key)?.parents ?? []).map((parent) => `${parent.edgeType}\n${classKey(parent)}`).join('\n\n');
   const changed: ClassRef[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     if (parentsIn(before, key) === parentsIn(after, key)) continue;

@@ -91,6 +91,13 @@ export const UNLISTED_MEMBERS = '*';
 export const UNNAMED_PARENT = '?';
 
 /**
+ * Between the names of a union a receiver is declared with (`A|B`), where one
+ * name would be. No type name has it. A call record is written for each name,
+ * with the whole in `oneOf`.
+ */
+export const UNION_SEPARATOR = '|';
+
+/**
  * What a namespace import's local name stands for in an import record's
  * `aliases`: every export of the module. No export can have this name.
  */
@@ -173,6 +180,14 @@ export interface EdgeRecord {
    * knowledge, which is placed by name.
    */
   readonly importModule?: string | null;
+  /**
+   * On a call whose receiver is declared with a union: the union, as the names
+   * written joined by `UNION_SEPARATOR`. One record is written for each name,
+   * and the call has an edge only when every one of them is placed on the same
+   * row: the members then inherit the method from one declaration. With two
+   * rows, or a name that is not placed, none of the records has an edge.
+   */
+  readonly oneOf?: string;
   /**
    * On a `this_method` or `super_method` call written in a static method,
    * where `this` is the class and `super` the class above it, so the member
