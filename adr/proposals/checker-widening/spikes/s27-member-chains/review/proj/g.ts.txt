@@ -1,0 +1,82 @@
+import { Tool, SubTool, SubTool2, Other, Third, makeSub } from './lib/tool';
+import { Holder, Wrapper, getWrapper, getAny } from './lib/holder';
+
+class P { a: Tool = new Tool(); }
+declare function dec(...args: unknown[]): any;
+// modifiers on a re-declared field
+class M01 extends P { override a = makeSub(); i(): void { this.a.run(); } }
+export function m01(c: M01): void { c.a.run(); }
+class M02 extends P { protected override readonly a = makeSub(); i(): void { this.a.run(); } }
+class M03 extends P { @dec() a = makeSub(); i(): void { this.a.run(); } }
+export function m03(c: M03): void { c.a.run(); }
+class M04 extends P { declare a; i(): void { this.a.run(); } }
+class M05 extends P { a; constructor() { super(); this.a = makeSub(); } i(): void { this.a.run(); } }
+export function m05(c: M05): void { c.a.run(); }
+class M06 extends P { constructor(override readonly a = makeSub()) { super(); } }
+export function m06(c: M06): void { c.a.run(); }
+class M07 extends P { `a` = makeSub(); }
+class M08 extends P { 'a': SubTool = new SubTool(); i(): void { this.a.run(); } }
+class M09 extends P { "a"?: SubTool; }
+export function m09(c: M09): void { c.a.run(); }
+// omit + replace, the usual way to re-type a member
+type OH = Omit<Holder, 'tool'> & { tool: Other };
+export function m10(x: OH): void { x.tool.run(); }
+class M11 { oh!: OH; }
+export function m11(c: M11): void { c.oh.tool.run(); }
+interface OH2 extends Omit<Holder, 'tool'> { tool: Other }
+export function m12(x: OH2): void { x.tool.run(); x.self.tool.run(); }
+type HW = Holder | Wrapper; type HW2 = Holder & Wrapper; type WH2 = Wrapper & Holder;
+export function m13(x: HW): void { x.tool.run(); }
+export function m14(x: HW2, y: WH2): void { x.tool.run(); }
+export function m14b(y: WH2): void { y.tool.run(); }
+// narrowing by a guard
+class SubHolder extends Holder { declare tool: SubTool; }
+class M15 { h: Holder = new Holder(); }
+export function m15(c: M15): void { if (c.h instanceof SubHolder) { c.h.tool.run(); } }
+export function m16(h: Holder): void { if (h instanceof SubHolder) { h.tool.run(); } }
+export function m17(h: Holder): void { if (!(h instanceof SubHolder)) return; h.tool.run(); }
+// typeof as the type of the first name
+export function m18(k: typeof Holder): void { k.shared.run(); k.tool.run(); }
+export function m19(k: typeof Wrapper): void { new k().tool.run(); }
+// merged namespace blocks
+class Tool9 { run(): void {} }
+namespace NM { export class Tool9 { run(): void {} } }
+namespace NM { export class H9 { a: Tool9 = new Tool9(); b = new Tool9(); } }
+export function m20(h: NM.H9): void { h.a.run(); h.b.run(); }
+export class TopH9 { a: Tool9 = new Tool9(); }
+export function m21(h: TopH9): void { h.a.run(); }
+// a class and a const of one name, a class and an interface
+interface Thing { next: Holder; run(): void }
+const Thing = { next: getWrapper() };
+export function m22(t: Thing): void { t.next.tool.run(); }
+export function m23(): void { Thing.next.tool.run(); }
+// a generic parent
+class GP<T> { v!: T; h!: Holder; }
+class GC extends GP<Wrapper> { i(): void { this.v.tool.run(); this.h.tool.run(); } }
+export function m24(c: GC): void { c.v.tool.run(); c.h.tool.run(); }
+// a member re-declared by an index signature only, and by assignment in a constructor
+class M25 extends P { [k: string]: any; }
+export function m25(c: M25): void { c.a.run(); }
+// the field of a field of `this`, where the first is declared with a union below
+class M26 { h: Holder = new Holder(); }
+class M27 extends M26 { declare h: Holder & { tool: SubTool }; i(): void { this.h.tool.run(); } }
+export function m27(c: M27): void { c.h.tool.run(); }
+// generic wrappers named like library ones, declared in the file
+type Partial2<T> = { [K in keyof T]?: T[K] };
+class M28 { p!: Partial2<Holder>; a!: Awaited<Promise<Holder>>; e!: Exclude<Holder | Wrapper, Wrapper>; x!: Extract<Holder | Wrapper, Wrapper>; }
+export function m28a(c: M28): void { c.p.tool.run(); }
+export function m28b(c: M28): void { c.a.tool.run(); }
+export function m28c(c: M28): void { c.e.tool.run(); }
+export function m28d(c: M28): void { c.x.tool.run(); }
+// a setter-only and method-only shadow on a class in the middle
+class M29 extends Holder { set tool(v: Tool) {} }
+class M30 extends Holder { get tool(): SubTool { return new SubTool(); } }
+class M31 { a: M29 = new M29(); b: M30 = new M30(); }
+export function m31a(c: M31): void { c.a.tool.run(); }
+export function m31b(c: M31): void { c.b.tool.run(); }
+// awaited
+class M32 { p!: Promise<Holder>; h: Holder = new Holder(); async i(): Promise<void> { (await this.p).tool.run(); (await this.h).tool.run(); } }
+class M33 extends M32 { async j(): Promise<void> { (await this.p).tool.run(); (await this.h).tool.run(); } }
+// static of an instance-typed first name, instance of a class name
+export function m34(h: Holder): void { h.shared.run(); }
+export function m35(): void { Wrapper.holder.tool.run(); Wrapper.tool.run(); }

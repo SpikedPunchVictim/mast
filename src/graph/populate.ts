@@ -1,6 +1,6 @@
 import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
-import type { Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
-import { UNLISTED_MEMBERS } from '../ast/types.js';
+import type { ChainStep, Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import { TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
@@ -810,7 +810,47 @@ async function replaceChunksInline(
  * Unresolved names are silently skipped (external or not-yet-indexed).
  */
 export async function insertEdges(db: Db, filePath: string, edges: readonly EdgeRecord[]): Promise<void> {
-  await insertEdgesReportingUnresolved(db, filePath, edges);
+  await insertMemberTypes(db, filePath, edges.filter((e) => e.edgeType === TYPED_AS));
+  await insertEdgesReportingUnresolved(db, filePath, edges.filter((e) => e.edgeType !== TYPED_AS));
+}
+
+/** The kinds of row a member's type can be: one with members of its own. */
+const TYPE_KINDS_WITH_MEMBERS: readonly string[] = ['class', 'interface', 'type'];
+
+/**
+ * Stores what each `TYPED_AS` record says a member is: the row of the type it
+ * names, placed by the file's own evidence as the target of an `extends` is
+ * (D085). A record whose type has no row, or a row that is not a class, an
+ * interface or a type alias, stores nothing, and a walk that reaches the
+ * member stops there. Two records for one member (a field declared twice,
+ * which does not compile) keep the first.
+ */
+async function insertMemberTypes(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  if (records.length === 0) return;
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  const imports = fileImportIndexLoader(db, file.id);
+  const typeRows = new Map<string, number | null>();
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; type_id: number }[] = [];
+  for (const record of records) {
+    const { member } = record;
+    if (member === undefined) continue;
+    const owner_id = await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
+    if (owner_id === null) continue;
+    const meaning: Meaning = member.constructed === true ? 'value' : 'type';
+    const key = `${meaning}::${record.toName}::${String(record.importModule)}`;
+    if (!typeRows.has(key)) {
+      const placed = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, meaning);
+      const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+      typeRows.set(key, row !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(row.kind) ? placed : null);
+    }
+    const type_id = typeRows.get(key) ?? null;
+    if (type_id === null) continue;
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, type_id });
+  }
+  for (const batch of chunkRowsForSqlite(values)) {
+    await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
 }
 
 /** A row of the file the records come from, that an edge can start at. */
@@ -934,7 +974,7 @@ async function insertEdgesReportingUnresolved(
   // different symbols (the constructor, the class), and a receiver declared
   // `x: X` reads a type alias `X` where `new X()` names the value (D175).
   const callKey = (e: EdgeRecord): string =>
-    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}`;
+    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${chainKey(e)}`;
   const callEdgesByKey = new Map<string, EdgeRecord>();
   for (const e of edges) {
     if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByKey.has(callKey(e))) {
@@ -945,12 +985,21 @@ async function insertEdgesReportingUnresolved(
   // A member the receiver's class does not declare is looked for on the
   // classes above it (`resolveInheritedMember`).
   const callToMap = new Map<string, number>();
+  // The rows a chained call was placed by reading, with the file of each.
+  const chainReads = new Map<number, number>();
   for (const [key, edge] of callEdgesByKey) {
     const placer = importPlacerFor(imports, edge.importModule);
-    const targetId =
-      (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
-      (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge)));
+    const targetId = edge.through !== undefined
+      ? await resolveThroughChain(db, fromFile.id, placer, edge, edge.through, chainReads)
+      : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
+        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge)));
     if (targetId !== null) callToMap.set(key, targetId);
+  }
+  // Kept whether or not the walk ended in an edge: a change to any of these
+  // rows can change where it ends, and the file's own rows are its own.
+  const readRows = [...chainReads].filter(([, fileId]) => fileId !== fromFile.id).map(([to_id]) => ({ from_file_id: fromFile.id, to_id }));
+  for (const batch of chunkRowsForSqlite(readRows)) {
+    await db.insertInto('chain_reads').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
 
   // RE_EXPORTS edges: resolve each unique (toName, toResolvedPath) pair once,
@@ -1069,7 +1118,26 @@ export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): 
         .select('from_f.path')
         .where('r.to_file_id', 'in', idBatch)
         .execute();
-      for (const row of [...byEdge, ...byStar]) holders.add(row.path);
+      // A member's stored type and a row a chained call read are references
+      // into the file too, and go by the same cascade.
+      const byMemberType = await db
+        .selectFrom('member_types as m')
+        .innerJoin('symbols as to_s', 'to_s.id', 'm.type_id')
+        .innerJoin('symbols as from_s', 'from_s.id', 'm.owner_id')
+        .innerJoin('files as from_f', 'from_f.id', 'from_s.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byChainRead = await db
+        .selectFrom('chain_reads as r')
+        .innerJoin('symbols as to_s', 'to_s.id', 'r.to_id')
+        .innerJoin('files as from_f', 'from_f.id', 'r.from_file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead]) holders.add(row.path);
     }
   }
   for (const path of paths) holders.delete(path);
@@ -1094,6 +1162,11 @@ export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void
     .where((eb) => eb.or([eb('resolution', 'is', null), eb('resolution', '!=', 'checker')]))
     .execute();
   await db.deleteFrom('re_export_files').where('from_file_id', '=', file.id).execute();
+  await db
+    .deleteFrom('member_types')
+    .where('owner_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
+    .execute();
+  await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
 }
 
 /** What pass 2 needs from one file's extraction. */
@@ -1354,6 +1427,28 @@ async function resolveInheritedMember(
   return typeof found === 'number' ? found : null;
 }
 
+/** A row a walk for a member is on. */
+interface WalkRow {
+  readonly id: number;
+  readonly name: string;
+  readonly file_id: number;
+  readonly kind: string;
+}
+
+/**
+ * What a row answers when asked for a member: the row found, `'stop'` when it
+ * declares the member in a way that ends the walk, null when it does not
+ * declare it and the rows above are to be asked.
+ */
+type Probe = (row: WalkRow) => Promise<number | 'stop' | null>;
+
+/** The method `member` (`.name`) of a row: its symbol, or a stop at a field of the name. */
+function methodProbe(db: Db, member: string, side: MemberSide): Probe {
+  return async (row) =>
+    (await resolveSameFileScoped(db, row.file_id, `${row.name}${member}`, side)) ??
+    ((await declaresField(db, row.file_id, row.name, side, member.slice(1))) ? 'stop' : null);
+}
+
 /**
  * The member of the nearest row above `current`, parents in the order they are
  * written and each with all above it before the next. `'stop'` when the walk
@@ -1361,15 +1456,31 @@ async function resolveInheritedMember(
  * alias reached from a class or for a static member, or a type alias that has
  * a part nobody read. Null when nothing above declares the member.
  */
-async function memberAbove(
+function memberAbove(
   db: Db,
-  current: { readonly id: number; readonly name: string; readonly file_id: number; readonly kind: string },
+  current: WalkRow,
   member: string,
   side: MemberSide,
   passed: Set<number>,
 ): Promise<number | 'stop' | null> {
+  return firstAbove(db, current, side, methodProbe(db, member, side), passed);
+}
+
+/**
+ * `memberAbove` for any question a row can be asked. Each row asked, and
+ * `current`, whose parents were read, goes into `reads` when it is given.
+ */
+async function firstAbove(
+  db: Db,
+  current: WalkRow,
+  side: MemberSide,
+  probe: Probe,
+  passed: Set<number>,
+  reads?: Map<number, number>,
+): Promise<number | 'stop' | null> {
   if (passed.has(current.id)) return null;
   passed.add(current.id);
+  reads?.set(current.id, current.file_id);
   const parents = await db
     .selectFrom('edges as e')
     .innerJoin('symbols as p', 'p.id', 'e.to_id')
@@ -1383,10 +1494,8 @@ async function memberAbove(
     // A type alias is not a value: it has no static side, and the name after
     // `extends` in a class is the value of that name, which is another row's.
     if (parent.kind === ALIAS_KIND && (side === 'static' || current.kind === 'class')) return 'stop';
-    const declared = await resolveSameFileScoped(db, parent.file_id, `${parent.name}${member}`, side);
-    if (declared !== null) return declared;
-    if (await declaresField(db, parent.file_id, parent.name, side, member.slice(1))) return 'stop';
-    return memberAbove(db, parent, member, side, seen);
+    reads?.set(parent.id, parent.file_id);
+    return (await probe(parent)) ?? firstAbove(db, parent, side, probe, seen, reads);
   };
   // A union: the value is any one of its members, so the member is theirs
   // only when every one of them leads to the same declaration. Each is walked
@@ -1408,13 +1517,104 @@ async function memberAbove(
   return (await declaresField(db, current.file_id, current.name, 'instance', UNLISTED_MEMBERS)) ? 'stop' : null;
 }
 
+/** The members a chained call reads, as part of the key its placing is kept under. */
+function chainKey(edge: EdgeRecord): string {
+  return (edge.through ?? []).map((step) => `${step.member}${step.called === true ? '()' : ''}${step.awaited === true ? '!' : ''}`).join('.');
+}
+
+/**
+ * The stored type of `step` on a row: what the rows of its name in its file
+ * say the member is. `'stop'` when they say two things, when the type is
+ * inside a promise the step does not await, and when the row declares the
+ * member with no stored type, which is the nearest declaration all the same.
+ */
+function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
+  return async (row) => {
+    const typed = await db
+      .selectFrom('member_types as m')
+      .innerJoin('symbols as o', 'o.id', 'm.owner_id')
+      .select(['m.type_id', 'm.awaited'])
+      .distinct()
+      .where('o.file_id', '=', row.file_id)
+      .where('o.name', '=', row.name)
+      .where('m.member', '=', step.member)
+      .where('m.is_static', '=', side === 'static' ? 1 : 0)
+      .where('m.is_call', '=', step.called === true ? 1 : 0)
+      .execute();
+    const [only] = typed;
+    if (only !== undefined) return typed.length === 1 && (only.awaited === 0 || step.awaited === true) ? only.type_id : 'stop';
+    const declares =
+      (await declaresField(db, row.file_id, row.name, side, step.member)) ||
+      (await resolveSameFileScoped(db, row.file_id, `${row.name}.${step.member}`, side)) !== null;
+    return declares ? 'stop' : null;
+  };
+}
+
+/**
+ * The target of a call through a chain (`a.b.c.m()`): the receiver is placed
+ * as its rule places it, each member of `through` is read by the type stored
+ * for it on the row reached so far or on the nearest row above that declares
+ * it, and the method is looked for on the last row as on any receiver's type.
+ * Null, and so no edge, as soon as a member has no stored type.
+ *
+ * Every row read on the way goes into `reads`, found or not: the answer
+ * depends on each of them, and they belong to other files.
+ */
+async function resolveThroughChain(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  edge: EdgeRecord,
+  through: readonly ChainStep[],
+  reads: Map<number, number>,
+): Promise<number | null> {
+  const dot = edge.toName.indexOf('.');
+  const rootSide = memberSideOf(edge);
+  if (rootSide === null || dot === -1) return null;
+  const className = edge.toName.slice(0, dot);
+  const rowOf = (id: number | null): Promise<WalkRow | undefined> =>
+    id === null ? Promise.resolve(undefined) : db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', id).executeTakeFirst();
+
+  let current = await rowOf(
+    edge.resolution === 'this_method'
+      ? await resolveSameFileScoped(db, fromFileId, className)
+      : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className),
+  );
+  // As for a call with no chain: a type alias is read for a receiver declared
+  // with it, and is not the value that `X.a`, `new X()` and `this` name.
+  const isDeclaredType = edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
+  if (current?.kind === ALIAS_KIND && (rootSide === 'static' || !isDeclaredType)) return null;
+
+  let side = rootSide;
+  for (const step of through) {
+    if (current === undefined) return null;
+    reads.set(current.id, current.file_id);
+    const probe = memberTypeProbe(db, step, side);
+    const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
+    current = typeof typed === 'number' ? await rowOf(typed) : undefined;
+    side = 'instance';
+  }
+  if (current === undefined) return null;
+  reads.set(current.id, current.file_id);
+  const method = methodProbe(db, edge.toName.slice(dot), 'instance');
+  const found = (await method(current)) ?? (await firstAbove(db, current, 'instance', method, new Set(), reads));
+  return typeof found === 'number' ? found : null;
+}
+
 /** The `kind` of a type alias's row. */
 const ALIAS_KIND = 'type';
 
-/** Whether a row called `name` in the file lists `field` among its fields of that side. */
+/**
+ * Whether a row called `name` in the file lists `field` among its fields of
+ * that side, or has a field there that nobody could name (`UNNAMED_MEMBERS`),
+ * which may be this one.
+ */
 async function declaresField(db: Db, fileId: number, name: string, side: MemberSide, field: string): Promise<boolean> {
   const rows = await db.selectFrom('symbols').select('fields').where('file_id', '=', fileId).where('name', '=', name).execute();
-  return rows.some((row) => fieldNamesOf(row.fields)[side].includes(field));
+  return rows.some((row) => {
+    const names = fieldNamesOf(row.fields)[side];
+    return names.includes(field) || names.includes(UNNAMED_MEMBERS);
+  });
 }
 
 /** A row's static flag, with a row written before the column existed read as not static. */

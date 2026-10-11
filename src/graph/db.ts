@@ -124,6 +124,28 @@ interface ReExportFilesTable {
 }
 
 /**
+ * What a member of a class or an interface is declared to be: the row of the
+ * one type its annotation names. A member with no row here has no annotation,
+ * or one that names no single indexed type.
+ */
+interface MemberTypesTable {
+  readonly owner_id: number;
+  readonly member: string;
+  readonly is_static: number;
+  /** 1 when `type_id` is what calling the member returns, 0 when it is what reading it gives. */
+  readonly is_call: number;
+  /** 1 when the type is written inside `Promise<…>`. */
+  readonly awaited: number;
+  readonly type_id: number;
+}
+
+/** A row that a chained call in the file was placed by reading, whether or not it got an edge. */
+interface ChainReadsTable {
+  readonly from_file_id: number;
+  readonly to_id: number;
+}
+
+/**
  * Files whose edges are waiting to be resolved again: a run found them
  * affected by another file's change and stopped before reaching them
  * (`graph/importer-repair.ts`). Keyed by file id so that re-writing or deleting
@@ -321,6 +343,8 @@ export interface MastDatabase {
   readonly symbols: SymbolsTable;
   readonly edges: EdgesTable;
   readonly re_export_files: ReExportFilesTable;
+  readonly member_types: MemberTypesTable;
+  readonly chain_reads: ChainReadsTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
   readonly reexport_aliases: ReexportAliasesTable;
@@ -385,6 +409,24 @@ CREATE TABLE IF NOT EXISTS re_export_files (
   to_file_id    INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   PRIMARY KEY (from_file_id, to_file_id)
 );
+
+CREATE TABLE IF NOT EXISTS member_types (
+  owner_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member     TEXT NOT NULL,
+  is_static  INTEGER NOT NULL,
+  is_call    INTEGER NOT NULL,
+  awaited    INTEGER NOT NULL,
+  type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (owner_id, member, is_static, is_call)
+);
+CREATE INDEX IF NOT EXISTS idx_member_types_type ON member_types(type_id);
+
+CREATE TABLE IF NOT EXISTS chain_reads (
+  from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  to_id         INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (from_file_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS idx_chain_reads_to ON chain_reads(to_id);
 
 CREATE TABLE IF NOT EXISTS edge_repair_pending (
   file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE

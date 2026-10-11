@@ -1,0 +1,159 @@
+before: eval-suite/baselines/mast.json
+after:  $T/s28/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 9         9         9         0         0         0         0
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1208      1163      1163         0        45         0         0
+                                            +60       +64       +64         .        -4         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       827       827       827         0         0         0         0
+                                            +10       +10       +10         .         .         .         .
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                    986       986       986         0         0         0         0
+                                            +27       +27       +27         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            557       557       557         0         0         0         0
+                                            +20       +20       +20         .         .         .         .
+symbol: interface                           219       219       219         0         0         0         0
+                                             +5        +5        +5         .         .         .         .
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 66        66        66         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: absent -> agree (71)
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:instanceNameIn
+    src/ast/extractors/typescript.ts:assignedOnThis > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:assignedOnThis > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:classFieldsOf > src/ast/extractors/typescript.ts:assignedOnThis
+    src/ast/extractors/typescript.ts:classFieldsOf > src/ast/extractors/typescript.ts:fieldNameOf
+    src/ast/extractors/typescript.ts:classSideOf > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:emitChunksForNode > src/ast/extractors/typescript.ts:isMergedWithNamespace
+    src/ast/extractors/typescript.ts:emitClassEdges > src/ast/extractors/typescript.ts:emitMemberTypes
+    src/ast/extractors/typescript.ts:emitInterfaceEdges > src/ast/extractors/typescript.ts:emitMemberTypes
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:constructionIn
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:instanceNameIn
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:isStaticMember
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:nodeChildren
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:extractEdges > src/ast/extractors/typescript.ts:languageFromExt
+    src/ast/extractors/typescript.ts:fieldNameOf > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:instanceNameIn > src/ast/extractors/typescript.ts:classSideOf
+    src/ast/extractors/typescript.ts:instanceNameIn > src/ast/extractors/typescript.ts:isDeclaredInABlock
+    ... 51 more, in the JSON
+  edge: POTENTIAL_CALL: agree -> absent (11)
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:classSideOf
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:isDeclaredInABlock
+    src/ast/extractors/typescript.ts:annotationTypeName > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:resolveCallSite > src/ast/extractors/typescript.ts:methodOfConstructed
+    src/ast/extractors/typescript.ts:resolveCallSite > src/ast/extractors/typescript.ts:resolveName
+    src/ast/extractors/typescript.ts:resolveCallSite > src/ast/extractors/typescript.ts:visibleDeclaration
+    src/ast/extractors/typescript.ts:resolveCallSite > src/graph/local-type-env.ts:LocalTypeEnvironment.namespaceModule
+    src/ast/extractors/typescript.ts:resolveCallSite > src/graph/local-type-env.ts:LocalTypeEnvironment.resolveCall
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:declaresField
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:memberAbove
+    src/graph/populate.ts:memberAbove > src/graph/populate.ts:resolveSameFileScoped
+  edge: POTENTIAL_CALL: lacks -> agree (4)
+    src/mcp/tools/_helpers.ts:isIndexEmpty > src/store/sqliteChunkStore.ts:ChunkStore.chunkCount
+    src/mcp/tools/_helpers.ts:unindexedFilesField > src/mcp/freshness-probe.ts:FreshnessProbe.peekUnindexed
+    src/mcp/tools/exports.ts:registerExportsTool > src/store/sqliteChunkStore.ts:ChunkStore.getChunksByFilePath
+    src/mcp/tools/reindex.ts:registerReindexTool > src/mcp/freshness-probe.ts:FreshnessProbe.invalidate
+  import: named binding: absent -> agree (10)
+    src/ast/extractors/typescript.ts { ChainStep } from '../types.js'
+    src/ast/extractors/typescript.ts { TYPED_AS } from '../types.js'
+    src/ast/extractors/typescript.ts { TypedMember } from '../types.js'
+    src/ast/extractors/typescript.ts { UNNAMED_MEMBERS } from '../types.js'
+    src/graph/populate.ts { ChainStep } from '../ast/types.js'
+    src/graph/populate.ts { TYPED_AS } from '../ast/types.js'
+    src/graph/populate.ts { UNNAMED_MEMBERS } from '../ast/types.js'
+    src/indexer/edge-repair.ts { findChainReaders } from '../graph/importer-repair.js'
+    src/indexer/edge-repair.ts { ownersWithChangedMemberTypes } from '../graph/importer-repair.js'
+    src/indexer/edge-repair.ts { readMemberTypes } from '../graph/importer-repair.js'
+  symbol flag: is_exported: absent -> agree (27)
+    src/ast/extractors/typescript.ts:assignedOnThis exported=false
+    src/ast/extractors/typescript.ts:emitMemberTypes exported=false
+    src/ast/extractors/typescript.ts:fieldNameOf exported=false
+    src/ast/extractors/typescript.ts:instanceNameIn exported=false
+    src/ast/extractors/typescript.ts:isMergedWithNamespace exported=false
+    src/ast/extractors/typescript.ts:parseChain exported=false
+    src/ast/extractors/typescript.ts:resolveReceiver exported=false
+    src/ast/extractors/typescript.ts:unwrapValue exported=false
+    src/ast/types.ts:ChainStep exported=true
+    src/ast/types.ts:TypedMember exported=true
+    src/graph/db.ts:ChainReadsTable exported=false
+    src/graph/db.ts:MemberTypesTable exported=false
+    src/graph/importer-repair.ts:MemberTypes exported=true
+    src/graph/importer-repair.ts:findChainReaders exported=true
+    src/graph/importer-repair.ts:ownersWithChangedMemberTypes exported=true
+    src/graph/importer-repair.ts:readMemberTypes exported=true
+    src/graph/populate.ts:Probe exported=false
+    src/graph/populate.ts:WalkRow exported=false
+    src/graph/populate.ts:chainKey exported=false
+    src/graph/populate.ts:firstAbove exported=false
+    ... 7 more, in the JSON
+  symbol: function: absent -> agree (20)
+    src/ast/extractors/typescript.ts:assignedOnThis
+    src/ast/extractors/typescript.ts:emitMemberTypes
+    src/ast/extractors/typescript.ts:fieldNameOf
+    src/ast/extractors/typescript.ts:instanceNameIn
+    src/ast/extractors/typescript.ts:isMergedWithNamespace
+    src/ast/extractors/typescript.ts:parseChain
+    src/ast/extractors/typescript.ts:resolveReceiver
+    src/ast/extractors/typescript.ts:unwrapValue
+    src/graph/importer-repair.ts:findChainReaders
+    src/graph/importer-repair.ts:ownersWithChangedMemberTypes
+    src/graph/importer-repair.ts:readMemberTypes
+    src/graph/populate.ts:chainKey
+    src/graph/populate.ts:firstAbove
+    src/graph/populate.ts:insertMemberTypes
+    src/graph/populate.ts:memberTypeProbe
+    src/graph/populate.ts:methodProbe
+    src/graph/populate.ts:resolveThroughChain
+    src/indexer/__tests__/graph-fixture.ts:expectMemberTypes
+    src/indexer/edge-repair.ts:memberTypeChanges
+    src/indexer/edge-repair.ts:rememberMemberTypes
+  symbol: interface: absent -> agree (5)
+    src/ast/types.ts:ChainStep
+    src/ast/types.ts:TypedMember
+    src/graph/db.ts:ChainReadsTable
+    src/graph/db.ts:MemberTypesTable
+    src/graph/populate.ts:WalkRow
+  symbol: type: absent -> agree (2)
+    src/graph/importer-repair.ts:MemberTypes
+    src/graph/populate.ts:Probe
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 341       341       341         0         0         0         0
+                                             +8        +8        +8         .         .         .         .
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          66        66        66         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+call edge, stored as same_file              714       714       714         0         0         0         0
+                                            +52       +52       +52         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         4         4         0         1         0         0
+                                              .        +4        +4         .        -4         .         .
+call written as f(), other file             345       341       341         0         4         0         0
+                                             +8        +8        +8         .         .         .         .
+call written as f(), same file              715       714       714         0         1         0         0
+                                            +52       +52       +52         .         .         .         .
+call written as ident.m(), other file        37        31        31         0         6         0         0
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

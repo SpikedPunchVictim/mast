@@ -1,0 +1,5 @@
+import { Holder, Wrapper } from './lib/holder';
+class T1 { h: Holder = new Holder(); }
+export function t01(c: T1): void { c.h.tool.run(); }
+export function t02(c: T1): void { (c.h as unknown as Wrapper).tool.run(); }
+export const t03 = (c: T1): void => { c.h.self.tool.run(); };

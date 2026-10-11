@@ -211,6 +211,27 @@ export async function expectEdgeRows(
   }
 }
 
+/** One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ]file:Type`. */
+const MEMBER_TYPE_LINES = sql<{ line: string }>`
+  SELECT CASE WHEN m.is_static = 1 THEN 'static ' ELSE '' END || of.path || ':' || o.name || '.' || m.member ||
+         CASE WHEN m.is_call = 1 THEN '()' ELSE '' END || ' is ' ||
+         CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END || tf.path || ':' || t.name AS line
+  FROM member_types m
+  JOIN symbols o ON o.id = m.owner_id JOIN files of ON of.id = o.file_id
+  JOIN symbols t ON t.id = m.type_id  JOIN files tf ON tf.id = t.file_id`;
+
+/** Runs a full index of `projectDir` and requires its stored member types to equal `expected`. */
+export async function expectMemberTypes(projectDir: string, expected: readonly string[]): Promise<void> {
+  await indexFull(projectDir);
+  const db = openDatabase(configFor(projectDir).resolved_state_dir);
+  try {
+    const rows = (await MEMBER_TYPE_LINES.execute(db)).rows.map((r) => r.line).sort();
+    expect(rows).toEqual([...expected].sort());
+  } finally {
+    await db.destroy();
+  }
+}
+
 /** Everything `dumpGraph` leaves out, for index-against-index comparison only. */
 export interface StoredRowsDump {
   /** One line per symbol row: kind, place, line, export flag, both hashes, a class's field names. */
@@ -229,6 +250,10 @@ export interface StoredRowsDump {
   readonly edgeRows: readonly string[];
   /** One line per file row: the schema version that wrote it (D142). */
   readonly fileMarks: readonly string[];
+  /** One line per stored member type: the owner, the member, and the row of its type. */
+  readonly memberTypes: readonly string[];
+  /** One line per row a file's chain walks read. */
+  readonly chainReads: readonly string[];
 }
 
 /**
@@ -279,6 +304,11 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
         WHERE COALESCE(e.resolution, '') != 'checker'`),
       fileMarks: await lines(sql<{ line: string }>`
         SELECT path || ' written by ' || COALESCE(written_by, 'another version') AS line FROM files`),
+      memberTypes: await lines(MEMBER_TYPE_LINES),
+      chainReads: await lines(sql<{ line: string }>`
+        SELECT f.path || ' read ' || tf.path || ':' || ts.name || '@' || ts.line AS line
+        FROM chain_reads r JOIN files f ON f.id = r.from_file_id
+        JOIN symbols ts ON ts.id = r.to_id JOIN files tf ON tf.id = ts.file_id`),
     };
   } finally {
     await db.destroy();

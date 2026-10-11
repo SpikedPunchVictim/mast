@@ -1,0 +1,4 @@
+export { Tool as Swap, Other as Tool } from './tool';
+export { default as DefB } from './tool';
+export * from './holder';
+export * as nsb from './tool';

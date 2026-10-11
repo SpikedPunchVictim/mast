@@ -84,6 +84,14 @@ export interface ClassFieldNames {
 export const UNLISTED_MEMBERS = '*';
 
 /**
+ * Listed among the field names of a class that has a member the extractor
+ * cannot name: a field with a computed name (`[key] = …`), or, on the static
+ * side, whatever a namespace of the class's name exports. A walk that asks the
+ * class for any member stops there. No member is called `[]`.
+ */
+export const UNNAMED_MEMBERS = '[]';
+
+/**
  * The name of a parent record for a parent with no one name (`extends ns.T`,
  * `extends mixin(Base)`). No row has it, so the record is never placed, and a
  * parent that is not placed is where a walk for a member stops.
@@ -96,6 +104,34 @@ export const UNNAMED_PARENT = '?';
  * with the whole in `oneOf`.
  */
 export const UNION_SEPARATOR = '|';
+
+/**
+ * The `edgeType` of a record that says what a member of a class or an
+ * interface is declared to be. It makes no row of `edges`: it is stored in
+ * `member_types`, which has the member's name in its key.
+ */
+export const TYPED_AS = 'TYPED_AS';
+
+/** The member a `TYPED_AS` record is about, and how its type was written. */
+export interface TypedMember {
+  readonly name: string;
+  readonly isStatic: boolean;
+  /** The type is what calling the member returns, not what reading it gives. */
+  readonly isCall: boolean;
+  /** The type was written inside `Promise<…>`: it is what awaiting the value gives. */
+  readonly awaited: boolean;
+  /** Read off `= new X()` and not off an annotation, so the name is a value's. */
+  readonly constructed?: true;
+}
+
+/** One member read on the way to the method a chained call ends with. */
+export interface ChainStep {
+  readonly member: string;
+  /** The member is called (`a.b().m()`), and the next step is on what it returns. */
+  readonly called?: true;
+  /** The value is awaited before the next step. */
+  readonly awaited?: true;
+}
 
 /**
  * What a namespace import's local name stands for in an import record's
@@ -188,6 +224,16 @@ export interface EdgeRecord {
    * rows, or a name that is not placed, none of the records has an edge.
    */
   readonly oneOf?: string;
+  /**
+   * On a call whose receiver is a chain (`a.b.c.m()`): the members read, in
+   * order, between the receiver `toName` begins with and the method it ends
+   * with (`b` and `c`). The receiver is placed as the rule places it, and each
+   * member by the type stored for it on the row reached so far. No edge when a
+   * member on the way has no stored type.
+   */
+  readonly through?: readonly ChainStep[];
+  /** On a `TYPED_AS` record: the member of `fromName` that `toName` is the type of. */
+  readonly member?: TypedMember;
   /**
    * On a `this_method` or `super_method` call written in a static method,
    * where `this` is the class and `super` the class above it, so the member

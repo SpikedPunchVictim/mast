@@ -321,6 +321,28 @@ CREATE TABLE IF NOT EXISTS re_export_files (
   PRIMARY KEY (from_file_id, to_file_id)
 );
 
+CREATE TABLE IF NOT EXISTS member_types (
+  -- What a member of a class or an interface is declared to be: the row of the one type
+  -- its annotation names (§10.3.1, "A call through a chain of members"). A field has no
+  -- row in `symbols` (D115), so the member is here by name. Not rows of `edges`: that
+  -- table's key has no room for the member, and no tool lists these.
+  owner_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member     TEXT NOT NULL,
+  is_static  INTEGER NOT NULL,
+  is_call    INTEGER NOT NULL,  -- 1: what calling the member returns; 0: what reading it gives
+  awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
+  type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (owner_id, member, is_static, is_call)
+);
+
+CREATE TABLE IF NOT EXISTS chain_reads (
+  -- A row that a chained call in the file was placed by reading, whether or not the call
+  -- got an edge. It is how the file is found again when that row's file changes.
+  from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  to_id         INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (from_file_id, to_id)
+);
+
 CREATE TABLE IF NOT EXISTS edge_repair_pending (
   -- Files whose edges wait to be resolved again after another file changed (§10.3.1).
   -- Re-writing or deleting the file removes its entry by cascade.
@@ -2504,7 +2526,9 @@ the identifier match still lands in `identifier_fts` and surfaces as
   that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
   `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
   alias" below).
-- **An element or property of a typed value.** `repos[0].find()`, `this.ctx.repo.find()`.
+- **An element of a typed value, and a chain with a call or an untyped member in it.**
+  `repos[0].find()`, `this.makeRepo().find()`. A chain of fields each declared with one
+  type is caught (see "A call through a chain of members" below).
 - **Namespace imports.** `import * as lib from './lib'; lib.Repo.create()`. A default
   import is tracked since 2026-10-09 (D130): `import Repo from './repo'` is stored as an
   import of `default` under the name `Repo`, and is placed on the declaration `./repo`
@@ -2671,6 +2695,42 @@ edge is then to the declared type's method, as it is for a receiver declared wit
 class. In an annotation that is an intersection, a union among the members is passed
 over like a member that names no class: `(Exec | Load) & Extra` is read as `Extra`.
 
+**A call through a chain of members.** `a.b.m()`, `this.ctx.repo.find()`,
+`new Holder().tool.run()`, `Registry.shared.get()`. What the chain starts at (a name,
+`this`, a `new X()`) is placed by the rule that reads it with no chain. Each member
+after it is read by what its declaration says it is, which is stored when the
+declaring file is indexed (`member_types`): a field or an interface's property
+annotated with one type, a field with no annotation set from `new X()`, a constructor
+parameter property, a getter by its return type. `X | undefined` is `X`, as for a
+receiver. A member whose type is a union of two, an array, a type parameter (its
+constraint is what it is inside the declaration, not outside it), `this`, or a name
+with no row stores nothing. A class in a JavaScript file stores nothing either: what a
+member is there can be said by an assignment to `this.a` or by a JSDoc tag, and
+neither is read (D181). `this.f.m()` where the class has no annotation of its own
+for `f` is read the same way: `f` is a member of what `this` is, inherited or declared
+by the type a `this` parameter names.
+
+The writer starts at the row of the receiver's type and, for each member in turn,
+takes the type stored for it on that row, or on the nearest row above that declares
+it, by the walk an inherited method is found by. A row that declares the member with
+no stored type ends the walk with no edge: it is the nearest declaration, and a type
+stored further up is not what the member is. A row declares a member under a quoted
+name (`'a'`) as under a plain one (D179). A field with a computed name, and a
+namespace of a class's name for its static side (D180), are members nobody can name:
+a row that has one ends every walk that reaches it, a walk for a method included. In
+a JavaScript file a name assigned as `this.a = …` in a class body is a field of the
+class. The method is then looked for on the last
+row as on any receiver's type. `a?.b`, `a!.b` and `(a.b)` are read as `a.b`. A computed
+member (`a[k]`), a call in the chain, a chain that starts at a namespace import, and a
+receiver declared with a union are not read.
+
+Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
+edge. An incremental run resolves the file again when the file of one of those rows is
+written or deleted, when the member types an owner stores change because its own file
+was resolved again, and when a row's parents change. As with a receiver declared with
+one class, the edge is to the method of the declared type: a field declared `Base`
+that holds a `Sub` at the call has the edge to `Base`'s method.
+
 Two edges this writes differ from the compiler's. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`
 with `hasModel(): this is ActiveEditor`), the compiler's target is the subtype's
@@ -2698,7 +2758,10 @@ what it is constrained to, and nothing when it has no constraint; the `this` typ
 the class the method is written in; `X | undefined` and `X | null` are `X`; an
 intersection is read by its first member that names a class, which is where the
 compiler reads a method two members declare (`Record<…>` names none). A method only
-a later member declares then has no edge. A union of two types, an object type, a
+a later member declares then has no edge. An object type that names a member, written
+before that class (`{ run(): void } & X`), is where the compiler reads it, and has no
+row: the intersection is then no class (D182). `{ new (): T } & typeof X` names no
+member and is read as `typeof X`. A union of two types, an object type, a
 constructor type and `typeof a.B` are no one class, and `this.m()` then has no edge.
 The names are read where they are written: a wrapper is the file's and not the
 library's when the file imports the name or declares a type of it at top level, and the name after

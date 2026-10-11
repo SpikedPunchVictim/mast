@@ -1,0 +1,10 @@
+import { Tool, Other } from './lib/tool';
+import { Wrapper, Holder } from './lib/holder';
+class L1 {
+  a!: { tool: Tool } & Wrapper;
+  b!: Wrapper & { tool: Tool };
+  c!: Holder & Wrapper;
+}
+export function l1(c: L1) { c.a.tool.run(); }
+export function l2(c: L1) { c.b.tool.run(); }
+export function l3(c: L1) { c.c.tool.run(); }

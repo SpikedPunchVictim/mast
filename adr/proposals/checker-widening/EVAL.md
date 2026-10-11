@@ -274,3 +274,19 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `n8n-80.json` | The 80-project union. Its base is `s24-union-one-declaration/n8n-80.json` |
 | `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 616bead> <new card>`. The cards are not kept |
 | `review/` | The adversarial review's project (`*.ts.txt`), its compiler probe (`probe.mjs`), and what the change (`new.txt`), `616bead` (`old.txt`) and the compiler (`tsc.txt`) each gave. Made before the D177 fix |
+
+## s26 — the declared type of a member, counted (`spikes/s26-member-types/`)
+
+| File | What it is |
+|---|---|
+| `count.mjs` | Counts, with the TypeScript parser alone, the members the indexed files declare and the form of what each is annotated with. Reads a corpus and its `graph.db`; writes the one JSON it is given |
+| `n8n.json`, `nest.json`, `vscode.json` | Its output on each corpus, with the graph of `f15c28a`. The upper bound on the rows of `member_types`, set beside the edges the index stored then |
+
+## s27 — a chain of members, built (`spikes/s27-member-chains/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card of the stage 1 build with the baseline of `f15c28a` it replaced. All four pass. The shapes card has the new `member-chain` package in it |
+| `n8n-80.json` | The 80-project union. Its base is `s25-expr-chains/n8n-80.json` |
+| `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of f15c28a> <new card>`. The cards are not kept |
+| `review/` | The adversarial review: its project, scripts, outputs, and `findings.txt`, which says what each finding became and what is still open. Its outputs were made before the D179 to D182 fixes |

@@ -1,0 +1,18 @@
+import { Tool, Other, Third } from './tool';
+export class Holder {
+  tool: Tool = new Tool();
+  static shared: Tool = new Tool();
+  static tool: Third = new Third();
+  self!: Holder;
+  getTool(): Tool { return this.tool; } ping(): void {}
+}
+export class Wrapper {
+  tool: Other = new Other();
+  shared: Other = new Other();
+  static shared: Third = new Third();
+  holder: Holder = new Holder(); ping(): void {} static ping(): void {}
+}
+export interface Shape { tool: Tool; nested: Holder }
+export const holderInstance = new Holder();
+export declare function getWrapper(): Wrapper;
+export declare function getAny(): any;

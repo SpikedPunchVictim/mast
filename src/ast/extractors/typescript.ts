@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry } from '../types.js';
-import { UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
+import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import { TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -103,7 +103,9 @@ export class TypeScriptExtractor implements LanguageExtractor {
       // — a bare call (import/same_file resolution) has no receiver and
       // therefore no dot. PARENT_OF/EXTENDS/etc. use a different fromName
       // scope (the class itself, not a method body) and must not leak in.
-      if (e.edgeType !== 'POTENTIAL_CALL' || !e.toName.includes('.')) continue;
+      // A call through a chain (`a.b.m()`) names the type the chain starts at
+      // and the method it ends with, and the first has no such member.
+      if (e.edgeType !== 'POTENTIAL_CALL' || !e.toName.includes('.') || e.through !== undefined) continue;
       const mentions = qualifiedMentionsByFromName.get(e.fromName);
       if (mentions === undefined) qualifiedMentionsByFromName.set(e.fromName, [e.toName]);
       else mentions.push(e.toName);
@@ -361,7 +363,7 @@ function emitChunksForNode(
         file_mtime: fileMtime,
         declaration_hash: declHashOf(node, src),
         body_hash: bodyNode !== null ? classShellBodyHashOf(bodyNode, src) : sha256(''),
-        ...classFieldsOf(bodyNode),
+        ...classFieldsOf(bodyNode, className !== null && isMergedWithNamespace(node, className), language === 'javascript'),
       });
 
       // Method chunks
@@ -1000,18 +1002,68 @@ function isClassShellMember(memberType: string): boolean {
 const PARAMETER_PROPERTY_MARKS: ReadonlySet<string> = new Set(['accessibility_modifier', 'override_modifier', 'readonly']);
 
 /**
- * The fields of a class body as `{ class_fields }`, or `{}` when it has none
- * (D115). A field written `static` is a member of the class itself.
+ * The name a field is declared under: `a` for `a`, `'a'` and `['a']`, which
+ * are one member (D179). `UNNAMED_MEMBERS` for a computed name that is not a
+ * string written out, and null for `[Symbol.x]`, which is no member a name
+ * after a dot reads.
  */
-function classFieldsOf(bodyNode: SyntaxNode | null): { readonly class_fields?: ClassFieldNames } {
+function fieldNameOf(name: SyntaxNode | null): string | null {
+  if (name === null) return null;
+  const t = nodeType(name);
+  if (t === 'string') return name.text.slice(1, -1);
+  if (t !== 'computed_property_name') return name.text;
+  const inner = name.namedChildren[0] ?? null;
+  if (inner === null) return UNNAMED_MEMBERS;
+  if (nodeType(inner) === 'string') return inner.text.slice(1, -1);
+  return nodeType(inner) === 'member_expression' && inner.childForFieldName('object')?.text === 'Symbol' ? null : UNNAMED_MEMBERS;
+}
+
+/** The names a class body assigns as `this.name = …`, at any depth. */
+function assignedOnThis(bodyNode: SyntaxNode): string[] {
+  const names: string[] = [];
+  const visit = (node: SyntaxNode): void => {
+    if (nodeType(node) === 'assignment_expression') {
+      const left = node.childForFieldName('left');
+      if (left !== null && nodeType(left) === 'member_expression' && left.childForFieldName('object')?.text === 'this') {
+        const property = left.childForFieldName('property');
+        if (property !== null && nodeType(property) === 'property_identifier') names.push(property.text);
+      }
+    }
+    for (const child of nodeNamedChildren(node)) visit(child);
+  };
+  visit(bodyNode);
+  return names;
+}
+
+/** Whether the file declares, at its top level, a namespace with the name of the class `node` declares. */
+function isMergedWithNamespace(node: SyntaxNode, className: string): boolean {
+  let root = node;
+  while (root.parent !== null) root = root.parent;
+  const isTheNamespace = (statement: SyntaxNode): boolean => {
+    const t = nodeType(statement);
+    if (t === 'internal_module' || t === 'module') return statement.childForFieldName('name')?.text === className;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    return inner !== null && isTheNamespace(inner);
+  };
+  return nodeNamedChildren(root).some(isTheNamespace);
+}
+
+/**
+ * The fields of a class body as `{ class_fields }`, or `{}` when it has none
+ * (D115). A field written `static` is a member of the class itself, and so is
+ * what a namespace of the class's name exports, which nobody lists (D180).
+ * In JavaScript a name assigned as `this.a = …` in the body is a field too:
+ * that is how a class there declares one (D181).
+ */
+function classFieldsOf(bodyNode: SyntaxNode | null, hasNamespace = false, isJavaScript = false): { readonly class_fields?: ClassFieldNames } {
   if (bodyNode === null) return {};
-  const instance = new Set<string>();
-  const statics = new Set<string>();
+  const instance = new Set<string>(isJavaScript ? assignedOnThis(bodyNode) : []);
+  const statics = new Set<string>(hasNamespace ? [UNNAMED_MEMBERS] : []);
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     if (mt === 'public_field_definition' || mt === 'property_signature') {
-      const name = member.childForFieldName('name')?.text;
-      if (name === undefined) continue;
+      const name = fieldNameOf(member.childForFieldName('name'));
+      if (name === null) continue;
       (isStaticMember(member) ? statics : instance).add(name);
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       for (const param of nodeNamedChildren(member.childForFieldName('parameters') ?? member)) {
@@ -1673,13 +1725,14 @@ function renamedBy(aliases: ReadonlyMap<string, string>): { aliases?: Readonly<R
  */
 export function extractEdges(
   parsedTree: Tree,
-  _filePath: string,
+  filePath: string,
   src: string,
   onCallSite?: (outcome: CallSiteOutcome) => void,
 ): EdgeRecord[] {
   const lines = src.split('\n');
   const topLevel = nodeChildren(parsedTree.rootNode);
   const edges: EdgeRecord[] = [];
+  const isJavaScript = languageFromExt(extname(filePath)) === 'javascript';
 
   // File-scoped callables: named imports + same-file top-level symbol names.
   // An import is in scope under its local name (`Y` of `import { X as Y }`);
@@ -1708,7 +1761,7 @@ export function extractEdges(
     const t = nodeType(declNode);
 
     if (t === 'class_declaration' || t === 'abstract_class_declaration') {
-      emitClassEdges(declNode, edges, seedFileScope, lines, onCallSite);
+      emitClassEdges(declNode, edges, seedFileScope, lines, onCallSite, isJavaScript);
     } else if (t === 'interface_declaration') {
       emitInterfaceEdges(declNode, edges);
     } else if (t === 'type_alias_declaration') {
@@ -1761,6 +1814,7 @@ function emitClassEdges(
   seedFileScope: (env: LocalTypeEnvironment) => void,
   lines: readonly string[],
   onCallSite?: (outcome: CallSiteOutcome) => void,
+  isJavaScript = false,
 ): void {
   const className = classNode.childForFieldName('name')?.text ?? null;
   if (className === null) return;
@@ -1806,6 +1860,9 @@ function emitClassEdges(
 
   const bodyNode = classNode.childForFieldName('body') ?? findChildByType(classNode, 'class_body');
   if (bodyNode === null) return;
+  // In JavaScript what a member is can be said by an assignment to `this.a`
+  // anywhere in the class, or by a JSDoc tag, neither of which is read (D181).
+  if (!isJavaScript) emitMemberTypes(className, classLine, bodyNode, edges);
 
   // Class-wide receiver bindings: constructor parameter properties + fields,
   // plus F4's `this`/`super` bindings — riding the same receiver-binding
@@ -1911,6 +1968,8 @@ function emitDecoratorEdges(
 function emitInterfaceEdges(ifaceNode: SyntaxNode, edges: EdgeRecord[]): void {
   const name = ifaceNode.childForFieldName('name')?.text ?? null;
   if (name === null) return;
+  const body = ifaceNode.childForFieldName('body');
+  if (body !== null) emitMemberTypes(name, nodeStartLine(ifaceNode), body, edges);
   for (const member of interfaceMethodsOf(ifaceNode)) {
     edges.push({
       fromName: name,
@@ -2190,6 +2249,7 @@ function emitCallEdges(
         ...(union === null ? {} : { oneOf: union }),
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
+        ...(resolved.through === undefined ? {} : { through: resolved.through }),
         edgeType: 'POTENTIAL_CALL',
         resolution: resolved.resolution,
         callLine: line,
@@ -2313,14 +2373,18 @@ const SAME_MEMBERS_WRAPPERS = new Set(['Readonly', 'Required', 'Partial', 'NonNu
  * declare; `Record<…>` names none, having no method. A union of two, an object type and a constructor type are no one
  * class.
  *
+ * With `readsConstraint` off a type parameter is no class at all. That is for
+ * a member's type, read from outside the declaration: there the parameter is
+ * whatever the use site gave it, and its constraint only where it was written.
+ *
  * Each name is read where it is written: a wrapper the file declares or
  * imports under that name is not the library's, and the name after `typeof`
  * is not the class when a parameter around it has the name.
  */
-function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassSide | null {
+function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0, readsConstraint = true): ClassSide | null {
   // `T extends U, U extends T` does not compile, and must not loop here.
   if (depth > 8) return null;
-  const read = (inner: SyntaxNode | undefined): ClassSide | null => (inner === undefined ? null : classSideOf(inner, own, depth + 1));
+  const read = (inner: SyntaxNode | undefined): ClassSide | null => (inner === undefined ? null : classSideOf(inner, own, depth + 1, readsConstraint));
   const t = nodeType(type);
   if (t === 'this_type') return own;
   if (t === 'parenthesized_type') return read(typesIn(type)[0]);
@@ -2330,8 +2394,18 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassS
   }
   if (t === 'intersection_type') {
     // A union among the members is passed over, as a member that names no
-    // class is: the one read is the first that names a single class.
-    return membersOf(type).map(read).find((side) => side !== null && !side.name.includes(UNION_SEPARATOR)) ?? null;
+    // class is: the one read is the first that names a single class. An
+    // object type written out before it is not passed over when it names a
+    // member: one both declare is the first one's, which has no row (D182).
+    // `{ new (): T } & typeof X` names none, and is read as before.
+    const namesAMember = (member: SyntaxNode): boolean =>
+      nodeType(member) === 'object_type' && nodeNamedChildren(member).some((m) => nodeType(m) === 'property_signature' || nodeType(m) === 'method_signature');
+    for (const member of membersOf(type)) {
+      if (namesAMember(member)) return null;
+      const side = read(member);
+      if (side !== null && !side.name.includes(UNION_SEPARATOR)) return side;
+    }
+    return null;
   }
   if (t === 'union_type') {
     const present = membersOf(type).filter((member) => !(nodeType(member) === 'literal_type' && (member.text === 'undefined' || member.text === 'null')));
@@ -2350,7 +2424,7 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0): ClassS
     const typeParameter = typeParameterAround(type, type.text);
     if (typeParameter === null) return { name: type.text, side: 'instance' };
     const constraint = typeParameter.childForFieldName('constraint');
-    return constraint === null ? null : read(typesIn(constraint)[0]);
+    return constraint === null || !readsConstraint ? null : read(typesIn(constraint)[0]);
   }
   if (t === 'generic_type') {
     const name = type.childForFieldName('name');
@@ -2737,7 +2811,18 @@ interface ResolvedCall {
   readonly callee: string;
   readonly resolution: CallerResolution;
   readonly importModule?: string;
+  /** The members read between the receiver `callee` begins with and its method. */
+  readonly through?: readonly ChainStep[];
 }
+
+/** The rules whose receiver is a value or a class with members a chain can go on from. */
+const CHAIN_ROOT_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set<CallerResolution>([
+  'this_method',
+  'field_type',
+  'parameter_type',
+  'new_expression',
+  'static_method',
+]);
 
 /**
  * Resolve one call site. A name is read by the nearest declaration around the
@@ -2750,6 +2835,30 @@ function resolveCallSite(
   parsed: ParsedCallee,
   names: ScopeNames,
   isConstruction = false,
+): ResolvedCall | null {
+  const { through } = parsed;
+  const direct = resolveReceiver(env, site, parsed, names, isConstruction);
+  if (through === undefined) {
+    // `this.f.m()` where the class has no binding for `f` (it inherits the
+    // field, or `this` is what a `this` parameter says): `f` read as a member
+    // of what `this` is.
+    const thisField = direct === null && parsed.receiver !== null ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
+    const field = thisField?.[1];
+    return field === undefined ? direct : resolveCallSite(env, site, { receiver: 'this', method: parsed.method, through: [{ member: field }] }, names);
+  }
+  // A chain goes on from one class placed by the file's own evidence: not
+  // from a module (`ns.a.m()`) and not from a union.
+  if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
+  return { ...direct, through };
+}
+
+/** `resolveCallSite` for the receiver as the existing rules read it, before any chain. */
+function resolveReceiver(
+  env: LocalTypeEnvironment,
+  site: CallSite,
+  parsed: ParsedCallee,
+  names: ScopeNames,
+  isConstruction: boolean,
 ): ResolvedCall | null {
   const { receiver, method } = parsed;
   if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
@@ -2825,6 +2934,8 @@ interface ParsedCallee {
   readonly method: string;
   /** Set when the method is called on a `new X()` written in its place. */
   readonly constructed?: Construction;
+  /** The members read between the receiver and the method (`b` in `a.b.m()`). */
+  readonly through?: readonly ChainStep[];
 }
 
 /**
@@ -2863,10 +2974,39 @@ function parseCallee(call: SyntaxNode): ParsedCallee | null {
     const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' ? (objectNode.namedChildren[0] ?? null) : objectNode);
     if (constructed !== null) return { receiver: null, method, constructed };
     const receiver = receiverString(objectNode);
-    if (receiver === null) return null;
-    return { receiver, method };
+    if (receiver !== null) return { receiver, method };
+    return parseChain(objectNode, method);
   }
   return null;
+}
+
+/** `(x)` and `x!` read as `x`. */
+function unwrapValue(node: SyntaxNode): SyntaxNode {
+  const t = nodeType(node);
+  const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? node.namedChildren[0] : undefined;
+  return inner === undefined ? node : unwrapValue(inner);
+}
+
+/**
+ * The receiver `a.b.c` of `a.b.c.m()` as what it starts at (a name, `this`, a
+ * `new X()`) and the members read after it. Null when a step is computed
+ * (`a[k]`) or a call, and when it starts at anything else.
+ */
+function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null {
+  const through: ChainStep[] = [];
+  let current = unwrapValue(objectNode);
+  while (nodeType(current) === 'member_expression') {
+    const object = current.childForFieldName('object');
+    const property = current.childForFieldName('property');
+    if (object === null || property === null || !WRITTEN_MEMBER_NAMES.has(nodeType(property))) return null;
+    through.unshift({ member: property.text });
+    current = unwrapValue(object);
+  }
+  if (through.length === 0) return null;
+  const constructed = constructionIn(current);
+  if (constructed !== null) return { receiver: null, method, constructed, through };
+  const t = nodeType(current);
+  return t === 'identifier' || t === 'this' ? { receiver: current.text, method, through } : null;
 }
 
 /**
@@ -2922,12 +3062,54 @@ function typeRefName(typeRef: SyntaxNode): string | null {
  * that name (D169).
  */
 function annotationTypeName(node: SyntaxNode): string | null {
-  const annotation = findChildByType(node, 'type_annotation');
+  return instanceNameIn(findChildByType(node, 'type_annotation'));
+}
+
+/** `annotationTypeName` for the annotation itself, which a return type is too. */
+function instanceNameIn(annotation: SyntaxNode | null, readsConstraint = true): string | null {
   const type = annotation === null ? undefined : typesIn(annotation)[0];
   // `typeof X` is the class and not an instance: a binding has no side to say so.
-  const named = type === undefined ? null : classSideOf(type, null);
+  const named = type === undefined ? null : classSideOf(type, null, 0, readsConstraint);
   if (type === undefined || named === null || named.side !== 'instance') return null;
   return named.name.split(UNION_SEPARATOR).some((name) => isDeclaredInABlock(type, name)) ? null : named.name;
+}
+
+/**
+ * The node types of a member name that is written out, not computed or quoted.
+ * A member under another kind of name has no stored type; the class lists it
+ * among its fields all the same (`fieldNameOf`), which is what stops a walk.
+ */
+const WRITTEN_MEMBER_NAMES = new Set(['property_identifier', 'private_property_identifier', 'identifier']);
+
+/**
+ * A `TYPED_AS` record for each member of a class or interface body that says
+ * the one type it is: a field or property by its annotation, or by `new X()`
+ * when it has none; a constructor parameter property; a getter by its return
+ * type. A member whose type is a union of two, an array, a type parameter or
+ * `this` has no record, and a walk that reaches it stops (§10.3.1).
+ */
+function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxNode, edges: EdgeRecord[]): void {
+  const push = (name: SyntaxNode | null, type: string | null, about: Omit<TypedMember, 'name' | 'isCall' | 'awaited'>): void => {
+    if (name === null || !WRITTEN_MEMBER_NAMES.has(nodeType(name)) || type === null || type.includes(UNION_SEPARATOR)) return;
+    edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type, edgeType: TYPED_AS, member: { name: name.text, isCall: false, awaited: false, ...about } });
+  };
+  for (const member of nodeNamedChildren(bodyNode)) {
+    const mt = nodeType(member);
+    const isStatic = isStaticMember(member);
+    if (mt === 'public_field_definition' || mt === 'property_signature') {
+      const annotation = findChildByType(member, 'type_annotation');
+      if (annotation !== null) push(member.childForFieldName('name'), instanceNameIn(annotation, false), { isStatic });
+      else push(member.childForFieldName('name'), constructionIn(member.childForFieldName('value'))?.className ?? null, { isStatic, constructed: true });
+    } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
+      const params = member.childForFieldName('parameters');
+      for (const param of params === null ? [] : nodeNamedChildren(params)) {
+        if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
+        push(findChildByType(param, 'identifier'), instanceNameIn(findChildByType(param, 'type_annotation'), false), { isStatic: false });
+      }
+    } else if (mt === 'method_definition' && nodeChildren(member).some((child) => nodeType(child) === 'get')) {
+      push(member.childForFieldName('name'), instanceNameIn(member.childForFieldName('return_type'), false), { isStatic });
+    }
+  }
 }
 
 /**

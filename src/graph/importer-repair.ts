@@ -392,6 +392,85 @@ export function classesAtOrBelow(classes: readonly ClassRef[], hierarchy: Hierar
   return [...found.values()];
 }
 
+// ---------------------------------------------------------------------------
+// What a member is declared to be, and which files read it in a chain
+// (adr/proposals/checker-widening, "The declared type of a member, stored")
+//
+// A call through a chain (`a.b.m()`) is placed by reading `member_types` rows
+// that other files own. A file resolved again without being written can
+// change its own (a type it names now has a row), and the caller, which
+// neither imports that file nor holds an edge into it, is found by the
+// `chain_reads` row it left on the owner.
+// ---------------------------------------------------------------------------
+
+/**
+ * What each row stores about its members, as text that is the same in two
+ * indexes of the same source. Keyed by `classKey` of the owner.
+ */
+export type MemberTypes = ReadonlyMap<string, { readonly owner: ClassRef; readonly members: string }>;
+
+/** The stored member types of every owner declared in `paths`. */
+export async function readMemberTypes(db: Db, paths: readonly string[]): Promise<Map<string, { owner: ClassRef; members: string }>> {
+  const read = new Map<string, { owner: ClassRef; members: string }>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const rows = await db
+      .selectFrom('member_types as m')
+      .innerJoin('symbols as owner', 'owner.id', 'm.owner_id')
+      .innerJoin('files as owner_f', 'owner_f.id', 'owner.file_id')
+      .innerJoin('symbols as type', 'type.id', 'm.type_id')
+      .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
+      .select(['owner_f.path as ownerPath', 'owner.name as ownerName', 'm.member', 'm.is_static', 'm.is_call', 'm.awaited', 'type_f.path as typePath', 'type.name as typeName'])
+      .where('owner_f.path', 'in', batch)
+      .orderBy('m.member')
+      .orderBy('m.is_static')
+      .orderBy('m.is_call')
+      .orderBy('type_f.path')
+      .orderBy('type.name')
+      .execute();
+    for (const row of rows) {
+      const owner = { path: row.ownerPath, name: row.ownerName };
+      const entry = read.get(classKey(owner)) ?? { owner, members: '' };
+      entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}\n${row.typePath}\n${row.typeName}\n\n`;
+      read.set(classKey(owner), entry);
+    }
+  }
+  return read;
+}
+
+/** The owners whose stored member types differ between two readings. */
+export function ownersWithChangedMemberTypes(before: MemberTypes, after: MemberTypes): ClassRef[] {
+  const changed: ClassRef[] = [];
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    if (before.get(key)?.members === after.get(key)?.members) continue;
+    const entry = before.get(key) ?? after.get(key);
+    if (entry !== undefined) changed.push(entry.owner);
+  }
+  return changed;
+}
+
+/** Paths of the files that placed a chained call by reading one of `rows`. */
+export async function findChainReaders(db: Db, rows: readonly ClassRef[]): Promise<string[]> {
+  const readers = new Set<string>();
+  const namesByPath = new Map<string, Set<string>>();
+  for (const ref of rows) namesByPath.set(ref.path, (namesByPath.get(ref.path) ?? new Set()).add(ref.name));
+  for (const [path, names] of namesByPath) {
+    for (const batch of chunkValuesForSqlite([...names])) {
+      const found = await db
+        .selectFrom('chain_reads as r')
+        .innerJoin('symbols as to_s', 'to_s.id', 'r.to_id')
+        .innerJoin('files as to_f', 'to_f.id', 'to_s.file_id')
+        .innerJoin('files as from_f', 'from_f.id', 'r.from_file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_f.path', '=', path)
+        .where('to_s.name', 'in', batch)
+        .execute();
+      for (const row of found) readers.add(row.path);
+    }
+  }
+  return [...readers];
+}
+
 /**
  * Paths of the files with an import that resolved to one of `paths`, whatever
  * it names.

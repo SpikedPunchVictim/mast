@@ -1,0 +1,51 @@
+M04 no look at member types after the first group
+   ran 60; incremental!=full in 2: readerBatchBeforeHolder longChainAllInOneTypeFile
+   mutated full != real full in 0: 
+M06 holders not remembered before removal
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M11 chainKey not in callKey
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 1: longChainAllInOneTypeFile
+M12 the side stays the root side after a step
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M13 no alias check on the chain root
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M14 two stored types: the first is taken
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M15 parents read are not recorded
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 38: aliasOwner annotationAdded barrelStarTargetAdded bodyOnly callerSortsFirst callerSortsLast callerWrittenWithTypeAdded callerWrittenWithTypeBack extendsChanges holderDeletedAndBack holderFileAdded holderFileRenamed holderFileRenamedLate holderSortsLast interfaceGainsParent linesMove manyReaders mergedInterfaceGains middleParentFileAdded nearerParentGains nearerParentGainsUntyped nothingChanged onlyCallerWritten ownClassAboveGetsFile readerBatchAfterHolder readerBatchBeforeHolder readerBatchBeforeHolderTypeAdded readerIsBarrel readerIsHolder starGainsName staticAndBack thisInherited twoEdits typeFileAdded typeMovesFile typeRenamedAndBack unionAliasChanges unionAliasParentElsewhere
+M19 a union member type is stored
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M20 a member type of any kind of row is stored
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 1: typeBecomesFunction
+M21 own-file rows are stored as reads too
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 3: ownClassAboveGetsFile readerIsHolder thisInherited
+M22 a constructed member is placed as a type
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M23 the walk rows (current) are not recorded
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M24 the last row is not recorded
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 16: aliasOwner barrelBeforeHolderEdited barrelBetweenEdited defaultExport fieldTypeChanges holderIsBarrel longChain longChainAllInOneTypeFile longChainMiddleAdded nearerParentGains otherExtensions shadowingFileAdded thisInherited threeLinks threeLinksMiddleChanges typeMovesBehindBarrel
+M26 clearOutgoingEdges keeps member_types
+   ran 60; incremental!=full in 3: typeMovesBehindBarrel barrelBetweenEdited shadowingFileAdded
+   mutated full != real full in 0: 
+M30 an awaited type is read without an await
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 
+M31 member types compared by owner only (type text dropped)
+   ran 60; incremental!=full in 2: typeMovesBehindBarrel barrelBetweenEdited
+   mutated full != real full in 0: 
+M32 the probe asks the row only for a field, not a method of the name
+   ran 60; incremental!=full in 0: 
+   mutated full != real full in 0: 

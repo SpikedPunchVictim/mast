@@ -1,0 +1,118 @@
+import { Tool, Other, Third, SubTool, Box } from './lib/tool';
+import { Holder, Wrapper, getWrapper, getAny } from './lib/holder';
+import * as ns from './lib/holder';
+
+type A01 = Record<string, Wrapper>;
+type A02 = Wrapper[];
+type A03 = Array<Wrapper>;
+type A04 = Promise<Wrapper>;
+type A05 = Map<string, Wrapper>;
+type A06 = () => Wrapper;
+type A07 = typeof Wrapper;
+type A08 = Wrapper['holder'];
+type A09 = ReturnType<typeof getWrapper>;
+type A10 = Box<Wrapper>;
+type A11 = Wrapper extends object ? Holder : never;
+type A12 = { [K in keyof Wrapper]: Holder };
+type A13 = [Wrapper];
+type A14 = Wrapper | undefined;
+type A15 = InstanceType<typeof Wrapper>;
+type A16 = Readonly<Wrapper>;
+type A17 = Awaited<Promise<Wrapper>>;
+type A18 = NonNullable<Wrapper | null>;
+type A19 = Exclude<Wrapper | Holder, Wrapper>;
+type A20 = Omit<Wrapper, 'tool'> & { tool: Tool };
+type A21<T = Wrapper> = T;
+type A22 = Wrapper & {};
+type A23 = (Wrapper);
+type A24 = import('./lib/holder').Wrapper;
+type A25 = ns.Wrapper;
+type A26 = Pick<Wrapper, 'holder'> & Holder;
+type A27 = { tool: Tool } & Wrapper;
+type A28 = Partial<Wrapper> & Holder;
+type A29<T> = T extends Wrapper ? Holder : Wrapper;
+type A30 = keyof Wrapper;
+type A31 = readonly Wrapper[];
+type A32 = Wrapper | Wrapper[];
+type A33 = new () => Wrapper;
+type A34 = { new (): Wrapper; holder: Holder };
+type A35 = Wrapper & Record<string, Holder>;
+// the alias as the type of a parameter: a field read, and a method called
+export function r01(a: A01): void { a.holder.tool.run(); } export function s01(a: A01): void { a.ping(); }
+export function r02(a: A02): void { (a as any).tool.run(); a.tool.run(); } export function s02(a: A02): void { a.ping(); }
+export function r03(a: A03): void { a.tool.run(); } export function s03(a: A03): void { a.ping(); }
+export function r04(a: A04): void { a.tool.run(); } export function s04(a: A04): void { a.ping(); }
+export function r05(a: A05): void { a.tool.run(); } export function s05(a: A05): void { a.ping(); }
+export function r06(a: A06): void { a.tool.run(); } export function s06(a: A06): void { a.ping(); }
+export function r07(a: A07): void { a.shared.run(); a.tool.run(); } export function s07(a: A07): void { a.ping(); }
+export function r08(a: A08): void { a.tool.run(); } export function s08(a: A08): void { a.ping(); }
+export function r09(a: A09): void { a.tool.run(); } export function s09(a: A09): void { a.ping(); }
+export function r10(a: A10): void { a.value.tool.run(); a.tool.run(); } export function s10(a: A10): void { a.ping(); }
+export function r11(a: A11): void { a.tool.run(); } export function s11(a: A11): void { a.ping(); }
+export function r12(a: A12): void { a.tool.run(); a.holder.tool.run(); } export function s12(a: A12): void { a.ping(); }
+export function r13(a: A13): void { a.tool.run(); } export function s13(a: A13): void { a.ping(); }
+export function r14(a: A14): void { a.tool.run(); } export function s14(a: A14): void { a.ping(); }
+export function r15(a: A15): void { a.tool.run(); } export function s15(a: A15): void { a.ping(); }
+export function r16(a: A16): void { a.tool.run(); } export function s16(a: A16): void { a.ping(); }
+export function r17(a: A17): void { a.tool.run(); } export function s17(a: A17): void { a.ping(); }
+export function r18(a: A18): void { a.tool.run(); } export function s18(a: A18): void { a.ping(); }
+export function r19(a: A19): void { a.tool.run(); } export function s19(a: A19): void { a.ping(); }
+export function r20(a: A20): void { a.tool.run(); } export function s20(a: A20): void { a.ping(); }
+export function r21(a: A21): void { a.tool.run(); } export function s21(a: A21): void { a.ping(); }
+export function r22(a: A22): void { a.tool.run(); } export function s22(a: A22): void { a.ping(); }
+export function r23(a: A23): void { a.tool.run(); } export function s23(a: A23): void { a.ping(); }
+export function r24(a: A24): void { a.tool.run(); } export function s24(a: A24): void { a.ping(); }
+export function r25(a: A25): void { a.tool.run(); } export function s25(a: A25): void { a.ping(); }
+export function r26(a: A26): void { a.tool.run(); a.holder.tool.run(); } export function s26(a: A26): void { a.ping(); }
+export function r27(a: A27): void { a.tool.run(); } export function s27(a: A27): void { a.ping(); }
+export function r28(a: A28): void { a.tool.run(); } export function s28(a: A28): void { a.ping(); }
+export function r29(a: A29<Wrapper>): void { a.tool.run(); } export function s29(a: A29<Wrapper>): void { a.ping(); }
+export function r31(a: A31): void { (a as any).tool.run(); } export function s31(a: A31): void { (a as any).ping(); }
+export function r32(a: A32): void { (a as any).tool.run(); } export function s32(a: A32): void { (a as any).ping(); }
+export function r33(a: A33): void { (a as any).tool.run(); new a().tool.run(); } export function s33(a: A33): void { (a as any).ping(); }
+export function r34(a: A34): void { a.holder.tool.run(); } export function s34(a: A34): void { (a as any).ping(); }
+export function r35(a: A35): void { a.tool.run(); a.other.tool.run(); } export function s35(a: A35): void { a.ping(); }
+// the alias as the type of a member
+class ZZ { a01!: A01; a07!: A07; a08!: A08; a09!: A09; a10!: A10; a11!: A11; a12!: A12; a19!: A19; a20!: A20; a21!: A21; a26!: A26; a27!: A27; a29!: A29<Wrapper>; a35!: A35; }
+export function t01(z: ZZ): void { z.a01.holder.tool.run(); }
+export function t07(z: ZZ): void { z.a07.tool.run(); }
+export function t08(z: ZZ): void { z.a08.tool.run(); }
+export function t09(z: ZZ): void { z.a09.tool.run(); }
+export function t10(z: ZZ): void { z.a10.value.tool.run(); }
+export function t11(z: ZZ): void { z.a11.tool.run(); }
+export function t12(z: ZZ): void { z.a12.tool.run(); }
+export function t19(z: ZZ): void { z.a19.tool.run(); }
+export function t20(z: ZZ): void { z.a20.tool.run(); }
+export function t21(z: ZZ): void { z.a21.tool.run(); }
+export function t26(z: ZZ): void { z.a26.tool.run(); }
+export function t27(z: ZZ): void { z.a27.tool.run(); }
+export function t29(z: ZZ): void { z.a29.tool.run(); }
+export function t35(z: ZZ): void { z.a35.other.tool.run(); }
+// what `= new X()` is read off
+class Builder { build(): Other { return new Other(); } tool: Tool = new Tool(); }
+class NN {
+  n01 = new Tool() as unknown as Other; n02 = <Other><unknown>new Tool(); n03 = new Builder().build(); n04 = (new Tool()); n05 = new Tool()!;
+  n06 = new Tool() satisfies Tool; n07 = new Builder().tool; n08 = new ns.Wrapper(); n09 = new (Tool)(); n10 = new Box<Other>(); n11 = [new Tool()];
+  n12 = { t: new Tool() }; n13 = Math.random() ? new Tool() : new Other(); n14 = new Tool() || new Other(); n15 = getAny() ?? new Tool(); n16 = void new Tool();
+  n17 = (0, new Other()); n18 = new Tool as unknown as Other; n19: Other = new Tool() as never; n20 = new Tool().constructor;
+}
+export function u01(n: NN): void { n.n01.run(); }
+export function u02(n: NN): void { n.n02.run(); }
+export function u03(n: NN): void { n.n03.run(); }
+export function u04(n: NN): void { n.n04.run(); }
+export function u05(n: NN): void { n.n05.run(); }
+export function u06(n: NN): void { n.n06.run(); }
+export function u07(n: NN): void { n.n07.run(); }
+export function u08(n: NN): void { n.n08.tool.run(); }
+export function u09(n: NN): void { n.n09.run(); }
+export function u10(n: NN): void { n.n10.value.run(); n.n10.inner.run(); }
+export function u11(n: NN): void { (n.n11 as any).run(); }
+export function u12(n: NN): void { (n.n12 as any).run(); }
+export function u13(n: NN): void { n.n13.run(); }
+export function u14(n: NN): void { n.n14.run(); }
+export function u15(n: NN): void { n.n15.run(); }
+export function u16(n: NN): void { (n.n16 as any).run(); }
+export function u17(n: NN): void { n.n17.run(); }
+export function u18(n: NN): void { n.n18.run(); }
+export function u19(n: NN): void { n.n19.run(); }
+export function u20(n: NN): void { (n.n20 as any).run(); }

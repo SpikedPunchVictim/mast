@@ -5,6 +5,7 @@ import {
   classesAtOrBelow,
   classesWithChangedParents,
   clearEdgeRepairsPending,
+  findChainReaders,
   findFilesShadowedBy,
   findImportersOfFiles,
   findImportersOfNames,
@@ -14,8 +15,10 @@ import {
   listPendingEdgeRepairs,
   markEdgeRepairsPending,
   namesExportedThrough,
+  ownersWithChangedMemberTypes,
   readExportSurface,
   readHierarchy,
+  readMemberTypes,
   replaceImports,
   type ClassRef,
   type ExportSurface,
@@ -65,10 +68,40 @@ export interface EdgeRepairMemo {
    * one are found by comparing with this.
    */
   hierarchy: Hierarchy | undefined;
+  /**
+   * What the members of each owner in `memberTypePaths` were stored as when the
+   * file was last looked at: before the first removal for a holder, since a
+   * write removes the types that point into the file it re-writes, and before
+   * its own rows are cleared for any other file resolved again.
+   */
+  readonly memberTypes: Map<string, { owner: ClassRef; members: string }>;
+  readonly memberTypePaths: Set<string>;
 }
 
 export function newEdgeRepairMemo(): EdgeRepairMemo {
-  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), hierarchy: undefined };
+  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set() };
+}
+
+/** Reads the member types of the files of `paths` that `memo` does not have yet. */
+async function rememberMemberTypes(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<void> {
+  const fresh = paths.filter((path) => !memo.memberTypePaths.has(path));
+  if (fresh.length === 0) return;
+  for (const path of fresh) memo.memberTypePaths.add(path);
+  for (const [key, entry] of await readMemberTypes(db, fresh)) memo.memberTypes.set(key, entry);
+}
+
+/**
+ * The owners in `paths` whose member types are not what `memo` has, and
+ * `memo` brought up to date. A file `memo` never looked at has none.
+ */
+async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<ClassRef[]> {
+  const looked = new Set(paths.filter((path) => memo.memberTypePaths.has(path)));
+  if (looked.size === 0) return [];
+  const before = new Map([...memo.memberTypes].filter(([, entry]) => looked.has(entry.owner.path)));
+  const now = await readMemberTypes(db, [...looked]);
+  for (const key of before.keys()) memo.memberTypes.delete(key);
+  for (const [key, entry] of now) memo.memberTypes.set(key, entry);
+  return ownersWithChangedMemberTypes(before, now);
 }
 
 /**
@@ -79,6 +112,7 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
   memo.hierarchy ??= await readHierarchy(db);
   const holders = await findFilesWithEdgesInto(db, paths);
   for (const holder of holders) memo.holders.add(holder);
+  await rememberMemberTypes(db, memo, holders);
   for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
   for (const path of paths) {
     const surface = await readExportSurface(db, path);
@@ -153,6 +187,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
           }
           const records = reExtracted.get(path);
           if (records === undefined) continue;
+          await rememberMemberTypes(db, memo, [path]);
           await clearOutgoingEdges(db, path);
           await replaceImports(db, path, records.imports);
           prepared.push({ filePath: path, edges: records.edges, starReExports: records.starReExports });
@@ -236,9 +271,21 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     if (affected.length === 0) return [];
     const declaring = [...new Set(affected.map((ref) => ref.path))];
     const importing = await findImportersOfNames(db, { names: [...new Set(affected.map((ref) => ref.name))], sources: declaring });
+    // A chained call that read one of them imports none of them.
+    const reading = await findChainReaders(db, affected);
     // A file in the group just resolved had its calls resolved after the
     // group's `EXTENDS` edges went in, so it is current.
-    return [...new Set([...declaring, ...importing])].filter((path) => input.canReResolve(path) && !justResolved.has(path));
+    return [...new Set([...declaring, ...importing, ...reading])].filter((path) => input.canReResolve(path) && !justResolved.has(path));
+  };
+  // A chained call is placed by the member types other files store, so it is
+  // out of date when one of the owners it read stores another type now. Each
+  // look compares with the last one, not with the start: a holder not yet
+  // resolved again has lost the types that pointed into a re-written file, a
+  // caller resolved meanwhile saw that, and it is found again when they are back.
+  const readersOfChangedMemberTypes = async (paths: readonly string[], justResolved: ReadonlySet<string>): Promise<string[]> => {
+    const changed = await memberTypeChanges(db, memo, paths);
+    if (changed.length === 0) return [];
+    return (await findChainReaders(db, changed)).filter((path) => input.canReResolve(path) && !justResolved.has(path));
   };
 
   // Files that re-export are resolved in full, with the written files,
@@ -259,6 +306,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     await inLock(() => markEdgeRepairsPending(db, paths));
   };
   await queue(await filesToResolveAfter(changedClasses, new Set([...reExporterPaths, ...writtenPaths])));
+  await queue(await readersOfChangedMemberTypes([...memo.memberTypePaths], new Set([...reExporterPaths, ...writtenPaths])));
   await inLock(() => clearEdgeRepairsPending(db, [...reExporterPaths, ...writtenPaths]));
 
   // The rest only import. Each is right as soon as it is resolved against the
@@ -275,6 +323,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     if (batchData.some((file) => file.edges.some((edge) => PARENT_EDGE_TYPES.includes(edge.edgeType)))) {
       await queue(await filesToResolveAfter([], new Set(batch)));
     }
+    await queue(await readersOfChangedMemberTypes(batch, new Set(batch)));
     await inLock(() => clearEdgeRepairsPending(db, batch));
   }
 

@@ -1763,3 +1763,148 @@ declared return type, an imported constant), wait on one thing the graph does no
 a field is declared to be and what a method is declared to return. A field has no row
 (D115) and a method's row has no type. The design is to be proposed and spiked before any
 of it is built.
+
+## The declared type of a member, stored (2026-10-11): proposed
+
+**Decision taken with the user, 2026-10-11:** store what a member is declared to be as a
+reference to the row of that type, placed when the file is indexed the way an `extends` is,
+and store which rows a walk along a chain read, so the incremental run finds the caller
+when one of them changes. The other design, the type's name kept as text on the row and
+placed when a call is read, was turned down: nothing would say which callers depend on
+which rows.
+
+**Prior decisions checked.** `FINDINGS.md` §3 has no dead hypothesis about stored types or
+chained receivers; its rows are about indexing cost. §1 lists no unread data that bears on
+this. MAST_SPEC §10.3.1 lists a chained receiver among what the resolver does not catch;
+D115 is why a field has no row. `inherited-call-edges` is the precedent for a walk over
+stored references placed by other files, and D081, D174 and D176 are what that cost.
+
+**What it holds, counted** (`spikes/s26-member-types/`, the TypeScript parser over the files
+each index lists; a member is a field, a constructor parameter property, a getter, a method,
+or a property or method signature of an interface):
+
+| Corpus | Members | Saying one type name the file imports or declares | The same inside `Promise<…>` | Edges stored today |
+|---|---|---|---|---|
+| n8n | 55,221 | 11,281 | 1,838 | 85,039 |
+| vscode | 203,151 | 55,279 | 4,785 | 303,602 |
+| nest | 4,706 | 1,019 | 92 | 7,195 |
+
+So at most 13,119 new rows on n8n beside 85,039 edges, and 60,064 beside 303,602 on vscode.
+It is an upper bound: a name the file imports from a package that is not indexed has no row
+to point at. On n8n, 4,787 methods have no return annotation at all; no stored declaration
+reaches a call through one of those.
+
+**Two tables, and why not rows of `edges`.** The agreed design said "edges". The primary key
+of `edges` is (from, to, type): a class with fields `a: X` and `b: X` would have one row for
+both, with nowhere to say which field. And every reader of `edges` would have to learn to
+pass the new rows over. So they are two tables of their own, shaped as `re_export_files`
+is, which the repair already reads beside `edges`:
+
+- `member_types (owner_id, member, is_static, is_call, awaited, type_id)`: what reading
+  `member` of the row `owner_id` gives (`is_call = 0`: a field, a getter) or what calling it
+  returns (`is_call = 1`). `awaited = 1` when the type is written inside `Promise<…>`.
+  Both ids reference `symbols` and go by cascade.
+- `chain_reads (from_file_id, to_id)`: the file holds a call whose walk read the row
+  `to_id`, whether or not the walk ended in an edge.
+
+Both are in schema 1.4.0, which is not released, with no bump.
+
+**The record and the walk.** A call record gains `through`: the members read between the
+receiver the existing rules place and the method called (`this.a.b.m()` with `a` a field of
+the class is the receiver `this.a`, through `b`; as built, a chain on `this` is the
+receiver `this`, through `a` and `b`, so that every field is read from `member_types`). The receiver is placed as it is today.
+For each member in turn, the walk reads `member_types` at the row it is on; if the row
+declares the member with no stored type it stops with no edge; otherwise it looks along the
+row's parents, by the same walk an inherited method is found by (first parent written, a
+union only when every member agrees, a parent with no row ends it). The method is then
+looked for on the last row as it is on any receiver's type.
+
+**The incremental run.** A file is resolved again when a file it holds a `chain_reads` or
+`member_types` reference into is written or deleted (the query that finds the holders of
+edges reads the two tables too). A file resolved again without being written can change its
+member types (a name it imports now has a row): its member types are compared before and
+after, and the files that read a changed owner in a chain are resolved again. The same for
+a class whose parents changed.
+
+**Stages**, each with its tests, a review, and all five corpora run before the next:
+
+1. The tables, the field records (an annotation naming one type, `= new X()`, a constructor
+   parameter property, a getter's declared return, an interface's property), and chains of
+   fields. s25 counts 1,076 such `expr.m()` pairs on n8n and 1,253 `this.field.m()` pairs
+   whose field is inherited or is a member of a `this` parameter's type.
+2. A call in the chain: the declared return type of a method, and `await` over
+   `Promise<X>`. 1,485 pairs.
+3. `ident.m()`: a local constant set from a chain, an imported constant, a destructured
+   field.
+4. A return type that is the call's own type argument (`Container.get(X)`): decided after
+   stage 3, on what is left.
+
+**Not known before building:** how many of those pairs mast's own name binding reaches (s25
+assumed the compiler's binding), what the new rows cost an index in time, and how many
+files an edit to a widely used type now re-resolves.
+
+## The declared type of a member, stored, stage 1 (2026-10-11): built, D179 to D182
+
+Stage 1 of the section above: the two tables, the field records, and a chain of fields.
+A call in the chain, `ident.m()` and the generic step are not built.
+
+**What was measured.** Cards of this build against the cards of `f15c28a`, made by
+`s17-interface-method-rows-built/run-all.sh`; the outputs are in `spikes/s27-member-chains/`.
+
+| Corpus | Call pairs that agree with the compiler | Newly wrong | Agreed before, lacking now |
+|---|---|---|---|
+| n8n, 80 projects (union) | 56,563 to 57,580 (+1,017); lacking 10,170 to 9,153 | 0 | 0 |
+| n8n `packages/core` | +40 | 0 | 0 |
+| n8n `packages/cli` | +217 | 0 | 0 |
+| nest | +88 | 0 | 0 |
+| vscode | 185,257 to 192,351 (7,096 gained, 2 lost) | 6 | 2 |
+| mast | 4 lacking pairs now agree (the other changes are this change's own source) | 0 | 0 |
+
+On n8n the `expr.m()` pairs in another file that agree went from 166 to 1,014 of 4,288.
+The section above quotes s25 for 1,076 `expr.m()` pairs and 1,253 `this.field.m()` pairs
+that a chain of fields could reach under the compiler's binding. The 1,017 gained were
+not sorted into those two groups, so how much of each is placed is not known.
+
+**The six newly wrong on vscode** were each read at the call site. All six are a field
+narrowed by a guard before the call (`if (this.editor.hasModel())`, `subject.result
+instanceof LiveTestResult`), and the edge is to the method of the type the field is
+declared with. That is the edge already accepted for a receiver declared with one class.
+**The two lost** are `this._register(…)` in `RPCProtocol`, which declares a field under a
+computed name (`[_RPCProtocolSymbol] = true`): a class with a member nobody can name now
+ends every walk (D179), and the name there is a symbol, which the syntax does not say.
+Nine pairs are newly unjudged, all in one file, a copy of the compiler's checker kept as a
+colorizer fixture; they were listed and not read.
+
+**What it stores.** n8n: 8,890 rows of `member_types` and 3,021 of `chain_reads`, against
+57,621 call edges (56,604 before). vscode: 40,539 and 8,624, against 198,409 (191,300).
+nest: 605 and 133, against 4,037 (3,949). s26 counted 11,281 members on n8n that name one
+type of their file; 8,890 have a row. The rest name something with no row, or a row that
+is not a class, an interface or an alias (an enum). That split was not counted.
+
+**What it costs.** Not measured in a way that says anything: the edges phase of one n8n
+index was 21.9 s on `f15c28a`, 22.6 s and 14.6 s on two builds of this change, each a
+single run on a machine doing other work. How many files an edit to a widely used type
+now resolves again was not measured either.
+
+**The review** (`spikes/s27-member-chains/review/findings.txt`) compared the chained calls
+of a 16-file project with the compiler, ran 60 edit sequences incremental against full
+(none differ), and applied 32 one-line mutations. Four of its wrong edges are rules that
+`f15c28a` already had wrong for a call with no chain, and were fixed with tests:
+
+- D179: a field under a quoted or a computed name did not hide the parent's member.
+- D180: what a namespace of a class's name adds to its static side was not known.
+- D181: a JavaScript class that sets `this.a = …`. A class in a JavaScript file now stores
+  no member type, which gives up `new J().a.run()` for `a = new Tool()` there.
+- D182: `{ run(): void } & X` was read as `X`.
+
+Seven mutations survived every test where the review's own material showed the behaviour
+is real; each now has a test the mutation fails. Ten more changed nothing anyone could
+observe, three of them in which `chain_reads` rows are stored: redundant code, or a case
+not constructed. That is open.
+
+**Left as it is.** A state directory written by `f15c28a` and updated incrementally by
+this build has none of the new rows for files that were not written since, with no signal:
+the tables were added to schema 1.4.0 with no bump. A member typed `Omit<X, 'm'>` is read
+as `X`, as a receiver is. A union written in an annotation starts no chain; an alias of a
+union does, when every member declares the field with one type.
+

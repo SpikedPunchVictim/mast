@@ -1,0 +1,18 @@
+call pairs that changed bucket:
+       9 absent -> unjudged
+       6 absent -> wrong
+       2 agree -> lacks
+    7096 lacks -> agree
+
+absent -> agree, by how the call is written:
+
+absent -> lacks, by how the call is written:
+
+absent -> agree, by the rule that stored the edge:
+
+absent -> wrong: 6; with no lacking pair of the same caller and method name: 1
+       2 stored INotebookEditor.getViewModel, the compiler has IActiveNotebookEditor.getViewModel
+       1 stored INotebookEditor.cellAt, the compiler has IActiveNotebookEditor.cellAt
+       1 stored ICodeEditor.getModel, the compiler has IActiveCodeEditor.getModel
+       1 stored ITestResult.getStateById, the compiler has LiveTestResult.getStateById
+   unexplained src/vs/workbench/contrib/debug/browser/breakpointWidget.ts:BreakpointWidget.setInputMode > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel

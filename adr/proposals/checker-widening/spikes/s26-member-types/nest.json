@@ -1,0 +1,83 @@
+{
+ "spike": "checker-widening s26-member-types, count",
+ "ran_at": "2026-10-11T08:12:06.803Z",
+ "files_the_database_lists": 1281,
+ "files_read": 1281,
+ "stored_today": {
+  "symbols": 4609,
+  "edges_by_type": {
+   "EXTENDS": 149,
+   "IMPLEMENTS": 120,
+   "MADE_OF": 65,
+   "ONE_OF": 38,
+   "PARENT_OF": 2773,
+   "POTENTIAL_CALL": 3949,
+   "RE_EXPORTS": 61,
+   "UNPLACED_PARENT": 40
+  },
+  "edges": 7195
+ },
+ "members": 4706,
+ "members_naming_one_type_of_the_file": 1019,
+ "members_naming_a_promise_of_one_type_of_the_file": 92,
+ "by_member_and_form": {
+  "a constructor parameter property": {
+   "ONE NAME the file imports or declares": 273,
+   "no annotation": 30,
+   "a keyword, a literal or another form": 26,
+   "a type parameter": 15,
+   "a union of two or more": 5,
+   "an object type literal": 4,
+   "an array `X[]`": 2,
+   "a name the file neither imports nor declares (a library type)": 2,
+   "an intersection": 1
+  },
+  "a method": {
+   "no annotation": 1059,
+   "a keyword, a literal or another form": 429,
+   "ONE NAME the file imports or declares": 334,
+   "Promise of: a keyword, a literal or another form": 135,
+   "a type parameter": 104,
+   "Promise of: ONE NAME the file imports or declares": 91,
+   "an array `X[]`": 78,
+   "a union of two or more": 64,
+   "`this`": 63,
+   "a name the file neither imports nor declares (a library type)": 40,
+   "Promise of: an array `X[]`": 34,
+   "a function type": 27,
+   "Promise of: a type parameter": 27,
+   "Promise of: `this`": 6,
+   "Promise of: a union of two or more": 5,
+   "an object type literal": 5,
+   "Promise of: an object type literal": 5,
+   "Promise of: a name the file neither imports nor declares (a library type)": 3,
+   "an intersection": 3,
+   "Promise of: a function type": 2
+  },
+  "a field": {
+   "a keyword, a literal or another form": 787,
+   "ONE NAME the file imports or declares": 321,
+   "no annotation": 146,
+   "an array `X[]`": 106,
+   "no annotation, `= new X()` of a name the file imports or declares": 76,
+   "a function type": 74,
+   "a name the file neither imports nor declares (a library type)": 72,
+   "a union of two or more": 71,
+   "no annotation, `= new X()` of another name": 47,
+   "a type parameter": 36,
+   "an object type literal": 21,
+   "a qualified name `ns.X`": 13,
+   "Promise of: a keyword, a literal or another form": 9,
+   "an intersection": 5,
+   "Promise of: ONE NAME the file imports or declares": 1
+  },
+  "a getter": {
+   "ONE NAME the file imports or declares": 15,
+   "a keyword, a literal or another form": 15,
+   "no annotation": 9,
+   "a name the file neither imports nor declares (a library type)": 7,
+   "a type parameter": 2,
+   "a function type": 1
+  }
+ }
+}
