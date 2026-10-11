@@ -2306,3 +2306,67 @@ nest has no site of either shape in its non-test sources.
 **Open, for the user.** Whether to build the n8n rule alone, or also the vscode one (a
 constant set to a call with an explicit type argument), which is larger, was not designed,
 and is where most of the sites are.
+
+## Stage 4, built for n8n's shape (2026-10-11), D194 filed
+
+The open choice above was not answered. The n8n rule is needed whichever way it goes, so
+it was built alone; the vscode rule stays in reserve, not designed.
+
+**The rule as built** (`MAST_SPEC.md` §10.3.1, "A call that returns what the class it is
+given constructs"). The sketch above, with these differences. `T` may be written nowhere
+else in the parameter list: not in another parameter's annotation or default value, not
+in a `this` parameter, not among what the constructor type takes. The function is
+declared one way (one signature). A call that writes its type arguments, or has a spread
+among its arguments, carries no names. The position is a nullable column
+`member_types.argument`; schema 1.4.0 is not out and is not bumped, so an index made on
+this branch before this commit has to be deleted (the review's F3). A step of a chain
+carries the names (`ChainStep.args`), each placed by its own import, and the walk requires
+the row it finds to be a class.
+
+**The review** (`spikes/s34-generic-step-built/findings.txt`) was run on the first build
+before any commit. It compared the calls of six scratch projects with the compiler and ran
+nine edit sequences, an incremental index against a full one at each step.
+
+- Wrong edges: one cause, D194. `T` written in a `this` parameter or in a default value
+  was not seen, and the class given was read for it alone. Run again by the author with
+  the review's script and as failing tests, then fixed.
+- Incremental: no step differed. With the fixed build, run by the author: 69 steps, all
+  the same as a full index, and no edge of the six projects that the compiler has elsewhere.
+- Of 35 single mutations of the first build, 17 passed the new tests. Four had an input
+  that compiles; each is now tested. Two guards for a rest parameter and one for a nested
+  parameter could not fire and were removed. After the fixes 14 mutations of the guards
+  were run by the author and all fail a test (`author-mutants.out.txt`).
+- One thing is kept with no test that needs it: the position in the text an incremental
+  run compares (`readMemberTypes`).
+
+**Measured** with the fixed build against the cards of `6177448` (`spikes/s34-generic-step-built/`).
+The first build's cards are in `before-the-review-fixes/` and have the same figures.
+
+| Card | Agree, before → after | Lacks, before → after | Wrong, before → after |
+|---|---|---|---|
+| n8n, 80 projects | 60,846 → 61,635 (+789) | 5,887 → 5,098 | 1 → 1 |
+| n8n `packages/cli` | 22,422 → 23,094 (+672) | 1,788 → 1,116 | 0 → 0 |
+| n8n `packages/core` | 1,127 → 1,148 (+21) | 77 → 56 | 0 → 0 |
+| nest | 4,084 → 4,084 | 319 → 319 | 0 → 0 |
+| vscode | no pair changed bucket | | 0 newly wrong |
+| mast | +34, all in code this commit adds | 42 → 42 | 0 → 0 |
+
+The spike's ceiling for n8n was 797 (540 + 257); 789 were reached, and the 8 others
+were not opened. The n8n index stores one row with a position, `ContainerClass.get`. So
+on the corpora this is still one callee: nest and vscode have none the rule reads, and
+its generality rests on the unit tests and the review's projects, not on a second
+codebase. The edges phase of the n8n index, timed in turn with the build of `4970b03`:
+18.8 s and 18.4 s before, 18.8 s and 18.5 s after (`n8n-index-timing.out.txt`).
+
+**Left as it is.**
+
+- A field with no annotation set from the call (`protected logger = Container.get(Logger)`,
+  then `this.logger.m()`): the 132 pairs of the third row of the table above. It needs a
+  field's type read from another file's stored member, which the order the rows are
+  written in does not allow today.
+- vscode's `accessor.get(IX)`, where `IX` is a decorator constant beside an interface.
+- A constructor type written as an interface with a construct signature (nest's
+  `Type<T>`), an alias imported from another file, and a return type of `Promise<T>` or `T[]`.
+- A receiver declared with a union written in place: no chain starts there.
+- Not checked: JavaScript with JSDoc, declaration files, an overload added by a module
+  augmentation (D192 is open for the same thing on a return type).

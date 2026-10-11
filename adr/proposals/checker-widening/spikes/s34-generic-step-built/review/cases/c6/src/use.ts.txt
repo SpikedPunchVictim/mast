@@ -1,0 +1,13 @@
+import { make } from './di.js';
+import type { Box, C } from './di.js';
+import { Different, Other, Tool } from './types.js';
+export function ownTypeParameter(box: Box<Tool>): void { box.open(Other).run(); }
+export function twoConstructors(c: C): void { c.both(Tool, Other).run(); }
+export function twoSignatures(): void { make(Different).run(); }
+export function thisTakesNoPosition(c: C): void { c.get(Tool).run(); }
+export function twoCalls(c: C): void { c.get(Tool).run(); c.get(Different).run(); }
+export function defaulted(c: C): void { c.dflt(Other, new Tool()).run(); }
+export function defaultedAlone(c: C): void { c.dflt(Other).run(); }
+export function defaultedConst(c: C): void { const t = new Tool(); c.dflt(Other, t).run(); }
+export function getWithNew(c: C): void { c.get(Other).run(); new Tool(); }
+export function defaultedUndefined(c: C): void { c.dflt(Other, undefined).run(); }

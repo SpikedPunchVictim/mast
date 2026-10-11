@@ -1,0 +1,6 @@
+export class Mixed { own(): void {} }
+export interface Mixed { run(): void }
+export class Generic<E> { run(): E { return undefined as E; } }
+export namespace Space { export class Tool { run(): void {} } }
+export class Space2 {}
+export enum Kind { A }

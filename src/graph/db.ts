@@ -139,6 +139,12 @@ interface MemberTypesTable {
   /** 1 when the type is written `this`: the row the member was read on. `type_id` is then the owner. */
   readonly is_self: number;
   readonly type_id: number;
+  /**
+   * Set when the type is what the class written as this argument of the call
+   * constructs, counted from 0: the caller's file says which class, and
+   * `type_id` is then the owner.
+   */
+  readonly argument: number | null;
 }
 
 /**
@@ -434,6 +440,7 @@ CREATE TABLE IF NOT EXISTS member_types (
   awaited    INTEGER NOT NULL,
   is_self    INTEGER NOT NULL,
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  argument   INTEGER,
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );
 CREATE INDEX IF NOT EXISTS idx_member_types_type ON member_types(type_id);

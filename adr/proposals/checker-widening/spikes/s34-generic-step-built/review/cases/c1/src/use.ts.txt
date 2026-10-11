@@ -1,0 +1,53 @@
+import { Container, ContainerClass, Typed, make, getContainer } from './di.js';
+import { Different, Holder, Other, Tool } from './types.js';
+export function thisParam(t: Typed<Tool>): void { t.get(Other).run(); }
+export function forOf(): void { for (const Tool of [Other]) { Container.get(Tool).run(); } }
+export function forLet(): void { for (let Tool = Other; ; ) { Container.get(Tool).run(); break; } }
+export function forIn(o: Record<string, number>): void { for (const Tool in o) { Container.bounded(Tool as never).run(); } }
+export function caught(): void { try { throw 1; } catch (Tool: any) { Container.bounded(Tool).run(); } }
+export function destructuredParam({ Tool }: { Tool: typeof Other }): void { Container.get(Tool).run(); }
+export function destructuredParamRenamed({ x: Tool }: { x: typeof Other }): void { Container.get(Tool).run(); }
+export function arrayParam([Tool]: [typeof Other]): void { Container.get(Tool).run(); }
+export function defaultedParam(Tool = Other): void { Container.get(Tool).run(); }
+export function restParam(...Tool: any[]): void { Container.bounded(Tool as never).run(); }
+export function destructuredLocal(): void { const { Tool } = { Tool: Other }; Container.get(Tool).run(); }
+export function arrayLocal(): void { const [Tool] = [Other]; Container.get(Tool).run(); }
+export function letLocal(): void { let Tool = Other; Container.get(Tool).run(); }
+export function varLater(): void { Container.get(Tool).run(); var Tool = Other; }
+export function varInBlock(): void { { var Tool = Other; } Container.get(Tool).run(); }
+export function localClass(): void { class Tool extends Different {} Container.get(Tool).run(); }
+export function localClassLater(): void { Container.get(Tool).run(); class Tool extends Different {} }
+export function nestedDestructured(): void { [{ Tool: Other }].forEach(({ Tool }) => { Container.get(Tool).run(); }); }
+export function nestedFn(): void { function inner(Tool: typeof Other): void { Container.get(Tool).run(); } inner(Other); }
+export function switchCase(n: number): void { switch (n) { case 1: const Tool = Other; Container.get(Tool).run(); } }
+export function constUsedInNested(): void { const r = Container.get(Tool); [Other].forEach((Tool) => { r.run(); void Tool; }); }
+export function constShadowAfter(): void { const r = Container.get(Tool); { const Tool = Other; r.run(); void Tool; } }
+export function constInShadow(): void { { const Tool = Other; const r = Container.get(Tool); r.run(); } }
+export function constCast(): void { const r = Container.get(Tool) as unknown as Different; r.run(); }
+export function constAnnotated(): void { const r: Tool = Container.get(Other); r.run(); }
+export function letConst(): void { let r = Container.get(Tool); r = new Other(); r.run(); }
+export function castChain(): void { (Container.get(Tool) as unknown as Different).run(); }
+export function angleCast(): void { (<Different><unknown>Container.get(Tool)).run(); }
+export function satisfied(): void { (Container.get(Other) satisfies Tool).run(); }
+export function nonNull(): void { Container.get(Other)!.run(); }
+export function optionalChain(c?: ContainerClass): void { c?.get(Other).run(); }
+export function optionalCall(): void { Container.get?.(Other).run(); }
+export function optionalAfter(): void { Container.get(Other)?.run(); }
+export function parenArg(): void { Container.get((Other)).run(); }
+export function commented(): void { Container.second(/* a */ 'a', /* b */ Other /* c */).run(); }
+export function trailing(): void { Container.get(Other,).run(); }
+export function extraArg(): void { (Container.get as any)(Other, Tool).run(); }
+export function returned(): void { getContainer().get(Other).run(); }
+export function viaNew(): void { new ContainerClass().get(Other).run(); }
+export function callOf(): void { Container.get.call(Container, Other).run(); }
+export function bound(): void { Container.get.bind(Container)(Other).run(); }
+export function typeArgs(): void { Container.get<Tool>(Other).run(); }
+export async function awaitedTypeArgs(): Promise<void> { (await Container.get<Tool>(Other)).run(); }
+export async function awaitedPlain(): Promise<void> { (await Container.get(Other)).run(); }
+export function fnTypeArgs(): void { make<Tool>(Other).run(); }
+export function field(): void { Container.get(Holder).tool.run(); }
+export function destructuredConst(): void { const { tool } = Container.get(Holder); tool.run(); }
+export function twoSteps(): void { const c = getContainer(); const r = c.get(Other); r.run(); }
+export function comma(): void { Container.get((Tool, Other)).run(); }
+export function undefinedArg(): void { Container.bounded(undefined as never).run(); }
+export const arrowConst = (): void => { Container.get(Other).run(); };

@@ -1,0 +1,2 @@
+const C = class { run(): void {} };
+export { C as Given };

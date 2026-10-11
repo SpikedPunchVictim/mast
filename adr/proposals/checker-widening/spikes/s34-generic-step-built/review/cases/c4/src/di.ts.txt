@@ -1,0 +1,56 @@
+import { Different, Special, Tool } from './types.js';
+export type Ctor<T> = new (...args: any[]) => T;
+// 1. class + interface merged, the interface's overload has a return type with no row
+export class MergedA { get<T>(type: Ctor<T>): T { return new type(); } }
+export interface MergedA { get(type: typeof Special): { run(): void } }
+export interface MergedB { get(type: typeof Special): { run(): void } }
+export class MergedB { get<T>(type: Ctor<T>): T { return new type(); } }
+// 2. two interfaces merged
+export interface Sig { get<T>(type: Ctor<T>): T }
+export interface Sig { get(type: typeof Special): Special[] }
+// 2b. merged with a typed row
+export interface Sig2 { get<T>(type: Ctor<T>): T }
+export interface Sig2 { get(type: typeof Special): Different }
+// 3. override below without an annotation / interface redeclares
+export class Below { get<T>(type: Ctor<T>): T { return new type(); } }
+export class Sub extends Below { override get<T>(type: Ctor<T>) { return super.get(type) as T & Different; } }
+export interface Wide { get<T>(type: Ctor<T>): T }
+export interface Narrow extends Wide { get(type: any): any }
+// 4. annotated constant functions
+export const annotated: (type: unknown) => Different = <T>(type: Ctor<T>): T => new type();
+export const cast = (<T>(type: Ctor<T>): T => new type()) as unknown as (type: unknown) => Different;
+export const expr = function <T>(type: Ctor<T>): T { return new type(); };
+export let reassigned = <T>(type: Ctor<T>): T => new type();
+reassigned = ((type: unknown) => new Different()) as never;
+// 5. field holding an arrow, optional method, private name
+export class Fielded { get = <T>(type: Ctor<T>): T => new type(); opt?<T>(type: Ctor<T>): T; }
+// 6. constraint and default
+export class Bounded { get<T extends Tool = Tool>(type: Ctor<T>): T { return new type(); } dflt<T = Different>(type?: Ctor<T>): T { return type as never; } }
+// 7. function merged with namespace; function declared twice by overload in the body-less form
+export function merged<T>(type: Ctor<T>): T { return new type(); }
+export namespace merged { export const x = 1; }
+// 8. alias shadowed in a namespace
+export namespace NS { type Ctor<T> = new () => Different; export class C { get<T>(type: Ctor<T>): T { return type as never; } } export const c = new C(); }
+// 9. static and instance of one name
+export class Sides { static get<T>(type: Ctor<T>): T { return new type(); } get(type: unknown): Different { return type as never; } }
+// 10. getter that returns the container
+export class Outer { get inner(): Below { return new Below(); } }
+// 11. T also in the type parameter list
+export class Twin { get<T, U extends T = T>(type: Ctor<T>, other?: U): T { return new type(other); } }
+// 12. return type through a predicate / T is the class's
+export class Klass<T> { get(type: Ctor<T>): T { return new type(); } static of<T>(type: Ctor<T>): T { return new type(); } }
+// 13. generic alias with constraint and a conditional lookalike
+type Narrowed<T extends Tool> = new () => T;
+type Cond<T> = T extends Tool ? new () => T : never;
+type Inter<T> = (new () => T) & { key: string };
+type Nested<T> = Ctor<T>;
+type Swap<A> = new () => A;
+export class Aliases {
+  narrowed<T extends Tool>(type: Narrowed<T>): T { return new type(); }
+  cond<T>(type: Cond<T>): T { return type as never; }
+  inter<T>(type: Inter<T>): T { return new type(); }
+  nested<T>(type: Nested<T>): T { return new type(); }
+  swap<T>(type: Swap<T>): T { return new type(); }
+  arr<T>(type: Ctor<T>[]): T { return type as never; }
+  ret<T>(type: () => Ctor<T>): T { return type as never; }
+}

@@ -1,0 +1,32 @@
+import { Aliases, Below, Bounded, Fielded, Klass, MergedA, MergedB, NS, Outer, Sides, Sub, Twin, annotated, cast, expr, merged, reassigned } from './di.js';
+import type { Narrow, Sig, Sig2 } from './di.js';
+import { Different, Other, Special, Thenable, Tool } from './types.js';
+export function mergedA(m: MergedA): void { m.get(Special).run(); }
+export function mergedB(m: MergedB): void { m.get(Special).run(); }
+export function sig(s: Sig): void { s.get(Special).at(0); }
+export function sig2(s: Sig2): void { s.get(Special).run(); }
+export function sub(s: Sub): void { s.get(Tool).run(); }
+export function narrow(n: Narrow): void { n.get(Tool).run(); }
+export function annotatedConst(): void { annotated(Tool).run(); }
+export function castConst(): void { cast(Tool).run(); }
+export function exprConst(): void { expr(Tool).run(); }
+export function reassignedLet(): void { reassigned(Tool).run(); }
+export function fielded(f: Fielded): void { f.get(Tool).run(); }
+export function optMethod(f: Fielded): void { f.opt!(Tool).run(); }
+export function bounded(b: Bounded): void { b.get(Other).run(); }
+export function dflt(b: Bounded): void { b.dflt(Tool).run(); }
+export function mergedFn(): void { merged(Tool).run(); }
+export function namespaced(): void { NS.c.get(Tool).run(); }
+export function sidesInstance(s: Sides): void { s.get(Tool).run(); }
+export function sidesStatic(): void { Sides.get(Tool).run(); }
+export function getter(o: Outer): void { o.inner.get(Tool).run(); }
+export function twin(t: Twin): void { t.get(Other, new Tool()).run(); }
+export function klass(k: Klass<Tool>): void { k.get(Other).run(); }
+export function klassStatic(): void { Klass.of(Other).run(); }
+export async function thenable(b: Below): Promise<void> { (await b.get(Thenable)).run(); }
+export function narrowed(a: Aliases): void { a.narrowed(Other).run(); }
+export function cond(a: Aliases): void { a.cond(Other as never).run(); }
+export function inter(a: Aliases): void { a.inter(Other as never).run(); }
+export function nested(a: Aliases): void { a.nested(Other).run(); }
+export function swap(a: Aliases): void { a.swap(Other).run(); }
+void Different;

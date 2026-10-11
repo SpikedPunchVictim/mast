@@ -1,0 +1,13 @@
+import { Tool } from './types.js';
+export type Ctor<T> = new (...args: any[]) => T;
+export class ContainerClass {
+  get<T>(type: Ctor<T>): T { return new type(); }
+  bounded<T extends Tool>(type: Ctor<T>): T { return new type(); }
+  second<T>(name: string, type: Ctor<T>): T { return new type(name); }
+}
+export class Typed<U> {
+  get<T>(this: Typed<T>, type: Ctor<T>): T { return new type(); }
+}
+export const Container = new ContainerClass();
+export function make<T>(type: Ctor<T>): T { return new type(); }
+export function getContainer(): ContainerClass { return Container; }

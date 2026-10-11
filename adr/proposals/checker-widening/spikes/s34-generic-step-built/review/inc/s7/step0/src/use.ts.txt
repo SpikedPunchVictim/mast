@@ -1,0 +1,4 @@
+import { Container } from './di.js';
+import { Given } from './given.js';
+export async function awaited(): Promise<void> { (await Container.get(Given)).run(); }
+export function chained(): void { Container.get(Given).run(); }

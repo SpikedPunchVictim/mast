@@ -1,0 +1,2 @@
+import { Grand } from './grand.js';
+export class Parent extends Grand {}

@@ -1,0 +1,4 @@
+import { make } from './dibarrel.js';
+import { Given } from './given.js';
+export function chained(): void { make(Given).run(); }
+export function aConstant(): void { const g = make(Given); g.run(); }

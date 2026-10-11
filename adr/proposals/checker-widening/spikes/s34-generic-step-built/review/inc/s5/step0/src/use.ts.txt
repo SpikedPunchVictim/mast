@@ -1,0 +1,4 @@
+import { Container } from './di.js';
+import Dflt from './given.js';
+export async function dynamic(): Promise<void> { const { Given } = await import('./given.js'); Container.get(Given).run(); }
+export function dflt(): void { Container.get(Dflt).run(); }

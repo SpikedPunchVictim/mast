@@ -1,0 +1,78 @@
+## DIAGNOSTICS
+DIAG src/use.ts:16 TS2454 Variable 'Tool' is used before being assigned.
+DIAG src/use.ts:19 TS2449 Class 'Tool' used before its declaration.
+DIAG src/use.ts:42 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:51 TS2695 Left side of comma operator is unused and has no side effects.
+## member_types ARG
+src/di.ts:ContainerClass(class).bounded() is ARG0 src/di.ts:ContainerClass (class)
+src/di.ts:ContainerClass(class).get() is ARG0 src/di.ts:ContainerClass (class)
+src/di.ts:ContainerClass(class).second() is ARG1 src/di.ts:ContainerClass (class)
+src/di.ts:make(function).() is ARG0 src/di.ts:make (function)
+## mast call edges vs compiler (file src/use.ts)
+thisParam  src/use.ts:3 -> src/di.ts:Typed.get@9  ok
+forOf  src/use.ts:4 -> src/di.ts:ContainerClass.get@4  ok
+forLet  src/use.ts:5 -> src/di.ts:ContainerClass.get@4  ok
+forIn  src/use.ts:6 -> src/di.ts:ContainerClass.bounded@5  ok
+caught  src/use.ts:7 -> src/di.ts:ContainerClass.bounded@5  ok
+destructuredParam  src/use.ts:8 -> src/di.ts:ContainerClass.get@4  ok
+destructuredParamRenamed  src/use.ts:9 -> src/di.ts:ContainerClass.get@4  ok
+arrayParam  src/use.ts:10 -> src/di.ts:ContainerClass.get@4  ok
+defaultedParam  src/use.ts:11 -> src/di.ts:ContainerClass.get@4  ok
+restParam  src/use.ts:12 -> src/di.ts:ContainerClass.bounded@5  ok
+destructuredLocal  src/use.ts:13 -> src/di.ts:ContainerClass.get@4  ok
+arrayLocal  src/use.ts:14 -> src/di.ts:ContainerClass.get@4  ok
+letLocal  src/use.ts:15 -> src/di.ts:ContainerClass.get@4  ok
+varLater  src/use.ts:16 -> src/di.ts:ContainerClass.get@4  ok
+varInBlock  src/use.ts:17 -> src/di.ts:ContainerClass.get@4  ok
+localClass  src/use.ts:18 -> src/di.ts:ContainerClass.get@4  ok
+localClassLater  src/use.ts:19 -> src/di.ts:ContainerClass.get@4  ok
+nestedDestructured  src/use.ts:20 -> src/di.ts:ContainerClass.get@4  ok
+nestedFn  src/use.ts:21 -> src/di.ts:ContainerClass.get@4  ok
+switchCase  src/use.ts:22 -> src/di.ts:ContainerClass.get@4  ok
+constUsedInNested  src/use.ts:23 -> src/di.ts:ContainerClass.get@4  ok
+constUsedInNested  src/use.ts:23 -> src/types.ts:Tool.run@1  ok
+constShadowAfter  src/use.ts:24 -> src/di.ts:ContainerClass.get@4  ok
+constShadowAfter  src/use.ts:24 -> src/types.ts:Tool.run@1  ok
+constInShadow  src/use.ts:25 -> src/di.ts:ContainerClass.get@4  ok
+constCast  src/use.ts:26 -> src/di.ts:ContainerClass.get@4  ok
+constAnnotated  src/use.ts:27 -> src/di.ts:ContainerClass.get@4  ok
+letConst  src/use.ts:28 -> src/di.ts:ContainerClass.get@4  ok
+letConst  src/use.ts:28 -> src/types.ts:Other@2  ok
+castChain  src/use.ts:29 -> src/di.ts:ContainerClass.get@4  ok
+angleCast  src/use.ts:30 -> src/di.ts:ContainerClass.get@4  ok
+satisfied  src/use.ts:31 -> src/di.ts:ContainerClass.get@4  ok
+nonNull  src/use.ts:32 -> src/types.ts:Other.run@2  ok
+nonNull  src/use.ts:32 -> src/di.ts:ContainerClass.get@4  ok
+optionalChain  src/use.ts:33 -> src/types.ts:Other.run@2  ok
+optionalChain  src/use.ts:33 -> src/di.ts:ContainerClass.get@4  ok
+optionalCall  src/use.ts:34 -> src/types.ts:Other.run@2  ok
+optionalCall  src/use.ts:34 -> src/di.ts:ContainerClass.get@4  ok
+optionalAfter  src/use.ts:35 -> src/types.ts:Other.run@2  ok
+optionalAfter  src/use.ts:35 -> src/di.ts:ContainerClass.get@4  ok
+parenArg  src/use.ts:36 -> src/di.ts:ContainerClass.get@4  ok
+commented  src/use.ts:37 -> src/types.ts:Other.run@2  ok
+commented  src/use.ts:37 -> src/di.ts:ContainerClass.second@6  ok
+trailing  src/use.ts:38 -> src/types.ts:Other.run@2  ok
+trailing  src/use.ts:38 -> src/di.ts:ContainerClass.get@4  ok
+returned  src/use.ts:40 -> src/types.ts:Other.run@2  ok
+returned  src/use.ts:40 -> src/di.ts:ContainerClass.get@4  ok
+returned  src/use.ts:40 -> src/di.ts:getContainer@13  ok
+viaNew  src/use.ts:41 -> src/types.ts:Other.run@2  ok
+viaNew  src/use.ts:41 -> src/di.ts:ContainerClass.get@4  ok
+viaNew  src/use.ts:41 -> src/di.ts:ContainerClass@3  ok
+typeArgs  src/use.ts:44 -> src/di.ts:ContainerClass.get@4  ok
+awaitedTypeArgs  src/use.ts:45 -> src/di.ts:ContainerClass.get@4  ok
+awaitedPlain  src/use.ts:46 -> src/types.ts:Other.run@2  ok
+awaitedPlain  src/use.ts:46 -> src/di.ts:ContainerClass.get@4  ok
+fnTypeArgs  src/use.ts:47 -> src/di.ts:make@12  ok
+field  src/use.ts:48 -> src/types.ts:Tool.run@1  ok
+field  src/use.ts:48 -> src/di.ts:ContainerClass.get@4  ok
+destructuredConst  src/use.ts:49 -> src/di.ts:ContainerClass.get@4  ok
+destructuredConst  src/use.ts:49 -> src/types.ts:Tool.run@1  ok
+twoSteps  src/use.ts:50 -> src/di.ts:getContainer@13  ok
+twoSteps  src/use.ts:50 -> src/di.ts:ContainerClass.get@4  ok
+twoSteps  src/use.ts:50 -> src/types.ts:Other.run@2  ok
+comma  src/use.ts:51 -> src/di.ts:ContainerClass.get@4  ok
+undefinedArg  src/use.ts:52 -> src/di.ts:ContainerClass.bounded@5  ok
+arrowConst  src/use.ts:53 -> src/types.ts:Other.run@2  ok
+arrowConst  src/use.ts:53 -> src/di.ts:ContainerClass.get@4  ok

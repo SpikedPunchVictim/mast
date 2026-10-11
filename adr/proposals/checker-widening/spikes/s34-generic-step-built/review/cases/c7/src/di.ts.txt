@@ -1,0 +1,12 @@
+export type Ctor<T> = new () => T;
+type A2<T> = Ctor<T>;
+type A3<T> = A2<T>;
+type A4<T> = A3<T>;
+type A5<T> = A4<T>;
+type A6<T> = A5<T>;
+export class Left { get<T>(type: Ctor<T>): T { return new type(); } four<T>(type: A4<T>): T { return new type(); } five<T>(type: A5<T>): T { return new type(); } six<T>(type: A6<T>): T { return new type(); } }
+export class Same { get<T>(type: Ctor<T>): T { return new type(); } }
+export class Right { get<T>(type: Ctor<T>, name?: string): T { return new type(); } }
+export class Second { get<T>(name: unknown, type?: Ctor<T>): T { return name as never; } }
+export type Either = Left | Same;
+export type Differ = Left | Second;

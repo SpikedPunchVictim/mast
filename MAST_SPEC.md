@@ -333,6 +333,8 @@ CREATE TABLE IF NOT EXISTS member_types (
   awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
   is_self    INTEGER NOT NULL,  -- 1: the type is written `this`; type_id is then the owner
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  argument   INTEGER,           -- set: the type is what the class written as this argument of
+                                -- the call constructs, from 0; type_id is then the owner
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );
 
@@ -2843,6 +2845,36 @@ exports; when that file exports nothing of the name, the one behind its `export 
 rows, and only when a single file behind them exports anything of the name. A file
 that passes the name on with `export { X } from` is not followed. A constant of the
 calling file itself is read where it is declared, by the rules for a local.
+
+**A call that returns what the class it is given constructs.** `Container.get(Repo).find()`
+and `const repo = Container.get(Repo); repo.find()`, where the method is declared
+`get<T>(type: Constructable<T>): T`.
+
+A method or a top-level function stores the position of one parameter in place of a
+type (`member_types.argument`) when all of this is written in its own file: its
+return type is one of its own type parameters `T`; that parameter's annotation is a
+constructor of `T` and of nothing else, which is `new (…) => T`, the same with
+`abstract`, a union of those, or a type alias declared at the top level of the same
+file, with one type parameter, that is one of those, applied to `T` (aliases are
+read four deep); and `T` is written nowhere else in the parameter list, which is
+another parameter's annotation or default value, a `this` parameter, and what the
+constructor takes. It is declared one way: a method or function with two signatures
+stores no position, and is read by its return type as any other. A `this` parameter
+takes no position. No position is stored where the return type is `T[]` or
+`Promise<T>`, where `T` is the class's parameter and not the method's, or where the
+alias is imported.
+
+A call in a chain carries the bare names written as its arguments, by position:
+a name the file imports, by its import (one a function takes from `await import()`
+among them), and any other name that is no local and no parameter where it is
+written, as one the file may declare. A call that writes
+its type arguments (`get<Base>(Repo)`) carries none, since they say what it
+returns, and neither does one with a spread among its arguments. When the walk
+reaches a member stored with a position, it places the name at that position as a
+value in the calling file, and goes on from the instance side of that row when it
+is a class. A function, an interface, and a constant, which has no row, give no
+edge. The class is kept in `chain_reads` like any other row the walk
+passes.
 
 An incremental run resolves the importers of a constant's name again when the type
 stored for it changes, appears or goes, whether its file was written or only resolved

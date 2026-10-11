@@ -1,0 +1,3 @@
+class A { run(): void {} }
+class C { run(): void {} }
+export { C as Given };

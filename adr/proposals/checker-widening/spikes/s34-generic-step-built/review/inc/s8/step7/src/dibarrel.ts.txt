@@ -1,0 +1,1 @@
+export { other as make } from './di.js';

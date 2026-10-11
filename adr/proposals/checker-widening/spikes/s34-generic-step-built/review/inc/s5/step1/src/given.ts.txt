@@ -1,0 +1,2 @@
+export function Given(): void {}
+export default function Main(): void {}

@@ -1,0 +1,2 @@
+class C { run(): void {} }
+export { C as Given };

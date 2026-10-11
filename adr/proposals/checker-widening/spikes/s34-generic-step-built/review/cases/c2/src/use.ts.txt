@@ -1,0 +1,6 @@
+import { Typed, Keyed, type Sig } from './di.js';
+import { Other, Tool } from './types.js';
+export function thisParam(t: Typed<Tool>): void { t.get(Other).run(); }
+export function thisParamKeyed(t: Keyed<Tool>): void { t.get(Other).run(); }
+export function thisParamSig(t: Sig<Tool>): void { t.get(Other).run(); }
+export function thisParamUp(t: Typed<Other>): void { t.get(Tool).run(); }

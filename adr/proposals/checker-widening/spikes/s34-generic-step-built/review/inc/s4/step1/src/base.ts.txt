@@ -1,0 +1,2 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export class Base { get<T>(type: Ctor<T>): T { return new type(); } }

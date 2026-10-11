@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
 import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
@@ -1834,13 +1834,25 @@ function placedByImport(
   edge: EdgeRecord,
   importBindings: ReadonlyMap<string, ImportBinding>,
 ): EdgeRecord {
-  if (edge.edgeType === 'PARENT_OF' || edge.resolution === 'same_file' || edge.resolution === 'this_method') return edge;
+  const withArguments = edge.through === undefined ? edge : { ...edge, through: edge.through.map((step) => argumentsPlacedByImport(step, importBindings)) };
+  if (edge.edgeType === 'PARENT_OF' || edge.resolution === 'same_file' || edge.resolution === 'this_method') return withArguments;
   // Already placed, by a dynamic import in the function that makes the call.
-  if (edge.importModule !== undefined) return edge;
+  if (edge.importModule !== undefined) return withArguments;
   const dot = edge.toName.indexOf('.');
   const binding = importBindings.get(dot === -1 ? edge.toName : edge.toName.slice(0, dot));
-  if (binding === undefined) return { ...edge, importModule: null };
-  return { ...edge, toName: `${binding.exported}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: binding.module };
+  if (binding === undefined) return { ...withArguments, importModule: null };
+  return { ...withArguments, toName: `${binding.exported}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: binding.module };
+}
+
+/** `placedByImport` for the names written as the arguments of a step's call. */
+function argumentsPlacedByImport(step: ChainStep, importBindings: ReadonlyMap<string, ImportBinding>): ChainStep {
+  if (step.args === undefined) return step;
+  const placed = step.args.map((argument): StepArgument | null => {
+    if (argument === null || argument.importModule !== undefined) return argument;
+    const binding = importBindings.get(argument.name);
+    return binding === undefined ? { name: argument.name, importModule: null } : { name: binding.exported, importModule: binding.module };
+  });
+  return { ...step, args: placed };
 }
 
 /** IMPLEMENTS + EXTENDS + PARENT_OF + per-method POTENTIAL_CALL for one class. */
@@ -2960,7 +2972,7 @@ function resolveCallSite(
   // from a module (`ns.a.m()`) and not from a union.
   if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
   // The receiver may be a constant that was itself set from a chain.
-  return { ...direct, through: [...(direct.through ?? []), ...through] };
+  return { ...direct, through: [...(direct.through ?? []), ...through.map((step) => withArgumentsRead(step, names))] };
 }
 
 /**
@@ -3110,9 +3122,48 @@ interface ParsedCallee {
   /** Set when the method is called on a `new X()` written in its place. */
   readonly constructed?: Construction;
   /** The members read between the receiver and the method (`b` in `a.b.m()`). */
-  readonly through?: readonly ChainStep[];
+  readonly through?: readonly ParsedStep[];
   /** The receiver is a function, called: `through` begins with what it returns. */
   readonly returned?: true;
+}
+
+/** A step of a chain as it is written, before the names in its call are read. */
+interface ParsedStep extends ChainStep {
+  /** On a called step: the node at each position of the call that is a bare name, and null for any other. */
+  readonly written?: readonly (SyntaxNode | null)[];
+}
+
+/**
+ * The bare names written as the arguments of `call`, by position. Null when
+ * the call says its type arguments (what it returns is then what they say,
+ * not what it is given), when an argument is a spread (the positions after it
+ * are not the ones written), and when no argument is a bare name.
+ */
+function namesWrittenIn(call: SyntaxNode): readonly (SyntaxNode | null)[] | null {
+  const list = call.childForFieldName('arguments');
+  if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) return null;
+  const written = typesIn(list);
+  if (written.some((argument) => nodeType(argument) === 'spread_element')) return null;
+  const names = written.map((argument) => (nodeType(argument) === 'identifier' ? argument : null));
+  return names.some((name) => name !== null) ? names : null;
+}
+
+/**
+ * A step with the names in its call read where they are written: one the file
+ * imports by the import (a name taken from `await import()` among them), and
+ * one that is no local and no parameter by its name, which the file may declare. Whether it is a class is settled when the
+ * edge is stored.
+ */
+function withArgumentsRead(step: ParsedStep, names: ScopeNames): ChainStep {
+  const { written, ...read } = step;
+  if (written === undefined) return read;
+  const args = written.map((node): StepArgument | null => {
+    if (node === null) return null;
+    const declared = visibleDeclaration(names.declarations, node.text, node);
+    if (declared !== null) return declared.imported === null ? null : { name: declared.imported.exported, importModule: declared.imported.module };
+    return names.ownParams.has(node.text) ? null : { name: node.text };
+  });
+  return args.some((argument) => argument !== null) ? { ...read, args } : read;
 }
 
 /**
@@ -3177,12 +3228,13 @@ function unwrapValue(node: SyntaxNode): SyntaxNode {
  * `(await a).b.m()`), and when it starts at anything else.
  */
 function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null {
-  const through: ChainStep[] = [];
+  const through: ParsedStep[] = [];
   let current = unwrapValue(objectNode);
   for (;;) {
     let node = current;
     let awaited = false;
     let called = false;
+    let written: readonly (SyntaxNode | null)[] | null = null;
     if (nodeType(node) === 'await_expression') {
       const inner = node.namedChildren[0];
       if (inner === undefined) return null;
@@ -3203,12 +3255,13 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
       }
       if (fn === null) return null;
       called = true;
+      written = namesWrittenIn(node);
       node = fn;
     }
     if (nodeType(node) !== 'member_expression') {
       // `f()` and `await f()`: the chain starts at what the function returns.
       if (called && nodeType(node) === 'identifier') {
-        through.unshift({ member: RETURNED, called: true, ...(awaited ? { awaited: true as const } : {}) });
+        through.unshift({ member: RETURNED, called: true, ...(awaited ? { awaited: true as const } : {}), ...(written === null ? {} : { written }) });
         return { receiver: node.text, method, through, returned: true };
       }
       // Anything else called or awaited that is no member leaves `current` at
@@ -3218,7 +3271,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
     const object = node.childForFieldName('object');
     const property = node.childForFieldName('property');
     if (object === null || property === null || !WRITTEN_MEMBER_NAMES.has(nodeType(property))) return null;
-    through.unshift({ member: property.text, ...(called ? { called: true as const } : {}), ...(awaited ? { awaited: true as const } : {}) });
+    through.unshift({ member: property.text, ...(called ? { called: true as const } : {}), ...(awaited ? { awaited: true as const } : {}), ...(written === null ? {} : { written }) });
     current = unwrapValue(object);
   }
   if (through.length === 0) return null;
@@ -3347,6 +3400,102 @@ function promisedBy(type: SyntaxNode): SyntaxNode | null {
   return only === undefined || others.length > 0 ? null : only;
 }
 
+/** How many aliases one inside another are read for a parameter that takes a constructor. */
+const MAX_CONSTRUCTOR_ALIASES = 4;
+
+/**
+ * Whether `type` is a constructor of the type parameter `parameter` and of
+ * nothing else: `new (…) => T`, the same with `abstract`, a union of those,
+ * and a type alias of the file that is one of those of its own one
+ * parameter, applied to `T`. An alias of another file is not read.
+ */
+function constructsOnly(type: SyntaxNode, parameter: string, depth = 0): boolean {
+  const t = nodeType(type);
+  if (t === 'parenthesized_type') {
+    const [inner, ...others] = typesIn(type);
+    return inner !== undefined && others.length === 0 && constructsOnly(inner, parameter, depth);
+  }
+  if (t === 'union_type') {
+    const members = membersOf(type);
+    return members.length > 0 && members.every((member) => constructsOnly(member, parameter, depth));
+  }
+  if (t === 'constructor_type') {
+    // `new <T>() => T` constructs a `T` of its own, and `new (inner: T) => T`
+    // says `T` twice: what the class takes is then read for it as well.
+    const made = type.childForFieldName('type');
+    const taken = type.childForFieldName('parameters');
+    if (made === null || nodeType(made) !== 'type_identifier' || made.text !== parameter) return false;
+    return findChildByType(type, 'type_parameters') === null && (taken === null || !namesTheType(taken, parameter));
+  }
+  if (t !== 'generic_type' || depth >= MAX_CONSTRUCTOR_ALIASES) return false;
+  const name = type.childForFieldName('name');
+  const typeArguments = type.childForFieldName('type_arguments');
+  if (name === null || nodeType(name) !== 'type_identifier' || typeArguments === null) return false;
+  const [only, ...others] = typesIn(typeArguments);
+  if (only === undefined || others.length > 0 || nodeType(only) !== 'type_identifier' || only.text !== parameter) return false;
+  if (typeParameterAround(name, name.text) !== null || isDeclaredInABlock(name, name.text)) return false;
+  const alias = aliasOfFile(type, name.text);
+  const aliasParameters = alias === null ? null : findChildByType(alias, 'type_parameters');
+  const value = alias?.childForFieldName('value') ?? null;
+  const [own, ...more] = aliasParameters === null ? [] : typesIn(aliasParameters);
+  const ownName = own?.childForFieldName('name')?.text;
+  return value !== null && ownName !== undefined && more.length === 0 && constructsOnly(value, ownName, depth + 1);
+}
+
+/** The one type alias called `name` that the file of `at` declares at top level, or null when it has none or two declarations of the name. */
+function aliasOfFile(at: SyntaxNode, name: string): SyntaxNode | null {
+  let root = at;
+  while (root.parent !== null) root = root.parent;
+  const declared = nodeNamedChildren(root)
+    .map((statement) => topLevelDeclaration(statement))
+    .filter((declaration): declaration is SyntaxNode => declaration !== null && declaration.childForFieldName('name')?.text === name && LOCAL_TYPE_DECLARATION_TYPES.has(nodeType(declaration)));
+  const [only, ...others] = declared;
+  return only !== undefined && others.length === 0 && nodeType(only) === 'type_alias_declaration' ? only : null;
+}
+
+/**
+ * The position of the argument that says what calling `fn` returns: `fn`
+ * declares its return type as one of its own type parameters `T`, one
+ * parameter takes a constructor of `T` (`constructsOnly`), and `T` is written
+ * nowhere else in the parameter list: not in another parameter's annotation
+ * or default value, and not in a `this` parameter, which reads `T` from what
+ * the method is called on (D194). Null for any other function.
+ */
+function constructedArgumentOf(fn: SyntaxNode): number | null {
+  const returned = declaredReturnOf(fn);
+  const typeParameters = findChildByType(fn, 'type_parameters');
+  const params = fn.childForFieldName('parameters');
+  if (returned === null || nodeType(returned) !== 'type_identifier' || typeParameters === null || params === null) return null;
+  const parameter = returned.text;
+  if (!typesIn(typeParameters).some((each) => each.childForFieldName('name')?.text === parameter)) return null;
+  let found: number | null = null;
+  let position = 0;
+  for (const param of typesIn(params)) {
+    const pattern = param.childForFieldName('pattern');
+    const isThis = pattern !== null && nodeType(pattern) === 'this';
+    const annotation = findChildByType(param, 'type_annotation');
+    const type = annotation === null ? undefined : typesIn(annotation)[0];
+    if (type !== undefined && !isThis && constructsOnly(type, parameter)) {
+      if (found !== null) return null;
+      found = position;
+    } else if (namesTheType(param, parameter)) return null;
+    // A `this` parameter takes no argument.
+    if (!isThis) position += 1;
+  }
+  return found;
+}
+
+/** The type a function's return annotation writes, or null when it has none. */
+function declaredReturnOf(fn: SyntaxNode): SyntaxNode | null {
+  const annotation = fn.childForFieldName('return_type');
+  return annotation === null || nodeType(annotation) !== 'type_annotation' ? null : typesIn(annotation)[0] ?? null;
+}
+
+/** Whether `name` is written as a type anywhere in `node`. */
+function namesTheType(node: SyntaxNode, name: string): boolean {
+  return (nodeType(node) === 'type_identifier' && node.text === name) || nodeNamedChildren(node).some((child) => namesTheType(child, name));
+}
+
 /** The node types of a method declared in a class or interface body with no body of its own. */
 const METHOD_SIGNATURE_TYPES = new Set(['method_signature', 'abstract_method_signature']);
 
@@ -3371,7 +3520,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type.name ?? ownerName, edgeType: TYPED_AS, member });
   };
   let hasAMethodNobodyCanName = false;
-  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null }[]>();
+  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: number | null }[]>();
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     const isStatic = isStaticMember(member);
@@ -3398,7 +3547,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       if (spelled === UNNAMED_MEMBERS) hasAMethodNobodyCanName = true;
       const key = `${String(isStatic)} ${spelled}`;
       const declared = methods.get(key) ?? [];
-      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')) });
+      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')), argument: constructedArgumentOf(member) });
       methods.set(key, declared);
     }
   }
@@ -3409,7 +3558,13 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
   for (const declared of methods.values()) {
     const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
     const [first] = seen;
-    if (first === undefined || first.type === null) continue;
+    if (first === undefined) continue;
+    // What a call is given says what it returns only where there is one way to call it.
+    if (first.argument !== null && seen.length === 1 && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
+      edges.push({ fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false, argument: first.argument } });
+      continue;
+    }
+    if (first.type === null) continue;
     const { type } = first;
     if (seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) {
       push(seen.find((each) => WRITTEN_MEMBER_NAMES.has(nodeType(each.name)))?.name ?? null, type, { isStatic: first.isStatic, isCall: true });
@@ -3425,7 +3580,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
  * exports that are no function get theirs from `emitExportedNames`.
  */
 function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
-  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null }[]>();
+  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: number | null }[]>();
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
     if (declNode === null) continue;
@@ -3447,13 +3602,18 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
     if (name === null || written === null) continue;
     const declared = functions.get(name) ?? [];
     // An overload beside a body is a signature; `declare function` is the function itself.
-    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')) });
+    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')), argument: constructedArgumentOf(written) });
     functions.set(name, declared);
   }
   for (const [name, declared] of functions) {
     const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
     const type = seen[0]?.type ?? null;
     const row = declared.find((each) => !each.isSignature);
+    const argument = seen.length === 1 ? seen[0]?.argument ?? null : null;
+    if (argument !== null && row !== undefined) {
+      edges.push({ fromName: name, fromLine: row.line, toName: name, edgeType: TYPED_AS, member: { name: RETURNED, isStatic: false, isCall: true, awaited: false, argument } });
+      continue;
+    }
     if (type === null || type.name === null || row === undefined) continue;
     if (!seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) continue;
     edges.push({ fromName: name, fromLine: row.line, toName: type.name, edgeType: TYPED_AS, member: { name: RETURNED, isStatic: false, isCall: true, awaited: type.awaited } });

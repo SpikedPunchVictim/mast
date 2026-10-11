@@ -350,3 +350,15 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `why-lacking-summary.txt`, `why-lacking-n8n.json`, `why-lacking-pairs.jsonl.gz`, `pairs.mjs` | `s20-what-still-lacks/why-lacking.mjs` run again on the n8n index and the 80-project card of the stage 3b build: each of the 5,887 lacking pairs by how it is written, what its receiver is and whether declarations alone reach the compiler's target |
 | `generic-callees.mjs`, `generic-callees.out.txt` | The 929 pairs marked "plus a generic step", grouped by the call the type is read off, found in the source text |
 
+## s34 — the generic step, built (`spikes/s34-generic-step-built/`)
+
+| File | What it is |
+|---|---|
+| `*-compare.out.txt`, `vscode-analysis.out.txt`, `n8n-80.json` | `eval-suite/graph-scorecard.mjs compare`, `s16-interface-method-rows/analyse.mjs` and the 80-project card of the fixed build, against the cards of `6177448` (the fixture against the baseline of `4970b03`) |
+| `before-the-review-fixes/` | The same for the first build, the one the review was given |
+| `n8n-index-timing.out.txt` | The n8n index timed in turn with the build of `4970b03` and this one |
+| `findings.txt` | What the review found and what each finding became |
+| `review/cases`, `review/inc`, `review/scripts` | The review's six projects, nine edit sequences and scripts (`check.sh`, `inc.sh`, `probe.mjs`, `mutate.py`); TypeScript kept as `.txt` |
+| `review/fixed/` | Those projects and sequences run again by the author with the fixed build |
+| `author-mutants.out.txt` | 14 single mutations of the fixed build against the new test file |
+

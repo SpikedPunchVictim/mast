@@ -1,0 +1,8 @@
+import type { Differ, Either, Left } from './di.js';
+import { Kind, Tool } from './types.js';
+export function eitherAlias(g: Either): void { g.get(Tool).run(); }
+export function differAlias(g: Differ): void { g.get(Tool).run(); }
+export function four(g: Left): void { g.four(Tool).run(); }
+export function five(g: Left): void { g.five(Tool).run(); }
+export function six(g: Left): void { g.six(Tool).run(); }
+export function anEnum(g: Left): void { (g.get(Kind as never) as Tool).run(); g.get(Kind as never); }

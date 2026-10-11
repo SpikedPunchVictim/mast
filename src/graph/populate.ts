@@ -1,5 +1,5 @@
 import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
-import type { ChainStep, Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
 import { TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
@@ -834,7 +834,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   if (file === undefined) return;
   const imports = fileImportIndexLoader(db, file.id);
   const typeRows = new Map<string, number | null>();
-  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number }[] = [];
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null }[] = [];
   const constants: { file_id: number; name: string; type_id: number | null }[] = [];
   for (const record of records) {
     const { member } = record;
@@ -842,7 +842,11 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
     if (owner_id === null && member.constant !== true) continue;
     if (owner_id !== null && member.self === true) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id });
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null });
+      continue;
+    }
+    if (owner_id !== null && member.argument !== undefined) {
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: 0, type_id: owner_id, argument: member.argument });
       continue;
     }
     if (member.constant === true) {
@@ -865,7 +869,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       continue;
     }
     if (type_id === null) continue;
-    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id });
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: null });
   }
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
@@ -1034,11 +1038,11 @@ async function insertEdgesReportingUnresolved(
   for (const [key, edge] of callEdgesByKey) {
     const placer = importPlacerFor(imports, edge.importModule);
     const targetId = edge.through !== undefined
-      ? await resolveThroughChain(db, fromFile.id, placer, edge, edge.through, chainReads)
+      ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, chainReads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
-        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, placer, edge, [], chainReads) : null);
+        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], chainReads) : null);
     if (targetId !== null) callToMap.set(key, targetId);
   }
   // Kept whether or not the walk ended in an edge: a change to any of these
@@ -1574,7 +1578,10 @@ async function firstAbove(
 
 /** The members a chained call reads, as part of the key its placing is kept under. */
 function chainKey(edge: EdgeRecord): string {
-  return (edge.through ?? []).map((step) => `${step.member}${step.called === true ? '()' : ''}${step.awaited === true ? '!' : ''}`).join('.');
+  const written = (argument: StepArgument | null): string => (argument === null ? '' : `${argument.name}@${String(argument.importModule)}`);
+  return (edge.through ?? [])
+    .map((step) => `${step.member}${step.called === true ? `(${(step.args ?? []).map(written).join(',')})` : ''}${step.awaited === true ? '!' : ''}`)
+    .join('.');
 }
 
 /**
@@ -1583,6 +1590,15 @@ function chainKey(edge: EdgeRecord): string {
  * member. No row has this id. The members of a union that all answer it agree.
  */
 const SELF = -1;
+
+/**
+ * What a probe answers for a call that returns what the class written as one
+ * of its arguments constructs: the position of that argument, as a number no
+ * row and no other answer has. The members of a union that all say the same
+ * position agree.
+ */
+const argumentAnswer = (position: number): number => -2 - position;
+const positionAnswered = (answer: number): number | null => (answer <= -2 ? -2 - answer : null);
 
 /**
  * The stored type of `step` on a row: what the rows of its name in its file
@@ -1595,7 +1611,7 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
     const typed = await db
       .selectFrom('member_types as m')
       .innerJoin('symbols as o', 'o.id', 'm.owner_id')
-      .select(['m.type_id', 'm.awaited', 'm.is_self'])
+      .select(['m.type_id', 'm.awaited', 'm.is_self', 'm.argument'])
       .distinct()
       .where('o.file_id', '=', row.file_id)
       .where('o.name', '=', row.name)
@@ -1606,6 +1622,7 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
     const [only] = typed;
     if (only !== undefined) {
       if (typed.length !== 1 || (only.awaited === 1 && step.awaited !== true)) return 'stop';
+      if (only.argument !== null) return argumentAnswer(only.argument);
       return only.is_self === 1 ? SELF : only.type_id;
     }
     const declares =
@@ -1628,11 +1645,12 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
 async function resolveThroughChain(
   db: Db,
   fromFileId: number,
-  placeImport: ImportPlacer,
+  imports: ImportIndexLoader,
   edge: EdgeRecord,
   through: readonly ChainStep[],
   reads: Map<number, number>,
 ): Promise<number | null> {
+  const placeImport = importPlacerFor(imports, edge.importModule);
   const dot = edge.toName.indexOf('.');
   // What a function returns is a value: its members are an instance's.
   const startsAtACall = edge.resolution === 'return_type';
@@ -1672,7 +1690,15 @@ async function resolveThroughChain(
     reads.set(current.id, current.file_id);
     const probe = memberTypeProbe(db, step, side);
     const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
-    if (typed !== SELF) current = typeof typed === 'number' ? await rowOf(typed) : undefined;
+    const position = typeof typed === 'number' ? positionAnswered(typed) : null;
+    if (position !== null) {
+      // The class the caller wrote there, by the caller's own evidence. A
+      // function, an interface or a constant of the name constructs nothing
+      // that is stored.
+      const given = step.args?.[position] ?? null;
+      const row = given === null ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+      current = row?.kind === 'class' ? row : undefined;
+    } else if (typed !== SELF) current = typeof typed === 'number' ? await rowOf(typed) : undefined;
     side = 'instance';
     // Awaiting a value that has a `then` gives what the `then` says, which
     // nothing stored names. A parent with no row may declare one.

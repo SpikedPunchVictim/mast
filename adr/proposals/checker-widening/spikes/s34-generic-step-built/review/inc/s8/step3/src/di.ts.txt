@@ -1,0 +1,4 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export function make<T>(type: Ctor<T>): T;
+export function make(type: string): string;
+export function make(type: unknown): unknown { return type; }

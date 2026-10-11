@@ -1,0 +1,2 @@
+export interface B { run(): void }
+export const B = 1;

@@ -1,0 +1,4 @@
+export class Tool { tool = 1; run(): void {} }
+export class Other extends Tool { other = 1; override run(): void {} }
+export class Different { different = 1; run(): void {} }
+export class Wrapper { wrapper = 1; run(): void {} }

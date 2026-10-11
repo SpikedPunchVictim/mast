@@ -1,0 +1,78 @@
+before: $T/s38/n8n-core.json
+after:  $T/s42/n8n-core.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                32        32        32         0         0         0         0
+edge: IMPLEMENTS                             21        21        21         0         0         0         0
+edge: PARENT_OF                             549       549       549         0         0         0         0
+edge: POTENTIAL_CALL                       1204      1148      1148         0        56         0         0
+                                              .       +21       +21         .       -21         .         .
+edge: RE_EXPORTS (to the declaration)        92        92        92         0         0         0         0
+export * (file to file)                      30        30        30         0         0         0         0
+file: indexed                               246       147       147         0        99         0         0
+import: named binding                      1377      1377      1377         0         0         0         0
+import: the file it resolves to             435       436       435         0         0         0         1
+symbol flag: is_exported                    902       902       902         0         0         0         0
+symbol: class                                72        72        72         0         0         0         0
+symbol: export                               99        99        99         0         0         0         0
+symbol: function                            217       217       217         0         0         0         0
+symbol: interface                            18        18        18         0         0         0         0
+symbol: method                              549       549       549         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 46        46        46         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: lacks -> agree (21)
+    packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/@n8n/backend-common/src/logging/logger.ts:Logger.error
+    packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/core/src/execution-engine/execution-context.service.ts:ExecutionContextService.augmentExecutionContextWithHooks
+    packages/core/src/execution-engine/execution-context.ts:establishExecutionContext > packages/core/src/execution-engine/execution-context.service.ts:ExecutionContextService.augmentSubExecutionContext
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:copyBinaryFile > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.copyBinaryFile
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:getBinaryDataBuffer > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.getAsBuffer
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:getBinaryHelperFunctions > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.createSignedToken
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:getBinaryMetadata > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.getMetadata
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:getBinaryPath > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.getPath
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:getBinaryStream > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.getAsStream
+    packages/core/src/execution-engine/node-execution-context/utils/binary-helper-functions.ts:setBinaryDataBuffer > packages/core/src/binary-data/binary-data.service.ts:BinaryDataService.store
+    packages/core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:proxyRequestToAxios > packages/@n8n/backend-network/src/http/outbound-http.ts:HttpRequestClient.requestLegacy
+    packages/core/src/execution-engine/node-execution-context/utils/request-helpers/legacy-request-adapter.ts:proxyRequestToAxios > packages/@n8n/backend-network/src/http/outbound-http.ts:OutboundHttp.requests
+    packages/core/src/execution-engine/node-execution-context/utils/request-helpers/oauth.ts:refreshOrFetchToken > packages/@n8n/backend-common/src/locking/lock.service.ts:LockService.withLease
+    packages/core/src/execution-engine/node-execution-context/utils/scheduling-helper-functions.ts:getSchedulingFunctions > packages/core/src/execution-engine/scheduled-task-manager.ts:ScheduledTaskManager.register
+    packages/core/src/execution-engine/node-execution-context/utils/ssh-tunnel-helper-functions.ts:getSSHTunnelFunctions > packages/core/src/execution-engine/ssh-clients-manager.ts:SSHClientsManager.getClient
+    packages/core/src/execution-engine/node-execution-context/utils/ssh-tunnel-helper-functions.ts:getSSHTunnelFunctions > packages/core/src/execution-engine/ssh-clients-manager.ts:SSHClientsManager.updateLastUsed
+    packages/core/src/execution-engine/requests-response.ts:prepareRequestingNodeForResuming > packages/core/src/errors/error-reporter.ts:ErrorReporter.error
+    packages/core/src/execution-engine/workflow-execute.ts:WorkflowExecute.executeTriggerNode > packages/core/src/execution-engine/triggers-and-pollers.ts:TriggersAndPollers.runTriggerFunction
+    packages/core/src/execution-engine/workflow-execute.ts:WorkflowExecute.moveNodeMetadata > packages/core/src/errors/error-reporter.ts:ErrorReporter.error
+    packages/core/src/execution-engine/workflow-execute.ts:WorkflowExecute.processRunExecutionData > packages/core/src/errors/error-reporter.ts:ErrorReporter.error
+    ... 1 more, in the JSON
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                162       162       162         0         0         0         0
+call edge, stored as field_type                  115       115       115         0         0         0         0
+call edge, stored as import                      212       212       212         0         0         0         0
+call edge, stored as new_expression               16        16        16         0         0         0         0
+call edge, stored as parameter_type              112       112       112         0         0         0         0
+call edge, stored as return_type                   4         4         4         0         0         0         0
+call edge, stored as same_file                   140       140       140         0         0         0         0
+call edge, stored as static_method                88        88        88         0         0         0         0
+                                                 +21       +21       +21         .         .         .         .
+call edge, stored as super_method                  7         7         7         0         0         0         0
+call edge, stored as this_method                 292       292       292         0         0         0         0
+call written as expr.m(), other file              74        65        65         0         9         0         0
+                                                   .       +15       +15         .       -15         .         .
+call written as expr.m(), same file                2         1         1         0         1         0         0
+call written as f(), other file                  214       212       212         0         2         0         0
+call written as f(), same file                   140       140       140         0         0         0         0
+call written as ident.m(), other file            185       155       155         0        30         0         0
+                                                   .        +6        +6         .        -6         .         .
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file              152       152       152         0         0         0         0
+call written as new X(), same file                10        10        10         0         0         0         0
+call written as super.m(), other file              7         7         7         0         0         0         0
+call written as this.field.m(), other file       124       110       110         0        14         0         0
+call written as this.field.m(), same file         10        10        10         0         0         0         0
+call written as this.m(), other file              37        37        37         0         0         0         0
+call written as this.m(), same file              243       243       243         0         0         0         0
