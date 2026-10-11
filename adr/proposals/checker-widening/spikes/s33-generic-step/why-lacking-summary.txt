@@ -1,0 +1,271 @@
+s20: why the stored graph lacks each call pair the compiler has. n8n, 80 tsconfig projects.
+Every count is DISTINCT CALL PAIRS (caller > callee), each classified by its first call site, unless it says sites.
+
+CROSS-CHECK against s1 (s19 n8n-80.json)
+  s1 union lacks 5887 | recomputed from the 80 cards 5887 | classified here 5887 (distinct 5887) | not found again 0 | first site of another shape 0
+       s1    here  written as
+     1721    1721  expr.m(), other file
+       39      39  expr.m(), same file
+      314     314  f(), other file
+       55      55  f(), same file
+     1886    1886  ident.m(), other file
+       76      76  ident.m(), same file
+       17      17  new X(), other file
+        2       2  new X(), same file
+        0       0  super.m(), other file
+     1250    1250  this.field.m(), other file
+        1       1  this.field.m(), same file
+      524     524  this.m(), other file
+        2       2  this.m(), same file
+
+VERDICT of a simulated resolver that follows only what is DECLARED (annotations of fields, inherited
+fields, parameters, variables; declared return types; `new X()`; extends; type aliases; unions and
+intersections member by member). It asks the checker which declaration a NAME binds to and never for
+a type; a pair counts only when the walk ends on the compiler's own target. Upper bound for mast:
+name binding is assumed perfect. `+generic` = also needs `f<X>()` or `f(X)` read as the type X.
+
+  form              pairs  sites  declared  +generic     infer elsewhere
+  expr.m()           1760   2830       208       540      1012         0
+  f()                 369    552       345         0        24         0
+  ident.m()          1962   3223       581       257      1117         7
+  new X()              19     36        16         0         3         0
+  this.field.m()     1251   2104      1098       132        21         0
+  this.m()            526   1146       524         0         0         2
+  ALL                5887   9891      2772       929      2177         9
+
+WHERE THE CALL SITS, when that alone explains the missing edge (all forms)
+     5730  (nowhere special)
+       99  in the `extends` clause of a class
+       20  in the initializer of a top-level constant that is not a function (the caller key is a type or a function of the same name)
+       15  a call with type arguments under a prefix operator (`!f<T>()`, `void f<T>()`): tree-sitter-typescript 0.23.2 reads the operator into the callee
+       10  inside a class that is not top-level (declared in a function body, or a class expression)
+       10  in a decorator
+        3  a call with `typeof import()` in its type arguments: tree-sitter-typescript 0.23.2 reads it as comparisons
+  pairs where a rule of MAST_SPEC 10.3.1 seems to apply as written and nothing above explains the gap: 0
+
+== expr.m(): 1760 pairs, 2830 sites
+  what the receiver (or the name called) is | verdict
+      529  a.b() | declared, plus a generic step read off the call
+      292  a() | needs inference
+      127  a.b | needs inference
+      110  a.b | declared
+       69  a.b() | needs inference
+       56  a().b() | needs inference
+       52  a().b().b | needs inference
+       51  this.b[i] | needs inference
+       43  a.b().b() | needs inference
+       42  a().b.b | needs inference
+       41  a().b().b() | needs inference
+       24  a.b().b().b() | needs inference
+       23  a().b().b().b() | needs inference
+       19  this.b.b | declared
+       18  a().b().b.b() | needs inference
+       18  a.b! | needs inference
+       17  a().b | needs inference
+       16  a.b().b().b().b() | needs inference
+       13  a().b().b().b().b() | needs inference
+       12  this.b().b() | needs inference
+       10  this.b.b.b | declared
+        9  a.b() | declared
+      169  (other, 63 more rows in n8n.json)
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+      496  needs inference: ReturnType<typeof f> of a function with an INFERRED return type
+      411  declared, plus a generic step read off the call: m declared on the receiver's own class
+      156  needs inference: un-annotated parameter of a callback or function expression (contextual type)
+      132  declared: m declared on the receiver's own class
+       90  declared, plus a generic step read off the call: m inherited, 1 extends link up: class extends generic class (named import (bare specifier), other workspace package)
+       72  declared: m declared on the receiver's own interface
+       71  needs inference: call whose callee has an INFERRED return type
+       54  needs inference: conditional or binary expression (a ?? b, a || b, c ? a : b)
+       50  needs inference: computed type (IndexedAccessType)
+       50  needs inference: element access on something not declared an array
+       49  needs inference: type parameter with no constraint (generic)
+       34  declared, plus a generic step read off the call: m inherited, 2 extends links up: class extends generic class (named import (relative), same package) -> class extends generic class (named import (bare specifier), other workspace package)
+       16  needs inference: lib type Record<…> (its members are generic or built in)
+       14  needs inference: global of the ts lib (Map)
+       65  (other, 20 more rows in n8n.json)
+  what the callee is
+     1029  class method, same package
+      491  class method, other workspace package
+       84  interface method, same package
+       74  interface method, other workspace package
+       38  function, same package
+       23  interface method, same file
+       15  class method, same file
+        3  abstract class method, same package
+
+== f(): 369 pairs, 552 sites
+  what the receiver (or the name called) is | verdict
+      171  destructured binding [reached by the signature of what the name holds] | declared
+       74  named import of a constant [reached by the signature of what the name holds] | declared
+       27  function declared in the file | declared
+       24  top-level const of the file, un-annotated | declared
+       20  named import of a constant | declared
+       18  named import of a function | declared
+       10  local const, un-annotated [reached by the signature of what the name holds] | needs inference
+        7  parameter, annotated [reached by the signature of what the name holds] | needs inference
+        5  named import of a function [decorator] | declared
+        3  top-level const of the file, un-annotated [reached by the signature of what the name holds] | declared
+        3  destructured binding [reached by the signature of what the name holds] | needs inference
+        3  top-level const of the file, un-annotated [reached by the signature of what the name holds] | needs inference
+        1  named import of a constant [decorator] | declared
+        1  local let/var, annotated [reached by the signature of what the name holds] | needs inference
+        1  local const, un-annotated [reached by the signature of what the name holds] | declared
+        1  parameter, un-annotated with a default [reached by the signature of what the name holds] | declared
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+      345  declared: the function named
+        8  needs inference: computed type (IndexedAccessType)
+        5  needs inference: member of a function
+        4  needs inference: conditional or binary expression (a ?? b, a || b, c ? a : b)
+        3  needs inference: call of something not declared a function (obj)
+        2  needs inference: computed type (LastTypeNode)
+        2  needs inference: array or rest destructuring
+  what the callee is
+      176  interface method, same package
+       87  function, other workspace package
+       31  function, same file
+       24  constant holding a function, same file
+       20  function, same package
+       17  constant holding a function, other workspace package
+        5  constant holding a function, same package
+        5  interface method, other workspace package
+
+== ident.m(): 1962 pairs, 3223 sites
+  what the receiver (or the name called) is | verdict
+      562  local const, un-annotated | needs inference
+      404  parameter, un-annotated | needs inference
+      250  local const, un-annotated | declared, plus a generic step read off the call
+      165  destructured binding | declared
+      156  parameter, annotated | declared
+      115  local const, un-annotated | declared
+       56  destructured binding | needs inference
+       47  local let/var, annotated | declared
+       35  for-of/for-in variable | needs inference
+       26  for-of/for-in variable | declared
+       25  named import of a constant | declared
+       20  parameter, annotated | needs inference
+       16  local const, annotated | declared
+       14  named import of a class (static call) | needs inference
+       13  top-level const of the file, un-annotated | declared
+        9  local let/var, un-annotated | needs inference
+        8  local let/var, no annotation and no initializer | needs inference
+        6  local let/var, un-annotated | declared
+        6  top-level const of the file, un-annotated | declared, plus a generic step read off the call
+        6  top-level const of the file, un-annotated | needs inference
+        5  local const, un-annotated | declarations lead elsewhere
+        4  class declared in the file (static call) | declared
+       14  (other, 8 more rows in n8n.json)
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+      426  needs inference: un-annotated parameter of a callback or function expression (contextual type)
+      288  declared: m declared on the receiver's own class
+      254  declared: m declared on the receiver's own interface
+      252  needs inference: call whose callee has an INFERRED return type
+      226  needs inference: conditional or binary expression (a ?? b, a || b, c ? a : b)
+      205  declared, plus a generic step read off the call: m declared on the receiver's own class
+       41  declared, plus a generic step read off the call: m inherited, 1 extends link up: class extends generic class (named import (bare specifier), other workspace package)
+       19  needs inference: un-annotated parameter
+       16  needs inference: member not found by declarations: a class on the way extends a call (mixin)
+       15  needs inference: lib type Record<…> (its members are generic or built in)
+       14  needs inference: computed type (IndexedAccessType)
+       14  declared: m declared on the receiver's own object type literal
+       13  needs inference: member of an array: a lib method
+       12  needs inference: array or rest destructuring
+      167  (other, 39 more rows in n8n.json)
+  what the callee is
+      694  class method, other workspace package
+      625  class method, same package
+      281  interface method, same package
+      271  interface method, other workspace package
+       39  class method, same file
+       27  interface method, same file
+       10  static class method, same file
+        5  static class method, same package
+
+== new X(): 19 pairs, 36 sites
+  what the receiver (or the name called) is | verdict
+       11  named import of a class (static call) | declared
+        3  destructured binding [reached by the signature of what the name holds] | needs inference
+        2  class declared in the file (static call) | declared
+        2  parameter, annotated [reached by the signature of what the name holds] | declared
+        1  local const, un-annotated [reached by the signature of what the name holds] | declared
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+       16  declared: the class named
+        3  needs inference: computed type (LastTypeNode)
+  what the callee is
+       13  constructor, other workspace package
+        3  constructor, same package
+        2  constructor, same file
+        1  class (no constructor declared), other workspace package
+
+== this.field.m(): 1251 pairs, 2104 sites
+  what the receiver (or the name called) is | verdict
+      408  `this` parameter of a top-level function (type alias, named import (bare specifier), other workspace package); a member of the `this` type, field annotated | declared
+      340  `this` parameter of a method of a top-level class (type alias, named import (bare specifier), other workspace package); a member of the `this` type, field annotated | declared
+      124  `this` parameter of a top-level function (union of types); a member of the `this` type, field annotated | declared
+      108  `this` parameter of a method of a top-level class (interface, named import (bare specifier), other workspace package); a member of the `this` type, field annotated | declared
+       83  own field un-annotated | declared
+       82  INHERITED field un-annotated | declared, plus a generic step read off the call
+       26  own field annotated | declared
+       22  own field un-annotated | declared, plus a generic step read off the call
+       18  own constructor parameter property | declared, plus a generic step read off the call
+       10  own constructor parameter property WITH `readonly` ONLY (no accessibility modifier, so the resolver does not bind it) | declared, plus a generic step read off the call
+        8  `this` parameter of a top-level function (interface, named import (bare specifier), other workspace package); a member of the `this` type, field annotated | declared
+        6  own field annotated | needs inference
+        6  INHERITED getter, inferred return | needs inference
+        6  own field un-annotated | needs inference
+        3  own getter, inferred return | needs inference
+        1  nested class, instance side; own constructor parameter property | declared
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+      989  declared: m declared on the receiver's own interface
+      129  declared, plus a generic step read off the call: m declared on the receiver's own class
+      109  declared: m declared on the receiver's own class
+        9  needs inference: getter with an inferred return type
+        6  needs inference: computed type (IndexedAccessType)
+        6  needs inference: conditional or binary expression (a ?? b, a || b, c ? a : b)
+        2  declared, plus a generic step read off the call: m inherited, 1 extends link up: class extends class (named import (bare specifier), same package)
+        1  declared, plus a generic step read off the call: m inherited, 1 extends link up: class extends generic class (named import (bare specifier), other workspace package)
+  what the callee is
+      989  interface method, other workspace package
+      214  class method, other workspace package
+       38  class method, same package
+        9  interface method, same package
+        1  class method, same file
+
+== this.m(): 526 pairs, 1146 sites
+  what the receiver (or the name called) is | verdict
+      270  `this` parameter of A METHOD OF AN OBJECT LITERAL (nested in the scope): interface, named import (bare specifier), other workspace package | declared
+      218  `this` parameter of a top-level function: union of types | declared
+       12  `this` parameter of a method of a top-level class: union of types | declared
+        9  `this` parameter of A NESTED FUNCTION: interface, named import (bare specifier), other workspace package | declared
+        6  `this` parameter of a top-level function: type alias, declared in the file, same file | declared
+        4  `this` parameter of a top-level function: type alias, named import (relative), same package | declared
+        3  `this` parameter of A METHOD OF AN OBJECT LITERAL (nested in the scope): type alias, named import (bare specifier), other workspace package | declared
+        2  `this` parameter of A NESTED FUNCTION: type alias, named import (bare specifier), other workspace package | declared
+        2  method of an object literal, no `this` parameter | declarations lead elsewhere
+  why, by the first step no declaration answers (needs inference), or where m was found (declared)
+      285  declared: m declared on the receiver's own interface
+      112  declared: m declared on the receiver's own object type literal
+      100  declared: m inherited, 1 extends link up: interface extends generic TYPE ALIAS (declared in the file, same file)
+       25  declared: m inherited, 1 extends link up: interface extends interface (declared in the file, same file)
+        2  declarations lead elsewhere: to class method (m declared on the receiver's own object literal); the compiler narrowed, inferred or overloaded
+        2  declared: m inherited, 1 extends link up: interface extends TYPE ALIAS (declared in the file, same file)
+  what the callee is
+      524  interface method, other workspace package
+        2  interface method, same file
+
+TOP CALLEES among the lacking pairs (pairs = distinct callers)
+      662  packages/workflow/src/interfaces.ts:BaseHelperFunctions.returnJsonArray
+      198  packages/workflow/src/interfaces.ts:ILoadOptionsFunctions.getNodeParameter
+      180  packages/workflow/src/interfaces.ts:IHookFunctions.getNodeParameter
+      148  packages/@n8n/db/src/migrations/migration-types.ts:MigrationContext.runQuery
+      132  packages/frontend/@n8n/i18n/src/index.ts:I18nClass.baseText
+      129  packages/workflow/src/interfaces.ts:RequestHelperFunctions.request
+      117  packages/@n8n/db/src/migrations/dsl/column.ts:Column.varchar
+       96  packages/workflow/src/interfaces.ts:BinaryHelperFunctions.prepareBinaryData
+       93  packages/@n8n/db/src/migrations/dsl/table.ts:CreateTable.withColumns
+       77  packages/@n8n/db/src/migrations/dsl/table.ts:CreateTable.withForeignKey
+       66  packages/@n8n/db/src/migrations/dsl/column.ts:Column.comment
+       65  packages/workflow/src/interfaces.ts:FunctionsBase.getWorkflowStaticData
+       63  packages/@n8n/db/src/migrations/dsl/column.ts:Column.default
+       61  packages/workflow/src/interfaces.ts:FunctionsBase.getNode
+       54  packages/@n8n/db/src/migrations/dsl/table.ts:CreateTable.withIndexOn

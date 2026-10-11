@@ -343,3 +343,10 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `author/` | `mutants.py` and its output (31 mutants of the final code), and the review's incremental suites run again after the fixes |
 | `findings.txt` | What each finding became, what was run again by the author, and what was not checked |
 
+## s33 — the generic step, what there is to gain (`spikes/s33-generic-step/`)
+
+| File | What it is |
+|---|---|
+| `why-lacking-summary.txt`, `why-lacking-n8n.json`, `why-lacking-pairs.jsonl.gz`, `pairs.mjs` | `s20-what-still-lacks/why-lacking.mjs` run again on the n8n index and the 80-project card of the stage 3b build: each of the 5,887 lacking pairs by how it is written, what its receiver is and whether declarations alone reach the compiler's target |
+| `generic-callees.mjs`, `generic-callees.out.txt` | The 929 pairs marked "plus a generic step", grouped by the call the type is read off, found in the source text |
+

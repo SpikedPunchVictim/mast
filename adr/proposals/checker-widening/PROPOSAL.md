@@ -2246,3 +2246,63 @@ the same with both (one hash over all 89,323).
 Not checked: the watcher path and `--checker` mode; the review's 15 surviving mutants for
 which it found no differing input; the nest and vscode cards were made with the build
 before the lookup by name, and are taken to be unchanged because the n8n edges are.
+
+## The declared type of a member, stored, stage 4 (2026-10-11): a return type that is the call's own type parameter — looked at, not built
+
+**What was looked at first.** `FINDINGS.md` §1 and §3 were searched for a generic return, a
+type argument and `Container.get`: nothing there, read or refuted. The classifier of s20 was
+run again on the n8n index and the 80-project card of the stage 3b build
+(`spikes/s33-generic-step/`; the index's edges are those of `6177448`). n8n lacks 5,887 call
+pairs. By the classifier's simulated resolver 2,772 are reachable by declarations alone,
+929 more with a generic step read off a call, and 2,177 need inference.
+
+**The 929 are one callee.** Grouped by the call the type is read off, as written in the
+source (`generic-callees.mjs`, `generic-callees.out.txt`):
+
+| How the call is written | Pairs | The call is `Container.get(X)` | Not found by the script |
+|---|---|---|---|
+| `expr.m()` (`Container.get(X).m()`) | 540 | 533 | 7 |
+| `ident.m()` (`const s = Container.get(X); s.m()`) | 257 | 251 | 5, and 1 `entityManager.findOne(X)` |
+| `this.field.m()` (`logger = Container.get(Logger)` on the class or a class above) | 132 | 25 | 107 |
+
+The 107 are fields the script does not follow: 82 are inherited (the ones opened are
+`this.logger` of the commands, declared on their base class), and 28 are constructor
+parameter properties with a default. They were not opened one by one. Two sites in n8n
+write the type argument out (`Container.get<X>(…)`).
+
+The callee is `get<T>(type: ServiceIdentifier<T>): T` in `packages/@n8n/di/src/di.ts`, where
+`ServiceIdentifier<T>` is `Constructable<T> | AbstractConstructable<T>` and those are
+`new (...args: any[]) => T` and its abstract form, all three in the same file. So the type
+parameter is not the parameter's annotation: it is what the constructor the parameter
+takes constructs, two aliases down.
+
+**The second corpus has another shape (n ≥ 2).** vscode has 5,286 sites written
+`accessor.get(IX)`, `instantiationService.get(IX)` or `services.get(IX)` (a text count over
+`src/`, not pairs, and not checked against the card). Its callee is
+`get<T>(id: ServiceIdentifier<T>): T` too, but there `ServiceIdentifier<T>` is an interface
+with a call signature and a `type: T` member, and the argument is no class: it is
+`export const IX = createDecorator<IX>('x')` beside `export interface IX`. A rule that
+reads "the class passed is the type" gives nothing there. Reading it needs the constant's
+type from the explicit type argument of the call it is set to, which is a different rule.
+nest has no site of either shape in its non-test sources.
+
+**The rule n8n needs, as a sketch, not decided.**
+
+- The extractor marks a method or function whose declared return type is exactly one of
+  its own type parameters `T`, and exactly one of whose parameters is annotated with a
+  constructor of `T`: `new (...) => T`, `abstract new (...) => T`, or a generic alias
+  declared in the same file that is one of those, or a union of them, applied to `T`. The
+  record says which parameter. A parameter annotated `T` itself is not this: `f(X)` then
+  returns the class, not an instance.
+- A step of a chain that is a call carries the names of its arguments that are bare
+  identifiers and no local. Where the walk reaches a marked member it reads the argument
+  in that position as a value in the calling file, and goes on from that class's instance
+  side when it is a class.
+- Stored as a `member_types` row with the parameter's position in place of a type.
+- By the table above this reaches at most the 540 and the 257. The 132 on a field also
+  need a field with no annotation read as what it is set to (stage 3a's reading, for a
+  field), which is a separate step.
+
+**Open, for the user.** Whether to build the n8n rule alone, or also the vscode one (a
+constant set to a call with an explicit type argument), which is larger, was not designed,
+and is where most of the sites are.
