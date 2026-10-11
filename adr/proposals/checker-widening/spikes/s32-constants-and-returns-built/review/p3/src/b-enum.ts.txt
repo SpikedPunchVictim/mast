@@ -1,0 +1,3 @@
+export * from './consts.js';
+export enum made { A }
+export namespace holder { export const tool = { run(): void {} }; }

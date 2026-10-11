@@ -1,0 +1,5 @@
+import { made, holder } from './constants.js';
+export function j001() { made.run(); }
+export function j002() { holder.tool.run(); }
+/** @param {import('./types.js').Other} made */
+export function j003(made) { made.run(); }

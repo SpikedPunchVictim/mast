@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
 import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
-import { TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, WHOLE_MODULE } from '../types.js';
+import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -1788,6 +1788,9 @@ export function extractEdges(
     for (const n of sameFileNames) env.recordSameFileSymbol(n);
   };
 
+  if (!isJavaScript) emitReturnTypes(topLevel, edges);
+  emitExportedNames(topLevel, edges, isJavaScript);
+
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
     if (declNode === null) continue;
@@ -2703,6 +2706,9 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
     // `for (var x of xs)` declares `x` for the whole function, as any `var` does (D177).
     if (t === 'for_in_statement') declare(node.childForFieldName('left'), node.childForFieldName('kind')?.text === 'var' ? fn : node);
     if (t === 'catch_clause') declare(node.childForFieldName('parameter'), node);
+    // The grammar has no `using` declaration, and reads `using x = v` as an
+    // assignment with the keyword in it. It declares `x` in its block (D191).
+    if (t === 'assignment_expression' && nodeChildren(node).some((child) => nodeType(child) === 'using')) declare(node.childForFieldName('left'), block);
     if (t === 'variable_declaration' || t === 'lexical_declaration') {
       const scope = t === 'variable_declaration' ? fn : block;
       for (const declarator of nodeNamedChildren(node)) {
@@ -2924,6 +2930,7 @@ const CHAIN_ROOT_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set<CallerReso
   'parameter_type',
   'new_expression',
   'static_method',
+  'return_type',
 ]);
 
 /**
@@ -2940,7 +2947,7 @@ function resolveCallSite(
   depth = 0,
 ): ResolvedCall | null {
   const { through } = parsed;
-  const direct = resolveReceiver(env, site, parsed, names, isConstruction, depth);
+  const direct = parsed.returned === true ? resolveReturned(env, site, parsed, names) : resolveReceiver(env, site, parsed, names, isConstruction, depth);
   if (through === undefined) {
     // `this.f.m()` where the class has no binding for `f` (it inherits the
     // field, or `this` is what a `this` parameter says): `f` read as a member
@@ -2954,6 +2961,17 @@ function resolveCallSite(
   if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
   // The receiver may be a constant that was itself set from a chain.
   return { ...direct, through: [...(direct.through ?? []), ...through] };
+}
+
+/**
+ * `method` of what the function `parsed.receiver` returns: the name as a bare
+ * call of it is read, so a function the file imports or declares and no
+ * local, with the return as the first step of the chain.
+ */
+function resolveReturned(env: LocalTypeEnvironment, site: CallSite, parsed: ParsedCallee, names: ScopeNames): ResolvedCall | null {
+  const called = parsed.receiver === null ? null : resolveName(env, parsed.receiver, site.call, names);
+  if (called === null || site.nestedParams.has(called.callee)) return null;
+  return { ...called, callee: `${called.callee}.${parsed.method}`, resolution: 'return_type' };
 }
 
 /** Whether a JSDoc `@type` is written just before `node`: on a declaration, or as a cast of an expression. */
@@ -3093,6 +3111,8 @@ interface ParsedCallee {
   readonly constructed?: Construction;
   /** The members read between the receiver and the method (`b` in `a.b.m()`). */
   readonly through?: readonly ChainStep[];
+  /** The receiver is a function, called: `through` begins with what it returns. */
+  readonly returned?: true;
 }
 
 /**
@@ -3185,9 +3205,16 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
       called = true;
       node = fn;
     }
-    // What is called or awaited and is no member leaves `current` at the call
-    // or the `await`, which the chain cannot start at.
-    if (nodeType(node) !== 'member_expression') break;
+    if (nodeType(node) !== 'member_expression') {
+      // `f()` and `await f()`: the chain starts at what the function returns.
+      if (called && nodeType(node) === 'identifier') {
+        through.unshift({ member: RETURNED, called: true, ...(awaited ? { awaited: true as const } : {}) });
+        return { receiver: node.text, method, through, returned: true };
+      }
+      // Anything else called or awaited that is no member leaves `current` at
+      // the call or the `await`, which the chain cannot start at.
+      break;
+    }
     const object = node.childForFieldName('object');
     const property = node.childForFieldName('property');
     if (object === null || property === null || !WRITTEN_MEMBER_NAMES.has(nodeType(property))) return null;
@@ -3386,6 +3413,110 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     const { type } = first;
     if (seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) {
       push(seen.find((each) => WRITTEN_MEMBER_NAMES.has(nodeType(each.name)))?.name ?? null, type, { isStatic: first.isStatic, isCall: true });
+    }
+  }
+}
+
+/**
+ * A `TYPED_AS` record for each top-level function that says the one type
+ * calling it gives: a declaration by its return type, and a constant set to a
+ * function by that function's. A function declared more than once is read by
+ * its signatures, as a method is (`emitMemberTypes`). The constants a file
+ * exports that are no function get theirs from `emitExportedNames`.
+ */
+function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
+  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null }[]>();
+  for (const node of topLevel) {
+    const declNode = topLevelDeclaration(node);
+    if (declNode === null) continue;
+    const t = nodeType(declNode);
+    let name: string | null = null;
+    let written: SyntaxNode | null = null;
+    if (t === 'function_declaration' || t === 'generator_function_declaration' || t === 'function_signature') {
+      name = declNode.childForFieldName('name')?.text ?? null;
+      written = declNode;
+    } else if (t === 'lexical_declaration' || t === 'variable_declaration') {
+      const declarator = findChildByType(declNode, 'variable_declarator');
+      const value = declarator?.childForFieldName('value') ?? null;
+      // An annotation on the constant is what a caller sees, and is not read.
+      if (declarator != null && isFunctionValue(value) && findChildByType(declarator, 'type_annotation') === null) {
+        name = declarator.childForFieldName('name')?.text ?? null;
+        written = value;
+      }
+    }
+    if (name === null || written === null) continue;
+    const declared = functions.get(name) ?? [];
+    // An overload beside a body is a signature; `declare function` is the function itself.
+    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')) });
+    functions.set(name, declared);
+  }
+  for (const [name, declared] of functions) {
+    const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
+    const type = seen[0]?.type ?? null;
+    const row = declared.find((each) => !each.isSignature);
+    if (type === null || type.name === null || row === undefined) continue;
+    if (!seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) continue;
+    edges.push({ fromName: name, fromLine: row.line, toName: type.name, edgeType: TYPED_AS, member: { name: RETURNED, isStatic: false, isCall: true, awaited: type.awaited } });
+  }
+}
+
+/**
+ * A `TYPED_AS` record for each name the file exports that gets no row: a
+ * constant, a variable, a namespace, a local exported in a list. One that is
+ * a `const` and says the one type it is, by its annotation or by `new X()`
+ * when it has none, names that type; any other names `UNTYPED`.
+ *
+ * The second kind is recorded because an `export *` in the same file does
+ * not supply a name the file exports itself. With no record the name looked
+ * like one the file does not have, and what a file behind the star exports
+ * under it was taken for it (D189). A constant set to a function is that
+ * function, which has a row, and a name exported from another file
+ * (`export { x } from`) has a marker row.
+ */
+function emitExportedNames(topLevel: readonly SyntaxNode[], edges: EdgeRecord[], isJavaScript: boolean): void {
+  for (const node of topLevel) {
+    if (nodeType(node) !== 'export_statement') continue;
+    const line = nodeStartLine(node);
+    const push = (name: string | undefined, typeName: string = UNTYPED, constructed = false): void => {
+      if (name === undefined) return;
+      const member: TypedMember = { name, isStatic: false, isCall: false, awaited: false, constant: true, ...(constructed ? { constructed: true as const } : {}) };
+      edges.push({ fromName: name, fromLine: line, toName: typeName, edgeType: TYPED_AS, member });
+    };
+    for (const child of nodeNamedChildren(node)) {
+      const declNode = nodeType(child) === 'ambient_declaration' ? (nodeNamedChildren(child)[0] ?? child) : child;
+      const t = nodeType(declNode);
+      if (t === 'namespace_export') {
+        push(findChildByType(declNode, 'identifier')?.text);
+      } else if (t === 'export_clause' && node.childForFieldName('source') === null) {
+        for (const specifier of nodeNamedChildren(declNode)) push((specifier.childForFieldName('alias') ?? specifier.childForFieldName('name'))?.text);
+      } else if (t === 'internal_module' || t === 'module' || t === 'import_alias') {
+        // `namespace a.b {}` exports `a`.
+        const name = declNode.childForFieldName('name') ?? findChildByType(declNode, 'identifier');
+        if (name !== null && nodeType(name) !== 'string') push(name.text.split('.', 1)[0]);
+      } else if (t === 'lexical_declaration' || t === 'variable_declaration') {
+        const isConst = nodeChildren(declNode).some((each) => nodeType(each) === 'const');
+        for (const declarator of nodeNamedChildren(declNode)) {
+          const name = nodeType(declarator) === 'variable_declarator' ? declarator.childForFieldName('name') : null;
+          if (name === null) continue;
+          if (nodeType(name) !== 'identifier') {
+            for (const bound of namesBoundBy(name)) push(bound);
+            continue;
+          }
+          const value = declarator.childForFieldName('value');
+          if (isFunctionValue(value)) continue;
+          // A JavaScript constant says its type in a comment, which is not read here.
+          if (!isConst || isJavaScript) {
+            push(name.text);
+            continue;
+          }
+          const annotation = findChildByType(declarator, 'type_annotation');
+          const type = annotation !== null ? declaredTypeIn(annotation) : null;
+          const made = annotation === null ? (constructionIn(value)?.className ?? null) : null;
+          // What a promise gives is not what the constant is, and `this` is no type here.
+          const typeName = type !== null && !type.awaited ? type.name : made;
+          push(name.text, typeName ?? UNTYPED, typeName !== null && made !== null);
+        }
+      }
     }
   }
 }

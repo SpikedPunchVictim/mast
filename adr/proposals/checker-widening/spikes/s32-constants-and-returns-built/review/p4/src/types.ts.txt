@@ -1,0 +1,4 @@
+export class Tool { run(): void {} }
+export class Other extends Tool { override run(): void {} }
+export interface Shape { run(): void }
+export class Wrap { static of(): Wrap { return new Wrap(); } run(): void {} }

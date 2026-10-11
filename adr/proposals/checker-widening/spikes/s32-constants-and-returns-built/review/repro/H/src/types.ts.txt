@@ -1,0 +1,2 @@
+export class Tool { run(): void {} }
+export class Other extends Tool { override run(): void {} }

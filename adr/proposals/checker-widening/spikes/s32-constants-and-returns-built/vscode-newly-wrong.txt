@@ -1,0 +1,7 @@
+src/vs/workbench/contrib/chat/browser/promptSyntax/hookActions.ts:addHookToFile > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/chat/browser/promptSyntax/newPromptFileActions.ts:NewUntitledPromptFileAction.run > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/format/browser/formatActionsMultiple.ts:DefaultFormatter._updateStatus > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/notebook/browser/contrib/undoRedo/notebookUndoRedo.ts:NotebookUndoRedoContribution.constructor > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:INotebookEditor.cellAt
+src/vs/workbench/contrib/scm/browser/quickDiffWidget.ts:GotoNextChangeAction.run > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/scm/browser/quickDiffWidget.ts:GotoPreviousChangeAction.run > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/snippets/browser/commands/fileTemplateSnippets.ts:ApplyFileSnippetAction.run > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel

@@ -1,0 +1,13 @@
+call pairs that changed bucket:
+       7 absent -> wrong
+    2517 lacks -> agree
+
+absent -> agree, by how the call is written:
+
+absent -> lacks, by how the call is written:
+
+absent -> agree, by the rule that stored the edge:
+
+absent -> wrong: 7; with no lacking pair of the same caller and method name: 0
+       6 stored ICodeEditor.getModel, the compiler has IActiveCodeEditor.getModel
+       1 stored INotebookEditor.cellAt, the compiler has IActiveNotebookEditor.cellAt

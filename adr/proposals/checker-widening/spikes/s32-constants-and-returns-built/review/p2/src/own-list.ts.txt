@@ -1,0 +1,6 @@
+import { makeOther } from './makers.js';
+export * from './constants.js';
+const x = makeOther();
+export { x as made };
+import { onlyOther } from './other.js';
+export { onlyOther as typed };

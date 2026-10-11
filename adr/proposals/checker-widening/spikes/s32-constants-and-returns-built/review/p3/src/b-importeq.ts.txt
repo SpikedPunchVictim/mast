@@ -1,0 +1,3 @@
+import * as c from './other.js';
+export * from './consts.js';
+export import made = c.made;

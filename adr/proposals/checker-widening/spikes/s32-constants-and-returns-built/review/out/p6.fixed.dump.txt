@@ -1,0 +1,37 @@
+## edges
+src/k.ts:4	src/types.ts:Tool@1	POTENTIAL_CALL construction from make
+src/types.ts:	src/types.ts:Other.run@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Tool.run@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@1	EXTENDS  from Other
+src/use.js:7	src/types.ts:Tool.run@1	POTENTIAL_CALL static_method from y006
+src/use.ts:	src/use.ts:X005.go@7	PARENT_OF  from X005
+src/use.ts:	src/use.ts:X006.constructor@8	PARENT_OF  from X006
+src/use.ts:	src/use.ts:X027.go@29	PARENT_OF  from X027
+src/use.ts:12	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x010
+src/use.ts:13	src/types.ts:Other@2	POTENTIAL_CALL construction from x011
+src/use.ts:14	src/types.ts:Other@2	POTENTIAL_CALL construction from x012
+src/use.ts:16	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x014
+src/use.ts:22	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x020
+src/use.ts:26	src/types.ts:Other@2	POTENTIAL_CALL construction from x024
+src/use.ts:27	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x025
+src/use.ts:28	src/types.ts:Other@2	POTENTIAL_CALL construction from X026
+src/use.ts:28	src/types.ts:Tool.run@1	POTENTIAL_CALL static_method from X026
+src/use.ts:29	src/types.ts:Other.run@2	POTENTIAL_CALL new_expression from X027.go
+src/use.ts:29	src/types.ts:Other@2	POTENTIAL_CALL construction from X027.go
+src/use.ts:30	src/types.ts:Other@2	POTENTIAL_CALL construction from x028
+src/use.ts:30	src/types.ts:Tool.run@1	POTENTIAL_CALL static_method from x028
+src/use.ts:5	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x003
+src/use.ts:6	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from x004
+src/use.ts:7	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from X005.go
+src/use.ts:8	src/types.ts:Other.run@2	POTENTIAL_CALL parameter_type from X006.constructor
+## member_types
+src/k.ts:make@4(function).() is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@3(class).tool is src/types.ts:Tool@1 (class)
+src/use.ts:X006@8(class).made is src/types.ts:Other@2 (class)
+src/use.ts:X026@28(class).made is src/types.ts:Other@2 (class)
+## constant_types
+src/k.ts:holder is src/types.ts:Holder@3 (class)
+src/k.ts:made is src/types.ts:Tool@1 (class)
+## chain_reads
+src/use.js read src/types.ts:Tool@1
+src/use.ts read src/types.ts:Tool@1

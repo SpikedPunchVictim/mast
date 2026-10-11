@@ -63,6 +63,7 @@ describe('a call on a member of a member', () => {
       'src/holder.ts:Holder.given is src/tool.ts:Tool',
       'src/holder.ts:Holder.got is src/tool.ts:Tool',
       'src/holder.ts:Holder.made is src/tool.ts:Tool',
+      'src/holder.ts:makeTool() is src/tool.ts:Tool',
       'src/holder.ts:Holder.maybe is src/tool.ts:Tool',
       'src/holder.ts:Holder.tool is src/tool.ts:Tool',
       'src/holder.ts:Shape.nested is src/holder.ts:Holder',

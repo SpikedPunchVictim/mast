@@ -1,0 +1,63 @@
+import made from './default-other.js';
+import * as dns from './default-other.js';
+import { made as ambiguous } from './two-stars.js';
+import { made as reExported, holder as reNamed } from './by-name.js';
+import { made as fnInFront } from './own-fn.js';
+import { made as untypedInFront, typed as letInFront, holder as varInFront, a1 as destrInFront, b1 as arrDestrInFront, deferred as declInFront } from './own-untyped.js';
+import { made as listInFront, typed as listInFront2 } from './own-list.js';
+import { made as typedInFront } from './own-typed.js';
+import { made as nestedShadow } from './nested-top.js';
+import { made as nestedOk } from './nested-ok.js';
+import { made as nestedTyped } from './nested-typed-top.js';
+import { made as cyc } from './cycle-a.js';
+import { made as starAs } from './star-as.js';
+import { ns } from './star-as2.js';
+import defaultOfStarType from './star-type.js';
+import { made as behindBoth } from './star-and-untyped-behind.js';
+import { onlyOther as jsAndTs, jsTyped, jsMade } from './star-js.js';
+import { ambConst, dtsConst } from './dconst.js';
+import { Klass, klass, fn, Space, En, objRun, Abs } from './samename.js';
+import cjs = require('./cjs.cjs');
+import { type made as typeOnly } from './constants.js';
+export function d001(): void { made.run(); }
+export function d002(): void { dns.made.run(); }
+export function d003(): void { dns.run(); }
+export function d004(): void { (ambiguous as any).run(); }
+export function d005(): void { reExported.run(); }
+export function d006(): void { reNamed.run(); }
+export function d007(): void { (fnInFront as any).run(); }
+export function d008(): void { untypedInFront.run(); }
+export function d009(): void { letInFront.run(); }
+export function d010(): void { varInFront.run(); }
+export function d011(): void { destrInFront.run(); }
+export function d012(): void { arrDestrInFront.run(); }
+export function d013(): void { declInFront.run(); }
+export function d014(): void { listInFront.run(); }
+export function d015(): void { listInFront2.run(); }
+export function d016(): void { typedInFront.run(); }
+export function d017(): void { nestedShadow.run(); }
+export function d018(): void { nestedOk.run(); }
+export function d019(): void { nestedTyped.run(); }
+export function d020(): void { cyc.run(); }
+export function d021(): void { starAs.run(); }
+export function d022(): void { starAs.made.run(); }
+export function d023(): void { ns.made.run(); }
+export function d024(): void { ns.holder.tool.run(); }
+export function d025(): void { defaultOfStarType.run(); }
+export function d026(): void { (behindBoth as any).run(); }
+export function d027(): void { (jsAndTs as any).run(); }
+export function d028(): void { jsTyped.run(); }
+export function d029(): void { jsMade.run(); }
+export function d030(): void { ambConst.run(); }
+export function d031(): void { dtsConst.run(); }
+export function d032(): void { Klass.run(); }
+export function d033(): void { Klass.inst.run(); }
+export function d034(): void { (klass as any).run(); }
+export function d035(): void { fn().run(); }
+export function d036(): void { Space.made.run(); }
+export function d037(): void { Space.run(); }
+export function d038(): void { En.A.toString(); }
+export function d039(): void { objRun.run(); }
+export function d040(): void { Abs.create().run(); }
+export function d041(): void { cjs.made.run(); }
+export function d042(x: typeOnly): void { x.run(); }

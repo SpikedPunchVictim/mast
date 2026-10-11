@@ -1,0 +1,7 @@
+import { Tool, Other } from './types.js';
+export declare function amb(): Tool;
+export declare function ambOver(a: string): Tool;
+export declare function ambOver(a: number): Other;
+export function dts(): Other;
+export declare const ambConst: Other;
+export const dtsConst: Tool;

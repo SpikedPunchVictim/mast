@@ -1,0 +1,4 @@
+import { Tool, Holder } from './types.js';
+export const made = new Tool();
+export const holder = new Holder();
+export function make(): Tool { return new Tool(); }

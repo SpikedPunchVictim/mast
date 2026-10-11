@@ -1,0 +1,9 @@
+MAST-ONLY src/use-c.ts:107	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from c103]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function c103(): void { if (made instanceof Other) made.run(); }
+MAST-ONLY src/use-c.ts:36	src/types.ts:Deferred.run@6	[POTENTIAL_CALL static_method from c032]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export async function c032(): Promise<void> { (await deferred).run(); }
+MAST-ONLY src/use-c.ts:99	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from c095]
+   tsc: src/use-c.ts:c095.made.run@99 , src/use-c.ts:c095.made.run@99?sym
+   src: export function c095(): void { namespace made { export function run(): void {} } made.run(); }

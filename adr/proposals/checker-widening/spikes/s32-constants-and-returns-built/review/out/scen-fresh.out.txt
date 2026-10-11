@@ -1,0 +1,224 @@
+ok-or-not returnChanges_a-use step 1 edges=15 diffs=0
+ok-or-not returnChanges_a-use step 2 edges=13 diffs=0
+ok-or-not returnChanges_a-use step 3 edges=15 diffs=0
+ok-or-not returnChanges_a-use step 4 edges=12 diffs=0
+ok-or-not returnChanges_a-use step 5 edges=12 diffs=0
+ok-or-not returnChanges_a-use step 6 edges=16 diffs=0
+ok-or-not returnChanges_a-use step 7 edges=16 diffs=0
+ok-or-not returnChanges_z-use step 1 edges=15 diffs=0
+ok-or-not returnChanges_z-use step 2 edges=13 diffs=0
+ok-or-not returnChanges_z-use step 3 edges=15 diffs=0
+ok-or-not returnChanges_z-use step 4 edges=12 diffs=0
+ok-or-not returnChanges_z-use step 5 edges=12 diffs=0
+ok-or-not returnChanges_z-use step 6 edges=16 diffs=0
+ok-or-not returnChanges_z-use step 7 edges=16 diffs=0
+ok-or-not functionForms_a-use step 1 edges=16 diffs=0
+ok-or-not functionForms_a-use step 2 edges=13 diffs=0
+ok-or-not functionForms_a-use step 3 edges=12 diffs=0
+ok-or-not functionForms_a-use step 4 edges=9 diffs=0
+ok-or-not functionForms_a-use step 5 edges=16 diffs=0
+ok-or-not functionForms_a-use step 6 edges=15 diffs=0
+ok-or-not functionForms_a-use step 7 edges=16 diffs=0
+ok-or-not functionForms_a-use step 8 edges=16 diffs=0
+ok-or-not functionForms_a-use step 9 edges=6 diffs=0
+ok-or-not functionForms_a-use step 10 edges=16 diffs=0
+ok-or-not functionForms_z-use step 1 edges=16 diffs=0
+ok-or-not functionForms_z-use step 2 edges=13 diffs=0
+ok-or-not functionForms_z-use step 3 edges=12 diffs=0
+ok-or-not functionForms_z-use step 4 edges=9 diffs=0
+ok-or-not functionForms_z-use step 5 edges=16 diffs=0
+ok-or-not functionForms_z-use step 6 edges=15 diffs=0
+ok-or-not functionForms_z-use step 7 edges=16 diffs=0
+ok-or-not functionForms_z-use step 8 edges=16 diffs=0
+ok-or-not functionForms_z-use step 9 edges=6 diffs=0
+ok-or-not functionForms_z-use step 10 edges=16 diffs=0
+ok-or-not constChanges_a-use step 1 edges=16 diffs=0
+ok-or-not constChanges_a-use step 2 edges=16 diffs=0
+ok-or-not constChanges_a-use step 3 edges=12 diffs=0
+ok-or-not constChanges_a-use step 4 edges=13 diffs=0
+ok-or-not constChanges_a-use step 5 edges=16 diffs=0
+ok-or-not constChanges_a-use step 6 edges=16 diffs=0
+ok-or-not constChanges_a-use step 7 edges=12 diffs=0
+ok-or-not constChanges_a-use step 8 edges=16 diffs=0
+ok-or-not constChanges_a-use step 9 edges=12 diffs=0
+ok-or-not constChanges_a-use step 10 edges=12 diffs=0
+ok-or-not constChanges_a-use step 11 edges=16 diffs=0
+ok-or-not constChanges_a-use step 12 edges=14 diffs=0
+ok-or-not constChanges_a-use step 13 edges=14 diffs=0
+ok-or-not constChanges_a-use step 14 edges=10 diffs=0
+ok-or-not constChanges_a-use step 15 edges=16 diffs=0
+ok-or-not constChanges_a-use step 16 edges=12 diffs=0
+ok-or-not constChanges_a-use step 17 edges=16 diffs=0
+ok-or-not constChanges_z-use step 1 edges=16 diffs=0
+ok-or-not constChanges_z-use step 2 edges=16 diffs=0
+ok-or-not constChanges_z-use step 3 edges=12 diffs=0
+ok-or-not constChanges_z-use step 4 edges=13 diffs=0
+ok-or-not constChanges_z-use step 5 edges=16 diffs=0
+ok-or-not constChanges_z-use step 6 edges=16 diffs=0
+ok-or-not constChanges_z-use step 7 edges=12 diffs=0
+ok-or-not constChanges_z-use step 8 edges=16 diffs=0
+ok-or-not constChanges_z-use step 9 edges=12 diffs=0
+ok-or-not constChanges_z-use step 10 edges=12 diffs=0
+ok-or-not constChanges_z-use step 11 edges=16 diffs=0
+ok-or-not constChanges_z-use step 12 edges=14 diffs=0
+ok-or-not constChanges_z-use step 13 edges=14 diffs=0
+ok-or-not constChanges_z-use step 14 edges=10 diffs=0
+ok-or-not constChanges_z-use step 15 edges=16 diffs=0
+ok-or-not constChanges_z-use step 16 edges=12 diffs=0
+ok-or-not constChanges_z-use step 17 edges=16 diffs=0
+ok-or-not stars_a-use step 1 edges=15 diffs=0
+ok-or-not stars_a-use step 2 edges=13 diffs=0
+ok-or-not stars_a-use step 3 edges=15 diffs=0
+ok-or-not stars_a-use step 4 edges=15 diffs=2
+ok-or-not stars_a-use step 5 edges=13 diffs=0
+ok-or-not stars_a-use step 6 edges=13 diffs=3
+ok-or-not stars_a-use step 7 edges=12 diffs=3
+ok-or-not stars_a-use step 8 edges=12 diffs=0
+ok-or-not stars_a-use step 9 edges=13 diffs=0
+ok-or-not stars_a-use step 10 edges=12 diffs=0
+ok-or-not stars_a-use step 11 edges=13 diffs=0
+ok-or-not stars_a-use step 12 edges=16 diffs=0
+ok-or-not stars_a-use step 13 edges=15 diffs=0
+ok-or-not stars_a-use step 14 edges=17 diffs=0
+ok-or-not stars_a-use step 15 edges=16 diffs=0
+ok-or-not stars_a-use step 16 edges=16 diffs=0
+ok-or-not stars_a-use step 17 edges=16 diffs=2
+ok-or-not stars_a-use step 18 edges=15 diffs=2
+STEP 4 of stars_a-use (src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:b1 -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+STEP 6 of stars_a-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:b1 -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:b1@11 -> src/types.ts:Other.run@3 line 11 export function b1(): void { bMade.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Other@3
+
+STEP 7 of stars_a-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:b1 -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:b1@11 -> src/types.ts:Other.run@3 line 11 export function b1(): void { bMade.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Other@3
+STEP 17 of stars_a-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:b1 -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+
+STEP 18 of stars_a-use (src/barrel.ts, src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:b1 -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+ok-or-not stars_z-use step 1 edges=15 diffs=0
+ok-or-not stars_z-use step 2 edges=13 diffs=0
+ok-or-not stars_z-use step 3 edges=15 diffs=0
+ok-or-not stars_z-use step 4 edges=15 diffs=2
+ok-or-not stars_z-use step 5 edges=13 diffs=0
+ok-or-not stars_z-use step 6 edges=13 diffs=3
+ok-or-not stars_z-use step 7 edges=12 diffs=3
+ok-or-not stars_z-use step 8 edges=12 diffs=0
+ok-or-not stars_z-use step 9 edges=13 diffs=0
+ok-or-not stars_z-use step 10 edges=12 diffs=0
+ok-or-not stars_z-use step 11 edges=13 diffs=0
+ok-or-not stars_z-use step 12 edges=16 diffs=0
+ok-or-not stars_z-use step 13 edges=15 diffs=0
+ok-or-not stars_z-use step 14 edges=17 diffs=0
+ok-or-not stars_z-use step 15 edges=16 diffs=0
+ok-or-not stars_z-use step 16 edges=16 diffs=0
+ok-or-not stars_z-use step 17 edges=16 diffs=2
+ok-or-not stars_z-use step 18 edges=15 diffs=2
+STEP 4 of stars_z-use (src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:b1 -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+STEP 6 of stars_z-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:b1 -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:b1@11 -> src/types.ts:Other.run@3 line 11 export function b1(): void { bMade.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Other@3
+
+STEP 7 of stars_z-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:b1 -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:b1@11 -> src/types.ts:Other.run@3 line 11 export function b1(): void { bMade.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Other@3
+STEP 17 of stars_z-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:b1 -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+
+STEP 18 of stars_z-use (src/barrel.ts, src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:b1 -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:b1@11 -> src/types.ts:Tool.run@2 line 11 export function b1(): void { bMade.run(); }
+ok-or-not typesFile_a-use step 1 edges=16 diffs=0
+ok-or-not typesFile_a-use step 2 edges=6 diffs=0
+ok-or-not typesFile_a-use step 3 edges=16 diffs=0
+ok-or-not typesFile_a-use step 4 edges=16 diffs=0
+ok-or-not typesFile_a-use step 5 edges=16 diffs=0
+ok-or-not typesFile_a-use step 6 edges=6 diffs=0
+ok-or-not typesFile_a-use step 7 edges=4 diffs=0
+ok-or-not typesFile_a-use step 8 edges=16 diffs=0
+ok-or-not typesFile_a-use step 9 edges=16 diffs=0
+ok-or-not typesFile_a-use step 10 edges=16 diffs=0
+ok-or-not typesFile_a-use step 11 edges=6 diffs=0
+ok-or-not typesFile_a-use step 12 edges=16 diffs=0
+ok-or-not typesFile_z-use step 1 edges=16 diffs=0
+ok-or-not typesFile_z-use step 2 edges=6 diffs=0
+ok-or-not typesFile_z-use step 3 edges=16 diffs=0
+ok-or-not typesFile_z-use step 4 edges=16 diffs=0
+ok-or-not typesFile_z-use step 5 edges=16 diffs=0
+ok-or-not typesFile_z-use step 6 edges=6 diffs=0
+ok-or-not typesFile_z-use step 7 edges=4 diffs=0
+ok-or-not typesFile_z-use step 8 edges=16 diffs=0
+ok-or-not typesFile_z-use step 9 edges=16 diffs=0
+ok-or-not typesFile_z-use step 10 edges=16 diffs=0
+ok-or-not typesFile_z-use step 11 edges=6 diffs=0
+ok-or-not typesFile_z-use step 12 edges=16 diffs=0
+ok-or-not moves_a-use step 1 edges=10 diffs=0
+ok-or-not moves_a-use step 2 edges=16 diffs=0
+ok-or-not moves_a-use step 3 edges=16 diffs=0
+ok-or-not moves_a-use step 4 edges=16 diffs=0
+ok-or-not moves_a-use step 5 edges=10 diffs=0
+ok-or-not moves_a-use step 6 edges=16 diffs=0
+ok-or-not moves_a-use step 7 edges=16 diffs=0
+ok-or-not moves_a-use step 8 edges=16 diffs=0
+ok-or-not moves_a-use step 9 edges=16 diffs=0
+ok-or-not moves_z-use step 1 edges=10 diffs=0
+ok-or-not moves_z-use step 2 edges=16 diffs=0
+ok-or-not moves_z-use step 3 edges=16 diffs=0
+ok-or-not moves_z-use step 4 edges=16 diffs=0
+ok-or-not moves_z-use step 5 edges=10 diffs=0
+ok-or-not moves_z-use step 6 edges=16 diffs=0
+ok-or-not moves_z-use step 7 edges=16 diffs=0
+ok-or-not moves_z-use step 8 edges=16 diffs=0
+ok-or-not moves_z-use step 9 edges=16 diffs=0
+ok-or-not callers_a-use step 1 edges=2 diffs=0
+ok-or-not callers_a-use step 2 edges=16 diffs=0
+ok-or-not callers_a-use step 3 edges=16 diffs=0
+ok-or-not callers_a-use step 4 edges=15 diffs=0
+ok-or-not callers_a-use step 5 edges=16 diffs=0
+ok-or-not callers_a-use step 6 edges=17 diffs=0
+ok-or-not callers_a-use step 7 edges=17 diffs=0
+ok-or-not callers_a-use step 8 edges=16 diffs=0
+ok-or-not callers_z-use step 1 edges=2 diffs=0
+ok-or-not callers_z-use step 2 edges=16 diffs=0
+ok-or-not callers_z-use step 3 edges=16 diffs=0
+ok-or-not callers_z-use step 4 edges=15 diffs=0
+ok-or-not callers_z-use step 5 edges=16 diffs=0
+ok-or-not callers_z-use step 6 edges=17 diffs=0
+ok-or-not callers_z-use step 7 edges=17 diffs=0
+ok-or-not callers_z-use step 8 edges=16 diffs=0
+ok-or-not aliasFile_a-use step 1 edges=14 diffs=0
+ok-or-not aliasFile_a-use step 2 edges=6 diffs=0
+ok-or-not aliasFile_a-use step 3 edges=6 diffs=0
+ok-or-not aliasFile_a-use step 4 edges=14 diffs=0
+ok-or-not aliasFile_a-use step 5 edges=14 diffs=0
+ok-or-not aliasFile_z-use step 1 edges=14 diffs=0
+ok-or-not aliasFile_z-use step 2 edges=6 diffs=0
+ok-or-not aliasFile_z-use step 3 edges=6 diffs=0
+ok-or-not aliasFile_z-use step 4 edges=14 diffs=0
+ok-or-not aliasFile_z-use step 5 edges=14 diffs=0
+ok-or-not lateArrival_a-use step 1 edges=6 diffs=0
+ok-or-not lateArrival_a-use step 2 edges=16 diffs=0
+ok-or-not lateArrival_a-use step 3 edges=4 diffs=0
+ok-or-not lateArrival_a-use step 4 edges=16 diffs=0
+ok-or-not lateArrival_z-use step 1 edges=6 diffs=0
+ok-or-not lateArrival_z-use step 2 edges=16 diffs=0
+ok-or-not lateArrival_z-use step 3 edges=4 diffs=0
+ok-or-not lateArrival_z-use step 4 edges=16 diffs=0

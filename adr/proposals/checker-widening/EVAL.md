@@ -320,3 +320,26 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `review/` | The adversarial review: its projects, scripts and outputs, and `findings-as-reported.txt`, its report as handed back |
 | `author/` | The author's project for D187 and D188, and `pins.mjs` with its output: 15 mutations against the test file after the fixes |
 | `findings.txt` | What each finding became, what was run again by the author, and what was not checked |
+
+## s31 — a function's return and an exported constant, what there is to gain (`spikes/s31-constants-and-returns/`)
+
+| File | What it is |
+|---|---|
+| `why-lacking-summary.txt`, `why-lacking-n8n.json`, `why-lacking-pairs.jsonl.gz` | `s20-what-still-lacks/why-lacking.mjs` run again on the n8n index and the 80-project card of `2a026d4`: each of the 6,809 lacking pairs by how it is written, what its receiver is and whether declarations alone reach the compiler's target |
+| `group.mjs`, `pairs.mjs`, `ident-receivers.out.txt` | The `ident.m()` pairs grouped by what the name is |
+| `routes.mjs`, `import-routes.out.txt` | For the 706 pairs on an imported constant, how the importing file reaches it: declared in the file the import resolves to, behind an `export *`, or re-exported by name |
+| `function-returns.mjs`, `function-returns.out.txt` | The pairs whose receiver is what a call of a function returns, by the form of the call |
+
+## s32 — the same, built (`spikes/s32-constants-and-returns-built/`)
+
+| File | What it is |
+|---|---|
+| `shapes-compare.out.txt`, `mast-compare.out.txt`, `n8n-core-compare.out.txt`, `n8n-cli-compare.out.txt` | `graph-scorecard.mjs compare` of each card of the stage 3b build with the baseline of `2a026d4` it replaced. All four pass. The shapes card has the new `returned-and-exported` package in it |
+| `n8n-80.json` | The 80-project union. Its base is `s30-local-constants/n8n-80.json` |
+| `mast-analysis.out.txt`, `n8n-core-analysis.out.txt`, `n8n-cli-analysis.out.txt`, `nest-analysis.out.txt`, `vscode-analysis.out.txt` | `s16-interface-method-rows/analyse.mjs <card of 2a026d4> <new card>`. The nest and vscode cards are not kept |
+| `newly-wrong.mjs`, `vscode-newly-wrong.txt`, `vscode-newly-wrong-sites.out.txt` | The 7 pairs wrong on vscode's card of this build and not on the card of `2a026d4`, and each call with its guard, read by hand in the vscode copy |
+| `before-the-review-fixes/` | The union, three compares, the vscode analysis and its newly wrong pairs for the build the review was given. Every count is the same as after the fixes |
+| `review/` | The adversarial review: its six projects and two reproductions, scripts, outputs (`out/p?.fixed.*` are the author's runs with the fixed build), and `findings-as-reported.txt` |
+| `author/` | `mutants.py` and its output (31 mutants of the final code), and the review's incremental suites run again after the fixes |
+| `findings.txt` | What each finding became, what was run again by the author, and what was not checked |
+

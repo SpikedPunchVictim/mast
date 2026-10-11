@@ -1,0 +1,2 @@
+DIAG src/augment.ts:2 TS2394 This overload signature is not compatible with its implementation signature.
+DIAG src/use.ts:24 TS2339 Property 'run' does not exist on type 'never'.

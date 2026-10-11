@@ -1,0 +1,10 @@
+DIAG src/star-and-untyped-behind.ts:2 TS2308 Module './constants.js' has already exported a member named 'made'. Consider explicitly re-exporting to resolve the ambiguity.
+DIAG src/star-js.ts:2 TS2308 Module './jsconst.js' has already exported a member named 'onlyOther'. Consider explicitly re-exporting to resolve the ambiguity.
+DIAG src/two-stars.ts:2 TS2308 Module './constants.js' has already exported a member named 'made'. Consider explicitly re-exporting to resolve the ambiguity.
+DIAG src/use-c.ts:95 TS2454 Variable 'made' is used before being assigned.
+DIAG src/use-c.ts:96 TS2448 Block-scoped variable 'made' used before its declaration.
+DIAG src/use-c.ts:96 TS2454 Variable 'made' is used before being assigned.
+DIAG src/use-c.ts:99 TS1235 A namespace declaration is only allowed at the top level of a namespace or module.
+DIAG src/use-c.ts:109 TS2339 Property 'extra' does not exist on type 'Tool'.
+DIAG src/use-d.ts:20 TS1202 Import assignment cannot be used when targeting ECMAScript modules. Consider using 'import * as ns from "mod"', 'import {a} from "mod"', 'im
+DIAG src/use-d.ts:63 TS2749 'typeOnly' refers to a value, but is being used as a type here. Did you mean 'typeof typeOnly'?

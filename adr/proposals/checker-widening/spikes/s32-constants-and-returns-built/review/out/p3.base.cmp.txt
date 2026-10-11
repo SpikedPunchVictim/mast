@@ -1,0 +1,12 @@
+MAST-ONLY src/use.ts:32	src/makers.ts:make@2	[POTENTIAL_CALL import from u019]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fn.ts:make@4 , src/b-fn.ts:make@4?sym
+   src: export function u019(): void { fnInFront().run(); }
+MAST-ONLY src/use.ts:42	src/types.ts:Deferred.run@8	[POTENTIAL_CALL new_expression from u029]
+   tsc: src/types.ts:Deferred@8?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u029(): Promise<void> { const t = new Deferred(); (await t).run(); }
+MAST-ONLY src/use.ts:43	src/types.ts:Deferred.run@8	[POTENTIAL_CALL parameter_type from u030]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u030(d: Deferred): Promise<void> { (await d).run(); }
+MAST-ONLY src/use.ts:49	src/makers.ts:make@2	[POTENTIAL_CALL import from u036]
+   tsc: <lib>:assign , <lib>:assign?sym , src/types.ts:Other@2?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/use.ts:u036.make@49 , src/use.ts:u036.make@49?sym
+   src: export function u036(): void { using make = Object.assign((): Other => new Other(), { [Symbol.dispose](): void {} }); make().run(); }

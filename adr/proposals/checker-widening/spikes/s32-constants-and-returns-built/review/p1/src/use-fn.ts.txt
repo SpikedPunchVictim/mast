@@ -1,0 +1,128 @@
+import dflt, { make, later, arrow, holder, typeParam, typeParamArrow, shadowParam, constrained, asserts, gen, agen, deferred, asyncDeferredLike, shape, alias, either, obj, color, fielded, both, qualified, nsInner, merged, inter, omit, ro, tuple, opt, typeofX, paren, over, overImpl, overAwait, nsMerged, sameAsIface, reassigned, annotated, casted, nullable, promiseAlias, thisy } from './makers.js';
+import { make as mk } from './makers.js';
+import * as M from './makers.js';
+import { build, later as later2, starFn, make as barrelMake } from './barrel.js';
+import { amb, ambOver, dts } from './ambient.js';
+import { Tool, Other, T } from './types.js';
+export function f001(): void { make().run(); }
+export function f002(t: Tool): void { typeParam(t).run(); }
+export function f003(t: Tool): void { typeParamArrow(t).run(); }
+export function f004(t: Other): void { shadowParam(t).run(); }
+export function f005(t: Other): void { constrained(t).run(); }
+export function f006(t: unknown): void { (asserts(t) as any).run(); }
+export function f007(): void { (gen() as any).run(); }
+export function f008(): void { (agen() as any).run(); }
+export function f009(): void { deferred().run(); }
+export async function f010(): Promise<void> { (await deferred()).run(); }
+export async function f011(): Promise<void> { (await asyncDeferredLike()).run(); }
+export function f012(): void { shape().run(); }
+export function f013(): void { alias().run(); }
+export function f014(): void { either().run(); }
+export function f015(): void { obj().run(); }
+export function f016(): void { color().toString(); }
+export function f017(): void { fielded().run(); }
+export function f018(): void { both().run(); }
+export function f019(): void { qualified().run(); }
+export function f020(): void { nsInner().run(); }
+export function f021(): void { merged().run(); }
+export function f022(): void { merged().added(); }
+export function f023(): void { inter().run(); }
+export function f024(): void { omit().run(); }
+export function f025(): void { ro().run(); }
+export function f026(): void { tuple()[0].run(); }
+export function f027(): void { opt()?.run(); }
+export function f028(): void { opt()!.run(); }
+export function f029(): void { typeofX().stat(); }
+export function f030(): void { paren().run(); }
+export function f031(): void { over('a').run(); }
+export function f032(): void { overImpl('a').run(); }
+export function f033(): void { overAwait('a').run(); }
+export async function f034(): Promise<void> { (await overAwait(1)).run(); }
+export function f035(): void { nsMerged().run(); }
+export function f036(): void { nsMerged.make().run(); }
+export function f037(): void { sameAsIface().run(); }
+export function f038(): void { reassigned().run(); }
+export function f039(): void { annotated().run(); }
+export function f040(): void { casted().run(); }
+export function f041(): void { dflt().run(); }
+export function f042(): void { mk().run(); }
+export function f043(): void { M.make().run(); }
+export function f044(): void { build().run(); }
+export async function f045(): Promise<void> { (await later2()).run(); }
+export function f046(): void { starFn().run(); }
+export function f047(): void { barrelMake().run(); }
+export function f048(): void { amb().run(); }
+export function f049(): void { ambOver('a').run(); }
+export function f050(): void { dts().run(); }
+export function f051(make: () => Other): void { make().run(); }
+export function f052(): void { const make = (): Other => new Other(); make().run(); }
+export function f053(): void { make().run(); function make(): Other { return new Other(); } }
+export function f054(): void { try { throw 0; } catch (make: any) { make().run(); } }
+export function f055(fns: (() => Other)[]): void { for (const make of fns) make().run(); }
+export function f056({ make }: { make: () => Other }): void { make().run(); }
+export function f057(): void { var make = (): Other => new Other(); make().run(); }
+export function f058(): void { const inner = (make: () => Other): void => { make().run(); }; void inner; }
+export function f059(make: () => Other): void { const inner = (): void => { make().run(); }; void inner; }
+export function f060(): void { class make { static x(): void {} } (make as any)().run(); }
+export function f061(): void { enum make { A } (make as any)().run(); }
+export function f062(): void { make?.().run(); }
+export function f063(): void { make()!.run(); }
+export function f064(): void { (make()).run(); }
+export function f065(t: Other): void { typeParam<Other>(t).run(); }
+export async function f066(): Promise<void> { (await later()).run(); }
+export function f067(): void { (new (make as any)()).run(); }
+export function f068(): void { const tag = (s: TemplateStringsArray): Other => new Other(); void tag; (make as any)`x`.run(); }
+export function f069(): void { [1].forEach(make().run); }
+export function f070(x: Other): void { (make.call(x) as Tool).run(); }
+export function f071(): void { make.bind(null)().run(); }
+export function f072(): void { (make() as Other).run(); }
+export function f073(): void { (<Other>make()).run(); }
+export function f074(): void { holder().tool.run(); }
+export function f075(): void { holder().inner.inner.other.run(); }
+export function f076(): void { holder().get().run(); }
+export function f077(): void { holder().tool!.run(); }
+export function f078(): void { holder().tool?.run(); }
+export function f079(): void { make().self().run(); }
+export function f080(): void { make().base(); }
+export function f081(): void { const t = make(); t.run(); }
+export function f082(): void { let t = make(); t.run(); }
+export function f083(): void { const t: Other = make() as Other; t.run(); }
+export function f084(c: boolean): void { const t = c ? make() : new Other(); t.run(); }
+export function f085(): void { const t = nullable() ?? new Other(); t.run(); }
+export function f086(): void { const { tool } = holder(); tool.run(); }
+export function f087(): void { const { inner: { other } } = holder(); other.run(); }
+export function f088(o: Other): void { const { tool = o } = holder() as any; tool.run(); }
+export function f089(): void { const f = make; f().run(); }
+export function f090(make: () => Other): void { const t = make(); t.run(); }
+export function f091(): void { const t = make(); { const t = new Other(); t.run(); } void t; }
+export async function f092(): Promise<void> { const t = await make(); t.run(); }
+export async function f093(): Promise<void> { const t = await later(); t.run(); }
+export function f094(): void { const t = later(); (t as any).run(); }
+export function f095(): void { later().then((t) => t.run()); }
+export function f096(): void { promiseAlias().then((t) => t.run()); }
+export async function f097(): Promise<void> { (await promiseAlias()).run(); }
+export function f098(t: Tool): void { thisy.call(t).run(); }
+export function f099(): void { make().stat(); }
+export function f100(): void { (nullable() as Tool).run(); }
+export function f101(): void { make()['run'](); }
+export function f102(): void { holder().run(); }
+export function f103(h: { make(): Other }): void { h.make().run(); }
+export class C104 { make(): Other { return new Other(); } m(): void { make().run(); } }
+export class C105 { make(): Other { return new Other(); } m(): void { this.make().run(); } }
+export function f106(): void { const o = { make(): Other { return new Other(); }, go(): void { make().run(); } }; void o; }
+export function f107(): void { both().run(); }
+export function f108(): void { make().run.call(null as any); }
+export function f109(): void { typeof make().run(); }
+export function f110(): void { void new T(); (typeParam(new Tool())).run(); }
+export function f111(): void { M.holder().tool.run(); }
+export function f112(): void { const t = M.make(); t.run(); }
+export namespace N113 { function make(): Other { return new Other(); } export function user(): void { make().run(); } }
+export function f114(): void { label: { const make = (): Other => new Other(); make().run(); break label; } }
+export function f115(): void { if (true) { function make(): Other { return new Other(); } make().run(); } }
+export function f116(): void { switch (1) { case 1: { let make!: () => Other; make().run(); } } }
+export function f117(): void { for (let make = (): Other => new Other(); ;) { make().run(); break; } }
+export function f118(...make: (() => Other)[]): void { (make as any)().run(); }
+export function f119(make = (): Other => new Other()): void { make().run(); }
+export const f120 = function make(): void { (make as any)().run(); };
+export const f121 = class make { m(): void { (make as any)().run(); } };
+export function f122<make extends Tool>(x: make): void { make().run(); void x; }

@@ -1,0 +1,195 @@
+## edges
+src/constants.ts:	src/constants.ts:Hidden2.extra@54	PARENT_OF  from Hidden2
+src/constants.ts:	src/constants.ts:Local.run@43	PARENT_OF  from Local
+src/constants.ts:	src/constants.ts:withType.extra@52	PARENT_OF  from withType
+src/constants.ts:49	src/types.ts:Tool@2	POTENTIAL_CALL construction from fnValue
+src/makers.ts:2	src/types.ts:Tool@2	POTENTIAL_CALL construction from make
+src/makers.ts:3	src/types.ts:Other@3	POTENTIAL_CALL construction from makeOther
+src/samename.ts:	src/samename.ts:Abs.create@8	PARENT_OF  from Abs
+src/samename.ts:	src/samename.ts:Abs.run@8	PARENT_OF  from Abs
+src/samename.ts:	src/samename.ts:Klass.run@2	PARENT_OF  from Klass
+src/samename.ts:2	src/types.ts:Other@3	POTENTIAL_CALL construction from Klass
+src/samename.ts:4	src/types.ts:Tool@2	POTENTIAL_CALL construction from fn
+src/types.ts:	src/types.ts:Base.base@1	PARENT_OF  from Base
+src/types.ts:	src/types.ts:Base@1	EXTENDS  from Tool
+src/types.ts:	src/types.ts:Both.run@13	PARENT_OF  from Both
+src/types.ts:	src/types.ts:Deferred.run@6	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Deferred.then@6	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Holder.get@4	PARENT_OF  from Holder
+src/types.ts:	src/types.ts:Merged.added@17	PARENT_OF  from Merged
+src/types.ts:	src/types.ts:Merged.run@16	PARENT_OF  from Merged
+src/types.ts:	src/types.ts:Other.extra@3	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Other.run@3	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Other@3	ONE_OF  from Either
+src/types.ts:	src/types.ts:Shape.run@7	PARENT_OF  from Shape
+src/types.ts:	src/types.ts:StatOnly.only@14	PARENT_OF  from StatOnly
+src/types.ts:	src/types.ts:T.run@5	PARENT_OF  from T
+src/types.ts:	src/types.ts:Tool.run@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool.self@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool.stat@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@2	EXTENDS  from Other
+src/types.ts:	src/types.ts:Tool@2	MADE_OF  from Alias
+src/types.ts:	src/types.ts:Tool@2	ONE_OF  from Either
+src/types.ts:6	src/types.ts:Other@3	POTENTIAL_CALL construction from Deferred.then
+src/use-c.js:2	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from j001
+src/use-c.js:3	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from j002
+src/use-c.ts:	src/use-c.ts:C096.m@100	PARENT_OF  from C096
+src/use-c.ts:	src/use-c.ts:C097.m@101	PARENT_OF  from C097
+src/use-c.ts:100	src/types.ts:Other@3	POTENTIAL_CALL construction from C096
+src/use-c.ts:100	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from C096.m
+src/use-c.ts:101	src/types.ts:Other.run@3	POTENTIAL_CALL field_type from C097.m
+src/use-c.ts:101	src/types.ts:Other@3	POTENTIAL_CALL construction from C097
+src/use-c.ts:104	src/types.ts:Other@3	POTENTIAL_CALL construction from c100
+src/use-c.ts:105	src/types.ts:Other@3	POTENTIAL_CALL construction from c101
+src/use-c.ts:106	src/types.ts:Other@3	POTENTIAL_CALL construction from c102
+src/use-c.ts:107	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c103
+src/use-c.ts:113	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c109
+src/use-c.ts:114	src/types.ts:Other@3	POTENTIAL_CALL construction from c110
+src/use-c.ts:114	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c110
+src/use-c.ts:115	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c111
+src/use-c.ts:118	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c114
+src/use-c.ts:118	src/types.ts:Other@3	POTENTIAL_CALL construction from c114
+src/use-c.ts:119	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c115
+src/use-c.ts:119	src/types.ts:Other@3	POTENTIAL_CALL construction from c115
+src/use-c.ts:120	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c116
+src/use-c.ts:120	src/types.ts:Other@3	POTENTIAL_CALL construction from c116
+src/use-c.ts:121	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c117
+src/use-c.ts:19	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c015
+src/use-c.ts:20	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c016
+src/use-c.ts:24	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c020
+src/use-c.ts:30	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c026
+src/use-c.ts:31	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c027
+src/use-c.ts:34	src/types.ts:Shape.run@7	POTENTIAL_CALL static_method from c030
+src/use-c.ts:35	src/types.ts:Deferred.run@6	POTENTIAL_CALL static_method from c031
+src/use-c.ts:36	src/types.ts:Deferred.run@6	POTENTIAL_CALL static_method from c032
+src/use-c.ts:38	src/types.ts:Both.run@13	POTENTIAL_CALL static_method from c034
+src/use-c.ts:40	src/types.ts:Merged.run@16	POTENTIAL_CALL static_method from c036
+src/use-c.ts:41	src/types.ts:Merged.added@17	POTENTIAL_CALL static_method from c037
+src/use-c.ts:42	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c038
+src/use-c.ts:45	src/constants.ts:Local.run@43	POTENTIAL_CALL static_method from c041
+src/use-c.ts:47	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c043
+src/use-c.ts:48	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c044
+src/use-c.ts:49	src/constants.ts:fnValue@49	POTENTIAL_CALL import from c045
+src/use-c.ts:49	src/types.ts:Tool.run@2	POTENTIAL_CALL return_type from c045
+src/use-c.ts:5	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c001
+src/use-c.ts:51	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c047
+src/use-c.ts:53	src/constants.ts:Hidden2.extra@54	POTENTIAL_CALL static_method from c049
+src/use-c.ts:54	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c050
+src/use-c.ts:56	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c052
+src/use-c.ts:6	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c002
+src/use-c.ts:61	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c057
+src/use-c.ts:64	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c060
+src/use-c.ts:7	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c003
+src/use-c.ts:74	src/types.ts:Base.base@1	POTENTIAL_CALL static_method from c070
+src/use-c.ts:75	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c071
+src/use-c.ts:75	src/types.ts:Tool.self@2	POTENTIAL_CALL static_method from c071
+src/use-c.ts:77	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c073
+src/use-c.ts:78	src/types.ts:Holder.get@4	POTENTIAL_CALL static_method from c074
+src/use-c.ts:78	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c074
+src/use-c.ts:79	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c075
+src/use-c.ts:80	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c076
+src/use-c.ts:82	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c078
+src/use-c.ts:83	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from c079
+src/use-c.ts:84	src/types.ts:Other.run@3	POTENTIAL_CALL parameter_type from c080
+src/use-c.ts:85	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c081
+src/use-c.ts:85	src/types.ts:Other@3	POTENTIAL_CALL construction from c081
+src/use-c.ts:91	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c087
+src/use-c.ts:91	src/types.ts:Other@3	POTENTIAL_CALL construction from c087
+src/use-c.ts:92	src/types.ts:Other.run@3	POTENTIAL_CALL parameter_type from c088
+src/use-c.ts:93	src/types.ts:Other.run@3	POTENTIAL_CALL parameter_type from c089
+src/use-c.ts:96	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from c092
+src/use-c.ts:96	src/types.ts:Other@3	POTENTIAL_CALL construction from c092
+src/use-c.ts:98	src/types.ts:Other@3	POTENTIAL_CALL construction from c094
+src/use-c.ts:99	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c095
+src/use-d.ts:24	src/default-other.ts:run@5	POTENTIAL_CALL import from d003
+src/use-d.ts:29	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d008
+src/use-d.ts:30	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d009
+src/use-d.ts:32	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d011
+src/use-d.ts:33	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from d012
+src/use-d.ts:34	src/types.ts:Deferred.run@6	POTENTIAL_CALL static_method from d013
+src/use-d.ts:35	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d014
+src/use-d.ts:37	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from d016
+src/use-d.ts:38	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d017
+src/use-d.ts:39	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d018
+src/use-d.ts:41	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d020
+src/use-d.ts:42	src/default-other.ts:run@5	POTENTIAL_CALL static_method from d021
+src/use-d.ts:51	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from d030
+src/use-d.ts:52	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d031
+src/use-d.ts:53	src/samename.ts:Klass.run@2	POTENTIAL_CALL static_method from d032
+src/use-d.ts:54	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from d033
+src/use-d.ts:56	src/samename.ts:fn@4	POTENTIAL_CALL import from d035
+src/use-d.ts:56	src/types.ts:Tool.run@2	POTENTIAL_CALL return_type from d035
+src/use-d.ts:61	src/samename.ts:Abs.create@8	POTENTIAL_CALL static_method from d040
+src/use-d.ts:61	src/samename.ts:Abs.run@8	POTENTIAL_CALL static_method from d040
+## member_types
+src/constants.ts:fnValue@49(function).() is src/types.ts:Tool@2 (class)
+src/makers.ts:make@2(function).() is src/types.ts:Tool@2 (class)
+src/makers.ts:makeOther@3(function).() is src/types.ts:Other@3 (class)
+src/samename.ts:fn@4(function).() is src/types.ts:Tool@2 (class)
+src/types.ts:Holder@4(class).get() is src/types.ts:Tool@2 (class)
+src/types.ts:Holder@4(class).inner is src/types.ts:Holder@4 (class)
+src/types.ts:Holder@4(class).other is src/types.ts:Other@3 (class)
+src/types.ts:Holder@4(class).tool is src/types.ts:Tool@2 (class)
+src/types.ts:Tool@2(class).self() is ITSELF src/types.ts:Tool@2 (class)
+src/use-c.ts:C096@100(class).made is src/types.ts:Other@3 (class)
+src/use-c.ts:C097@101(class).made is src/types.ts:Other@3 (class)
+static src/samename.ts:Abs@8(class).create() is src/samename.ts:Abs@8 (class)
+static src/samename.ts:Klass@2(class).inst is src/types.ts:Other@3 (class)
+## constant_types
+src/constants.ts:Tool2 is src/types.ts:Tool@2 (class)
+src/constants.ts:a1 is src/types.ts:Tool@2 (class)
+src/constants.ts:aliasAnn is src/types.ts:Alias@8 (type)
+src/constants.ts:b1 is src/types.ts:Other@3 (class)
+src/constants.ts:both is src/types.ts:Both@13 (class)
+src/constants.ts:declared is src/types.ts:Other@3 (class)
+src/constants.ts:deferred is src/types.ts:Deferred@6 (class)
+src/constants.ts:eitherAlias is src/types.ts:Either@9 (type)
+src/constants.ts:fielded is src/types.ts:Fielded@12 (class)
+src/constants.ts:holder is src/types.ts:Holder@4 (class)
+src/constants.ts:inter is src/types.ts:Tool@2 (class)
+src/constants.ts:made is src/types.ts:Tool@2 (class)
+src/constants.ts:merged is src/types.ts:Merged@16 (class)
+src/constants.ts:noParens is src/types.ts:Tool@2 (class)
+src/constants.ts:objAnn is src/types.ts:Obj@10 (type)
+src/constants.ts:ofLocal is src/constants.ts:Local@43 (class)
+src/constants.ts:optional is src/types.ts:Tool@2 (class)
+src/constants.ts:ro is src/types.ts:Tool@2 (class)
+src/constants.ts:shapeAnn is src/types.ts:Shape@7 (interface)
+src/constants.ts:statOnly is src/types.ts:StatOnly@14 (class)
+src/constants.ts:subclass is src/types.ts:Tool@2 (class)
+src/constants.ts:typed is src/types.ts:Tool@2 (class)
+src/constants.ts:usesHidden is src/constants.ts:Hidden2@54 (interface)
+src/constants.ts:viaAlias is src/types.ts:Tool@2 (class)
+src/constants.ts:withType is src/types.ts:Tool@2 (class)
+src/dconst.d.ts:ambConst is src/types.ts:Other@3 (class)
+src/dconst.d.ts:dtsConst is src/types.ts:Tool@2 (class)
+src/default-other.ts:made is src/types.ts:Tool@2 (class)
+src/other.ts:made is src/types.ts:Other@3 (class)
+src/other.ts:onlyOther is src/types.ts:Other@3 (class)
+src/own-typed.ts:made is src/types.ts:Other@3 (class)
+src/samename.ts:klass is src/samename.ts:Klass@2 (class)
+## chain_reads
+src/use-c.js read src/types.ts:Holder@4
+src/use-c.js read src/types.ts:Tool@2
+src/use-c.ts read src/constants.ts:Hidden2@54
+src/use-c.ts read src/constants.ts:Local@43
+src/use-c.ts read src/constants.ts:fnValue@49
+src/use-c.ts read src/types.ts:Alias@8
+src/use-c.ts read src/types.ts:Base@1
+src/use-c.ts read src/types.ts:Both@13
+src/use-c.ts read src/types.ts:Deferred@6
+src/use-c.ts read src/types.ts:Either@9
+src/use-c.ts read src/types.ts:Fielded@12
+src/use-c.ts read src/types.ts:Holder@4
+src/use-c.ts read src/types.ts:Merged@16
+src/use-c.ts read src/types.ts:Obj@10
+src/use-c.ts read src/types.ts:Other@3
+src/use-c.ts read src/types.ts:Shape@7
+src/use-c.ts read src/types.ts:Tool@2
+src/use-d.ts read src/samename.ts:Abs@8
+src/use-d.ts read src/samename.ts:Klass@2
+src/use-d.ts read src/samename.ts:fn@4
+src/use-d.ts read src/types.ts:Deferred@6
+src/use-d.ts read src/types.ts:Holder@4
+src/use-d.ts read src/types.ts:Other@3
+src/use-d.ts read src/types.ts:Tool@2

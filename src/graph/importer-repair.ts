@@ -1,4 +1,4 @@
-import { WHOLE_MODULE, type ImportRecord } from '../ast/types.js';
+import { WHOLE_MODULE, type EdgeRecord, type ImportRecord } from '../ast/types.js';
 import { sql } from 'kysely';
 import { EdgeType, PARENT_EDGE_TYPES, type Db } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
@@ -29,7 +29,9 @@ export interface ExportSurface {
    * `|static <kind>`: one that changes side keeps its name and kind and
    * changes which calls reach it (D118). A declaration the file does not
    * export is `|private <kind>`: an import means it only once it is exported
-   * (D120).
+   * (D120). A name the file exports that has no row is `|constant`: what an
+   * import of it means changes when it appears or goes, as for a declaration
+   * (D190).
    */
   readonly declared: ReadonlySet<string>;
   /** Names the file re-exports by name (`export { x } from`). */
@@ -64,15 +66,29 @@ export async function readExportSurface(db: Db, filePath: string): Promise<Expor
     .where('r.from_file_id', '=', file.id)
     .execute();
 
+  const rowless = await db.selectFrom('constant_types').select('name').where('file_id', '=', file.id).execute();
+
   const importRows = await db.selectFrom('imports').select(['module', 'exported_as']).where('file_id', '=', file.id).where('exported_as', 'is not', null).execute();
   const namespaces = importRows.flatMap((row) => namesExportedAs(row.exported_as).map((name) => `${name}|${row.module}`));
 
   return {
     namespaces: new Set(namespaces),
-    declared: new Set([...symbols.filter((s) => s.kind !== 'export').map((s) => `${s.name}|${s.is_exported === 1 ? '' : 'private '}${s.is_default_export === 1 ? 'default ' : ''}${s.is_static === 1 ? 'static ' : ''}${s.kind}`), ...fields]),
+    declared: new Set([...symbols.filter((s) => s.kind !== 'export').map((s) => `${s.name}|${s.is_exported === 1 ? '' : 'private '}${s.is_default_export === 1 ? 'default ' : ''}${s.is_static === 1 ? 'static ' : ''}${s.kind}`), ...fields, ...rowless.map((row) => `${row.name}|constant`)]),
     markers: new Set(symbols.filter((s) => s.kind === 'export').map((s) => s.name)),
     starTargets: new Set(stars.map((s) => s.path)),
   };
+}
+
+/**
+ * `surface` with the names `records` say the file exports with no row
+ * (`TypedMember.constant`), as `readExportSurface` gives them once the
+ * records are stored: a file just written has its rows and not these yet.
+ */
+export function withRowlessNames(surface: ExportSurface | null, records: readonly EdgeRecord[]): ExportSurface | null {
+  if (surface === null) return null;
+  const rows = new Set([...[...surface.declared].filter((entry) => !entry.includes('|private ')).map((entry) => entry.slice(0, entry.lastIndexOf('|'))), ...surface.markers]);
+  const rowless = records.flatMap((record) => (record.member?.constant === true && !rows.has(record.member.name) ? [`${record.member.name}|constant`] : []));
+  return { ...surface, declared: new Set([...surface.declared, ...rowless]) };
 }
 
 function symmetricDifference(a: ReadonlySet<string>, b: ReadonlySet<string>): string[] {
@@ -150,7 +166,7 @@ function adjacency(rows: readonly { from: string; to: string }[], reversed: bool
 }
 
 /**
- * Every symbol name stored for `paths` and for the files they reach through
+ * Every name stored for `paths` and for the files they reach through
  * `export *`: the names a barrel gains or loses when one of `paths` is added
  * to or dropped from its star re-exports.
  */
@@ -167,6 +183,14 @@ export async function namesExportedThrough(db: Db, paths: readonly string[]): Pr
       .where('f.path', 'in', batch)
       .execute();
     for (const row of rows) names.add(row.name);
+    const rowless = await db
+      .selectFrom('constant_types as c')
+      .innerJoin('files as f', 'f.id', 'c.file_id')
+      .select('c.name')
+      .distinct()
+      .where('f.path', 'in', batch)
+      .execute();
+    for (const row of rowless) names.add(row.name);
   }
   return [...names];
 }
@@ -405,13 +429,22 @@ export function classesAtOrBelow(classes: readonly ClassRef[], hierarchy: Hierar
 
 /**
  * What each row stores about its members, as text that is the same in two
- * indexes of the same source. Keyed by `classKey` of the owner.
+ * indexes of the same source. Keyed by `classKey` of the owner. A constant a
+ * file exports is an owner too, of the one type it is declared with: it has
+ * no row, and is told apart by `isConstant`.
  */
-export type MemberTypes = ReadonlyMap<string, { readonly owner: ClassRef; readonly members: string }>;
+export type MemberTypes = ReadonlyMap<string, StoredTypes>;
 
-/** The stored member types of every owner declared in `paths`. */
-export async function readMemberTypes(db: Db, paths: readonly string[]): Promise<Map<string, { owner: ClassRef; members: string }>> {
-  const read = new Map<string, { owner: ClassRef; members: string }>();
+/** One entry of `MemberTypes`. */
+export interface StoredTypes {
+  readonly owner: ClassRef;
+  readonly members: string;
+  readonly isConstant: boolean;
+}
+
+/** The stored member types of every owner declared in `paths`, and the types of the constants they export. */
+export async function readMemberTypes(db: Db, paths: readonly string[]): Promise<Map<string, { owner: ClassRef; members: string; isConstant: boolean }>> {
+  const read = new Map<string, { owner: ClassRef; members: string; isConstant: boolean }>();
   for (const batch of chunkValuesForSqlite(paths)) {
     const rows = await db
       .selectFrom('member_types as m')
@@ -429,23 +462,37 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
       .execute();
     for (const row of rows) {
       const owner = { path: row.ownerPath, name: row.ownerName };
-      const entry = read.get(classKey(owner)) ?? { owner, members: '' };
+      const entry = read.get(classKey(owner)) ?? { owner, members: '', isConstant: false };
       entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}${String(row.is_self)}\n${row.typePath}\n${row.typeName}\n\n`;
       read.set(classKey(owner), entry);
+    }
+    const constants = await db
+      .selectFrom('constant_types as c')
+      .innerJoin('files as owner_f', 'owner_f.id', 'c.file_id')
+      .innerJoin('symbols as type', 'type.id', 'c.type_id')
+      .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
+      .select(['owner_f.path as ownerPath', 'c.name', 'type_f.path as typePath', 'type.name as typeName'])
+      .where('owner_f.path', 'in', batch)
+      .execute();
+    for (const row of constants) {
+      const owner = { path: row.ownerPath, name: row.name };
+      // Told apart by the key as well: an interface of the constant's name is an owner too.
+      read.set(`${classKey(owner)}\0constant`, { owner, members: `${row.typePath}\n${row.typeName}`, isConstant: true });
     }
   }
   return read;
 }
 
-/** The owners whose stored member types differ between two readings. */
-export function ownersWithChangedMemberTypes(before: MemberTypes, after: MemberTypes): ClassRef[] {
-  const changed: ClassRef[] = [];
+/** The owners whose stored member types differ between two readings, and the constants whose type does. */
+export function ownersWithChangedMemberTypes(before: MemberTypes, after: MemberTypes): { owners: ClassRef[]; constants: ClassRef[] } {
+  const owners: ClassRef[] = [];
+  const constants: ClassRef[] = [];
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     if (before.get(key)?.members === after.get(key)?.members) continue;
     const entry = before.get(key) ?? after.get(key);
-    if (entry !== undefined) changed.push(entry.owner);
+    if (entry !== undefined) (entry.isConstant ? constants : owners).push(entry.owner);
   }
-  return changed;
+  return { owners, constants };
 }
 
 /** Paths of the files that placed a chained call by reading one of `rows`. */

@@ -1,0 +1,96 @@
+## edges
+src/b-class.ts:	src/b-class.ts:made.run@2	PARENT_OF  from made
+src/makers.ts:10	src/types.ts:Tool@1	POTENTIAL_CALL construction from nn
+src/makers.ts:11	src/types.ts:Tool@1	POTENTIAL_CALL construction from aw
+src/makers.ts:14	src/types.ts:Tool@1	POTENTIAL_CALL construction from rt
+src/makers.ts:15	src/types.ts:Deferred@8	POTENTIAL_CALL construction from deferred
+src/makers.ts:2	src/types.ts:Tool@1	POTENTIAL_CALL construction from make
+src/makers.ts:3	src/types.ts:Holder@3	POTENTIAL_CALL construction from holder
+src/makers.ts:4	src/types.ts:Both@4	POTENTIAL_CALL construction from both
+src/makers.ts:5	src/types.ts:Box@11	POTENTIAL_CALL construction from boxed
+src/makers.ts:9	src/types.ts:Other@2	POTENTIAL_CALL construction from inst
+src/types.ts:	src/types.ts:A.run@12	PARENT_OF  from A
+src/types.ts:	src/types.ts:B.run@13	PARENT_OF  from B
+src/types.ts:	src/types.ts:Both.run@5	PARENT_OF  from Both
+src/types.ts:	src/types.ts:Both.run@6	PARENT_OF  from Both
+src/types.ts:	src/types.ts:Box.run@11	PARENT_OF  from Box
+src/types.ts:	src/types.ts:Ctr.run@9	PARENT_OF  from Ctr
+src/types.ts:	src/types.ts:Deferred.run@8	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Deferred.then@8	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Other.run@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Tool.run@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@1	EXTENDS  from Other
+src/types.ts:8	src/types.ts:Other@2	POTENTIAL_CALL construction from Deferred.then
+src/use.ts:14	src/makers.ts:both@4	POTENTIAL_CALL import from u001
+src/use.ts:14	src/types.ts:Both.run@6	POTENTIAL_CALL return_type from u001
+src/use.ts:15	src/types.ts:Both.run@6	POTENTIAL_CALL static_method from u002
+src/use.ts:16	src/makers.ts:boxed@5	POTENTIAL_CALL import from u003
+src/use.ts:16	src/types.ts:Box.run@11	POTENTIAL_CALL return_type from u003
+src/use.ts:17	src/makers.ts:boxed@5	POTENTIAL_CALL import from u004
+src/use.ts:18	src/makers.ts:ab@6	POTENTIAL_CALL import from u005
+src/use.ts:18	src/types.ts:A.run@12	POTENTIAL_CALL return_type from u005
+src/use.ts:19	src/makers.ts:ba@7	POTENTIAL_CALL import from u006
+src/use.ts:19	src/types.ts:B.run@13	POTENTIAL_CALL return_type from u006
+src/use.ts:20	src/makers.ts:partial@8	POTENTIAL_CALL import from u007
+src/use.ts:21	src/makers.ts:inst@9	POTENTIAL_CALL import from u008
+src/use.ts:21	src/types.ts:Other.run@2	POTENTIAL_CALL return_type from u008
+src/use.ts:22	src/makers.ts:nn@10	POTENTIAL_CALL import from u009
+src/use.ts:22	src/types.ts:Tool.run@1	POTENTIAL_CALL return_type from u009
+src/use.ts:23	src/makers.ts:aw@11	POTENTIAL_CALL import from u010
+src/use.ts:24	src/makers.ts:excl@12	POTENTIAL_CALL import from u011
+src/use.ts:25	src/makers.ts:extr@13	POTENTIAL_CALL import from u012
+src/use.ts:26	src/makers.ts:rt@14	POTENTIAL_CALL import from u013
+src/use.ts:27	src/makers.ts:holder@3	POTENTIAL_CALL import from u014
+src/use.ts:28	src/makers.ts:holder@3	POTENTIAL_CALL import from u015
+src/use.ts:28	src/types.ts:Tool.run@1	POTENTIAL_CALL return_type from u015
+src/use.ts:29	src/types.ts:Ctr.run@9	POTENTIAL_CALL static_method from u016
+src/use.ts:35	src/types.ts:Other.run@2	POTENTIAL_CALL static_method from u022
+src/use.ts:39	src/b-class.ts:made.run@2	POTENTIAL_CALL static_method from u026
+src/use.ts:41	src/types.ts:Tool.run@1	POTENTIAL_CALL static_method from u028
+src/use.ts:42	src/types.ts:Deferred.run@8	POTENTIAL_CALL new_expression from u029
+src/use.ts:42	src/types.ts:Deferred@8	POTENTIAL_CALL construction from u029
+src/use.ts:43	src/types.ts:Deferred.run@8	POTENTIAL_CALL parameter_type from u030
+src/use.ts:46	src/makers.ts:deferred@15	POTENTIAL_CALL import from u033
+src/use.ts:49	src/types.ts:Other@2	POTENTIAL_CALL construction from u036
+## member_types
+src/makers.ts:ab@6(function).() is src/types.ts:A@12 (interface)
+src/makers.ts:ba@7(function).() is src/types.ts:B@13 (interface)
+src/makers.ts:both@4(function).() is src/types.ts:Both@4 (class)
+src/makers.ts:boxed@5(function).() is src/types.ts:Box@11 (class)
+src/makers.ts:deferred@15(function).() is src/types.ts:Deferred@8 (class)
+src/makers.ts:holder@3(function).() is src/types.ts:Holder@3 (class)
+src/makers.ts:inst@9(function).() is src/types.ts:Other@2 (class)
+src/makers.ts:make@2(function).() is src/types.ts:Tool@1 (class)
+src/makers.ts:nn@10(function).() is src/types.ts:Tool@1 (class)
+src/makers.ts:partial@8(function).() is src/types.ts:Tool@1 (class)
+src/types.ts:Holder@3(class).tool is src/types.ts:Tool@1 (class)
+## constant_types
+src/consts.ts:both is src/types.ts:Both@4 (class)
+src/consts.ts:deferred is src/types.ts:Deferred@8 (class)
+src/consts.ts:holder is src/types.ts:Holder@3 (class)
+src/consts.ts:made is src/types.ts:Tool@1 (class)
+src/consts.ts:tool is src/types.ts:Other@2 (class)
+src/consts.ts:viaCtr is src/types.ts:Ctr@9 (interface)
+src/other.ts:made is src/types.ts:Other@2 (class)
+src/other.ts:onlyOther is src/types.ts:Other@2 (class)
+## chain_reads
+src/use.ts read src/makers.ts:ab@6
+src/use.ts read src/makers.ts:aw@11
+src/use.ts read src/makers.ts:ba@7
+src/use.ts read src/makers.ts:both@4
+src/use.ts read src/makers.ts:boxed@5
+src/use.ts read src/makers.ts:deferred@15
+src/use.ts read src/makers.ts:excl@12
+src/use.ts read src/makers.ts:extr@13
+src/use.ts read src/makers.ts:holder@3
+src/use.ts read src/makers.ts:inst@9
+src/use.ts read src/makers.ts:nn@10
+src/use.ts read src/makers.ts:rt@14
+src/use.ts read src/types.ts:A@12
+src/use.ts read src/types.ts:B@13
+src/use.ts read src/types.ts:Both@4
+src/use.ts read src/types.ts:Box@11
+src/use.ts read src/types.ts:Ctr@9
+src/use.ts read src/types.ts:Holder@3
+src/use.ts read src/types.ts:Other@2
+src/use.ts read src/types.ts:Tool@1

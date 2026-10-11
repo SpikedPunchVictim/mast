@@ -9,6 +9,7 @@ import {
   findFilesShadowedBy,
   findImportersOfFiles,
   findImportersOfNames,
+  withRowlessNames,
   findReExporters,
   listFilesWithUnresolvedImports,
   listFilesWithUnresolvedStars,
@@ -74,7 +75,7 @@ export interface EdgeRepairMemo {
    * write removes the types that point into the file it re-writes, and before
    * its own rows are cleared for any other file resolved again.
    */
-  readonly memberTypes: Map<string, { owner: ClassRef; members: string }>;
+  readonly memberTypes: Map<string, { owner: ClassRef; members: string; isConstant: boolean }>;
   readonly memberTypePaths: Set<string>;
 }
 
@@ -94,9 +95,9 @@ async function rememberMemberTypes(db: Db, memo: EdgeRepairMemo, paths: readonly
  * The owners in `paths` whose member types are not what `memo` has, and
  * `memo` brought up to date. A file `memo` never looked at has none.
  */
-async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<ClassRef[]> {
+async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<{ owners: ClassRef[]; constants: ClassRef[] }> {
   const looked = new Set(paths.filter((path) => memo.memberTypePaths.has(path)));
-  if (looked.size === 0) return [];
+  if (looked.size === 0) return { owners: [], constants: [] };
   const before = new Map([...memo.memberTypes].filter(([, entry]) => looked.has(entry.owner.path)));
   const now = await readMemberTypes(db, [...looked]);
   for (const key of before.keys()) memo.memberTypes.delete(key);
@@ -112,7 +113,10 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
   memo.hierarchy ??= await readHierarchy(db);
   const holders = await findFilesWithEdgesInto(db, paths);
   for (const holder of holders) memo.holders.add(holder);
-  await rememberMemberTypes(db, memo, holders);
+  // The files about to go as well: a constant one of them exports has no row
+  // for a reader to have left a `chain_reads` row on, so its readers are
+  // found by what the file stores before and after.
+  await rememberMemberTypes(db, memo, [...holders, ...paths]);
   for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
   for (const path of paths) {
     const surface = await readExportSurface(db, path);
@@ -233,7 +237,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // A class that gained or lost a member, or came or went itself.
   const changedClasses: ClassRef[] = [];
   for (const path of new Set([...input.deleted, ...writtenPaths])) {
-    const after = writtenPaths.has(path) ? await readExportSurface(db, path) : null;
+    const after = writtenPaths.has(path) ? withRowlessNames(await readExportSurface(db, path), writtenData.get(path)?.edges ?? []) : null;
     const changed = changedExports(memo.surfaces.get(path) ?? null, after);
     for (const name of changed.names) {
       changedNames.add(name);
@@ -284,8 +288,12 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // caller resolved meanwhile saw that, and it is found again when they are back.
   const readersOfChangedMemberTypes = async (paths: readonly string[], justResolved: ReadonlySet<string>): Promise<string[]> => {
     const changed = await memberTypeChanges(db, memo, paths);
-    if (changed.length === 0) return [];
-    return (await findChainReaders(db, changed)).filter((path) => input.canReResolve(path) && !justResolved.has(path));
+    if (changed.owners.length === 0 && changed.constants.length === 0) return [];
+    // A constant is read by the files that import its name.
+    const importing = changed.constants.length === 0
+      ? []
+      : await findImportersOfNames(db, { names: [...new Set(changed.constants.map((ref) => ref.name))], sources: [...new Set(changed.constants.map((ref) => ref.path))] });
+    return [...new Set([...(await findChainReaders(db, changed.owners)), ...importing])].filter((path) => input.canReResolve(path) && !justResolved.has(path));
   };
 
   // Files that re-export are resolved in full, with the written files,

@@ -1,0 +1,18 @@
+  150 ident.m() | declared | local const, un-annotated = call of a function, DECLARED return type
+   29 ident.m() | declared | local const, un-annotated = await …: call of a function, DECLARED return type
+   27 expr.m() | declared | a()
+   12 expr.m() | declared | a().b()
+    8 ident.m() | needs inference | local const, un-annotated = call of a function, DECLARED return type
+    4 expr.m() | declared | a().b().b().b().b().b().b().b()
+    4 expr.m() | declared | a().b().b().b().b().b().b()
+    4 expr.m() | declared | a().b().b()
+    3 expr.m() | declared | a().b().b().b().b().b()
+    2 expr.m() | declared | a().b().b().b().b().b().b().b().b()
+    2 expr.m() | declared | a().b().b().b()
+    1 expr.m() | declared | a().b().b().b().b().b().b().b().b().b().b().b().b().b().b().b().b().b()
+    1 expr.m() | declared | a().b().b().b().b().b().b().b().b().b().b().b().b().b().b().b().b()
+    1 expr.m() | declared | a().b().b().b().b().b().b().b().b().b()
+    1 expr.m() | declared | a().b().b().b().b()
+    1 ident.m() | declared | destructured binding from = await …: call of a function, DECLARED return type
+    1 ident.m() | declared | destructured binding from = call of a function, DECLARED return type
+verdict "declared", total 243

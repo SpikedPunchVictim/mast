@@ -1,0 +1,15 @@
+import { Tool, Other, Holder, Runner, Callable } from './types.js';
+export function make(): Tool { return new Tool(); }
+export function* gen(): Runner { yield new Tool(); }
+export var varFn = (): Tool => new Tool();
+export function thisy(this: Tool): this { return this; }
+export function over(a: string): Other;
+export function over(a: number): Other;
+export function over(a: unknown): Tool { return new Other(); }
+export interface over { x: 1 }
+export const callable: Callable = () => {};
+export const { tool } = new Holder();
+interface hiddenTwin { x: 1 }
+export const hiddenTwin: Tool = new Tool();
+type hiddenAlias = { y: 1 };
+export const hiddenAlias = new Other();

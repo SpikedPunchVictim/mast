@@ -2099,3 +2099,150 @@ first name is declared again between the constant and the call: no edge, though 
 is known. `let` and `var`, an annotated local, a `for`-`of` variable, a name with a
 default. A constant set from a call of a function (`const t = make()`), an imported
 constant and a top-level constant of the file: 3b.
+
+## The declared type of a member, stored, stage 3b (2026-10-11): what a function returns, and a constant another file exports
+
+The other half of stage 3. Stage 3a read a local constant as the expression it was set
+from and stored nothing. This one needs two things stored: what a top-level function
+declares it returns, and what a constant a file exports is declared to be.
+
+**What was looked at first.** `FINDINGS.md` §1 and §3 were searched for a return type, a
+top-level constant and an imported constant: nothing there, read or refuted. The classifier
+of s20 was run again on the index and the cards of `2a026d4`
+(`spikes/s31-constants-and-returns/`). n8n lacks 6,809 call pairs, 2,814 of them written
+`ident.m()` and 1,830 `expr.m()`. What this stage is for, by the classifier's simulated
+resolver ("declared": reachable by declarations alone):
+
+| What the receiver is | Pairs |
+|---|---|
+| `ident.m()`, a named import of a constant | 706 |
+| `ident.m()`, a local `const` set from a call of a function that declares its return type | 150, and 29 more awaited |
+| `expr.m()`, a call of a function: `a()` 27, `a().b()` 12, longer chains 23 | 62 |
+| `ident.m()`, a name destructured from such a call | 2 |
+
+That is 949 pairs at most (706 and 243; `ident-receivers.out.txt` and
+`function-returns.out.txt`). Of the 706, 616 are a constant set to `new X()` and 68 an annotated
+one; 22 are set from a call of a function, which this stage does not read. 599 of the 706
+are one callee, `Container.get` of `@n8n/di`: one edge for each function that asks the
+container for a service. What the container returns (`Container.get(X).m()`, 529 pairs
+written `a.b()`) needs the generic step, which is stage 4.
+
+**How an importer reaches the constant** (`import-routes.out.txt`, the same 706): the file
+the import resolves to declares the constant for 679, has it behind an `export *` for 21,
+re-exports it by name for 3, and 3 were not classified (an aliased import).
+
+**The design.**
+
+*A function.* A function has a row, so its return type is stored as a method's is: a
+`member_types` row on the function's row, under the empty member name, marked as what a
+call gives. The extractor writes `f().m()` as a chain that starts at `f` with that step
+first (resolution `return_type`), and stage 3a's reading of a constant then covers
+`const t = f(); t.m()` with no further code. The walk requires the row the chain starts at
+to be a function.
+
+*A constant.* A constant has no row in `symbols`, and every part of the resolver places a
+name on a row. Two ways were weighed:
+
+- Give a top-level constant a row (the schema names a kind `const` that nothing writes).
+  Then `member_types`, `chain_reads`, the re-export markers and the repair would all work
+  as they do. But every query that reads `symbols` would see the new rows: search,
+  `mast_exports`, the skeleton, the caller keys of the scorecard, the value-before-type
+  rule of D121, and a class that extends a constant (a mixin), where a parent with a row
+  and no members lets a walk go on that now stops. That is a change to what mast shows
+  and a review of some fifteen queries. Held in reserve.
+- Store the constant's type in a table of its own, keyed by file and name
+  (`constant_types`), and look it up only where a call's first name has no class or
+  function row. Chosen: nothing a tool shows changes. By the route it reaches 700 of the
+  706 (a named re-export is not followed, and that is said in the spec), and by what the
+  constant is 684 (the 22 set from a call have no stored type). How the two overlap was
+  not counted.
+
+The lookup takes the constant from the file the import resolves to, or from the single
+file behind that file's `export *` rows that exports anything of the name. A file that
+has another export of the name, and two files behind the stars with it, give no edge.
+
+Repair of an incremental index cannot use `chain_reads` for a constant, which has no row
+for a reader to leave one on. The constant's type is read before and after its file is
+written or resolved again, with the member types, and the files that import the name are
+resolved again when it differs. The type's own row is recorded in `chain_reads` as for
+any chain.
+
+**Built, and what the review changed.** The first build was reviewed before any commit
+(`spikes/s32-constants-and-returns-built/review/`): 777 call sites of six scratch projects
+against the compiler, the incremental index against a full one over 320 steps, and 66
+one-line mutants. It found, and the author ran each again before acting on it:
+
+- **A name the barrel exports itself, with no row, was invisible (D189).** The lookup read
+  "no row and no stored type of that name in the module's file" as "the file does not
+  export it" and went behind the file's `export *`. So `export const made = { … }` in
+  front of a star took the type of another file's `made`. Fixed by recording every name a
+  file exports that has no row, with no type when it says none; the table is now that list,
+  and `type_id` may be null. The row lookup that imports and calls use stops at such a name
+  too, which also removes a wrong `import` edge that `2a026d4` already stored when the name
+  in front of the star was a function made by a call.
+- **A constant read through a star was not placed again when the stars changed (D190).**
+  Fixed by making the recorded names part of a file's export surface, so the repair that
+  already finds the importers of a changed name finds these.
+- **`using x = …` was not a local (D191).** The grammar parses it as an assignment. Fixed.
+- Three that are rare and are left open: an overload added to a function by a module
+  augmentation in another file (D192), `(await X).m()` on a constant whose class has a
+  `then` (the open part of D185), and `new C()` where `C` is an interface beside a
+  `declare const C` whose constructor gives another type (D193). None was counted on a
+  corpus.
+
+After the fixes the review's projects have 7 edges the compiler does not have, from 30 on
+the build it was given and 6 on `2a026d4`: the three left open (5 edges, two of them
+stored by `2a026d4` as well), one narrowed by `instanceof`, and one in a file that does not
+compile. Its incremental suites differ from a full index at 0 of 320 steps, from 28. 31
+mutants of the final code against the stage's test file: 27 killed; the 4 that survive
+were read and change no edge (`findings.txt`).
+
+**Measured** against the cards of `2a026d4`, with the fixed build (`spikes/s32-constants-and-returns-built/`):
+
+| Corpus | Agreeing call pairs gained | Lost | Newly wrong |
+|---|---|---|---|
+| n8n, 80 projects | 922 (59,924 to 60,846; lacks 6,809 to 5,887) | 0 | 0 (1 wrong before and after) |
+| n8n `packages/core` | 40 | 0 | 0 |
+| n8n `packages/cli` | 499 | 0 | 0 |
+| nest | 3 | 0 | 0 |
+| vscode | 2,517 | 0 | 7 |
+| this repository | 3, and 25 pairs of code new in this change | 0 | 0 |
+
+On the n8n union, 241 agreeing edges are stored as `return_type` and those stored as
+`static_method` go from 711 to 1,393; one edge that was `field_type` is stored by another
+rule now. By how the call is written: `ident.m()` in another file 3,323 to 4,165, in the
+same file 157 to 167, `expr.m()` in another file 2,497 to 2,567. The 922 is under the 949
+the classifier gave as the most; which of the 949 are not among them was not looked at.
+The n8n index holds 8,092 exported names with no row, 934 of them with a type, and 3,065
+function return types. The corpus cards did not move with the review's fixes: every
+count above was the same on the build before them.
+
+The 7 newly wrong pairs on vscode are one thing, opened at each site
+(`vscode-newly-wrong-sites.out.txt`): a local set from a function declared to return
+`ICodeEditor | null` (or `INotebookEditor | undefined`), then called after a `hasModel()`
+guard declared `this is IActiveCodeEditor`. The edge goes to the declared type's method,
+which is the difference accepted on 2026-10-10.
+
+Index time on n8n, edges phase, two runs each: 17.8 s and 18.6 s with this build, 19.4 s
+and 23.1 s with a build of `2a026d4` run afterwards on a busier machine (its parse phase
+took 51 s and 54 s against 43.5 s). No slowdown is shown, and this is not a controlled
+comparison. The first fixed build did cost about 7 s there, a walk of the stars for every
+name resolved; the names are now looked up by name first, and the stored edges of n8n are
+the same with both (one hash over all 89,323).
+
+**Left as it is.**
+
+- A named re-export of a constant (`export { X } from`) is not followed: 3 of the 706.
+- A constant set from a call (22 of the 706), `let`, `var`, and JavaScript constants store
+  no type.
+- A constant that shares its name with a type its file exports (`export const X` beside
+  `export type X`) gets no edge. The review points out this is a common pattern; how many
+  n8n pairs it costs was not counted.
+- Two files behind the stars with the name give no edge, including where one stands in
+  front of the other in a nested barrel.
+- D192, D193 and the open part of D185, above.
+- What `Container.get(X)` returns (529 pairs written `a.b()`), which is stage 4.
+
+Not checked: the watcher path and `--checker` mode; the review's 15 surviving mutants for
+which it found no differing input; the nest and vscode cards were made with the build
+before the lookup by name, and are taken to be unchanged because the n8n edges are.

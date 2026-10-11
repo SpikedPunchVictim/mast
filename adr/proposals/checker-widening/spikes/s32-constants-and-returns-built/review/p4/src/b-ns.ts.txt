@@ -1,0 +1,2 @@
+export * from './consts.js';
+export namespace made { export function run(): void {} }

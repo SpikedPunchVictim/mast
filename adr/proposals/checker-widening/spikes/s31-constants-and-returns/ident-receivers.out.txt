@@ -1,0 +1,209 @@
+== ident.m(), root has "named import of a constant": 706 pairs
+ by verdict
+    706  declared
+ by detail
+    616  declared | a constant (= new X())
+     42  declared | a constant (annotated: class, declared in the file, same file)
+     22  declared | a constant (= call of a function (other workspace package), declared return type that names its own type parameter)
+     19  declared | a constant (annotated: interface, declared in the file, same file)
+      3  declared | a constant (annotated: interface, named import (relative), same package)
+      3  declared | a constant (annotated: generic interface, named import (relative), same package)
+      1  declared | a constant (annotated: interface, named import (bare specifier), other workspace package)
+ by receiver name . method > callee (declared only), top 40
+    599  Container  >  packages/@n8n/di/src/di.ts:ContainerClass.get
+     40  i18n  >  packages/frontend/@n8n/i18n/src/index.ts:I18nClass.baseText
+     10  safeRegex  >  packages/workflow/src/safe-regex.ts:RegexEngine.test
+      9  Container  >  packages/@n8n/di/src/di.ts:ContainerClass.set
+      8  canvasEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      4  safeRegex  >  packages/workflow/src/safe-regex.ts:RegexEngine.replace
+      3  safeRegex  >  packages/workflow/src/safe-regex.ts:RegexEngine.exec
+      2  Container  >  packages/@n8n/di/src/di.ts:ContainerClass.has
+      2  Container  >  packages/@n8n/di/src/di.ts:ContainerClass.reset
+      2  locale  >  packages/frontend/@n8n/i18n/src/index.ts:I18nClass.baseText
+      2  ndvEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      2  nodeViewEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      2  telemetry  >  packages/frontend/editor-ui/src/app/plugins/telemetry/index.ts:TelemetryService.track
+      2  workflow  >  packages/@n8n/workflow-sdk/src/types/base.ts:WorkflowBuilderStatic.fromJSON
+      2  safeRegex  >  packages/workflow/src/safe-regex.ts:RegexEngine.matchAll
+      1  channelIntegrationRecorder  >  packages/cli/src/modules/agents/integrations/recording/channel-integration-recorder.ts:ChannelIntegrationRecorder.startFetchRecording
+      1  channelIntegrationRecorder  >  packages/cli/src/modules/agents/integrations/recording/channel-integration-recorder.ts:ChannelIntegrationRecorder.recordWebhook
+      1  globalLinkActionsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.on
+      1  globalLinkActionsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.off
+      1  importCurlEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      1  globalLinkActionsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      1  codeNodeEditorEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      1  agentsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      1  agentsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.on
+      1  agentsEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.off
+      1  safeRegexAsync  >  packages/workflow/src/safe-regex.ts:RegexEngineAsync.test
+      1  canvasEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.on
+      1  canvasEventBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.off
+      1  agentHandler  >  packages/@n8n/instance-ai/evaluations/harness/artifacts/types.ts:ArtifactHandler.fetch
+      1  agentHandler  >  packages/@n8n/instance-ai/evaluations/harness/artifacts/types.ts:ArtifactHandler.renderArtifact
+      1  jsonSerializer  >  packages/@n8n/workflow-sdk/src/workflow-builder/plugins/types.ts:SerializerPlugin.serialize
+      1  workflowFn  >  packages/@n8n/workflow-sdk/src/types/base.ts:WorkflowBuilderStatic.fromJSON
+  (32 distinct receiver/callee, 18 distinct receiver names)
+== ident.m(), root has "top-level const": 27 pairs
+ by verdict
+     15  declared
+      6  declared, plus a generic step read off the call
+      6  needs inference
+ by detail
+     11  declared | = call of a function (other workspace package), declared return type that names its own type parameter
+      6  declared, plus a generic step read off the call | = call of a method (other workspace package), declared return type that names its own type parameter
+      6  needs inference | = call of a function (other workspace package), INFERRED return type
+      2  declared | class, declared in the file
+      1  declared | = call of a method (same package), DECLARED return type
+      1  declared | = other.member
+ by receiver name . method > callee (declared only), top 40
+     11  historyBus  >  packages/@n8n/utils/src/event-bus.ts:EventBus.emit
+      2  i18n  >  packages/frontend/@n8n/i18n/src/index.ts:I18nClass.clearCache
+      1  researcher  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.generate
+      1  expression  >  packages/workflow/src/workflow-expression.ts:WorkflowExpression.getParameterValue
+  (4 distinct receiver/callee, 4 distinct receiver names)
+== ident.m(), root has "local const, un-annotated": 1100 pairs
+ by verdict
+    562  needs inference
+    283  declared
+    250  declared, plus a generic step read off the call
+      5  declarations lead elsewhere
+ by detail
+    244  declared, plus a generic step read off the call | = call of a method (other workspace package), declared return type that names its own type parameter
+    192  needs inference | = conditional or binary expression
+    118  needs inference | = call of a function (other workspace package), INFERRED return type
+     73  declared | = call of a function (other workspace package), DECLARED return type
+     51  declared | = call of a function (same package), DECLARED return type
+     44  needs inference | = call of a method (same file), INFERRED return type
+     39  needs inference | = call of a method (same package), DECLARED return type
+     35  needs inference | = call of a method (same package), INFERRED return type
+     34  declared | = this.field
+     30  needs inference | = call of a method (other workspace package), declared return type that names its own type parameter
+     26  declared | = call of a function (same file), DECLARED return type
+     23  declared | = await …: call of a function (same package), DECLARED return type
+     21  needs inference | = call of a method (ts lib), DECLARED return type
+     16  needs inference | = element access
+     15  needs inference | = new X()
+     12  declared | = call of a method (other workspace package), DECLARED return type
+     11  needs inference | = call of a method (other workspace package), DECLARED return type
+     11  declared | = this
+      9  needs inference | = call of a method (other workspace package), INFERRED return type
+      9  needs inference | = await …: this.field
+      8  declared | = call of a method (same package), DECLARED return type
+      7  declared | = await …: call of a method (other workspace package), DECLARED return type
+      6  declared | = … as typeof X
+      4  declared | = new X()
+      4  needs inference | = call of a function (same file), DECLARED return type
+ by receiver name . method > callee (declared only), top 40
+     50  telemetry  >  packages/frontend/@n8n/composables/src/registries/telemetryRegistry.ts:Telemetry.track
+     10  agent  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.generate
+      6  baseEntity  >  packages/@n8n/typeorm/src/repository/BaseEntity.ts:BaseEntity.getRepository
+      4  builder  >  packages/@n8n/workflow-sdk/src/types/base.ts:WorkflowBuilder.validate
+      4  http  >  packages/@n8n/backend-network/src/http/outbound-http.ts:HttpRequestClient.request
+      3  lifecycleHooks  >  packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.runHook
+      3  logger  >  packages/@n8n/instance-ai/evaluations/harness/logger.ts:EvalLogger.info
+      3  outputParser  >  packages/@n8n/nodes-langchain/utils/output_parsers/N8nItemListOutputParser.ts:N8nItemListOutputParser.getFormatInstructions
+      3  outputParser  >  packages/@n8n/nodes-langchain/utils/output_parsers/N8nOutputFixingParser.ts:N8nOutputFixingParser.getFormatInstructions
+      3  aggregateProxy  >  packages/workflow/src/data-table.types.ts:IDataTableProjectAggregateService.getManyAndCount
+      3  dataTableProxy  >  packages/workflow/src/data-table.types.ts:IDataTableProjectService.getColumns
+      3  proxy  >  packages/workflow/src/data-table.types.ts:IDataTableProjectService.getColumns
+      3  runner  >  packages/testing/janitor/src/core/rule-runner.ts:RuleRunner.run
+      2  lifecycleHooks  >  packages/core/src/execution-engine/execution-lifecycle-hooks.ts:ExecutionLifecycleHooks.addHandler
+      2  coreCredential  >  packages/core/src/credentials.ts:Credentials.getData
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.createDataTable
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.getColumns
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.updateDataTable
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.addColumn
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.deleteColumn
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.deleteDataTable
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.getManyRowsAndCount
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.insertRows
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.updateRows
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.deleteRows
+      2  dataTableService  >  packages/cli/src/modules/data-table/data-table.service.ts:DataTableService.clearRows
+      2  credentialProvider  >  packages/cli/src/modules/agents/adapters/agents-credential-provider.ts:AgentsCredentialProvider.list
+      2  taskStorage  >  packages/@n8n/instance-ai/src/storage/thread-task-storage.ts:ThreadTaskStorage.get
+      2  runControl  >  packages/@n8n/instance-ai/src/runtime/orchestrator-run-control.ts:OrchestratorRunControl.getStopSignal
+      2  runControl  >  packages/@n8n/instance-ai/src/runtime/orchestrator-run-control.ts:OrchestratorRunControl.shouldEmitTerminalOutcome
+      2  pinnedParent  >  packages/workflow/src/interfaces.ts:PinnedDirectory.resolvePath
+      2  pinnedParent?  >  packages/workflow/src/interfaces.ts:PinnedDirectory.close
+      2  context  >  packages/frontend/@n8n/i18n/src/index.ts:I18nClass.dynamicRender
+      2  builder  >  packages/@n8n/workflow-sdk/src/types/base.ts:WorkflowBuilder.regenerateNodeIds
+      2  builder  >  packages/@n8n/workflow-sdk/src/types/base.ts:WorkflowBuilder.toJSON
+      2  logger  >  packages/@n8n/instance-ai/evaluations/harness/logger.ts:EvalLogger.warn
+      2  documentInput  >  packages/@n8n/ai-utilities/src/utils/n8n-json-loader.ts:N8nJsonLoader.processItem
+      2  dataTableProxy  >  packages/workflow/src/data-table.types.ts:IDataTableProjectService.updateRows
+      2  connection  >  packages/@n8n/imap/src/imap-simple.ts:ImapSimple.getBoxes
+      2  dataTableProxy  >  packages/workflow/src/data-table.types.ts:IDataTableProjectService.getManyRowsAndCount
+  (167 distinct receiver/callee, 74 distinct receiver names)
+== ident.m(), root has "destructured binding": 225 pairs
+ by verdict
+    167  declared
+     56  needs inference
+      1  declared, plus a generic step read off the call
+      1  declarations lead elsewhere
+ by detail
+     65  declared | from = this
+     54  declared | from = another name
+     23  declared | from a parameter annotated object type literal
+     19  needs inference | from = await …: call of a method (same file), INFERRED return type
+     12  declared | from a parameter annotated type alias, declared in the file
+     11  needs inference | from = another name
+      7  needs inference | from a loop variable
+      5  needs inference | from = await …: call of a method (ts lib), declared return type that names its own type parameter
+      4  declared | from = call of a method (same file), DECLARED return type
+      4  needs inference | from an un-annotated parameter
+      3  needs inference | from = await …: call of a method (same package), DECLARED return type
+      3  declared | from a parameter annotated interface, named import (relative)
+      2  declared | from = await …: call of a method (same package), DECLARED return type
+      2  needs inference | from = await …: call of a method (same file), DECLARED return type
+      2  needs inference | from = conditional or binary expression
+      2  needs inference | from = call of a method (same file), INFERRED return type
+      1  needs inference | from = call of a method (same file), DECLARED return type
+      1  declared | from = await …: call of a method (same file), DECLARED return type
+      1  declared | from = await …: import()
+      1  declared, plus a generic step read off the call | from = another name
+      1  declared | from = await …: call of a function (same package), DECLARED return type
+      1  declared | from = call of a function (same package), DECLARED return type
+      1  declarations lead elsewhere | from a parameter annotated interface, named import (relative)
+ by receiver name . method > callee (declared only), top 40
+      4  context  >  packages/workflow/src/interfaces.ts:FunctionsBase.getNode
+      3  workflowFinderService  >  packages/cli/src/workflows/workflow-finder.service.ts:WorkflowFinderService.findWorkflowForUser
+      3  entityManager  >  packages/@n8n/typeorm/src/entity-manager/EntityManager.ts:EntityManager.delete
+      3  trx  >  packages/@n8n/typeorm/src/entity-manager/EntityManager.ts:EntityManager.update
+      3  logger  >  packages/@n8n/instance-ai/evaluations/harness/logger.ts:EvalLogger.info
+      3  logger  >  packages/@n8n/instance-ai/evaluations/harness/logger.ts:EvalLogger.verbose
+      2  messageContextStore  >  packages/cli/src/modules/agents/integrations/integration-tool-types.ts:IntegrationMessageContextStore.getLatest
+      2  agent  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.tool
+      2  logger  >  packages/@n8n/backend-common/src/logging/logger.ts:Logger.warn
+      2  telemetry  >  packages/cli/src/telemetry/index.ts:Telemetry.track
+      2  executionRepository  >  packages/@n8n/typeorm/src/repository/Repository.ts:Repository.find
+      2  workflowService  >  packages/cli/src/workflows/workflow.service.ts:WorkflowService.update
+      2  textEditorHandler  >  packages/@n8n/ai-workflow-builder.ee/src/code-builder/handlers/text-editor-handler.ts:TextEditorHandler.getWorkflowCode
+      2  logger  >  packages/@n8n/instance-ai/evaluations/harness/logger.ts:EvalLogger.warn
+      2  telemetry  >  packages/@n8n/mcp-apps/src/telemetry/index.ts:McpAppTelemetry.track
+      2  ctx  >  packages/workflow/src/interfaces.ts:FunctionsBase.getNode
+      1  workflowPublishedDataService  >  packages/cli/src/workflows/workflow-published-data.service.ts:WorkflowPublishedDataService.getPublishedWorkflowData
+      1  subworkflowPolicyChecker  >  packages/cli/src/executions/pre-execution-checks/subworkflow-policy-checker.ts:SubworkflowPolicyChecker.check
+      1  queryExecutor  >  packages/cli/src/modules/agents/integrations/integration-tool-types.ts:IntegrationContextQueryExecutor.execute
+      1  actionExecutor  >  packages/cli/src/modules/agents/integrations/integration-tool-types.ts:IntegrationActionExecutor.execute
+      1  messageContextStore  >  packages/cli/src/modules/agents/integrations/integration-tool-types.ts:IntegrationMessageContextStore.setLatest
+      1  agentRepository  >  packages/cli/src/modules/agents/repositories/agent.repository.ts:AgentRepository.findByIdAndProjectId
+      1  sandboxService  >  packages/cli/src/modules/agents/agent-knowledge-sandbox.service.ts:AgentKnowledgeSandboxService.globKnowledgeFiles
+      1  sandboxService  >  packages/cli/src/modules/agents/agent-knowledge-sandbox.service.ts:AgentKnowledgeSandboxService.searchKnowledge
+      1  sandboxService  >  packages/cli/src/modules/agents/agent-knowledge-sandbox.service.ts:AgentKnowledgeSandboxService.readKnowledge
+      1  agent  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.hasCheckpointStorage
+      1  agent  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.checkpoint
+      1  agent  >  packages/@n8n/agents/src/sdk/agent.ts:Agent.fileStore
+      1  agentInstance  >  packages/@n8n/agents/src/types/sdk/agent.ts:BuiltAgent.stream
+      1  pollFunctions  >  packages/workflow/src/interfaces.ts:IPollFunctions.__emit
+      1  pollFunctions  >  packages/workflow/src/interfaces.ts:IPollFunctions.__emitError
+      1  executionDataJsonStore  >  packages/@n8n/blob-storage/src/json-store.ts:JsonStore.hasLocation
+      1  agentExecutionLogStore  >  packages/@n8n/blob-storage/src/json-store.ts:JsonStore.registerByteStore
+      1  agentKnowledgeFileStore  >  packages/cli/src/modules/agents/agent-knowledge-file-store.ts:AgentKnowledgeFileStore.registerByteStore
+      1  resolverInstance  >  packages/@n8n/decorators/src/credential-resolver/credential-resolver.ts:ICredentialResolver.getSecret
+      1  sourceBatchQuery  >  packages/@n8n/typeorm/src/query-builder/QueryBuilder.ts:QueryBuilder.getSql
+      1  workflowService  >  packages/cli/src/workflows/workflow.service.ts:WorkflowService.getMany
+      1  workflowService  >  packages/cli/src/workflows/workflow.service.ts:WorkflowService.archive
+      1  workflowService  >  packages/cli/src/workflows/workflow.service.ts:WorkflowService.unarchive
+      1  aiBuilderTemporaryWorkflowRepository  >  packages/@n8n/db/src/repositories/ai-builder-temporary-workflow.repository.ts:AiBuilderTemporaryWorkflowRepository.existsForWorkflow
+  (144 distinct receiver/callee, 65 distinct receiver names)

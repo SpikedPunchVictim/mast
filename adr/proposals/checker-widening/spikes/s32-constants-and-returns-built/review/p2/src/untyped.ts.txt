@@ -1,0 +1,2 @@
+import { makeOther } from './makers.js';
+export const made = makeOther();

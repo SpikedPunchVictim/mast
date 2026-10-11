@@ -1,0 +1,41 @@
+The seven vscode call pairs that are wrong on the stage 3b card and were absent on the 2a026d4 card.
+Read in the vscode copy at commit 65f2c060 on 2026-10-11. Every one is the same case: the receiver
+is a local bound to what a function returns, the function is declared to return the wide interface,
+and the call is made after a `hasModel()` guard that the compiler narrows on (`this is ...`).
+mast stores the declared type's method; the compiler reports the narrowed interface's method.
+That is the difference accepted on 2026-10-10 ("an edge to the declared type's method on a narrowed
+receiver is acceptable").
+
+Guards (declared in the corpus):
+  src/vs/editor/browser/editorBrowser.ts:1271                      hasModel(): this is IActiveCodeEditor;
+  src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:565 hasModel(): this is IActiveNotebookEditor;
+Functions the receivers come from:
+  src/vs/editor/browser/editorBrowser.ts:1503                      export function getCodeEditor(thing: unknown): ICodeEditor | null
+  src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:928 export function getNotebookEditorFromEditorPane(editorPane?: IEditorPane): INotebookEditor | undefined
+  src/vs/workbench/contrib/scm/browser/quickDiffWidget.ts:1001     function getOuterEditorFromDiffEditor(accessor: ServicesAccessor): ICodeEditor | null
+
+1. chat/browser/promptSyntax/hookActions.ts : addHookToFile
+   186  const editor = getCodeEditor(editorService.activeTextEditorControl);
+   187  if (editor && editor.hasModel() && isEqual(editor.getModel().uri, hookFileUri)) {
+2. chat/browser/promptSyntax/newPromptFileActions.ts : NewUntitledPromptFileAction.run
+   400  const editor = getCodeEditor(editorService.activeTextEditorControl);
+   401  if (editor && editor.hasModel()) {
+   403      range: editor.getModel().getFullModelRange(),
+3. format/browser/formatActionsMultiple.ts : DefaultFormatter._updateStatus
+   230  const editor = getCodeEditor(this._editorService.activeTextEditorControl);
+   231  if (!editor || !editor.hasModel()) {
+   236  const document = editor.getModel();
+4. notebook/browser/contrib/undoRedo/notebookUndoRedo.ts : NotebookUndoRedoContribution.constructor
+   23   const editor = getNotebookEditorFromEditorPane(this._editorService.activeEditorPane);
+   25   if (editor && editor.hasEditorFocus() && editor.hasModel() && viewModel) {
+   29       const cell = editor.cellAt(i);
+5. scm/browser/quickDiffWidget.ts : GotoPreviousChangeAction.run   (receiver from getOuterEditorFromDiffEditor)
+   853  if (!outerEditor || !outerEditor.hasModel()) {
+   857  const modelRef = quickDiffModelService.createQuickDiffModelReference(outerEditor.getModel().uri);
+6. scm/browser/quickDiffWidget.ts : GotoNextChangeAction.run       (receiver from getOuterEditorFromDiffEditor)
+   893  if (!outerEditor || !outerEditor.hasModel()) {
+   897  const modelRef = quickDiffModelService.createQuickDiffModelReference(outerEditor.getModel().uri);
+7. snippets/browser/commands/fileTemplateSnippets.ts : ApplyFileSnippetAction.run
+   37   const editor = getCodeEditor(editorService.activeTextEditorControl);
+   38   if (!editor || !editor.hasModel()) {
+   42   const resourceUri = editor.getModel().uri;

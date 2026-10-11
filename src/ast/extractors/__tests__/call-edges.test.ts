@@ -598,7 +598,7 @@ describe('extractEdges — a local bound to `new X()`, by block (D116)', () => {
       export function f(c: A, flag: boolean): void {
         if (flag) { const c = other(); c.run(); }
       }
-    `)).toEqual(['f -> other']);
+    `)).toEqual(['f -> other', 'f -> other.run']);
   });
 
   it('reads the enclosing block\'s binding from a block inside it', () => {

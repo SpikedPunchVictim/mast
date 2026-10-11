@@ -1,0 +1,39 @@
+MAST-ONLY src/use.ts:29	src/types.ts:Ctr.run@9	[POTENTIAL_CALL static_method from u016]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export function u016(): void { viaCtr.run(); }
+MAST-ONLY src/use.ts:31	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from u018]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export function u018(): void { castInFront.run(); }
+MAST-ONLY src/use.ts:32	src/makers.ts:make@2	[POTENTIAL_CALL import from u019]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fn.ts:make@4 , src/b-fn.ts:make@4?sym
+   src: export function u019(): void { fnInFront().run(); }
+MAST-ONLY src/use.ts:32	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from u019]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fn.ts:make@4 , src/b-fn.ts:make@4?sym
+   src: export function u019(): void { fnInFront().run(); }
+MAST-ONLY src/use.ts:33	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from u020]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export function u020(): void { starNs.tool.run(); }
+MAST-ONLY src/use.ts:34	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from u021]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export function u021(): void { importEq.run(); }
+MAST-ONLY src/use.ts:36	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from u023]
+   tsc: src/b-obj.ts:made.{obj}.run@2 , src/b-obj.ts:made.{obj}.run@2?sym
+   src: export function u023(): void { objInFront.run(); }
+MAST-ONLY src/use.ts:38	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from u025]
+   tsc: src/b-enum.ts:holder.tool.{obj}.run@3 , src/b-enum.ts:holder.tool.{obj}.run@3?sym
+   src: export function u025(): void { nsInFront.tool.run(); }
+MAST-ONLY src/use.ts:42	src/types.ts:Deferred.run@8	[POTENTIAL_CALL new_expression from u029]
+   tsc: src/types.ts:Deferred@8?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u029(): Promise<void> { const t = new Deferred(); (await t).run(); }
+MAST-ONLY src/use.ts:43	src/types.ts:Deferred.run@8	[POTENTIAL_CALL parameter_type from u030]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u030(d: Deferred): Promise<void> { (await d).run(); }
+MAST-ONLY src/use.ts:49	src/makers.ts:make@2	[POTENTIAL_CALL import from u036]
+   tsc: <lib>:assign , <lib>:assign?sym , src/types.ts:Other@2?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/use.ts:u036.make@49 , src/use.ts:u036.make@49?sym
+   src: export function u036(): void { using make = Object.assign((): Other => new Other(), { [Symbol.dispose](): void {} }); make().run(); }
+MAST-ONLY src/use.ts:49	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from u036]
+   tsc: <lib>:assign , <lib>:assign?sym , src/types.ts:Other@2?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/use.ts:u036.make@49 , src/use.ts:u036.make@49?sym
+   src: export function u036(): void { using make = Object.assign((): Other => new Other(), { [Symbol.dispose](): void {} }); make().run(); }
+MAST-ONLY src/use.ts:50	src/types.ts:Deferred.run@8	[POTENTIAL_CALL static_method from u037]
+   tsc: src/use.ts:u037.deferred.{obj}.run@50 , src/use.ts:u037.deferred.{obj}.run@50?sym
+   src: export async function u037(): Promise<void> { await using deferred = { run(): void {}, async [Symbol.asyncDispose](): Promise<void> {} }; deferred.run

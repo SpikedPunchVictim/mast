@@ -141,6 +141,19 @@ interface MemberTypesTable {
   readonly type_id: number;
 }
 
+/**
+ * A name a file exports that has no symbol row, so the key is its file and
+ * name: a constant, a variable, a namespace, a local exported in a list. For
+ * a constant that says the one type it is, `type_id` is the row of the type
+ * its annotation names, or of the class it is constructed from.
+ */
+interface ConstantTypesTable {
+  readonly file_id: number;
+  readonly name: string;
+  /** Null for a name the file exports that says no one type. */
+  readonly type_id: number | null;
+}
+
 /** A row that a chained call in the file was placed by reading, whether or not it got an edge. */
 interface ChainReadsTable {
   readonly from_file_id: number;
@@ -346,6 +359,7 @@ export interface MastDatabase {
   readonly edges: EdgesTable;
   readonly re_export_files: ReExportFilesTable;
   readonly member_types: MemberTypesTable;
+  readonly constant_types: ConstantTypesTable;
   readonly chain_reads: ChainReadsTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
@@ -423,6 +437,15 @@ CREATE TABLE IF NOT EXISTS member_types (
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );
 CREATE INDEX IF NOT EXISTS idx_member_types_type ON member_types(type_id);
+
+CREATE TABLE IF NOT EXISTS constant_types (
+  file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name     TEXT NOT NULL,
+  type_id  INTEGER REFERENCES symbols(id) ON DELETE SET NULL,
+  PRIMARY KEY (file_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_constant_types_type ON constant_types(type_id);
+CREATE INDEX IF NOT EXISTS idx_constant_types_name ON constant_types(name);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

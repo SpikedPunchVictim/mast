@@ -1,0 +1,9 @@
+706 pairs, ident.m() on a named import of a constant
+   679  the file declares the constant
+          e.g. packages/cli/src/services/cache/cache.service.ts:40  Container.get(RedisClientService)
+    21  behind an export *
+          e.g. packages/core/src/execution-engine/node-execution-context/utils/extract-value.ts:47  safeRegex.exec(regex, value, flags)
+     3  aliased import; other
+          e.g. packages/frontend/editor-ui/src/app/utils/nodeTypesUtils.ts:289  locale.baseText( 'credentialEdit.credentialConfig.recommende
+     3  the file re-exports it by name from another
+          e.g. packages/@n8n/ai-workflow-builder.ee/src/code-builder/handlers/parse-validate-handler.ts:118  workflow.fromJSON(json)

@@ -1,0 +1,30 @@
+MAST-ONLY src/use-c.ts:107	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from c103]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function c103(): void { if (made instanceof Other) made.run(); }
+MAST-ONLY src/use-c.ts:121	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from c117]
+   tsc: src/use-c.ts:c117.made.{obj}.run@121 , src/use-c.ts:c117.made.{obj}.run@121?sym
+   src: export function c117(): void { using made = { run(): void {}, [Symbol.dispose](): void {} }; made.run(); }
+MAST-ONLY src/use-c.ts:36	src/types.ts:Deferred.run@6	[POTENTIAL_CALL static_method from c032]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export async function c032(): Promise<void> { (await deferred).run(); }
+MAST-ONLY src/use-c.ts:99	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from c095]
+   tsc: src/use-c.ts:c095.made.run@99 , src/use-c.ts:c095.made.run@99?sym
+   src: export function c095(): void { namespace made { export function run(): void {} } made.run(); }
+MAST-ONLY src/use-d.ts:29	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from d008]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function d008(): void { untypedInFront.run(); }
+MAST-ONLY src/use-d.ts:30	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from d009]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function d009(): void { letInFront.run(); }
+MAST-ONLY src/use-d.ts:32	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from d011]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function d011(): void { destrInFront.run(); }
+MAST-ONLY src/use-d.ts:34	src/types.ts:Deferred.run@6	[POTENTIAL_CALL static_method from d013]
+   tsc: <none>
+   src: export function d013(): void { declInFront.run(); }
+MAST-ONLY src/use-d.ts:35	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from d014]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function d014(): void { listInFront.run(); }
+MAST-ONLY src/use-d.ts:38	src/types.ts:Tool.run@2	[POTENTIAL_CALL static_method from d017]
+   tsc: src/types.ts:Other.run@3 , src/types.ts:Other.run@3?sym
+   src: export function d017(): void { nestedShadow.run(); }

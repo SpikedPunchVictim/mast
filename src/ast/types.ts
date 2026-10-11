@@ -127,10 +127,29 @@ export interface TypedMember {
    * owner or a type below it. The record names the owner.
    */
   readonly self?: true;
+  /**
+   * The record is about a name the file exports that has no row, and about
+   * no member: `name` is that name, and there is no owner. Stored in
+   * `constant_types`. The record's `toName` is the type of a constant that
+   * says one, and `UNTYPED` for any other: the file exports the name, which is
+   * then nothing an `export *` of the file brings in under it.
+   */
+  readonly constant?: true;
 }
+
+/**
+ * The `member` of a chain step that is no member: the call of the function
+ * the chain starts at (`f().m()`), and of the `TYPED_AS` record that says what
+ * calling a function returns. No member has this name.
+ */
+export const RETURNED = '';
+
+/** The `toName` of a record about an exported name (`TypedMember.constant`) that says no one type. */
+export const UNTYPED = '';
 
 /** One member read on the way to the method a chained call ends with. */
 export interface ChainStep {
+  /** The member's name, or `RETURNED` for the call of the function the chain starts at. */
   readonly member: string;
   /** The member is called (`a.b().m()`), and the next step is on what it returns. */
   readonly called?: true;
@@ -637,9 +656,15 @@ export type CallerResolution =
   /**
    * `X.make()` where `X` is a name the file imports or declares: a static
    * method of the class `X`. The extractor cannot tell a class from an object,
-   * so the edge exists only when the file declaring `X` has a symbol `X.make`.
+   * so the edge exists only when the file declaring `X` has a symbol `X.make`,
+   * or exports a constant `X` whose declared type has a method `make`.
    */
   | 'static_method'
+  /**
+   * `f().m()` where `f` is a function the file imports or declares: `m` of the
+   * type `f` declares it returns, with any members read on the way.
+   */
+  | 'return_type'
   | 'same_file'
   /**
    * Additive (Stage 1.2, `mast index --checker`): the tree-sitter heuristic

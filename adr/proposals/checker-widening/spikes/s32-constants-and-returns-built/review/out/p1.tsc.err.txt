@@ -1,0 +1,2 @@
+DIAG src/use-fn.ts:105 TS2576 Property 'stat' does not exist on type 'Tool'. Did you mean to access the static member 'Tool.stat' instead?
+DIAG src/use-fn.ts:108 TS2339 Property 'run' does not exist on type 'Holder'.

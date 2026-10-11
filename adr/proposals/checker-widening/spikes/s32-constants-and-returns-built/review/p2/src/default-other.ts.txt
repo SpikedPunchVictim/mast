@@ -1,0 +1,5 @@
+import { Tool, Other } from './types.js';
+export const made = new Tool();
+const d = new Other();
+export default d;
+export function run(): void {}

@@ -327,13 +327,25 @@ CREATE TABLE IF NOT EXISTS member_types (
   -- row in `symbols` (D115), so the member is here by name. Not rows of `edges`: that
   -- table's key has no room for the member, and no tool lists these.
   owner_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
-  member     TEXT NOT NULL,
+  member     TEXT NOT NULL,     -- '' on a function's row: what calling the function returns
   is_static  INTEGER NOT NULL,
   is_call    INTEGER NOT NULL,  -- 1: what calling the member returns; 0: what reading it gives
   awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
   is_self    INTEGER NOT NULL,  -- 1: the type is written `this`; type_id is then the owner
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   PRIMARY KEY (owner_id, member, is_static, is_call)
+);
+
+CREATE TABLE IF NOT EXISTS constant_types (
+  -- A name a file exports that has no row in `symbols`, by its file and name: a
+  -- constant, a variable, a namespace, a local exported in a list. For a constant
+  -- that says the one type it is, `type_id` is the row of the type its annotation
+  -- names, or of the class it is constructed from; null for any other (§10.3.1, "A
+  -- call on what a function returns, and on a constant another file exports").
+  file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name     TEXT NOT NULL,
+  type_id  INTEGER REFERENCES symbols(id) ON DELETE SET NULL,
+  PRIMARY KEY (file_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS chain_reads (
@@ -2501,13 +2513,14 @@ the identifier match still lands in `identifier_fts` and surfaces as
   `export { type as ns }` where the namespace import is itself called `type`
   (adr/proposals/checker-widening, "A namespace another file exports").
 - **Factory return types without annotation.** `const repo = makeRepository(); repo.findById(id)`
-  — `repo`'s type is inferred and the resolver does not run inference. A constant set
-  from a chain of members that each declare a type is caught (see "A call on a local
-  constant" below); a constant set from a call of a function is not, whatever the
-  function declares.
+  where `makeRepository` declares no return type — `repo`'s type is inferred and the
+  resolver does not run inference. A constant set from a chain of members that each
+  declare a type, or from a call of a function that declares what it returns, is caught
+  (see "A call on a local constant" and "A call on what a function returns" below).
 - **DI container lookups.** `container.get(UserRepository).findById(id)` — the
   generic erases at the resolver level.
-- **Chained calls without intermediate binding.** `getUserService().findById(id)`.
+- **Chained calls on a function with no declared return type.**
+  `getUserService().findById(id)` where `getUserService` does not say what it returns.
 - **Dynamic dispatch.** `repos[name].findById(id)`.
 - **Re-exported types not yet resolved through the `re_export_files` chain at edge
   time.** Resolution can be deferred: edges are inserted on a second pass after all
@@ -2752,7 +2765,8 @@ the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>(
 (D103), is an `await` of the whole expression and of no step; in
 `(await a.b<T>().c()).m()` it is on a step the grammar does not say, and the chain is
 not read. A computed member (`a[k]`), a call of anything but a
-member (`f().m()`, `a.b()().m()`), an `await` of what the chain starts at, a chain
+member or a function named where it is called (`a.b()().m()`, `(x ? f : g)().m()`),
+an `await` of what the chain starts at, a chain
 that starts at a namespace import, and a receiver declared with a union are not read.
 
 Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
@@ -2789,6 +2803,52 @@ edge, though the constant holds what it held. A constant narrowed before the cal
 (`if (t instanceof Sub) t.m()`, `if (editor.hasModel()) editor.getModel()`) has the
 edge to the declared type's method, as a parameter does. A constant at the top level
 of a file, and one imported, are not read this way.
+
+**A call on what a function returns, and on a constant another file exports.**
+`makeRepo().find()`, `(await connect()).query()`, `const repo = makeRepo();
+repo.find()`, and `Container.get(X)` where another file has `export const Container =
+new ContainerClass()`.
+
+A function at the top level of a file stores the one type its return type names, as a
+method does and by the same reading (`member_types`, on the function's row, under the
+empty member name): a declaration, a `declare function`, and a constant set to an
+arrow function or a function expression when the constant has no annotation of its
+own. A function with overloads is read by its signatures and stores a type only when
+all say the same one. A call of a function the file imports or declares, written
+where a chain starts, is then the first step of the chain (resolution `return_type`):
+the name is read as a bare call of it is, so a local, a parameter and a nested
+function of that name are not the function. A return type inside `Promise<…>` is
+taken only when the call is awaited. Nothing is stored for a function in a JavaScript
+file, for a function with no return type written, or for one whose return type is a
+union of two, an array, a type parameter, a type predicate or `this`.
+
+An exported `const` stores the one type it is declared with, in `constant_types`
+under its file and name, since a constant has no row: the type its annotation names,
+or the class of the `new X()` it is set to when it has no annotation. No type is
+stored for a `let` or a `var`, for a constant set to anything else (a call, a cast,
+an object), for one annotated with a union of two, an array or a promise, for one
+exported in a list (`export { x }`), or in a JavaScript file. Each of those is
+stored with no type, as is every other name a file exports that has no row (a
+destructured name, a namespace, `export * as name`, `export import`): the file
+exports the name, and an `export *` does not supply a name the file exports itself.
+So no lookup of a name, for a call, an import or a type, goes behind the stars of a
+file that has the name here, and none finds it behind stars that reach such a file.
+A name the file also exports a declaration under (`export const X` beside `export
+type X`) is not stored: the declaration's row is what an importer finds, and a call
+on the constant gets no edge. A call written `X.m()`
+or `X.a.m()`, where `X` is a name the file imports and the module has no class or
+function of that name, is read as a call on the constant: on the instance side of
+its type, and from there as any chain. The constant is the one the module's own file
+exports; when that file exports nothing of the name, the one behind its `export *`
+rows, and only when a single file behind them exports anything of the name. A file
+that passes the name on with `export { X } from` is not followed. A constant of the
+calling file itself is read where it is declared, by the rules for a local.
+
+An incremental run resolves the importers of a constant's name again when the type
+stored for it changes, appears or goes, whether its file was written or only resolved
+again. The names stored here are part of what a file exports, for the repair of an
+incremental index, as its declarations are, so their importers are also found when a name appears or
+goes, and when a barrel's `export *` rows change which file a name comes from.
 
 Some edges this writes differ from the compiler's. One kind is kept. When the receiver is narrowed to
 a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`

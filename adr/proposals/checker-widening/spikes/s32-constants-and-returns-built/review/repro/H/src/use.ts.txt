@@ -1,0 +1,2 @@
+import { made } from './barrel.js';
+export function viaConst(): void { made.run(); }

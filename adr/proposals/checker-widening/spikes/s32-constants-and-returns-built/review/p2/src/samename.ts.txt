@@ -1,0 +1,8 @@
+import { Tool, Other } from './types.js';
+export class Klass { static run(): void {} static inst = new Other(); }
+export const klass = new Klass();
+export function fn(): Tool { return new Tool(); }
+export namespace Space { export const made = new Other(); export function run(): void {} }
+export enum En { A }
+export const objRun = { run(): void {} };
+export abstract class Abs { abstract run(): void; static create(): Abs { return null!; } }

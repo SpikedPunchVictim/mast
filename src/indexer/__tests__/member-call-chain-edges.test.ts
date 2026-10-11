@@ -226,7 +226,6 @@ export async function awaited(s: Sub): Promise<void> { (await s.laterSelf()).own
       'src/maker.ts': MAKER,
       'src/use.ts': `import type { Maker, Shape } from './maker.js';
 import type { Tool } from './tool.js';
-declare function free(): Tool;
 export function overloadsThatDiffer(m: Maker, s: Shape): void { m.mixed('a').run(); s.two('a').run(); }
 export function noAnnotation(m: Maker): void { m.inferred().run(); }
 export function union(m: Maker): void { m.either().run(); }
@@ -236,7 +235,6 @@ export function aFieldCalled(m: Maker): void { m.field().run(); m.fn().run(); }
 export function aGetterCalled(m: Maker): void { m.got().run(); }
 export function aMethodRead(m: Maker): void { m.make.run(); }
 export function calledTwice(m: Maker): void { m.make()().run(); }
-export function aFunction(): void { free().run(); }
 export function noSuchMethod(m: Maker): void { m.absent().run(); }
 `,
     });
@@ -245,7 +243,6 @@ export function noSuchMethod(m: Maker): void { m.absent().run(); }
       dir,
       [
         ...MAKER_CALLS,
-        'POTENTIAL_CALL src/use.ts:aFunction -> src/use.ts:free',
         // The calls on the way have their own edges, as they had before.
         'POTENTIAL_CALL src/use.ts:aGetterCalled -> src/maker.ts:Maker.got',
         'POTENTIAL_CALL src/use.ts:array -> src/maker.ts:Maker.list',

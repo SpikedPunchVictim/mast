@@ -1,0 +1,9 @@
+MAST-ONLY src/use.ts:29	src/types.ts:Ctr.run@9	[POTENTIAL_CALL static_method from u016]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export function u016(): void { viaCtr.run(); }
+MAST-ONLY src/use.ts:42	src/types.ts:Deferred.run@8	[POTENTIAL_CALL new_expression from u029]
+   tsc: src/types.ts:Deferred@8?sym , src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u029(): Promise<void> { const t = new Deferred(); (await t).run(); }
+MAST-ONLY src/use.ts:43	src/types.ts:Deferred.run@8	[POTENTIAL_CALL parameter_type from u030]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym
+   src: export async function u030(d: Deferred): Promise<void> { (await d).run(); }

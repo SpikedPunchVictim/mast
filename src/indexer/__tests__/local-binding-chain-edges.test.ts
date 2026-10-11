@@ -118,11 +118,9 @@ export class User {
     writeFiles(dir, {
       'src/types.ts': TYPES,
       'src/use.ts': `import type { Holder, Maker, Other, Tool } from './types.js';
-declare function free(): Tool;
 interface Fake { make(): Other }
 export function reassignable(m: Maker): void { let t = m.make(); t.run(); }
 export function aVar(m: Maker): void { var t = m.make(); t.run(); }
-export function fromAFunction(): void { const t = free(); t.run(); }
 export function defaulted(h: Holder, o: Tool): void { const { tool = o } = h; tool.run(); }
 export function fromAnArray(m: Maker): void { const [t] = [m.make()]; t.run(); }
 export function theRest(h: Holder): void { const { ...rest } = h; rest.tool.run(); }
@@ -143,7 +141,6 @@ export function conditional(m: Maker, a: boolean): void { const t = a ? m.make()
         'POTENTIAL_CALL src/use.ts:aVar -> src/types.ts:Maker.make',
         'POTENTIAL_CALL src/use.ts:annotated -> src/types.ts:Maker.make',
         'POTENTIAL_CALL src/use.ts:conditional -> src/types.ts:Maker.make',
-        'POTENTIAL_CALL src/use.ts:fromAFunction -> src/use.ts:free',
         'POTENTIAL_CALL src/use.ts:fromAnArray -> src/types.ts:Maker.make',
         'POTENTIAL_CALL src/use.ts:hiddenInABlock -> src/types.ts:Maker.make',
         'POTENTIAL_CALL src/use.ts:reassignable -> src/types.ts:Maker.make',

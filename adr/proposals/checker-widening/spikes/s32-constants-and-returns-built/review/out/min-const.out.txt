@@ -1,0 +1,170 @@
+ok-or-not R1_deleteSecondStarFile_a-use step 1 edges=0 diffs=3
+STEP 1 of R1_deleteSecondStarFile_a-use (src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+ok-or-not R1_deleteSecondStarFile_z-use step 1 edges=0 diffs=3
+STEP 1 of R1_deleteSecondStarFile_z-use (src/other.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+ok-or-not R1b_secondStarFileLosesName_a-use step 1 edges=1 diffs=0
+ok-or-not R1b_secondStarFileLosesName_z-use step 1 edges=1 diffs=0
+ok-or-not R1c_secondStarFileGainsName_a-use step 1 edges=0 diffs=0
+ok-or-not R1c_secondStarFileGainsName_z-use step 1 edges=0 diffs=0
+ok-or-not R1d_secondStarFileCreated_a-use step 1 edges=0 diffs=0
+ok-or-not R1d_secondStarFileCreated_z-use step 1 edges=0 diffs=0
+ok-or-not R2_barrelDropsStar_a-use step 1 edges=1 diffs=3
+STEP 1 of R2_barrelDropsStar_a-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Other@2
+
+ok-or-not R2_barrelDropsStar_z-use step 1 edges=1 diffs=3
+STEP 1 of R2_barrelDropsStar_z-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Other@2
+
+ok-or-not R2b_barrelGainsStar_a-use step 1 edges=0 diffs=3
+STEP 1 of R2b_barrelGainsStar_a-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Other@2
+ok-or-not R2b_barrelGainsStar_z-use step 1 edges=0 diffs=3
+STEP 1 of R2b_barrelGainsStar_z-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Other@2
+ok-or-not R2c_barrelSwitchesStar_a-use step 1 edges=1 diffs=6
+STEP 1 of R2c_barrelSwitchesStar_a-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Other@2
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+ok-or-not R2c_barrelSwitchesStar_z-use step 1 edges=1 diffs=6
+STEP 1 of R2c_barrelSwitchesStar_z-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Other@2
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+ok-or-not R2d_barrelGainsSecondStar_a-use step 1 edges=1 diffs=3
+STEP 1 of R2d_barrelGainsSecondStar_a-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Other@2
+
+ok-or-not R2d_barrelGainsSecondStar_z-use step 1 edges=1 diffs=3
+STEP 1 of R2d_barrelGainsSecondStar_z-use (src/barrel.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Other@2
+
+ok-or-not R2e_barrelDropsSecondStar_a-use step 1 edges=0 diffs=3
+STEP 1 of R2e_barrelDropsSecondStar_a-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Other@2
+ok-or-not R2e_barrelDropsSecondStar_z-use step 1 edges=0 diffs=3
+STEP 1 of R2e_barrelDropsSecondStar_z-use (src/barrel.ts):
+
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Other@2
+ok-or-not R2f_barrelDeleted_a-use step 1 edges=0 diffs=0
+ok-or-not R2f_barrelDeleted_a-use step 2 edges=1 diffs=0
+ok-or-not R2f_barrelDeleted_z-use step 1 edges=0 diffs=0
+ok-or-not R2f_barrelDeleted_z-use step 2 edges=1 diffs=0
+ok-or-not R3_midDeleted_a-use step 1 edges=1 diffs=3
+ok-or-not R3_midDeleted_a-use step 2 edges=1 diffs=0
+STEP 1 of R3_midDeleted_a-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+
+ok-or-not R3_midDeleted_z-use step 1 edges=1 diffs=3
+ok-or-not R3_midDeleted_z-use step 2 edges=1 diffs=0
+STEP 1 of R3_midDeleted_z-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+
+ok-or-not R3b_midDropsStar_a-use step 1 edges=1 diffs=3
+ok-or-not R3b_midDropsStar_a-use step 2 edges=1 diffs=0
+STEP 1 of R3b_midDropsStar_a-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+
+ok-or-not R3b_midDropsStar_z-use step 1 edges=1 diffs=3
+ok-or-not R3b_midDropsStar_z-use step 2 edges=1 diffs=0
+STEP 1 of R3b_midDropsStar_z-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+
+ok-or-not R3c_midSwitches_a-use step 1 edges=1 diffs=6
+ok-or-not R3c_midSwitches_a-use step 2 edges=1 diffs=3
+ok-or-not R3c_midSwitches_a-use step 3 edges=1 diffs=0
+STEP 1 of R3c_midSwitches_a-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+  full only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/a-use.ts read src/types.ts:Other@2
+STEP 2 of R3c_midSwitches_a-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+
+ok-or-not R3c_midSwitches_z-use step 1 edges=1 diffs=6
+ok-or-not R3c_midSwitches_z-use step 2 edges=1 diffs=3
+ok-or-not R3c_midSwitches_z-use step 3 edges=1 diffs=0
+STEP 1 of R3c_midSwitches_z-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+  full only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Other.run
+  full only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Other.run@2 line 2 export function viaConst(): void { made.run(); }
+  full only: chainReads: src/z-use.ts read src/types.ts:Other@2
+STEP 2 of R3c_midSwitches_z-use (src/mid.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+
+ok-or-not R4_constFileDeletedBehindStar_a-use step 1 edges=1 diffs=3
+ok-or-not R4_constFileDeletedBehindStar_a-use step 2 edges=1 diffs=0
+STEP 1 of R4_constFileDeletedBehindStar_a-use (src/constants.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/a-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/a-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/a-use.ts read src/types.ts:Tool@1
+
+ok-or-not R4_constFileDeletedBehindStar_z-use step 1 edges=1 diffs=3
+ok-or-not R4_constFileDeletedBehindStar_z-use step 2 edges=1 diffs=0
+STEP 1 of R4_constFileDeletedBehindStar_z-use (src/constants.ts):
+  incremental only: edges: POTENTIAL_CALL [static_method] src/z-use.ts:viaConst -> src/types.ts:Tool.run
+  incremental only: edgeRows: POTENTIAL_CALL src/z-use.ts:viaConst@2 -> src/types.ts:Tool.run@1 line 2 export function viaConst(): void { made.run(); }
+  incremental only: chainReads: src/z-use.ts read src/types.ts:Tool@1
+
+ok-or-not R5_barrelGainsRowlessOwn_a-use step 1 edges=1 diffs=0
+ok-or-not R5_barrelGainsRowlessOwn_a-use step 2 edges=1 diffs=0
+ok-or-not R5_barrelGainsRowlessOwn_z-use step 1 edges=1 diffs=0
+ok-or-not R5_barrelGainsRowlessOwn_z-use step 2 edges=1 diffs=0
+ok-or-not R6_barrelGainsOwnTyped_a-use step 1 edges=1 diffs=0
+ok-or-not R6_barrelGainsOwnTyped_a-use step 2 edges=1 diffs=0
+ok-or-not R6_barrelGainsOwnTyped_z-use step 1 edges=1 diffs=0
+ok-or-not R6_barrelGainsOwnTyped_z-use step 2 edges=1 diffs=0
+ok-or-not R7_barrelGainsNamedReexport_a-use step 1 edges=0 diffs=0
+ok-or-not R7_barrelGainsNamedReexport_a-use step 2 edges=1 diffs=0
+ok-or-not R7_barrelGainsNamedReexport_z-use step 1 edges=0 diffs=0
+ok-or-not R7_barrelGainsNamedReexport_z-use step 2 edges=1 diffs=0

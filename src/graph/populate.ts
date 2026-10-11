@@ -1,6 +1,6 @@
 import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
 import type { ChainStep, Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
-import { TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS } from '../ast/types.js';
+import { TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
@@ -823,7 +823,10 @@ const TYPE_KINDS_WITH_MEMBERS: readonly string[] = ['class', 'interface', 'type'
  * (D085). A record whose type has no row, or a row that is not a class, an
  * interface or a type alias, stores nothing, and a walk that reaches the
  * member stops there. Two records for one member (a field declared twice,
- * which does not compile) keep the first.
+ * which does not compile) keep the first. A record about a name the file
+ * exports that has no row goes to `constant_types`, under the file and the
+ * name, with no type when it says none or its type has no row. A name the
+ * file also exports a row under gets none: the row is what an importer finds.
  */
 async function insertMemberTypes(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
   if (records.length === 0) return;
@@ -832,14 +835,22 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   const imports = fileImportIndexLoader(db, file.id);
   const typeRows = new Map<string, number | null>();
   const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number }[] = [];
+  const constants: { file_id: number; name: string; type_id: number | null }[] = [];
   for (const record of records) {
     const { member } = record;
     if (member === undefined) continue;
-    const owner_id = await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
-    if (owner_id === null) continue;
-    if (member.self === true) {
+    const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
+    if (owner_id === null && member.constant !== true) continue;
+    if (owner_id !== null && member.self === true) {
       values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id });
       continue;
+    }
+    if (member.constant === true) {
+      if (await exportsARowNamed(db, file.id, member.name)) continue;
+      if (record.toName === UNTYPED) {
+        constants.push({ file_id: file.id, name: member.name, type_id: null });
+        continue;
+      }
     }
     const meaning: Meaning = member.constructed === true ? 'value' : 'type';
     const key = `${meaning}::${record.toName}::${String(record.importModule)}`;
@@ -849,12 +860,41 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       typeRows.set(key, row !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(row.kind) ? placed : null);
     }
     const type_id = typeRows.get(key) ?? null;
+    if (owner_id === null) {
+      constants.push({ file_id: file.id, name: member.name, type_id });
+      continue;
+    }
     if (type_id === null) continue;
     values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id });
   }
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
+  for (const batch of chunkRowsForSqlite(constants)) {
+    await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+}
+
+/** Whether the file exports a row called `name`: a declaration, or a re-export by name. */
+async function exportsARowNamed(db: Db, fileId: number, name: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('symbols')
+    .select('id')
+    .where('file_id', '=', fileId)
+    .where('name', '=', name)
+    .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * The files that export `name` as something that has no row
+ * (`constant_types`). Read by the name alone: most names are in no file's
+ * list, and the lookups that ask are made for every name resolved.
+ */
+async function filesExportingRowless(db: Db, name: string): Promise<number[]> {
+  const rows = await db.selectFrom('constant_types').select('file_id').where('name', '=', name).execute();
+  return rows.map((row) => row.file_id);
 }
 
 /** A row of the file the records come from, that an edge can start at. */
@@ -996,7 +1036,9 @@ async function insertEdgesReportingUnresolved(
     const targetId = edge.through !== undefined
       ? await resolveThroughChain(db, fromFile.id, placer, edge, edge.through, chainReads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
-        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge)));
+        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
+        // `X.m()` where `X` is no class may be a call on a constant `X`.
+        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, placer, edge, [], chainReads) : null);
     if (targetId !== null) callToMap.set(key, targetId);
   }
   // Kept whether or not the walk ended in an edge: a change to any of these
@@ -1122,8 +1164,8 @@ export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): 
         .select('from_f.path')
         .where('r.to_file_id', 'in', idBatch)
         .execute();
-      // A member's stored type and a row a chained call read are references
-      // into the file too, and go by the same cascade.
+      // A member's or a constant's stored type and a row a chained call read
+      // are references into the file too, and go by the same cascade.
       const byMemberType = await db
         .selectFrom('member_types as m')
         .innerJoin('symbols as to_s', 'to_s.id', 'm.type_id')
@@ -1141,7 +1183,15 @@ export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): 
         .distinct()
         .where('to_s.file_id', 'in', idBatch)
         .execute();
-      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead]) holders.add(row.path);
+      const byConstantType = await db
+        .selectFrom('constant_types as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType]) holders.add(row.path);
     }
   }
   for (const path of paths) holders.delete(path);
@@ -1170,6 +1220,7 @@ export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void
     .deleteFrom('member_types')
     .where('owner_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
     .execute();
+  await db.deleteFrom('constant_types').where('file_id', '=', file.id).execute();
   await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
 }
 
@@ -1583,7 +1634,9 @@ async function resolveThroughChain(
   reads: Map<number, number>,
 ): Promise<number | null> {
   const dot = edge.toName.indexOf('.');
-  const rootSide = memberSideOf(edge);
+  // What a function returns is a value: its members are an instance's.
+  const startsAtACall = edge.resolution === 'return_type';
+  const rootSide = startsAtACall ? 'instance' : memberSideOf(edge);
   if (rootSide === null || dot === -1) return null;
   const className = edge.toName.slice(0, dot);
   const rowOf = (id: number | null): Promise<WalkRow | undefined> =>
@@ -1594,12 +1647,26 @@ async function resolveThroughChain(
       ? await resolveSameFileScoped(db, fromFileId, className)
       : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className),
   );
-  // As for a call with no chain: a type alias is read for a receiver declared
-  // with it, and is not the value that `X.a`, `new X()` and `this` name.
-  const isDeclaredType = edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
-  if (current?.kind === ALIAS_KIND && (rootSide === 'static' || !isDeclaredType)) return null;
-
   let side = rootSide;
+  // `X.a` where `X` is the name of no value with a row: a constant the
+  // module exports, and then its members are those of what it is declared as.
+  const constant = edge.resolution === 'static_method' && !(current !== undefined && VALUE_KINDS.has(current.kind))
+    ? await rowOf(await constantTypeOf(db, placeImport, className))
+    : undefined;
+  if (constant !== undefined) {
+    current = constant;
+    side = 'instance';
+  } else {
+    // A call with no chain comes here only for a constant.
+    if (through.length === 0) return null;
+    // As for a call with no chain: a type alias is read for a receiver declared
+    // with it, and is not the value that `X.a`, `new X()` and `this` name.
+    const isDeclaredType = edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
+    if (current?.kind === ALIAS_KIND && (rootSide === 'static' || !isDeclaredType)) return null;
+    // Only a function has a stored return, and only the call of one asks for it.
+    if (startsAtACall !== (current?.kind === 'function')) return null;
+  }
+
   for (const step of through) {
     if (current === undefined) return null;
     reads.set(current.id, current.file_id);
@@ -1623,6 +1690,66 @@ async function resolveThroughChain(
 
 /** The `kind` of a type alias's row. */
 const ALIAS_KIND = 'type';
+
+/** The kinds of row that are a value a name can stand for, which a constant of the name then is not. */
+const VALUE_KINDS: ReadonlySet<string> = new Set(['class', 'function']);
+
+/**
+ * The row of the type the constant `name` is declared with, for a name the
+ * file imports: from the module's own file when it exports the constant, and
+ * otherwise from the one file behind its `export *` rows that exports
+ * anything of the name. Null when the file imports no such name, when the
+ * module's file exports something else under it (a declaration, a re-export
+ * by name, which is not followed, or anything that says no one type, which
+ * `constant_types` holds with no type), and when two files behind the stars
+ * have the name.
+ *
+ * A constant of the importing file itself is not looked for: the extractor
+ * reads it where it is declared.
+ */
+async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): Promise<number | null> {
+  const lookup = await placeImport(name);
+  if (lookup === null || lookup.resolvedPath === null) return null;
+  const file = await db.selectFrom('files').select('id').where('path', '=', lookup.resolvedPath).executeTakeFirst();
+  if (file === undefined) return null;
+  const exportersOf = async (fileIds: readonly number[]): Promise<Map<number, number | null>> => {
+    const found = new Map<number, number | null>();
+    for (const batch of chunkValuesForSqlite(fileIds)) {
+      const declared = await db
+        .selectFrom('symbols')
+        .select('file_id')
+        .where('file_id', 'in', batch)
+        .where('name', '=', name)
+        .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+        .execute();
+      for (const row of declared) found.set(row.file_id, null);
+      const constants = await db.selectFrom('constant_types').select(['file_id', 'type_id']).where('file_id', 'in', batch).where('name', '=', name).execute();
+      for (const row of constants) if (!found.has(row.file_id)) found.set(row.file_id, row.type_id);
+    }
+    return found;
+  };
+  const own = await exportersOf([file.id]);
+  if (own.size > 0) return own.get(file.id) ?? null;
+  const behindStars = await db
+    .withRecursive('re_export_chain', (qb) =>
+      qb
+        .selectFrom('re_export_files')
+        .select('to_file_id as file_id')
+        .where('from_file_id', '=', file.id)
+        .union(
+          qb
+            .selectFrom('re_export_files as rf')
+            .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
+            .select('rf.to_file_id as file_id'),
+        ),
+    )
+    .selectFrom('re_export_chain')
+    .select('file_id')
+    .distinct()
+    .execute();
+  const [only, ...others] = [...(await exportersOf(behindStars.map((row) => row.file_id)))];
+  return only === undefined || others.length > 0 ? null : only[1];
+}
 
 /**
  * Whether a row called `name` in the file lists `field` among its fields of
@@ -1998,10 +2125,15 @@ export async function resolveInFileOrReExportChain(
     return target === null ? null : rowOfMeaning(db, await declarationBehindLocalAlias(db, target), meaning);
   }
 
+  // A name the file exports as something with no row is that, and an
+  // `export *` in the same file does not supply it as well (D189).
+  const rowless = await filesExportingRowless(db, toName);
+  if (rowless.includes(targetFile.id)) return direct === undefined ? null : declarationBehindLocalAlias(db, direct.id);
+
   // Star re-export: no per-symbol marker exists, only a file-level
   // `re_export_files` row (§10.3). Walk the chain forward to the file that
   // actually declares `toName` — the recursive CTE from MAST_SPEC §6.3.
-  const behindStar = await resolveThroughStarChain(db, targetFile.id, toName, meaning);
+  const behindStar = await resolveThroughStarChain(db, targetFile.id, toName, meaning, rowless);
   return behindStar !== null || direct === undefined ? behindStar : declarationBehindLocalAlias(db, direct.id);
 }
 
@@ -2071,6 +2203,7 @@ async function resolveThroughStarChain(
   startFileId: number,
   toName: string,
   meaning: Meaning,
+  rowless: readonly number[],
 ): Promise<number | null> {
   const candidates = await db
     .withRecursive('re_export_chain', (qb) =>
@@ -2105,6 +2238,31 @@ async function resolveThroughStarChain(
     .orderBy('s.line', 'asc')
     .orderBy('s.id', 'asc')
     .execute();
+
+  if (candidates.length === 0) return null;
+  // A file behind the stars that exports the name as something with no row
+  // either stands in front of the candidates or makes the name two things,
+  // and it is none of them in both cases (D189).
+  if (rowless.length > 0) {
+    const behind = await db
+      .withRecursive('re_export_chain', (qb) =>
+        qb
+          .selectFrom('re_export_files')
+          .select('to_file_id as file_id')
+          .where('from_file_id', '=', startFileId)
+          .union(
+            qb
+              .selectFrom('re_export_files as rf')
+              .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
+              .select('rf.to_file_id as file_id'),
+          ),
+      )
+      .selectFrom('re_export_chain')
+      .select('file_id')
+      .where('file_id', 'in', rowless)
+      .executeTakeFirst();
+    if (behind !== undefined) return null;
+  }
 
   const declared = candidates.find((c) => c.kind !== 'export');
   if (declared !== undefined) return declarationBehindLocalAlias(db, declared.id);

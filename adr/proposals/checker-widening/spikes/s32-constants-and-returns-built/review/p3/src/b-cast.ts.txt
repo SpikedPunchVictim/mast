@@ -1,0 +1,3 @@
+import { Tool, Other } from './types.js';
+export * from './consts.js';
+export const made = new Other() as Other;

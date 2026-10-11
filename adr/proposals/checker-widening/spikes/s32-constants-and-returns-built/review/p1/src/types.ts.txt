@@ -1,0 +1,17 @@
+export class Base { base(): void {} }
+export class Tool extends Base { run(): void {} self(): this { return this; } static stat(): void {} }
+export class Other extends Tool { override run(): void {} extra(): void {} }
+export class Holder { tool!: Tool; other!: Other; inner!: Holder; get(): Tool { return this.tool; } }
+export class T { run(): void {} }
+export class Deferred { then(res: (v: Other) => void): void { res(new Other()); } run(): void {} }
+export interface Shape { run(): void; }
+export type Alias = Tool;
+export type Either = Tool | Other;
+export type Obj = { run(): void };
+export enum Color { Red }
+export class Fielded { run = (): void => {}; }
+export class Both { static run(): void {} run(): void {} }
+export class StatOnly { static only(): void {} }
+export namespace NS { export class Inner { run(): void {} } }
+export class Merged { run(): void {} }
+export interface Merged { added(): void; }

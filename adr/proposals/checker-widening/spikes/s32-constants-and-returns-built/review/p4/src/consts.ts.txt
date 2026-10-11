@@ -1,0 +1,4 @@
+import { Tool, Other, Wrap } from './types.js';
+export const made = new Tool();
+export const objOwn = { run(): void {} };
+export const wrapped = Wrap.of();

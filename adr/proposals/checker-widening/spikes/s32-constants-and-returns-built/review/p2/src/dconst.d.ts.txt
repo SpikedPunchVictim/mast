@@ -1,0 +1,3 @@
+import { Tool, Other } from './types.js';
+export declare const ambConst: Other;
+export const dtsConst: Tool;

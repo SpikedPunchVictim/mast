@@ -211,9 +211,13 @@ export async function expectEdgeRows(
   }
 }
 
-/** One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself)`. */
+/**
+ * One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself)`,
+ * and `file:function() is …` for what a function returns.
+ */
 const MEMBER_TYPE_LINES = sql<{ line: string }>`
-  SELECT CASE WHEN m.is_static = 1 THEN 'static ' ELSE '' END || of.path || ':' || o.name || '.' || m.member ||
+  SELECT CASE WHEN m.is_static = 1 THEN 'static ' ELSE '' END || of.path || ':' || o.name ||
+         CASE WHEN m.member = '' THEN '' ELSE '.' || m.member END ||
          CASE WHEN m.is_call = 1 THEN '()' ELSE '' END || ' is ' ||
          CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END ||
          CASE WHEN m.is_self = 1 THEN 'itself' ELSE tf.path || ':' || t.name END AS line
@@ -255,6 +259,8 @@ export interface StoredRowsDump {
   readonly memberTypes: readonly string[];
   /** One line per row a file's chain walks read. */
   readonly chainReads: readonly string[];
+  /** One line per constant a file exports with a stored type. */
+  readonly constantTypes: readonly string[];
 }
 
 /**
@@ -310,6 +316,10 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
         SELECT f.path || ' read ' || tf.path || ':' || ts.name || '@' || ts.line AS line
         FROM chain_reads r JOIN files f ON f.id = r.from_file_id
         JOIN symbols ts ON ts.id = r.to_id JOIN files tf ON tf.id = ts.file_id`),
+      constantTypes: await lines(sql<{ line: string }>`
+        SELECT f.path || ':' || c.name || ' is ' || tf.path || ':' || ts.name || '@' || ts.line AS line
+        FROM constant_types c JOIN files f ON f.id = c.file_id
+        JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
     };
   } finally {
     await db.destroy();

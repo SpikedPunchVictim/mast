@@ -1,0 +1,179 @@
+## edges
+src/barrel.ts:	src/makers.ts:later@4	RE_EXPORTS  from later
+src/barrel.ts:	src/makers.ts:make@3	RE_EXPORTS  from build
+src/makers.ts:	src/makers.ts:sameAsIface.run@44	PARENT_OF  from sameAsIface
+src/makers.ts:12	src/types.ts:Tool@2	POTENTIAL_CALL construction from gen
+src/makers.ts:13	src/types.ts:Tool@2	POTENTIAL_CALL construction from agen
+src/makers.ts:14	src/types.ts:Deferred@6	POTENTIAL_CALL construction from deferred
+src/makers.ts:16	src/types.ts:Tool@2	POTENTIAL_CALL construction from shape
+src/makers.ts:17	src/types.ts:Tool@2	POTENTIAL_CALL construction from alias
+src/makers.ts:18	src/types.ts:Tool@2	POTENTIAL_CALL construction from either
+src/makers.ts:19	src/types.ts:Tool@2	POTENTIAL_CALL construction from obj
+src/makers.ts:21	src/types.ts:Fielded@12	POTENTIAL_CALL construction from fielded
+src/makers.ts:22	src/types.ts:Both@13	POTENTIAL_CALL construction from both
+src/makers.ts:23	src/types.ts:Other@3	POTENTIAL_CALL construction from qualified
+src/makers.ts:25	src/types.ts:Merged@16	POTENTIAL_CALL construction from merged
+src/makers.ts:29	src/types.ts:Tool@2	POTENTIAL_CALL construction from tuple
+src/makers.ts:3	src/types.ts:Tool@2	POTENTIAL_CALL construction from make
+src/makers.ts:32	src/types.ts:Tool@2	POTENTIAL_CALL construction from paren
+src/makers.ts:35	src/types.ts:Other@3	POTENTIAL_CALL construction from over
+src/makers.ts:37	src/types.ts:Other@3	POTENTIAL_CALL construction from overImpl
+src/makers.ts:4	src/types.ts:Tool@2	POTENTIAL_CALL construction from later
+src/makers.ts:41	src/types.ts:Tool@2	POTENTIAL_CALL construction from nsMerged
+src/makers.ts:43	src/types.ts:Tool@2	POTENTIAL_CALL construction from sameAsIface
+src/makers.ts:45	src/types.ts:Tool@2	POTENTIAL_CALL construction from reassigned
+src/makers.ts:46	src/types.ts:Other@3	POTENTIAL_CALL construction from annotated
+src/makers.ts:48	src/types.ts:Other@3	POTENTIAL_CALL construction from dflt
+src/makers.ts:5	src/types.ts:Tool@2	POTENTIAL_CALL construction from arrow
+src/makers.ts:6	src/types.ts:Holder@4	POTENTIAL_CALL construction from holder
+src/star-src.ts:2	src/types.ts:Other@3	POTENTIAL_CALL construction from starFn
+src/star-src.ts:3	src/types.ts:Other@3	POTENTIAL_CALL construction from make
+src/types.ts:	src/types.ts:Base.base@1	PARENT_OF  from Base
+src/types.ts:	src/types.ts:Base@1	EXTENDS  from Tool
+src/types.ts:	src/types.ts:Both.run@13	PARENT_OF  from Both
+src/types.ts:	src/types.ts:Deferred.run@6	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Deferred.then@6	PARENT_OF  from Deferred
+src/types.ts:	src/types.ts:Holder.get@4	PARENT_OF  from Holder
+src/types.ts:	src/types.ts:Merged.added@17	PARENT_OF  from Merged
+src/types.ts:	src/types.ts:Merged.run@16	PARENT_OF  from Merged
+src/types.ts:	src/types.ts:Other.extra@3	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Other.run@3	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Other@3	ONE_OF  from Either
+src/types.ts:	src/types.ts:Shape.run@7	PARENT_OF  from Shape
+src/types.ts:	src/types.ts:StatOnly.only@14	PARENT_OF  from StatOnly
+src/types.ts:	src/types.ts:T.run@5	PARENT_OF  from T
+src/types.ts:	src/types.ts:Tool.run@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool.self@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool.stat@2	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@2	EXTENDS  from Other
+src/types.ts:	src/types.ts:Tool@2	MADE_OF  from Alias
+src/types.ts:	src/types.ts:Tool@2	ONE_OF  from Either
+src/types.ts:6	src/types.ts:Other@3	POTENTIAL_CALL construction from Deferred.then
+src/use-fn.js:2	src/makers.ts:make@3	POTENTIAL_CALL import from j001
+src/use-fn.js:3	src/makers.ts:holder@6	POTENTIAL_CALL import from j002
+src/use-fn.ts:	src/use-fn.ts:C104.m@110	PARENT_OF  from C104
+src/use-fn.ts:	src/use-fn.ts:C104.make@110	PARENT_OF  from C104
+src/use-fn.ts:	src/use-fn.ts:C105.m@111	PARENT_OF  from C105
+src/use-fn.ts:	src/use-fn.ts:C105.make@111	PARENT_OF  from C105
+src/use-fn.ts:10	src/makers.ts:shadowParam@9	POTENTIAL_CALL import from f004
+src/use-fn.ts:100	src/makers.ts:later@4	POTENTIAL_CALL import from f094
+src/use-fn.ts:101	src/makers.ts:later@4	POTENTIAL_CALL import from f095
+src/use-fn.ts:102	src/makers.ts:promiseAlias@51	POTENTIAL_CALL import from f096
+src/use-fn.ts:103	src/makers.ts:promiseAlias@51	POTENTIAL_CALL import from f097
+src/use-fn.ts:105	src/makers.ts:make@3	POTENTIAL_CALL import from f099
+src/use-fn.ts:106	src/makers.ts:nullable@50	POTENTIAL_CALL import from f100
+src/use-fn.ts:107	src/makers.ts:make@3	POTENTIAL_CALL import from f101
+src/use-fn.ts:108	src/makers.ts:holder@6	POTENTIAL_CALL import from f102
+src/use-fn.ts:11	src/makers.ts:constrained@10	POTENTIAL_CALL import from f005
+src/use-fn.ts:110	src/makers.ts:make@3	POTENTIAL_CALL import from C104.m
+src/use-fn.ts:110	src/types.ts:Other@3	POTENTIAL_CALL construction from C104.make
+src/use-fn.ts:111	src/types.ts:Other.run@3	POTENTIAL_CALL this_method from C105.m
+src/use-fn.ts:111	src/types.ts:Other@3	POTENTIAL_CALL construction from C105.make
+src/use-fn.ts:111	src/use-fn.ts:C105.make@111	POTENTIAL_CALL this_method from C105.m
+src/use-fn.ts:112	src/makers.ts:make@3	POTENTIAL_CALL import from f106
+src/use-fn.ts:112	src/types.ts:Other@3	POTENTIAL_CALL construction from f106
+src/use-fn.ts:113	src/makers.ts:both@22	POTENTIAL_CALL import from f107
+src/use-fn.ts:114	src/makers.ts:make@3	POTENTIAL_CALL import from f108
+src/use-fn.ts:115	src/makers.ts:make@3	POTENTIAL_CALL import from f109
+src/use-fn.ts:116	src/makers.ts:typeParam@7	POTENTIAL_CALL import from f110
+src/use-fn.ts:116	src/types.ts:T@5	POTENTIAL_CALL construction from f110
+src/use-fn.ts:116	src/types.ts:Tool@2	POTENTIAL_CALL construction from f110
+src/use-fn.ts:117	src/makers.ts:holder@6	POTENTIAL_CALL import from f111
+src/use-fn.ts:118	src/makers.ts:make@3	POTENTIAL_CALL import from f112
+src/use-fn.ts:12	src/makers.ts:asserts@11	POTENTIAL_CALL import from f006
+src/use-fn.ts:120	src/types.ts:Other@3	POTENTIAL_CALL construction from f114
+src/use-fn.ts:121	src/types.ts:Other@3	POTENTIAL_CALL construction from f115
+src/use-fn.ts:123	src/types.ts:Other@3	POTENTIAL_CALL construction from f117
+src/use-fn.ts:125	src/types.ts:Other@3	POTENTIAL_CALL construction from f119
+src/use-fn.ts:128	src/makers.ts:make@3	POTENTIAL_CALL import from f122
+src/use-fn.ts:13	src/makers.ts:gen@12	POTENTIAL_CALL import from f007
+src/use-fn.ts:14	src/makers.ts:agen@13	POTENTIAL_CALL import from f008
+src/use-fn.ts:15	src/makers.ts:deferred@14	POTENTIAL_CALL import from f009
+src/use-fn.ts:16	src/makers.ts:deferred@14	POTENTIAL_CALL import from f010
+src/use-fn.ts:17	src/makers.ts:asyncDeferredLike@15	POTENTIAL_CALL import from f011
+src/use-fn.ts:18	src/makers.ts:shape@16	POTENTIAL_CALL import from f012
+src/use-fn.ts:19	src/makers.ts:alias@17	POTENTIAL_CALL import from f013
+src/use-fn.ts:20	src/makers.ts:either@18	POTENTIAL_CALL import from f014
+src/use-fn.ts:21	src/makers.ts:obj@19	POTENTIAL_CALL import from f015
+src/use-fn.ts:22	src/makers.ts:color@20	POTENTIAL_CALL import from f016
+src/use-fn.ts:23	src/makers.ts:fielded@21	POTENTIAL_CALL import from f017
+src/use-fn.ts:24	src/makers.ts:both@22	POTENTIAL_CALL import from f018
+src/use-fn.ts:25	src/makers.ts:qualified@23	POTENTIAL_CALL import from f019
+src/use-fn.ts:26	src/makers.ts:nsInner@24	POTENTIAL_CALL import from f020
+src/use-fn.ts:27	src/makers.ts:merged@25	POTENTIAL_CALL import from f021
+src/use-fn.ts:28	src/makers.ts:merged@25	POTENTIAL_CALL import from f022
+src/use-fn.ts:29	src/makers.ts:inter@26	POTENTIAL_CALL import from f023
+src/use-fn.ts:30	src/makers.ts:omit@27	POTENTIAL_CALL import from f024
+src/use-fn.ts:31	src/makers.ts:ro@28	POTENTIAL_CALL import from f025
+src/use-fn.ts:32	src/makers.ts:tuple@29	POTENTIAL_CALL import from f026
+src/use-fn.ts:33	src/makers.ts:opt@30	POTENTIAL_CALL import from f027
+src/use-fn.ts:34	src/makers.ts:opt@30	POTENTIAL_CALL import from f028
+src/use-fn.ts:35	src/makers.ts:typeofX@31	POTENTIAL_CALL import from f029
+src/use-fn.ts:36	src/makers.ts:paren@32	POTENTIAL_CALL import from f030
+src/use-fn.ts:37	src/makers.ts:over@35	POTENTIAL_CALL import from f031
+src/use-fn.ts:38	src/makers.ts:overImpl@37	POTENTIAL_CALL import from f032
+src/use-fn.ts:39	src/makers.ts:overAwait@40	POTENTIAL_CALL import from f033
+src/use-fn.ts:40	src/makers.ts:overAwait@40	POTENTIAL_CALL import from f034
+src/use-fn.ts:41	src/makers.ts:nsMerged@41	POTENTIAL_CALL import from f035
+src/use-fn.ts:43	src/makers.ts:sameAsIface@43	POTENTIAL_CALL import from f037
+src/use-fn.ts:44	src/makers.ts:reassigned@45	POTENTIAL_CALL import from f038
+src/use-fn.ts:45	src/makers.ts:annotated@46	POTENTIAL_CALL import from f039
+src/use-fn.ts:47	src/makers.ts:dflt@48	POTENTIAL_CALL import from f041
+src/use-fn.ts:48	src/makers.ts:make@3	POTENTIAL_CALL import from f042
+src/use-fn.ts:49	src/makers.ts:make@3	POTENTIAL_CALL import from f043
+src/use-fn.ts:50	src/makers.ts:make@3	POTENTIAL_CALL import from f044
+src/use-fn.ts:51	src/makers.ts:later@4	POTENTIAL_CALL import from f045
+src/use-fn.ts:52	src/star-src.ts:starFn@2	POTENTIAL_CALL import from f046
+src/use-fn.ts:53	src/barrel.ts:make@3	POTENTIAL_CALL import from f047
+src/use-fn.ts:54	src/ambient.d.ts:amb@2	POTENTIAL_CALL import from f048
+src/use-fn.ts:55	src/ambient.d.ts:ambOver@3	POTENTIAL_CALL import from f049
+src/use-fn.ts:58	src/types.ts:Other@3	POTENTIAL_CALL construction from f052
+src/use-fn.ts:59	src/types.ts:Other@3	POTENTIAL_CALL construction from f053
+src/use-fn.ts:63	src/types.ts:Other@3	POTENTIAL_CALL construction from f057
+src/use-fn.ts:68	src/makers.ts:make@3	POTENTIAL_CALL import from f062
+src/use-fn.ts:69	src/makers.ts:make@3	POTENTIAL_CALL import from f063
+src/use-fn.ts:7	src/makers.ts:make@3	POTENTIAL_CALL import from f001
+src/use-fn.ts:70	src/makers.ts:make@3	POTENTIAL_CALL import from f064
+src/use-fn.ts:71	src/makers.ts:typeParam@7	POTENTIAL_CALL import from f065
+src/use-fn.ts:72	src/makers.ts:later@4	POTENTIAL_CALL import from f066
+src/use-fn.ts:74	src/types.ts:Other@3	POTENTIAL_CALL construction from f068
+src/use-fn.ts:75	src/makers.ts:make@3	POTENTIAL_CALL import from f069
+src/use-fn.ts:78	src/makers.ts:make@3	POTENTIAL_CALL import from f072
+src/use-fn.ts:79	src/makers.ts:make@3	POTENTIAL_CALL import from f073
+src/use-fn.ts:8	src/makers.ts:typeParam@7	POTENTIAL_CALL import from f002
+src/use-fn.ts:80	src/makers.ts:holder@6	POTENTIAL_CALL import from f074
+src/use-fn.ts:81	src/makers.ts:holder@6	POTENTIAL_CALL import from f075
+src/use-fn.ts:82	src/makers.ts:holder@6	POTENTIAL_CALL import from f076
+src/use-fn.ts:83	src/makers.ts:holder@6	POTENTIAL_CALL import from f077
+src/use-fn.ts:84	src/makers.ts:holder@6	POTENTIAL_CALL import from f078
+src/use-fn.ts:85	src/makers.ts:make@3	POTENTIAL_CALL import from f079
+src/use-fn.ts:86	src/makers.ts:make@3	POTENTIAL_CALL import from f080
+src/use-fn.ts:87	src/makers.ts:make@3	POTENTIAL_CALL import from f081
+src/use-fn.ts:88	src/makers.ts:make@3	POTENTIAL_CALL import from f082
+src/use-fn.ts:89	src/makers.ts:make@3	POTENTIAL_CALL import from f083
+src/use-fn.ts:9	src/makers.ts:typeParamArrow@8	POTENTIAL_CALL import from f003
+src/use-fn.ts:90	src/makers.ts:make@3	POTENTIAL_CALL import from f084
+src/use-fn.ts:90	src/types.ts:Other@3	POTENTIAL_CALL construction from f084
+src/use-fn.ts:91	src/makers.ts:nullable@50	POTENTIAL_CALL import from f085
+src/use-fn.ts:91	src/types.ts:Other@3	POTENTIAL_CALL construction from f085
+src/use-fn.ts:92	src/makers.ts:holder@6	POTENTIAL_CALL import from f086
+src/use-fn.ts:93	src/makers.ts:holder@6	POTENTIAL_CALL import from f087
+src/use-fn.ts:94	src/makers.ts:holder@6	POTENTIAL_CALL import from f088
+src/use-fn.ts:97	src/makers.ts:make@3	POTENTIAL_CALL import from f091
+src/use-fn.ts:97	src/types.ts:Other.run@3	POTENTIAL_CALL new_expression from f091
+src/use-fn.ts:97	src/types.ts:Other@3	POTENTIAL_CALL construction from f091
+src/use-fn.ts:98	src/makers.ts:make@3	POTENTIAL_CALL import from f092
+src/use-fn.ts:99	src/makers.ts:later@4	POTENTIAL_CALL import from f093
+## member_types
+src/types.ts:Holder@4(class).get() is src/types.ts:Tool@2 (class)
+src/types.ts:Holder@4(class).inner is src/types.ts:Holder@4 (class)
+src/types.ts:Holder@4(class).other is src/types.ts:Other@3 (class)
+src/types.ts:Holder@4(class).tool is src/types.ts:Tool@2 (class)
+src/types.ts:Tool@2(class).self() is ITSELF src/types.ts:Tool@2 (class)
+src/use-fn.ts:C104@110(class).make() is src/types.ts:Other@3 (class)
+src/use-fn.ts:C105@111(class).make() is src/types.ts:Other@3 (class)
+## constant_types
+## chain_reads
+src/use-fn.ts read src/makers.ts:nsMerged@41
+src/use-fn.ts read src/makers.ts:thisy@52
+src/use-fn.ts read src/types.ts:Other@3

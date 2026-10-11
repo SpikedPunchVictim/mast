@@ -1,0 +1,22 @@
+import { make, gen, varFn, thisy, over, callable, tool, hiddenTwin, hiddenAlias } from './makers.js';
+import { Other, Tool } from './types.js';
+export function w001(): void { gen().next(); }
+export function w002(): void { varFn().run(); }
+export function w003(t: Tool): void { thisy.call(t).run(); }
+export function w004(): void { over('a').run(); }
+export function w005(): void { callable.extra?.run(); }
+export function w006(): void { tool.run(); }
+export function w007(): void { hiddenTwin.run(); }
+export function w008(): void { hiddenAlias.run(); }
+export function w009(): void { function inner(make: () => Other): void { make().run(); } void inner; }
+export function w010(): void { const o = { go(make: () => Other): void { make().run(); } }; void o; }
+export function w011(): void { const K = class { go(make: () => Other): void { make().run(); } }; void K; }
+export function w012(): void { [(): Other => new Other()].forEach((make) => make().run()); }
+export function w013(): void { [(): Other => new Other()].forEach(function (make) { make().run(); }); }
+export function w014(): void { const o = { set v(make: () => Other) { make().run(); } }; void o; }
+export function w015(): void { const g = ({ make }: { make: () => Other }): void => { make().run(); }; void g; }
+export function w016(): void { const g = ([make]: (() => Other)[]): void => { make!().run(); }; void g; }
+export function w017(): void { const g = (...make: (() => Other)[]): void => { (make as any)().run(); }; void g; }
+export function w018(): void { const g = (make = (): Other => new Other()): void => { make().run(); }; void g; }
+export function w019(): void { const g = (make: () => Other): void => { const t = make(); t.run(); }; void g; }
+export function w020(): void { const g = (x: number, { a: make }: { a: () => Other }): void => { make().run(); void x; }; void g; }
