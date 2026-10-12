@@ -1,0 +1,26 @@
+`mast index` of the vscode copy (65f2c060) with --phase-timing, 2026-10-12, milliseconds, one run after the other in this
+order. "base" is the source of 097ddc0 built in a scratch copy; "this" is the part-two build. The second line was timed
+inside run-all.sh, the others alone. Another session's test loop was loading the machine throughout (load average 15 to 20
+with nothing of this session running), so the runs differ more from one to the next than the two builds do.
+base 486713ms phases: {"walk":250,"parse":266519,"write":128918,"edges":90312,"finalise":634}
+this 627146ms (phases not printed by run-all.sh)
+base 551274ms phases: {"walk":493,"parse":346019,"write":145731,"edges":58608,"finalise":382}
+this 449068ms phases: {"walk":199,"parse":282801,"write":105860,"edges":59839,"finalise":351}
+
+Marked rows in the index of the part-two build (select one_of, count(*) from edges where one_of is not null group by one_of):
+vscode  2:146  3:82  4:16  5:55  7:7  9:9   total 315, from 97 callers
+n8n     2:6    3:9                          total 15, from 5 callers
+nest    none
+mast    none
+shapes  2:12                                total 12, from 6 callers
+
+The final build (after the review), inside run-all.sh, the machine less loaded than for the runs above:
+this 382061ms vscode
+this 133208ms n8n (the build of 097ddc0 took 129.1 s on 2026-10-12, a single run)
+
+Marked rows in the index of the final build:
+vscode  2:126  3:73  4:16  5:35  7:7  9:9   total 266, from 91 callers
+n8n     2:6    3:12                         total 18, from 6 callers
+nest    none
+mast    none
+shapes  2:12                                total 12, from 6 callers

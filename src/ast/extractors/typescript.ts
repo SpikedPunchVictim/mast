@@ -2297,12 +2297,15 @@ function emitCallEdges(
     }
     onCallSite?.('edge_emitted');
     const line = calleeLine(call);
+    // Only a receiver with a declared type can be a union, and only one the call is written on.
+    const isTested = (resolved.resolution === 'parameter_type' || resolved.resolution === 'field_type') && resolved.through === undefined && isReceiverTested(call);
     for (const callee of union === null ? [resolved.callee] : union.split(UNION_SEPARATOR).map((name) => `${name}${resolved.callee.slice(dot)}`)) {
       edges.push({
         fromName,
         fromLine,
         toName: callee,
         ...(union === null ? {} : { oneOf: union }),
+        ...(isTested ? { receiverTested: true as const } : {}),
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
         ...(resolved.through === undefined ? {} : { through: resolved.through }),
@@ -2779,6 +2782,187 @@ function visibleDeclaration(declarations: readonly LocalDeclaration[], name: str
       declaration.imported?.exported === first.imported?.exported,
   );
   return agree ? first : { name: first.name, scope: first.scope, isNestedParam: first.isNestedParam, constructed: null, imported: null };
+}
+
+// ---------------------------------------------------------------------------
+// A receiver tested before a call. A call on a receiver declared with a union
+// can have an edge to each member's declaration only where the compiler still
+// takes the receiver for the whole union. What narrows it is read from the
+// syntax. The rule began as rule C2 of
+// adr/proposals/checker-widening/spikes/s23-union-receivers (`narrowing.mjs`),
+// which caught each of vscode's 59 narrowed sites, and was widened after a
+// review found forms it did not see (D198): a comparison outside a condition,
+// a property or a call's answer kept in a constant, a call the receiver is
+// given to (it may assert the type), and a test outside a function expression
+// the call is in. It errs towards calling a receiver tested: what is lost is
+// an edge, and what is avoided is an edge the compiler has ruled out.
+// ---------------------------------------------------------------------------
+
+/**
+ * A function of any kind. A test narrows the calls after it in its own
+ * function and in the functions written inside that one, and no others.
+ */
+const TEST_SCOPE_TYPES: ReadonlySet<string> = new Set([
+  'arrow_function', 'function_declaration', 'function_expression', 'generator_function', 'generator_function_declaration',
+  'method_definition',
+]);
+const LOGICAL_OPERATORS: ReadonlySet<string> = new Set(['&&', '||', '??']);
+const EQUALITY_OPERATORS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
+const CONDITION_STATEMENT_TYPES: ReadonlySet<string> = new Set(['if_statement', 'while_statement', 'do_statement', 'for_statement']);
+/** What a receiver can be written as. Nothing else is kept, so a long condition is not copied once for each of its parts. */
+const RECEIVER_TYPES: ReadonlySet<string> = new Set(['identifier', 'this', 'member_expression', 'subscript_expression']);
+const PATTERN_TYPES: ReadonlySet<string> = new Set(['object_pattern', 'array_pattern']);
+
+/** What is tested in one function: the text of each expression, without space, to where the first test of it begins. */
+type TestsOfScope = Map<string, number>;
+/** The tests of a file, by the function they are written in. Kept for as long as the tree is. */
+const testsByTree = new WeakMap<Tree, ReadonlyMap<string, TestsOfScope>>();
+
+const withoutSpace = (node: SyntaxNode): string => node.text.replace(/\s+/g, '');
+const operatorOf = (node: SyntaxNode): string => node.childForFieldName('operator')?.type ?? '';
+const scopeKey = (node: SyntaxNode): string => `${String(node.startIndex)}:${String(node.endIndex)}:${nodeType(node)}`;
+const isSameNode = (a: SyntaxNode | null, b: SyntaxNode): boolean =>
+  a !== null && a.startIndex === b.startIndex && a.endIndex === b.endIndex && nodeType(a) === nodeType(b);
+
+/** `node` without the brackets and `!` written around it. */
+function unwrapped(node: SyntaxNode | null): SyntaxNode | null {
+  let at = node;
+  while (at !== null && (nodeType(at) === 'parenthesized_expression' || nodeType(at) === 'non_null_expression')) at = at.namedChildren[0] ?? null;
+  return at;
+}
+
+/** `node`, then what it reads through: `a.b!.c()` reads `a.b!.c`, `a.b!`, `a.b` and `a`. */
+function readThrough(node: SyntaxNode): readonly SyntaxNode[] {
+  const read: SyntaxNode[] = [];
+  for (let at: SyntaxNode | null = node; at !== null;) {
+    read.push(at);
+    const t = nodeType(at);
+    at = t === 'member_expression' || t === 'subscript_expression' ? at.childForFieldName('object')
+      : t === 'non_null_expression' || t === 'parenthesized_expression' ? at.namedChildren[0] ?? null
+      : t === 'call_expression' ? at.childForFieldName('function')
+      : null;
+  }
+  return read;
+}
+
+/**
+ * Whether `node` is only asked if it is there: `if (x)`, `!x`, `x && …`,
+ * `x === undefined`, `x == null`. That cannot tell one object member of a
+ * union from another, so it is not a test.
+ */
+function isPresenceTest(node: SyntaxNode): boolean {
+  let top = node;
+  while (top.parent !== null && (nodeType(top.parent) === 'parenthesized_expression' || (nodeType(top.parent) === 'unary_expression' && operatorOf(top.parent) === '!'))) top = top.parent;
+  const parent = top.parent;
+  if (parent === null) return false;
+  const t = nodeType(parent);
+  if (t === 'if_statement' || t === 'while_statement' || t === 'ternary_expression') return true;
+  if (t !== 'binary_expression') return false;
+  const operator = operatorOf(parent);
+  if (LOGICAL_OPERATORS.has(operator)) return true;
+  if (!EQUALITY_OPERATORS.has(operator)) return false;
+  const left = parent.childForFieldName('left');
+  const other = isSameNode(left, top) ? parent.childForFieldName('right') : left;
+  return other !== null && (other.text === 'null' || other.text === 'undefined');
+}
+
+/**
+ * The tests of a file, by the function each is written in (the file itself
+ * for those in none). One walk of the tree: each node is looked at once, and
+ * told whether it is part of a condition by what is above it.
+ */
+function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
+  const byScope = new Map<string, TestsOfScope>();
+  const note = (tests: TestsOfScope, node: SyntaxNode, at: number): void => {
+    if (!RECEIVER_TYPES.has(nodeType(node))) return;
+    const text = withoutSpace(node);
+    if ((tests.get(text) ?? Infinity) > at) tests.set(text, at);
+  };
+  const noteRead = (tests: TestsOfScope, node: SyntaxNode | null, at: number, from = 0): void => {
+    if (node !== null) readThrough(node).slice(from).forEach((read) => { note(tests, read, at); });
+  };
+  // The condition of a statement is written in brackets that are the statement's.
+  const bracketed = (node: SyntaxNode | null): SyntaxNode | null =>
+    node !== null && nodeType(node) === 'parenthesized_expression' ? node.namedChildren[0] ?? null : node;
+  /** The parts of `node` that are a condition, each without the brackets that are the statement's. */
+  const conditionsOf = (node: SyntaxNode, t: string): readonly (SyntaxNode | null)[] => {
+    if (t === 'binary_expression') {
+      const operator = operatorOf(node);
+      if (LOGICAL_OPERATORS.has(operator)) return [node.childForFieldName('left')];
+      // A comparison is a test wherever it is written: in a `case`, or kept in a constant an `if` reads later.
+      if (EQUALITY_OPERATORS.has(operator)) return [node.childForFieldName('left'), node.childForFieldName('right')];
+      return [];
+    }
+    if (t === 'ternary_expression') return [node.childForFieldName('condition')];
+    if (CONDITION_STATEMENT_TYPES.has(t)) return [bracketed(node.childForFieldName('condition'))];
+    if (t === 'switch_statement' || t === 'switch_case') return [bracketed(node.childForFieldName('value'))];
+    return [];
+  };
+  // `condition` is where the condition this node is part of begins, or null.
+  const visit = (node: SyntaxNode, tests: TestsOfScope, condition: number | null): void => {
+    const t = nodeType(node);
+    const at = node.startIndex;
+    if (TEST_SCOPE_TYPES.has(t)) {
+      const own: TestsOfScope = new Map();
+      byScope.set(scopeKey(node), own);
+      for (const child of nodeNamedChildren(node)) visit(child, own, null);
+      return;
+    }
+    if (condition !== null) noteRead(tests, node, condition, isPresenceTest(node) ? 1 : 0);
+    if (t === 'binary_expression') {
+      const operator = operatorOf(node);
+      if (operator === 'instanceof') noteRead(tests, node.childForFieldName('left'), at);
+      if (operator === 'in') noteRead(tests, node.childForFieldName('right'), at);
+    } else if (t === 'assignment_expression' || t === 'augmented_assignment_expression') {
+      const left = node.childForFieldName('left');
+      if (left !== null) note(tests, left, at);
+    } else if (t === 'unary_expression' && operatorOf(node) === 'typeof') {
+      noteRead(tests, node.childForFieldName('argument'), at);
+    } else if (t === 'call_expression') {
+      // A function given the receiver may assert its type, or answer whether it is of one.
+      const given = node.childForFieldName('arguments');
+      for (const argument of given === null ? [] : nodeNamedChildren(given)) {
+        const value = unwrapped(argument);
+        if (value !== null) note(tests, value, at);
+      }
+    } else if (t === 'variable_declarator') {
+      // A constant set to a property of the receiver, or taken out of it by a
+      // pattern: a test of the constant narrows the receiver.
+      const name = node.childForFieldName('name');
+      const value = unwrapped(node.childForFieldName('value'));
+      if (name !== null && value !== null) {
+        if (PATTERN_TYPES.has(nodeType(name))) noteRead(tests, value, at);
+        else if (nodeType(value) === 'member_expression' || nodeType(value) === 'subscript_expression') noteRead(tests, value, at, 1);
+      }
+    }
+    const conditions = conditionsOf(node, t);
+    for (const child of nodeNamedChildren(node)) {
+      const held = nodeType(child) === 'parenthesized_expression' ? child.namedChildren[0] ?? child : child;
+      if (conditions.some((c) => isSameNode(c, child))) visit(child, tests, at);
+      else if (conditions.some((c) => isSameNode(c, held))) visit(held, tests, at);
+      else visit(child, tests, condition);
+    }
+  };
+  const ofFile: TestsOfScope = new Map();
+  byScope.set(scopeKey(root), ofFile);
+  visit(root, ofFile, null);
+  return byScope;
+}
+
+/** Whether the receiver of `call`, as it is written, is tested or assigned to before the call. */
+function isReceiverTested(call: SyntaxNode): boolean {
+  const written = call.childForFieldName('function');
+  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
+  if (receiver === null) return false;
+  const byScope = testsByTree.get(call.tree) ?? testsOfTree(call.tree.rootNode);
+  testsByTree.set(call.tree, byScope);
+  const text = withoutSpace(receiver);
+  for (let scope: SyntaxNode | null = call; scope !== null; scope = scope.parent) {
+    if (scope.parent !== null && !TEST_SCOPE_TYPES.has(nodeType(scope))) continue;
+    if ((byScope.get(scopeKey(scope))?.get(text) ?? Infinity) < call.startIndex) return true;
+  }
+  return false;
 }
 
 /** A call found in a scope, with what the functions nested around it change. */

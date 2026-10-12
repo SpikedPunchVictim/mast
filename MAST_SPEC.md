@@ -291,6 +291,10 @@ CREATE TABLE IF NOT EXISTS edges (
                       -- Additive values, no schema change.
   call_line  INTEGER, -- POTENTIAL_CALL only: 1-indexed source line of the call site
   context    TEXT,    -- POTENTIAL_CALL only: trimmed source text of the call-site line
+  one_of     INTEGER, -- POTENTIAL_CALL only, and null on most: the call runs this
+                      -- declaration or another of `one_of` in all, because its receiver
+                      -- is declared with a union whose members declare the method
+                      -- separately (§10.3.1). Such an edge is not a verified caller.
   -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | MADE_OF | ONE_OF | RE_EXPORTS | PARENT_OF
   -- POTENTIAL_CALL: name-resolved reference. The local heuristic resolver (see §10.3)
   --                 produces these edges when it can statically link the receiver of a
@@ -2554,11 +2558,12 @@ the identifier match still lands in `identifier_fts` and surfaces as
   expression (`extends mixin(Base)`). `new Sub()`
   where `Sub` inherits its constructor goes to `Sub`, not to the constructor inherited.
 - **A receiver annotated with a union whose members declare the method each for
-  itself.** `function f(repo: UserRepository | AdminRepository) { repo.find() }` where
-  each class has its own `find`: the call may run either, and one edge would name half
-  of it. A union whose members inherit the method from one declaration has the edge
-  (see "A receiver declared with a union" below). `UserRepository | undefined` is read as
-  `UserRepository`.
+  itself, tested before the call.** `function f(repo: UserRepository | AdminRepository)
+  { if (repo.kind === 'admin') return; repo.find() }` where each class has its own `find`:
+  the compiler may know which one runs, and nothing here does. With no test before the
+  call there is an edge to each, marked as one of that many, and a union whose members
+  inherit the method from one declaration has an edge like any other (see "A receiver
+  declared with a union" below). `UserRepository | undefined` is read as `UserRepository`.
 - **A member of a type alias that a part with no row declares, or that comes after a part
   that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
   `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
@@ -2711,23 +2716,79 @@ file's).
 
 **A receiver declared with a union.** `this: Exec | Load`, a parameter or a field
 annotated so, and `type Ctx = Exec | Load` behind any of them. A value of the union is
-any one of its members, so the call has an edge only when every member leads to the
-same declaration of the method: `this.getNode()` goes to `Base.getNode` when `Exec` and
-`Load` both inherit it from `Base`. When two members declare the method each for
-itself, when one of them has no such method, or when one cannot be placed (a type from
-a package, an object type, a type parameter), there is no edge. On n8n 791 of the 805
-union receivers whose members all declare the method are of the first kind; on vscode
-65 of 423 (adr/proposals/checker-widening, s23), so this rule is most of the answer on
-one and little of it on the other.
+any one of its members, so the call has an edge like any other only when every member
+leads to the same declaration of the method: `this.getNode()` goes to `Base.getNode` when
+`Exec` and `Load` both inherit it from `Base`. When one of them has no such method, or
+cannot be placed (a type from a package, an object type, a type parameter), there is no
+edge. On n8n 791 of the 805 union receivers whose members all declare the method are of
+the first kind; on vscode 65 of 423 (adr/proposals/checker-widening, s23), so this rule is
+most of the answer on one and little of it on the other.
+
+**Several declarations.** When the members lead to N > 1 declarations (two that declare
+the method each for itself), the call runs one of them and which is not known. It has an
+edge to each, and each of those rows has `one_of = N`. Such an edge is not a verified
+caller: `mast_callers` and `mast_rename_impact` leave it out of `verified_callers`, do
+not walk through it for `transitive`, and list the call in `potential_matches` with
+`reason: "one_of_several_targets"` and `one_of`. When the same function also calls the
+same declaration by a rule that names it alone, the row is that call's and `one_of` is
+null, in whichever order the two are written; of two calls that each run one of several,
+the row carries the smaller count. The checker pass does not change a row that has
+`one_of`, and the tools go on listing the call as one of several after it (D197).
+
+There is no edge at all when the receiver is tested or assigned to before the call,
+because the compiler may then know it to be fewer of the members, and an edge to one it
+has ruled out would be wrong. What counts is read from the syntax, and only in what is
+written before the call: in the function the call is written in, in each function
+around that one, and in the file outside any function. A test in a function written
+beside the call's, or inside one that the call is not in, is not read. With `R` the
+receiver as written (`x`, `this`, `this.f`, `x.f`):
+
+- `R instanceof …`, `typeof R`, `… in R`, each also for something read from `R`
+  (`R.p`, `R[0]`, `R!`, `R.p()`);
+- `R`, something read from it, or a call that is given either, in the condition of an
+  `if`, `while`, `do`, `for`, `switch`, `case` or `?:`, or on the left of `&&`, `||`
+  or `??`;
+- `R` or something read from it on either side of `===`, `!==`, `==` or `!=`, wherever
+  the comparison is written (`const isExec = R.kind === 'exec'`);
+- a constant set to something read from `R` (`const k = R.kind`), or taken out of `R`
+  by a pattern (`const { kind } = R`);
+- a call that is given `R` itself (`assertExec(R)`, `const ok = isExec(R)`): the
+  function may assert the type, and the extractor does not read its declaration;
+- an assignment to `R`, compound ones included.
+
+A test that only asks whether `R` is there is not one: `if (R)`, `!R`, `R && …`,
+`R === undefined`, `R == null`. That cannot tell one object member of a union from
+another. Neither is calling a method of `R` as a statement, setting a constant to what
+a method of `R` returns, or giving a property of `R` to a call.
+
+The rule errs towards calling a receiver tested: it does not ask whether the call is
+inside the branch the test guards. It began as rule C2 of
+adr/proposals/checker-widening s23, which caught each of the 59 call sites on vscode
+where the compiler names fewer declarations than the union gives, and was widened after
+a review of the first build stored eleven wrong edges with forms C2 does not read (D198).
+A method of `R` that asserts `this is X`, called as a statement (`R.assertExec();
+R.own()`), is not read as a test, and the compiler does not narrow a union receiver by
+it either (run on TypeScript 5.9.3). No form is known that the rule misses; it is a list
+of forms and not a proof. The measured results are in
+`adr/proposals/checker-widening/PROPOSAL.md`, "Step 2, several edges for one call: built".
+
+A union behind a name is opened only for a call written on the receiver: the alias's
+members are each walked as below, one that is itself such a union is opened in turn, and
+an alias of one name (`type Mine = Ctx`, `type C = Ctx & { extra(): void }` for a method
+the object type does not name) is read through to it. A union reached in the middle of a
+chain (`a.b.m()` where `b` is declared with one), a union of class sides
+(`typeof A | typeof B`) and an alias of an intersection of two names still end with no
+edge unless every member leads to one declaration.
 
 For a union written in the annotation the extractor writes one call record for each
 name, each carrying the union in `oneOf`, and the writer stores the edge when all of
 them are placed on one row. A union behind an alias is stored as `ONE_OF` edges from
 the alias to each member, when every member is one name; `null` and `undefined` are
 left out, and `type M = X | undefined` is made of `X`. The walk for a member takes the
-members of a `ONE_OF` row together and ends with no edge unless all agree. A guard
-that narrows the receiver to some of the members does not change the answer: every
-member leads to the one declaration. A guard that narrows it to a subclass which is not
+members of a `ONE_OF` row together and ends with no edge unless all agree (the rule
+above for several declarations is the writer's, applied after this walk has found
+nothing). Where every member leads to one declaration, a guard
+that narrows the receiver to some of the members does not change the answer. A guard that narrows it to a subclass which is not
 in the union and declares the method again does (`if (x instanceof Sub) x.m()`), and the
 edge is then to the declared type's method, as it is for a receiver declared with one
 class. In an annotation that is an intersection, a union among the members is passed

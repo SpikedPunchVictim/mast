@@ -1,0 +1,120 @@
+before: $T/s47/mast.json
+after:  $T/s51/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                11        11        11         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1369      1327      1327         0        42         0         0
+                                            +33       +33       +33         .         .         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       838       838       838         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                   1053      1053      1053         0         0         0         0
+                                            +16       +16       +16         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            609       609       609         0         0         0         0
+                                            +13       +13       +13         .         .         .         .
+symbol: interface                           233       233       233         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 67        67        67         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+
+Keys that changed bucket:
+  edge: EXTENDS: absent -> agree (1)
+    src/search/potential-matches.ts:OneOfCallSite > src/search/potential-matches.ts:VerifiedCallSite
+  edge: POTENTIAL_CALL: absent -> agree (33)
+    src/ast/extractors/typescript.ts:emitCallEdges > src/ast/extractors/typescript.ts:isReceiverTested
+    src/ast/extractors/typescript.ts:isPresenceTest > src/ast/extractors/typescript.ts:isSameNode
+    src/ast/extractors/typescript.ts:isPresenceTest > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:isPresenceTest > src/ast/extractors/typescript.ts:operatorOf
+    src/ast/extractors/typescript.ts:isReceiverTested > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:isReceiverTested > src/ast/extractors/typescript.ts:scopeKey
+    src/ast/extractors/typescript.ts:isReceiverTested > src/ast/extractors/typescript.ts:testsOfTree
+    src/ast/extractors/typescript.ts:isReceiverTested > src/ast/extractors/typescript.ts:withoutSpace
+    src/ast/extractors/typescript.ts:isSameNode > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:readThrough > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:scopeKey > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:isPresenceTest
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:isSameNode
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:operatorOf
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:readThrough
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:scopeKey
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:unwrapped
+    src/ast/extractors/typescript.ts:testsOfTree > src/ast/extractors/typescript.ts:withoutSpace
+    ... 13 more, in the JSON
+  import: named binding: absent -> agree (2)
+    src/mcp/tools/callers.ts { queryOneOfCallers } from '../../graph/queries.js'
+    src/mcp/tools/rename-impact.ts { queryOneOfCallers } from '../../graph/queries.js'
+  symbol flag: is_exported: absent -> agree (16)
+    src/ast/extractors/typescript.ts:TestsOfScope exported=false
+    src/ast/extractors/typescript.ts:isPresenceTest exported=false
+    src/ast/extractors/typescript.ts:isReceiverTested exported=false
+    src/ast/extractors/typescript.ts:isSameNode exported=false
+    src/ast/extractors/typescript.ts:operatorOf exported=false
+    src/ast/extractors/typescript.ts:readThrough exported=false
+    src/ast/extractors/typescript.ts:scopeKey exported=false
+    src/ast/extractors/typescript.ts:testsOfTree exported=false
+    src/ast/extractors/typescript.ts:unwrapped exported=false
+    src/ast/extractors/typescript.ts:withoutSpace exported=false
+    src/graph/populate.ts:everyMemberAbove exported=false
+    src/graph/populate.ts:parentsOf exported=false
+    src/graph/populate.ts:resolveEveryMember exported=false
+    src/graph/queries.ts:OneOfCallerRow exported=true
+    src/graph/queries.ts:queryOneOfCallers exported=true
+    src/search/potential-matches.ts:OneOfCallSite exported=true
+  symbol: function: absent -> agree (13)
+    src/ast/extractors/typescript.ts:isPresenceTest
+    src/ast/extractors/typescript.ts:isReceiverTested
+    src/ast/extractors/typescript.ts:isSameNode
+    src/ast/extractors/typescript.ts:operatorOf
+    src/ast/extractors/typescript.ts:readThrough
+    src/ast/extractors/typescript.ts:scopeKey
+    src/ast/extractors/typescript.ts:testsOfTree
+    src/ast/extractors/typescript.ts:unwrapped
+    src/ast/extractors/typescript.ts:withoutSpace
+    src/graph/populate.ts:everyMemberAbove
+    src/graph/populate.ts:parentsOf
+    src/graph/populate.ts:resolveEveryMember
+    src/graph/queries.ts:queryOneOfCallers
+  symbol: interface: absent -> agree (2)
+    src/graph/queries.ts:OneOfCallerRow
+    src/search/potential-matches.ts:OneOfCallSite
+  symbol: type: absent -> agree (1)
+    src/ast/extractors/typescript.ts:TestsOfScope
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 347       347       347         0         0         0         0
+                                             +3        +3        +3         .         .         .         .
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          66        66        66         0         0         0         0
+call edge, stored as return_type              3         3         3         0         0         0         0
+call edge, stored as same_file              869       869       869         0         0         0         0
+                                            +30       +30       +30         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         5         5         0         0         0         0
+call written as f(), other file             351       347       347         0         4         0         0
+                                             +3        +3        +3         .         .         .         .
+call written as f(), same file              870       869       869         0         1         0         0
+                                            +30       +30       +30         .         .         .         .
+call written as ident.m(), other file        37        33        33         0         4         0         0
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

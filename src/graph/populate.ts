@@ -1050,6 +1050,8 @@ async function insertEdgesReportingUnresolved(
   // A member the receiver's class does not declare is looked for on the
   // classes above it (`resolveInheritedMember`).
   const callToMap = new Map<string, number>();
+  // The calls placed on the rows of a union's members instead, two or more.
+  const callToSeveral = new Map<string, readonly number[]>();
   // The rows a chained call was placed by reading, with the file of each.
   const chainReads = new Map<number, number>();
   for (const [key, edge] of callEdgesByKey) {
@@ -1061,6 +1063,12 @@ async function insertEdgesReportingUnresolved(
         // `X.m()` where `X` is no class may be a call on a constant `X`.
         (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], chainReads) : null);
     if (targetId !== null) callToMap.set(key, targetId);
+    // Nothing found on a receiver declared with a type: the type may be a
+    // union behind a name, whose members declare the method separately.
+    const several = targetId === null && edge.through === undefined
+      ? await resolveEveryMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))
+      : null;
+    if (several !== null) callToSeveral.set(key, several);
   }
   // Kept whether or not the walk ended in an edge: a change to any of these
   // rows can change where it ends, and the file's own rows are its own.
@@ -1093,31 +1101,53 @@ async function insertEdgesReportingUnresolved(
   }
 
   // A call on a receiver declared with a union has an edge only when the
-  // record of every name in the union is placed, and all on one row.
+  // record of every name in the union is placed. All on one row, it is an
+  // edge like any other. On several, the call runs one of them and which is
+  // not known: an edge to each, marked with how many, unless the receiver was
+  // tested or assigned to before the call, when the compiler may know it to
+  // be fewer.
   const unionKey = (e: EdgeRecord): string => `${e.fromName}@${String(e.fromLine)}::${String(e.oneOf)}::${e.toName.slice(e.toName.indexOf('.'))}`;
-  const unionTargets = new Map<string, Set<number | undefined>>();
+  /** The rows a call record is placed on: one by the rules, or those of a union behind the name. */
+  const placedOn = (e: EdgeRecord): readonly number[] => {
+    const one = callToMap.get(callKey(e));
+    return one !== undefined ? [one] : callToSeveral.get(callKey(e)) ?? [];
+  };
+  // The rows of every record of a call on a written union, and null when one of them is not placed.
+  const unionTargets = new Map<string, Set<number> | null>();
   for (const e of edges) {
     if (e.oneOf === undefined) continue;
-    const targets = unionTargets.get(unionKey(e)) ?? new Set();
-    unionTargets.set(unionKey(e), targets.add(callToMap.get(callKey(e))));
+    const targets = unionTargets.get(unionKey(e));
+    const own = placedOn(e);
+    if (targets === null || own.length === 0) unionTargets.set(unionKey(e), null);
+    else unionTargets.set(unionKey(e), new Set([...(targets ?? []), ...own]));
   }
-  const isSplitUnion = (e: EdgeRecord): boolean => {
-    const targets = e.oneOf === undefined ? undefined : unionTargets.get(unionKey(e));
-    return targets !== undefined && (targets.size !== 1 || targets.has(undefined));
+  /** How many rows the call of a record leads to, and none for a call that has no edge. */
+  const targetCountOf = (e: EdgeRecord): number => {
+    const targets = e.oneOf === undefined ? new Set(placedOn(e)) : unionTargets.get(unionKey(e)) ?? null;
+    if (targets === null) return 0;
+    return targets.size > 1 && e.receiverTested === true ? 0 : targets.size;
   };
 
   const unresolved: EdgeRecord[] = [];
   const edgeValues = edges.flatMap((edge) => {
-    if (isSplitUnion(edge)) {
-      unresolved.push(edge);
-      return [];
-    }
     const from_id = fromRowOf(edge)?.id;
-    const to_id = edge.edgeType === 'POTENTIAL_CALL'
-      ? callToMap.get(callKey(edge))
-      : edge.edgeType === 'RE_EXPORTS'
-        ? reExportToMap.get(reExportKey(edge))
-        : structuralToMap.get(structuralKey(edge));
+    if (edge.edgeType === 'POTENTIAL_CALL') {
+      const targetCount = targetCountOf(edge);
+      if (from_id === undefined || targetCount === 0) {
+        unresolved.push(edge);
+        return [];
+      }
+      return placedOn(edge).map((to_id) => ({
+        from_id,
+        to_id,
+        edge_type: edge.edgeType,
+        resolution: edge.resolution ?? null,
+        call_line: edge.callLine ?? null,
+        context: edge.context ?? null,
+        one_of: targetCount > 1 ? targetCount : null,
+      }));
+    }
+    const to_id = edge.edgeType === 'RE_EXPORTS' ? reExportToMap.get(reExportKey(edge)) : structuralToMap.get(structuralKey(edge));
     if (from_id === undefined || to_id === undefined) {
       unresolved.push(edge);
       // A parent with no row is kept as an edge from the row to itself, in its
@@ -1125,7 +1155,7 @@ async function insertEdgesReportingUnresolved(
       // walk that reaches it has to stop (D174). Only the first is kept, by
       // the primary key, and the first is where a walk stops.
       return from_id !== undefined && PARENT_EDGE_TYPES.includes(edge.edgeType)
-        ? [{ from_id, to_id: from_id, edge_type: EdgeType.UNPLACED_PARENT, resolution: null, call_line: null, context: null }]
+        ? [{ from_id, to_id: from_id, edge_type: EdgeType.UNPLACED_PARENT, resolution: null, call_line: null, context: null, one_of: null }]
         : [];
     }
     return [{
@@ -1135,20 +1165,37 @@ async function insertEdgesReportingUnresolved(
       resolution: edge.resolution ?? null,
       call_line: edge.callLine ?? null,
       context: edge.context ?? null,
+      one_of: null,
     }];
   });
 
-  // Composite PK on (from_id, to_id, edge_type) — ignore duplicates. Batched
-  // under the parameter ceiling (Stage 4.5 S1 class survey site 7); a
-  // 6-column row shape caps a single unbatched INSERT at ~5,461 rows.
-  // `.onConflict(doNothing())` is re-applied per batch — each batch is its
-  // own statement, so the conflict clause must be present on every one, not
-  // just the first.
+  // Composite PK on (from_id, to_id, edge_type) — the first of two records for
+  // one pair is kept. Batched under the parameter ceiling (Stage 4.5 S1 class
+  // survey site 7); a 7-column row shape caps a single unbatched INSERT at
+  // ~4,681 rows. The conflict clause is re-applied per batch — each batch is
+  // its own statement, so it must be present on every one, not just the first.
+  //
+  // One exception to "the first is kept": a call that names this one
+  // declaration replaces a row that says it is one of several, in whichever
+  // order the two were written, and in a later round of the same index. Of
+  // two calls that each run one of several, the one with fewer is kept, so
+  // that the count does not turn on which call is written first.
   for (const batch of chunkRowsForSqlite(edgeValues)) {
     await db
       .insertInto('edges')
       .values(batch)
-      .onConflict((oc) => oc.doNothing())
+      .onConflict((oc) =>
+        oc
+          .columns(['from_id', 'to_id', 'edge_type'])
+          .doUpdateSet((eb) => ({
+            resolution: eb.ref('excluded.resolution'),
+            call_line: eb.ref('excluded.call_line'),
+            context: eb.ref('excluded.context'),
+            one_of: eb.ref('excluded.one_of'),
+          }))
+          .where('edges.one_of', 'is not', null)
+          .where(sql<boolean>`excluded.one_of IS NULL OR excluded.one_of < edges.one_of`),
+      )
       .execute();
   }
   return unresolved;
@@ -1522,6 +1569,80 @@ async function resolveInheritedMember(
   return typeof found === 'number' ? found : null;
 }
 
+/**
+ * The declarations of `Alias.member` for a receiver declared with a type alias
+ * that is a union, when the ordinary walk found none because its members do
+ * not share one: the declaration each member leads to, two or more. Null when
+ * the name is no such alias, and when any member leads to none.
+ *
+ * Only for a call written on the receiver, on its instance side. The walk for
+ * a member of a chain still answers one row or none.
+ */
+async function resolveEveryMember(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  resolution: CallerResolution | undefined,
+  toName: string,
+  side: MemberSide | null,
+): Promise<readonly number[] | null> {
+  const dot = toName.indexOf('.');
+  if (side !== 'instance' || dot === -1 || (resolution !== 'field_type' && resolution !== 'parameter_type')) return null;
+  const current = await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot));
+  if (current === null) return null;
+  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
+  if (own === undefined || own.kind !== ALIAS_KIND) return null;
+  const found = await everyMemberAbove(db, { id: current, ...own }, toName.slice(dot), new Set());
+  const rows = found === null ? [] : [...new Set(found)];
+  return rows.length > 1 ? rows : null;
+}
+
+/**
+ * The declaration of `member` each member of the union `alias` leads to, in
+ * the order they are written. A member is walked as `memberAbove` walks it,
+ * and one that is itself a union with no one declaration is opened in turn.
+ * An alias of one name is read through to that name. Null when a member leads
+ * to no declaration, for an alias of an intersection (the member is the first
+ * part's that declares it, which the ordinary walk reads), and for an alias
+ * that comes back to itself.
+ */
+async function everyMemberAbove(db: Db, alias: WalkRow, member: string, passed: ReadonlySet<number>): Promise<readonly number[] | null> {
+  if (passed.has(alias.id)) return null;
+  const within = new Set(passed).add(alias.id);
+  // A member written out in the alias, and a part of it nobody read.
+  if (await declaresField(db, alias.file_id, alias.name, 'instance', member.slice(1))) return null;
+  if (await declaresField(db, alias.file_id, alias.name, 'instance', UNLISTED_MEMBERS)) return null;
+  const parents = await parentsOf(db, alias.id);
+  const isUnion = parents.some((parent) => parent.edge_type === EdgeType.ONE_OF);
+  if (parents.length === 0 || (!isUnion && parents.length !== 1)) return null;
+  const probe = methodProbe(db, member, 'instance');
+  const found: number[] = [];
+  for (const parent of parents) {
+    if (parent.edge_type === EdgeType.UNPLACED_PARENT) return null;
+    const one = (await probe(parent)) ?? (await firstAbove(db, parent, 'instance', probe, new Set(within)));
+    if (typeof one === 'number') {
+      found.push(one);
+      continue;
+    }
+    const several = parent.kind === ALIAS_KIND ? await everyMemberAbove(db, parent, member, within) : null;
+    if (several === null) return null;
+    found.push(...several);
+  }
+  return found;
+}
+
+/** The rows a row names as its parents, in the order they are written. */
+function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file_id: number; kind: string; edge_type: string }[]> {
+  return db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as p', 'p.id', 'e.to_id')
+    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type'])
+    .where('e.from_id', '=', id)
+    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+    .orderBy(sql`e.rowid`, 'asc')
+    .execute();
+}
+
 /** A row a walk for a member is on. */
 interface WalkRow {
   readonly id: number;
@@ -1576,14 +1697,7 @@ async function firstAbove(
   if (passed.has(current.id)) return null;
   passed.add(current.id);
   reads?.set(current.id, current.file_id);
-  const parents = await db
-    .selectFrom('edges as e')
-    .innerJoin('symbols as p', 'p.id', 'e.to_id')
-    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type'])
-    .where('e.from_id', '=', current.id)
-    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
-    .orderBy(sql`e.rowid`, 'asc')
-    .execute();
+  const parents = await parentsOf(db, current.id);
   const memberAt = async (parent: (typeof parents)[number], seen: Set<number>): Promise<number | 'stop' | null> => {
     if (parent.edge_type === EdgeType.UNPLACED_PARENT) return 'stop';
     // A type alias is not a value: it has no static side, and the name after

@@ -1,0 +1,7 @@
+import type { Exec, Load } from './types.js';
+export function either(c: Exec | Load): void {
+  c.own();
+}
+export function outer(c: Exec | Load): void {
+  either(c);
+}

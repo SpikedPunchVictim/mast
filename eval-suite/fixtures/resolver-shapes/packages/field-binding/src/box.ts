@@ -28,10 +28,11 @@ export class Box<T extends Store> {
   viaHeld(): string { return this.held.get('a'); }
   viaParam(s: Store | undefined): string | undefined { return s?.get('a'); }
   viaNested(): void { const f = (s: Store | null): void => { s?.get('a'); }; f(null); }
-  // No edge is stored for these three; the compiler has each.
+  // No edge is stored for these two; the compiler has each.
   viaCall(): string { return this.fromCall.get('a'); }
-  viaEither(): string | number { return this.either.get('a'); }
   viaClass(): number { return this.theClass.open(); }
+  // A union of two classes that each declare the method: an edge to each, marked as one of two.
+  viaEither(): string | number { return this.either.get('a'); }
 }
 
 export function constrained<T extends Store>(s: T): string { return s.get('a'); }

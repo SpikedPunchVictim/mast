@@ -391,3 +391,17 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `other-corpus.sh`, `backstage.out.txt` | The tracked files of a checkout written to a scratch dir with `git archive`, indexed there, and what the rule stored and read counted from the graph. The checkout is only read. No scorecard |
 | `findings.txt` | What the review found and what each finding became |
 | `review/cases`, `review/scripts` | The review's seven projects and its scripts (`go.sh`, `who.mjs`, `inc.sh`, `scen.sh`, `mk6.sh`); TypeScript kept as `.txt`. `first-build.out.txt` is the review's run, `fixed-build.out.txt` the author's with the final build |
+
+
+## s38 — several edges for one call, built (`spikes/s38-union-several-edges-built/`)
+
+| File | What it is |
+|---|---|
+| `part1/` | `eval-suite/graph-scorecard.mjs compare` and `s16-interface-method-rows/analyse.mjs` for the build with unions written in the annotation only, against the cards of `097ddc0` |
+| `part2/` | The same for the build with unions behind an alias too and rule C2 of s23 as the guard: the one the review was given |
+| `final/` | The same for the final build, with `n8n-80.json`: the 80-project totals before, at part one, at part two and at the end |
+| `index-timing-and-marked-rows.out.txt` | The vscode index timed in turn with a build of `097ddc0` and the part-two build on a loaded machine, the final build's times, and the count of rows with `one_of` in each index |
+| `mutants.py`, `mutants.out.txt` | Single mutations of the final build, each run against `union-several-edges.test.ts`, `union-receiver-edges.test.ts`, `alias-receiver-edges.test.ts` and `one-of-callers.test.ts`. Changes `src/` while it runs and puts each file back |
+| `findings.txt` | What the review found and what each finding became |
+| `review/cases`, `review/scripts` | The review's projects and its scripts (`idx.sh`, `cmp.sh`, `tsc.mjs`); TypeScript kept as `.txt`. `fixed-build.out.txt` is the author's run with the final build, `compiler.out.txt` what `tsc.mjs` prints for the project |
+

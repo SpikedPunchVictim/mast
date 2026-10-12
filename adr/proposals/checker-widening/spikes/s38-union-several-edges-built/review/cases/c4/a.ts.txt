@@ -1,0 +1,1 @@
+export class A { other(): void {} own(): void { void 2; } }

@@ -1,0 +1,3 @@
+import type { Mine } from './alias3.js';
+export function viaAlias(c: Mine): void { c.own(); }
+export class H { constructor(private readonly f: Mine) {} m(): void { this.f.own(); } }

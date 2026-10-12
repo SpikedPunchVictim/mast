@@ -32,6 +32,10 @@ export interface VerifiedCallerRow {
  * For a class, the callers of its constructor are callers of the class: a
  * `new X()` edge is stored on `X.constructor` when X declares one (§10.3.1),
  * and "who uses X" has to find it.
+ *
+ * An edge marked `one_of` is not here, and is not walked through: the call
+ * runs one of several declarations and which is not known
+ * ({@link queryOneOfCallers}).
  */
 export async function queryVerifiedCallers(
   db: Db,
@@ -66,6 +70,7 @@ export async function queryVerifiedCallers(
       ])
       .where('e.to_id', 'in', targetIds)
       .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+      .where('e.one_of', 'is', null)
       .execute();
   }
 
@@ -85,6 +90,7 @@ export async function queryVerifiedCallers(
         .select(['from_id as id', 'call_line', 'context', 'resolution', sql<number>`1`.as('is_caller')])
         .where('to_id', 'in', targetIds)
         .where('edge_type', '=', EdgeType.POTENTIAL_CALL)
+        .where('one_of', 'is', null)
         .union(
           // Recursive step: callers of callers.
           qb
@@ -97,7 +103,8 @@ export async function queryVerifiedCallers(
               'e.resolution',
               sql<number>`1`.as('is_caller'),
             ])
-            .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL),
+            .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+            .where('e.one_of', 'is', null),
         )
         .union(
           // Recursive step: the constructor of a class in the walk.
@@ -130,6 +137,37 @@ export async function queryVerifiedCallers(
     ])
     .where('c.is_caller', '=', 1)
     .execute();
+}
+
+/** A call that runs one of `one_of` declarations, the one asked about among them. */
+export interface OneOfCallerRow {
+  file_path: string;
+  /** The line of the call. */
+  line: number;
+  /** The line the caller is declared on, which is where its chunk starts. */
+  caller_line: number;
+  caller_symbol: string;
+  one_of: number;
+}
+
+/**
+ * The direct callers of `symbolIds` whose call runs one of several
+ * declarations: the receiver is declared with a union, and its members
+ * declare the method separately. Not verified callers, and never in
+ * {@link queryVerifiedCallers}.
+ */
+export async function queryOneOfCallers(db: Db, symbolIds: readonly number[]): Promise<OneOfCallerRow[]> {
+  const targetIds = await Promise.all(symbolIds.map((id) => declarationBehindLocalAlias(db, id)));
+  const rows = await db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as s', 's.id', 'e.from_id')
+    .innerJoin('files as f', 'f.id', 's.file_id')
+    .select(['f.path as file_path', sql<number>`COALESCE(e.call_line, s.line)`.as('line'), 's.line as caller_line', 's.name as caller_symbol', 'e.one_of'])
+    .where('e.to_id', 'in', targetIds)
+    .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+    .where('e.one_of', 'is not', null)
+    .execute();
+  return rows.flatMap((row) => (row.one_of === null ? [] : [{ ...row, one_of: row.one_of }]));
 }
 
 /** `member` is the constructor of the class `owner`: the two are named `X.constructor` and `X`. */

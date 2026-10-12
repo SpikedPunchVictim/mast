@@ -1,0 +1,3 @@
+export class A { kind = 'a' as const; own(): void {} list: number[] = []; }
+export class B { kind = 'b' as const; own(): void {} list: string[] = []; }
+export class C { kind = 'c' as const; own(): void {} list: boolean[] = []; }

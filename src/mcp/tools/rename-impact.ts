@@ -12,7 +12,7 @@ import type {
 } from '../../ast/types.js';
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
-import { declarationsOf, querySymbolByName, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
+import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
 import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
 
 /**
@@ -85,7 +85,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
           resolution: r.resolution as CallerResolution,
         }));
 
-        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, verifiedRows);
+        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, verifiedRows, undefined, await queryOneOfCallers(ctx.db, declarationsOf(symbols).map((s) => s.id)));
         potential_matches = potentialResult.matches;
         checkerClassifiedNonCallSite = potentialResult.checkerClassifiedNonCallSite;
         checkerClassifiedDifferentDeclaration = potentialResult.checkerClassifiedDifferentDeclaration;

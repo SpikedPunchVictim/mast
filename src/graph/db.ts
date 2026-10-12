@@ -115,6 +115,12 @@ interface EdgesTable {
   readonly call_line: number | null;
   /** Trimmed source text of the call-site line; null for non-call edges. */
   readonly context: string | null;
+  /**
+   * On a call edge from a receiver declared with a union whose members lead to
+   * several declarations of the method: how many. The call runs one of them,
+   * and which is not known. Null on every other edge.
+   */
+  readonly one_of: number | null;
 }
 
 /** File-level re-export: `export * from '...'` */
@@ -446,6 +452,7 @@ CREATE TABLE IF NOT EXISTS edges (
   resolution TEXT,
   call_line  INTEGER,
   context    TEXT,
+  one_of     INTEGER,
   PRIMARY KEY (from_id, to_id, edge_type)
 );
 
@@ -730,6 +737,7 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
     ['resolution', 'ALTER TABLE edges ADD COLUMN resolution TEXT'],
     ['call_line', 'ALTER TABLE edges ADD COLUMN call_line INTEGER'],
     ['context', 'ALTER TABLE edges ADD COLUMN context TEXT'],
+    ['one_of', 'ALTER TABLE edges ADD COLUMN one_of INTEGER'],
   ] as const) {
     if (!edgeColumns.has(name)) sqlite.exec(ddl);
   }

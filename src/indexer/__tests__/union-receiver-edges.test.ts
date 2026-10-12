@@ -78,19 +78,16 @@ export function aliasAndName(this: Ctx | Wide): void { this.getNode(); }
     ], ['POTENTIAL_CALL']);
   });
 
-  it('stores no edge when the members lead to two declarations, or one of them to none', async () => {
+  // A union of two declarations has an edge to each: `union-several-edges.test.ts`.
+  it('stores no edge when a member of the union leads to no declaration', async () => {
     writeFiles(dir, {
       'src/types.ts': TYPES,
-      'src/use.ts': `import type { Alone, Ctx, Exec, Load, WithAlone } from './types.js';
+      'src/use.ts': `import type { Alone, Ctx, Exec, Load } from './types.js';
 import type { Outside } from 'not-indexed';
 type Local = Exec | Outside;
 type WithObject = Exec | { getNode(): string };
-export function ownEach(this: Exec | Load): void { this.own(); }
-export function ownAlias(this: Ctx): void { this.own(); }
 export function oneLacks(this: Exec | Load): void { this.run(); }
 export function oneLacksAlias(this: Ctx): void { this.run(); }
-export function another(this: Exec | Alone): void { this.getNode(); }
-export function anotherAlias(this: WithAlone): void { this.getNode(); }
 export function outside(this: Exec | Outside): void { this.getNode(); }
 export function outsideAlias(this: Local): void { this.getNode(); }
 export function objectType(this: Exec | { getNode(): string }): void { this.getNode(); }
@@ -172,7 +169,12 @@ export function ownAlias(this: Ctx): void { this.own(); }
   });
 
   it.each([
-    { name: 'declares the method itself', types: TYPES.replace('load(): void;', 'load(): void; getNode(): string;'), after: [] },
+    { name: 'declares the method itself', types: TYPES.replace('load(): void;', 'load(): void; getNode(): string;'), after: [
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:alias -> src/types.ts:Base.getNode',
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:alias -> src/types.ts:Load.getNode',
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:inline -> src/types.ts:Base.getNode',
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:inline -> src/types.ts:Load.getNode',
+    ] },
     { name: 'is no longer in the union', types: TYPES.replace('export type Ctx = Exec | Load;', 'export type Ctx = Exec;'), after: [
       'POTENTIAL_CALL src/z-use.ts:alias -> src/types.ts:Base.getNode',
       'POTENTIAL_CALL src/z-use.ts:inline -> src/types.ts:Base.getNode',

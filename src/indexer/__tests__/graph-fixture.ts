@@ -99,8 +99,8 @@ export async function dumpGraph(
   const db = openDatabase(config.resolved_state_dir);
   try {
     const edgeRows = (
-      await sql<{ t: string; r: string; fp: string; fn: string; tp: string; tn: string }>`
-        SELECT e.edge_type AS t, COALESCE(e.resolution, '') AS r,
+      await sql<{ t: string; r: string; n: number | null; fp: string; fn: string; tp: string; tn: string }>`
+        SELECT e.edge_type AS t, COALESCE(e.resolution, '') AS r, e.one_of AS n,
                ff.path AS fp, fs.name AS fn, tf.path AS tp, ts.name AS tn
         FROM edges e
         JOIN symbols fs ON fs.id = e.from_id JOIN files ff ON ff.id = fs.file_id
@@ -124,7 +124,9 @@ export async function dumpGraph(
       .filter((e) => wanted === null || wanted.has(e.t))
       .map((e) => {
         const label = options.withResolution && e.r !== '' ? `${e.t} [${e.r}]` : e.t;
-        return `${label} ${e.fp}:${e.fn} -> ${e.tp}:${e.tn}`;
+        // One of several declarations a call on a union may run, and how many.
+        const several = e.n === null ? '' : ` (one of ${String(e.n)})`;
+        return `${label}${several} ${e.fp}:${e.fn} -> ${e.tp}:${e.tn}`;
       });
     return {
       // A set first: two call sites in one function are two rows and one fact.
@@ -312,7 +314,8 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
       edgeRows: await lines(sql<{ line: string }>`
         SELECT e.edge_type || ' ' || ff.path || ':' || fs.name || '@' || fs.line ||
                ' -> ' || tf.path || ':' || ts.name || '@' || ts.line ||
-               ' line ' || COALESCE(e.call_line, '') || ' ' || COALESCE(e.context, '') AS line
+               ' line ' || COALESCE(e.call_line, '') || ' ' || COALESCE(e.context, '') ||
+               COALESCE(' one of ' || e.one_of, '') AS line
         FROM edges e
         JOIN symbols fs ON fs.id = e.from_id JOIN files ff ON ff.id = fs.file_id
         JOIN symbols ts ON ts.id = e.to_id   JOIN files tf ON tf.id = ts.file_id

@@ -294,11 +294,20 @@ export interface EdgeRecord {
   /**
    * On a call whose receiver is declared with a union: the union, as the names
    * written joined by `UNION_SEPARATOR`. One record is written for each name,
-   * and the call has an edge only when every one of them is placed on the same
-   * row: the members then inherit the method from one declaration. With two
-   * rows, or a name that is not placed, none of the records has an edge.
+   * and the call has an edge only when every one of them is placed. On one
+   * row, the members inherit the method from one declaration and the edge is
+   * like any other. On several, each record has an edge marked as one of that
+   * many, unless `receiverTested`.
    */
   readonly oneOf?: string;
+  /**
+   * On a call whose receiver has a declared type: the receiver, or something
+   * read from it, is tested or assigned to before the call in the function
+   * the call is written in. The compiler may then know the receiver to be
+   * fewer of a union's members than it was declared with, so a call that
+   * leads to several declarations has no edge.
+   */
+  readonly receiverTested?: true;
   /**
    * On a call whose receiver is a chain (`a.b.c.m()`): the members read, in
    * order, between the receiver `toName` begins with and the method it ends
@@ -756,7 +765,15 @@ export interface PotentialMatch {
   readonly file_path: string;
   readonly line: number;
   readonly context: string;
-  readonly reason: 'identifier_match_no_resolved_edge';
+  /**
+   * `identifier_match_no_resolved_edge`: the name is written there and no
+   * edge accounts for it. `one_of_several_targets`: a call there runs the
+   * symbol asked about or another declaration of the method, because its
+   * receiver is declared with a union of types that each declare it.
+   */
+  readonly reason: 'identifier_match_no_resolved_edge' | 'one_of_several_targets';
+  /** With `one_of_several_targets`: how many declarations the call may run. */
+  readonly one_of?: number;
 }
 
 export interface CallersResponse {

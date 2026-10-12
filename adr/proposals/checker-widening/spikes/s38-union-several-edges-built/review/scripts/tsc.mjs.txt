@@ -1,0 +1,46 @@
+// usage: node tsc.mjs <projectDir>  -- prints per method call: caller -> declarations the compiler says the call can reach
+import { createRequire } from 'node:module';
+import path from 'node:path';
+const require = createRequire('$REPO/package.json');
+const ts = require('typescript');
+const dir = path.resolve(process.argv[2]);
+const cfg = ts.getParsedCommandLineOfConfigFile(path.join(dir, 'tsconfig.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: (d) => { throw new Error(String(d.messageText)); } });
+const program = ts.createProgram(cfg.fileNames, cfg.options);
+const checker = program.getTypeChecker();
+const declName = (d) => {
+  const parts = [];
+  for (let n = d; n; n = n.parent) if (n.name && ts.isIdentifier(n.name) || (n.name && ts.isPrivateIdentifier?.(n.name))) parts.unshift(n.name.text);
+  return `${path.relative(dir, d.getSourceFile().fileName)}:${parts.join('.')}`;
+};
+const enclosing = (n) => {
+  const parts = [];
+  for (let p = n.parent; p; p = p.parent) {
+    if ((ts.isFunctionDeclaration(p) || ts.isMethodDeclaration(p) || ts.isClassDeclaration(p) || ts.isVariableDeclaration(p) || ts.isPropertyDeclaration(p) || ts.isConstructorDeclaration(p)) ) parts.unshift(ts.isConstructorDeclaration(p) ? 'constructor' : p.name?.getText() ?? '?');
+  }
+  return parts.join('.');
+};
+for (const sf of program.getSourceFiles()) {
+  if (sf.isDeclarationFile) continue;
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && (ts.isPropertyAccessExpression(n.expression))) {
+      const recv = n.expression.expression;
+      const name = n.expression.name.text;
+      const type = checker.getTypeAtLocation(recv);
+      const nn = checker.getNonNullableType(type);
+      const apparent = checker.getApparentType(nn);
+      const members = apparent.isUnion() ? apparent.types : [apparent];
+      const decls = new Set();
+      for (const m of members) {
+        const prop = checker.getPropertyOfType(checker.getApparentType(m), name);
+        if (!prop) { decls.add('<none on ' + checker.typeToString(m) + '>'); continue; }
+        for (const d of prop.declarations ?? []) decls.add(declName(d));
+      }
+      const { line } = sf.getLineAndCharacterOfPosition(n.getStart());
+      console.log(`${path.relative(dir, sf.fileName)}:${line + 1} ${enclosing(n)} :: ${n.expression.getText().replace(/\s+/g,'')}() recv=${checker.typeToString(type)} -> ${[...decls].sort().join(' , ')}`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+}
+const diags = ts.getPreEmitDiagnostics(program);
+for (const d of diags) console.log('DIAG', d.file ? path.relative(dir, d.file.fileName) + ':' + (d.file.getLineAndCharacterOfPosition(d.start).line + 1) : '', ts.flattenDiagnosticMessageText(d.messageText, ' '));

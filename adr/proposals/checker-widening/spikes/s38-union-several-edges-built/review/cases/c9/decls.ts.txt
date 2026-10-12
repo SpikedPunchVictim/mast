@@ -1,0 +1,4 @@
+import { A } from './t.js';
+import type { B } from './t.js';
+export function first(c: A | B): boolean { return c instanceof A; }
+export function second(c: A | B): void { c.own(); }

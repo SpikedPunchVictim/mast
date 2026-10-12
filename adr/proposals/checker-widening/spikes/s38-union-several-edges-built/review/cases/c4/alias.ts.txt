@@ -1,0 +1,4 @@
+import type { A } from './a.js';
+import type { B } from './b.js';
+import type { C } from './c.js';
+export type Ctx = A | B | C;

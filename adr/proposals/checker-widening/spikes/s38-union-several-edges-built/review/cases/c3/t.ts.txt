@@ -1,0 +1,11 @@
+export class A { own(): void {} }
+export class B { own(): void {} }
+export class C { own(): void {} }
+export class NoOwn { other(): void {} }
+export interface G<T> { own(): T }
+export enum Color { Red }
+export namespace ns { export class N { own(): void {} } }
+export const obj = { own(): void {} };
+export type Fn = () => void;
+export type ObjAlias = { own(): void };
+export type Mapped = { [K in keyof A]: A[K] };

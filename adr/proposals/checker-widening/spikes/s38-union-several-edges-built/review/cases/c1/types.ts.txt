@@ -1,0 +1,5 @@
+export class Exec { kind = 'exec' as const; isLoad = false as const; run(): void {} own(): number { return 1; } }
+export class Load { kind = 'load' as const; isLoad = true as const; load(): void {} own(): string { return ''; } }
+export type Ctx = Exec | Load;
+export function isExec(c: Ctx): c is Exec { return c.kind === 'exec'; }
+export function assertExec(c: Ctx): asserts c is Exec { if (c.kind !== 'exec') throw new Error('x'); }

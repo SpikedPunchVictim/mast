@@ -20,9 +20,11 @@ export function withObject(this: WithObject): void { this.shared(); }
 export function local(this: ObjectLast): void { this.local(); }
 export function mapped(this: Mapped): void { this.shared(); }
 export function picked(this: Picked): void { this.shared(); }
-export function either(this: Either): void { this.shared(); }
 export function open(this: Open<Third>): void { this.shared(); }
 export function outsideFirst(this: OutsideFirst): void { this.shared(); }
+
+// A union whose members each declare the member: an edge to each, marked as one of two.
+export function either(this: Either): void { this.shared(); }
 
 // No edge for these either: the member is the library's, or the name is a value's.
 import { Named } from './types';

@@ -1,0 +1,144 @@
+import { A, B, C, NoOwn, Color, ns, obj } from './t.js';
+import type { G, Fn, ObjAlias, Mapped } from './t.js';
+import type { Outside } from 'not-indexed';
+void [A,B,C,NoOwn,Color,ns,obj];
+type T_objLit = A | B | { own(): void };
+export function w_objLit(c: A | B | { own(): void }): void { (c as any); c.own(); }
+export function a_objLit(c: T_objLit): void { (c as any); c.own(); }
+export function a1_objLit(c: T_objLit | C): void { c.own(); }
+type T_str = A | B | string;
+export function w_str(c: A | B | string): void { (c as any); c.own(); }
+export function a_str(c: T_str): void { (c as any); c.own(); }
+export function a1_str(c: T_str | C): void { c.own(); }
+type T_outside = A | B | Outside;
+export function w_outside(c: A | B | Outside): void { (c as any); c.own(); }
+export function a_outside(c: T_outside): void { (c as any); c.own(); }
+export function a1_outside(c: T_outside | C): void { c.own(); }
+type T_arrGeneric = A | B | Array<A>;
+export function w_arrGeneric(c: A | B | Array<A>): void { (c as any); c.own(); }
+export function a_arrGeneric(c: T_arrGeneric): void { (c as any); c.own(); }
+export function a1_arrGeneric(c: T_arrGeneric | C): void { c.own(); }
+type T_fnType = A | B | (() => void);
+export function w_fnType(c: A | B | (() => void)): void { (c as any); c.own(); }
+export function a_fnType(c: T_fnType): void { (c as any); c.own(); }
+export function a1_fnType(c: T_fnType | C): void { c.own(); }
+type T_typeofObj = A | B | typeof obj;
+export function w_typeofObj(c: A | B | typeof obj): void { (c as any); c.own(); }
+export function a_typeofObj(c: T_typeofObj): void { (c as any); c.own(); }
+export function a1_typeofObj(c: T_typeofObj | C): void { c.own(); }
+type T_genericIface = A | B | G<number>;
+export function w_genericIface(c: A | B | G<number>): void { (c as any); c.own(); }
+export function a_genericIface(c: T_genericIface): void { (c as any); c.own(); }
+export function a1_genericIface(c: T_genericIface | C): void { c.own(); }
+type T_partial = A | B | Partial<C>;
+export function w_partial(c: A | B | Partial<C>): void { (c as any); c.own(); }
+export function a_partial(c: T_partial): void { (c as any); c.own(); }
+export function a1_partial(c: T_partial | C): void { c.own(); }
+type T_readonly = A | B | Readonly<C>;
+export function w_readonly(c: A | B | Readonly<C>): void { (c as any); c.own(); }
+export function a_readonly(c: T_readonly): void { (c as any); c.own(); }
+export function a1_readonly(c: T_readonly | C): void { c.own(); }
+type T_arr = A | B | C[];
+export function w_arr(c: A | B | C[]): void { (c as any); c.own(); }
+export function a_arr(c: T_arr): void { (c as any); c.own(); }
+export function a1_arr(c: T_arr | C): void { c.own(); }
+type T_tuple = A | B | [C];
+export function w_tuple(c: A | B | [C]): void { (c as any); c.own(); }
+export function a_tuple(c: T_tuple): void { (c as any); c.own(); }
+export function a1_tuple(c: T_tuple | C): void { c.own(); }
+type T_enumM = A | B | Color;
+export function w_enumM(c: A | B | Color): void { (c as any); c.own(); }
+export function a_enumM(c: T_enumM): void { (c as any); c.own(); }
+export function a1_enumM(c: T_enumM | C): void { c.own(); }
+type T_lit = A | B | 'lit';
+export function w_lit(c: A | B | 'lit'): void { (c as any); c.own(); }
+export function a_lit(c: T_lit): void { (c as any); c.own(); }
+export function a1_lit(c: T_lit | C): void { c.own(); }
+type T_never = A | B | never;
+export function w_never(c: A | B | never): void { (c as any); c.own(); }
+export function a_never(c: T_never): void { (c as any); c.own(); }
+export function a1_never(c: T_never | C): void { c.own(); }
+type T_unknownM = A | B | unknown;
+export function w_unknownM(c: A | B | unknown): void { (c as any); c.own(); }
+export function a_unknownM(c: T_unknownM): void { (c as any); c.own(); }
+export function a1_unknownM(c: T_unknownM | C): void { c.own(); }
+type T_anyM = A | B | any;
+export function w_anyM(c: A | B | any): void { (c as any); c.own(); }
+export function a_anyM(c: T_anyM): void { (c as any); c.own(); }
+export function a1_anyM(c: T_anyM | C): void { c.own(); }
+type T_qualified = A | B | ns.N;
+export function w_qualified(c: A | B | ns.N): void { (c as any); c.own(); }
+export function a_qualified(c: T_qualified): void { (c as any); c.own(); }
+export function a1_qualified(c: T_qualified | C): void { c.own(); }
+type T_noOwn = A | B | NoOwn;
+export function w_noOwn(c: A | B | NoOwn): void { (c as any); c.own(); }
+export function a_noOwn(c: T_noOwn): void { (c as any); c.own(); }
+export function a1_noOwn(c: T_noOwn | C): void { c.own(); }
+type T_fnAlias = A | B | Fn;
+export function w_fnAlias(c: A | B | Fn): void { (c as any); c.own(); }
+export function a_fnAlias(c: T_fnAlias): void { (c as any); c.own(); }
+export function a1_fnAlias(c: T_fnAlias | C): void { c.own(); }
+type T_objAlias = A | B | ObjAlias;
+export function w_objAlias(c: A | B | ObjAlias): void { (c as any); c.own(); }
+export function a_objAlias(c: T_objAlias): void { (c as any); c.own(); }
+export function a1_objAlias(c: T_objAlias | C): void { c.own(); }
+type T_mapped = A | B | Mapped;
+export function w_mapped(c: A | B | Mapped): void { (c as any); c.own(); }
+export function a_mapped(c: T_mapped): void { (c as any); c.own(); }
+export function a1_mapped(c: T_mapped | C): void { c.own(); }
+type T_promise = A | B | Promise<C>;
+export function w_promise(c: A | B | Promise<C>): void { (c as any); c.own(); }
+export function a_promise(c: T_promise): void { (c as any); c.own(); }
+export function a1_promise(c: T_promise | C): void { c.own(); }
+type T_inter = A | B | (C & NoOwn);
+export function w_inter(c: A | B | (C & NoOwn)): void { (c as any); c.own(); }
+export function a_inter(c: T_inter): void { (c as any); c.own(); }
+export function a1_inter(c: T_inter | C): void { c.own(); }
+type T_interLit = A | B | (C & { x: 1 });
+export function w_interLit(c: A | B | (C & { x: 1 })): void { (c as any); c.own(); }
+export function a_interLit(c: T_interLit): void { (c as any); c.own(); }
+export function a1_interLit(c: T_interLit | C): void { c.own(); }
+type T_num = A | B | number;
+export function w_num(c: A | B | number): void { (c as any); c.own(); }
+export function a_num(c: T_num): void { (c as any); c.own(); }
+export function a1_num(c: T_num | C): void { c.own(); }
+type T_bool = A | B | boolean;
+export function w_bool(c: A | B | boolean): void { (c as any); c.own(); }
+export function a_bool(c: T_bool): void { (c as any); c.own(); }
+export function a1_bool(c: T_bool | C): void { c.own(); }
+type T_thisT = A | B | C;
+export function w_thisT(c: A | B | C): void { (c as any); c.own(); }
+export function a_thisT(c: T_thisT): void { (c as any); c.own(); }
+export function a1_thisT(c: T_thisT | C): void { c.own(); }
+type T_paren = A | B | (C);
+export function w_paren(c: A | B | (C)): void { (c as any); c.own(); }
+export function a_paren(c: T_paren): void { (c as any); c.own(); }
+export function a1_paren(c: T_paren | C): void { c.own(); }
+type T_record = A | B | Record<string, () => void>;
+export function w_record(c: A | B | Record<string, () => void>): void { (c as any); c.own(); }
+export function a_record(c: T_record): void { (c as any); c.own(); }
+export function a1_record(c: T_record | C): void { c.own(); }
+type T_ctor = A | B | (new () => C);
+export function w_ctor(c: A | B | (new () => C)): void { (c as any); c.own(); }
+export function a_ctor(c: T_ctor): void { (c as any); c.own(); }
+export function a1_ctor(c: T_ctor | C): void { c.own(); }
+type T_typeofA = A | B | typeof C;
+export function w_typeofA(c: A | B | typeof C): void { (c as any); c.own(); }
+export function a_typeofA(c: T_typeofA): void { (c as any); c.own(); }
+export function a1_typeofA(c: T_typeofA | C): void { c.own(); }
+type T_keyofT = A | B | keyof C;
+export function w_keyofT(c: A | B | keyof C): void { (c as any); c.own(); }
+export function a_keyofT(c: T_keyofT): void { (c as any); c.own(); }
+export function a1_keyofT(c: T_keyofT | C): void { c.own(); }
+type T_indexed = A | B | C['own'];
+export function w_indexed(c: A | B | C['own']): void { (c as any); c.own(); }
+export function a_indexed(c: T_indexed): void { (c as any); c.own(); }
+export function a1_indexed(c: T_indexed | C): void { c.own(); }
+type T_cond = A | B | (C extends A ? C : NoOwn);
+export function w_cond(c: A | B | (C extends A ? C : NoOwn)): void { (c as any); c.own(); }
+export function a_cond(c: T_cond): void { (c as any); c.own(); }
+export function a1_cond(c: T_cond | C): void { c.own(); }
+type T_omit = A | B | Omit<C, 'x'>;
+export function w_omit(c: A | B | Omit<C, 'x'>): void { (c as any); c.own(); }
+export function a_omit(c: T_omit): void { (c as any); c.own(); }
+export function a1_omit(c: T_omit | C): void { c.own(); }

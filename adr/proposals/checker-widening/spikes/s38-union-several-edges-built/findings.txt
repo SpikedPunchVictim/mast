@@ -1,0 +1,68 @@
+Step 2 (several edges for one call): what the review found, and what each finding became
+=========================================================================================
+
+The review was a separate pass given the uncommitted first build (part two: unions written
+in the annotation and behind an alias, rule C2 of s23 as the guard) and told to find where
+it was wrong. Its projects and scripts are in review/. Each finding below was run again by
+the author on the review's files before anything was changed, and again on the final build
+(review/cases/*/fixed-build.out.txt, with the compiler's answer beside it in
+compiler.out.txt, from review/scripts/tsc.mjs.txt).
+
+W1  After `mast index --checker` a marked call is in neither list.      -> D197, fixed
+    cases/c5: `either(c: Exec | Load) { c.own(); }`. Before the pass, `mast_callers` for
+    `Load.own` has `either` in potential_matches as one_of_several_targets; after it both
+    lists are empty. The pass judges the site `resolves_to_queried`, its edge does not
+    replace the marked row, and collectPotentialMatches dropped such a site as covered by
+    a verified edge. The build of 097ddc0 lists `either` as verified there.
+    Author: the same two answers with the same commands, and as a failing test.
+    Fixed: a stored one-of edge is looked at before the verdicts. Final build: the site
+    is listed as one_of_several_targets after the pass.
+
+W2  Narrowing the guard does not see: eleven wrong edges.               -> D198, fixed
+    cases/c1: a function that asserts the type, a property kept in a constant, a property
+    taken out by a pattern, a comparison kept in a constant, `switch (true)` with the
+    comparison in a `case`, a `for` condition, and a function expression written after
+    the test. In each the first build stored a marked edge to `Exec.own` and to
+    `Load.own` where the compiler has the receiver as `Exec`.
+    Author: the same 22 rows on the first build (11 calls), each call `recv=Exec` by
+    tsc.mjs.
+    Fixed by widening the rule (MAST_SPEC §10.3.1 has it whole). Final build on c1: marked
+    edges for `plainUnion` and `returnEquality` only, where the compiler has both members.
+    On the review's c2, c3, c8 and c9 the final build stores 118 marked edges, none to a
+    declaration the compiler does not name for the call. (c1 and c2 also have plain edges
+    to functions and classes called on the same lines, which tsc.mjs does not list.)
+
+W3  The guard scan is slower than linear on a long `||` chain.          -> D199, fixed
+    cases/c7 was not kept (generated files): `export function f(c: A, x: number): boolean
+    { c.own(); return x === 0 || x === 1 || … ; }` with 125, 250 and 500 terms. Review, on
+    the first build: 1.75 s, 8.54 s, 41.98 s, against 1.1 to 1.4 s on a build of 097ddc0.
+    Author, on the final build and on that baseline, one run each: 0.45 s and 0.46 s at
+    250 terms, 0.44 s and 0.52 s at 500. Not run on the first build by the author; the
+    cause was read in the code (the left of each `||` walked again whole, with the text of
+    every node taken).
+    Fixed: one walk of the tree, each node once. No test times it.
+
+W4  A test in one top-level arrow was read as a test in the next.       -> fixed with W2
+    cases/c9. Judgment in the review's words, a loss and not a wrong edge: the scope of
+    the spike's rule was the nearest function with its own `this`, which for
+    `export const f = () => …` is the file. The final rule reads a test in the function
+    the call is in and the functions around it. Final build: both arrows of c9 have
+    their edges.
+
+W5  The count on a row two calls share turned on which was written first.   -> changed
+    cases/c8 `order23`, `order32`. The row now carries the smaller count in either order.
+
+W6  Tests.                                                              -> added
+    A plain call on its own line, read back by line; the checker pass over a marked edge;
+    a row for each form of W2. The review's unlisted mutant (the conflict clause not
+    bringing the plain call's line) is P19 of mutants.py. Q4 is equivalent as claimed. P17
+    is equivalent unless the members of an alias lead to one row twice and the ordinary
+    walk had failed; neither the review nor the author could write such an input.
+
+Found sound by the review, on the first build, and not run again by the author except where
+said: incremental against a full index over 17 steps (cases/c4 holds the last state), a
+state directory made by the build of 097ddc0 opened by this one (cases/c6), every reader of
+the edges table (list in the review's report, copied into PROPOSAL.md).
+
+Not checked by anyone: `mast serve` and its watcher; the tools were driven through
+`mast query` and the test seam only.

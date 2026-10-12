@@ -1,0 +1,6 @@
+export class Exec { kind = 'exec' as const; own(): number { return 1; } static make(): Exec { return new Exec(); } private hid(): void {} #p(): void {} get g(): () => void { return () => {}; } prop = (): void => {}; over(x: string): void; over(x: number): void; over(_x: unknown): void {} }
+export default class Def { own(): void {} }
+export class Same { own(): void {} }
+export interface Merged { own(): void }
+export class Merged { other(): void {} }
+export enum Color { Red, Green }

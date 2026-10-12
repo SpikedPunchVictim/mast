@@ -27,7 +27,6 @@ export type PickedFirst = Picked & Base;
 export type Loop = Loop2;
 export type Loop2 = Loop & Base;
 export type Open<T> = T & Base;
-export type Either = Base | Extra;
 `;
 
 describe('a call on a receiver typed with a type alias', () => {
@@ -130,7 +129,7 @@ export function ctx(y: Ctx): void { y.getNode(); y.getParam('a'); }
   it('stores no edge past a part of the alias it cannot read', async () => {
     writeFiles(dir, {
       'src/types.ts': TYPES,
-      'src/use.ts': `import type { MappedFirst, PickedFirst, Open, Either } from './types.js';
+      'src/use.ts': `import type { MappedFirst, PickedFirst, Open } from './types.js';
 import type { Outside } from 'not-indexed';
 import type { Base } from './types.js';
 type OutsideFirst = Outside & Base;
@@ -139,7 +138,6 @@ export function mapped(this: MappedFirst): void { this.getNode(); this.shared();
 export function outside(this: OutsideFirst): void { this.getNode(); }
 export function picked(this: PickedFirst): void { this.shared(); }
 export function open(this: Open<{ getNode(): number }>): void { this.getNode(); }
-export function either(this: Either): void { this.shared(); }
 export function outsideParent(this: OutsideParent): void { this.getNode(); }
 `,
     });
@@ -211,7 +209,10 @@ export function s2(): void { C.create(); }
   // The caller imports the alias and not the file that says what it is made of.
   it.each([
     { name: 'names another type', mid: `import type { Extra } from './a-base.js';\nexport type Mid = Extra;\n`, after: ['POTENTIAL_CALL src/z-use.ts:use -> src/a-base.ts:Extra.shared'] },
-    { name: 'becomes a union', mid: `import type { Base, Extra } from './a-base.js';\nexport type Mid = Base | Extra;\n`, after: [] },
+    { name: 'becomes a union', mid: `import type { Base, Extra } from './a-base.js';\nexport type Mid = Base | Extra;\n`, after: [
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:use -> src/a-base.ts:Base.shared',
+      'POTENTIAL_CALL (one of 2) src/z-use.ts:use -> src/a-base.ts:Extra.shared',
+    ] },
     { name: 'gains an object type that declares the member', mid: `import type { Base } from './a-base.js';\nexport type Mid = Base & { shared(): void };\n`, after: [] },
   ])('follows the alias when a type it is made of $name in an incremental run', async ({ mid, after }) => {
     writeFiles(dir, {

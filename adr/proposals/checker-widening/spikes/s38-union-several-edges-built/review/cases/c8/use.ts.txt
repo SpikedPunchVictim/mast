@@ -1,0 +1,30 @@
+import { A, B, C } from './t.js';
+void [A, B, C];
+export function order23(c: A | B, d: A | B | C): void {
+  c.own();
+  d.own();
+}
+export function order32(c: A | B, d: A | B | C): void {
+  d.own();
+  c.own();
+}
+export function plainFirst(c: A | B, a: A): void {
+  a.own();
+  c.own();
+}
+export function plainSecond(c: A | B, a: A): void {
+  c.own();
+  a.own();
+}
+export function testedThenNot(c: A | B, d: A | B): void {
+  if (c instanceof A) { c.own(); }
+  d.own();
+}
+export function beforeAndAfter(c: A | B): void {
+  c.own();
+  if (c instanceof A) { c.own(); }
+}
+export function subscript(c: A | B): void { if (typeof c.list[0] === 'number') { c.own(); } }
+export function nonNullGuard(c: A | B): void { if (c!.kind === 'a') { c.own(); } }
+export function typeofSub(c: A | B): void { const t = typeof c['kind']; void t; c.own(); }
+export function twoMethods(c: A | B, d: A | B | C): void { c.own(); d.list.push(); }

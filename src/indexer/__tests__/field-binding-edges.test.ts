@@ -111,7 +111,7 @@ export class Box {
     );
   });
 
-  it('reads no class from a union of two, from `typeof X`, or from an object type', async () => {
+  it('reads each class of a union of two, and none from `typeof X` or from an object type', async () => {
     writeFiles(dir, {
       'src/store.ts': STORE,
       'src/box.ts': `import { Store, Other } from './store.js';
@@ -127,7 +127,11 @@ export class Box {
 `,
     });
 
-    await expectEdges(dir, ['POTENTIAL_CALL src/box.ts:Box -> src/store.ts:Store'], ['POTENTIAL_CALL']);
+    await expectEdges(dir, [
+      'POTENTIAL_CALL (one of 2) src/box.ts:Box.a -> src/store.ts:Other.get',
+      'POTENTIAL_CALL (one of 2) src/box.ts:Box.a -> src/store.ts:Store.get',
+      'POTENTIAL_CALL src/box.ts:Box -> src/store.ts:Store',
+    ], ['POTENTIAL_CALL']);
   });
 
   it('reads a constructor parameter marked `readonly` only as a field, and any parameter property by its bare name in the constructor', async () => {

@@ -157,6 +157,11 @@ export async function collectPotentialMatchCandidates(
   return truncatedMatchCount !== undefined ? { candidates, truncatedMatchCount } : { candidates };
 }
 
+/** A direct caller whose call runs one of `one_of` declarations, the symbol asked about among them. */
+export interface OneOfCallSite extends VerifiedCallSite {
+  readonly one_of: number;
+}
+
 export interface PotentialMatchesResult {
   readonly matches: readonly PotentialMatch[];
   /** Candidates the checker pass classified as not a call site (§10.3.2), dropped from `matches`. */
@@ -190,6 +195,8 @@ export async function collectPotentialMatches(
   symbolName: string,
   verified: readonly VerifiedCallSite[],
   limit = DEFAULT_RESULT_LIMIT,
+  // Calls that run the symbol or another declaration of the method: review sites, and said to be.
+  oneOf: readonly OneOfCallSite[] = [],
 ): Promise<PotentialMatchesResult> {
   const { candidates, truncatedMatchCount } = await collectPotentialMatchCandidates(db, chunkSource, symbolName, verified, limit);
   const verdicts = await queryCheckerVerdicts(db, symbolId);
@@ -200,7 +207,13 @@ export async function collectPotentialMatches(
   let checkerClassifiedNonCallSite = 0;
   let checkerClassifiedDifferentDeclaration = 0;
   for (const c of candidates) {
-    const verdict = verdictByKey.get(`${c.file_path}:${c.start_line}`);
+    const several = oneOf.find((site) =>
+      site.file_path === c.file_path &&
+      (site.caller_line === c.start_line || (site.caller_symbol === c.chunk_symbol_name && site.line >= c.start_line && site.line <= c.end_line)));
+    // A stored one-of edge is looked at before the verdicts. The checker pass
+    // judges such a call `resolves_to_queried` and its edge does not replace
+    // the marked row, so the verdict is not a verified caller here (D197).
+    const verdict = several === undefined ? verdictByKey.get(`${c.file_path}:${c.start_line}`) : undefined;
     if (verdict === 'non_call_site') { checkerClassifiedNonCallSite++; continue; }
     if (verdict === 'resolves_to_different') { checkerClassifiedDifferentDeclaration++; continue; }
     if (verdict === 'resolves_to_queried') continue;
@@ -208,7 +221,7 @@ export async function collectPotentialMatches(
       file_path: c.file_path,
       line: c.start_line,
       context: c.chunk_symbol_name ?? '',
-      reason: 'identifier_match_no_resolved_edge',
+      ...(several === undefined ? { reason: 'identifier_match_no_resolved_edge' as const } : { reason: 'one_of_several_targets' as const, one_of: several.one_of }),
     });
   }
   return truncatedMatchCount !== undefined

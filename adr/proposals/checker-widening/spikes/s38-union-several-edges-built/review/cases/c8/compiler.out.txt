@@ -1,0 +1,16 @@
+src/use.ts:4 order23 :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:5 order23 :: d.own() recv=A | B | C -> src/t.ts:A.own , src/t.ts:B.own , src/t.ts:C.own
+src/use.ts:8 order32 :: d.own() recv=A | B | C -> src/t.ts:A.own , src/t.ts:B.own , src/t.ts:C.own
+src/use.ts:9 order32 :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:12 plainFirst :: a.own() recv=A -> src/t.ts:A.own
+src/use.ts:13 plainFirst :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:16 plainSecond :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:17 plainSecond :: a.own() recv=A -> src/t.ts:A.own
+src/use.ts:20 testedThenNot :: c.own() recv=A -> src/t.ts:A.own
+src/use.ts:21 testedThenNot :: d.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:24 beforeAndAfter :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:25 beforeAndAfter :: c.own() recv=A -> src/t.ts:A.own
+src/use.ts:27 subscript :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:28 nonNullGuard :: c.own() recv=A -> src/t.ts:A.own
+src/use.ts:29 typeofSub :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/use.ts:30 twoMethods :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own

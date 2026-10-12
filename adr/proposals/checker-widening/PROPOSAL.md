@@ -2629,3 +2629,143 @@ was not timed in turn: its three whole-index runs on this branch took 375 s, 319
   now, with no test: it would take 32,764 files behind one module.
 - Not checked: query-time refresh under `mast serve`, circular `export *`, `export type *`,
   `.mts`, a JavaScript caller.
+
+## Step 2, several edges for one call: the design, written before the code (2026-10-12)
+
+The user chose to build step 2 after stage 5. Nothing new is measured in this section; the
+numbers it plans against are those of s23 and s36 above (951 edges on vscode at most, 47
+on the other eight corpora, rule C2 fitted to vscode's 59 narrowed sites and tested on no
+others).
+
+**Checked before writing this.** `FINDINGS.md` §1 and §3 were searched for `union`,
+`narrow` and `several edges`: no entry, so no unread data and no dead hypothesis bears on
+it. The prior decisions that do: "better no edge than a wrong one"; an edge to the
+declared type's method on a narrowed receiver is acceptable; new columns go into the
+unreleased schema 1.4.0 with no bump; the one-declaration rule (D175, D176) stays as it is.
+
+**What is stored.** A call on a receiver declared with a union, whose members lead to
+N > 1 declarations of the method, gets one `POTENTIAL_CALL` edge to each, and each of those
+edges has `edges.one_of = N`. `one_of` is null on every other edge. When the same caller
+also calls the same target by a rule that names one declaration, the row is that one's and
+`one_of` is null, whichever was written first.
+
+**When nothing is stored**, as today: a member of the union that is not placed, or that
+has no declaration of the method, or a guard on the receiver (rule C2 of s23, ported from
+`narrowing.mjs` to the tree-sitter tree, with the same enclosing function and the same
+"before the call").
+
+**Where each part goes.**
+
+| Part | Where |
+|---|---|
+| The guard | the extractor: `receiverTested` on a call record whose receiver has a declared type (`parameter_type`, `field_type`) and no chain |
+| A union written at the declaration (`x: A \| B`) | the writer: the group of records the call already has is stored when every one is placed, instead of only when they share a row |
+| A union behind a name (`type Ctx = A \| B`), alone or in a written union | the writer, after the ordinary walk has found nothing: the alias's `ONE_OF` members are each walked as the ordinary walk does, and one that is itself such an alias is opened the same way |
+| Readers | `queryVerifiedCallers` leaves `one_of` edges out, so `mast_callers` and `mast_rename_impact` do not list them as verified; both list them among the review sites with the reason `one_of_several_targets` and N |
+
+Not read: a union reached in the middle of a chain (`a.b.m()` where `b` is declared with
+one), a union that is the class side (`typeof A | typeof B`), an intersection that holds a
+union. The walk itself (`firstAbove`) still answers one row or none, so nothing else that
+uses it changes.
+
+**Built in two parts, each tested and measured against the cards of `097ddc0` before the
+next:** first the column, the guard, the written union and the readers; then the union
+behind a name.
+
+**What would make this wrong, looked for at each part.** A new `wrong` pair on any card;
+any of the 85 edges at the narrowed sites C2 catches stored; a pair that agreed before and
+no longer does; index time on n8n outside the run-to-run difference.
+
+
+## Step 2, several edges for one call: built (2026-10-12)
+
+Built as designed above, in two parts measured one after the other, then reviewed, then
+changed. Every figure below is measured against the cards of `097ddc0` unless it says
+otherwise; the files are in `spikes/s38-union-several-edges-built/`.
+
+**What is stored.** `edges.one_of`, null for every edge there was before. A call on a
+receiver declared with a union whose members lead to N > 1 declarations has an edge to
+each, with `one_of = N`, unless the receiver is tested before the call. `mast_callers` and
+`mast_rename_impact` list such a call in `potential_matches` with
+`reason: "one_of_several_targets"`; it is not a verified caller and is not walked through.
+
+One thing in the design section is not what was built: it says an intersection that holds
+a union is not read. An alias with one named part and members written out
+(`type C = Ctx & { extra(): void }`) is read through to that part, for a method the
+written members do not name. An intersection of two names is not opened.
+
+**Agreeing call pairs gained, and what is wrong (measured).**
+
+| Corpus | `097ddc0` | Part 1 | Part 2 (reviewed) | Final | Wrong, before and after |
+|---|---|---|---|---|---|
+| vscode | 202,583 | +144 | +315 | +266 (202,849) | 249, 249 |
+| n8n, 80 projects | 61,635 | +12 | +15 | +18 (61,653) | 1, 1 (the same pair) |
+| n8n cli | 23,094 | +6 | +6 | +6 | 0, 0 |
+| n8n core | 1,148 | 0 | 0 | 0 | 0, 0 |
+| nest | 4,084 | 0 | 0 | 0 | 0, 0 |
+| shapes fixture | 248 | +6 | +12 | +12 | 4, 4 |
+
+No pair that agreed was lost on any corpus at any of the three builds. The index of the
+final build holds 266 marked rows on vscode (from 91 callers) and 18 on n8n (from 6): each
+is a pair the compiler has too. nest has none. The three narrowed calls of the
+`union-receiver` fixture store nothing.
+
+s23 gave 951 edges as the most vscode could gain. 266 is what it did gain; where the rest
+goes was not traced (unmeasured). The final rule refuses more than C2 did: 49 pairs fewer
+than the reviewed build on vscode, and 3 more on n8n, where the final rule no longer reads
+a test in a function written beside the call's (inferred from the change in the rule, not
+traced pair by pair).
+
+**Time (measured, poorly).** Another session's tests were loading the machine for most of
+the runs. vscode: 487 s and 551 s on a build of `097ddc0`, 627 s and 449 s on the reviewed
+build, in turn; 382 s on the final build later, with less load. n8n: 133 s on the final
+build, 129 s on `097ddc0` earlier the same day. This shows no slowdown and cannot rule out
+a small one. A file made to be slow for the reviewed build (D199) takes the same time on
+the final build as on `097ddc0`.
+
+**The review, before the commit.** A separate pass given the reviewed build found three
+defects, each run again by the author first (`findings.txt`):
+
+- D197: once `mast index --checker` had run, a marked call was in neither list of the two
+  tools. Fixed in `collectPotentialMatches`.
+- D198: eleven wrong marked edges on a project of the review's, after forms of narrowing
+  rule C2 does not read. The rule was widened (MAST_SPEC §10.3.1 has it whole): a
+  comparison wherever it is written, `for` and `case`, a constant set to a property of the
+  receiver or taken from it by a pattern, a call given the receiver, and a test in a
+  function around the call's. It also stopped reading a test in a function beside the
+  call's, which for a top-level arrow function had been every function of the file.
+- D199: the walk for tests was slower than linear in the length of a condition. One walk
+  of the tree now.
+
+On five of the review's projects the final build stores 122 marked edges, none to a
+declaration the compiler does not name for the call.
+
+The readers of the `edges` table, as the review listed them from a grep of `src/` for
+every select, insert and delete on it and for `from edges` and `join edges`: the three
+places of `queryVerifiedCallers` (all filtered on `one_of IS NULL`), `queryOneOfCallers`,
+five queries of `queries.ts` and three of `populate.ts` and `importer-repair.ts` that read
+parent, implements and re-export edges only, `findFilesWithEdgesInto` (any type, for
+repair, where a marked edge must count), two deletes, and the checker pass's insert.
+`eval-suite/graph-scorecard.mjs` reads call edges without regard to `one_of`, which is why
+the cards above count them. The author checked the three verified-caller places and the
+checker insert, not the rest.
+
+**Tests.** `union-several-edges.test.ts` and `one-of-callers.test.ts`. The code was
+written before most of its tests were seen to fail; `mutants.py` stands in for those red
+runs, and the tests for the review's findings were each seen to fail first. 59 of 61
+single mutations of the final build fail a test. The other two are judged equivalent by
+reading the code: `queryOneOfCallers` drops unmarked rows again after its query (Q4), and
+a row found twice is counted once further on (P17), unless every member of an alias led
+to the one row and the ordinary walk had not found it, which nobody could write.
+
+**Not done, and not known.**
+
+- The rule for a tested receiver is a list of forms. No form it misses is known; the
+  review found eight the first list missed, so there may be more.
+- It was shaped on vscode and on the review's projects. n8n has 18 marked rows and no
+  narrowed site to test it on.
+- `mast serve` and its watcher were not driven; the tools were, through `mast query` and
+  the test seam.
+- A state directory made on this branch before this commit has no marked edges until a
+  full index: the column is added, the rows are not rewritten.
+
