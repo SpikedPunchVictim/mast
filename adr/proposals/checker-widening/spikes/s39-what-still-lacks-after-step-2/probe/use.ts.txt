@@ -1,0 +1,16 @@
+import type { Exec, Plain, One, Load, Hook, Editor } from './types.js';
+export function a1(this: Exec) { return this.helpers.getBinaryStream('x'); }
+export function a2(this: Plain) { return this.helpers.getBinaryStream('x'); }
+export function a3(this: One) { return this.helpers.getBinaryStream('x'); }
+export function a4(this: Load) { return this.helpers.request('x'); }
+export function a5(this: Exec) { return this.getNode(); }
+export class Node1 {
+  methods = { loadOptions: { async b1(this: Load) { return this.getCurrent('n'); } } };
+}
+export const obj = { b2(this: Load) { return this.getCurrent('n'); } };
+export function c1(this: Hook | Exec) { return this.getNode(); }
+export function c2(this: Load | Exec) { return this.getNode(); }
+export function d1(this: Load) { const { helpers } = this; return helpers.request('x'); }
+export function d2(this: Load) { const { request } = this.helpers; return request('x'); }
+export function e1(ed: Editor) { return ed.getPosition(); }
+export function g1() { class Inner { run() { return 1; } go() { return this.run(); } } return new Inner(); }

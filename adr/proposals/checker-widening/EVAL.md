@@ -405,3 +405,16 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `findings.txt` | What the review found and what each finding became |
 | `review/cases`, `review/scripts` | The review's projects and its scripts (`idx.sh`, `cmp.sh`, `tsc.mjs`); TypeScript kept as `.txt`. `fixed-build.out.txt` is the author's run with the final build, `compiler.out.txt` what `tsc.mjs` prints for the project |
 
+
+## s39 — why each pair is still lacking after step 2 (`spikes/s39-what-still-lacks-after-step-2/`)
+
+| File | What it is |
+|---|---|
+| `n8n/` | `s20-what-still-lacks/why-lacking.mjs` on the n8n index and the 80-project card of the build of `f2abfd0`: `s1-summary.json` (the card totals), `why-lacking-summary.txt`, `why-lacking.json`, and each of the 5,080 lacking pairs in `why-lacking-pairs.jsonl.gz` |
+| `vscode/` | The same for vscode's 33,251 lacking pairs, the first run of the script on that corpus. The summary's first line and its `$N8N` are the script's fixed text |
+| `one-card-summary.mjs` | Writes the summary and cards directory `why-lacking.mjs` expects from a card of a corpus scored as one program: `node one-card-summary.mjs <card.json> <cards dir> <summary.json>` |
+| `probe/` | A small project for the largest groups (TypeScript kept as `.txt`) and `edges.out.txt`, every call edge the build of `f2abfd0` stores for it |
+| `findings.txt` | How it was run, the cross-checks, the totals, and for each large group what was and was not checked against the resolver |
+
+`why-lacking.mjs` reads the memory limit of its child from `WHY_LACKING_CHILD_MB` since this
+spike (default 4096): vscode as one program needs more, and was run with 13000.

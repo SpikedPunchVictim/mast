@@ -2769,3 +2769,70 @@ to the one row and the ordinary walk had not found it, which nobody could write.
 - A state directory made on this branch before this commit has no marked edges until a
   full index: the column is added, the rows are not rewritten.
 
+
+## Why each pair is still lacking after step 2, n8n and vscode (2026-10-12): spike only
+
+**Asked.** With step 2 in, what the remaining gap is made of on both corpora: how much of
+it a walk over declarations reaches, how much needs the compiler's inference, and which
+groups are large enough for a rule. The classification of s20 had been run again at each
+stage on n8n (last in s33, 5,887 pairs) and never on vscode.
+
+**Checked first.** `FINDINGS.md` §1 and §3 were searched for a classification of lacking
+pairs and for the groups named below: nothing. This proposal already holds s20, s25 and
+s33 for n8n, and the reserve rule for `accessor.get(IX)` for vscode; none classifies
+vscode's lacking pairs.
+
+**Measured** (`spikes/s39-what-still-lacks-after-step-2/`, build of `f2abfd0`; distinct
+call pairs, each classified by its first call site; both cross-checks against the cards
+pass with none not found again):
+
+| | n8n, 80 projects | vscode, one program |
+|---|---|---|
+| Lacking pairs | 5,080 | 33,251 |
+| A walk over declarations reaches the compiler's target | 2,754 (54.2%) | 11,528 (34.7%) |
+| The same, plus a generic step read off the call | 140 (2.8%) | 719 (2.2%) |
+| Needs inference | 2,177 (42.9%) | 20,155 (60.6%) |
+| Declarations lead elsewhere | 9 (0.2%) | 849 (2.6%) |
+
+The first row is an upper bound under the compiler's own name binding. It does not say
+the resolver could take the step.
+
+**The largest groups.** Each count is lacking pairs of that description: what a rule for
+it could place at most, not a gain, and nothing about the wrong edges it would add.
+"Probed" means a small project of that shape, indexed with this build, stores no edge
+(`probe/`).
+
+| | Group | Pairs | Checked against the resolver |
+|---|---|---|---|
+| V1 | vscode: the receiver was set from `this._register(…)`, declared `<T>(o: T): T`. The script counts these as needing inference. 990 more were set from `….add(…)` | 5,082 | Probed with `this._register(new Emitter())`. Of 6,176 places in the source where a name is set from `_register(`, 5,112 give it `new` directly (a text count of sites, not of these pairs) |
+| V2 | vscode: the call is inside a class declared in a function body, or a class expression | 1,637 | Probed |
+| N1 | n8n: `this.helpers.m()` on a `this` parameter: `helpers` is a property of an object type literal behind an alias, or of an interface, typed with an intersection of interfaces | 988 | Probed for the object type literal, with one name and with an intersection. Not probed for an interface's property typed with an intersection |
+| V3 | vscode: the call is in the initializer of a top-level constant that is not a function | 836 | No |
+| V4 | vscode: a parent written `extends ns.X`, `ns` a namespace import (263 more have an annotation written `ns.T`) | 700 | Probed for the parent |
+| N4 | n8n: through a destructured binding | 336 | Probed for `const { request } = this.helpers; request()` |
+| N2 | n8n: `this` is the `this` parameter of a method of an object literal | 273 | Probed |
+| N3 | n8n: `this.m()` on a `this` parameter that is a union | 224 | Not explained: the probe of that shape has its edge |
+
+The rest of vscode's "declared" pairs is a long tail: with nothing special about where
+the call sits there are 10,106, and beyond the groups above the largest hold a few
+hundred each. None of the tail was checked. 751 vscode pairs are marked by the script as
+ones a written rule seems to cover; about 400 of them are V4, and none was reproduced
+(`findings.txt`, V6).
+
+**What it says about the choice.** Inferred from the table, not measured:
+
+- V1 is one rule beside the generic step of s34: the argument at the type parameter's
+  position is read when it is written `new X(…)`, as a bare name is now. It is the largest
+  single group on either corpus, 15% of vscode's lacking pairs before `.add`.
+- N1 is the largest on n8n, 19% of its lacking pairs, and is two steps the resolver does
+  not take: a member of an object type literal, and a member's type written as an
+  intersection of names.
+- After those two, each further group is at most 7% of its corpus's lacking pairs, and 61%
+  of vscode's and 43% of n8n's are counted as needing inference whatever rules are
+  written (V1 moves 5,082 of vscode's out of that count).
+
+**Proposed, not started.** A spike for V1 and one for N1, each counting what the rule
+would place and what it would place wrongly on both corpora before anything is built.
+P3 stays in reserve; this run gives one more number for its cost: the script's one
+vscode program needs more than 4 GB to answer for 33,251 call sites and ran in 86 s with
+13 GB allowed.

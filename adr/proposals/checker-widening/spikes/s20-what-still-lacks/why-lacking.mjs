@@ -99,7 +99,9 @@ async function parent() {
     const out = join(scratch, `${slug}.out.json`);
     writeFileSync(job, JSON.stringify({ root, db: resolve(db), tsconfig: m.tsconfig, prefix: m.prefix, pairs: want[m.i], shapes: Object.fromEntries(want[m.i].map((k) => [k, cardShape.get(k)])), out }));
     const started = Date.now();
-    const proc = spawn(process.execPath, ['--max-old-space-size=4096', fileURLToPath(import.meta.url), '--child', job], { stdio: ['ignore', 'inherit', 'inherit'] });
+    // 4096 holds any one n8n project; a corpus scored as one program (vscode, s39) needs more.
+    const childMb = process.env.WHY_LACKING_CHILD_MB ?? '4096';
+    const proc = spawn(process.execPath, [`--max-old-space-size=${childMb}`, fileURLToPath(import.meta.url), '--child', job], { stdio: ['ignore', 'inherit', 'inherit'] });
     proc.on('exit', (code) => {
       console.error(`${m.project}: exit ${code}, ${Date.now() - started} ms, ${want[m.i].length} pairs wanted`);
       if (code === 0 && existsSync(out)) results.set(m.i, JSON.parse(readFileSync(out, 'utf8')));
