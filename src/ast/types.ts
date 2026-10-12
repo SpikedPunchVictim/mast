@@ -141,6 +141,33 @@ export interface TypedMember {
    * names the owner, and the caller's file says which class.
    */
   readonly argument?: number;
+  /**
+   * The type named is generic and written with the declaration's own type
+   * parameter as this one of its type arguments, counted from 0, and with
+   * that parameter nowhere else in them. Without `argument`, the record is
+   * about what a function returns (`make<T>(…): Ref<T>`), which then carries
+   * whatever type argument a call of it writes. With `argument`, the record
+   * names the type of the parameter at that position and not what the call
+   * returns: the call returns the type the value given there carries
+   * (`use<T>(ref: Ref<T>): T`).
+   */
+  readonly typeArgument?: number;
+  /**
+   * The record is about a constant of the file set to a call of a function
+   * with one type argument written (`const ref = make<X>(…)`), and about no
+   * member: `name` is the constant, there is no owner, and the record's
+   * `toName` is `X`. Stored in `made_constants`.
+   */
+  readonly madeBy?: MadeBy;
+}
+
+/** The function a constant was set to a call of, placed as a record's own name is. */
+export interface MadeBy {
+  readonly name: string;
+  /** As `EdgeRecord.importModule`. */
+  readonly importModule?: string | null;
+  /** The constant is declared in an `export` statement. */
+  readonly isExported: boolean;
 }
 
 /**

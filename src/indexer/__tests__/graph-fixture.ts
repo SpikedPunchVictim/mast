@@ -213,15 +213,20 @@ export async function expectEdgeRows(
 
 /**
  * One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself|what argument N constructs)`,
- * and `file:function() is …` for what a function returns.
+ * and `file:function() is …` for what a function returns. A generic type of the declaration's own type parameter is
+ * `file:Type, carrying its type argument at N` for what is returned, and `what argument N carries, as file:Type at N`
+ * for a parameter the call returns the type argument of.
  */
 const MEMBER_TYPE_LINES = sql<{ line: string }>`
   SELECT CASE WHEN m.is_static = 1 THEN 'static ' ELSE '' END || of.path || ':' || o.name ||
          CASE WHEN m.member = '' THEN '' ELSE '.' || m.member END ||
          CASE WHEN m.is_call = 1 THEN '()' ELSE '' END || ' is ' ||
          CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END ||
-         CASE WHEN m.argument IS NOT NULL THEN 'what argument ' || m.argument || ' constructs'
-              WHEN m.is_self = 1 THEN 'itself' ELSE tf.path || ':' || t.name END AS line
+         CASE WHEN m.argument IS NOT NULL AND m.type_argument IS NOT NULL THEN 'what argument ' || m.argument || ' carries, as ' || tf.path || ':' || t.name || ' at ' || m.type_argument
+              WHEN m.argument IS NOT NULL THEN 'what argument ' || m.argument || ' constructs'
+              WHEN m.is_self = 1 THEN 'itself'
+              WHEN m.type_argument IS NOT NULL THEN tf.path || ':' || t.name || ', carrying its type argument at ' || m.type_argument
+              ELSE tf.path || ':' || t.name END AS line
   FROM member_types m
   JOIN symbols o ON o.id = m.owner_id JOIN files of ON of.id = o.file_id
   JOIN symbols t ON t.id = m.type_id  JOIN files tf ON tf.id = t.file_id`;
@@ -262,6 +267,8 @@ export interface StoredRowsDump {
   readonly chainReads: readonly string[];
   /** One line per constant a file exports with a stored type. */
   readonly constantTypes: readonly string[];
+  /** One line per constant set to a call that writes one type argument. */
+  readonly madeConstants: readonly string[];
 }
 
 /**
@@ -320,6 +327,12 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
       constantTypes: await lines(sql<{ line: string }>`
         SELECT f.path || ':' || c.name || ' is ' || tf.path || ':' || ts.name || '@' || ts.line AS line
         FROM constant_types c JOIN files f ON f.id = c.file_id
+        JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
+      madeConstants: await lines(sql<{ line: string }>`
+        SELECT CASE WHEN c.is_exported = 1 THEN 'exported ' ELSE '' END || f.path || ':' || c.name || ' is made by ' ||
+               mf.path || ':' || ms.name || '@' || ms.line || ' for ' || tf.path || ':' || ts.name || '@' || ts.line AS line
+        FROM made_constants c JOIN files f ON f.id = c.file_id
+        JOIN symbols ms ON ms.id = c.maker_id JOIN files mf ON mf.id = ms.file_id
         JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
     };
   } finally {

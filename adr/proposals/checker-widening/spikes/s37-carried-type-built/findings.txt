@@ -1,0 +1,61 @@
+Stage 5 (the carried-type rule): what the review found, and what each finding became
+====================================================================================
+
+The review was a separate pass given the uncommitted first build and told to find where it
+was wrong. Its projects, scripts and first-build output are in review/. Each finding below
+was run again by the author before anything was changed.
+
+W1  A generic alias the compiler does not infer through.            -> D195, fixed
+    First build: `withDefault<T = Fallback>(token: Token<T>): T` with
+    `type Token<T> = string | symbol` and `const STORE = createToken<Store>(…)` stored an
+    edge to `Store.read`; the compiler names `Fallback.read` (and `Base.read` for
+    `T extends Base`). review/cases/p8, and p3 for 29 alias bodies: five of them wrong
+    (`string`, `string | symbol`, a named interface, `unknown`, `any`) and `keyof T` an edge
+    where the compiler has none.
+    Author: confirmed with tsc on a project of their own (the call returns `Fallback` and
+    `Base` through the alias, `Store` through an interface, for both a default and a
+    constraint), and as a failing test.
+    A first fix refused a type parameter with a default or a constraint. The author then ran
+    `keyof T` with a bare type parameter on that build: still an edge to `A.read` where the
+    compiler has `{ a: any; read: any }`. Replaced: the generic type must be an interface or
+    a class. That gives up the aliases the compiler does infer through (22 of the 29 in p3).
+    Final build on the review's six projects (cases/*/fixed-build.out.txt): 131 call sites
+    the compiler was asked about, 24 edges stored to a `.read`, none where the compiler
+    names another declaration or none.
+
+W2  A module augmentation adds a signature to the interface.        -> not new, D192 is open
+    `declare module './lib' { interface Acc { get(id: Ref<A>): … } }` in another file: the
+    edge follows the one signature the interface's own file has. D192 is the same thing for
+    a return type. The review's file was deleted after its run; not run again by the author,
+    and not run on the commit before this change.
+
+C1  An index made on this branch before this change.                 -> as decided for 1.4.0
+    The new column and table are in `CREATE TABLE IF NOT EXISTS` with no migration and no
+    schema bump: schema 1.4.0 is not released. An index made with an earlier build of this
+    branch fails on its next run (`no such column: m.type_argument`) and has to be deleted.
+    The review produced the old schema by dropping the column and table. Not run again.
+
+C2  `findFilesWithEdgesInto` bound its id list twice.                -> D196, fixed
+    review: 16,501 files, 16,400 deleted, incremental run: `SqliteError: too many SQL
+    variables`, exit 1. Author: a failing test with 34,000 paths, same error. Now two
+    queries. The two lookups of a name among the files behind a module's stars bound three
+    more parameters than their batch allowed for; they reserve them now, with no test.
+
+Code reading
+    - the OR over two joined tables used neither index: gone with C2's fix.
+    - `madeConstantOf` has no memo: left. The n8n and vscode index times are in the
+      proposal; neither has constants behind deep barrels.
+    - `carried.type === type.name` in `emitReturnTypes` could not be false: removed.
+    - the comment on `carriedIn`: reworded.
+
+Spec
+    - "for an alias it does the same from the alias's own arguments": false, rewritten (W1).
+
+Held, by the review's account (first build, counts not taken by the author): shadowing of
+the constant's name (cases/p2, p5), argument forms, consumer forms, maker and type-argument
+forms, 22 barrel forms (p4), and edit sequences on p6, each compared with a full index. Of the edit sequences only those in
+`carried-type-edges.test.ts` were run on the final build; the review's own were not kept
+as a script.
+
+Not checked by anyone: query-time refresh under `mast serve`; circular `export *`;
+`export type *`; `.mts`; a JavaScript caller.

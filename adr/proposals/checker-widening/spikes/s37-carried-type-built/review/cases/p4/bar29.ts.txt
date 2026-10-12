@@ -1,0 +1,4 @@
+export * from './a';
+import { RB } from './b';
+namespace N { export const RA = RB }
+export import RA = N.RA;

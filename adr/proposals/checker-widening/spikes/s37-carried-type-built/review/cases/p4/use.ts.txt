@@ -1,0 +1,49 @@
+import { RA as R1 } from './bar1';
+import { RA as R2 } from './bar2';
+import { RA as R3 } from './bar3';
+import { RA as R4 } from './bar4';
+import { RA as R5 } from './bar5';
+import { RA as R6 } from './bar6';
+import { RA as R7 } from './bar7';
+import { RA as R10 } from './bar10';
+import { RA as R16 } from './bar16';
+import { RA as R19 } from './bar19';
+import { RA as R20 } from './bar20';
+import { RA as R21 } from './bar21';
+import { RA as R22 } from './bar22';
+import { RA as R23 } from './bar23';
+import { RA as R24 } from './bar24';
+import { RA as R26 } from './bar26';
+import { RA as R27 } from './bar27';
+import { RA as R28 } from './bar28';
+import { RA as R29 } from './bar29';
+import { RA as R30 } from './bar30';
+import { RA as R18 } from './own18';
+import RDflt from './dflt';
+import { RB as R25 } from './bar25';
+import { get } from './lib';
+export function u1(): void { get(R1).read(); }
+export function u2(): void { get(R2).read(); }
+export function u3(): void { get(R3).read(); }
+export function u4(): void { get(R4).read(); }
+export function u5(): void { get(R5).read(); }
+export function u6(): void { get(R6).read(); }
+export function u7(): void { get(R7).read(); }
+export function u10(): void { get(R10).read(); }
+export function u16(): void { get(R16).read(); }
+export function u18(): void { get(R18).read(); }
+export function u19(): void { get(R19).read(); }
+export function u20(): void { get(R20).read(); }
+export function u21(): void { get(R21).read(); }
+export function u22(): void { get(R22).read(); }
+export function u23(): void { get(R23).read(); }
+export function u24(): void { get(R24).read(); }
+export function u25(): void { get(R25).read(); }
+export function u26(): void { get(R26).read(); }
+export function u27(): void { get(R27).read(); }
+export function u28(): void { get(R28).read(); }
+export function u29(): void { get(R29).read(); }
+export function u30(): void { get(R30).read(); }
+export function uDflt(): void { get(RDflt).read(); }
+import { RA as ROK } from './barOK';
+export function uOK(): void { get(ROK).read(); }

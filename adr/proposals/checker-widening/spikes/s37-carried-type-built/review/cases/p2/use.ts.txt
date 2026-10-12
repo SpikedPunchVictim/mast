@@ -1,0 +1,45 @@
+import { Acc, RA, RB, RD, PA, PD, HA, getDef, getCon, getH, Base, Ref, B, SubAcc, SubAcc2, Merged, RNs, RAlias, RBox, RProm, RArr, RInter, RUndef, RParen, RRead, one, two, ROpt } from './lib';
+import { RB as Renamed } from './lib';
+export function phantomDefault(): void { getDef(PA).read(); }
+export function phantomConstraint(): void { getCon(PD).read(); }
+export function aliasOfNamed(): void { getH(HA).read(); }
+export function explicitTypeArg(a: Acc): void { a.get<Base>(RD).read(); }
+export function spreadBefore(a: Acc): void { a.second(...([] as const), RA, RB).read(); }
+export function spreadBefore2(a: Acc): void { const pre = [RA] as const; a.second(...pre, RB).read(); }
+export function overridden(a: SubAcc): void { a.get(RA).read(); }
+export function overridden2(a: SubAcc2): void { a.get(RA).read(); }
+export function merged(a: Merged): void { a.get(RA).read(); }
+export function renamed(a: Acc): void { a.get(Renamed).read(); }
+export function asCast(a: Acc): void { a.get(RA as unknown as Ref<B>).read(); }
+export function nonNull(a: Acc): void { a.get(RA!).read(); }
+export function paren(a: Acc): void { a.get((RA)).read(); }
+export function satisfied(a: Acc): void { a.get(RA satisfies Ref<unknown>).read(); }
+export function angle(a: Acc): void { a.get(<Ref<B>><unknown>RA).read(); }
+export function ns(a: Acc): void { a.get(RNs).read(); }
+export function alias(a: Acc): void { a.get(RAlias).read(); }
+export function box(a: Acc): void { a.get(RBox).read(); }
+export function prom(a: Acc): void { a.get(RProm).then(); }
+export function arr(a: Acc): void { a.get(RArr).pop(); }
+export function inter(a: Acc): void { a.get(RInter).read(); }
+export function undef(a: Acc): void { a.get(RUndef)!.read(); }
+export function parenT(a: Acc): void { a.get(RParen).read(); }
+export function readonlyT(a: Acc): void { a.get(RRead).read(); }
+export function multi(a: Acc): void { a.get(one).read(); a.get(two).read(); }
+export function opt(a: Acc): void { a.get(ROpt).read(); }
+export function destructured(a: Acc, { RA }: { RA: Ref<B> }): void { a.get(RA).read(); }
+export function forOf(a: Acc): void { for (const RA of [RB]) a.get(RA).read(); }
+export function caught(a: Acc): void { try { } catch (RA: any) { a.get(RA as Ref<B>); a.get(RA).read(); } }
+export function hoistedVar(a: Acc): void { a.get(RA).read(); var RA = RB; }
+export function closure(a: Acc): void { [RB].forEach((RA) => a.get(RA).read()); }
+export function closure2(a: Acc): void { [RB].forEach(function (RA) { a.get(RA).read(); }); }
+export function arrayDestr(a: Acc): void { const [RA] = [RB]; a.get(RA).read(); }
+export function innerLater(a: Acc): void { { a.get(RA).read(); } }
+export namespace Inner { const RA = RB; export function inNs(a: Acc): void { a.get(RA).read(); } }
+export class K { constructor(private a: Acc) {} m(RA: Ref<B>): void { this.a.get(RA).read(); } static { const RA = RB; const a = null as unknown as Acc; a.get(RA).read(); } }
+export const arrowShadow = (a: Acc, RA: Ref<B>): void => { a.get(RA).read(); };
+export function withIn(a: Acc): void { if (Math.random()) { const RA = RB; a.get(RA).read(); } }
+export function switchCase(a: Acc, n: number): void { switch (n) { case 1: const RA = RB; a.get(RA).read(); } }
+export function labelFor(a: Acc): void { for (let RA = RB; ;) { a.get(RA).read(); break; } }
+export function nestedFnParam(a: Acc): void { function g(RA: Ref<B>): void { a.get(RA).read(); } g(RB); }
+export function defaultParam(a: Acc, RA = RB): void { a.get(RA).read(); }
+export function restParam(a: Acc, ...RA: Ref<B>[]): void { a.get(RA[0]!).read(); }

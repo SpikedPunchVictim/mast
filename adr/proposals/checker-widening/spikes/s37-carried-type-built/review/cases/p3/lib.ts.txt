@@ -1,0 +1,130 @@
+export interface Ref<T> { type: T }
+export interface Handle { h: string }
+export interface Base { read(): void }
+export interface A extends Base { read(): void; a: 1 }
+export interface B extends Base { read(): void; b: 2 }
+export type Wrap<T> = Ref<B>;
+export interface Empty<T> {}
+export class Cls<T> { x = 1 }
+export type T_prim<T> = string;
+export function make_prim<T>(id: string): T_prim<T> { return id as never; }
+export function get_prim<T = B>(id: T_prim<T>): T { return id as never; }
+export const C_prim = make_prim<A>("x");
+export type T_unionPrim<T> = string | symbol;
+export function make_unionPrim<T>(id: string): T_unionPrim<T> { return id as never; }
+export function get_unionPrim<T = B>(id: T_unionPrim<T>): T { return id as never; }
+export const C_unionPrim = make_unionPrim<A>("x");
+export type T_brand<T> = string & { __brand: "k" };
+export function make_brand<T>(id: string): T_brand<T> { return id as never; }
+export function get_brand<T = B>(id: T_brand<T>): T { return id as never; }
+export const C_brand = make_brand<A>("x");
+export type T_brandT<T> = string & { __t?: T };
+export function make_brandT<T>(id: string): T_brandT<T> { return id as never; }
+export function get_brandT<T = B>(id: T_brandT<T>): T { return id as never; }
+export const C_brandT = make_brandT<A>("x");
+export type T_named<T> = Handle;
+export function make_named<T>(id: string): T_named<T> { return id as never; }
+export function get_named<T = B>(id: T_named<T>): T { return id as never; }
+export const C_named = make_named<A>("x");
+export type T_namedGeneric<T> = Map<string, string>;
+export function make_namedGeneric<T>(id: string): T_namedGeneric<T> { return id as never; }
+export function get_namedGeneric<T = B>(id: T_namedGeneric<T>): T { return id as never; }
+export const C_namedGeneric = make_namedGeneric<A>("x");
+export type T_otherInst<T> = Ref<B>;
+export function make_otherInst<T>(id: string): T_otherInst<T> { return id as never; }
+export function get_otherInst<T = B>(id: T_otherInst<T>): T { return id as never; }
+export const C_otherInst = make_otherInst<A>("x");
+export type T_objLit<T> = { readonly tag: string };
+export function make_objLit<T>(id: string): T_objLit<T> { return id as never; }
+export function get_objLit<T = B>(id: T_objLit<T>): T { return id as never; }
+export const C_objLit = make_objLit<A>("x");
+export type T_unionObj<T> = { a: 1 } | { b: 2 };
+export function make_unionObj<T>(id: string): T_unionObj<T> { return id as never; }
+export function get_unionObj<T = B>(id: T_unionObj<T>): T { return id as never; }
+export const C_unionObj = make_unionObj<A>("x");
+export type T_tuple<T> = [string];
+export function make_tuple<T>(id: string): T_tuple<T> { return id as never; }
+export function get_tuple<T = B>(id: T_tuple<T>): T { return id as never; }
+export const C_tuple = make_tuple<A>("x");
+export type T_arr<T> = string[];
+export function make_arr<T>(id: string): T_arr<T> { return id as never; }
+export function get_arr<T = B>(id: T_arr<T>): T { return id as never; }
+export const C_arr = make_arr<A>("x");
+export type T_fn<T> = () => void;
+export function make_fn<T>(id: string): T_fn<T> { return id as never; }
+export function get_fn<T = B>(id: T_fn<T>): T { return id as never; }
+export const C_fn = make_fn<A>("x");
+export type T_fnT<T> = () => T;
+export function make_fnT<T>(id: string): T_fnT<T> { return id as never; }
+export function get_fnT<T = B>(id: T_fnT<T>): T { return id as never; }
+export const C_fnT = make_fnT<A>("x");
+export type T_cond<T> = T extends string ? Handle : Ref<T>;
+export function make_cond<T>(id: string): T_cond<T> { return id as never; }
+export function get_cond<T = B>(id: T_cond<T>): T { return id as never; }
+export const C_cond = make_cond<A>("x");
+export type T_condUse<T> = T extends Base ? Ref<T> : never;
+export function make_condUse<T>(id: string): T_condUse<T> { return id as never; }
+export function get_condUse<T = B>(id: T_condUse<T>): T { return id as never; }
+export const C_condUse = make_condUse<A>("x");
+export type T_ident<T> = T;
+export function make_ident<T>(id: string): T_ident<T> { return id as never; }
+export function get_ident<T = B>(id: T_ident<T>): T { return id as never; }
+export const C_ident = make_ident<A>("x");
+export type T_orUndef<T> = T | undefined;
+export function make_orUndef<T>(id: string): T_orUndef<T> { return id as never; }
+export function get_orUndef<T = B>(id: T_orUndef<T>): T { return id as never; }
+export const C_orUndef = make_orUndef<A>("x");
+export type T_refArr<T> = Ref<T[]>;
+export function make_refArr<T>(id: string): T_refArr<T> { return id as never; }
+export function get_refArr<T = B>(id: T_refArr<T>): T { return id as never; }
+export const C_refArr = make_refArr<A>("x");
+export type T_refRef<T> = Ref<Ref<T>>;
+export function make_refRef<T>(id: string): T_refRef<T> { return id as never; }
+export function get_refRef<T = B>(id: T_refRef<T>): T { return id as never; }
+export const C_refRef = make_refRef<A>("x");
+export type T_viaRef<T> = Ref<T>;
+export function make_viaRef<T>(id: string): T_viaRef<T> { return id as never; }
+export function get_viaRef<T = B>(id: T_viaRef<T>): T { return id as never; }
+export const C_viaRef = make_viaRef<A>("x");
+export type T_mapped<T> = { [K in keyof T]: T[K] };
+export function make_mapped<T>(id: string): T_mapped<T> { return id as never; }
+export function get_mapped<T = B>(id: T_mapped<T>): T { return id as never; }
+export const C_mapped = make_mapped<A>("x");
+export type T_keyofT<T> = keyof T;
+export function make_keyofT<T>(id: string): T_keyofT<T> { return id as never; }
+export function get_keyofT<T = B>(id: T_keyofT<T>): T { return id as never; }
+export const C_keyofT = make_keyofT<A>("x");
+export type T_ctor<T> = new () => T;
+export function make_ctor<T>(id: string): T_ctor<T> { return id as never; }
+export function get_ctor<T = B>(id: T_ctor<T>): T { return id as never; }
+export const C_ctor = make_ctor<A>("x");
+export type T_recordT<T> = Record<string, T>;
+export function make_recordT<T>(id: string): T_recordT<T> { return id as never; }
+export function get_recordT<T = B>(id: T_recordT<T>): T { return id as never; }
+export const C_recordT = make_recordT<A>("x");
+export type T_unionWithOther<T> = Ref<T> | Ref<B>;
+export function make_unionWithOther<T>(id: string): T_unionWithOther<T> { return id as never; }
+export function get_unionWithOther<T = B>(id: T_unionWithOther<T>): T { return id as never; }
+export const C_unionWithOther = make_unionWithOther<A>("x");
+export type T_indexed<T> = Ref<T>["type"];
+export function make_indexed<T>(id: string): T_indexed<T> { return id as never; }
+export function get_indexed<T = B>(id: T_indexed<T>): T { return id as never; }
+export const C_indexed = make_indexed<A>("x");
+export type T_wrapA<T> = Wrap<T>;
+export function make_wrapA<T>(id: string): T_wrapA<T> { return id as never; }
+export function get_wrapA<T = B>(id: T_wrapA<T>): T { return id as never; }
+export const C_wrapA = make_wrapA<A>("x");
+export type T_unknownAlias<T> = unknown;
+export function make_unknownAlias<T>(id: string): T_unknownAlias<T> { return id as never; }
+export function get_unknownAlias<T = B>(id: T_unknownAlias<T>): T { return id as never; }
+export const C_unknownAlias = make_unknownAlias<A>("x");
+export type T_anyAlias<T> = any;
+export function make_anyAlias<T>(id: string): T_anyAlias<T> { return id as never; }
+export function get_anyAlias<T = B>(id: T_anyAlias<T>): T { return id as never; }
+export const C_anyAlias = make_anyAlias<A>("x");
+export function make_Empty<T>(id: string): Empty<T> { return id as never; }
+export function get_Empty<T = B>(id: Empty<T>): T { return id as never; }
+export const C_Empty = make_Empty<A>("x");
+export function make_Cls<T>(id: string): Cls<T> { return id as never; }
+export function get_Cls<T = B>(id: Cls<T>): T { return id as never; }
+export const C_Cls = make_Cls<A>("x");

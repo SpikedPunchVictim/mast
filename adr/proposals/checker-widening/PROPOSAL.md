@@ -2513,3 +2513,119 @@ shape, no guard needed), this is the smaller gain for the larger risk.
 
 **Open, for the user.** Recommended: hold step 2 in reserve with what is measured here,
 and if one of the two is built, build the decorator rule. Not built until answered.
+
+## Stage 5, the carried-type rule, built (2026-10-12), D195 and D196 filed
+
+Chosen after the two spikes above: step 2 stays in reserve, and the reserve rule for
+vscode's `accessor.get(IX)` is built, as a general rule that does not name vscode's types.
+
+**Checked first** (`FINDINGS.md` §1 and §3, and the sections above). No committed journal
+holds what a generic call returns for a constant given to it; s35's simulation is the only
+prior measurement and is what this build is measured against. No dead hypothesis covers it.
+
+**The rule as built** (`MAST_SPEC.md` §10.3.1, "A call that returns what the constant it is
+given was made for"). Three things are stored, each by the file that writes it:
+
+- a top-level function of one type parameter `T` that returns `G<…T…>` stores the place of
+  `T` among the type arguments (`member_types.type_argument`);
+- a top-level `const x = make<X>(…)`, bare callee, one type argument naming one type, no
+  annotation, stores the function's row and the row of `X` (`made_constants`, a new table);
+- a method or function `get<T>(id: G<…T…>): T`, with `T` in no other parameter and one
+  signature, stores the position of the parameter, `G` and the place of `T`.
+
+The walk puts them together at `a.get(x)`: it finds the constant by the bare name (the
+calling file's own, the module's exported one, or the one of the single file behind its
+stars), requires the function that made it to return the same `G` by its row with `T` at
+the same place, requires `G` to be an interface or a class, and goes on from `X`. Schema
+1.4.0 is not out and is not bumped: an index made on this branch before this commit has to
+be deleted (the review's C1, as for stage 4).
+
+**How the tests came to be.** The code was written before its tests were seen to fail,
+which is not the order this repository asks for. What stands in for the red runs is
+`spikes/s37-carried-type-built/mutants.py`: 28 single mutations of the final build, each a
+guard or a lookup removed, of which 27 fail a test. The 28th is the place of the type
+argument in the text an incremental run compares (`readMemberTypes`): kept with no test
+that needs it, as stage 4's position is, since the function's file cannot change that place
+without being written again and the holders of its rows are resolved again for that. A
+test moves the place in each of the two files and compares with a full index. The two
+fixes that followed the review were each written test first.
+
+**The review** (`spikes/s37-carried-type-built/findings.txt`) was given the first build
+before any commit. It compared the calls of scratch projects with the compiler and ran
+edit sequences, an incremental index against a full one at each step.
+
+- Wrong edges: one cause, D195. The first build read the type argument through any generic
+  type. Through an alias the compiler infers from what the alias stands for:
+  `type Token<T> = string | symbol` gives it nothing and the call returns the default or
+  the constraint of `T`. A first fix (no default, no constraint) was replaced after the
+  author ran `type Keys<T> = keyof T` on it and still got an edge the compiler does not
+  have. The rule now reads an interface or a class only. With the final build, run by the
+  author on the review's six projects: 131 call sites asked of the compiler, 24 edges
+  stored, none placed elsewhere by the compiler.
+- A crash, D196: one query of `findFilesWithEdgesInto` bound its list of file ids twice,
+  and an incremental run over more than 16,383 changed files failed with `too many SQL
+  variables`. Two queries now.
+- Incremental: the review found no step that differed, on the first build. On the final
+  build only the 20 steps of the test file were run.
+- A module augmentation that adds a signature to the interface is followed past, as D192
+  (open) has it for a return type. Not run on the commit before this one.
+
+**Measured** with the final build against the cards of `13071ca`
+(`spikes/s37-carried-type-built/`). The first build had the same vscode figures
+(`first-build-vscode-analysis.out.txt`).
+
+| Card | Agree, before → after | Lacks, before → after | Wrong, before → after |
+|---|---|---|---|
+| vscode | 200,417 → 202,583 (+2,166) | 35,683 → 33,517 | 248 → 249 |
+| n8n, 80 projects | 61,635 → 61,635 | 5,098 → 5,098 | 1 → 1 |
+| n8n `packages/cli` | 23,094 → 23,094 | 1,116 → 1,116 | 0 → 0 |
+| n8n `packages/core` | 1,148 → 1,148 | 56 → 56 | 0 → 0 |
+| nest | 4,084 → 4,084 | 319 → 319 | 0 → 0 |
+| mast | +28, all in code this commit adds | 42 → 42 | 0 → 0 |
+| the fixture | +15, the new `carried-type` package | +6, by design | 4 → 4 |
+
+s35's simulation gave 2,212 pairs for vscode; 2,166 were reached and the 46 others were not
+opened. The one pair newly wrong is `saveSelectedEditors` in
+`src/vs/workbench/contrib/files/browser/fileCommands.ts`: the receiver is narrowed by
+`instanceof EmbeddedCodeEditorWidget` and the edge is to the declared type's
+`ICodeEditor.getModel`, the kind accepted earlier. s35 counted 4 narrowed sites; whether
+this is one of them, and why the other three are not newly wrong, was not looked at.
+
+What the vscode index stores (counted from the graph of the final build): 823 constants,
+817 of them made by `createDecorator` (605 by the one in `src/vs`, 212 by its copy in
+`extensions/copilot`); 38 members that return what an argument carries; 391 files whose
+walk read the row of a function that made a constant. So the gain is one function's
+constants, as stage 4's was one callee.
+
+**A second codebase was looked for and not found** (`backstage.out.txt`, commit
+`25463a867ce7`, a copy with no install). backstage's `useApi<T>(apiRef: ApiRef<T>): T` is
+stored as a function that returns what its argument carries, and no constant given to it is
+read: 0 files. Read at the source, not counted site by site: of the 68 top-level constants
+set to `createApiRef<…>`, 18 are written `createApiRef<X>().with({…})`, a call on what the
+call returns, which the rule does not read; the others import the function by its package
+name, which does not resolve in a copy with no install. `ApiRef` there is also an alias,
+which the final rule would not read either. nest stores no constant and n8n 14, and
+neither's card changed. The rule's generality
+therefore rests on its unit tests and the review's projects, and on one codebase.
+
+**Cost.** The n8n index timed in turn with a build of `92d9a16` (the same `src/` as
+`13071ca`), two runs each, nothing else of the session running
+(`n8n-index-timing.out.txt`): parse 48.1 s and 47.4 s before, 48.7 s and 47.8 s after;
+edges 22.5 s and 20.4 s before, 21.3 s and 20.8 s after. The difference between builds is
+inside the difference between two runs of one build. vscode, where the rule does its work,
+was not timed in turn: its three whole-index runs on this branch took 375 s, 319 s and
+324 s against 368 s for the baseline card, each with other work on the machine.
+
+**Left as it is.**
+
+- A parameter with no annotation that takes the value in a callback
+  (`invokeFunction(accessor => accessor.get(IX).m())`): the parameter has no stored type.
+  How many vscode sites this is was not counted; the fixture has one (`inACallback`).
+- A generic type that is an alias, including those the compiler does infer through.
+- A function with two type parameters (`refineServiceDecorator`, 17 constants in vscode),
+  a builder (`make<X>().with(…)`), a constant with an annotation, a constant re-exported by
+  name or exported in a list after it is declared.
+- The lookups of a name among the files behind a module's stars reserve their parameters
+  now, with no test: it would take 32,764 files behind one module.
+- Not checked: query-time refresh under `mast serve`, circular `export *`, `export type *`,
+  `.mts`, a JavaScript caller.

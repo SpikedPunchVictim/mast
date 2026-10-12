@@ -379,3 +379,15 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `other-corpora.sh` | Writes the tracked files of a checkout to a scratch dir with `git archive`, indexes them there and runs s23's two scripts. The checkout is only read |
 | `other/` | Its results for directus, langchainjs, opentelemetry-js, strapi, pulumi and backstage, with the commit of each in `commits.txt`. No scorecard: the Q4 lines say nothing |
 
+
+## s37 — the carried-type rule, built (`spikes/s37-carried-type-built/`)
+
+| File | What it is |
+|---|---|
+| `*-compare.out.txt`, `vscode-analysis.out.txt`, `n8n-80.json` | `eval-suite/graph-scorecard.mjs compare`, `s16-interface-method-rows/analyse.mjs` and the 80-project card of the final build, against the cards of `13071ca` |
+| `first-build-vscode-analysis.out.txt` | The same analysis for the first build, the one the review was given |
+| `n8n-index-timing.out.txt` | The n8n index timed in turn with a build of `92d9a16` and this one |
+| `mutants.py`, `mutants.out.txt` | 28 single mutations of the final build, each run against `carried-type-edges.test.ts` and `in-list-batching.test.ts`. Changes `src/` while it runs and puts each file back |
+| `other-corpus.sh`, `backstage.out.txt` | The tracked files of a checkout written to a scratch dir with `git archive`, indexed there, and what the rule stored and read counted from the graph. The checkout is only read. No scorecard |
+| `findings.txt` | What the review found and what each finding became |
+| `review/cases`, `review/scripts` | The review's seven projects and its scripts (`go.sh`, `who.mjs`, `inc.sh`, `scen.sh`, `mk6.sh`); TypeScript kept as `.txt`. `first-build.out.txt` is the review's run, `fixed-build.out.txt` the author's with the final build |

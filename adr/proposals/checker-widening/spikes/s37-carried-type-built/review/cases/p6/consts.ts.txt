@@ -1,0 +1,3 @@
+import { make } from './makers';
+import type { B } from './typesBarrel';
+export const RA = make<B>('a');

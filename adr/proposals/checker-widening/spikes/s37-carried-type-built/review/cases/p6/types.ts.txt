@@ -1,0 +1,2 @@
+export interface A { read(): void }
+export interface B { read(): void }

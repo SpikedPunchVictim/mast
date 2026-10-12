@@ -1,0 +1,57 @@
+Indexed 29 files, 57 chunks in 107ms
+POTENTIAL_CALL [import] src/use.ts:u1 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u10 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u16 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u18 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u19 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u2 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u20 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u21 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u22 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u23 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u24 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u25 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u26 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u27 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u28 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u29 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u3 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u30 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u4 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u5 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u6 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:u7 -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:uDflt -> src/lib.ts:get
+POTENTIAL_CALL [import] src/use.ts:uOK -> src/lib.ts:get
+POTENTIAL_CALL [return_type] src/use.ts:u25 -> src/lib.ts:B.read
+POTENTIAL_CALL [return_type] src/use.ts:uOK -> src/lib.ts:A.read
+MADE src/a.ts:RA x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/b.ts:RB x1 by src/lib.ts:make for src/lib.ts:B
+MADE src/dflt.ts:RA x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/own18.ts:RA x0 by src/lib.ts:make for src/lib.ts:A
+MT src/lib.ts:get. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:make. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+TSC src/use.ts:u1 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u2 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u3 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u4 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u5 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u6 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u7 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u10 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u16 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u18 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u19 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u20 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u21 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u22 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u23 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u24 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u25 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u26 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u27 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u28 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u29 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u30 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:uDflt receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:uOK receiver=A -> src/lib.ts:A.read

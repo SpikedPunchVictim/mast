@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, MadeBy, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
 import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
@@ -1789,6 +1789,7 @@ export function extractEdges(
   };
 
   if (!isJavaScript) emitReturnTypes(topLevel, edges);
+  if (!isJavaScript) emitMadeConstants(topLevel, edges);
   emitExportedNames(topLevel, edges, isJavaScript);
 
   for (const node of topLevel) {
@@ -1838,10 +1839,17 @@ function placedByImport(
   if (edge.edgeType === 'PARENT_OF' || edge.resolution === 'same_file' || edge.resolution === 'this_method') return withArguments;
   // Already placed, by a dynamic import in the function that makes the call.
   if (edge.importModule !== undefined) return withArguments;
+  const withMaker = withArguments.member?.madeBy === undefined ? withArguments : { ...withArguments, member: { ...withArguments.member, madeBy: makerPlacedByImport(withArguments.member.madeBy, importBindings) } };
   const dot = edge.toName.indexOf('.');
   const binding = importBindings.get(dot === -1 ? edge.toName : edge.toName.slice(0, dot));
-  if (binding === undefined) return { ...withArguments, importModule: null };
-  return { ...withArguments, toName: `${binding.exported}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: binding.module };
+  if (binding === undefined) return { ...withMaker, importModule: null };
+  return { ...withMaker, toName: `${binding.exported}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: binding.module };
+}
+
+/** `placedByImport` for the function a constant was made by. */
+function makerPlacedByImport(madeBy: MadeBy, importBindings: ReadonlyMap<string, ImportBinding>): MadeBy {
+  const binding = importBindings.get(madeBy.name);
+  return binding === undefined ? { ...madeBy, importModule: null } : { ...madeBy, name: binding.exported, importModule: binding.module };
 }
 
 /** `placedByImport` for the names written as the arguments of a step's call. */
@@ -3453,36 +3461,94 @@ function aliasOfFile(at: SyntaxNode, name: string): SyntaxNode | null {
   return only !== undefined && others.length === 0 && nodeType(only) === 'type_alias_declaration' ? only : null;
 }
 
+/** The argument of a call that says what the call returns. */
+interface ReturnedArgument {
+  /** Counted from 0, a `this` parameter not counted. */
+  readonly position: number;
+  /**
+   * Null when the parameter takes a constructor of the type returned. Else
+   * the generic type the parameter is declared with, and which of its type
+   * arguments is the type returned.
+   */
+  readonly carried: CarriedType | null;
+}
+
+/** A generic type written with a type parameter as one of its type arguments. */
+interface CarriedType {
+  readonly type: string;
+  /** The position of the type parameter among the type arguments, from 0. */
+  readonly at: number;
+}
+
 /**
- * The position of the argument that says what calling `fn` returns: `fn`
- * declares its return type as one of its own type parameters `T`, one
- * parameter takes a constructor of `T` (`constructsOnly`), and `T` is written
- * nowhere else in the parameter list: not in another parameter's annotation
- * or default value, and not in a `this` parameter, which reads `T` from what
- * the method is called on (D194). Null for any other function.
+ * The argument that says what calling `fn` returns: `fn` declares its return
+ * type as one of its own type parameters `T`, one parameter takes a
+ * constructor of `T` (`constructsOnly`) or a generic type of `T`
+ * (`carriedIn`), and `T` is written nowhere else in the parameter list: not
+ * in another parameter's annotation or default value, and not in a `this`
+ * parameter, which reads `T` from what the method is called on (D194). Null
+ * for any other function.
  */
-function constructedArgumentOf(fn: SyntaxNode): number | null {
+function returnedArgumentOf(fn: SyntaxNode): ReturnedArgument | null {
   const returned = declaredReturnOf(fn);
   const typeParameters = findChildByType(fn, 'type_parameters');
   const params = fn.childForFieldName('parameters');
   if (returned === null || nodeType(returned) !== 'type_identifier' || typeParameters === null || params === null) return null;
   const parameter = returned.text;
   if (!typesIn(typeParameters).some((each) => each.childForFieldName('name')?.text === parameter)) return null;
-  let found: number | null = null;
+  let found: ReturnedArgument | null = null;
   let position = 0;
   for (const param of typesIn(params)) {
     const pattern = param.childForFieldName('pattern');
     const isThis = pattern !== null && nodeType(pattern) === 'this';
     const annotation = findChildByType(param, 'type_annotation');
     const type = annotation === null ? undefined : typesIn(annotation)[0];
-    if (type !== undefined && !isThis && constructsOnly(type, parameter)) {
+    const constructs = type !== undefined && !isThis && constructsOnly(type, parameter);
+    const carried = type !== undefined && !isThis && !constructs ? carriedIn(type, parameter) : null;
+    if (constructs || carried !== null) {
       if (found !== null) return null;
-      found = position;
+      found = { position, carried };
     } else if (namesTheType(param, parameter)) return null;
     // A `this` parameter takes no argument.
     if (!isThis) position += 1;
   }
   return found;
+}
+
+/**
+ * `type` as a generic type that carries `parameter`: `G<…>` with the type
+ * parameter as one whole type argument and written nowhere else in them
+ * (`Ref<T>`, `Pair<string, T>`; not `Ref<T[]>`, not `Pair<T, T>`). Null for
+ * any other type, and for a `G` that is not written as one named type.
+ */
+function carriedIn(type: SyntaxNode, parameter: string): CarriedType | null {
+  if (nodeType(type) !== 'generic_type') return null;
+  const typeArguments = type.childForFieldName('type_arguments');
+  if (typeArguments === null) return null;
+  let at: number | null = null;
+  for (const [position, written] of typesIn(typeArguments).entries()) {
+    if (nodeType(written) === 'type_identifier' && written.text === parameter) {
+      if (at !== null) return null;
+      at = position;
+    } else if (namesTheType(written, parameter)) return null;
+  }
+  const name = instanceNameOf(type, false);
+  return at === null || name === null || name.includes(UNION_SEPARATOR) ? null : { type: name, at };
+}
+
+/**
+ * What a function returns when it returns a generic type of its own one type
+ * parameter (`make<T>(…): Ref<T>`): a call that writes the type argument
+ * (`make<X>(…)`) then gives a `Ref` that carries `X`. Null for any other
+ * function. The parameters are not read: a written type argument is the type
+ * whatever they say.
+ */
+function carriedReturnOf(fn: SyntaxNode): CarriedType | null {
+  const returned = declaredReturnOf(fn);
+  const typeParameters = findChildByType(fn, 'type_parameters');
+  const [only, ...others] = typeParameters === null ? [] : typesIn(typeParameters);
+  const parameter = only?.childForFieldName('name')?.text;
+  return returned === null || parameter === undefined || others.length > 0 ? null : carriedIn(returned, parameter);
 }
 
 /** The type a function's return annotation writes, or null when it has none. */
@@ -3520,7 +3586,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type.name ?? ownerName, edgeType: TYPED_AS, member });
   };
   let hasAMethodNobodyCanName = false;
-  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: number | null }[]>();
+  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null }[]>();
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     const isStatic = isStaticMember(member);
@@ -3547,7 +3613,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       if (spelled === UNNAMED_MEMBERS) hasAMethodNobodyCanName = true;
       const key = `${String(isStatic)} ${spelled}`;
       const declared = methods.get(key) ?? [];
-      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')), argument: constructedArgumentOf(member) });
+      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')), argument: returnedArgumentOf(member) });
       methods.set(key, declared);
     }
   }
@@ -3561,7 +3627,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     if (first === undefined) continue;
     // What a call is given says what it returns only where there is one way to call it.
     if (first.argument !== null && seen.length === 1 && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
-      edges.push({ fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false, argument: first.argument } });
+      edges.push(returnedByArgument(ownerName, ownerLine, { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false }, first.argument));
       continue;
     }
     if (first.type === null) continue;
@@ -3580,7 +3646,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
  * exports that are no function get theirs from `emitExportedNames`.
  */
 function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
-  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: number | null }[]>();
+  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null; readonly carried: CarriedType | null }[]>();
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
     if (declNode === null) continue;
@@ -3602,7 +3668,7 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
     if (name === null || written === null) continue;
     const declared = functions.get(name) ?? [];
     // An overload beside a body is a signature; `declare function` is the function itself.
-    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')), argument: constructedArgumentOf(written) });
+    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')), argument: returnedArgumentOf(written), carried: carriedReturnOf(written) });
     functions.set(name, declared);
   }
   for (const [name, declared] of functions) {
@@ -3611,12 +3677,50 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
     const row = declared.find((each) => !each.isSignature);
     const argument = seen.length === 1 ? seen[0]?.argument ?? null : null;
     if (argument !== null && row !== undefined) {
-      edges.push({ fromName: name, fromLine: row.line, toName: name, edgeType: TYPED_AS, member: { name: RETURNED, isStatic: false, isCall: true, awaited: false, argument } });
+      edges.push(returnedByArgument(name, row.line, { name: RETURNED, isStatic: false, isCall: true, awaited: false }, argument));
       continue;
     }
     if (type === null || type.name === null || row === undefined) continue;
     if (!seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) continue;
-    edges.push({ fromName: name, fromLine: row.line, toName: type.name, edgeType: TYPED_AS, member: { name: RETURNED, isStatic: false, isCall: true, awaited: type.awaited } });
+    // As for an argument: one way to call it, and the type it returns itself, not a promise of it.
+    const carried = seen.length === 1 && !type.awaited ? seen[0]?.carried ?? null : null;
+    const member: TypedMember = { name: RETURNED, isStatic: false, isCall: true, awaited: type.awaited, ...(carried !== null ? { typeArgument: carried.at } : {}) };
+    edges.push({ fromName: name, fromLine: row.line, toName: type.name, edgeType: TYPED_AS, member });
+  }
+}
+
+/** The `TYPED_AS` record of a member whose call returns what one argument says. */
+function returnedByArgument(ownerName: string, ownerLine: number, member: TypedMember, argument: ReturnedArgument): EdgeRecord {
+  const { position, carried } = argument;
+  if (carried === null) return { fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { ...member, argument: position } };
+  return { fromName: ownerName, fromLine: ownerLine, toName: carried.type, edgeType: TYPED_AS, member: { ...member, argument: position, typeArgument: carried.at } };
+}
+
+/**
+ * A `TYPED_AS` record for each constant at the top level set to a call of a
+ * function by its bare name with one type argument written
+ * (`const ref = make<X>(…)`), `X` being one named type. Whether the function
+ * returns a type that carries `X` is the function's file's to say, and is
+ * read when a call is given the constant. A constant with an annotation is
+ * what the annotation says and is not read.
+ */
+function emitMadeConstants(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
+  for (const node of topLevel) {
+    const declNode = topLevelDeclaration(node);
+    if (declNode === null || nodeType(declNode) !== 'lexical_declaration' || !nodeChildren(declNode).some((each) => nodeType(each) === 'const')) continue;
+    for (const declarator of nodeNamedChildren(declNode)) {
+      if (nodeType(declarator) !== 'variable_declarator' || findChildByType(declarator, 'type_annotation') !== null) continue;
+      const name = declarator.childForFieldName('name');
+      const value = declarator.childForFieldName('value');
+      if (name === null || nodeType(name) !== 'identifier' || value === null || nodeType(value) !== 'call_expression') continue;
+      const maker = value.childForFieldName('function');
+      const typeArguments = value.childForFieldName('type_arguments');
+      const [only, ...others] = typeArguments === null ? [] : typesIn(typeArguments);
+      const type = others.length > 0 ? null : instanceNameOf(only, false);
+      if (maker === null || nodeType(maker) !== 'identifier' || type === null || type.includes(UNION_SEPARATOR)) continue;
+      const member: TypedMember = { name: name.text, isStatic: false, isCall: false, awaited: false, madeBy: { name: maker.text, isExported: nodeType(node) === 'export_statement' } };
+      edges.push({ fromName: name.text, fromLine: nodeStartLine(declNode), toName: type, edgeType: TYPED_AS, member });
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
 import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
-import { TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
+import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
@@ -834,19 +834,33 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   if (file === undefined) return;
   const imports = fileImportIndexLoader(db, file.id);
   const typeRows = new Map<string, number | null>();
-  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null }[] = [];
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null; type_argument: number | null }[] = [];
   const constants: { file_id: number; name: string; type_id: number | null }[] = [];
+  const made: { file_id: number; name: string; is_exported: number; maker_id: number; type_id: number }[] = [];
   for (const record of records) {
     const { member } = record;
     if (member === undefined) continue;
+    if (member.madeBy !== undefined) {
+      // Both by the file's own evidence: the function as the value its name
+      // is, and the type argument as a type. Whether the row is a function
+      // that returns a type carrying it is asked when a call is given the
+      // constant: the function's file may not have said yet.
+      const maker_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, member.madeBy.importModule), member.madeBy.name, null, 'value');
+      const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, 'type');
+      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      if (maker_id !== null && type_id !== null && type !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(type.kind)) {
+        made.push({ file_id: file.id, name: member.name, is_exported: member.madeBy.isExported ? 1 : 0, maker_id, type_id });
+      }
+      continue;
+    }
     const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
     if (owner_id === null && member.constant !== true) continue;
     if (owner_id !== null && member.self === true) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null });
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null, type_argument: null });
       continue;
     }
-    if (owner_id !== null && member.argument !== undefined) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: 0, type_id: owner_id, argument: member.argument });
+    if (owner_id !== null && member.argument !== undefined && member.typeArgument === undefined) {
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: 0, type_id: owner_id, argument: member.argument, type_argument: null });
       continue;
     }
     if (member.constant === true) {
@@ -869,13 +883,16 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       continue;
     }
     if (type_id === null) continue;
-    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: null });
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: member.argument ?? null, type_argument: member.typeArgument ?? null });
   }
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
   for (const batch of chunkRowsForSqlite(constants)) {
     await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+  for (const batch of chunkRowsForSqlite(made)) {
+    await db.insertInto('made_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
 }
 
@@ -1195,7 +1212,25 @@ export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): 
         .distinct()
         .where('to_s.file_id', 'in', idBatch)
         .execute();
-      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType]) holders.add(row.path);
+      // One query for each of the two rows a made constant names: the id
+      // list is bound once in each, and each goes by its own index (D195).
+      const byMaker = await db
+        .selectFrom('made_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.maker_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byMadeFor = await db
+        .selectFrom('made_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType, ...byMaker, ...byMadeFor]) holders.add(row.path);
     }
   }
   for (const path of paths) holders.delete(path);
@@ -1225,6 +1260,7 @@ export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void
     .where('owner_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
     .execute();
   await db.deleteFrom('constant_types').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('made_constants').where('file_id', '=', file.id).execute();
   await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
 }
 
@@ -1601,17 +1637,43 @@ const argumentAnswer = (position: number): number => -2 - position;
 const positionAnswered = (answer: number): number | null => (answer <= -2 ? -2 - answer : null);
 
 /**
+ * A call that returns what the value given as one of its arguments carries:
+ * the parameter there is declared with the generic type `typeId`, and what
+ * the call returns is that type's type argument at `typeArgument`.
+ */
+interface CarriedArgument {
+  readonly position: number;
+  readonly typeId: number;
+  readonly typeArgument: number;
+}
+
+/**
+ * Where the answers for a `CarriedArgument` start, going down: the one at
+ * index `i` of the list a probe was given is answered `CARRIED_ANSWERS - i`.
+ * No position is this large. Two rows that say the same three things get the
+ * same answer, so the members of a union that all say them agree.
+ */
+const CARRIED_ANSWERS = -1_000_000;
+
+function carriedAnswer(known: CarriedArgument[], carried: CarriedArgument): number {
+  const at = known.findIndex((each) => each.position === carried.position && each.typeId === carried.typeId && each.typeArgument === carried.typeArgument);
+  if (at !== -1) return CARRIED_ANSWERS - at;
+  known.push(carried);
+  return CARRIED_ANSWERS - (known.length - 1);
+}
+
+/**
  * The stored type of `step` on a row: what the rows of its name in its file
  * say the member is. `'stop'` when they say two things, when the type is
  * inside a promise the step does not await, and when the row declares the
  * member with no stored type, which is the nearest declaration all the same.
  */
-function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
+function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: CarriedArgument[]): Probe {
   return async (row) => {
     const typed = await db
       .selectFrom('member_types as m')
       .innerJoin('symbols as o', 'o.id', 'm.owner_id')
-      .select(['m.type_id', 'm.awaited', 'm.is_self', 'm.argument'])
+      .select(['m.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
       .distinct()
       .where('o.file_id', '=', row.file_id)
       .where('o.name', '=', row.name)
@@ -1622,7 +1684,9 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide): Probe {
     const [only] = typed;
     if (only !== undefined) {
       if (typed.length !== 1 || (only.awaited === 1 && step.awaited !== true)) return 'stop';
-      if (only.argument !== null) return argumentAnswer(only.argument);
+      if (only.argument !== null) {
+        return only.type_argument === null ? argumentAnswer(only.argument) : carriedAnswer(carried, { position: only.argument, typeId: only.type_id, typeArgument: only.type_argument });
+      }
       return only.is_self === 1 ? SELF : only.type_id;
     }
     const declares =
@@ -1688,10 +1752,21 @@ async function resolveThroughChain(
   for (const step of through) {
     if (current === undefined) return null;
     reads.set(current.id, current.file_id);
-    const probe = memberTypeProbe(db, step, side);
+    const carried: CarriedArgument[] = [];
+    const probe = memberTypeProbe(db, step, side, carried);
     const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
-    const position = typeof typed === 'number' ? positionAnswered(typed) : null;
-    if (position !== null) {
+    const taken = typeof typed === 'number' ? carried[CARRIED_ANSWERS - typed] : undefined;
+    const position = typeof typed === 'number' && taken === undefined ? positionAnswered(typed) : null;
+    if (taken !== undefined) {
+      // The constant the caller wrote there, by the caller's own evidence,
+      // made by a function that returns the generic type the parameter is
+      // declared with, at the same type argument.
+      const given = step.args?.[taken.position] ?? null;
+      const constant = given === null ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
+      const maker = constant === null ? undefined : await rowOf(constant.maker_id);
+      if (maker !== undefined) reads.set(maker.id, maker.file_id);
+      current = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
+    } else if (position !== null) {
       // The class the caller wrote there, by the caller's own evidence. A
       // function, an interface or a constant of the name constructs nothing
       // that is stored.
@@ -1712,6 +1787,126 @@ async function resolveThroughChain(
   const method = methodProbe(db, edge.toName.slice(dot), 'instance');
   const found = (await method(current)) ?? (await firstAbove(db, current, 'instance', method, new Set(), reads));
   return typeof found === 'number' ? found : null;
+}
+
+/**
+ * The kinds of generic type a type argument is read through. The compiler
+ * infers a type parameter from the type argument of an interface or a class
+ * whatever the type holds. Through an alias it infers from what the alias
+ * stands for, which may not mention the parameter (the call then returns the
+ * parameter's default or constraint) or may give a type no row has (`keyof T`):
+ * D195.
+ */
+const KINDS_THAT_CARRY: readonly string[] = ['class', 'interface'];
+
+/**
+ * Whether what calling the function `maker` returns is stored as the generic
+ * type of `taken`, an interface or a class, carrying its type argument at the
+ * same place.
+ */
+async function returnsCarrying(db: Db, maker: WalkRow, taken: CarriedArgument): Promise<boolean> {
+  const stored = await db
+    .selectFrom('member_types as m')
+    .innerJoin('symbols as o', 'o.id', 'm.owner_id')
+    .innerJoin('symbols as t', 't.id', 'm.type_id')
+    .select(['m.type_id', 'm.argument', 'm.type_argument', 't.kind'])
+    .distinct()
+    .where('o.file_id', '=', maker.file_id)
+    .where('o.name', '=', maker.name)
+    .where('m.member', '=', RETURNED)
+    .where('m.is_static', '=', 0)
+    .where('m.is_call', '=', 1)
+    .execute();
+  const [only, ...others] = stored;
+  // With an argument stored, the row is about a parameter and not about what the function returns.
+  return only !== undefined && others.length === 0 && only.argument === null && only.type_id === taken.typeId && only.type_argument === taken.typeArgument && KINDS_THAT_CARRY.includes(only.kind);
+}
+
+/**
+ * The constant a call was given, as `made_constants` holds it: for a name the
+ * file does not import, the file's own; for a name it imports, the one the
+ * module's file exports, and otherwise the one of the single file behind its
+ * `export *` rows that exports anything of the name. Null when there is
+ * none, when the module's file exports something else under the name (a
+ * value with a row, a re-export by name, which is not followed, or a
+ * constant that was not made this way), and when two files behind the stars
+ * have the name.
+ *
+ * A type of the constant's name in its file (`interface IX` beside
+ * `const IX`) is not something else under the name: the name is then both,
+ * and a call is given the value.
+ */
+async function madeConstantOf(db: Db, fromFileId: number, placeImport: ImportPlacer, given: StepArgument): Promise<{ maker_id: number; type_id: number } | null> {
+  const madeIn = (fileIds: readonly number[], exportedOnly: boolean): Promise<{ file_id: number; maker_id: number; type_id: number }[]> =>
+    db
+      .selectFrom('made_constants')
+      .select(['file_id', 'maker_id', 'type_id'])
+      .where('file_id', 'in', fileIds)
+      .where('name', '=', given.name)
+      .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
+      .execute();
+  if (given.importModule === null || given.importModule === undefined) return (await madeIn([fromFileId], false))[0] ?? null;
+  const lookup = await placeImport(given.name);
+  if (lookup === null || lookup.resolvedPath === null) return null;
+  const file = await db.selectFrom('files').select('id').where('path', '=', lookup.resolvedPath).executeTakeFirst();
+  if (file === undefined) return null;
+  const [own] = await madeIn([file.id], true);
+  if (own !== undefined) return own;
+  /** The files among `fileIds` that export a value under the name which is no constant made this way. */
+  const exportingAnother = async (fileIds: readonly number[]): Promise<Set<number>> => {
+    const found = new Set<number>();
+    for (const batch of chunkValuesForSqlite(fileIds, 1, NAME_LOOKUP_PARAMS)) {
+      const declared = await db
+        .selectFrom('symbols')
+        .select('file_id')
+        .where('file_id', 'in', batch)
+        .where('name', '=', given.name)
+        .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+        .execute();
+      for (const row of declared) found.add(row.file_id);
+      const constants = await db.selectFrom('constant_types').select('file_id').where('file_id', 'in', batch).where('name', '=', given.name).execute();
+      for (const row of constants) found.add(row.file_id);
+    }
+    return found;
+  };
+  if ((await exportingAnother([file.id])).size > 0) return null;
+  const behindStars = await filesBehindStars(db, file.id);
+  const made: { file_id: number; maker_id: number; type_id: number }[] = [];
+  for (const batch of chunkValuesForSqlite(behindStars, 1, NAME_LOOKUP_PARAMS)) made.push(...(await madeIn(batch, true)));
+  const others = await exportingAnother(behindStars);
+  for (const each of made) others.delete(each.file_id);
+  const [only, ...more] = made;
+  return only === undefined || more.length > 0 || others.size > 0 ? null : only;
+}
+
+/**
+ * What a statement that looks a name up among the files behind a module's stars
+ * binds beside the file ids: the name, and at most two more for how it is
+ * exported. A batch sized to the ceiling alone is one statement too large by
+ * these (D195, and `chunkValuesForSqlite`).
+ */
+const NAME_LOOKUP_PARAMS = 3;
+
+/** The files `fileId` reaches through `export *`, itself not among them unless a star leads back. */
+async function filesBehindStars(db: Db, fileId: number): Promise<number[]> {
+  const rows = await db
+    .withRecursive('re_export_chain', (qb) =>
+      qb
+        .selectFrom('re_export_files')
+        .select('to_file_id as file_id')
+        .where('from_file_id', '=', fileId)
+        .union(
+          qb
+            .selectFrom('re_export_files as rf')
+            .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
+            .select('rf.to_file_id as file_id'),
+        ),
+    )
+    .selectFrom('re_export_chain')
+    .select('file_id')
+    .distinct()
+    .execute();
+  return rows.map((row) => row.file_id);
 }
 
 /** The `kind` of a type alias's row. */
@@ -1740,7 +1935,7 @@ async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): 
   if (file === undefined) return null;
   const exportersOf = async (fileIds: readonly number[]): Promise<Map<number, number | null>> => {
     const found = new Map<number, number | null>();
-    for (const batch of chunkValuesForSqlite(fileIds)) {
+    for (const batch of chunkValuesForSqlite(fileIds, 1, NAME_LOOKUP_PARAMS)) {
       const declared = await db
         .selectFrom('symbols')
         .select('file_id')
@@ -1756,24 +1951,7 @@ async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): 
   };
   const own = await exportersOf([file.id]);
   if (own.size > 0) return own.get(file.id) ?? null;
-  const behindStars = await db
-    .withRecursive('re_export_chain', (qb) =>
-      qb
-        .selectFrom('re_export_files')
-        .select('to_file_id as file_id')
-        .where('from_file_id', '=', file.id)
-        .union(
-          qb
-            .selectFrom('re_export_files as rf')
-            .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
-            .select('rf.to_file_id as file_id'),
-        ),
-    )
-    .selectFrom('re_export_chain')
-    .select('file_id')
-    .distinct()
-    .execute();
-  const [only, ...others] = [...(await exportersOf(behindStars.map((row) => row.file_id)))];
+  const [only, ...others] = [...(await exportersOf(await filesBehindStars(db, file.id)))];
   return only === undefined || others.length > 0 ? null : only[1];
 }
 

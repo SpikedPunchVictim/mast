@@ -452,7 +452,7 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
       .innerJoin('files as owner_f', 'owner_f.id', 'owner.file_id')
       .innerJoin('symbols as type', 'type.id', 'm.type_id')
       .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
-      .select(['owner_f.path as ownerPath', 'owner.name as ownerName', 'm.member', 'm.is_static', 'm.is_call', 'm.awaited', 'm.is_self', 'm.argument', 'type_f.path as typePath', 'type.name as typeName'])
+      .select(['owner_f.path as ownerPath', 'owner.name as ownerName', 'm.member', 'm.is_static', 'm.is_call', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument', 'type_f.path as typePath', 'type.name as typeName'])
       .where('owner_f.path', 'in', batch)
       .orderBy('m.member')
       .orderBy('m.is_static')
@@ -463,7 +463,7 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
     for (const row of rows) {
       const owner = { path: row.ownerPath, name: row.ownerName };
       const entry = read.get(classKey(owner)) ?? { owner, members: '', isConstant: false };
-      entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}${String(row.is_self)}${row.argument === null ? '' : `(${String(row.argument)})`}\n${row.typePath}\n${row.typeName}\n\n`;
+      entry.members += `${row.member}\n${String(row.is_static)}${String(row.is_call)}${String(row.awaited)}${String(row.is_self)}${row.argument === null ? '' : `(${String(row.argument)})`}${row.type_argument === null ? '' : `<${String(row.type_argument)}>`}\n${row.typePath}\n${row.typeName}\n\n`;
       read.set(classKey(owner), entry);
     }
     const constants = await db
@@ -478,6 +478,23 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
       const owner = { path: row.ownerPath, name: row.name };
       // Told apart by the key as well: an interface of the constant's name is an owner too.
       read.set(`${classKey(owner)}\0constant`, { owner, members: `${row.typePath}\n${row.typeName}`, isConstant: true });
+    }
+    // A constant made by a call is found as any constant is, by its
+    // importers: it has no row either. Its own key, since the same name may
+    // be a constant with a stored type in another index of the file.
+    const made = await db
+      .selectFrom('made_constants as c')
+      .innerJoin('files as owner_f', 'owner_f.id', 'c.file_id')
+      .innerJoin('symbols as maker', 'maker.id', 'c.maker_id')
+      .innerJoin('files as maker_f', 'maker_f.id', 'maker.file_id')
+      .innerJoin('symbols as type', 'type.id', 'c.type_id')
+      .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
+      .select(['owner_f.path as ownerPath', 'c.name', 'c.is_exported', 'maker_f.path as makerPath', 'maker.name as makerName', 'type_f.path as typePath', 'type.name as typeName'])
+      .where('owner_f.path', 'in', batch)
+      .execute();
+    for (const row of made) {
+      const owner = { path: row.ownerPath, name: row.name };
+      read.set(`${classKey(owner)}\0made`, { owner, members: `${String(row.is_exported)}\n${row.makerPath}\n${row.makerName}\n${row.typePath}\n${row.typeName}`, isConstant: true });
     }
   }
   return read;

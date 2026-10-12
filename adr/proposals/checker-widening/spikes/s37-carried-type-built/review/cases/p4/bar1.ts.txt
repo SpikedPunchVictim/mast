@@ -1,0 +1,3 @@
+export * from './a';
+import * as bmod from './b';
+export import RA = bmod.RB;

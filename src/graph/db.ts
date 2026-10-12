@@ -145,6 +145,28 @@ interface MemberTypesTable {
    * `type_id` is then the owner.
    */
   readonly argument: number | null;
+  /**
+   * Set when `type_id` is a generic type written with the declaration's own
+   * type parameter as this one of its type arguments, counted from 0. With no
+   * `argument`: what the function returns, carrying the type argument a call
+   * of it writes. With `argument`: the type of the parameter at that
+   * position, and the call returns what the value given there carries.
+   */
+  readonly type_argument: number | null;
+}
+
+/**
+ * A constant declared at the top level of a file and set to a call of a
+ * function with one type argument written (`const ref = make<X>(…)`):
+ * `maker_id` is the function's row and `type_id` the row of `X`.
+ */
+interface MadeConstantsTable {
+  readonly file_id: number;
+  readonly name: string;
+  /** 1 when the constant is declared in an `export` statement. */
+  readonly is_exported: number;
+  readonly maker_id: number;
+  readonly type_id: number;
 }
 
 /**
@@ -366,6 +388,7 @@ export interface MastDatabase {
   readonly re_export_files: ReExportFilesTable;
   readonly member_types: MemberTypesTable;
   readonly constant_types: ConstantTypesTable;
+  readonly made_constants: MadeConstantsTable;
   readonly chain_reads: ChainReadsTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
@@ -441,6 +464,7 @@ CREATE TABLE IF NOT EXISTS member_types (
   is_self    INTEGER NOT NULL,
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   argument   INTEGER,
+  type_argument INTEGER,
   PRIMARY KEY (owner_id, member, is_static, is_call)
 );
 CREATE INDEX IF NOT EXISTS idx_member_types_type ON member_types(type_id);
@@ -453,6 +477,18 @@ CREATE TABLE IF NOT EXISTS constant_types (
 );
 CREATE INDEX IF NOT EXISTS idx_constant_types_type ON constant_types(type_id);
 CREATE INDEX IF NOT EXISTS idx_constant_types_name ON constant_types(name);
+
+CREATE TABLE IF NOT EXISTS made_constants (
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,
+  maker_id     INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (file_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_made_constants_maker ON made_constants(maker_id);
+CREATE INDEX IF NOT EXISTS idx_made_constants_type ON made_constants(type_id);
+CREATE INDEX IF NOT EXISTS idx_made_constants_name ON made_constants(name);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

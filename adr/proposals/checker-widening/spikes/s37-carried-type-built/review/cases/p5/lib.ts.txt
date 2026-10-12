@@ -1,0 +1,28 @@
+export interface Ref<T> { type: T }
+export function make<T>(id: string): Ref<T> { return id as never; }
+export async function makeAsync<T>(id: string): Promise<Ref<T>> { return id as never; }
+export declare function makeAmbient<T>(id: string): Ref<T>;
+export default function makeDefault<T>(id: string): Ref<T> { return id as never; }
+export interface Acc { get<T>(id: Ref<T>): T }
+export interface SubAny extends Acc { get: any }
+export interface SubSame extends Acc { other(): void }
+export type AccAlias = Acc;
+export interface A { read(): void; a: 1 }
+export interface B { read(): void; b: 2 }
+export const RA = make<A>('a');
+export const RB = make<B>('b');
+export const RAw = await makeAsync<A>('a');
+export const RAw2 = await make<A>('a');
+export const RAmb = makeAmbient<A>('a');
+export function ro<T>(x: Readonly<T>): T { return x as T; }
+export function arrT<T>(x: Array<T>): T { return x[0]!; }
+export function prom<T>(x: Promise<T>): T { return x as never; }
+// a namespace with its own Ref of another shape, and a consumer written inside it
+export interface NRef<T> { type: T; other: B }
+export function makeN<T>(id: string): NRef<T> { return id as never; }
+export const RN = makeN<A>('a');
+export namespace N {
+  export interface NRef<T> { other: T }
+  export class Acc { get<T>(id: NRef<T>): T { return id as never; } }
+  export function getN<T>(id: NRef<T>): T { return id as never; }
+}

@@ -1,0 +1,4 @@
+export * from './a';
+import { RB } from './b';
+const tmp = { RA: RB };
+export const { RA: RA } = tmp;

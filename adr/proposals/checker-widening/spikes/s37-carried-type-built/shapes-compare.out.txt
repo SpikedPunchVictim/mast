@@ -1,0 +1,187 @@
+before: <cards of 13071ca>/shapes.json
+after:  <cards of this build>/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                22        22        22         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+edge: IMPLEMENTS                              1         1         1         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+edge: PARENT_OF                             168       168       168         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+edge: POTENTIAL_CALL                        313       252       248         4        61         0         0
+                                            +21       +15       +15         .        +6         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       8         8         8         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+                                             +3        +3        +3         .         .         .         .
+import: named binding                       125       125       125         0         0         0         0
+                                            +14       +14       +14         .         .         .         .
+import: the file it resolves to              58        58        58         0         0         0         0
+                                             +3        +3        +3         .         .         .         .
+symbol flag: is_exported                    486       486       486         0         0         0         0
+                                            +30       +30       +30         .         .         .         .
+symbol: class                                69        69        69         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                            198       198       198         0         0         0         0
+                                            +14       +14       +14         .         .         .         .
+symbol: interface                            34        34        34         0         0         0         0
+                                             +6        +6        +6         .         .         .         .
+symbol: method                              164       164       164         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+symbol: one key, more than one row            0         6         0         0         0         0         6
+symbol: type                                 24        24        24         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+
+Keys that changed bucket:
+  edge: EXTENDS: absent -> agree (1)
+    packages/carried-type/src/types.ts:Extended > packages/carried-type/src/types.ts:Api
+  edge: IMPLEMENTS: absent -> agree (1)
+    packages/carried-type/src/types.ts:Impl > packages/carried-type/src/types.ts:Api
+  edge: PARENT_OF: absent -> agree (7)
+    packages/carried-type/src/services.ts:ServicesAccessor > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/types.ts:Api > packages/carried-type/src/types.ts:Api.run
+    packages/carried-type/src/types.ts:Extended > packages/carried-type/src/types.ts:Extended.more
+    packages/carried-type/src/types.ts:ITool > packages/carried-type/src/types.ts:ITool.run
+    packages/carried-type/src/types.ts:Impl > packages/carried-type/src/types.ts:Impl.run
+    packages/carried-type/src/use.ts:Command > packages/carried-type/src/use.ts:Command.constructor
+    packages/carried-type/src/use.ts:Command > packages/carried-type/src/use.ts:Command.go
+  edge: POTENTIAL_CALL: absent -> agree (15)
+    packages/carried-type/src/use.ts:Command.go > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:Command.go > packages/carried-type/src/types.ts:ITool.run
+    packages/carried-type/src/use.ts:aCast > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:aConstant > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:aConstant > packages/carried-type/src/types.ts:ITool.run
+    packages/carried-type/src/use.ts:aFunction > packages/carried-type/src/services.ts:useApi
+    packages/carried-type/src/use.ts:aFunction > packages/carried-type/src/types.ts:Api.run
+    packages/carried-type/src/use.ts:anAlias > packages/carried-type/src/services.ts:useTag
+    packages/carried-type/src/use.ts:anAnnotation > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:chained > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:chained > packages/carried-type/src/types.ts:ITool.run
+    packages/carried-type/src/use.ts:inherited > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:inherited > packages/carried-type/src/types.ts:Api.run
+    packages/carried-type/src/use.ts:namedAsNothing > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:namedAsNothing > packages/carried-type/src/types.ts:Impl.run
+  edge: POTENTIAL_CALL: absent -> lacks (6)
+    packages/carried-type/src/types.ts:ITool > packages/carried-type/src/services.ts:createDecorator
+    packages/carried-type/src/use.ts:aCast > packages/carried-type/src/types.ts:Impl.run
+    packages/carried-type/src/use.ts:anAlias > packages/carried-type/src/types.ts:Api.run
+    packages/carried-type/src/use.ts:anAnnotation > packages/carried-type/src/types.ts:Impl.run
+    packages/carried-type/src/use.ts:inACallback > packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/use.ts:inACallback > packages/carried-type/src/types.ts:ITool.run
+  file: indexed: absent -> agree (3)
+    packages/carried-type/src/services.ts
+    packages/carried-type/src/types.ts
+    packages/carried-type/src/use.ts
+  import: named binding: absent -> agree (14)
+    packages/carried-type/src/types.ts { ServiceIdentifier } from './services'
+    packages/carried-type/src/types.ts { createApiRef } from './services'
+    packages/carried-type/src/types.ts { createDecorator } from './services'
+    packages/carried-type/src/types.ts { createTag } from './services'
+    packages/carried-type/src/use.ts { ITool } from './types'
+    packages/carried-type/src/use.ts { Impl } from './types'
+    packages/carried-type/src/use.ts { ServicesAccessor } from './services'
+    packages/carried-type/src/use.ts { annotated } from './types'
+    packages/carried-type/src/use.ts { apiRef } from './types'
+    packages/carried-type/src/use.ts { extendedRef } from './types'
+    packages/carried-type/src/use.ts { implRef } from './types'
+    packages/carried-type/src/use.ts { tagged } from './types'
+    packages/carried-type/src/use.ts { useApi } from './services'
+    packages/carried-type/src/use.ts { useTag } from './services'
+  import: the file it resolves to: absent -> agree (3)
+    packages/carried-type/src/types.ts './services' => packages/carried-type/src/services.ts
+    packages/carried-type/src/use.ts './services' => packages/carried-type/src/services.ts
+    packages/carried-type/src/use.ts './types' => packages/carried-type/src/types.ts
+  symbol flag: is_exported: absent -> agree (30)
+    packages/carried-type/src/services.ts:ApiRef exported=true
+    packages/carried-type/src/services.ts:ServiceIdentifier exported=true
+    packages/carried-type/src/services.ts:ServicesAccessor exported=true
+    packages/carried-type/src/services.ts:ServicesAccessor.get exported=true
+    packages/carried-type/src/services.ts:Tag exported=true
+    packages/carried-type/src/services.ts:createApiRef exported=true
+    packages/carried-type/src/services.ts:createDecorator exported=true
+    packages/carried-type/src/services.ts:createTag exported=true
+    packages/carried-type/src/services.ts:useApi exported=true
+    packages/carried-type/src/services.ts:useTag exported=true
+    packages/carried-type/src/types.ts:Api exported=true
+    packages/carried-type/src/types.ts:Api.run exported=true
+    packages/carried-type/src/types.ts:Extended exported=true
+    packages/carried-type/src/types.ts:Extended.more exported=true
+    packages/carried-type/src/types.ts:ITool exported=true
+    packages/carried-type/src/types.ts:ITool.run exported=true
+    packages/carried-type/src/types.ts:Impl exported=true
+    packages/carried-type/src/types.ts:Impl.run exported=true
+    packages/carried-type/src/use.ts:Command exported=true
+    packages/carried-type/src/use.ts:Command.constructor exported=true
+    ... 10 more, in the JSON
+  symbol: class: absent -> agree (2)
+    packages/carried-type/src/types.ts:Impl
+    packages/carried-type/src/use.ts:Command
+  symbol: function: absent -> agree (14)
+    packages/carried-type/src/services.ts:createApiRef
+    packages/carried-type/src/services.ts:createDecorator
+    packages/carried-type/src/services.ts:createTag
+    packages/carried-type/src/services.ts:useApi
+    packages/carried-type/src/services.ts:useTag
+    packages/carried-type/src/use.ts:aCast
+    packages/carried-type/src/use.ts:aConstant
+    packages/carried-type/src/use.ts:aFunction
+    packages/carried-type/src/use.ts:anAlias
+    packages/carried-type/src/use.ts:anAnnotation
+    packages/carried-type/src/use.ts:chained
+    packages/carried-type/src/use.ts:inACallback
+    packages/carried-type/src/use.ts:inherited
+    packages/carried-type/src/use.ts:namedAsNothing
+  symbol: interface: absent -> agree (6)
+    packages/carried-type/src/services.ts:ApiRef
+    packages/carried-type/src/services.ts:ServiceIdentifier
+    packages/carried-type/src/services.ts:ServicesAccessor
+    packages/carried-type/src/types.ts:Api
+    packages/carried-type/src/types.ts:Extended
+    packages/carried-type/src/types.ts:ITool
+  symbol: method: absent -> agree (7)
+    packages/carried-type/src/services.ts:ServicesAccessor.get
+    packages/carried-type/src/types.ts:Api.run
+    packages/carried-type/src/types.ts:Extended.more
+    packages/carried-type/src/types.ts:ITool.run
+    packages/carried-type/src/types.ts:Impl.run
+    packages/carried-type/src/use.ts:Command.constructor
+    packages/carried-type/src/use.ts:Command.go
+  symbol: type: absent -> agree (1)
+    packages/carried-type/src/services.ts:Tag
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 48        48        48         0         0         0         0
+call edge, stored as field_type                   20        20        19         1         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as import                       38        38        38         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as new_expression                9         9         9         0         0         0         0
+call edge, stored as parameter_type               72        72        72         0         0         0         0
+                                                 +10       +10       +10         .         .         .         .
+call edge, stored as return_type                   7         7         6         1         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as same_file                     5         5         5         0         0         0         0
+call edge, stored as static_method                34        34        32         2         0         0         0
+call edge, stored as this_method                  19        19        19         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call written as expr.m(), other file              56        36        36         0        20         0         0
+                                                  +9        +5        +5         .        +4         .         .
+call written as expr.m(), same file                1         1         1         0         0         0         0
+call written as f(), other file                   32        31        31         0         1         0         0
+                                                  +3        +2        +2         .        +1         .         .
+call written as f(), same file                     5         5         5         0         0         0         0
+call written as ident.m(), other file             77        67        67         0        10         0         0
+                                                  +8        +7        +7         .        +1         .         .
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file               30        27        27         0         3         0         0
+call written as new X(), same file                21        21        21         0         0         0         0
+call written as this.field.m(), other file        18        12        12         0         6         0         0
+                                                  +1        +1        +1         .         .         .         .
+call written as this.field.m(), same file          6         6         6         0         0         0         0
+call written as this.m(), other file              36        16        16         0        20         0         0
+call written as this.m(), same file               21        20        20         0         1         0         0

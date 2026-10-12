@@ -1,0 +1,3 @@
+import { get } from './lib';
+import { RA } from './barrel';
+export function u(): void { get(RA).read(); }

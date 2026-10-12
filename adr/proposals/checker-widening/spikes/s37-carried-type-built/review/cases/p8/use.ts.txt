@@ -1,0 +1,4 @@
+import { Container, STORE, Fallback, Base } from './lib';
+export function byDefault(c: Container): void { const got: Fallback = c.withDefault(STORE); c.withDefault(STORE).read(); void got; }
+export function byConstraint(c: Container): void { const got: Base = c.withConstraint(STORE); c.withConstraint(STORE).read(); void got; }
+export function byAny(c: Container): void { c.withAny(STORE).read(); }

@@ -101,7 +101,14 @@ describe('a call on what a generic call returns, by the class it is given', () =
   it('stores which argument says what a call returns, for a function that returns what one parameter constructs', async () => {
     writeFiles(dir, { 'src/types.ts': TYPES, 'src/foreign.ts': FOREIGN, 'src/di.ts': DI });
 
-    await expectMemberTypes(dir, [...STORED, 'src/types.ts:Holder.tool is src/types.ts:Tool']);
+    // An alias that is no constructor of `T` alone is a generic type of `T` all the same (stage 5).
+    await expectMemberTypes(dir, [
+      ...STORED,
+      'src/types.ts:Holder.tool is src/types.ts:Tool',
+      'src/di.ts:ContainerClass.fixed() is what argument 0 carries, as src/di.ts:Fixed at 0',
+      'src/di.ts:ContainerClass.foreign() is what argument 0 carries, as src/foreign.ts:Foreign at 0',
+      'src/di.ts:ContainerClass.notOne() is what argument 0 carries, as src/di.ts:NotOne at 0',
+    ]);
   });
 
   it('follows the call to the class written as that argument', async () => {

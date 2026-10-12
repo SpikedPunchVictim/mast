@@ -1,0 +1,11 @@
+export type Token<T> = string | symbol;
+export function createToken<T>(name: string): Token<T> { return name; }
+export interface Base { read(): void }
+export interface Store extends Base { read(): void; store: true }
+export interface Fallback { read(): void; fallback: true }
+export interface Container {
+  withDefault<T = Fallback>(token: Token<T>): T;
+  withConstraint<T extends Base>(token: Token<T>): T;
+  withAny<T = any>(token: Token<T>): T;
+}
+export const STORE = createToken<Store>('store');

@@ -1,0 +1,30 @@
+import { Acc, SubAny, SubSame, AccAlias, RA, RB, RAw, RAw2, RAmb, Ref, B, RN, N } from './lib';
+import { RTsx, RDef } from './consts2';
+export function subAny(a: SubAny): void { a.get(RA).read(); }
+export function subSame(a: SubSame): void { a.get(RA).read(); }
+export function accAlias(a: AccAlias): void { a.get(RA).read(); }
+export function augmented(a: Acc): void { a.get(RA).read(); }
+export function notAugmented(a: Acc): void { a.get(RB).read(); }
+export function awaitedDirect(a: Acc): void { a.get(RAw).read(); }
+export function awaitedSync(a: Acc): void { a.get(RAw2).read(); }
+export function ambient(a: Acc): void { a.get(RAmb).read(); }
+export function tsx(a: Acc): void { a.get(RTsx).read(); }
+export function dflt(a: Acc): void { a.get(RDef).read(); }
+export function nsClass(a: N.Acc): void { a.get(RN).read(); }
+export const noParens = (a: Acc) => [RB].forEach(RA => a.get(RA).read());
+export function nestedDestr(a: Acc, { x: { RA } }: { x: { RA: Ref<B> } }): void { a.get(RA).read(); }
+export function arrHole(a: Acc, [, RA]: [number, Ref<B>]): void { a.get(RA).read(); }
+export function innerFn(a: Acc): void { a.get(RA as unknown as Ref<B>); function RA(): void {} }
+export function innerClass(a: Acc): void { class RA { static type: B; } a.get(RA).read(); }
+export function innerDeclare(a: Acc): void { let RA!: Ref<B>; a.get(RA).read(); }
+export function forIn(a: Acc, o: Record<string, Ref<B>>): void { for (const k in o) { const RA = o[k]!; a.get(RA).read(); } }
+export async function forAwait(a: Acc, xs: AsyncIterable<Ref<B>>): Promise<void> { for await (const RA of xs) a.get(RA).read(); }
+export function* gen(a: Acc, RA: Ref<B>): Generator<void> { a.get(RA).read(); }
+export const obj = { m(a: Acc, RA: Ref<B>): void { a.get(RA).read(); } };
+export class P { set s(RA: Ref<B>) { (null as unknown as Acc).get(RA).read(); } constructor(public RA: Ref<B>, a: Acc) { a.get(RA).read(); } }
+export function typeParamNamed<RA extends B>(a: Acc, x: Ref<RA>): void { a.get(x).read(); }
+export function deepClosure(a: Acc): void { const RA = RB; (() => { (() => { a.get(RA).read(); })(); })(); }
+export function laterConst(a: Acc): void { const f = (): void => { a.get(RA).read(); }; const RA = RB; f(); }
+export function inLoopHead(a: Acc): void { for (let i = 0, RA = RB; i < 1; i++) a.get(RA).read(); }
+export function fnExprName(a: Acc): void { const g = function RA(): void { a.get(RA as unknown as Ref<B>).read(); }; g(); }
+export function labeled(a: Acc): void { RA: for (;;) { a.get(RA).read(); break RA; } }

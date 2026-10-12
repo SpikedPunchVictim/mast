@@ -1,0 +1,48 @@
+export interface Ref<T> { type: T }
+export function make<T>(id: string): Ref<T> { return id as never; }
+export interface Acc {
+  get<T>(id: Ref<T>): T;
+  second<T>(a: Ref<A>, b: Ref<T>): T;
+}
+export interface Base { read(): void }
+export interface A { read(): void }
+export interface B { read(): void }
+export interface Derived extends Base { read(): void }
+export const RA = make<A>('a');
+export const RB = make<B>('b');
+export const RD = make<Derived>('d');
+// phantom alias of a primitive
+export type PRef<T> = string;
+export function makeP<T>(id: string): PRef<T> { return id; }
+export function getDef<T = B>(id: PRef<T>): T { return id as never; }
+export function getCon<T extends Base>(id: PRef<T>): T { return id as never; }
+export const PA = makeP<A>('a');
+export const PD = makeP<Derived>('d');
+// alias of a named interface
+export interface Handle { h: string }
+export type HRef<T> = Handle;
+export function makeH<T>(id: string): HRef<T> { return id as never; }
+export function getH<T = B>(id: HRef<T>): T { return id as never; }
+export const HA = makeH<A>('a');
+// class consumer and an override
+export class BaseAcc { get<T>(id: Ref<T>): T { return id as never; } }
+export class SubAcc extends BaseAcc { override get(id: Ref<any>): any { return id; } }
+export class SubAcc2 extends BaseAcc { override get<T>(id: Ref<T>): T & B { return id as never; } }
+// merged interface with a second signature whose return has no stored type
+export interface Merged { get<T>(id: Ref<T>): T }
+export interface Merged { get(id: Ref<A>): { read(): void } }
+// type arguments of the maker call
+export namespace NS { export interface A { read(): void } }
+export type AliasB = B;
+export interface Box<T> { read(): void; v: T }
+export const RNs = make<NS.A>('x');
+export const RAlias = make<AliasB>('x');
+export const RBox = make<Box<A>>('x');
+export const RProm = make<Promise<A>>('x');
+export const RArr = make<Array<A>>('x');
+export const RInter = make<A & B>('x');
+export const RUndef = make<A | undefined>('x');
+export const RParen = make<(A)>('x');
+export const RRead = make<Readonly<A>>('x');
+export const one = make<A>('1'), two = make<B>('2');
+export const ROpt = make?.<A>('x');

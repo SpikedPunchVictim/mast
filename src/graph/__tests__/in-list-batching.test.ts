@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { openDatabase, type Db } from '../db.js';
 import { SQLITE_MAX_VARIABLES, chunkRowsForSqlite } from '../sqliteBatch.js';
-import { removeDeletedFiles } from '../populate.js';
+import { findFilesWithEdgesInto, removeDeletedFiles } from '../populate.js';
 import { loadFileMetaByPath } from '../checker-resolver.js';
 import { searchFts } from '../../search/fts.js';
 
@@ -70,6 +70,30 @@ describe('removeDeletedFiles', () => {
 
     const left = (await db.selectFrom('files').select('path').execute()).map((r) => r.path).sort();
     expect(left).toEqual([...keep].sort());
+  });
+});
+
+// D195. One of its queries named the id list twice, for the function that made a
+// constant and for the type it was made for, and so bound twice the batch.
+describe('findFilesWithEdgesInto', () => {
+  it(`finds the holders of references into ${String(OVER_CEILING)} files`, async () => {
+    const paths = await seedFiles(OVER_CEILING);
+    const fileId = async (path: string): Promise<number> => (await db.selectFrom('files').select('id').where('path', '=', path).executeTakeFirstOrThrow()).id;
+    const symbolIn = async (path: string, name: string, kind: string): Promise<number> =>
+      Number((await db.insertInto('symbols').values({ name, kind, file_id: await fileId(path), line: 1, is_exported: 1 }).executeTakeFirstOrThrow()).insertId);
+    const [first, last] = [pathAt(0), pathAt(OVER_CEILING - 1)];
+    await db.insertInto('files').values(['src/byMaker.ts', 'src/byType.ts', 'src/outside.ts'].map((path) => ({ path, language: 'typescript', mtime: 1_700_000_000 }))).execute();
+    const outsideMaker = await symbolIn('src/outside.ts', 'make', 'function');
+    const outsideType = await symbolIn('src/outside.ts', 'Type', 'interface');
+    await db.insertInto('made_constants').values([
+      { file_id: await fileId('src/byMaker.ts'), name: 'ref', is_exported: 1, maker_id: await symbolIn(first, 'make', 'function'), type_id: outsideType },
+      { file_id: await fileId('src/byType.ts'), name: 'ref', is_exported: 1, maker_id: outsideMaker, type_id: await symbolIn(last, 'Type', 'interface') },
+      { file_id: await fileId('src/outside.ts'), name: 'ref', is_exported: 1, maker_id: outsideMaker, type_id: outsideType },
+    ]).execute();
+
+    const holders = await findFilesWithEdgesInto(db, paths);
+
+    expect([...holders].sort()).toEqual(['src/byMaker.ts', 'src/byType.ts']);
   });
 });
 

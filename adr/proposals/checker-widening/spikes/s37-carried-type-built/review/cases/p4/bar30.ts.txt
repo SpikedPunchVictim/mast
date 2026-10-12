@@ -1,0 +1,4 @@
+export * from './a';
+import { RB } from './b';
+declare namespace G { const RA: typeof RB }
+export const RA = RB;

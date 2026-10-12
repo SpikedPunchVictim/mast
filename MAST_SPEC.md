@@ -335,7 +335,25 @@ CREATE TABLE IF NOT EXISTS member_types (
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   argument   INTEGER,           -- set: the type is what the class written as this argument of
                                 -- the call constructs, from 0; type_id is then the owner
+  type_argument INTEGER,        -- set: type_id is a generic type written with the declaration's
+                                -- own type parameter as this one of its type arguments, from 0.
+                                -- With no `argument`, what a function returns. With `argument`,
+                                -- the type of the parameter there: the call returns what the
+                                -- value given carries
   PRIMARY KEY (owner_id, member, is_static, is_call)
+);
+
+CREATE TABLE IF NOT EXISTS made_constants (
+  -- A constant at the top level of a file set to a call of a function with one type
+  -- argument written (`const ref = make<X>(…)`), by its file and name: the function's
+  -- row and the row of `X` (§10.3.1, "A call that returns what the constant it is given
+  -- was made for").
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,  -- 1: declared in an `export` statement
+  maker_id     INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (file_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS constant_types (
@@ -2875,6 +2893,61 @@ value in the calling file, and goes on from the instance side of that row when i
 is a class. A function, an interface, and a constant, which has no row, give no
 edge. The class is kept in `chain_reads` like any other row the walk
 passes.
+
+**A call that returns what the constant it is given was made for.**
+`accessor.get(IStore).read()` and `const store = accessor.get(IStore); store.read()`,
+where the method is declared `get<T>(id: ServiceIdentifier<T>): T` and the constant
+`const IStore = createDecorator<IStore>('store')`, with
+`createDecorator<T>(id: string): ServiceIdentifier<T>`. Three things are stored, each
+by the file that writes it, and the walk puts them together.
+
+- *The function that makes the value.* A top-level function with one type parameter
+  `T` whose return type is a generic type written with `T` as one whole type argument,
+  and with `T` nowhere else in them (`Ref<T>`, `Pair<string, T>`; not `Ref<T[]>`, not
+  `Pair<T, T>`), stores the place of that type argument beside its return type
+  (`member_types.type_argument`). It is declared one way: with two signatures it stores
+  the return type alone.
+- *The constant.* A `const` at the top level set to a call of a function by its bare
+  name, with one type argument written that is one named type, and with no annotation,
+  stores the function's row and the type's (`made_constants`), each placed by the
+  constant's own file. A constant with an annotation is what the annotation says and is
+  not stored; neither is one set to `ns.make<X>()`, to `await …`, or declared with `let`.
+- *The function the value is given to.* A method or a top-level function stores the
+  position of one parameter, the generic type it is annotated with and the place of
+  `T` among that type's arguments, under the conditions of a parameter that takes a
+  constructor: the return type is one of its own type parameters `T`, `T` is written
+  in no other parameter, and it is declared one way.
+
+When the walk reaches a member stored this way, it reads the bare name at that
+position of the call as a constant: one of the calling file when the file does not
+import the name, and otherwise the one the module's file exports, or the one of the
+single file behind its `export *` rows that exports anything of the name. A module
+whose file exports something else under the name (a value with a row, a re-export by
+name, a constant not made this way) gives none, and neither do two files behind the
+stars. An interface of the constant's own name in its file is not something else:
+the name is then both, and a call is given the value. The walk goes on from the type
+the constant was made for when the function that made it is stored as returning the
+same generic type, by its row, with its type argument at the same place, and that
+type is an interface or a class. Through those the compiler infers `T` from the type
+argument whatever the type holds, and whether or not `T` has a default or a
+constraint. Through an alias it infers from what the alias stands for, and no alias
+is read: `type Token<T> = string | symbol` gives it nothing, so the call returns the
+default of `T`, its constraint, or `unknown`; `type Keys<T> = keyof T` gives a type
+no row has; and `type Tag<T> = { readonly tag: string }`, through which it does infer
+the type argument, is given up with them (D195).
+
+Not read: a constant re-exported by name (`export { ref } from`), or exported in a
+list after it is declared; a constant made by a function with two type parameters;
+a value given as anything but a bare name; and a parameter that takes the value in
+a callback with no annotation (`run((accessor) => accessor.get(IStore).read())`),
+whose type is the caller's to say.
+
+An incremental run finds the files to resolve again as for any stored type. The
+constant's file is one that holds a reference into the function's file and the
+type's (`findFilesWithEdgesInto`); the function's row is among those the walk read
+(`chain_reads`); and a constant whose stored function or type changes, appears or
+goes has its importers resolved again by its name, as a constant with a stored type
+has.
 
 An incremental run resolves the importers of a constant's name again when the type
 stored for it changes, appears or goes, whether its file was written or only resolved
