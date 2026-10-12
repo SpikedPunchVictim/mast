@@ -335,7 +335,9 @@ export function noSuchMethod(): void { made.absent(); }
       ],
       ['POTENTIAL_CALL'],
     );
-  });
+    // Every step indexes the project twice, once to compare with. The default limit of 5 s is one
+    // this passes alone and not beside the rest of the suite on a loaded machine (D200).
+  }, 30_000);
 
   it('reads the constant\'s type again when the name it is written with comes to mean another', async () => {
     writeFiles(dir, {

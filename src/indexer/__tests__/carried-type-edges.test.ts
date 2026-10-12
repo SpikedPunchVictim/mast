@@ -487,7 +487,9 @@ export function oneConstructs(g: Mixed): void { g.get(implRef as never).run(); }
       await expectGraphEqualsFullIndex(dir);
       expect(await callsFromUse(dir)).toEqual([...expected].sort());
     }
-  });
+    // Every step indexes the project twice, once to compare with. The default limit of 5 s is one
+    // this passes alone and not beside the rest of the suite on a loaded machine (D200).
+  }, 30_000);
 
   it('resolves the caller again when the place of the type argument moves, in the function that made the constant or in the one it is given to', async () => {
     const files = new Map([

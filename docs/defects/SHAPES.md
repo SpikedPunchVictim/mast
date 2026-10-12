@@ -519,3 +519,20 @@ success path if it emits on any failure path.** D061's watcher violated exactly 
 pinned by a test asserting readiness fires. Applied to new subsystems, it is checkable by reading
 one file.
 
+## S-12 — A test's time limit that claims a speed nobody meant
+
+**Instances**: D064, D200. **Rung**: brief.
+
+A test of "this ends up right" also fails when it is slow, by a limit its author did not choose:
+the runner's default, or a wait written for an idle machine. It passes every time it is run alone
+and when it was written, so the first failure arrives in someone else's commit and is answered by
+running the gate again. D064 bounded a watcher event at 10 s; D200 put 32 index passes under the
+default 5 s.
+
+> **Ask**: how long does this test take alone, and what limit is it under? If the work grows with
+> a list of steps, or waits on another process, and the limit is the default, name the load under
+> which it fails.
+
+**Promotion**: declined on 2026-10-12. The decidable part would be a check that fails when a test
+takes more than a share of its limit, and on a machine that is sometimes loaded that check is the
+flake it is meant to prevent. It stays a brief.

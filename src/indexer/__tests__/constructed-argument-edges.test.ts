@@ -424,5 +424,7 @@ export function eitherOfAnAliasThatDiffer(e: Differing): void { e.get(Other).run
     await step('src/di.ts', `export type Constructable<T> = new () => T;\nexport class ContainerClass { get<T>(type: Constructable<T>): T { return new type(); } }\nexport const Container = new ContainerClass();\n`, RUN);
     // The method above the class given changes where the class does not.
     await step('src/types.ts', TYPES.replace('export class Tool { run(): void {} }', 'export class Base { run(): void {} }\nexport class Tool extends Base {}'), 'src/types.ts:Base.run');
-  });
+    // Every step indexes the project twice, once to compare with. The default limit of 5 s is one
+    // this passes alone and not beside the rest of the suite on a loaded machine (D200).
+  }, 30_000);
 });
