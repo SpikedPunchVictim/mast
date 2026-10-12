@@ -2447,3 +2447,69 @@ estimate from the size of stage 3b and stage 4, not a measurement.
 second codebase with the shape, no wrong edge in the simulation beyond the accepted
 kind. Against: it is the largest addition to what a constant stores so far, and the
 vscode gain is 6% of that card's lacking pairs. Held in reserve until answered.
+
+## Step 2, several edges for one call: measured again before building (2026-10-11), not built
+
+`spikes/s36-union-several-edges/`; nothing in `src/` changed. s23 measured this on the
+build of `ddd2a7f`, before the one-declaration rule and stages 1 to 4, and left one thing
+open: rule C2 was shaped on vscode's 59 narrowed sites and tested on no others.
+
+**Questions, written before the runs.**
+
+1. On today's vscode card, how many edges would several edges per call store with C2,
+   and how many lacking pairs is that?
+2. Is there a corpus other than vscode with a narrowed several-declaration site, to test
+   C2 on sites it was not shaped on?
+
+**1. vscode, card of `13071ca`** (`vscode-summary.txt`, `vscode-narrowing.json`,
+`vscode-gain.json`). The site counts are those of s23, as they should be: they come from
+the compiler and from which methods have a row.
+
+| | Sites | Edges |
+|---|---|---|
+| Members lead to several declarations | 358 | |
+| … the compiler names the same set / fewer / other | 294 / 59 / 5 | 1,224 / 176 / – |
+| C2 keeps | 204, every one "the same set" | 951 |
+| C2 refuses | 154 (the 59, the 5, and 90 of the 294) | |
+
+951 edges is the most the rule can add: 2.7% of the 35,683 pairs vscode lacks. Matched to
+lacking pairs by file and target, as s23 did, the kept sites match 1,028; that is more
+than the edges they would store, so the match by file overcounts and 951 is the bound.
+31 of the 204 sites are one alias with sixteen targets each (`ContextKeyExpression`),
+496 of the 951 edges. By how the union is written: 93 inline, 81 behind a name, 30 a name
+with `| undefined` or `| null`. The first is the writer's path, the other two the walk's.
+
+**2. Eight other corpora** (`nest-summary.txt`, `other/`; `other-corpora.sh`).
+
+| Corpus | Sites with a union receiver | Several declarations | Narrowed | C2 refuses |
+|---|---|---|---|---|
+| vscode | 802 | 358 | 59 | 154 |
+| n8n (s23, not run again) | 1,451 | 14 | 0 | 4 |
+| langchainjs | 31 | 5 | 0 | 1 |
+| nest | 11 | 3 | 0 | 0 |
+| opentelemetry-js | 2 | 2 | 0 | 0 |
+| strapi | 18 | 1 | 0 | 0 |
+| directus, backstage, pulumi | 8, 20, 1 | 0 | 0 | 0 |
+
+No corpus but vscode has a narrowed site. So C2 is still untested outside the sites it
+was fitted to, and nothing here can test it.
+
+Limits of the six run for this spike (directus to pulumi): tracked files only, no
+`node_modules`, one program per corpus under the root `tsconfig.json` where there is one,
+no scorecard. A union with a member from a package is not counted. A text count of
+annotations written as two capitalised names with `|` gives the same order: 1,005 in
+vscode's `src`, 117 in backstage, 57 in langchainjs, 43 in strapi.
+
+**What this says.** Several edges per call is a vscode rule: 951 edges there at most,
+and 47 across the other eight (the edges at the several-declaration sites C2 keeps:
+n8n 27, langchainjs 8, nest 6, opentelemetry-js 4, strapi 2; counted, not scored). It needs a column on `edges`
+for "one of N", a guard read by the extractor at every call on a union receiver, the
+writer's map from a call to one row made a map to several, and the walk's `ONE_OF` step
+returning several rows. The guard rule that keeps it from a wrong edge has one corpus
+behind it.
+
+Set beside the decorator rule above (2,212 pairs on vscode, a second codebase with the
+shape, no guard needed), this is the smaller gain for the larger risk.
+
+**Open, for the user.** Recommended: hold step 2 in reserve with what is measured here,
+and if one of the two is built, build the decorator rule. Not built until answered.

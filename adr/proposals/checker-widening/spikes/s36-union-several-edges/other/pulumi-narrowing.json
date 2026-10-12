@@ -1,0 +1,77 @@
+{
+ "spike": "checker-widening s23-union-receivers, narrowing",
+ "ran_at": "2026-10-12T06:42:22.580Z",
+ "several_declaration_sites": 0,
+ "sites_not_found_again_in_the_syntax": 0,
+ "rules": {
+  "A": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  },
+  "B2": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  },
+  "C2": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  },
+  "B": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  },
+  "C": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  },
+  "D": {
+   "narrowed_sites": 0,
+   "narrowed_sites_caught": 0,
+   "edges_the_compiler_does_not_name": 0,
+   "of_those_edges_avoided": 0,
+   "edges_the_compiler_names_lost_at_caught_sites": 0,
+   "same_set_sites": 0,
+   "same_set_sites_refused_for_nothing": 0,
+   "same_set_edges": 0,
+   "same_set_edges_lost": 0
+  }
+ },
+ "narrowed_sites_rule_C2_misses": [],
+ "narrowed_sites_no_rule_catches": [],
+ "narrowed_sites_only_rule_D_catches": []
+}

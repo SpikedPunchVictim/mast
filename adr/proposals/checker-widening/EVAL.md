@@ -369,3 +369,13 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `reach.mjs`, `reach.out.txt` | A simulation on the vscode card of `13071ca`: every `x.get(IX).m()` where `IX` is set to `createDecorator<X>(…)`, judged by the pairs the card has for the caller. Parses with the TypeScript parser and resolves nothing |
 | `other-corpora.out.txt` | Text counts of the same shape in the nine other checkouts (backstage's `createApiRef<T>` and `useApi`) |
 
+## s36 — several edges for one call, measured again (`spikes/s36-union-several-edges/`)
+
+| File | What it is |
+|---|---|
+| `vscode.json`, `vscode-summary.txt`, `vscode-sites.jsonl.gz`, `vscode-narrowing.json` | s23's two scripts run again on the graph and card of `13071ca` |
+| `gain.mjs`, `vscode-gain.json` | The several-declaration sites split by whether rule C2 refuses them, with the edges and the lacking pairs of each group. Carries a copy of s23's rule. Writes its out file only |
+| `nest.json`, `nest-summary.txt` | s23's count on nest, same build |
+| `other-corpora.sh` | Writes the tracked files of a checkout to a scratch dir with `git archive`, indexes them there and runs s23's two scripts. The checkout is only read |
+| `other/` | Its results for directus, langchainjs, opentelemetry-js, strapi, pulumi and backstage, with the commit of each in `commits.txt`. No scorecard: the Q4 lines say nothing |
+
