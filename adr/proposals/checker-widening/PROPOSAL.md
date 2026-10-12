@@ -2370,3 +2370,80 @@ codebase. The edges phase of the n8n index, timed in turn with the build of `497
 - A receiver declared with a union written in place: no chain starts there.
 - Not checked: JavaScript with JSDoc, declaration files, an overload added by a module
   augmentation (D192 is open for the same thing on a return type).
+
+## The reserve rule for vscode's `accessor.get(IX)`, spiked (2026-10-11): not built
+
+Asked for before step 2. `spikes/s35-decorator-argument/`; nothing in `src/` changed.
+
+**What was looked at first.** `FINDINGS.md` §1 and §3: nothing on a decorator constant or
+a type argument, as for stage 4. The card is the vscode card of `13071ca`
+(200,417 agree, 35,683 lacks, 248 wrong).
+
+**What is written there.** `get<T>(id: ServiceIdentifier<T>): T` on the interface
+`ServicesAccessor`, where `ServiceIdentifier<T>` is an interface with a member `type: T`;
+and 634 constants set to `createDecorator`, declared
+`createDecorator<T>(serviceId: string): ServiceIdentifier<T>`. Of those, 623 are
+`export const IX = createDecorator<IX>(…)` with the constant named as the type, 7 name
+another type, 4 write no type argument. No constant name is declared with two types.
+17 more are made by `refineServiceDecorator`.
+
+**What a rule would reach** (`reach.mjs`, `reach.out.txt`; a simulation with the
+TypeScript parser, resolving nothing: it takes any `x.get(IX)` where `IX` is one of those
+constants, says the call goes to `X.m`, and reads the card for the compiler's answer).
+
+| Sites `E.m()` where `E` is `x.get(IX)`, written in place or through a `const` | 3,926 |
+|---|---|
+| The compiler's target is `X.m` or on a type `X` extends, and mast lacks the pair | 2,828 sites, 2,212 distinct pairs |
+| mast has the pair already | 20 |
+| The compiler's target is on a type `X` does not extend | 4 |
+| The compiler has no call pair of that method name for the caller | 39 |
+| The card has no caller of the name the script gives the enclosing declaration | 1,035 |
+
+- 2,212 pairs is 6.2% of what vscode lacks. By form, 2,576 of the 2,828 sites go
+  through a `const`, which stage 3a already reads as the expression.
+- The 4 were all opened. Each is a constant narrowed by `instanceof` before the call
+  (`if (ls instanceof SimulationLanguageFeaturesService) ls.teardown()`), the kind
+  accepted since stage 3a.
+- The 1,035 were not opened. The first twelve the script prints are in one test file,
+  at calls it found no named declaration around. The script names the enclosing declaration by its own rule, so some of these are its
+  misses and some are calls outside any declaration mast has a row for. Unmeasured which.
+- A first run read through `as` and showed 43 on another owner; all were
+  `(accessor.get(IX) as Impl).m()`. mast reads no cast, and the script now does not either.
+- `get` is called on a name spelled `accessor` at 3,825 of the sites. The simulation does
+  not check what `get` is. A rule would, by the declaration.
+
+**A second codebase has the same two facts under other names (n ≥ 2, text only).**
+backstage: `createApiRef<T>(config): ApiRef<T>` (128 written with a type argument) and
+`useApi<T>(apiRef: ApiRef<T>): T`, used as `const catalogApi = useApi(catalogApiRef)`
+301 times and as `useApi(ref).m(` 6 times (`other-corpora.out.txt`; counts over text,
+judged by no compiler, and backstage has no card). There the generic type is an alias
+of an object type with a second, defaulted parameter, the consumer is a function, and
+the constant is not named as its type. The seven other checkouts have neither.
+
+**So the rule, if built, is the general one and not a reading of vscode's naming:**
+
+1. A function or method declared to return `G<T>` for its own type parameter `T` stores
+   that (`createDecorator`, `createApiRef`).
+2. A constant set to a call of such a function that writes the type argument stores the
+   type written, with the generic type it is an argument of (`constant_types`).
+3. A function or method whose return type is its type parameter `T`, with one parameter
+   annotated `G<T>` and `T` written nowhere else, stores the position and `G`, as stage 4
+   stores a position.
+4. The walk, at such a call, reads the constant written at the position, requires its
+   `G` to be the same row as the callee's, and goes on from the type argument.
+
+Sound for an interface or class `G` (the compiler infers `T` from the type argument of
+the same generic type). For an alias, as in backstage, it holds when the alias is an
+object type that mentions `T`; that is inferred from the language, not measured. A
+shortcut that reads `IX` as the interface of the same name would be vscode's alone and
+would have nothing to check `get` against.
+
+**What it costs to build.** Three stored facts where stage 4 added one, two of them
+on a constant, which has no row: `constant_types` gets a type argument, and the
+repair of a constant read through `export *` (D189, D190) has to carry it. An
+estimate from the size of stage 3b and stage 4, not a measurement.
+
+**Open, for the user: build it, and when.** For: 2,212 pairs measured on vscode, a
+second codebase with the shape, no wrong edge in the simulation beyond the accepted
+kind. Against: it is the largest addition to what a constant stores so far, and the
+vscode gain is 6% of that card's lacking pairs. Held in reserve until answered.

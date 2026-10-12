@@ -362,3 +362,10 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 | `review/fixed/` | Those projects and sequences run again by the author with the fixed build |
 | `author-mutants.out.txt` | 14 single mutations of the fixed build against the new test file |
 
+## s35 — a decorator constant given to a generic call, what there is to gain (`spikes/s35-decorator-argument/`)
+
+| File | What it is |
+|---|---|
+| `reach.mjs`, `reach.out.txt` | A simulation on the vscode card of `13071ca`: every `x.get(IX).m()` where `IX` is set to `createDecorator<X>(…)`, judged by the pairs the card has for the caller. Parses with the TypeScript parser and resolves nothing |
+| `other-corpora.out.txt` | Text counts of the same shape in the nine other checkouts (backstage's `createApiRef<T>` and `useApi`) |
+
