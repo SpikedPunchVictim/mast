@@ -1,0 +1,18 @@
+export class A { m(): void {} n(): void {} }
+export class B extends A { override m(): void {} get g(): () => void { return () => {}; } p = (): void => {}; }
+export function keep<T>(o: T): T { return o; }
+export function both<T>(o: T, other: T): T { return o ?? other; }
+export class Holder {
+  private readonly b = this.reg(new B());
+  reg<T>(o: T): T { return o; }
+  run(): void { this.b.m(); this.b.n(); this.b.g(); this.b.p(); }
+}
+export function use(): void {
+  const b = keep(new B());
+  b.m();
+  const c = both(new B(), new A());
+  c.m();
+  const d = keep<A>(new B());
+  d.m();
+  keep(new B()).n();
+}

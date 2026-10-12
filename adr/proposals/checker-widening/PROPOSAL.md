@@ -2836,3 +2836,39 @@ would place and what it would place wrongly on both corpora before anything is b
 P3 stays in reserve; this run gives one more number for its cost: the script's one
 vscode program needs more than 4 GB to answer for 33,251 call sites and ran in 86 s with
 13 GB allowed.
+
+## A call that returns the value it is given, written `new X(…)` (2026-10-12): spike only
+
+**Asked.** s39's largest group is 5,082 lacking vscode pairs whose receiver was set from
+`this._register(…)`, declared `<T extends IDisposable>(o: T): T`. Would reading
+`C(new X(…))` as an X place them, and what would it place wrongly?
+
+**Checked first.** `FINDINGS.md` §1 and §3: nothing on a call returning its own parameter.
+s33 and s34 are the nearest: a call that returns what the class it is given *constructs*
+(`get<T>(type: Ctor<T>): T`), read from an argument that is a bare name.
+
+**Measured** (`spikes/s40-identity-call-of-new/`, the compiler over each corpus, no index).
+
+| | vscode | nest | n8n, five projects |
+|---|---|---|---|
+| Sites whose receiver is set from such a call | 19,587 | 4 | 15 |
+| The argument is `new X(…)` | 15,097 | 2 | 8 |
+| Refused by a guard | 79 | 2 | 8 |
+| No edge (accessor, property, X not a class in the corpus) | 554 | 0 | 0 |
+| An edge, the compiler names the same method | 14,464 | 0 | 0 |
+| An edge, the compiler names another or none | 0 | 0 | 0 |
+| Lacking pairs placed at their first site | 5,373 of 33,251 (16.2%) | not scored | 0 |
+
+4,825 of the 5,082 `this._register` pairs are placed. The script reports two wrong sites on
+a fixture when its method lookup is broken on purpose, so the 0 is not the instrument's.
+
+**What it does not say.** The gain and the 0 both rest on vscode alone; on nest and n8n the
+rule is silent. Whether mast's resolver finds the callee and binds `X` as the checker does
+is inferred from s34, not run. 4,127 vscode sites give the call another call
+(`this._register(inst.createInstance(X))`) and are outside the rule.
+
+**Proposed, not started.** Build it as a further stage of the member types beside s34's:
+a method marked as returning the parameter at a position, and a called step whose argument
+there is `new X(…)`, with the guards of the table. Then the scorecard on vscode, n8n, nest
+and mast for wrong edges from mast's own name binding. The argument-is-a-call form stays
+in reserve.

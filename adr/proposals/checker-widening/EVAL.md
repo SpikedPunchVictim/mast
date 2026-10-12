@@ -418,3 +418,13 @@ Corpora: n8n `9d9e9bf9`, nest `c3bc75c97`, directus `bac54f5` (`api/tsconfig.jso
 
 `why-lacking.mjs` reads the memory limit of its child from `WHY_LACKING_CHILD_MB` since this
 spike (default 4096): vscode as one program needs more, and was run with 13000.
+
+## s40 — a call that returns the value it is given, written `new X(…)` (`spikes/s40-identity-call-of-new/`)
+
+| File | What it is |
+|---|---|
+| `identity-new.mjs` | The rule, measured with the compiler and no index: `node identity-new.mjs <corpus root> <tsconfig> <prefix or ''> <pairs.jsonl.gz or -> <out.json>`. vscode needs `--max-old-space-size=13000` |
+| `vscode.json` | vscode: 14,464 sites with an edge, the compiler names the same method at each; 5,373 of s39's 33,251 lacking pairs placed at their first site |
+| `nest.json`, `n8n-*.json` | nest and five n8n projects: the rule gives no edge |
+| `instrument-check/` | A fixture (TypeScript kept as `.txt`) and the script's output on it as written and with the method looked up from the parent first, which reports two wrong sites |
+| `findings.txt` | The rule, the numbers, what is inferred and what was not done |

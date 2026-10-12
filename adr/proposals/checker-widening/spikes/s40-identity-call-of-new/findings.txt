@@ -1,0 +1,70 @@
+s40: a call that returns the value it is given, when that value is written `new X(…)`.
+Spike only, nothing built. 2026-10-12. Build the probes of s39 used: f2abfd0.
+
+THE QUESTION
+  s39's largest group (V1): 5,082 lacking vscode pairs whose receiver was set from
+  `this._register(…)`, declared `_register<T extends IDisposable>(o: T): T`. Would a rule that
+  reads `C(new X(…))` as an X place them, and what would it place wrongly?
+
+THE RULE MEASURED (identity-new.mjs, header)
+  `R.m()` where R is a call `C(…)`, or `this.f` / a name whose declaration has no annotation
+  and is initialized with a call `C(…)`; C has one declaration, with a type parameter T of
+  its own, one parameter declared exactly `T`, a return type declared exactly `T`, T in no
+  other parameter; no type argument at the call; the argument there is `new X(…)`, X a bare
+  name bound to one class in the corpus. The edge goes to the method `m` declared by X or by
+  a class it extends. A property or an accessor named m gets no edge.
+  The checker is asked which declaration a name binds to, and, for the comparison only, which
+  declaration `R.m()` resolves to. It is never asked for the type of R.
+
+MEASURED, vscode (vscode.json; 65f2c060, one program, src/tsconfig.json options over 12,060
+.ts/.tsx files of the copy; 675,772 method calls read)
+  sites whose receiver is set from such a call              19,587
+    the argument is `new X(…)`                              15,097   77.1%
+    the argument is a call                                   4,127   21.1%
+    anything else                                              363
+  of the 15,097:
+    refused by a guard                                          79   (78 by two guards)
+    no edge: m is an accessor 312, a property 222, X binds
+      to nothing 13, X outside the corpus 6, a parent not a
+      bare name 1                                              554
+    an edge, and the compiler names the same method         14,464
+    an edge, and the compiler names another or none              0
+  the 14,464 by where m is declared: X 13,747; one parent up 683; two 33; three 1.
+  Lacking pairs (s39's 33,251 records) whose FIRST call site the rule places on the pair's
+  own target: 5,373 (16.2%). All 5,373 are "needs inference" in s39. By what s39 calls the
+  factory: `this._register` 4,825 of its 5,082 (94.9%); the other 548 are mostly `….add`
+  (209), `rpcProtocol.set` (121), `disposables.add` (95), `store.add` (72).
+  5,373 is a lower bound on pairs: a pair whose first site is not such a call and a later
+  one is, is not counted.
+
+MEASURED, other corpora (the rule never gives an edge)
+  nest (tsconfig.json, 1,677 files, 19,668 method calls): 4 sites set from such a call, 2
+  with `new X(…)`, both refused (a type argument at the call).
+  n8n, five projects, each with its own tsconfig and the files under its directory:
+  packages/cli, core, workflow, @n8n/db, frontend/editor-ui: 15 such sites, 8 with
+  `new X(…)`, all 8 refused. No lacking n8n pair is placed.
+  So the gain is vscode's alone, and the wrong-edge count of 0 rests on vscode alone: the
+  second and third corpus say the rule is silent there, not that it is right there.
+
+THE INSTRUMENT CAN SAY "WRONG" (instrument-check/)
+  a.ts.txt: eight `new X(…)` sites. As written: 4 edges the compiler agrees with, 2 refused,
+  2 with no edge (an accessor, a property). With the method looked up from the parent first
+  (one line changed in a scratch copy): 2 sites "the compiler names another declaration".
+
+INFERRED, NOT MEASURED
+  - That mast's resolver finds C. `this._register` is an inherited method called on `this`;
+    `disposables.add` a method on a constant or parameter. Both are steps the resolver takes
+    today for a call, but taking them to read a marked return type is the machinery of s34
+    (member_types rows with an argument position), which reads an argument that is a bare
+    name. Nothing here ran the resolver.
+  - That the resolver binds X and its parents as the checker does (import rows).
+NOT DONE
+  - The files of the program are a directory walk, not the indexed files the scorecard uses.
+    The two were not compared; 5,373 of the s39 records matched by file, line and target.
+  - The 257 `this._register` pairs not placed were not read one by one. By the site counts
+    they are an argument that is a call (`this._register(inst.createInstance(X))`), an
+    accessor or a property.
+  - The 4,127 sites whose argument is a call are not in the rule. Reading the argument as a
+    chain would be a second step; it is held.
+  - No count of wrong edges from mast's own name binding (a class name declared twice in a
+    file, a shadowed import): that is only measurable on a build, by the scorecard.
