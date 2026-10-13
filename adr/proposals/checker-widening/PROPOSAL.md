@@ -2978,3 +2978,14 @@ name is read differently by a full index and an incremental one) are older, are 
 are not sized on any corpus.
 
 The other half of s44, the `createInstance` form (R1 to R3), is next.
+
+## D206 and D207 fixed before the next rule (2026-10-13)
+
+Both were left open by stage 8 and are closed in `spikes/s46-new-of-an-interface-name/`.
+`new X()` is now read only where `X` is a class, on every path; the compiler finds no
+`new X()` in vscode, nest, n8n cli and core or mast that makes an interface of the name, so
+nothing right was given up, and no card lost an agreeing pair. D193 was the same defect and
+closes with it. The names of constants are stored before types are placed, which makes a
+full index agree with an incremental one where a barrel exports a constant of a starred
+class's name. Neither fix had its own review pass.
+

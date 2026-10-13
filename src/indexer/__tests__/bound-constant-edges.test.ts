@@ -284,6 +284,36 @@ export function notExported(): void { secret(1); }
     // Every step indexes the project twice, once to compare with (D200).
   }, 30_000);
 
+  // D207: the barrel's constant hides the class behind its star, whichever of
+  // the two files is stored first.
+  it.each(['astar', 'star'])('reads no class behind a star of %s.ts where the barrel exports a constant of the name', async (barrel) => {
+    const files = {
+      'src/types.ts': `export class Tool { run(): void {} }\nexport class Second { run(): void {} }\n`,
+      [`src/${barrel}.ts`]: `export * from './types.js';\nimport { Second } from './types.js';\nexport const Tool = Second;\n`,
+      'src/lib.ts': `import { Tool } from './${barrel}.js';\nconst tool = new Tool();\nexport const run = tool.run.bind(tool);\nexport const exported = new Tool();\nexport class Holder { held = new Tool(); go(): void { this.held.run(); } }\n`,
+      'src/use.ts': `import { exported, run } from './lib.js';\nexport function bound(): void { run(); }\nexport function onAConstant(): void { exported.run(); }\n`,
+    };
+    writeFiles(dir, files);
+    await indexFull(dir);
+
+    expect((await dumpStoredRows(configFor(dir))).boundConstants).toEqual([]);
+    expect([...(await callsFrom(dir, 'src/use.ts')), ...(await callsFrom(dir, 'src/lib.ts'))].filter((line) => line.endsWith('.run'))).toEqual([]);
+
+    // Both files written in one pass, the barrel losing its constant: the class is read.
+    editFile(dir, `src/${barrel}.ts`, `export * from './types.js';\n`);
+    editFile(dir, 'src/lib.ts', `${files['src/lib.ts']}// written again\n`);
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
+    expect(await callsFrom(dir, 'src/use.ts')).toEqual([call('src/use.ts:bound', 'src/types.ts:Tool.run'), call('src/use.ts:onAConstant', 'src/types.ts:Tool.run')]);
+
+    // And both again, the barrel getting it back.
+    editFile(dir, `src/${barrel}.ts`, files[`src/${barrel}.ts`] ?? '');
+    editFile(dir, 'src/lib.ts', files['src/lib.ts']);
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
+    expect(await callsFrom(dir, 'src/use.ts')).toEqual([]);
+  }, 30_000);
+
   it('resolves a caller that had no edge when the type, or a type above it, comes to declare the method', async () => {
     const files = new Map([
       ['src/above.ts', `export interface Above { rest(): void }\n`],

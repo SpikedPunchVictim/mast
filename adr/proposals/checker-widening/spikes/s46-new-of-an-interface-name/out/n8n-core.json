@@ -1,0 +1,21 @@
+{
+ "spike": "s46-new-of-an-interface-name",
+ "root": ".",
+ "tsconfig": "packages/core/tsconfig.json",
+ "prefix": "packages/core/",
+ "typescript": "5.9.3",
+ "files": 255,
+ "new_of_one_identifier": 1071,
+ "bound_to_a_class": 719,
+ "bound_to_nothing_declared": 6,
+ "bound_to_an_interface_or_alias_of_the_corpus_and_no_class": {
+  "makes_that_interface": {
+   "sites": 0,
+   "names": []
+  },
+  "makes_another_type": {
+   "sites": 0,
+   "names": []
+  }
+ }
+}

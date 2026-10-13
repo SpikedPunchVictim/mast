@@ -2422,11 +2422,11 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
     const mt = nodeType(member);
     if (mt === 'public_field_definition' || mt === 'property_signature') {
       const name = member.childForFieldName('name')?.text ?? null;
-      // With no annotation, a field set from `new X()` is an X.
-      const type = findChildByType(member, 'type_annotation') !== null
-        ? annotationTypeName(member)
-        : constructionIn(member.childForFieldName('value'))?.className ?? null;
-      if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type', isStatic: isStaticMember(member) });
+      // With no annotation, a field set from `new X()` is an X: what the value
+      // `X` constructs, as for a local set that way, and not a type of the name (D206).
+      const isAnnotated = findChildByType(member, 'type_annotation') !== null;
+      const type = isAnnotated ? annotationTypeName(member) : constructionIn(member.childForFieldName('value'))?.className ?? null;
+      if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: isAnnotated ? 'field_type' : 'new_expression', isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {

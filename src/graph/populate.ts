@@ -907,7 +907,8 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     if (!typeRows.has(key)) {
       const placed = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, meaning);
       const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
-      typeRows.set(key, row !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(row.kind) ? placed : null);
+      // `new X()` makes what the value `X` constructs, which an interface of the name does not say (D206).
+      typeRows.set(key, row !== undefined && (meaning === 'value' ? CONSTRUCTED_KINDS : TYPE_KINDS_WITH_MEMBERS).includes(row.kind) ? placed : null);
     }
     const type_id = typeRows.get(key) ?? null;
     if (owner_id === null) {
@@ -922,8 +923,16 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
-  for (const batch of chunkRowsForSqlite(constants)) {
-    await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  // The names are stored already, with no type (`insertConstantNames`): the
+  // first record of a name says its type.
+  const typed = new Map<string, { file_id: number; name: string; type_id: number | null }>();
+  for (const constant of constants) if (!typed.has(constant.name)) typed.set(constant.name, constant);
+  for (const batch of chunkRowsForSqlite([...typed.values()])) {
+    await db
+      .insertInto('constant_types')
+      .values(batch)
+      .onConflict((oc) => oc.columns(['file_id', 'name']).doUpdateSet((eb) => ({ type_id: eb.ref('excluded.type_id') })))
+      .execute();
   }
   for (const batch of chunkRowsForSqlite(made)) {
     await db.insertInto('made_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
@@ -943,6 +952,24 @@ async function exportsARowNamed(db: Db, fileId: number, name: string): Promise<b
     .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
     .executeTakeFirst();
   return row !== undefined;
+}
+
+/**
+ * Stores the names a file exports that have no row, each with no type yet.
+ * Run for every file before any type is placed (`insertMemberTypes`): a name
+ * read through a barrel means the barrel's own constant and not the class
+ * behind its star, and that has to hold whichever file is stored first (D207).
+ */
+async function insertConstantNames(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  const names = [...new Set(records.flatMap((record) => (record.edgeType === TYPED_AS && record.member?.constant === true ? [record.member.name] : [])))];
+  if (names.length === 0) return;
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  const rows: { file_id: number; name: string; type_id: null }[] = [];
+  for (const name of names) if (!(await exportsARowNamed(db, file.id, name))) rows.push({ file_id: file.id, name, type_id: null });
+  for (const batch of chunkRowsForSqlite(rows)) {
+    await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
 }
 
 /**
@@ -1093,6 +1120,7 @@ async function insertEdgesReportingUnresolved(
   const chainReads = new Map<number, number>();
   for (const [key, edge] of callEdgesByKey) {
     const placer = importPlacerFor(imports, edge.importModule);
+    if (edge.resolution === 'new_expression' && !(await constructsAClass(db, fromFile.id, placer, edge.toName))) continue;
     const targetId = edge.through !== undefined
       ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, chainReads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
@@ -1430,6 +1458,7 @@ export async function insertGraphEdges(
     if (!resolvedAny || pending.length === 0) break;
   }
 
+  await inBatches(files, (file) => insertConstantNames(db, file.filePath, file.edges));
   await inBatches(files, async (file) => {
     await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType !== 'RE_EXPORTS' && e.edgeType !== 'POTENTIAL_CALL'));
   });
@@ -2003,6 +2032,22 @@ async function resolveThroughChain(
   if (parts.length === 0) return null;
   const found = await ask(parts, 'instance', methodProbe(db, edge.toName.slice(dot), 'instance'));
   return typeof found === 'number' ? found : null;
+}
+
+/**
+ * Whether the receiver of a call on `new X()` is a class: `toName` is
+ * `X.member`, and `X` is placed as the value it is. An interface or a type
+ * alias of the name is not what `new X()` makes; the value is then something
+ * with no row, a constant set to another class or a declared variable (D206;
+ * 0 of 80,892 `new X()` in vscode make the interface of the name, s46). No
+ * read is recorded: the `new X()` is in the calling file, and its own edge
+ * leads back to the row.
+ */
+async function constructsAClass(db: Db, fromFileId: number, placeImport: ImportPlacer, toName: string): Promise<boolean> {
+  const dot = toName.indexOf('.');
+  const placed = dot === -1 ? null : await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot), null, 'value');
+  const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+  return row !== undefined && CONSTRUCTED_KINDS.includes(row.kind);
 }
 
 /**

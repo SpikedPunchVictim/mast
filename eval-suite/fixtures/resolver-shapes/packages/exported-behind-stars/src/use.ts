@@ -24,5 +24,5 @@ export function theType(shape: Shape): void { shape.extra(); }
 export function augmented(): void { make(1).run(); }
 // D185: awaiting a value with a `then` gives what the `then` passes on.
 export async function awaitedThenable(): Promise<void> { (await deferred).run(); }
-// D193: the constant `Ctr` constructs an `Other`, and the interface `Ctr` is what is read.
+// D193: the constant `Ctr` constructs an `Other`. The interface `Ctr` was what was read; no edge since D206.
 export function interfaceConstructor(): void { viaCtr.run(); }

@@ -2946,7 +2946,10 @@ union of two, an array, a type parameter, a type predicate or `this`.
 
 An exported `const` stores the one type it is declared with, in `constant_types`
 under its file and name, since a constant has no row: the type its annotation names,
-or the class of the `new X()` it is set to when it has no annotation. No type is
+or the class of the `new X()` it is set to when it has no annotation. The names
+of every file's constants are stored before any type is placed, since a constant a
+barrel exports hides a class of the name behind its `export *`, whichever of the
+files is stored first (D207). No type is
 stored for a `let` or a `var`, for a constant set to anything else (a call, a cast,
 an object), for one annotated with a union of two, an array or a promise, for one
 exported in a list (`export { x }`), or in a JavaScript file. Each of those is
@@ -3247,7 +3250,21 @@ X's `constructor` symbol when the class declares one, and the class symbol
 otherwise; which exists is known only once X's file is indexed, so the choice is
 made when the edge is written (`resolveCallTarget`). `new a.B()` and any other
 non-identifier callee get no edge. This is separate from `new_expression`, which
-is a method call on a value bound by `const x = new X()`.
+is a method call on a value made by `new X()`: a local `const x = new X()`, the
+expression itself, or a field with no annotation set from it.
+
+**What `new X()` makes is a class.** Wherever a value is typed by the `new X()` it
+is set to (a local, a field, an exported constant, the value a constant is bound
+from), `X` is placed as a value and has to be a class row. An interface or a type
+alias of the name gives no edge and stores no type: the value `X` is then
+something with no row, a constant set to another class or a declared variable,
+and the interface does not say what it constructs (D206). Measured with the
+compiler on vscode, nest, two packages of n8n and mast: no `new X()` of a name
+with an interface and no class makes that interface, and 3 make another type
+(`adr/proposals/checker-widening/spikes/s46-new-of-an-interface-name/`). A local
+is read by the `new` it is set to even when it is annotated, so
+`const d: I = new I()` with `I` such a name gets no edge either; an annotated
+field or constant is read by its annotation.
 
 **Static calls.** `X.make()`, where `X` is not a value bound in scope and is a
 name the file imports or declares, is stored with `resolution` `static_method`

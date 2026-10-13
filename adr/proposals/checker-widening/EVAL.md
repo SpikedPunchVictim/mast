@@ -481,3 +481,14 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `probe-barrel-constant/` | The scratch test of D207 (and D208, before its fix) and what it printed. Run by copying it to `src/indexer/__tests__/`. | — |
 
 Result: `findings.txt`. vscode 1,423 pairs from lacks to agree, 0 from absent to wrong; no other corpus stores a row.
+
+## s46 — `new X()` of an interface name sized, D206 and D207 fixed, every corpus scored (`spikes/s46-new-of-an-interface-name/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `count.mjs` | One compiler program over a corpus: every `new X(…)` whose name is an interface or alias of the corpus and no class, and whether the type made is that interface. Needs no index. | the `<out.json>` it is given; kept in `out/` |
+| `run-corpora.sh` | As s45's, comparing with the cards of c0cae0a. | `$T/s62/`; the kept copies are in `out/` |
+| `mutants.py` | 9 mutations of the two fixes against three test files. | stdout; `out/mutants.out.txt` |
+
+Result: `findings.txt`. 0 of 96,495 `new X()` sites make the interface of such a name; no agreeing pair lost on any corpus; one wrong pair gone from the shapes fixture (D193).
+
