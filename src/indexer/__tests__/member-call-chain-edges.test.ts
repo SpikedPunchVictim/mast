@@ -81,6 +81,8 @@ describe('a call on what a call returns', () => {
     writeFiles(dir, { 'src/tool.ts': TOOL, 'src/maker.ts': MAKER });
 
     await expectMemberTypes(dir, [
+      // What the call is given, which only the caller says (stage 6).
+      'src/maker.ts:Maker.generic() is argument 0 itself',
       'src/maker.ts:Abs.make() is src/tool.ts:Tool',
       'src/maker.ts:Holder.maker is src/maker.ts:Maker',
       'src/maker.ts:Holder.tool is src/tool.ts:Tool',

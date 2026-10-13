@@ -855,12 +855,12 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     }
     const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
     if (owner_id === null && member.constant !== true) continue;
-    if (owner_id !== null && member.self === true) {
+    if (owner_id !== null && member.self === true && member.argument === undefined) {
       values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null, type_argument: null });
       continue;
     }
     if (owner_id !== null && member.argument !== undefined && member.typeArgument === undefined) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: 0, type_id: owner_id, argument: member.argument, type_argument: null });
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: member.self === true ? 1 : 0, type_id: owner_id, argument: member.argument, type_argument: null });
       continue;
     }
     if (member.constant === true) {
@@ -1728,7 +1728,7 @@ async function firstAbove(
 
 /** The members a chained call reads, as part of the key its placing is kept under. */
 function chainKey(edge: EdgeRecord): string {
-  const written = (argument: StepArgument | null): string => (argument === null ? '' : `${argument.name}@${String(argument.importModule)}`);
+  const written = (argument: StepArgument | null): string => (argument === null ? '' : `${argument.constructed === true ? 'new ' : ''}${argument.name}@${String(argument.importModule)}`);
   return (edge.through ?? [])
     .map((step) => `${step.member}${step.called === true ? `(${(step.args ?? []).map(written).join(',')})` : ''}${step.awaited === true ? '!' : ''}`)
     .join('.');
@@ -1748,7 +1748,17 @@ const SELF = -1;
  * position agree.
  */
 const argumentAnswer = (position: number): number => -2 - position;
-const positionAnswered = (answer: number): number | null => (answer <= -2 ? -2 - answer : null);
+const positionAnswered = (answer: number): number | null => (answer <= -2 && answer > GIVEN_ANSWERS ? -2 - answer : null);
+
+/**
+ * What a probe answers for a call that returns the value given as one of its
+ * arguments, as it is: `GIVEN_ANSWERS` less the position. No call has so many
+ * arguments that the answer for a class given reaches this far down, and the
+ * answers for a `CarriedArgument` start further down still.
+ */
+const GIVEN_ANSWERS = -500_000;
+const givenAnswer = (position: number): number => GIVEN_ANSWERS - position;
+const givenPositionAnswered = (answer: number): number | null => (answer <= GIVEN_ANSWERS && answer > CARRIED_ANSWERS ? GIVEN_ANSWERS - answer : null);
 
 /**
  * A call that returns what the value given as one of its arguments carries:
@@ -1799,6 +1809,7 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: Car
     if (only !== undefined) {
       if (typed.length !== 1 || (only.awaited === 1 && step.awaited !== true)) return 'stop';
       if (only.argument !== null) {
+        if (only.type_argument === null && only.is_self === 1) return givenAnswer(only.argument);
         return only.type_argument === null ? argumentAnswer(only.argument) : carriedAnswer(carried, { position: only.argument, typeId: only.type_id, typeArgument: only.type_argument });
       }
       return only.is_self === 1 ? SELF : only.type_id;
@@ -1871,12 +1882,13 @@ async function resolveThroughChain(
     const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
     const taken = typeof typed === 'number' ? carried[CARRIED_ANSWERS - typed] : undefined;
     const position = typeof typed === 'number' && taken === undefined ? positionAnswered(typed) : null;
+    const givenAt = typeof typed === 'number' && taken === undefined ? givenPositionAnswered(typed) : null;
     if (taken !== undefined) {
       // The constant the caller wrote there, by the caller's own evidence,
       // made by a function that returns the generic type the parameter is
       // declared with, at the same type argument.
       const given = step.args?.[taken.position] ?? null;
-      const constant = given === null ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
+      const constant = given === null || given.constructed === true ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
       const maker = constant === null ? undefined : await rowOf(constant.maker_id);
       if (maker !== undefined) reads.set(maker.id, maker.file_id);
       current = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
@@ -1885,7 +1897,13 @@ async function resolveThroughChain(
       // function, an interface or a constant of the name constructs nothing
       // that is stored.
       const given = step.args?.[position] ?? null;
-      const row = given === null ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+      const row = given === null || given.constructed === true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+      current = row?.kind === 'class' ? row : undefined;
+    } else if (givenAt !== null) {
+      // The value the caller wrote there is what the call returns, and only
+      // `new X(…)` says by the caller's own evidence which class it is of.
+      const given = step.args?.[givenAt] ?? null;
+      const row = given?.constructed !== true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
       current = row?.kind === 'class' ? row : undefined;
     } else if (typed !== SELF) current = typeof typed === 'number' ? await rowOf(typed) : undefined;
     side = 'instance';

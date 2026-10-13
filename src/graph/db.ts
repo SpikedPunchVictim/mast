@@ -142,7 +142,10 @@ interface MemberTypesTable {
   readonly is_call: number;
   /** 1 when the type is written inside `Promise<…>`. */
   readonly awaited: number;
-  /** 1 when the type is written `this`: the row the member was read on. `type_id` is then the owner. */
+  /**
+   * 1 when the type is written `this`: the row the member was read on. `type_id` is then the owner.
+   * With `argument` set and no `type_argument`, 1 when the call returns the value given there as it is.
+   */
   readonly is_self: number;
   readonly type_id: number;
   /**

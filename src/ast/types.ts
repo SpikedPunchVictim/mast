@@ -138,7 +138,9 @@ export interface TypedMember {
   /**
    * The type is whatever the class written as this argument of the call
    * constructs (`get<T>(type: new () => T): T`), counted from 0. The record
-   * names the owner, and the caller's file says which class.
+   * names the owner, and the caller's file says which class. With `self`,
+   * the type is the value given there as it is (`add<T>(o: T): T`), which
+   * the caller's file says where it writes `new X(…)`.
    */
   readonly argument?: number;
   /**
@@ -190,9 +192,10 @@ export interface ChainStep {
   readonly awaited?: true;
   /**
    * On a called step: what is written at each position of the call, for the
-   * positions that are a bare name the file imports or may declare, and null
-   * for any other. Absent when no position is such a name, when one of them
-   * is a spread, and when the call writes its type arguments out.
+   * positions that are a bare name the file imports or may declare, or such
+   * a name constructed (`new X(…)`), and null for any other. Absent when no
+   * position is one of the two, when one of them is a spread, and when the
+   * call writes its type arguments out.
    */
   readonly args?: readonly (StepArgument | null)[];
 }
@@ -200,6 +203,8 @@ export interface ChainStep {
 /** A name written as an argument of a call in a chain, placed as a record's own name is. */
 export interface StepArgument {
   readonly name: string;
+  /** The argument is written `new X(…)` and `name` is `X`: a value of the class, not the class. */
+  readonly constructed?: true;
   /**
    * As `EdgeRecord.importModule`: the module the file imports the name from,
    * and null when it imports no such name. Every record the extractor returns

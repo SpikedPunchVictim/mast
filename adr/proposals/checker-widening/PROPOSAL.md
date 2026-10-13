@@ -2872,3 +2872,43 @@ a method marked as returning the parameter at a position, and a called step whos
 there is `new X(…)`, with the guards of the table. Then the scorecard on vscode, n8n, nest
 and mast for wrong edges from mast's own name binding. The argument-is-a-call form stays
 in reserve.
+
+## Stage 6, a call that returns the value it is given, built (2026-10-12), D201 to D203 filed
+
+**Built** as s40 proposed, test-first, beside the two generic steps (MAST_SPEC.md §10.3.1).
+A declaration `f<T>(o: T): T` stores the position of `o` marked as returned as it is
+(`member_types.argument` with `is_self`; no column added). A call in a chain carries an
+argument written `new X(…)` as the name `X` marked constructed. A field with no annotation
+set from a call on `this` is read at `this.field.m()` as that call, in the class that
+declares it.
+
+**Measured** (`spikes/s41-given-argument-built/`, the scorecard before and after, distinct
+call pairs).
+
+| | agree | wrong | lacks |
+|---|---|---|---|
+| vscode | 202,849 → 208,104 | 249 → 249 | 33,251 → 27,996 |
+| n8n, 80 projects | 61,653 → 61,653 | 1 → 1 | 5,080 → 5,080 |
+| nest | 4,084 → 4,084 | 0 → 0 | 319 → 319 |
+| shapes fixture | 260 → 260 | 4 → 4 | 51 → 51 |
+| mast | 1,327 → 1,344 | 0 → 0 | 42 → 42 |
+
+5,255 vscode pairs moved from lacks to agree and none moved any other way. s40 predicted
+5,373 with the compiler's name binding; the 118 between were not classified. The rule stores
+81 rows on vscode and 30 on n8n, where no call site meets it. mast's 17 are the new code's
+own pairs.
+
+**Differs from the spike.** A called accessor gets its edge, as under every other receiver
+rule. A field is read only in the class that declares it and only for an initializer that
+starts at `this`.
+
+**Found on the way.** D201: a function expression set to a top-level constant did not hide
+an import of its own name, found by the review and fixed. D202: the gate failed twice on a
+loaded machine by the runner's default 5 s limit, a different test each time; the suite now
+has a limit of its own. D203, open: one nest card of four had a smaller compiler program and
+three fewer reference pairs under the same corpus hash, and `compare` said nothing.
+
+**Not pinned, not done.** Mutant X4 (`new ns.X()` taken as a name) survives: no input was
+found where it changes an edge. A signature added by a module augmentation in another file
+is not seen (D186, open before this). An argument that is itself a call
+(`this._register(inst.createInstance(X))`, 4,127 vscode sites in s40) stays in reserve.

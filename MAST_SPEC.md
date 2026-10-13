@@ -336,6 +336,8 @@ CREATE TABLE IF NOT EXISTS member_types (
   is_call    INTEGER NOT NULL,  -- 1: what calling the member returns; 0: what reading it gives
   awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
   is_self    INTEGER NOT NULL,  -- 1: the type is written `this`; type_id is then the owner
+                                -- With `argument` and no `type_argument`, 1: the call returns
+                                -- the value given as that argument, as it is
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   argument   INTEGER,           -- set: the type is what the class written as this argument of
                                 -- the call constructs, from 0; type_id is then the owner
@@ -2955,6 +2957,27 @@ is a class. A function, an interface, and a constant, which has no row, give no
 edge. The class is kept in `chain_reads` like any other row the walk
 passes.
 
+**A call that returns the value it is given.** `this.register(new Emitter()).fire()`
+and `const e = this.register(new Emitter()); e.fire()`, where the method is declared
+`register<T>(o: T): T`.
+
+A method or a top-level function stores the position of one parameter, marked as
+returned as it is (`member_types.argument` with `is_self`), under the conditions of a
+parameter that takes a constructor, with the parameter's annotation being `T` and
+nothing else: not `T | undefined`, not `T[]`, not a constraint's name. `T` is written
+in no other parameter and in no `this` parameter, and the function is declared one
+way.
+
+A call in a chain carries, beside the bare names, each argument written `new X(…)`
+with `X` a bare name, as the name `X` marked as constructed, read where it is
+written as a bare name is. `new ns.X()` is carried as nothing. When the walk reaches
+a member stored this way, it places the name at that position as a value in the
+calling file and goes on from the instance side of that row when it is a class and
+the argument is marked as constructed. A bare name there gives no edge: nothing the
+caller's file writes says what the value is. The two kinds of argument are kept
+apart both ways: `new X()` given to a parameter that takes a constructor, or one
+that takes a constant made for a type, gives no edge either.
+
 **A call that returns what the constant it is given was made for.**
 `accessor.get(IStore).read()` and `const store = accessor.get(IStore); store.read()`,
 where the method is declared `get<T>(id: ServiceIdentifier<T>): T` and the constant
@@ -3080,6 +3103,21 @@ has no side to say "the class itself"). A field with no annotation that is set f
 is read in place of the initializer when a field has both. A constructor parameter
 is a field when it is marked with an accessibility modifier, `readonly` or
 `override`, and is also a parameter of the constructor under its bare name.
+
+A field with no annotation that is set from a call written on `this`
+(`private readonly onDone = this.register(new Emitter())`) is read, at
+`this.onDone.fire()`, as that call with the method after it: the chain
+`this.register(new Emitter()).fire()`, placed by the rules for a chain. This is done
+in the class that declares the field, on the side the field is on, and while `this`
+is the class: not in a subclass, where the field is a member of what `this` is and
+has no stored type; not under a `this` parameter that names another type; not in
+JavaScript; and not for an initializer that starts at any other name
+(`make(new X())`, `other.make(new X())`), which is read in the class's scope and not
+in the scope of the method the call is in. The names written as the initializer's
+arguments are read with the parameters of the method the call is in: a method with a
+parameter named `Emitter` gets no edge from `this.onDone.fire()`, where the compiler
+reads the class. When the initializer is no chain the rules can read, the field is
+read as a member of what `this` is, as before.
 
 **A type name is read where it is written.** The type a parameter or a field is
 annotated with is not the file's declaration of that name when the name is a

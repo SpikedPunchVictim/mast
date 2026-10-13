@@ -1858,7 +1858,7 @@ function argumentsPlacedByImport(step: ChainStep, importBindings: ReadonlyMap<st
   const placed = step.args.map((argument): StepArgument | null => {
     if (argument === null || argument.importModule !== undefined) return argument;
     const binding = importBindings.get(argument.name);
-    return binding === undefined ? { name: argument.name, importModule: null } : { name: binding.exported, importModule: binding.module };
+    return binding === undefined ? { ...argument, importModule: null } : { ...argument, name: binding.exported, importModule: binding.module };
   });
   return { ...step, args: placed };
 }
@@ -1933,6 +1933,8 @@ function emitClassEdges(
   if (baseClassName !== null) {
     classScopeBindings.push({ receiver: 'super', type: baseClassName, resolution: 'super_method' });
   }
+  // In JavaScript a field can be set again to anything, and nothing says what it is.
+  const fieldSources = isJavaScript ? [] : collectFieldSources(bodyNode);
 
   // A method's decorators are not its children: they come before it in the body.
   let decoratorsBefore: SyntaxNode[] = [];
@@ -1953,7 +1955,7 @@ function emitClassEdges(
       const value = member.childForFieldName('value');
       if (value !== null) {
         // A static field's initializer has the class for its `this`, as a static method has.
-        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member));
+        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member), fieldSources);
       }
       continue;
     }
@@ -1987,6 +1989,7 @@ function emitClassEdges(
       classScopeBindings,
       onCallSite,
       isStaticMember(member),
+      fieldSources,
     );
   }
 }
@@ -2245,6 +2248,8 @@ function emitCallEdges(
   onCallSite?: (outcome: CallSiteOutcome) => void,
   // The scope is a static method, whose `this` is the class itself.
   isStaticScope = false,
+  // The fields of the class around that are set from a call and say no type.
+  fieldSources: readonly FieldSource[] = [],
 ): void {
   const env = new LocalTypeEnvironment();
   seedFileScope(env);
@@ -2269,7 +2274,13 @@ function emitCallEdges(
   if (paramsNode !== null) {
     for (const b of collectParamBindings(paramsNode)) env.recordReceiverType(b.receiver, b.type, b.resolution);
   }
-  const names: ScopeNames = { declarations: localDeclarations(bodyNode), ownParams: ownParamNames(paramsNode), paramSources: parameterSources(paramsNode) };
+  const names: ScopeNames = {
+    declarations: localDeclarations(bodyNode),
+    ownParams: withOwnName(ownParamNames(paramsNode), bodyNode),
+    paramSources: parameterSources(paramsNode),
+    // A field is read while `this` is the class, and on the side `this` is (D172).
+    ...(isOwn ? { fieldSources: new Map(fieldSources.filter((f) => f.isStatic === isStaticScope).map((f) => [f.name, f.value])) } : {}),
+  };
 
   for (const site of collectCallSites(bodyNode, paramsNode)) {
     const { call } = site;
@@ -2628,6 +2639,32 @@ interface ScopeNames {
   readonly ownParams: ReadonlySet<string>;
   /** Those of them destructured from a parameter annotated with one type. */
   readonly paramSources: ReadonlyMap<string, ParameterSource>;
+  /**
+   * The call each field of the class around was set from, for the fields of
+   * the side `this` is here that say no type and are set from a call. Absent
+   * outside a class and where a `this` parameter says `this` is another type.
+   */
+  readonly fieldSources?: ReadonlyMap<string, SyntaxNode>;
+}
+
+/** A field with no annotation whose initializer is a call, which is then what the field is. */
+interface FieldSource {
+  readonly name: string;
+  readonly value: SyntaxNode;
+  readonly isStatic: boolean;
+}
+
+/** The fields of a class body that say no type and are set from a call (`private readonly a = this.make(new X())`). */
+function collectFieldSources(classBody: SyntaxNode): FieldSource[] {
+  const sources: FieldSource[] = [];
+  for (const member of nodeNamedChildren(classBody)) {
+    if (nodeType(member) !== 'public_field_definition' || findChildByType(member, 'type_annotation') !== null) continue;
+    const name = member.childForFieldName('name');
+    const value = member.childForFieldName('value');
+    if (name === null || value === null || nodeType(unwrapValue(value)) !== 'call_expression') continue;
+    sources.push({ name: name.text, value, isStatic: isStaticMember(member) });
+  }
+  return sources;
 }
 
 /**
@@ -2675,6 +2712,17 @@ function ownParamNames(paramsNode: SyntaxNode | null): Set<string> {
   if (paramsNode === null) return new Set();
   if (nodeType(paramsNode) === 'identifier') return new Set([paramsNode.text]);
   return new Set(paramsIn(paramsNode).keys());
+}
+
+/**
+ * `params` with the name a function expression gives itself
+ * (`const a = function f() {}`), which hides an import or a class of the
+ * name inside it as a parameter does (D201).
+ */
+function withOwnName(params: Set<string>, bodyNode: SyntaxNode): Set<string> {
+  const fn = bodyNode.parent;
+  const ownName = fn !== null && FUNCTION_EXPRESSION_TYPES.has(nodeType(fn)) ? fn.childForFieldName('name')?.text : undefined;
+  return ownName === undefined ? params : new Set([...params, ownName]);
 }
 
 /** The nodes that bound a `let`, a `const`, a function or a class declared directly in them. */
@@ -3158,7 +3206,12 @@ function resolveCallSite(
     // of what `this` is.
     const thisField = direct === null && parsed.receiver !== null ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
     const field = thisField?.[1];
-    return field === undefined ? direct : resolveCallSite(env, site, { receiver: 'this', method: parsed.method, through: [{ member: field }] }, names);
+    if (field === undefined) return direct;
+    // The class's own field, set from a call and saying no type, is what the call returns.
+    // (Where the function around has a `this` of its own, a call on `this` is not placed at all.)
+    const source = names.fieldSources?.get(field);
+    const fromSource = source === undefined ? null : resolveFieldSource(env, site, source, parsed.method, names);
+    return fromSource ?? resolveCallSite(env, site, { receiver: 'this', method: parsed.method, through: [{ member: field }] }, names);
   }
   // A chain goes on from one class placed by the file's own evidence: not
   // from a module (`ns.a.m()`) and not from a union.
@@ -3210,6 +3263,19 @@ function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: L
   if (root !== undefined && root !== 'this' && !isSameDeclaration(names, root, source.value, site.call)) return null;
   const through = [...(parsed.through ?? []), ...source.path.map((member) => ({ member }))];
   return resolveCallSite(env, site, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
+}
+
+/**
+ * `method` called on a field of the class, read as called on the call the
+ * field was set from (`this.a.m()` as `this.make(new X()).m()`). Only a call
+ * written on `this`: any other name in a field's initializer is read in the
+ * class's scope, which is not the scope of the method the call is in.
+ */
+function resolveFieldSource(env: LocalTypeEnvironment, site: CallSite, value: SyntaxNode, method: string, names: ScopeNames): ResolvedCall | null {
+  const parsed = parseReceiver(unwrapValue(value), method);
+  if (parsed === null || parsed.receiver?.split('.')[0] !== 'this') return null;
+  // A call is a step of a chain, and a chain is never read through a field again.
+  return resolveCallSite(env, site, parsed, names);
 }
 
 /** Whether `name` is declared by the same thing where it is read at `a` and at `b`. */
@@ -3321,23 +3387,31 @@ interface ParsedCallee {
 
 /** A step of a chain as it is written, before the names in its call are read. */
 interface ParsedStep extends ChainStep {
-  /** On a called step: the node at each position of the call that is a bare name, and null for any other. */
+  /** On a called step: the node at each position of the call that is a bare name or `new` of one, and null for any other. */
   readonly written?: readonly (SyntaxNode | null)[];
 }
 
 /**
- * The bare names written as the arguments of `call`, by position. Null when
- * the call says its type arguments (what it returns is then what they say,
- * not what it is given), when an argument is a spread (the positions after it
- * are not the ones written), and when no argument is a bare name.
+ * The arguments of `call` written as a bare name or as `new` of one
+ * (`new X(…)`), by position. Null when the call says its type arguments
+ * (what it returns is then what they say, not what it is given), when an
+ * argument is a spread (the positions after it are not the ones written),
+ * and when no argument is one of the two.
  */
 function namesWrittenIn(call: SyntaxNode): readonly (SyntaxNode | null)[] | null {
   const list = call.childForFieldName('arguments');
   if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) return null;
   const written = typesIn(list);
   if (written.some((argument) => nodeType(argument) === 'spread_element')) return null;
-  const names = written.map((argument) => (nodeType(argument) === 'identifier' ? argument : null));
+  const names = written.map((argument) => (nodeType(argument) === 'identifier' || constructedNameOf(argument) !== null ? argument : null));
   return names.some((name) => name !== null) ? names : null;
+}
+
+/** The bare name `argument` constructs (`X` of `new X(…)`), and null for any other expression. */
+function constructedNameOf(argument: SyntaxNode): SyntaxNode | null {
+  if (nodeType(argument) !== 'new_expression') return null;
+  const constructor = argument.childForFieldName('constructor');
+  return constructor !== null && nodeType(constructor) === 'identifier' ? constructor : null;
 }
 
 /**
@@ -3351,9 +3425,12 @@ function withArgumentsRead(step: ParsedStep, names: ScopeNames): ChainStep {
   if (written === undefined) return read;
   const args = written.map((node): StepArgument | null => {
     if (node === null) return null;
-    const declared = visibleDeclaration(names.declarations, node.text, node);
-    if (declared !== null) return declared.imported === null ? null : { name: declared.imported.exported, importModule: declared.imported.module };
-    return names.ownParams.has(node.text) ? null : { name: node.text };
+    const constructed = constructedNameOf(node);
+    const name = constructed ?? node;
+    const how = constructed === null ? {} : { constructed: true as const };
+    const declared = visibleDeclaration(names.declarations, name.text, name);
+    if (declared !== null) return declared.imported === null ? null : { name: declared.imported.exported, importModule: declared.imported.module, ...how };
+    return names.ownParams.has(name.text) ? null : { name: name.text, ...how };
   });
   return args.some((argument) => argument !== null) ? { ...read, args } : read;
 }
@@ -3650,11 +3727,13 @@ interface ReturnedArgument {
   /** Counted from 0, a `this` parameter not counted. */
   readonly position: number;
   /**
-   * Null when the parameter takes a constructor of the type returned. Else
-   * the generic type the parameter is declared with, and which of its type
-   * arguments is the type returned.
+   * Null when the parameter takes a constructor of the type returned, or the
+   * type returned itself. Else the generic type the parameter is declared
+   * with, and which of its type arguments is the type returned.
    */
   readonly carried: CarriedType | null;
+  /** The parameter is declared as the type returned and nothing else (`o: T`): the call returns what it is given. */
+  readonly itself: boolean;
 }
 
 /** A generic type written with a type parameter as one of its type arguments. */
@@ -3667,8 +3746,9 @@ interface CarriedType {
 /**
  * The argument that says what calling `fn` returns: `fn` declares its return
  * type as one of its own type parameters `T`, one parameter takes a
- * constructor of `T` (`constructsOnly`) or a generic type of `T`
- * (`carriedIn`), and `T` is written nowhere else in the parameter list: not
+ * constructor of `T` (`constructsOnly`), a generic type of `T`
+ * (`carriedIn`) or `T` itself, and `T` is written nowhere else in the
+ * parameter list: not
  * in another parameter's annotation or default value, and not in a `this`
  * parameter, which reads `T` from what the method is called on (D194). Null
  * for any other function.
@@ -3689,9 +3769,10 @@ function returnedArgumentOf(fn: SyntaxNode): ReturnedArgument | null {
     const type = annotation === null ? undefined : typesIn(annotation)[0];
     const constructs = type !== undefined && !isThis && constructsOnly(type, parameter);
     const carried = type !== undefined && !isThis && !constructs ? carriedIn(type, parameter) : null;
-    if (constructs || carried !== null) {
+    const itself = type !== undefined && !isThis && nodeType(type) === 'type_identifier' && type.text === parameter;
+    if (constructs || carried !== null || itself) {
       if (found !== null) return null;
-      found = { position, carried };
+      found = { position, carried, itself };
     } else if (namesTheType(param, parameter)) return null;
     // A `this` parameter takes no argument.
     if (!isThis) position += 1;
@@ -3875,7 +3956,8 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
 
 /** The `TYPED_AS` record of a member whose call returns what one argument says. */
 function returnedByArgument(ownerName: string, ownerLine: number, member: TypedMember, argument: ReturnedArgument): EdgeRecord {
-  const { position, carried } = argument;
+  const { position, carried, itself } = argument;
+  if (itself) return { fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { ...member, argument: position, self: true } };
   if (carried === null) return { fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { ...member, argument: position } };
   return { fromName: ownerName, fromLine: ownerLine, toName: carried.type, edgeType: TYPED_AS, member: { ...member, argument: position, typeArgument: carried.at } };
 }

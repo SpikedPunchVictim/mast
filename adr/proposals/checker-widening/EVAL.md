@@ -428,3 +428,15 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `nest.json`, `n8n-*.json` | nest and five n8n projects: the rule gives no edge |
 | `instrument-check/` | A fixture (TypeScript kept as `.txt`) and the script's output on it as written and with the method looked up from the parent first, which reports two wrong sites |
 | `findings.txt` | The rule, the numbers, what is inferred and what was not done |
+
+## s41 — the rule of s40 built, and every corpus scored (`spikes/s41-given-argument-built/`)
+
+| File | What it is |
+|---|---|
+| `run-corpora.sh` | Indexes the shapes fixture, mast, nest, n8n and vscode with the repository's `dist/`, scores each with `eval-suite/graph-scorecard.mjs`, and compares with the cards of the build before. `T=<scratch with the corpus copies and s50/> R=<repository root> sh run-corpora.sh` |
+| `out/*-compare.txt` | Each corpus's compare. vscode: 5,255 pairs from lacks to agree, wrong 249 before and after. Every other corpus: no pair moved but mast's own new code |
+| `out/n8n-80.json` | n8n's 80 projects (`s1-cost-yield/run.mjs`): agree 61,653, wrong 1, lacks 5,080, as before |
+| `out/vscode-analysis.txt` | `s16-interface-method-rows/analyse.mjs` on vscode's two cards: absent -> wrong 0 |
+| `out/nest-compare-odd-run.txt` | The one nest card of four whose reference was three pairs short (D203) |
+| `mutants.py`, `out/mutants.out.txt` | 24 single changes to the new code run against its tests: 23 killed, X4 survives |
+| `findings.txt` | What was built, the numbers, how it differs from the spike, what is known and left |

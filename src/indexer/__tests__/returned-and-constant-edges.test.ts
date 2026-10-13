@@ -60,6 +60,8 @@ describe('a call on what a function returns', () => {
     writeFiles(dir, { 'src/types.ts': TYPES, 'src/makers.ts': MAKERS });
 
     await expectMemberTypes(dir, [
+      // What the call is given, which only the caller says (stage 6 of the member types).
+      'src/makers.ts:generic() is argument 0 itself',
       'src/makers.ts:arrow() is src/types.ts:Tool',
       'src/makers.ts:expression() is src/types.ts:Tool',
       'src/makers.ts:holder() is src/types.ts:Holder',

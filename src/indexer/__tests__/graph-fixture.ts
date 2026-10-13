@@ -214,7 +214,7 @@ export async function expectEdgeRows(
 }
 
 /**
- * One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself|what argument N constructs)`,
+ * One line per `member_types` row: `[static ]file:Owner.member[()] is [a promise of ](file:Type|itself|what argument N constructs|argument N itself)`,
  * and `file:function() is …` for what a function returns. A generic type of the declaration's own type parameter is
  * `file:Type, carrying its type argument at N` for what is returned, and `what argument N carries, as file:Type at N`
  * for a parameter the call returns the type argument of.
@@ -225,6 +225,7 @@ const MEMBER_TYPE_LINES = sql<{ line: string }>`
          CASE WHEN m.is_call = 1 THEN '()' ELSE '' END || ' is ' ||
          CASE WHEN m.awaited = 1 THEN 'a promise of ' ELSE '' END ||
          CASE WHEN m.argument IS NOT NULL AND m.type_argument IS NOT NULL THEN 'what argument ' || m.argument || ' carries, as ' || tf.path || ':' || t.name || ' at ' || m.type_argument
+              WHEN m.argument IS NOT NULL AND m.is_self = 1 THEN 'argument ' || m.argument || ' itself'
               WHEN m.argument IS NOT NULL THEN 'what argument ' || m.argument || ' constructs'
               WHEN m.is_self = 1 THEN 'itself'
               WHEN m.type_argument IS NOT NULL THEN tf.path || ':' || t.name || ', carrying its type argument at ' || m.type_argument

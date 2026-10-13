@@ -1,0 +1,86 @@
+before: $T/s55/vscode-before.json
+after:  $T/s55/vscode.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                              8153      8126      8124         2        27         0         0
+edge: IMPLEMENTS                           4907      4852      4852         0        55         0         0
+edge: PARENT_OF                           94337     94342     94323         0        14        19         0
+edge: POTENTIAL_CALL                     236349    213989    208104       249     27996         0      5636
+                                              .     +5255     +5255         .     -5255         .         .
+edge: RE_EXPORTS (to the declaration)      1415      1415      1405        10         0         0         0
+export * (file to file)                      86        86        86         0         0         0         0
+file: indexed                              8056      6483      6483         0      1573         0         0
+import: named binding                    152201    152201    152201         0         0         0         0
+import: the file it resolves to           90098     91380     90098         0         0         0      1282
+symbol flag: is_exported                 139330    139330    139251        79         0         0         0
+symbol: class                             12406     12407     12405         0         1         2         0
+symbol: export                             1730      1730      1730         0         0         0         0
+symbol: function                          16623     18193     16621         0         2      1572         0
+symbol: interface                         12223     12229     12223         0         0         6         0
+symbol: method                            93532     93551     93532         0         0        19         0
+symbol: one key, more than one row            0       116         0         0         0         0       116
+symbol: type                               4551      4555      4551         0         0         4         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: lacks -> agree (5255)
+    extensions/copilot/src/extension/agents/vscode-node/promptFileContrib.ts:PromptFileContribution.constructor > extensions/copilot/src/util/vs/base/common/lifecycle.ts:MutableDisposable.clear
+    extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts:BYOKContrib._applyPolicy > extensions/copilot/src/util/vs/base/common/lifecycle.ts:DisposableStore.add
+    extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts:BYOKContrib._applyPolicy > extensions/copilot/src/util/vs/base/common/lifecycle.ts:DisposableStore.clear
+    extensions/copilot/src/extension/chat/vscode-node/chatDebugFileLoggerService.ts:ChatDebugFileLoggerService._bufferEntry > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotCli.ts:CopilotCLIAgents._refreshAgents > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotCli.ts:CopilotCLIModels._fetchAndCacheModels > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotCli.ts:CopilotCLIModels.constructor > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotCli.ts:CopilotCLIModels.registerLanguageModelChatProvider > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSession.ts:CopilotCLISession._handleRequestImplInner > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.createCopilotSession > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.deleteSession > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.forkSession > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.renameSession > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.triggerOnDidChangeSessionItem > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/node/copilotcliSessionService.ts:CopilotCLISessionService.updateSessionSummary > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/chatSessionMetadataStoreImpl.ts:ChatSessionMetadataStore.cacheRequestDetails > extensions/copilot/src/util/vs/base/common/lifecycle.ts:DisposableMap.deleteAndLeak
+    extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/chatSessionMetadataStoreImpl.ts:ChatSessionMetadataStore.cacheRequestDetails > extensions/copilot/src/util/vs/base/common/lifecycle.ts:DisposableMap.set
+    extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/chatSessionMetadataStoreImpl.ts:ChatSessionMetadataStore.deleteSessionMetadata > extensions/copilot/src/util/vs/base/common/lifecycle.ts:DisposableMap.deleteAndDispose
+    extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/chatSessionMetadataStoreImpl.ts:ChatSessionMetadataStore.updateGlobalStorage > extensions/copilot/src/util/vs/base/common/async.ts:ThrottledDelayer.trigger
+    extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/copilotCLICustomizationProvider.ts:CopilotCLICustomizationProvider.constructor > extensions/copilot/src/util/vs/base/common/event.ts:Emitter.fire
+    ... 5235 more, in the JSON
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction              18244     18245     18236         8         0         0         1
+call edge, stored as field_type                44834     44841     44719       115         0         0         7
+                                                 -11       -11       -11         .         .         .         .
+call edge, stored as import                    33164     33164     33163         1         0         0         0
+call edge, stored as new_expression             4202      4202      4197         5         0         0         0
+                                                +153      +153      +153         .         .         .         .
+call edge, stored as parameter_type            17038     17048     16949        89         0         0        10
+                                                +210      +210      +210         .         .         .         .
+call edge, stored as return_type                1052      1052      1045         7         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as same_file                 14037     19651     14037         0         0         0      5614
+call edge, stored as static_method             10109     10109     10109         0         0         0         0
+call edge, stored as super_method               1842      1842      1842         0         0         0         0
+call edge, stored as this_method               63831     63835     63807        24         0         0         4
+                                               +4901     +4901     +4901         .         .         .         .
+call written as expr.m(), other file           13195      7066      7066         0      6129         0         0
+                                                   .       +14       +14         .       -14         .         .
+call written as expr.m(), same file              957       334       334         0       623         0         0
+call written as f(), other file                33507     29126     29126         0      4381         0         0
+call written as f(), same file                 14146     14037     14037         0       109         0         0
+call written as ident.m(), other file          43825     32293     32293         0     11532         0         0
+                                                   .      +727      +727         .      -727         .         .
+call written as ident.m(), same file            5606      3485      3485         0      2121         0         0
+                                                   .       +12       +12         .       -12         .         .
+call written as new X(), other file            13920     13857     13857         0        63         0         0
+call written as new X(), same file              4389      4379      4379         0        10         0         0
+call written as super.m(), other file           1614      1586      1586         0        28         0         0
+call written as super.m(), same file             251       246       246         0         5         0         0
+call written as this.field.m(), other file     50830     47981     47981         0      2849         0         0
+                                                   .     +4463     +4463         .     -4463         .         .
+call written as this.field.m(), same file       3354      3282      3282         0        72         0         0
+                                                   .       +39       +39         .       -39         .         .
+call written as this.m(), other file            6508      6449      6449         0        59         0         0
+call written as this.m(), same file            43998     43983     43983         0        15         0         0

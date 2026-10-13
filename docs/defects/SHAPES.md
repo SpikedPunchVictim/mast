@@ -45,7 +45,7 @@ is the per-emit-site duplication CLAUDE.md §5.6 explicitly rejects. It stays a 
 
 ## S-02 — A guard whose condition is right for the case it was written for
 
-**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199. **Rung**: brief — declined for promotion 2026-09-01, reason below.
+**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201. **Rung**: brief — declined for promotion 2026-09-01, reason below.
 
 Not a guard in the wrong *place* — a guard whose predicate is correct for the situation its author
 had in mind and silently wrong for the general one. D019's FTS guard fires on *was this file ever
@@ -331,7 +331,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -521,7 +521,7 @@ one file.
 
 ## S-12 — A test's time limit that claims a speed nobody meant
 
-**Instances**: D064, D200. **Rung**: brief.
+**Instances**: D064, D200, D202. **Rung**: the default limit is set for the suite (`testTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
 
 A test of "this ends up right" also fails when it is slow, by a limit its author did not choose:
 the runner's default, or a wait written for an idle machine. It passes every time it is run alone
@@ -536,3 +536,7 @@ default 5 s.
 **Promotion**: declined on 2026-10-12. The decidable part would be a check that fails when a test
 takes more than a share of its limit, and on a machine that is sometimes loaded that check is the
 flake it is meant to prevent. It stays a brief.
+
+Taken up in part the same day (D202): two more tests failed by the default in the next two gate
+runs, a different one each time, so the default itself was replaced with a limit chosen for the
+suite. The check described above is still declined.

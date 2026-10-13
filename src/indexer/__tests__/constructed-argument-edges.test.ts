@@ -104,6 +104,8 @@ describe('a call on what a generic call returns, by the class it is given', () =
     // An alias that is no constructor of `T` alone is a generic type of `T` all the same (stage 5).
     await expectMemberTypes(dir, [
       ...STORED,
+      // Returns the value it is given, not what that constructs (stage 6).
+      'src/di.ts:ContainerClass.itself() is argument 0 itself',
       'src/types.ts:Holder.tool is src/types.ts:Tool',
       'src/di.ts:ContainerClass.fixed() is what argument 0 carries, as src/di.ts:Fixed at 0',
       'src/di.ts:ContainerClass.foreign() is what argument 0 carries, as src/foreign.ts:Foreign at 0',
