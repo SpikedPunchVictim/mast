@@ -1,0 +1,86 @@
+s45: a call of a constant bound to a method (stage 8, the B1 of s44), built, and every corpus
+scored. 2026-10-13.
+
+WHAT WAS BUILT
+  A `const` at the top level of a TypeScript file, with no annotation, set to `X.m.bind(X)`
+  stores the type of `X` and the name `m` in a new table `bound_constants(file_id, name,
+  is_exported, type_id, member)` (unreleased 1.4.0, no bump: an index made by an earlier
+  1.4.0 build has to be rebuilt). `X` is a `const` at the top level of the same file typed
+  by an annotation that is one type, or by `new C()` with `C` a class. A call of a bare
+  name that no row answers (`isEqual(a, b)`, `resources.isEqual(a, b)`) goes to the method
+  `m` of that type or of the nearest type above it.
+  Tests: src/indexer/__tests__/bound-constant-edges.test.ts (6 tests). Spec: MAST_SPEC.md
+  10.3.1, "A call of a constant bound to a method", and the table's block in section 3.
+
+CHECKED FIRST
+  s44's findings (B1) are the sizing: 1,301 pairs still lacking on vscode, 0 lines of the
+  form in n8n and nest. FINDINGS.md was searched for "bind(" in s44: no line.
+
+MEASURED (run-corpora.sh; before = the cards of 1256818, kept from s43's run)
+  POTENTIAL_CALL, distinct pairs        agree               wrong        lacks
+  vscode                               208,154 -> 209,577   249 -> 249   27,946 -> 26,523
+  n8n, 80 projects (out/n8n-80.json)    62,548 ->  62,548   1 -> 1        4,185 ->  4,185
+  n8n packages/cli                      23,114 ->  23,114   0 -> 0        1,096 ->  1,096
+  n8n packages/core                      1,150 ->   1,150   0 -> 0           54 ->     54
+  nest                                   4,084 ->   4,084   0 -> 0          319 ->    319
+  shapes fixture                           260 ->     260   4 -> 4           51 ->     51
+  mast                                   1,367 ->   1,387   0 -> 0           42 ->     42
+  vscode: 1,423 pairs from lacks to agree, absent -> wrong 0, and no other pair changed
+  bucket (out/vscode-analysis.txt). 32 rows are stored, all exported, two for each of 16
+  methods of ExtUri (src/vs/base/common/resources.ts and the copilot copy), every one bound
+  to `extUri`, which is `export const extUri = new ExtUri(() => false)`.
+  s44 counted 1,301 lacking pairs under the factory `….bind`; 1,423 moved. The 122 more
+  were not classified (s44 looked at a pair's first site only).
+  bound_constants rows elsewhere: n8n 0, nest 0, shapes 0, mast 0. mast's 20 new pairs are
+  the code of this stage, not the rule; they were not read one by one.
+  A text count of the form at the start of a line in vscode src/ and extensions/ gives 34:
+  the 32 above, `const nativeOn = process.on.bind(process)` and `const nativeClose =
+  self.close.bind(self)`: `process` and `self` are no constants of their file, and nothing
+  is stored for them.
+
+  THE BUILD THAT WAS SCORED is the one before the review's fix for D208 (below). The fix
+  only stops a row being stored where the value is annotated with an intersection. The
+  corpora that stored 0 rows before it store 0 after it, and the 32 receivers of vscode have
+  no annotation (read in the source), so no count above can differ. That is inferred, not
+  rerun. `pnpm gate` was run on the final tree: exit 0, 167 files, 2,852 tests.
+
+MUTANTS (mutants.py, out/mutants.out.txt): 37, 35 killed.
+  M28 and M30 survive: each stops one record in `chain_reads` (the type asked; the types
+  asked above it). Either alone brings a caller back when a type above changes; M38 takes
+  both out and is killed. Both are kept.
+  Two guards the first run showed nothing needed were removed, not pinned: the receiver of
+  `X.m` being one identifier (the argument of `bind` has to be an identifier equal to its
+  text), and a type name with a `.` (it finds no row).
+  The first run also showed three steps the incremental test lacked: a rewrite of the type's
+  file that changes no declaration (the row goes with the type's row; `byBound`), a type
+  that comes to declare the method where the caller had no edge, and a constant exported in
+  a list in place of by its statement.
+
+THE REVIEW (one adversarial pass on the uncommitted change; both findings run here)
+  D208, fixed: a value annotated `Tool & { run(s: string): string }` was stored as `Tool`.
+        The guard read the later parts that have a name. Now any intersection stores
+        nothing. `Tool | undefined` is read as `Tool`, and the spec says so.
+  D207, OPEN: where a barrel stars a class and exports a constant of its name, a full index
+        places `new Tool()` in a file stored before the barrel on the class, and an
+        incremental pass does not. Older than this rule (it shows through `constant_types`);
+        probe-barrel-constant/ is the reproduction, run after the D208 fix.
+  A test case that pinned nothing (`notABind` made no call) now calls.
+  Held up, by the reviewer's runs and not repeated here: 20 forms of a name of the constant
+  shadowed at the call; import aliases, default imports; about 65 incremental steps in four
+  scenarios compared with a full index; `.js` not read, `.tsx` read.
+
+FOUND ON THE WAY
+  D206, OPEN for fields, locals and exported constants: `new Dual()` is read as the
+        interface `Dual` when `Dual` is also a constant set to another class
+        (probe-dual/, the build of 020cac6: 3 wrong edges). For this rule a value made
+        with `new C()` is stored only when `C` is a class row.
+
+KNOWN LIMITS, in the spec and the tests
+  - A getter has a method's row: `const got = tool.got.bind(tool)` gives a caller of
+    `got()` an edge to the getter. The scorecard has it wrong (probe, not a corpus pair).
+  - A method declared with a `this` parameter gets its edge; the scorecard leaves it unjudged.
+
+NOT DONE
+  - directus not run. JavaScript is not read.
+  - `C.m.bind(C)` on a class, `.bind(X, 1)`, a receiver that is imported or a `let`.
+  - How many corpus edges D206 and D207 touch.

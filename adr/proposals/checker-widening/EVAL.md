@@ -470,3 +470,14 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `still-lacking-tally.mjs`, `out/still-lacking-tally.vscode.txt` | s39's records that the card of 1256818 still lacks, by factory and by what the receiver is |
 | `by-factory.mjs`, `out/by-factory.bind.vscode.txt` | The 1,301 still-lacking vscode pairs whose callee is a constant set to `x.m.bind(x)` |
 | `findings.txt` | The numbers, the rule they point at, and two things found on the way |
+
+## s45 — a call of a constant bound to a method, built, and every corpus scored (`spikes/s45-bound-constants-built/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `run-corpora.sh` | Indexes shapes, mast, nest, n8n and vscode with `dist/`, scores each with `eval-suite/graph-scorecard.mjs`, compares with the cards of 1256818, and counts `bound_constants` rows. Needs `T` (scratch with the corpus copies and `s57/`) and `R` (the repository). | `$T/s61/`; the kept copies are in `out/` |
+| `mutants.py` | 37 mutations of the stage's code, each run against `bound-constant-edges.test.ts` and `returned-and-constant-edges.test.ts`. | stdout; `out/mutants.out.txt` |
+| `probe-dual/` | The three files of D206 and the scorecard of the build of 020cac6 over them. | — |
+| `probe-barrel-constant/` | The scratch test of D207 (and D208, before its fix) and what it printed. Run by copying it to `src/indexer/__tests__/`. | — |
+
+Result: `findings.txt`. vscode 1,423 pairs from lacks to agree, 0 from absent to wrong; no other corpus stores a row.

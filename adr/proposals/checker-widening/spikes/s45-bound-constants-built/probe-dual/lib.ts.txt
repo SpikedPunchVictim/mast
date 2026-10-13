@@ -1,0 +1,4 @@
+import { Dual } from './types';
+export const dual = new Dual();
+export class Holder { held = new Dual(); go(): void { this.held.run(); } }
+export function local(): void { const d = new Dual(); d.run(); }

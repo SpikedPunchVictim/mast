@@ -1,0 +1,22 @@
+// Run as src/indexer/__tests__/zz-repro.test.ts (kept as text: it is no test of the suite).
+import { it } from 'vitest';
+import { configFor, dumpGraph, dumpStoredRows, editFile, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
+const TYPES = `export class Tool { run(n?: number): number { return n ?? 0; } }\nexport class Second { run(): void {} }\n`;
+it('repro', async () => {
+  for (const barrel of ['star', 'astar']) {
+    const dir = makeProject('repro');
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      [`src/${barrel}.ts`]: `export * from './types.js';\nimport { Second } from './types.js';\nexport const Tool = Second;\n`,
+      'src/lib.ts': `import { Tool } from './${barrel}.js';\nconst tool = new Tool();\nexport const run = tool.run.bind(tool);\nexport const exported = new Tool();\n`,
+      'src/lib2.ts': `import { Tool } from './types.js';\nconst inter: Tool & { run(s: string): string } = new Tool() as never;\nexport const viaInter = inter.run.bind(inter);\nconst maybe: Tool | undefined = new Tool();\nexport const viaMaybe = maybe.run.bind(maybe);\nconst obj: Tool & { extra: number } = new Tool() as never;\nexport const viaObj = obj.run.bind(obj);\n`,
+      'src/use.ts': `import { run, exported } from './lib.js';\nimport { viaInter } from './lib2.js';\nexport function bound(): void { run(); }\nexport function onConst(): void { exported.run(); }\nexport function inter(): void { viaInter('a'); }\n`,
+    });
+    await indexFull(dir);
+    const rows = await dumpStoredRows(configFor(dir));
+    console.log('REPRO', barrel, JSON.stringify({ b: rows.boundConstants, e: (await dumpGraph(configFor(dir), { withResolution: false, edgeTypes: ['POTENTIAL_CALL'] })).edges.filter((l) => l.includes('use.ts')) }));
+    editFile(dir, 'src/lib.ts', `import { Tool } from './${barrel}.js';\nconst tool = new Tool();\nexport const run = tool.run.bind(tool);\nexport const exported = new Tool();\n// touched\n`);
+    await indexIncremental(dir);
+    console.log('REPRO-INC', barrel, JSON.stringify((await dumpStoredRows(configFor(dir))).boundConstants));
+  }
+});

@@ -816,6 +816,7 @@ export async function insertEdges(db: Db, filePath: string, edges: readonly Edge
 
 /** The kinds of row a member's type can be: one with members of its own. */
 const TYPE_KINDS_WITH_MEMBERS: readonly string[] = ['class', 'interface', 'type'];
+const CONSTRUCTED_KINDS: readonly string[] = ['class'];
 
 /**
  * Stores what each `TYPED_AS` record says a member is: the row of the type it
@@ -837,6 +838,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null; type_argument: number | null; part: number }[] = [];
   const constants: { file_id: number; name: string; type_id: number | null }[] = [];
   const made: { file_id: number; name: string; is_exported: number; maker_id: number; type_id: number }[] = [];
+  const bound: { file_id: number; name: string; is_exported: number; type_id: number; member: string }[] = [];
   /** The part each member is to be given next, or `CLOSED`. */
   const partsOf = new Map<string, number>();
   const CLOSED = -1;
@@ -853,6 +855,21 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
       if (maker_id !== null && type_id !== null && type !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(type.kind)) {
         made.push({ file_id: file.id, name: member.name, is_exported: member.madeBy.isExported ? 1 : 0, maker_id, type_id });
+      }
+      continue;
+    }
+    if (member.boundTo !== undefined) {
+      // The type of the value the method was read from, by the file's own
+      // evidence. Whether the type has the method is asked when the constant
+      // is called: a type above it may declare it, in another file.
+      const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, member.constructed === true ? 'value' : 'type');
+      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      // `new X()` makes what the value `X` constructs. A class row is that
+      // value; an interface row of the name says nothing of it, since the
+      // value may be a constant set to another class, which has no row (D206).
+      const kinds = member.constructed === true ? CONSTRUCTED_KINDS : TYPE_KINDS_WITH_MEMBERS;
+      if (type_id !== null && type !== undefined && kinds.includes(type.kind)) {
+        bound.push({ file_id: file.id, name: member.name, is_exported: member.boundTo.isExported ? 1 : 0, type_id, member: member.boundTo.member });
       }
       continue;
     }
@@ -910,6 +927,9 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   }
   for (const batch of chunkRowsForSqlite(made)) {
     await db.insertInto('made_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+  for (const batch of chunkRowsForSqlite(bound)) {
+    await db.insertInto('bound_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
 }
 
@@ -1078,7 +1098,9 @@ async function insertEdgesReportingUnresolved(
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
-        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], chainReads) : null);
+        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], chainReads) : null) ??
+        // `f()` where `f` is no function may be a call of a constant bound to a method.
+        (await resolveBoundConstant(db, fromFile.id, placer, edge, chainReads));
     if (targetId !== null) callToMap.set(key, targetId);
     // Nothing found on a receiver declared with a type: the type may be a
     // union behind a name, whose members declare the method separately.
@@ -1294,7 +1316,15 @@ export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): 
         .distinct()
         .where('to_s.file_id', 'in', idBatch)
         .execute();
-      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType, ...byMaker, ...byMadeFor]) holders.add(row.path);
+      const byBound = await db
+        .selectFrom('bound_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType, ...byMaker, ...byMadeFor, ...byBound]) holders.add(row.path);
     }
   }
   for (const path of paths) holders.delete(path);
@@ -1325,6 +1355,7 @@ export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void
     .execute();
   await db.deleteFrom('constant_types').where('file_id', '=', file.id).execute();
   await db.deleteFrom('made_constants').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('bound_constants').where('file_id', '=', file.id).execute();
   await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
 }
 
@@ -1975,6 +2006,32 @@ async function resolveThroughChain(
 }
 
 /**
+ * `f()` where `f` is a constant set to a method bound to the value it was
+ * read from: the method of that name on the type stored for the constant
+ * (`bound_constants`), or on the nearest type above it that declares it, as
+ * for a call on any value of the type. Null for any other call, and when a
+ * field of the name is nearer than a method.
+ */
+async function resolveBoundConstant(db: Db, fromFileId: number, placeImport: ImportPlacer, edge: EdgeRecord, reads: Map<number, number>): Promise<number | null> {
+  if (edge.resolution !== 'import' && edge.resolution !== 'same_file') return null;
+  const bound = await constantOfTheName(db, fromFileId, placeImport, { name: edge.toName, importModule: edge.resolution === 'import' ? edge.importModule : null }, (fileIds, exportedOnly) =>
+    db
+      .selectFrom('bound_constants')
+      .select(['file_id', 'type_id', 'member'])
+      .where('file_id', 'in', fileIds)
+      .where('name', '=', edge.toName)
+      .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
+      .execute(),
+  );
+  const type = bound === null ? undefined : await db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', bound.type_id).executeTakeFirst();
+  if (bound === null || type === undefined) return null;
+  reads.set(type.id, type.file_id);
+  const probe = methodProbe(db, `.${bound.member}`, 'instance');
+  const found = (await probe(type)) ?? (await firstAbove(db, type, 'instance', probe, new Set(), reads));
+  return typeof found === 'number' ? found : null;
+}
+
+/**
  * The kinds of generic type a type argument is read through. The compiler
  * infers a type parameter from the type argument of an interface or a class
  * whatever the type holds. Through an alias it infers from what the alias
@@ -2021,23 +2078,38 @@ async function returnsCarrying(db: Db, maker: WalkRow, taken: CarriedArgument): 
  * `const IX`) is not something else under the name: the name is then both,
  * and a call is given the value.
  */
-async function madeConstantOf(db: Db, fromFileId: number, placeImport: ImportPlacer, given: StepArgument): Promise<{ maker_id: number; type_id: number } | null> {
-  const madeIn = (fileIds: readonly number[], exportedOnly: boolean): Promise<{ file_id: number; maker_id: number; type_id: number }[]> =>
+function madeConstantOf(db: Db, fromFileId: number, placeImport: ImportPlacer, given: StepArgument): Promise<{ maker_id: number; type_id: number } | null> {
+  return constantOfTheName(db, fromFileId, placeImport, given, (fileIds, exportedOnly) =>
     db
       .selectFrom('made_constants')
       .select(['file_id', 'maker_id', 'type_id'])
       .where('file_id', 'in', fileIds)
       .where('name', '=', given.name)
       .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
-      .execute();
-  if (given.importModule === null || given.importModule === undefined) return (await madeIn([fromFileId], false))[0] ?? null;
+      .execute(),
+  );
+}
+
+/**
+ * The row one of the tables of constants holds for a name, read where the
+ * name is from, as `madeConstantOf` says. `storedIn` gives the table's rows
+ * of the name in the files asked about, the exported ones alone when told so.
+ */
+async function constantOfTheName<Row extends { readonly file_id: number }>(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  given: { readonly name: string; readonly importModule?: string | null },
+  storedIn: (fileIds: readonly number[], exportedOnly: boolean) => Promise<Row[]>,
+): Promise<Row | null> {
+  if (given.importModule === null || given.importModule === undefined) return (await storedIn([fromFileId], false))[0] ?? null;
   const lookup = await placeImport(given.name);
   if (lookup === null || lookup.resolvedPath === null) return null;
   const file = await db.selectFrom('files').select('id').where('path', '=', lookup.resolvedPath).executeTakeFirst();
   if (file === undefined) return null;
-  const [own] = await madeIn([file.id], true);
+  const [own] = await storedIn([file.id], true);
   if (own !== undefined) return own;
-  /** The files among `fileIds` that export a value under the name which is no constant made this way. */
+  /** The files among `fileIds` that export a value under the name which is no constant of the table. */
   const exportingAnother = async (fileIds: readonly number[]): Promise<Set<number>> => {
     const found = new Set<number>();
     for (const batch of chunkValuesForSqlite(fileIds, 1, NAME_LOOKUP_PARAMS)) {
@@ -2056,11 +2128,11 @@ async function madeConstantOf(db: Db, fromFileId: number, placeImport: ImportPla
   };
   if ((await exportingAnother([file.id])).size > 0) return null;
   const behindStars = await filesBehindStars(db, file.id);
-  const made: { file_id: number; maker_id: number; type_id: number }[] = [];
-  for (const batch of chunkValuesForSqlite(behindStars, 1, NAME_LOOKUP_PARAMS)) made.push(...(await madeIn(batch, true)));
+  const stored: Row[] = [];
+  for (const batch of chunkValuesForSqlite(behindStars, 1, NAME_LOOKUP_PARAMS)) stored.push(...(await storedIn(batch, true)));
   const others = await exportingAnother(behindStars);
-  for (const each of made) others.delete(each.file_id);
-  const [only, ...more] = made;
+  for (const each of stored) others.delete(each.file_id);
+  const [only, ...more] = stored;
   return only === undefined || more.length > 0 || others.size > 0 ? null : only;
 }
 

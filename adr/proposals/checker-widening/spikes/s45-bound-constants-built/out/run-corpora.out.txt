@@ -1,0 +1,30 @@
+shapes index exit 0
+shapes card exit 0
+shapes compare exit 0
+shapes bound_constants rows|0
+shapes bound_constants rows, exported|0
+mast index exit 0
+mast card exit 0
+mast compare exit 0
+mast bound_constants rows|0
+mast bound_constants rows, exported|0
+nest index exit 0
+nest card exit 0
+nest compare exit 0
+nest bound_constants rows|0
+nest bound_constants rows, exported|0
+n8n index exit 0
+n8n-cli card exit 0
+n8n-cli compare exit 0
+n8n-core card exit 0
+n8n-core compare exit 0
+n8n-80 exit 0
+n8n bound_constants rows|0
+n8n bound_constants rows, exported|0
+vscode index exit 0
+vscode card exit 0
+vscode bound_constants rows|32
+vscode bound_constants rows, exported|32
+vscode bound_constants rows by member|addTrailingPathSeparator 2, basename 2, basenameOrAuthority 2, dirname 2, extname 2, getComparisonKey 2, hasTrailingPathSeparator 2, isAbsolutePath 2, isEqual 2, isEqualAuthority 2, isEqualOrParent 2, joinPath 2, normalizePath 2, relativePath 2, removeTrailingPathSeparator 2, resolvePath 2
+vscode analysis exit 0
+ALLDONE

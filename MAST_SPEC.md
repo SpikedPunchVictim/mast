@@ -364,6 +364,19 @@ CREATE TABLE IF NOT EXISTS made_constants (
   PRIMARY KEY (file_id, name)
 );
 
+CREATE TABLE IF NOT EXISTS bound_constants (
+  -- A constant at the top level of a file set to a method bound to the value it was
+  -- read from (`const run = tool.run.bind(tool)`), by its file and name: the row of
+  -- the type `tool` is declared with, and the method's name (§10.3.1, "A call of a
+  -- constant bound to a method").
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,  -- 1: declared in an `export` statement
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member       TEXT NOT NULL,
+  PRIMARY KEY (file_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS constant_types (
   -- A name a file exports that has no row in `symbols`, by its file and name: a
   -- constant, a variable, a namespace, a local exported in a list. For a constant
@@ -3058,6 +3071,47 @@ type's (`findFilesWithEdgesInto`); the function's row is among those the walk re
 (`chain_reads`); and a constant whose stored function or type changes, appears or
 goes has its importers resolved again by its name, as a constant with a stored type
 has.
+
+**A call of a constant bound to a method.** `export const isEqual =
+extUri.isEqual.bind(extUri)`, called as `isEqual(a, b)` or, through a namespace
+import, `resources.isEqual(a, b)`.
+
+A `const` at the top level of a TypeScript file, with no annotation, set to
+`X.m.bind(X)` stores the type of `X` and the name `m` (`bound_constants`), exported
+or not. `X` is one `const` at the top level of the same file that says the one
+type it is as an exported constant does: by its annotation, or by `new C()` with
+`C` a bare name when it has none. The type is placed by the constant's own file and
+has to be a class, an interface or a type alias when an annotation names it, and a
+class when `new C()` does: an interface of the name says nothing of what a value
+`C` constructs, which may be a constant set to another class (D206).
+
+A call of a bare name that no function, class or other row answers is then read as
+a call of the constant: the file's own when the file does not import the name, and
+otherwise the one the module's file exports, or the one of the single file behind
+its `export *` rows that exports anything of the name, as a made constant is found.
+The edge goes to the method `m` of the stored type or of the nearest type above it
+that declares it, as for a call on any value of the type, and a field of the name
+on the way gives none. The type's row and each row asked above it are kept in
+`chain_reads`.
+
+Not read: `.bind(X, 1)`, which is another function; `.bind(Y)` and `.bind()`;
+`X` declared with `let`, imported, a parameter, annotated with a union of two
+types (`C | undefined` and `C | null` are read as `C`) or with an intersection,
+whatever its parts, or set from `new ns.C()`; `X.a.m.bind(X.a)`; `C.m.bind(C)` on
+a class;
+`X?.m`, `X['m']`; a constant with an annotation, declared with `let`, set to
+`await …`, or exported in a list after it is declared; a name taken out of the
+call (`const f = run; f()`); and a JavaScript file. An accessor has a method's row
+and is not told apart: `const got = tool.got.bind(tool)` where `got` is a getter
+stores an edge from a caller of `got()` to the getter, which ran where the constant
+was bound and not at the call. A method declared with a `this` parameter gets its
+edge too; the compiler gives the bound constant a signature with no declaration
+there, and the scorecard leaves the pair unjudged.
+
+An incremental run finds the files to resolve again as for a made constant: the
+constant's file holds a reference into the type's file, the type's row is among
+those the caller's walk read, and a constant whose stored type or method changes,
+appears or goes has its importers resolved again by its name.
 
 An incremental run resolves the importers of a constant's name again when the type
 stored for it changes, appears or goes, whether its file was written or only resolved

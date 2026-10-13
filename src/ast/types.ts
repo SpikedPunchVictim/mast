@@ -167,6 +167,20 @@ export interface TypedMember {
    * `toName` is `X`. Stored in `made_constants`.
    */
   readonly madeBy?: MadeBy;
+  /**
+   * The record is about a constant of the file set to a method bound to the
+   * value it was read from (`const run = tool.run.bind(tool)`), and about no
+   * member: `name` is the constant, there is no owner, and the record's
+   * `toName` is the type `tool` is declared with. Stored in `bound_constants`.
+   */
+  readonly boundTo?: BoundTo;
+}
+
+/** The method a constant was bound from. */
+export interface BoundTo {
+  readonly member: string;
+  /** The constant is declared in an `export` statement. */
+  readonly isExported: boolean;
 }
 
 /** The function a constant was set to a call of, placed as a record's own name is. */

@@ -1790,6 +1790,7 @@ export function extractEdges(
 
   if (!isJavaScript) emitReturnTypes(topLevel, edges);
   if (!isJavaScript) emitMadeConstants(topLevel, edges);
+  if (!isJavaScript) emitBoundConstants(topLevel, edges);
   emitExportedNames(topLevel, edges, isJavaScript);
 
   for (const node of topLevel) {
@@ -4068,6 +4069,71 @@ function emitMadeConstants(topLevel: readonly SyntaxNode[], edges: EdgeRecord[])
       const member: TypedMember = { name: name.text, isStatic: false, isCall: false, awaited: false, madeBy: { name: maker.text, isExported: nodeType(node) === 'export_statement' } };
       edges.push({ fromName: name.text, fromLine: nodeStartLine(declNode), toName: type, edgeType: TYPED_AS, member });
     }
+  }
+}
+
+/** The `const` declarators at the top level of a file whose name is one identifier, each with whether its statement exports it. */
+function topLevelConstants(topLevel: readonly SyntaxNode[]): { readonly declarator: SyntaxNode; readonly name: string; readonly line: number; readonly isExported: boolean }[] {
+  const found: { declarator: SyntaxNode; name: string; line: number; isExported: boolean }[] = [];
+  for (const node of topLevel) {
+    const declNode = topLevelDeclaration(node);
+    if (declNode === null || nodeType(declNode) !== 'lexical_declaration' || !nodeChildren(declNode).some((each) => nodeType(each) === 'const')) continue;
+    for (const declarator of nodeNamedChildren(declNode)) {
+      const name = nodeType(declarator) === 'variable_declarator' ? declarator.childForFieldName('name') : null;
+      if (name === null || nodeType(name) !== 'identifier') continue;
+      found.push({ declarator, name: name.text, line: nodeStartLine(declNode), isExported: nodeType(node) === 'export_statement' });
+    }
+  }
+  return found;
+}
+
+/** `X.m` written with no `?.`, as the text of `X` and the name `m`. */
+function plainMemberOf(node: SyntaxNode | null): { readonly object: string; readonly member: string } | null {
+  if (node === null || nodeType(node) !== 'member_expression' || findChildByType(node, 'optional_chain') !== null) return null;
+  const object = node.childForFieldName('object');
+  const property = node.childForFieldName('property');
+  if (object === null || property === null || nodeType(property) !== 'property_identifier') return null;
+  return { object: object.text, member: property.text };
+}
+
+/**
+ * A `TYPED_AS` record for each constant at the top level set to a method
+ * bound to the value it was read from (`const run = tool.run.bind(tool)`),
+ * where `tool` is a constant at the top level of the same file that says the
+ * one type it is, as an exported constant does: by its annotation, or by
+ * `new X()` when it has none. Calling the constant calls that method.
+ *
+ * Bound with a further argument, the constant is another function, and bound
+ * to another value it is not known to be called as written. A constant with
+ * an annotation is what the annotation says. None of those is read.
+ */
+function emitBoundConstants(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
+  const constants = topLevelConstants(topLevel);
+  for (const { declarator, name, line, isExported } of constants) {
+    const value = declarator.childForFieldName('value');
+    if (value === null || nodeType(value) !== 'call_expression' || findChildByType(declarator, 'type_annotation') !== null) continue;
+    if (value.childForFieldName('type_arguments') !== null) continue;
+    const binder = value.childForFieldName('function');
+    if (binder === null || nodeType(binder) !== 'member_expression' || findChildByType(binder, 'optional_chain') !== null) continue;
+    const property = binder.childForFieldName('property');
+    if (property === null || nodeType(property) !== 'property_identifier' || property.text !== 'bind') continue;
+    const method = plainMemberOf(binder.childForFieldName('object'));
+    const given = value.childForFieldName('arguments');
+    const [only, ...others] = given === null ? [] : nodeNamedChildren(given);
+    if (method === null || only === undefined || others.length > 0 || nodeType(only) !== 'identifier' || only.text !== method.object) continue;
+    const receiver = constants.find((each) => each.name === method.object);
+    if (receiver === undefined) continue;
+    const annotation = findChildByType(receiver.declarator, 'type_annotation');
+    const type = annotation !== null ? declaredTypeIn(annotation) : null;
+    const [written] = annotation === null ? [] : typesIn(annotation);
+    const made = annotation === null ? (constructionIn(receiver.declarator.childForFieldName('value'))?.className ?? null) : null;
+    // One named type: an intersection is several, the later ones perhaps with
+    // no name (`X & { m(): void }`), and a promise is not what the value is.
+    const isSeveral = written !== undefined && intersectionPartsOf(written).length > 1;
+    const typeName = type !== null ? (type.awaited || isSeveral ? null : type.name) : made;
+    if (typeName === null) continue;
+    const member: TypedMember = { name, isStatic: false, isCall: false, awaited: false, ...(made !== null ? { constructed: true as const } : {}), boundTo: { member: method.member, isExported } };
+    edges.push({ fromName: name, fromLine: line, toName: typeName, edgeType: TYPED_AS, member });
   }
 }
 

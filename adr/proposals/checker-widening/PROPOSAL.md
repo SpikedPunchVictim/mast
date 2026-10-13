@@ -2961,3 +2961,20 @@ proposed here catches; vscode has none.
 Found on the way and larger: 1,301 still-lacking vscode pairs call a top-level constant set
 to `x.m.bind(x)` (`export const isEqual = extUri.isEqual.bind(extUri)`), about 37 such lines
 in vscode and none in n8n or nest. Not probed.
+
+## Stage 8 built: a call of a constant bound to a method (2026-10-13)
+
+`export const isEqual = extUri.isEqual.bind(extUri)`, called `isEqual(a, b)`: the B1 that s44
+found on the way. Built test-first as a new table, `bound_constants`, read where a bare call
+has no row to go to. Measured in `spikes/s45-bound-constants-built/findings.txt`: on vscode
+1,423 distinct pairs go from lacking to agreeing (208,154 -> 209,577 of 236,349), none becomes
+wrong, from 32 stored rows; n8n, nest, the shapes fixture and mast store no row and their
+cards do not move. s44's estimate was 1,301.
+
+Three defects were filed while building it. D208 (a value annotated with an intersection that
+has an object type) was this rule's and is fixed. D206 (`new X()` where `X` is an interface
+and also a constant) and D207 (a barrel that stars a class and exports a constant of its
+name is read differently by a full index and an incremental one) are older, are open, and
+are not sized on any corpus.
+
+The other half of s44, the `createInstance` form (R1 to R3), is next.

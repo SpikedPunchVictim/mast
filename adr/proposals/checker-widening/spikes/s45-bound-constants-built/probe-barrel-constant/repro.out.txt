@@ -1,0 +1,4 @@
+REPRO star {"b":["exported src/lib.ts:run is run of src/types.ts:Tool@1","exported src/lib2.ts:viaMaybe is run of src/types.ts:Tool@1"],"e":["POTENTIAL_CALL src/use.ts:bound -> src/types.ts:Tool.run","POTENTIAL_CALL src/use.ts:onConst -> src/types.ts:Tool.run"]}
+REPRO-INC star ["exported src/lib2.ts:viaMaybe is run of src/types.ts:Tool@1"]
+REPRO astar {"b":["exported src/lib2.ts:viaMaybe is run of src/types.ts:Tool@1"],"e":[]}
+REPRO-INC astar ["exported src/lib2.ts:viaMaybe is run of src/types.ts:Tool@1"]

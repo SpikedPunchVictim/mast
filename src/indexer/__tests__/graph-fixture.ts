@@ -273,6 +273,8 @@ export interface StoredRowsDump {
   readonly constantTypes: readonly string[];
   /** One line per constant set to a call that writes one type argument. */
   readonly madeConstants: readonly string[];
+  /** One line per constant set to a method bound to the value it was read from. */
+  readonly boundConstants: readonly string[];
 }
 
 /**
@@ -338,6 +340,11 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
                mf.path || ':' || ms.name || '@' || ms.line || ' for ' || tf.path || ':' || ts.name || '@' || ts.line AS line
         FROM made_constants c JOIN files f ON f.id = c.file_id
         JOIN symbols ms ON ms.id = c.maker_id JOIN files mf ON mf.id = ms.file_id
+        JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
+      boundConstants: await lines(sql<{ line: string }>`
+        SELECT CASE WHEN c.is_exported = 1 THEN 'exported ' ELSE '' END || f.path || ':' || c.name || ' is ' || c.member ||
+               ' of ' || tf.path || ':' || ts.name || '@' || ts.line AS line
+        FROM bound_constants c JOIN files f ON f.id = c.file_id
         JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
     };
   } finally {

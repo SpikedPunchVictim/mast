@@ -185,6 +185,20 @@ interface MadeConstantsTable {
 }
 
 /**
+ * A constant at the top level of a file set to a method bound to the value it
+ * was read from (`const run = tool.run.bind(tool)`): calling it calls the
+ * method `member` of the type `tool` is declared with, or of a type above it.
+ */
+interface BoundConstantsTable {
+  readonly file_id: number;
+  readonly name: string;
+  /** 1 when the constant is declared in an `export` statement. */
+  readonly is_exported: number;
+  readonly type_id: number;
+  readonly member: string;
+}
+
+/**
  * A name a file exports that has no symbol row, so the key is its file and
  * name: a constant, a variable, a namespace, a local exported in a list. For
  * a constant that says the one type it is, `type_id` is the row of the type
@@ -404,6 +418,7 @@ export interface MastDatabase {
   readonly member_types: MemberTypesTable;
   readonly constant_types: ConstantTypesTable;
   readonly made_constants: MadeConstantsTable;
+  readonly bound_constants: BoundConstantsTable;
   readonly chain_reads: ChainReadsTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
@@ -506,6 +521,17 @@ CREATE TABLE IF NOT EXISTS made_constants (
 CREATE INDEX IF NOT EXISTS idx_made_constants_maker ON made_constants(maker_id);
 CREATE INDEX IF NOT EXISTS idx_made_constants_type ON made_constants(type_id);
 CREATE INDEX IF NOT EXISTS idx_made_constants_name ON made_constants(name);
+
+CREATE TABLE IF NOT EXISTS bound_constants (
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member       TEXT NOT NULL,
+  PRIMARY KEY (file_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_bound_constants_type ON bound_constants(type_id);
+CREATE INDEX IF NOT EXISTS idx_bound_constants_name ON bound_constants(name);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

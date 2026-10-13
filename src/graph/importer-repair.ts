@@ -496,6 +496,19 @@ export async function readMemberTypes(db: Db, paths: readonly string[]): Promise
       const owner = { path: row.ownerPath, name: row.name };
       read.set(`${classKey(owner)}\0made`, { owner, members: `${String(row.is_exported)}\n${row.makerPath}\n${row.makerName}\n${row.typePath}\n${row.typeName}`, isConstant: true });
     }
+    // And a constant bound to a method, by the same reasoning.
+    const bound = await db
+      .selectFrom('bound_constants as c')
+      .innerJoin('files as owner_f', 'owner_f.id', 'c.file_id')
+      .innerJoin('symbols as type', 'type.id', 'c.type_id')
+      .innerJoin('files as type_f', 'type_f.id', 'type.file_id')
+      .select(['owner_f.path as ownerPath', 'c.name', 'c.is_exported', 'c.member', 'type_f.path as typePath', 'type.name as typeName'])
+      .where('owner_f.path', 'in', batch)
+      .execute();
+    for (const row of bound) {
+      const owner = { path: row.ownerPath, name: row.name };
+      read.set(`${classKey(owner)}\0bound`, { owner, members: `${String(row.is_exported)}\n${row.member}\n${row.typePath}\n${row.typeName}`, isConstant: true });
+    }
   }
   return read;
 }

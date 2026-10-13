@@ -1,0 +1,3 @@
+export class Other { run(): void {} }
+export interface Dual { run(): void }
+export const Dual = Other;
