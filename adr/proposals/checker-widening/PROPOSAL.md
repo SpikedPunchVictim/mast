@@ -2989,3 +2989,23 @@ closes with it. The names of constants are stored before types are placed, which
 full index agree with an incremental one where a barrel exports a constant of a starred
 class's name. Neither fix had its own review pass.
 
+## Stage 9, first part built: a call that returns `InstanceType` of the class it is given (2026-10-13)
+
+Built as s44's R1, with R2 narrowed and R3 left (`spikes/s47-instance-type-argument-built/`).
+s44's R2 trusted a named type on the signature before the form to refuse a class. A review
+before the commit showed it does not: an imported alias of a constructor type, an interface
+with a construct signature, `{}`, `{ name: string }` and `Record<string, any>` take every
+class, and a signature after the form can take the call the form refuses (D209, eleven wrong
+edges, each reproduced). The rule as committed reads the form beside other signatures only
+when none of them has a parameter at the position. That is right by one file's evidence and
+it leaves vscode's `createInstance` unread: all three declarations of it have a descriptor
+signature first (D210). So the 453 pairs of s44 are not placed by this part.
+
+No pair changes on n8n (80 projects, cli, core), nest or the shapes fixture, and mast gains
+the 16 pairs of the new code. vscode's card was not run, for want of memory on the machine;
+it is expected unchanged and that is not measured.
+
+Stage 9b, not built: ask the type of the signature before in its own file. The index holds
+every class's and interface's field names (`symbols.fields`); a required field that a
+class's static side does not have refuses a class. Optional fields are not marked yet. R3
+comes after it.

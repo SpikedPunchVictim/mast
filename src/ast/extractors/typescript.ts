@@ -3815,6 +3815,8 @@ interface ReturnedArgument {
   readonly carried: CarriedType | null;
   /** The parameter is declared as the type returned and nothing else (`o: T`): the call returns what it is given. */
   readonly itself: boolean;
+  /** The type returned is `InstanceType` of the parameter's (`instanceTypeArgumentOf`): the one form read beside other signatures. */
+  readonly ofInstanceType?: true;
 }
 
 /** A generic type written with a type parameter as one of its type arguments. */
@@ -3858,7 +3860,91 @@ function returnedArgumentOf(fn: SyntaxNode): ReturnedArgument | null {
     // A `this` parameter takes no argument.
     if (!isThis) position += 1;
   }
+  return found ?? instanceTypeArgumentOf(fn);
+}
+
+/**
+ * The argument that says what calling `fn` returns when `fn` is declared as
+ * vscode's `createInstance` is: `f<C extends new (…) => unknown, R extends
+ * InstanceType<C>>(ctor: C, …): R`. The type returned is a type parameter
+ * that no parameter names (`returnedArgumentOf` asks here only then), so it
+ * is its constraint, the instance type of the class given. `C` is the annotation of one parameter and is written in no
+ * other, except inside `ConstructorParameters<…>`, which says what the rest
+ * of the call is given and not what `C` is (s44: the compiler types all 2,987
+ * such calls in vscode as the class given). Null for any other function.
+ */
+function instanceTypeArgumentOf(fn: SyntaxNode): ReturnedArgument | null {
+  const returned = declaredReturnOf(fn);
+  const typeParameters = findChildByType(fn, 'type_parameters');
+  const params = fn.childForFieldName('parameters');
+  if (returned === null || nodeType(returned) !== 'type_identifier' || typeParameters === null || params === null) return null;
+  const constraintOf = (name: string): SyntaxNode | null => {
+    const constraint = typesIn(typeParameters).find((each) => each.childForFieldName('name')?.text === name)?.childForFieldName('constraint') ?? null;
+    return constraint === null ? null : typesIn(constraint)[0] ?? null;
+  };
+  // A default is what the compiler takes for a type parameter nothing infers.
+  if ((typesIn(typeParameters).find((each) => each.childForFieldName('name')?.text === returned.text)?.childForFieldName('value') ?? null) !== null) return null;
+  const made = constraintOf(returned.text);
+  const library = made !== null && nodeType(made) === 'generic_type' ? made.childForFieldName('name') : null;
+  const madeFrom = made?.childForFieldName('type_arguments') ?? null;
+  if (library === null || madeFrom === null || library.text !== 'InstanceType' || isTypeNameOfFile(library, library.text)) return null;
+  const [only, ...others] = typesIn(madeFrom);
+  if (only === undefined || others.length > 0 || nodeType(only) !== 'type_identifier') return null;
+  const taken = constraintOf(only.text);
+  if (taken === null || nodeType(taken) !== 'constructor_type') return null;
+  let found: ReturnedArgument | null = null;
+  let position = 0;
+  for (const param of typesIn(params)) {
+    const pattern = param.childForFieldName('pattern');
+    const isThis = pattern !== null && nodeType(pattern) === 'this';
+    const annotation = findChildByType(param, 'type_annotation');
+    const type = annotation === null ? undefined : typesIn(annotation)[0];
+    if (!isThis && type !== undefined && nodeType(type) === 'type_identifier' && type.text === only.text) {
+      if (found !== null) return null;
+      found = { position, carried: null, itself: false, ofInstanceType: true };
+    } else if (namesOutsideConstructorParameters(param, only.text)) return null;
+    if (!isThis) position += 1;
+  }
   return found;
+}
+
+/** Whether `name` is written as a type in `node` anywhere but inside `ConstructorParameters<…>`. */
+function namesOutsideConstructorParameters(node: SyntaxNode, name: string): boolean {
+  const generic = nodeType(node) === 'generic_type' ? node.childForFieldName('name') : null;
+  if (generic !== null && generic.text === 'ConstructorParameters' && !isTypeNameOfFile(generic, generic.text)) return false;
+  return (nodeType(node) === 'type_identifier' && node.text === name) || nodeNamedChildren(node).some((child) => namesOutsideConstructorParameters(child, name));
+}
+
+/**
+ * Whether a call that gives a class at `position` cannot be a call of
+ * `signature`: it has no parameter there, and no rest parameter before. A
+ * parameter of any type is not told apart here: an alias, an interface with
+ * a construct signature, one with no member a class lacks (`name`) and
+ * `Record<string, any>` all take a class, and which of them a named type is
+ * its own file says (D209).
+ */
+function leavesAClassTo(signature: SyntaxNode, position: number): boolean {
+  const params = signature.childForFieldName('parameters');
+  const taking = (params === null ? [] : typesIn(params)).filter((param) => nodeType(param.childForFieldName('pattern') ?? param) !== 'this');
+  return taking.length <= position && !taking.some((param) => nodeType(param.childForFieldName('pattern') ?? param) === 'rest_pattern');
+}
+
+/**
+ * The argument that says what a call returns, for a function or method
+ * declared by `seen`, the signatures a caller sees in the order written.
+ * Declared one way, it is that declaration's. Declared several ways, it is
+ * read only for the `InstanceType` form: every signature that has the form
+ * takes the class at one position, and no other signature, before or after,
+ * can be given a class there. One after is asked too, because the form may
+ * refuse a call by what else it is given.
+ */
+function argumentOfSignatures(seen: readonly { readonly node: SyntaxNode; readonly argument: ReturnedArgument | null }[]): ReturnedArgument | null {
+  const [first] = seen;
+  if (first === undefined) return null;
+  if (seen.length === 1) return first.argument;
+  const argument = seen.find((each) => each.argument?.ofInstanceType === true)?.argument ?? null;
+  if (argument === null) return null;
+  return seen.every((each) => (each.argument?.ofInstanceType === true ? each.argument.position === argument.position : leavesAClassTo(each.node, argument.position))) ? argument : null;
 }
 
 /**
@@ -3933,7 +4019,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     for (const [at, later] of type.more.entries()) edges.push({ fromName: ownerName, fromLine: ownerLine, toName: later, edgeType: TYPED_AS, member: { ...member, part: at + 1 } });
   };
   let hasAMethodNobodyCanName = false;
-  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null }[]>();
+  const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null; readonly node: SyntaxNode }[]>();
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     const isStatic = isStaticMember(member);
@@ -3960,7 +4046,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       if (spelled === UNNAMED_MEMBERS) hasAMethodNobodyCanName = true;
       const key = `${String(isStatic)} ${spelled}`;
       const declared = methods.get(key) ?? [];
-      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')), argument: returnedArgumentOf(member) });
+      declared.push({ name, isStatic, isSignature: METHOD_SIGNATURE_TYPES.has(mt), type: declaredTypeIn(member.childForFieldName('return_type')), argument: returnedArgumentOf(member), node: member });
       methods.set(key, declared);
     }
   }
@@ -3972,9 +4058,11 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
     const [first] = seen;
     if (first === undefined) continue;
-    // What a call is given says what it returns only where there is one way to call it.
-    if (first.argument !== null && seen.length === 1 && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
-      edges.push(returnedByArgument(ownerName, ownerLine, { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false }, first.argument));
+    // What a call is given says what it returns where there is one way to call
+    // it, and for one form where there are several (`argumentOfSignatures`).
+    const argument = argumentOfSignatures(seen);
+    if (argument !== null && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
+      edges.push(returnedByArgument(ownerName, ownerLine, { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false }, argument));
       continue;
     }
     if (first.type === null) continue;
@@ -3993,7 +4081,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
  * exports that are no function get theirs from `emitExportedNames`.
  */
 function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
-  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null; readonly carried: CarriedType | null }[]>();
+  const functions = new Map<string, { readonly line: number; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null; readonly carried: CarriedType | null; readonly node: SyntaxNode }[]>();
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
     if (declNode === null) continue;
@@ -4015,14 +4103,14 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
     if (name === null || written === null) continue;
     const declared = functions.get(name) ?? [];
     // An overload beside a body is a signature; `declare function` is the function itself.
-    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')), argument: returnedArgumentOf(written), carried: carriedReturnOf(written) });
+    declared.push({ line: nodeStartLine(declNode), isSignature: t === 'function_signature' && !isAmbientFunction(declNode), type: declaredTypeIn(written.childForFieldName('return_type')), argument: returnedArgumentOf(written), carried: carriedReturnOf(written), node: written });
     functions.set(name, declared);
   }
   for (const [name, declared] of functions) {
     const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
     const type = seen[0]?.type ?? null;
     const row = declared.find((each) => !each.isSignature);
-    const argument = seen.length === 1 ? seen[0]?.argument ?? null : null;
+    const argument = argumentOfSignatures(seen);
     if (argument !== null && row !== undefined) {
       edges.push(returnedByArgument(name, row.line, { name: RETURNED, isStatic: false, isCall: true, awaited: false }, argument));
       continue;

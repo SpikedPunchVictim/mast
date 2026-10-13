@@ -1,0 +1,17 @@
+shapes index exit 0
+shapes card exit 0
+shapes compare exit 0
+mast index exit 0
+mast card exit 0
+mast compare exit 0
+nest index exit 0
+nest card exit 0
+nest compare exit 0
+n8n index exit 0
+n8n-cli card exit 0
+n8n-cli compare exit 0
+n8n-core card exit 0
+n8n-core compare exit 0
+n8n-80 exit 0
+vscode index exit 0
+vscode card: stopped after 47 minutes, 7.5 of them CPU (swap 32.4 of 33.8 GB used by other work on the machine). Not run.

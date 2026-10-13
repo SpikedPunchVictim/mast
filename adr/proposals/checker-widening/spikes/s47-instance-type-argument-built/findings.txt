@@ -1,0 +1,76 @@
+s47: stage 9, first part: a call that returns `InstanceType` of the class it is given
+(`x.f(Tool).run()`), built, reviewed, narrowed, and scored on every corpus but vscode.
+2026-10-13.
+
+CHECKED FIRST
+  s44 (spikes/s44-class-argument-of-a-call/findings.txt) proposed this as R1 to R3 and
+  sized it with the compiler on vscode: 453 pairs for R1 and R2, 293 more for R3.
+  FINDINGS.md has no line on `InstanceType` or on a method declared several ways.
+
+WHAT WAS BUILT
+  R1  A method or function declared
+        f<C extends new (…) => unknown, R extends InstanceType<C>>(ctor: C, …): R
+      stores the position of `ctor` (`instanceTypeArgumentOf`), and the walk reads the class
+      the caller wrote there, as it does for `get<T>(type: new () => T): T`.
+  R2  narrowed (below). Declared several ways, the form is read only when every signature
+      of the form takes the class at one position and every other signature, before or
+      after, has no parameter there and no rest parameter (`argumentOfSignatures`,
+      `leavesAClassTo`).
+  R3  (a call as the argument of a call that returns its argument) is not built.
+  Tests: src/indexer/__tests__/instance-type-argument-edges.test.ts (2 tests: 16 callers
+  that store an edge, 39 that store none, and one declaration that gains and loses the
+  form under an incremental index).
+  `pnpm gate`: exit 0, 169 files, 2,858 tests.
+  mutants.py: 20 mutants, 20 killed (out/mutants.out.txt). One guard was taken out as
+  unreachable on the way (the returned type parameter named by a parameter: the caller
+  returns before asking).
+
+THE REVIEW, AND WHY R2 IS NOT s44's
+  s44's R2 read the form when each signature before it was annotated, at the position,
+  with one named type that is no type parameter, no alias of the file, and not `Function`
+  or `Object`. An adversarial pass before the commit ran that build against the compiler
+  and gave eleven wrong edges, each reproduced here as a failing case (D209): the named
+  type may be an imported alias of a constructor type, an interface with a construct
+  signature, `{}`, `{ name: string }` or `Record<string, any>`, which all take a class;
+  a signature after the form may take the call the form refuses; two signatures of the
+  form may take the class at two positions; a default on `R` is what the compiler uses.
+  These take every class. s44's "0 of 2,987" measured only k1 (a particular class whose
+  static side fits) and does not bound them.
+  What a named type is, its own file says. Nothing in the file that declares the method
+  does, so the built rule trusts no parameter type at all.
+
+WHAT THAT COSTS (inferred from the code and the text of the corpus; no card)
+  The form is declared in three files of vscode and in none of nest or n8n (text search
+  for `extends InstanceType<`): instantiation.ts:60, instantiationService.ts:117 and
+  instantiationServiceMock.ts:56. Each has, before it,
+    createInstance<T>(descriptor: [descriptors.]SyncDescriptor0<T>): T;
+  so the built rule stores no position for any of them, and none of s44's 453 pairs is
+  expected. The first build would not have read instantiation.ts either: it read a bare
+  name and the name there is `descriptors.SyncDescriptor0`; its test passed because the
+  fixture wrote the type as an interface of the same file (D210).
+
+MEASURED, the corpora (run-corpora.sh; before = the cards of 47d8029, s46's run)
+  POTENTIAL_CALL, distinct pairs        agree               wrong      lacks
+  n8n, 80 projects (out/n8n-80.json)    62,548 -> 62,548    1 -> 1     4,185 -> 4,185
+  n8n packages/cli                      23,114 -> 23,114    0 -> 0     1,096 -> 1,096
+  n8n packages/core                      1,150 ->  1,150    0 -> 0        54 ->    54
+  nest                                   4,084 ->  4,084    0 -> 0       319 ->   319
+  shapes fixture                           260 ->    260    3 -> 3        51 ->    51
+  mast                                   1,394 ->  1,410    0 -> 0        42 ->    42
+  mast: the 16 new pairs are the calls made by the four new functions of the extractor
+  (out/mast-compare.txt lists them). Every compare says nothing that agreed was lost.
+  vscode: NOT RUN. The index was built; the scorecard was stopped after 47 minutes with
+  7.5 minutes of CPU, the machine being out of memory for other work (swap 32.4 of
+  33.8 GB). The user chose to run it when memory is free.
+
+NOT CHECKED
+  - vscode's card for this build. "Unchanged" above is an expectation.
+  - Whether any single-signature declaration of the form exists in vscode outside the
+    three files found by text; the search was for one spelling of the constraint.
+  - JavaScript sources, and declarations merged across files.
+
+NEXT (stage 9b)
+  Read the type of the signature before across files. `symbols.fields` already holds the
+  field names of every class and interface; a type that has a field a class's static side
+  lacks (`ctor`, and not `name`, `length`, `prototype`) and that is not optional refuses a
+  class. Which fields are optional is not stored yet. Then R3.

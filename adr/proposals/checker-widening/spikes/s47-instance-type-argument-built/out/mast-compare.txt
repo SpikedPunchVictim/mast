@@ -1,0 +1,78 @@
+before: $T/s62/mast.json
+after:  $T/s63/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                11        11        11         0         0         0         0
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1452      1410      1410         0        42         0         0
+                                            +16       +16       +16         .         .         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       838       838       838         0         0         0         0
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                   1079      1079      1079         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            632       632       632         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+symbol: interface                           236       236       236         0         0         0         0
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 67        67        67         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: absent -> agree (16)
+    src/ast/extractors/typescript.ts:argumentOfSignatures > src/ast/extractors/typescript.ts:leavesAClassTo
+    src/ast/extractors/typescript.ts:emitMemberTypes > src/ast/extractors/typescript.ts:argumentOfSignatures
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:argumentOfSignatures
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:declaredReturnOf
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:isTypeNameOfFile
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:namesOutsideConstructorParameters
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:leavesAClassTo > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:leavesAClassTo > src/ast/extractors/typescript.ts:typesIn
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters > src/ast/extractors/typescript.ts:isTypeNameOfFile
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters > src/ast/extractors/typescript.ts:namesOutsideConstructorParameters
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:returnedArgumentOf > src/ast/extractors/typescript.ts:instanceTypeArgumentOf
+  symbol flag: is_exported: absent -> agree (4)
+    src/ast/extractors/typescript.ts:argumentOfSignatures exported=false
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf exported=false
+    src/ast/extractors/typescript.ts:leavesAClassTo exported=false
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters exported=false
+  symbol: function: absent -> agree (4)
+    src/ast/extractors/typescript.ts:argumentOfSignatures
+    src/ast/extractors/typescript.ts:instanceTypeArgumentOf
+    src/ast/extractors/typescript.ts:leavesAClassTo
+    src/ast/extractors/typescript.ts:namesOutsideConstructorParameters
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 348       348       348         0         0         0         0
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          66        66        66         0         0         0         0
+call edge, stored as return_type              3         3         3         0         0         0         0
+call edge, stored as same_file              951       951       951         0         0         0         0
+                                            +16       +16       +16         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         5         5         0         0         0         0
+call written as f(), other file             352       348       348         0         4         0         0
+call written as f(), same file              952       951       951         0         1         0         0
+                                            +16       +16       +16         .         .         .         .
+call written as ident.m(), other file        37        33        33         0         4         0         0
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

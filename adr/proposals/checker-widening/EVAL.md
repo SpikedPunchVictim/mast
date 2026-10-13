@@ -492,3 +492,11 @@ Result: `findings.txt`. vscode 1,423 pairs from lacks to agree, 0 from absent to
 
 Result: `findings.txt`. 0 of 96,495 `new X()` sites make the interface of such a name; no agreeing pair lost on any corpus; one wrong pair gone from the shapes fixture (D193).
 
+## s47 — a call that returns `InstanceType` of the class it is given, built and narrowed after review; vscode not scored (`spikes/s47-instance-type-argument-built/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `run-corpora.sh` | As s46's, comparing with the cards of 47d8029. | `$T/s63/`; the kept copies are in `out/` |
+| `mutants.py` | 20 mutations of the rule against three test files. | stdout; `out/mutants.out.txt` |
+
+Result: `findings.txt`. No pair changes on n8n, nest or the shapes fixture; an adversarial review gave eleven wrong edges for s44's overload guard (D209), and the narrowed rule does not read vscode's own `createInstance` (D210). The vscode card was not run: the machine had no memory for it.

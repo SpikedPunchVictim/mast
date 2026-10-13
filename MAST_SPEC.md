@@ -2982,7 +2982,8 @@ file, with one type parameter, that is one of those, applied to `T` (aliases are
 read four deep); and `T` is written nowhere else in the parameter list, which is
 another parameter's annotation or default value, a `this` parameter, and what the
 constructor takes. It is declared one way: a method or function with two signatures
-stores no position, and is read by its return type as any other. A `this` parameter
+stores no position, and is read by its return type as any other (one form, below, is
+read beside other signatures). A `this` parameter
 takes no position. No position is stored where the return type is `T[]` or
 `Promise<T>`, where `T` is the class's parameter and not the method's, or where the
 alias is imported.
@@ -2998,6 +2999,25 @@ value in the calling file, and goes on from the instance side of that row when i
 is a class. A function, an interface, and a constant, which has no row, give no
 edge. The class is kept in `chain_reads` like any other row the walk
 passes.
+
+The same position is stored for one more declared form, the one vscode's
+`createInstance` has: `f<C extends new (…) => unknown, R extends InstanceType<C>>(ctor:
+C, …): R`. The return type is a type parameter `R` that no parameter names and that has
+no default; its constraint is `InstanceType<C>`, with `InstanceType` not a name the
+file declares or imports; `C` is another type parameter whose constraint is a
+constructor type (`abstract` or not); exactly one parameter is annotated `C` and
+nothing else, and `C` is written in no other parameter except inside the library's
+`ConstructorParameters<…>`, which says what the rest of the call is given.
+
+This form alone is read where the method or function is declared several ways. Every
+signature that has the form takes the class at the same position, and every other
+signature, before or after, has no parameter at that position and no rest parameter.
+A signature with a parameter there, of whatever type, stores no position for any of
+them: `any`, a type alias, an interface with a construct signature, one with no member
+a class lacks (`{ name: string }`, `{}`), and `Record<string, any>` all take a class,
+and what a named type is its own file says, not this one (D209). vscode's own
+declaration, whose first signature takes `descriptors.SyncDescriptor0<T>`, is therefore
+not read.
 
 **A call that returns the value it is given.** `this.register(new Emitter()).fire()`
 and `const e = this.register(new Emitter()); e.fire()`, where the method is declared
