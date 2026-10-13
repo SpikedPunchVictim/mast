@@ -440,3 +440,12 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `out/nest-compare-odd-run.txt` | The one nest card of four whose reference was three pairs short (D203) |
 | `mutants.py`, `out/mutants.out.txt` | 24 single changes to the new code run against its tests: 23 killed, X4 survives |
 | `findings.txt` | What was built, the numbers, how it differs from the spike, what is known and left |
+
+## s42 — a member typed with an intersection, and a member written in an alias's object type (`spikes/s42-intersection-member-types/`)
+
+| File | What it is |
+|---|---|
+| `tally.mjs`, `out/tally-n8n.txt`, `out/tally-vscode.txt` | s39's per-pair records counted again by the member on the way: n8n 986 pairs through `helpers`, vscode 8 through `fileSystemProvider`. `node tally.mjs <why-lacking-pairs.jsonl.gz>` |
+| `helpers-parts.mjs`, `out/helpers-parts.n8n.txt` | Every property of a file annotated with an intersection, its parts in order, and any member name two parts declare (n8n: 0). Syntax only. `node helpers-parts.mjs <file.ts> [property]` |
+| `probe/`, `calls.mjs`, `out/probe-calls.txt` | A project of the n8n shapes and the awkward cases, indexed by the build of e5640af and scored by `eval-suite/graph-scorecard.mjs`; every call pair with its verdict. `node calls.mjs <card.json>` |
+| `findings.txt` | What is read today (the first part only; nothing for an alias's object type), what the reference says when two parts declare a method, and the rule proposed |

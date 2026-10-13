@@ -1,0 +1,37 @@
+rows 33251 intersection-or-literal 619 of them declared 476
+
+## detail x flags (declared)
+   37 root: parameter, annotated || object type literal
+   30 root: local const, un-annotated || X | null/undefined,object type literal
+   27 root: this || object type literal
+   24 from = call of a method (same file), DECLARED return type || destructured from a declared type,object type literal
+   15 root: local const, un-annotated || object type literal
+   13 root: for-of/for-in variable || element of a declared array,object type literal
+   12 root: parameter, annotated || object type literal,type alias followed,union of types (every member tried)
+   11 from a loop variable || destructured from a declared type,object type literal
+   10 root: parameter, annotated || object type literal,type alias followed
+    9 root: this || X | null/undefined,object type literal
+    9 intersection || intersection
+    9 = member of an expression || object type literal
+    8 from = element access || destructured from a declared type,element of a declared array,object type literal
+    8 = other.member || X | null/undefined,object type literal
+    8 root: local const, un-annotated || intersection,object type literal,type alias followed,union of types (every member tried)
+    7 root: parameter, annotated || X | null/undefined,object type literal,type alias followed
+    7 = other.member || Readonly<X> read as X,intersection,object type literal,type alias followed
+    7 from = call of a function (same package), DECLARED return type || destructured from a declared type,object type literal
+    6 root: local const, un-annotated || element of a declared array,object type literal
+    6 from = another name || X | null/undefined,destructured from a declared type,object type literal
+    6 root: destructured binding || destructured from a declared type,object type literal
+    6 = other.member || object type literal
+    5 root: local const, annotated || object type literal,type alias followed
+    5 from a parameter annotated type alias, declared in the file, same file || destructured from a declared type,intersection,object type literal,type alias followed
+    5 root: local const, un-annotated || object type literal,type alias followed,union of types (every member tried)
+
+## member read (declared, detail=intersection)
+    8 fileSystemProvider
+    4 undefined
+
+## root kind (declared, detail=intersection)
+    8 own constructor parameter property
+    3 parameter, annotated
+    1 local let/var, annotated

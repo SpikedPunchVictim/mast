@@ -1,0 +1,92 @@
+s42: a member whose type is written as an intersection (`helpers: A & B & { … }`), and a
+member written in an object type inside a type alias. n8n's `this.helpers.m()`. 2026-10-12.
+Build e5640af. A spike: nothing in src/ changed.
+
+CHECKED FIRST
+  FINDINGS.md section 1 and section 3 searched for "intersection" and "helpers": no line. No
+  earlier measurement or dead hypothesis is about this.
+  s39 (group N1) sized it at 988 pairs and probed three cases; this spike reads s39's own
+  per-pair records again and adds a probe scored by the compiler.
+
+QUESTIONS
+  1. How many lacking pairs go through such a member, on n8n and on vscode?
+  2. What does the resolver do with it today, case by case?
+  3. Which target does the compiler's reference give when two parts declare the method, when
+     an object type is written before a name, and when an alias and its parent both declare
+     the member?
+  4. Do two parts of one annotation declare the same method anywhere in n8n?
+
+MEASURED
+  1. From s39's records (tally.mjs, out/tally-n8n.txt, out/tally-vscode.txt). Pairs with the
+     verdict "declared" whose member on the way is annotated with an intersection:
+       n8n     986 through `helpers` (1 other)      of 5,080 lacking pairs
+       vscode    8 through `fileSystemProvider` (4 other) of 33,251 lacking pairs
+     The n8n 986 by where `helpers` is declared and what `this` is:
+       742  `this` is a type alias; `helpers` is written in an object type that is one part
+            of the alias
+       124  the same, and `this` is a union written in the `this` parameter
+       112  `this` is an interface; `helpers` is its own property
+         8  other
+     By the interface the method is declared in (all 1,012 pairs whose text reads a member of
+     `helpers`): BaseHelperFunctions 662, RequestHelperFunctions 169, BinaryHelperFunctions
+     155, FileSystemHelperFunctions 18, three others 8.
+     This is one property of one corpus. vscode has almost none.
+
+  2. Probe (probe/, indexed by the build, scored by eval-suite/graph-scorecard.mjs;
+     out/probe-calls.txt is every call pair and its verdict).
+       interface, `helpers: ReqH & BinH`
+         method of the first part (a4)                      edge today
+         method of the second part (a5, a6)                 no edge
+       alias, `helpers` written in an object type of it
+         one name (a3), a name after `Base &` (a2),
+         an intersection (a1), from a parameter (p1)        no edge
+       `this: Load | Trig`, the two typing `helpers`
+         differently, both leading to ReqH.request (u2)     no edge
+       `this: Exec | Load` (u1)                             no edge
+     So an intersection is read by its first part today and by no other, and a member written
+     in an alias's object type has no stored type at all.
+
+  3. The reference lists every declaration (same file).
+       `helpers: ReqH & Both`, both declare `request` (k1): the reference has both
+         k1 > ReqH.request and k1 > Both.request. The resolver's one edge (the first part's)
+         agrees; the other is counted lacking.
+       `helpers: { request(): number } & ReqH` (k2): the reference has k2 > ReqH.request.
+       `Twice = HasH & { helpers: ReqH }` and the same with the object type first (k3, k4):
+         the reference has both ReqH.request and Both.request.
+       A method written in an object type (a7, a8, a9) is not in the reference: it has no row.
+     So against this reference an edge to a method that any part declares is not a wrong
+     edge. The order of the parts decides which of several right ones is written.
+
+  4. helpers-parts.mjs on n8n's packages/workflow/src/interfaces.ts (syntax only, names
+     resolved within the file; out/helpers-parts.n8n.txt): 8 properties annotated with an
+     intersection, 7 of them `helpers`. An object type is a part of 4, and is the last part
+     in each of the `helpers` ones. No member name is declared by two parts of one
+     annotation: 0.
+
+INFERRED, NOT MEASURED
+  A rule in two parts would place up to 854 of the 986 (742 + 112), and a third part up to
+  124 more:
+    R1  every part of an intersection that is one name, in the order written, up to the
+        first part that is not; the method is the first part's that declares it.
+    R2  a property written in an object type of a type alias is typed as an interface's is.
+    R3  a union `this` whose members type the member differently and all lead to one method.
+  These are upper bounds from "the declarations lead there". What the build places, and what
+  it gets wrong, is for the build's scorecard to say.
+
+DESIGN NOTES FOR THE BUILD
+  - `member_types` holds one type per member (its key is owner, member, is_static, is_call).
+    Several parts need a `part` column in that key. The table's columns have changed inside
+    the unreleased 1.4.0 before with no migration (`argument`, `type_argument`).
+  - Three places keep `member_types` in step with the source: the delete when a file is
+    indexed again, the cascade to files that read a type (populate.ts), and
+    `readMemberTypes` (importer-repair.ts). Rows in the same table ride all three; the last
+    must read the new column.
+  - IExecuteFunctions' first part is `ExecuteFunctions.GetNodeParameterFn`, a name inside a
+    namespace. A walk for a METHOD stops at a parent that was not placed (D174). The member
+    `helpers` is written in the alias itself, which is asked before its parents.
+
+NOT DONE
+  - nest and directus were not looked at.
+  - The 8 "other" n8n pairs and the 4 vscode ones were not read.
+  - Whether a property typed by an alias and by its parent both (k3, k4) occurs in a corpus
+    was not counted.

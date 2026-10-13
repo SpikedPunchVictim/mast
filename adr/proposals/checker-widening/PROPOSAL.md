@@ -2912,3 +2912,21 @@ three fewer reference pairs under the same corpus hash, and `compare` said nothi
 found where it changes an edge. A signature added by a module augmentation in another file
 is not seen (D186, open before this). An argument that is itself a call
 (`this._register(inst.createInstance(X))`, 4,127 vscode sites in s40) stays in reserve.
+
+## Stage 7 proposed: a member typed with an intersection (2026-10-12, s42)
+
+n8n's largest remaining group is `this.helpers.m()`: 986 lacking pairs whose declarations lead
+to the compiler's target (s39's records, counted again in s42). `helpers` is declared
+`A & B & … & { … }`, in an interface (112 pairs) or in an object type that is one part of a
+type alias (742, and 124 more under a union `this`). The resolver reads an intersection by
+its first part and stores nothing for a member written in an alias's object type
+(`spikes/s42-intersection-member-types/out/probe-calls.txt`). vscode has 8 such pairs: this
+is one corpus's one property, and the rule is still a general one.
+
+The rule, not built: every part of the intersection that is one name is stored, in the order
+written, up to the first part that is not one; a member written in an object type of a type
+alias is typed as an interface's is; the method is the first part's that declares it. The
+reference lists every declaration when two parts declare a method, so the order chooses among
+right answers. 854 pairs is the upper bound for these two; a union `this` whose members type
+the member differently is 124 more and a separate step. `member_types` needs a `part` column
+in its key (unreleased 1.4.0, no bump).

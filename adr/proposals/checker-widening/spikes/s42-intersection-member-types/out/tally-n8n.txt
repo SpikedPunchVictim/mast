@@ -1,0 +1,38 @@
+rows 5080 intersection-or-literal 1677 of them declared 1645
+
+## detail x flags (declared)
+  742 intersection || `this` parameter,intersection,object type literal,type alias followed
+  234  || `this` parameter,intersection,object type literal,type alias followed,union of types (every member tried)
+  124 intersection || `this` parameter,intersection,object type literal,type alias followed,union of types (every member tried)
+  112 intersection || `this` parameter,intersection
+  100  || `this` parameter,intersection,type alias followed
+   84 type alias, named import (relative), same package || intersection,object type literal,type alias followed,union of types (every member tried)
+   42 from = another name || destructured from a declared type,object type literal
+   22 root: parameter, annotated || object type literal
+   20 root: destructured binding || destructured from a declared type,object type literal
+   13 root: this || object type literal,type alias followed
+   12 from a parameter annotated object type literal || destructured from a declared type,object type literal
+    9 union of types || Pick<X> read as X,intersection,object type literal,type alias followed,union of types (every member tried)
+    8 union of types || intersection,object type literal,type alias followed,union of types (every member tried)
+    8 from a parameter annotated type alias, declared in the file, same file || destructured from a declared type,object type literal,type alias followed
+    7 root: parameter, annotated || Pick<X> read as X,intersection,object type literal,type alias followed,union of types (every member tried)
+    7  || `this` parameter,intersection,object type literal,type alias followed
+    7 type alias, declared in the file, same file || Pick<X> read as X,intersection,object type literal,type alias followed
+    6 root: parameter, annotated || intersection,object type literal,type alias followed
+    5 type alias, declared in the file, same file || Pick<X> read as X,intersection,object type literal,type alias followed,union of types (every member tried)
+    5 = await …: call of a method (other workspace package), DECLARED return type || `this` parameter,intersection,object type literal,type alias followed
+    4 from = call of a method (same file), DECLARED return type || destructured from a declared type,object type literal
+    4 root: local const, un-annotated || object type literal,type alias followed
+    4 root: destructured binding || a member on the way is inherited,destructured from a declared type,object type literal,overloaded: first declared return type,type alias followed
+    4 from a parameter annotated type alias, declared in the file, same file || destructured from a declared type,intersection,object type literal,type alias followed
+    4 from a parameter annotated object type literal || destructured from a declared type,intersection,object type literal,type alias followed
+
+## member read (declared, detail=intersection)
+  986 helpers
+    1 undefined
+
+## root kind (declared, detail=intersection)
+  446 `this` parameter of a method of a top-level class (), other workspace package); a member of the `this` type, field annotated
+  416 `this` parameter of a top-level function (), other workspace package); a member of the `this` type, field annotated
+  124 `this` parameter of a top-level function (); a member of the `this` type, field annotated
+    1 parameter, annotated
