@@ -414,7 +414,7 @@ export class Box<T> {
 `,
     });
 
-    await expectMemberTypes(dir, ['src/box.ts:Box.known() is src/tool.ts:Tool']);
+    await expectMemberTypes(dir, ['src/box.ts:Box.known() is src/tool.ts:Tool', 'src/box.ts:Box.known() is src/tool.ts:Other, part 1']);
   });
 
   it('reads no member of an awaited value whose type has a `then`', async () => {

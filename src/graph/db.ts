@@ -162,6 +162,12 @@ interface MemberTypesTable {
    * position, and the call returns what the value given there carries.
    */
   readonly type_argument: number | null;
+  /**
+   * Which part of an intersection `type_id` is, counted from 0 in the order
+   * written. 0 for a type that is no intersection. The parts stored end
+   * before the first that is not one type with a row.
+   */
+  readonly part: number;
 }
 
 /**
@@ -475,7 +481,8 @@ CREATE TABLE IF NOT EXISTS member_types (
   type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
   argument   INTEGER,
   type_argument INTEGER,
-  PRIMARY KEY (owner_id, member, is_static, is_call)
+  part       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (owner_id, member, is_static, is_call, part)
 );
 CREATE INDEX IF NOT EXISTS idx_member_types_type ON member_types(type_id);
 

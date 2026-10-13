@@ -229,7 +229,8 @@ const MEMBER_TYPE_LINES = sql<{ line: string }>`
               WHEN m.argument IS NOT NULL THEN 'what argument ' || m.argument || ' constructs'
               WHEN m.is_self = 1 THEN 'itself'
               WHEN m.type_argument IS NOT NULL THEN tf.path || ':' || t.name || ', carrying its type argument at ' || m.type_argument
-              ELSE tf.path || ':' || t.name END AS line
+              ELSE tf.path || ':' || t.name END ||
+         CASE WHEN m.part > 0 THEN ', part ' || m.part ELSE '' END AS line
   FROM member_types m
   JOIN symbols o ON o.id = m.owner_id JOIN files of ON of.id = o.file_id
   JOIN symbols t ON t.id = m.type_id  JOIN files tf ON tf.id = t.file_id`;

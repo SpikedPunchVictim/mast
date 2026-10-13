@@ -449,3 +449,14 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `helpers-parts.mjs`, `out/helpers-parts.n8n.txt` | Every property of a file annotated with an intersection, its parts in order, and any member name two parts declare (n8n: 0). Syntax only. `node helpers-parts.mjs <file.ts> [property]` |
 | `probe/`, `calls.mjs`, `out/probe-calls.txt` | A project of the n8n shapes and the awkward cases, indexed by the build of e5640af and scored by `eval-suite/graph-scorecard.mjs`; every call pair with its verdict. `node calls.mjs <card.json>` |
 | `findings.txt` | What is read today (the first part only; nothing for an alias's object type), what the reference says when two parts declare a method, and the rule proposed |
+
+## s43 — the rule of s42 built, and every corpus scored (`spikes/s43-intersection-member-types-built/`)
+
+| File | What it is |
+|---|---|
+| `run-corpora.sh`, `out/run-corpora.out.txt` | Indexes the shapes fixture, mast, nest, n8n and vscode with the repository's `dist/`, scores each, and compares with the cards of f2abfd0. `T=<scratch with the corpus copies and s50/> R=<repository root> sh run-corpora.sh` |
+| `out/n8n-80.json` | n8n's 80 projects: agree 62,548, wrong 1, lacks 4,185 (895 pairs from lacks to agree). `out/n8n-80-before-review.json` is the first build, before the review's fixes: 899 |
+| `out/*-compare.txt`, `out/vscode-analysis.txt` | Each corpus's compare. nest and shapes: no pair moved. vscode: 5,305 from lacks to agree against f2abfd0 (5,255 of them stage 6's), absent -> wrong 0 |
+| `older-wrong-edges.*.txt` | The probe that reproduces D204 and D205 on a build of e5640af |
+| `mutants.py`, `out/mutants.out.txt` | 22 single changes to the new code run against its tests: 22 killed |
+| `findings.txt` | What was built, the numbers, how it differs from s42, what the review found, what is known and left |

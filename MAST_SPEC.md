@@ -346,7 +346,9 @@ CREATE TABLE IF NOT EXISTS member_types (
                                 -- With no `argument`, what a function returns. With `argument`,
                                 -- the type of the parameter there: the call returns what the
                                 -- value given carries
-  PRIMARY KEY (owner_id, member, is_static, is_call)
+  part       INTEGER NOT NULL DEFAULT 0,  -- which part of an intersection type_id is, from 0 in
+                                -- the order written; 0 for a type that is no intersection
+  PRIMARY KEY (owner_id, member, is_static, is_call, part)
 );
 
 CREATE TABLE IF NOT EXISTS made_constants (
@@ -2703,7 +2705,18 @@ an alias. The parts of an alias are read like this:
   type's members are read as `X`;
 - an object type (`{ log(): void }`) declares the names of its property and method
   signatures. They are kept on the alias's row as its fields, so a call of one gets
-  no edge and is not looked for in a later part; an index signature declares nothing;
+  no edge and is not looked for in a later part; an index signature declares nothing.
+  What a property signature says the member is, is stored on the alias's row as an
+  interface's is (`type Ctx = Base & { helpers: A & B }`: `ctx.helpers.m()` is read
+  through `Ctx.helpers`), for an object type that is the alias, or a part of its
+  intersection, in parentheses or not. The alias is asked before its parts, so a
+  property it writes out is read as written there when a part declares it too; the
+  compiler has the property as both types, and resolves a method both declare to the
+  part written first, so the edge is to a declaration the compiler lists and not
+  always to the one it resolves. A name two object types of the alias declare stores
+  nothing. What a method signature returns is not stored: a part written before may
+  declare the method too, and a call is then that part's. An object type inside a
+  union stores nothing, and neither does one reached through `ns.T`;
 - the library's `Record<K, V>` declares nothing;
 - `ns.T` is read when `ns` is a namespace declared in the same file and `T` is an
   object type there.
@@ -2815,7 +2828,20 @@ No method of a body stores a return type when the file declares another class or
 interface of the owner's name, which may declare the method again, or when the body
 has a method under a computed name that is not a string written out. An intersection
 is read for a member's type only when its first part names a class: `T & X` and
-`this & X` store nothing (D184). A member whose type is a union of two,
+`this & X` store nothing (D184). Each part after the first that is one type with a row
+is stored too, in the order written (`helpers: A & B & C` stores three rows), up to the
+first part that is not: an object type, a union, a type parameter, a name with no row,
+and the library's `Pick<…>` and `Omit<…>`, which leave members out. An intersection in
+parentheses is its parts (`A & (B & C)` is three). One whose first part is `Pick<…>` or
+`Omit<…>` stores nothing: a member it leaves out is another part's (D204).
+A value read from such a member is every part stored: the next member of the chain, or
+the method called, is the first part's that declares it, each part asked with the rows
+above it before the next, and a part that declares it as a field ends the walk with no
+edge. The compiler has the call at every part that declares the method, so where two
+do, the pair of the later one is lacking. A method only a part that was not stored
+declares gets no edge. An awaited value of several parts is asked for a `then` on
+every part stored (D205). The parts of a type inside `Promise<…>` are not stored: it is
+read by its first part, as before 2026-10-12. A member whose type is a union of two,
 an array, a type parameter (its constraint is what it is inside the declaration, not
 outside it), a type predicate, or a name with no row stores nothing. A class in a JavaScript file stores nothing either: what a
 member is there can be said by an assignment to `this.a` or by a JSDoc tag, and

@@ -834,9 +834,12 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   if (file === undefined) return;
   const imports = fileImportIndexLoader(db, file.id);
   const typeRows = new Map<string, number | null>();
-  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null; type_argument: number | null }[] = [];
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null; type_argument: number | null; part: number }[] = [];
   const constants: { file_id: number; name: string; type_id: number | null }[] = [];
   const made: { file_id: number; name: string; is_exported: number; maker_id: number; type_id: number }[] = [];
+  /** The part each member is to be given next, or `CLOSED`. */
+  const partsOf = new Map<string, number>();
+  const CLOSED = -1;
   for (const record of records) {
     const { member } = record;
     if (member === undefined) continue;
@@ -855,12 +858,24 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     }
     const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
     if (owner_id === null && member.constant !== true) continue;
+    const part = member.part ?? 0;
+    if (owner_id !== null) {
+      // The parts of one annotation come one after another. A member declared
+      // a second time keeps the parts of the first, and a part that was not
+      // placed ends them: a method may be its own.
+      const said = `${String(owner_id)} ${String(member.isStatic)} ${String(member.isCall)} ${member.name}`;
+      if (part === 0 ? partsOf.has(said) : partsOf.get(said) !== part) {
+        partsOf.set(said, CLOSED);
+        continue;
+      }
+      partsOf.set(said, CLOSED);
+    }
     if (owner_id !== null && member.self === true && member.argument === undefined) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null, type_argument: null });
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null, type_argument: null, part: 0 });
       continue;
     }
     if (owner_id !== null && member.argument !== undefined && member.typeArgument === undefined) {
-      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: member.self === true ? 1 : 0, type_id: owner_id, argument: member.argument, type_argument: null });
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: member.self === true ? 1 : 0, type_id: owner_id, argument: member.argument, type_argument: null, part: 0 });
       continue;
     }
     if (member.constant === true) {
@@ -883,7 +898,9 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       continue;
     }
     if (type_id === null) continue;
-    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: member.argument ?? null, type_argument: member.typeArgument ?? null });
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: member.argument ?? null, type_argument: member.typeArgument ?? null, part });
+    // Only a type read off an annotation with nothing else said has parts after it.
+    if (member.argument === undefined && member.typeArgument === undefined && member.constructed !== true) partsOf.set(`${String(owner_id)} ${String(member.isStatic)} ${String(member.isCall)} ${member.name}`, part + 1);
   }
   for (const batch of chunkRowsForSqlite(values)) {
     await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
@@ -1787,27 +1804,50 @@ function carriedAnswer(known: CarriedArgument[], carried: CarriedArgument): numb
 }
 
 /**
+ * Where the answers for a member typed with an intersection start, going
+ * down: the parts at index `i` of the list a probe was given are answered
+ * `PARTS_ANSWERS - i`. Two rows that say the same parts in the same order get
+ * the same answer, so the members of a union that all say them agree.
+ */
+const PARTS_ANSWERS = -2_000_000;
+
+function partsAnswer(known: (readonly number[])[], parts: readonly number[]): number {
+  const at = known.findIndex((each) => each.length === parts.length && each.every((id, i) => id === parts[i]));
+  if (at !== -1) return PARTS_ANSWERS - at;
+  known.push(parts);
+  return PARTS_ANSWERS - (known.length - 1);
+}
+
+/**
  * The stored type of `step` on a row: what the rows of its name in its file
  * say the member is. `'stop'` when they say two things, when the type is
  * inside a promise the step does not await, and when the row declares the
  * member with no stored type, which is the nearest declaration all the same.
  */
-function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: CarriedArgument[]): Probe {
+function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: CarriedArgument[], several: (readonly number[])[]): Probe {
   return async (row) => {
-    const typed = await db
+    const stored = await db
       .selectFrom('member_types as m')
       .innerJoin('symbols as o', 'o.id', 'm.owner_id')
-      .select(['m.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
-      .distinct()
+      .select(['m.owner_id', 'm.part', 'm.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
       .where('o.file_id', '=', row.file_id)
       .where('o.name', '=', row.name)
       .where('m.member', '=', step.member)
       .where('m.is_static', '=', side === 'static' ? 1 : 0)
       .where('m.is_call', '=', step.called === true ? 1 : 0)
+      .orderBy('m.owner_id')
+      .orderBy('m.part')
       .execute();
-    const [only] = typed;
-    if (only !== undefined) {
-      if (typed.length !== 1 || (only.awaited === 1 && step.awaited !== true)) return 'stop';
+    // What each row of the name says, its parts in the order written.
+    const saidBy = new Map<number, typeof stored>();
+    for (const each of stored) saidBy.set(each.owner_id, [...(saidBy.get(each.owner_id) ?? []), each]);
+    const said = [...saidBy.values()];
+    const [typed] = said;
+    const only = typed?.[0];
+    if (typed !== undefined && only !== undefined) {
+      const text = (rows: typeof stored): string => rows.map((each) => [each.type_id, each.awaited, each.is_self, each.argument, each.type_argument].join(' ')).join('\n');
+      if (said.some((rows) => text(rows) !== text(typed)) || (only.awaited === 1 && step.awaited !== true)) return 'stop';
+      if (typed.length > 1) return partsAnswer(several, typed.map((each) => each.type_id));
       if (only.argument !== null) {
         if (only.type_argument === null && only.is_self === 1) return givenAnswer(only.argument);
         return only.type_argument === null ? argumentAnswer(only.argument) : carriedAnswer(carried, { position: only.argument, typeId: only.type_id, typeArgument: only.type_argument });
@@ -1848,6 +1888,15 @@ async function resolveThroughChain(
   const className = edge.toName.slice(0, dot);
   const rowOf = (id: number | null): Promise<WalkRow | undefined> =>
     id === null ? Promise.resolve(undefined) : db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', id).executeTakeFirst();
+  /** What the parts of a value answer: the first of them, in the order written, that says anything. */
+  const ask = async (rows: readonly WalkRow[], onSide: MemberSide, probe: Probe): Promise<number | 'stop' | null> => {
+    for (const row of rows) {
+      reads.set(row.id, row.file_id);
+      const answer = (await probe(row)) ?? (await firstAbove(db, row, onSide, probe, new Set(), reads));
+      if (answer !== null) return answer;
+    }
+    return null;
+  };
 
   let current = await rowOf(
     edge.resolution === 'this_method'
@@ -1874,12 +1923,15 @@ async function resolveThroughChain(
     if (startsAtACall !== (current?.kind === 'function')) return null;
   }
 
+  // A value typed with an intersection is every part of it, in the order written.
+  let parts: readonly WalkRow[] = current === undefined ? [] : [current];
   for (const step of through) {
-    if (current === undefined) return null;
-    reads.set(current.id, current.file_id);
+    if (parts.length === 0) return null;
     const carried: CarriedArgument[] = [];
-    const probe = memberTypeProbe(db, step, side, carried);
-    const typed: number | 'stop' | null = (await probe(current)) ?? (await firstAbove(db, current, side, probe, new Set(), reads));
+    const several: (readonly number[])[] = [];
+    const typed: number | 'stop' | null = await ask(parts, side, memberTypeProbe(db, step, side, carried, several));
+    const partIds = typeof typed === 'number' ? several[PARTS_ANSWERS - typed] : undefined;
+    let next: WalkRow | undefined;
     const taken = typeof typed === 'number' ? carried[CARRIED_ANSWERS - typed] : undefined;
     const position = typeof typed === 'number' && taken === undefined ? positionAnswered(typed) : null;
     const givenAt = typeof typed === 'number' && taken === undefined ? givenPositionAnswered(typed) : null;
@@ -1891,33 +1943,34 @@ async function resolveThroughChain(
       const constant = given === null || given.constructed === true ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
       const maker = constant === null ? undefined : await rowOf(constant.maker_id);
       if (maker !== undefined) reads.set(maker.id, maker.file_id);
-      current = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
+      next = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
     } else if (position !== null) {
       // The class the caller wrote there, by the caller's own evidence. A
       // function, an interface or a constant of the name constructs nothing
       // that is stored.
       const given = step.args?.[position] ?? null;
       const row = given === null || given.constructed === true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
-      current = row?.kind === 'class' ? row : undefined;
+      next = row?.kind === 'class' ? row : undefined;
     } else if (givenAt !== null) {
       // The value the caller wrote there is what the call returns, and only
       // `new X(…)` says by the caller's own evidence which class it is of.
       const given = step.args?.[givenAt] ?? null;
       const row = given?.constructed !== true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
-      current = row?.kind === 'class' ? row : undefined;
-    } else if (typed !== SELF) current = typeof typed === 'number' ? await rowOf(typed) : undefined;
+      next = row?.kind === 'class' ? row : undefined;
+    } else if (typed !== SELF) next = typeof typed === 'number' ? await rowOf(typed) : undefined;
+    if (partIds !== undefined) {
+      const rows = await Promise.all(partIds.map((id) => rowOf(id)));
+      parts = rows.every((row): row is WalkRow => row !== undefined) ? rows : [];
+    } else if (typed !== SELF) parts = next === undefined ? [] : [next];
     side = 'instance';
     // Awaiting a value that has a `then` gives what the `then` says, which
     // nothing stored names. A parent with no row may declare one.
-    if (step.awaited === true && current !== undefined && typed !== 'stop' && typed !== null) {
-      const then = methodProbe(db, '.then', 'instance');
-      if (((await then(current)) ?? (await firstAbove(db, current, 'instance', then, new Set(), reads))) !== null) return null;
+    if (step.awaited === true && parts.length > 0 && typed !== 'stop' && typed !== null) {
+      if ((await ask(parts, 'instance', methodProbe(db, '.then', 'instance'))) !== null) return null;
     }
   }
-  if (current === undefined) return null;
-  reads.set(current.id, current.file_id);
-  const method = methodProbe(db, edge.toName.slice(dot), 'instance');
-  const found = (await method(current)) ?? (await firstAbove(db, current, 'instance', method, new Set(), reads));
+  if (parts.length === 0) return null;
+  const found = await ask(parts, 'instance', methodProbe(db, edge.toName.slice(dot), 'instance'));
   return typeof found === 'number' ? found : null;
 }
 

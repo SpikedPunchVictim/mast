@@ -1,0 +1,8 @@
+export interface Both { request(u: string): string; other(): void }
+export interface ReqH { request(u: string): string }
+export interface StreamH { stream(): void }
+export interface BinH extends StreamH { getBinary(id: string): string }
+export interface Third { getBinary(id: string): string }
+export interface OmitFirst { helpers: Omit<BinH, 'getBinary'> & Third }
+export interface Thenish { then(cb: (v: Both) => void): void }
+export interface Thenable { helpers: ReqH & Thenish }

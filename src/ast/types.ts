@@ -123,6 +123,12 @@ export interface TypedMember {
   /** Read off `= new X()` and not off an annotation, so the name is a value's. */
   readonly constructed?: true;
   /**
+   * Which part of an intersection the record's type is, counted from 0 in the
+   * order written (`A & B`: `B` is 1). Left out for the first part and for a
+   * type that is no intersection.
+   */
+  readonly part?: number;
+  /**
    * The type is written `this`: whatever the member was read on, which is the
    * owner or a type below it. The record names the owner.
    */

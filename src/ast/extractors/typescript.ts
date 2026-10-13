@@ -2172,6 +2172,46 @@ function emitAliasEdges(aliasNode: SyntaxNode, edges: EdgeRecord[]): void {
   for (const parent of parts.parents) {
     edges.push({ fromName: name, fromLine: nodeStartLine(aliasNode), toName: parent, edgeType: parts.isUnion ? 'ONE_OF' : 'MADE_OF' });
   }
+  const value = aliasNode.childForFieldName('value');
+  if (value !== null) emitAliasMemberTypes(name, nodeStartLine(aliasNode), objectTypesOf(value), edges);
+}
+
+/**
+ * A `TYPED_AS` record for each property the object types of a type alias say
+ * the type of, as `emitMemberTypes` records an interface's. A name two of the
+ * object types declare has none: what the member is, is then both. A method
+ * has none either: one a part of the alias written before declares too is
+ * that part's when called, and what that returns is not what is written here.
+ */
+function emitAliasMemberTypes(aliasName: string, aliasLine: number, written: readonly SyntaxNode[], edges: EdgeRecord[]): void {
+  const members = written.flatMap((objectType) => nodeNamedChildren(objectType));
+  const declared = new Map<string, number>();
+  for (const member of members) {
+    const name = member.childForFieldName('name');
+    const spelled = name === null ? null : fieldNameOf(name);
+    if (spelled !== null) declared.set(spelled, (declared.get(spelled) ?? 0) + 1);
+  }
+  for (const member of members) {
+    const name = member.childForFieldName('name');
+    if (nodeType(member) !== 'property_signature' || name === null || !WRITTEN_MEMBER_NAMES.has(nodeType(name)) || declared.get(name.text) !== 1) continue;
+    const type = declaredTypeIn(findChildByType(member, 'type_annotation'));
+    if (type === null) continue;
+    const about: TypedMember = { name: name.text, isStatic: false, isCall: false, awaited: type.awaited, ...(type.name === null ? { self: true as const } : {}) };
+    edges.push({ fromName: aliasName, fromLine: aliasLine, toName: type.name ?? aliasName, edgeType: TYPED_AS, member: about });
+    for (const [at, later] of type.more.entries()) edges.push({ fromName: aliasName, fromLine: aliasLine, toName: later, edgeType: TYPED_AS, member: { ...about, part: at + 1 } });
+  }
+}
+
+/**
+ * The object types a type alias writes out as itself or as parts of its
+ * intersection, in parentheses or not. What they say a member is, the alias
+ * says. None for a union: a value is then one of them, and which is not known.
+ */
+function objectTypesOf(type: SyntaxNode): SyntaxNode[] {
+  const t = nodeType(type);
+  if (t === 'object_type') return [type];
+  if (t === 'parenthesized_type') return typesIn(type).slice(0, 1).flatMap(objectTypesOf);
+  return t === 'intersection_type' ? membersOf(type).flatMap(objectTypesOf) : [];
 }
 
 /**
@@ -3639,6 +3679,8 @@ interface DeclaredType {
   /** The one type named, or null when the type is written `this`. */
   readonly name: string | null;
   readonly awaited: boolean;
+  /** The parts of an intersection after the first, in the order written. */
+  readonly more: readonly string[];
 }
 
 /**
@@ -3653,9 +3695,47 @@ function declaredTypeIn(annotation: SyntaxNode | null): DeclaredType | null {
   if (written === undefined) return null;
   const promised = promisedBy(written);
   const type = promised ?? written;
-  if (nodeType(type) === 'this_type') return { name: null, awaited: promised !== null };
+  if (nodeType(type) === 'this_type') return { name: null, awaited: promised !== null, more: [] };
   const name = instanceNameOf(type, false);
-  return name === null || name.includes(UNION_SEPARATOR) ? null : { name, awaited: promised !== null };
+  if (name === null || name.includes(UNION_SEPARATOR)) return null;
+  const [first, ...later] = intersectionPartsOf(type);
+  // `Omit<X, 'm'> & Y`: `m` is then `Y`'s, and `X` is the one it is not.
+  if (first !== undefined && later.length > 0 && leavesMembersOut(first)) return null;
+  // What a promise gives is read by its first part, as before.
+  return { name, awaited: promised !== null, more: promised === null ? namedUpToTheFirstUnread(later) : [] };
+}
+
+/** The parts of `A & (B & C)`, in the order written: an intersection in parentheses is its parts. One type is itself. */
+function intersectionPartsOf(type: SyntaxNode): SyntaxNode[] {
+  const t = nodeType(type);
+  if (t === 'parenthesized_type') {
+    const [inner, ...others] = typesIn(type);
+    return inner !== undefined && others.length === 0 ? intersectionPartsOf(inner) : [type];
+  }
+  return t === 'intersection_type' ? membersOf(type).flatMap(intersectionPartsOf) : [type];
+}
+
+/** Whether `type` is the library's `Pick<…>` or `Omit<…>`, which has some of the members of the type it names and not others. */
+function leavesMembersOut(type: SyntaxNode): boolean {
+  if (nodeType(type) !== 'generic_type') return false;
+  const name = type.childForFieldName('name');
+  return name !== null && (name.text === 'Pick' || name.text === 'Omit') && typeParameterAround(name, name.text) === null && !isTypeNameOfFile(name, name.text);
+}
+
+/**
+ * The one type each of the parts of an intersection after the first names, up
+ * to the first that names none or leaves members out: an object type, a
+ * union, a type parameter, `Omit<…>`. A method a part after that declares may
+ * be that part's own, which has no row.
+ */
+function namedUpToTheFirstUnread(parts: readonly SyntaxNode[]): string[] {
+  const named: string[] = [];
+  for (const part of parts) {
+    const name = leavesMembersOut(part) ? null : instanceNameOf(part, false);
+    if (name === null || name.includes(UNION_SEPARATOR)) break;
+    named.push(name);
+  }
+  return named;
 }
 
 /** `X` of the library's `Promise<X>`, or null for any other type. */
@@ -3849,6 +3929,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     if (type.name === null && about.isStatic) return;
     const member: TypedMember = { name: name.text, awaited: type.awaited, ...about, ...(type.name === null ? { self: true as const } : {}) };
     edges.push({ fromName: ownerName, fromLine: ownerLine, toName: type.name ?? ownerName, edgeType: TYPED_AS, member });
+    for (const [at, later] of type.more.entries()) edges.push({ fromName: ownerName, fromLine: ownerLine, toName: later, edgeType: TYPED_AS, member: { ...member, part: at + 1 } });
   };
   let hasAMethodNobodyCanName = false;
   const methods = new Map<string, { readonly name: SyntaxNode; readonly isStatic: boolean; readonly isSignature: boolean; readonly type: DeclaredType | null; readonly argument: ReturnedArgument | null }[]>();
@@ -3861,7 +3942,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       if (annotation !== null) push(name, declaredTypeIn(annotation), { isStatic, isCall: false });
       else {
         const made = constructionIn(member.childForFieldName('value'))?.className ?? null;
-        push(name, made === null ? null : { name: made, awaited: false }, { isStatic, isCall: false, constructed: true });
+        push(name, made === null ? null : { name: made, awaited: false, more: [] }, { isStatic, isCall: false, constructed: true });
       }
     } else if (mt === 'method_definition' && name?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
@@ -3897,7 +3978,7 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     }
     if (first.type === null) continue;
     const { type } = first;
-    if (seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited)) {
+    if (seen.every((each) => each.type !== null && each.type.name === type.name && each.type.awaited === type.awaited && each.type.more.join(UNION_SEPARATOR) === type.more.join(UNION_SEPARATOR))) {
       push(seen.find((each) => WRITTEN_MEMBER_NAMES.has(nodeType(each.name)))?.name ?? null, type, { isStatic: first.isStatic, isCall: true });
     }
   }

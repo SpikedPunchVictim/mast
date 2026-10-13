@@ -2930,3 +2930,15 @@ reference lists every declaration when two parts declare a method, so the order 
 right answers. 854 pairs is the upper bound for these two; a union `this` whose members type
 the member differently is 124 more and a separate step. `member_types` needs a `part` column
 in its key (unreleased 1.4.0, no bump).
+
+## Stage 7, a member typed with an intersection, built (2026-10-12), D204 and D205 filed
+
+Built as proposed above with these differences, each from the review of the first build
+(`spikes/s43-intersection-member-types-built/findings.txt`): what a method of an alias's
+object type returns is not stored; a name two object types of an alias declare stores
+nothing; `Pick<…>` and `Omit<…>` end the parts, and as the first part store nothing (D204);
+an intersection in parentheses is its parts; an awaited value is asked for a `then` on
+every part (D205). Measured against the cards of f2abfd0: n8n's 80 projects 895 pairs from
+lacks to agree (61,653 to 62,548), wrong 1 before and after; vscode 50 more than stage 6 by
+the difference of totals, wrong 249 before and after; nest and the shapes fixture unchanged.
+A union `this` whose members type the member differently stays in reserve.
