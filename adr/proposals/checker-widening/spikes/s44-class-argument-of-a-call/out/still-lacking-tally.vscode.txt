@@ -1,0 +1,49 @@
+records still lacking in the card: 27946 of card lacks 27946
+
+by factory
+ 23288 (none)
+  1301 ….bind
+   653 ….get
+   408 accessor.get
+   390 this._register
+   192 disposables.add
+   169 ….add
+   103 disposableStore.add
+    63 ….read
+    62 ….find
+    59 store.add
+    45 rpcProtocol.set
+    41 PromptRenderer.create
+    33 ….createInstance
+    27 raceCancellationError
+    24 assertReturnsAllDefined
+    23 assertReturnsDefined
+    21 StandaloneServices.get
+    20 instantiationService.createInstance
+    20 ….getModel
+    20 disposableStackStore.add
+    19 Range.lift
+
+by root
+  6068 local const, un-annotated
+  3036 a.b
+  2616 parameter, un-annotated
+  1760 named import of a constant [reached by the signature of what the name holds]
+  1230 named import of a function
+  1108 for-of/for-in variable
+  1061 function declared in the file
+  1032 own field un-annotated
+   991 parameter, annotated
+   897 a.b()
+   659 this.b.b
+   578 destructured binding
+   542 own field annotated
+   531 local let/var, annotated
+   413 top-level const of the file, un-annotated
+   403 namespace import of a module or namespace
+   390 top-level const of the file, un-annotated [reached by the signature of what the name holds]
+   369 this.b.b()
+   354 own constructor parameter property
+   346 own field with no annotation and no initializer
+   340 local let/var, un-annotated
+   291 a.b.b

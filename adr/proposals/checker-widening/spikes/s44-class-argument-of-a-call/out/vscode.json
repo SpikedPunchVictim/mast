@@ -1,0 +1,813 @@
+{
+ "spike": "checker-widening s44 class-argument",
+ "root": ".",
+ "tsconfig": "src/tsconfig.json",
+ "prefix": "",
+ "files_in_the_program_from_the_corpus": 12060,
+ "method_calls_read": 675772,
+ "sites_whose_receiver_is_set_from_a_call": 110302,
+ "sites_where_the_call_reached_is_given_a_class_by_its_bare_name": {
+  "sites": 3192,
+  "direct": 1395,
+  "through_a_call_returning_its_argument": 1797,
+  "the_compiler_types_the_call_as_X": 3095,
+  "same_method": 2902,
+  "another_or_none": 69,
+  "lacking_pairs_placed": 746
+ },
+ "by_how_the_callee_is_declared": {
+  "src/vs/platform/instantiation/test/common/instantiationServiceMock.ts TestInstantiationService.createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, ...args: GetLeadingNonServiceArgs<ConstructorParameters<Ctor>>): R | declarations: 3 | the class is argument 0": {
+   "sites": 1508,
+   "direct": 234,
+   "through_a_call_returning_its_argument": 1274,
+   "the_compiler_types_the_call_as_X": 1508,
+   "same_method": 1457,
+   "another_or_none": 0,
+   "no_edge": {
+    "m is a property there": 49,
+    "a parent is not written as a bare name": 2
+   },
+   "lacking_pairs_placed": 142
+  },
+  "src/vs/platform/instantiation/common/instantiation.ts IInstantiationService.createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, ...args: GetLeadingNonServiceArgs<ConstructorParameters<Ctor>>): R | declarations: 2 | the class is argument 0": {
+   "sites": 1013,
+   "direct": 572,
+   "through_a_call_returning_its_argument": 441,
+   "the_compiler_types_the_call_as_X": 1013,
+   "same_method": 859,
+   "another_or_none": 0,
+   "no_edge": {
+    "m is a property there": 126,
+    "m is an accessor there": 28
+   },
+   "lacking_pairs_placed": 468
+  },
+  "extensions/copilot/src/util/vs/platform/instantiation/common/instantiation.ts IInstantiationService.createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, ...args: GetLeadingNonServiceArgs<ConstructorParameters<Ctor>>): R | declarations: 2 | the class is argument 0": {
+   "sites": 435,
+   "direct": 400,
+   "through_a_call_returning_its_argument": 35,
+   "the_compiler_types_the_call_as_X": 435,
+   "same_method": 429,
+   "another_or_none": 0,
+   "no_edge": {
+    "m is a property there": 6
+   },
+   "lacking_pairs_placed": 115
+  },
+  "src/vs/editor/test/browser/testCodeEditor.ts ITestCodeEditor.registerAndInstantiateContribution<T extends IEditorContribution, Services extends BrandedService[]>(id: string, ctor: new (editor: ICodeEditor, ...services: Services) => T): T | declarations: 1 | the class is argument 1": {
+   "sites": 108,
+   "direct": 83,
+   "through_a_call_returning_its_argument": 25,
+   "the_compiler_types_the_call_as_X": 108,
+   "same_method": 108,
+   "another_or_none": 0,
+   "no_edge": {},
+   "lacking_pairs_placed": 0
+  },
+  "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementProps>(instantiationService: IInstantiationService, endpoint: IChatEndpoint, ctor: PromptElementCtor<P, any>, props: P): (none written) | declarations: 1 | the class is argument 2": {
+   "sites": 71,
+   "direct": 71,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 69,
+   "no_edge": {
+    "a parent: binds to nothing": 2
+   },
+   "lacking_pairs_placed": 0
+  },
+  "src/vs/platform/instantiation/common/instantiationService.ts InstantiationService.createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, ...args: GetLeadingNonServiceArgs<ConstructorParameters<Ctor>>): R | declarations: 3 | the class is argument 0": {
+   "sites": 31,
+   "direct": 9,
+   "through_a_call_returning_its_argument": 22,
+   "the_compiler_types_the_call_as_X": 31,
+   "same_method": 29,
+   "another_or_none": 0,
+   "no_edge": {
+    "m is a property there": 2
+   },
+   "lacking_pairs_placed": 1
+  },
+  "src/vs/workbench/contrib/browserView/electron-browser/browserEditor.ts BrowserEditor.getContribution<T extends BrowserEditorContribution, Services extends BrandedService[]>(ctor: { new(editor: BrowserEditor, ...services: Services): T }): T | undefined | declarations: 1 | the class is argument 0": {
+   "sites": 20,
+   "direct": 20,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 20,
+   "another_or_none": 0,
+   "no_edge": {},
+   "lacking_pairs_placed": 20
+  },
+  "(no declaration) | declarations: 0 | the class is argument 0": {
+   "sites": 5,
+   "direct": 5,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 5
+   },
+   "lacking_pairs_placed": 0
+  },
+  "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts renderPromptElement<P extends BasePromptElementProps>(instantiationService: IInstantiationService, endpoint: IChatEndpoint, ctor: PromptElementCtor<P, any>, props: P, progress?: Progress<ChatResponseProgressPart>, token?: CancellationToken): Promise<{ messages: | declarations: 1 | the class is argument 2": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 1
+   },
+   "lacking_pairs_placed": 0
+  }
+ },
+ "read_through_and_the_call_reached_is_given_no_class": {
+  "quickInputService.createQuickPick": 141,
+  "….quickInputService.createQuickPick": 111,
+  "createAutomationService": 74,
+  "workbenchInstantiationService": 73,
+  "$": 68,
+  "….instantiationService.createChild": 68,
+  "…._quickInputService.createQuickPick": 61,
+  "createExtensionUnitTestingServices": 52,
+  "createTestSession": 52,
+  "instantiateTextModel": 52,
+  "createTestPeer": 51,
+  "disposableObservableValue": 49,
+  "accessor.get": 44,
+  "SerializableGrid.deserialize": 35,
+  "createMockTerminal": 34,
+  "service.createToolSet": 32,
+  "createTool": 28,
+  "….menuService.createMenu": 26,
+  "….webviewService.createWebviewOverlay": 26,
+  "createTextModel": 24,
+  "workspace.createDocument": 23,
+  "createNotebookCellList": 22,
+  "…._quickInputService.createQuickTree": 22,
+  "quickInputService.createInputBox": 21,
+  "root.createScoped": 21,
+  "…._instantiationService.createInstance": 20,
+  "instantiationService.createChild": 18,
+  "modelService.createModel": 18,
+  "createObjectCollectionBuffer": 17,
+  "createTestCodeEditor": 17,
+  "createWidget": 17,
+  "part.addGroup": 17,
+  "trackFocus": 17,
+  "controller.createQuickPick": 16,
+  "document.createElement": 16,
+  "dom.trackFocus": 16,
+  "….window.createQuickPick": 16,
+  "services.createTestingAccessor": 13,
+  "createPlatformServices().createTestingAccessor": 12,
+  "testingServiceCollection.createTestingAccessor": 12
+ },
+ "read_through_and_given_no_class_total": 1882,
+ "sites_where_the_compiler_names_another_method_or_none": [
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/codeMapper/codeMapper.ts",
+   "line": 418,
+   "predicted": "extensions/copilot/src/extension/prompts/node/codeMapper/codeMapperPrompt.tsx:CodeMapperFullRewritePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/codeMapper/codeMapper.ts",
+   "line": 724,
+   "predicted": "extensions/copilot/src/extension/prompts/node/codeMapper/codeMapperPrompt.tsx:CodeMapperFullRewritePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/codebaseToolCalling.ts",
+   "line": 77,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/codebaseAgentPrompt.tsx:CodebaseAgentPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/editCodeIntent.ts",
+   "line": 409,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/editCodePrompt.tsx:EditCodePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/agentIntent.ts",
+   "line": 568,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/executionSubagentToolCallingLoop.ts",
+   "line": 178,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/executionSubagentPrompt.tsx:ExecutionSubagentPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "PromptRenderer.create( this.instantiationService, endpoint, ExecutionSubagentPrompt, { promptContext: buildpro"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/searchSubagentToolCallingLoop.ts",
+   "line": 192,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/searchSubagentPrompt.tsx:SearchSubagentPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/newIntent.ts",
+   "line": 401,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/newWorkspace/newWorkspace.tsx:NewWorkspacePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/inlineChat2/node/inlineChatIntent.ts",
+   "line": 316,
+   "predicted": "extensions/copilot/src/extension/inlineChat2/node/inlineChatPrompt.tsx:InlineChat2Prompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(undefined, token, { trace: true })"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/newNotebookIntent.contribution.ts",
+   "line": 74,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/newNotebook.tsx:NewNotebookPlanningPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/feedbackGenerator.ts",
+   "line": 68,
+   "predicted": "extensions/copilot/src/extension/prompts/node/feedback/provideFeedback.tsx:ProvideFeedbackPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/terminalExplainIntent.ts",
+   "line": 67,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/terminalExplain.tsx:TerminalExplainPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/terminalIntent.ts",
+   "line": 65,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/terminal.tsx:TerminalPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/conversation/vscode-node/languageModelAccess.ts",
+   "line": 730,
+   "predicted": "extensions/copilot/src/extension/conversation/vscode-node/languageModelAccessPrompt.tsx:LanguageModelAccessPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "PromptRenderer.create(this._instantiationService, { ..._endpoint, modelMaxPromptTokens: tokenLimit }, Language"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/githubPullRequestTitleAndDescriptionGenerator.ts",
+   "line": 195,
+   "predicted": "extensions/copilot/src/extension/prompts/node/github/pullRequestDescriptionPrompt.tsx:GitHubPullRequestPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, undefined)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/renameSuggestions/node/renameSuggestionsProvider.ts",
+   "line": 254,
+   "predicted": "extensions/copilot/src/extension/renameSuggestions/node/renameSuggestionsPrompt.tsx:RenameSuggestionsPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/conversation/vscode-node/terminalFixGenerator.ts",
+   "line": 177,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/terminalQuickFix.tsx:TerminalQuickFixPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, undefined)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/conversation/vscode-node/terminalFixGenerator.ts",
+   "line": 232,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/terminalQuickFix.tsx:TerminalQuickFixFileContextPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, undefined)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/devContainerConfigGenerator.ts",
+   "line": 65,
+   "predicted": "extensions/copilot/src/extension/prompts/node/devcontainer/devContainerConfigPrompt.tsx:DevContainerConfigPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/gitCommitMessageGenerator.ts",
+   "line": 38,
+   "predicted": "extensions/copilot/src/extension/prompts/node/git/gitCommitMessagePrompt.tsx:GitCommitMessagePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, undefined)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompt/node/settingsEditorSearchResultsSelector.ts",
+   "line": 38,
+   "predicted": "extensions/copilot/src/extension/prompts/node/settingsEditor/settingsEditorSuggestQueryPrompt.tsx:SettingsEditorSuggestQueryPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsFrameworkQueryInvocation.tsx",
+   "line": 50,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsFrameworkQueryInvocation.tsx:SetupTestsPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsInvocation.tsx",
+   "line": 75,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsInvocation.tsx:SetupTestsPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsInvocation.tsx",
+   "line": 209,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/setupTestsInvocation.tsx:TestFrameworkFromResponsePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "PromptRenderer.create(this.instantiationService, this.endpoint, TestFrameworkFromResponsePrompt, { query: outp"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/testFromSrcInvocation.tsx",
+   "line": 137,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/testFromSrcInvocation.tsx:Prompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress as any, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/testFromTestInvocation.tsx",
+   "line": 70,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/testFromTestInvocation.tsx:TestFromTestPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/intents/node/testIntent/userQueryParser.tsx",
+   "line": 42,
+   "predicted": "extensions/copilot/src/extension/intents/node/testIntent/userQueryParser.tsx:Prompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/mcp/vscode-node/mcpToolCallingLoop.tsx",
+   "line": 70,
+   "predicted": "extensions/copilot/src/extension/mcp/vscode-node/mcpToolCallingLoopPrompt.tsx:McpToolCallingLoopPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progress, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/onboardDebug/node/commandToConfigConverter.tsx",
+   "line": 70,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/startDebugging.tsx:StartDebuggingPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/onboardDebug/node/languageToolsProvider.tsx",
+   "line": 41,
+   "predicted": "extensions/copilot/src/extension/onboardDebug/node/languageToolsProvider.tsx:ToolLanguagesPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/agentPrompt.spec.tsx",
+   "line": 133,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/agentPrompt.tsx:AgentPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 490,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 498,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 518,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 531,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 542,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 562,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 579,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 590,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 601,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 647,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:SummarizedConversationHistory.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/agent/test/summarization.spec.tsx",
+   "line": 716,
+   "predicted": "extensions/copilot/src/extension/prompts/node/agent/summarizedConversationHistory.tsx:ConversationHistorySummarizationPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/chatVariables.tsx",
+   "line": 505,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/panelChatBasePrompt.tsx:PanelChatBasePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "PromptRenderer.create(this.instantiationService, { ...endpoint, modelMaxPromptTokens: endpoint.modelMaxPromptT"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/newWorkspace/newWorkspace.tsx",
+   "line": 391,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/newWorkspace/newWorkspace.tsx:NewWorkspaceMetaPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/startDebugging.tsx",
+   "line": 307,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/startDebugging.tsx:DebugTypePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render(undefined, token)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 173,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 195,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 217,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 239,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 261,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/fileVariable.spec.ts",
+   "line": 284,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/fileVariable.tsx:FileVariable.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/image.spec.ts",
+   "line": 63,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/image.tsx:Image.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/image.spec.ts",
+   "line": 87,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/image.tsx:Image.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/image.spec.ts",
+   "line": 103,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/image.tsx:Image.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/test/image.spec.ts",
+   "line": 121,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/image.tsx:Image.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/prompts/node/panel/vscode.tsx",
+   "line": 72,
+   "predicted": "extensions/copilot/src/extension/prompts/node/panel/vscode.tsx:VscodeMetaPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/intent.spec.ts",
+   "line": 61,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatEditCodePrompt.tsx:InlineChatEditCodePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progressReporter, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/notebookPromptRendering.spec.ts",
+   "line": 251,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatNotebookGeneratePrompt.tsx:InlineChatNotebookGeneratePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progressReporter, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/notebookPromptRendering.spec.ts",
+   "line": 272,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatNotebookGeneratePrompt.tsx:InlineChatNotebookGeneratePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progressReporter, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/notebookPromptRendering.spec.ts",
+   "line": 320,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatNotebookGeneratePrompt.tsx:InlineChatNotebookGeneratePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render(progressReporter, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx",
+   "line": 78,
+   "predicted": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx:TestPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render({ report() { } }, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx",
+   "line": 105,
+   "predicted": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx:TestPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render({ report() { } }, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx",
+   "line": 131,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatEditCodePrompt.tsx:InlineChatEditCodePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render({ report() { } }, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/test/node/summarizedDocumentRendering.spec.tsx",
+   "line": 168,
+   "predicted": "extensions/copilot/src/extension/prompts/node/inline/inlineChatEditCodePrompt.tsx:InlineChatEditCodePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render({ report() { } }, CancellationToken.None)"
+  },
+  {
+   "file": "extensions/copilot/src/extension/testing/node/aiEvaluationService.tsx",
+   "line": 46,
+   "predicted": "extensions/copilot/src/extension/testing/node/aiEvaluationService.tsx:EvaluationPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/testing/node/setupTestsFileManager.tsx",
+   "line": 152,
+   "predicted": "extensions/copilot/src/extension/testing/node/setupTestsFileManager.tsx:WorkspaceMutationFilePrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/testing/node/setupTestsFileManager.tsx",
+   "line": 182,
+   "predicted": "extensions/copilot/src/extension/testing/node/setupTestsFileManager.tsx:WorkspaceMutationInstructionsPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "promptRenderer.render()"
+  },
+  {
+   "file": "extensions/copilot/src/extension/tools/node/applyPatchTool.tsx",
+   "line": 534,
+   "predicted": "extensions/copilot/src/extension/tools/node/applyPatchTool.tsx:HealPatchPrompt.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "PromptRenderer.create( this.instantiationService, endpoint, HealPatchPrompt, { patch, explanation, docs } ).re"
+  },
+  {
+   "file": "extensions/copilot/src/extension/tools/node/test/toolCalling.spec.tsx",
+   "line": 192,
+   "predicted": "extensions/copilot/src/extension/tools/node/test/toolCalling.spec.tsx:ChatToolCallsWrapper.render",
+   "compiler": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts:PromptRenderer.render",
+   "typed_as_X": false,
+   "callee": "extensions/copilot/src/extension/prompts/node/base/promptRenderer.ts PromptRenderer.create<P extends BasePromptElementPr",
+   "text": "renderer.render()"
+  }
+ ],
+ "lacking_pair_records_read": 33251,
+ "of_them_still_lacking_in_the_card": 27946,
+ "of_those_placed_on_the_pairs_target_by_their_first_site": 746,
+ "placed_by_the_classifiers_factory": {
+  "(none)": 406,
+  "disposableStore.add": 93,
+  "this._register": 62,
+  "….add": 53,
+  "disposables.add": 42,
+  "store.add": 19,
+  "instantiationService.createInstance": 18,
+  "instaService.createInstance": 13,
+  "scopedDisposables.add": 13,
+  "….createInstance": 12,
+  "disposableStackStore.add": 6,
+  "browserEditor.getContribution": 3,
+  "templateDisposables.add": 2,
+  "whenInputDisposables.add": 2,
+  "agentStore.add": 1,
+  "scopedInstaService.createInstance": 1
+ }
+}

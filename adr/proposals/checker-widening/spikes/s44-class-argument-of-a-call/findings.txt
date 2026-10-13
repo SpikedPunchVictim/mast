@@ -1,0 +1,143 @@
+s44: a method called on what a call returns when the call is given a class by its bare name
+(`inst.createInstance(X).m()`), alone or as the argument of a call that returns the value it
+is given (`this._register(inst.createInstance(X))`). 2026-10-12. Build 1256818.
+A spike: nothing in src/ changed.
+
+CHECKED FIRST
+  FINDINGS.md section 1 and section 3 searched for "createInstance", "InstanceType", "bind("
+  and "class it is given": no line. s40 counted 4,127 vscode sites whose receiver is set
+  from a call returning its argument, the argument being a call, and held them. This spike
+  says what those calls are.
+
+QUESTIONS
+  1. Of the sites whose receiver comes from a call given a class by name, how are the
+     callees declared, and does the compiler name the method of that class?
+  2. How many pairs still lacking in the card of 1256818 would such a rule place?
+  3. What does the resolver do with the shape today, and what does the compiler say on the
+     awkward forms of it?
+  4. Is it in nest or n8n?
+
+MEASURED, vscode (class-argument.mjs, out/vscode.json; 65f2c060, one program,
+src/tsconfig.json options over 12,060 .ts/.tsx files; 675,772 method calls read)
+  sites whose receiver is set from a call                               110,302
+  the call reached is given a class of the corpus by its bare name        3,192
+    written directly                                                      1,395
+    reached through one or more calls that return their argument          1,797
+  by how the callee is declared (9 forms; all in out/vscode.json):
+    createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>
+      (ctor: Ctor, ...args: GetLeadingNonServiceArgs<ConstructorParameters<Ctor>>): R
+      four declarations of it (IInstantiationService in src/ and in the copilot copy,
+      InstantiationService, TestInstantiationService), each beside a first signature
+      `createInstance<T>(descriptor: SyncDescriptor0<T>): T`, two of the four with an
+      implementation signature as well
+        sites                                             2,987  (1,508 + 1,013 + 435 + 31)
+        the compiler types the call as X                  2,987
+        the method of X or a parent is the compiler's     2,774  (1,457 + 859 + 429 + 29)
+        the compiler names another method or none             0
+        no edge: m is a property 183, an accessor 28,
+          a parent not a bare name 2                        213
+    registerAndInstantiateContribution<T extends …, Services extends …[]>
+      (id: string, ctor: new (editor, ...services: Services) => T): T        108, all agree
+    getContribution<T extends …, Services …>(ctor: { new(…): T }): T | undefined
+                                                                             20, all agree
+    PromptRenderer.create<P …>(…, ctor: PromptElementCtor<P, any>, props: P), no return
+      type written                                          71: 69 where the compiler names
+                                                            PromptRenderer.render, not X's
+    two others                                               6, no edge
+  So "the argument is a class" is not the rule: PromptRenderer.create is given a class and
+  returns something else. The declared form has to say it, as it does for the rule built in
+  s34 (`get<T>(type: Constructable<T>): T`).
+
+  Pairs (s39's 33,251 records; all 27,946 the card of 1256818 still lacks are among them):
+    placed on the pair's own target by the pair's first site                746
+      through createInstance                                                726
+      through getContribution                                                20
+    of the 746, by what s39 calls the factory: none or `createInstance` 450; a call that
+    returns its argument (`….add`, `this._register`, `disposables.add`, …)   293;
+    `getContribution` 3
+  746 is a lower bound on pairs, as in s40: only a pair's first site is looked at.
+  It is 2.7% of the 27,946.
+
+  Where the call reached is given no class (1,882 sites read through a call that returns
+  its argument): `createQuickPick` 313, `createAutomationService` 74,
+  `workbenchInstantiationService` 73, `$` 68, `createChild` 86, a long tail. Those need
+  the inner call's declared return type, not a class argument. Not sized in pairs. Records
+  still lacking whose factory is `this._register` or an `.add`: 933
+  (out/still-lacking-tally.vscode.txt: 390 + 192 + 169 + 103 + 59 + 20), 293 of them placed
+  above.
+
+MEASURED, the probe (probe/, indexed by the build of 1256818, scored by
+eval-suite/graph-scorecard.mjs; out/probe-calls.txt is every pair and its verdict)
+  Today no edge is stored for any form: two signatures (a1, a2, a3, a5), one signature
+  (a4), through a call that returns its argument (A6.go, A6.now, a7), `T | undefined`
+  (a8, a9). No wrong edge either.
+  What the compiler says on the awkward forms:
+    k1  the class has a static member `ctor`, so it fits the first signature's
+        `Desc0<T>`                                    Other.run, not the class's own
+    k3  type arguments written at the call            the second one's method
+    k4  a signature before it takes `any`             that signature's return type
+    k5  the constructor's type parameter written for two parameters (a type error)
+                                                      the first class's
+    k6  the returned type parameter is also a parameter's
+                                                      the method of what is given there
+    k7  a constant holding the class                  the class's method
+    k8  a descriptor object                           the first signature's
+  So a rule needs: R in no parameter (k6); no type argument at the call (k3); no signature
+  before the one read whose parameter there would take a class (k4); the constructor's
+  type parameter in no other parameter except inside `ConstructorParameters<…>` (k5; the
+  rest parameter of createInstance writes it there, and the compiler typed all 2,987 sites
+  as X). k1 is what none of these catches: a class whose static side fits the earlier
+  signature's interface. In vscode: 0 of 2,987.
+
+MEASURED, other corpora
+  nest (tsconfig.json, 1,677 files, 19,668 method calls; out/nest.json): 40 sites given a
+  class, 10 where the call is typed as X, all through
+  `get<TInput = any, TResult = TInput>(typeOrToken: Type<TInput> | Function | string |
+  symbol): TResult`, declared four ways. Another form again. No `InstanceType` form.
+  n8n, five projects as in s40 (out/n8n-*.json): 1,711 sites given a class, 1,410 typed as
+  X, every one through `ContainerClass.get<T>(type: ServiceIdentifier<T>): T`, the form
+  s34 built. 89 sites where the compiler names another method are two test helpers with no
+  return type written. No `InstanceType` form.
+  So the gain is vscode's alone, and so is the count of 0 disagreeing.
+
+FOUND ON THE WAY, NOT PART OF THE QUESTION
+  B1  1,301 pairs still lacking on vscode have a callee that is a top-level constant set to
+      `x.m.bind(x)`: `export const isEqual = extUri.isEqual.bind(extUri)`, with
+      `export const extUri = new ExtUri(…)`, called as `isEqual(a, b)`
+      (by-factory.mjs, out/by-factory.bind.vscode.txt: the records whose factory s39
+      wrote as `….bind`; at least 1,280 of them target a method of ExtUri, the 14 largest
+      groups were read and the last 16 pairs were not). 16 such constants in
+      src/vs/base/common/resources.ts and the same in the copilot copy; a text count of the
+      form at the start of a line: vscode src/ 20, extensions/ 17, n8n packages 0, nest
+      packages 0. Nearly twice the pairs of the rule above, from about 37 lines of one
+      corpus. Not probed against the resolver.
+  B2  `const s: Sub = mk(); s.extra()` stores no edge (probe, k2). MAST_SPEC 10.3.1 says so
+      ("No edge is stored … through a constant that is annotated"). s39 counted 531 pairs
+      under "local let/var, annotated"; an annotated `const` is not a group of its own
+      there. Not a defect: written down as not read.
+
+INFERRED, NOT MEASURED
+  - That the resolver finds the callee (`this.instantiationService.createInstance`, a field
+    annotated with the interface; the 406 "(none)" pairs) as it does for `accessor.get`.
+  - That it binds X and its parents as the checker does.
+  - That reading the argument of a call that returns its argument as a chain adds the 293
+    and no wrong pair. s41 built that step for `new X()` only.
+
+THE RULE THIS POINTS AT (not built)
+  R1  A method or function stores the position of a parameter that takes a constructor
+      also when its return type is its own type parameter R, R's constraint is
+      `InstanceType<C>`, C is its own type parameter constrained to a constructor type, a
+      parameter is annotated `C` and nothing else, R is in no parameter, and C is in no
+      other parameter outside `ConstructorParameters<C>`.
+  R2  A function declared several ways stores the position when one signature has the form
+      and every signature before it has, at that position, a parameter annotated with one
+      named interface or class. The implementation signature is not a signature.
+  R3  The argument of a call that returns its argument may be a call, read as a chain.
+  At least 453 pairs for R1 and R2 (746 less the 293), 293 more with R3, vscode only.
+
+NOT DONE
+  - nest's and n8n's lacking pairs were not matched: no site of the form.
+  - directus not run. JavaScript not read.
+  - The files of the program are a directory walk, as in s40.
+  - k1's guard (the class's static members against the earlier signature's interface) was
+    not designed.

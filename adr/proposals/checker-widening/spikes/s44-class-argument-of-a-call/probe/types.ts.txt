@@ -1,0 +1,37 @@
+export class Tool { run(): number { return 1; } dispose(): void {} }
+export class Sub extends Tool { extra(): number { return 2; } }
+export class Other { run(): string { return ''; } dispose(): void {} }
+export class Box<V> { value!: V; open(): void {} }
+export class Tricky { static ctor = Other; run(): boolean { return true; } }
+export interface Desc0<T> { readonly ctor: new () => T; }
+type Lead<A> = A extends [...infer H, unknown] ? H : A;
+
+/** vscode's IInstantiationService.createInstance, as declared there: two signatures. */
+export interface Inst {
+  createInstance<T>(descriptor: Desc0<T>): T;
+  createInstance<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, ...args: Lead<ConstructorParameters<Ctor>>): R;
+}
+/** The same signature declared one way. */
+export interface One {
+  make<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor): R;
+}
+/** A signature before it takes anything. */
+export interface AnyFirst {
+  make(x: any): Other;
+  make<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor): R;
+}
+/** The constructor's type parameter is written twice. */
+export interface Twice {
+  make<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, other: Ctor): R;
+}
+/** The returned type parameter is also a parameter's. */
+export interface Hint {
+  make<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, hint: R): R;
+}
+/** Returns it or undefined. */
+export interface Maybe {
+  find<T extends Tool>(ctor: { new (): T }): T | undefined;
+}
+export class Holder {
+  register<T extends { dispose(): void }>(o: T): T { return o; }
+}

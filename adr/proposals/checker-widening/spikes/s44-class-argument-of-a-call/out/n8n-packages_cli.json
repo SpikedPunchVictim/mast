@@ -1,0 +1,984 @@
+{
+ "spike": "checker-widening s44 class-argument",
+ "root": ".",
+ "tsconfig": "packages/cli/tsconfig.json",
+ "prefix": "packages/cli",
+ "files_in_the_program_from_the_corpus": 3039,
+ "method_calls_read": 157753,
+ "sites_whose_receiver_is_set_from_a_call": 60265,
+ "sites_where_the_call_reached_is_given_a_class_by_its_bare_name": {
+  "sites": 1329,
+  "direct": 1329,
+  "through_a_call_returning_its_argument": 0,
+  "the_compiler_types_the_call_as_X": 1148,
+  "same_method": 1043,
+  "another_or_none": 89,
+  "lacking_pairs_placed": 0
+ },
+ "by_how_the_callee_is_declared": {
+  "(outside the corpus) ContainerClass.get<T>(type: ServiceIdentifier<T>): T | declarations: 1 | the class is argument 0": {
+   "sites": 1148,
+   "direct": 1148,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 1148,
+   "same_method": 1043,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is a class outside the corpus": 105
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command: T): (none written) | declarations: 1 | the class is argument 0": {
+   "sites": 88,
+   "direct": 88,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 88,
+   "no_edge": {},
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) EntityManager.getRepository<Entity extends ObjectLiteral>(target: EntityTarget<Entity>): Repository<Entity> | declarations: 1 | the class is argument 0": {
+   "sites": 45,
+   "direct": 45,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 45
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/cli/src/modules/agents/__tests__/test-utils/controller-route-metadata.ts getRoutesByHandlerName(Controller: ControllerClass): (none written) | declarations: 1 | the class is argument 0": {
+   "sites": 11,
+   "direct": 11,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 1,
+   "no_edge": {
+    "no member m on X or a parent": 10
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) InsertQueryBuilder.into<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, columns?: string[]): InsertQueryBuilder<T> | declarations: 1 | the class is argument 0": {
+   "sites": 8,
+   "direct": 8,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 8
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) QueryBuilder.update<Entity extends ObjectLiteral>(entity: EntityTarget<Entity>, updateSet?: QueryDeepPartialEntity<Entity>): UpdateQueryBuilder<Entity> | declarations: 4 | the class is argument 0": {
+   "sites": 7,
+   "direct": 7,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 7
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) EntityManager.createQueryBuilder<Entity extends ObjectLiteral>(entityClass: EntityTarget<Entity>, alias: string, queryRunner?: QueryRunner): SelectQueryBuilder<Entity> | declarations: 2 | the class is argument 0": {
+   "sites": 7,
+   "direct": 7,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 6,
+    "a parent: is a class outside the corpus": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) spyOn<T, M extends (Classes<Required<T>> | Methods<Required<T>>)>(obj: T, methodName: M): Required<T>[M] extends ({ new (...args: infer A): infer R; }) | ((...args: infer A) => infer R) ? MockInstance<A, R> : never | declarations: 3 | the class is argument 0": {
+   "sites": 4,
+   "direct": 4,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 4
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) DeleteQueryBuilder.from<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, aliasName?: string): DeleteQueryBuilder<T> | declarations: 1 | the class is argument 0": {
+   "sites": 4,
+   "direct": 4,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 4
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) DataSource.getRepository<Entity extends ObjectLiteral>(target: EntityTarget<Entity>): Repository<Entity> | declarations: 1 | the class is argument 0": {
+   "sites": 3,
+   "direct": 3,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 3
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) QueryBuilder.relation<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, propertyPath: string): RelationQueryBuilder<T> | declarations: 2 | the class is argument 0": {
+   "sites": 2,
+   "direct": 2,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 2
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(no declaration) | declarations: 0 | the class is argument 0": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) SelectQueryBuilder.from<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, aliasName: string): SelectQueryBuilder<T> | declarations: 2 | the class is argument 0": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: binds to nothing": 1
+   },
+   "lacking_pairs_placed": 0
+  }
+ },
+ "read_through_and_the_call_reached_is_given_no_class": {},
+ "read_through_and_given_no_class_total": 0,
+ "sites_where_the_compiler_names_another_method_or_none": [
+  {
+   "file": "packages/cli/src/modules/agents/__tests__/agents.controller.test.ts",
+   "line": 67,
+   "predicted": "packages/cli/src/modules/agents/agents.controller.ts:AgentsController.get",
+   "compiler": "../../../../../projects/mast/node_modules/.pnpm/typescript@5.9.3/node_modules/typescript/lib/lib.es2015.collection.d.ts:Map.get",
+   "typed_as_X": false,
+   "callee": "packages/cli/src/modules/agents/__tests__/test-utils/controller-route-metadata.ts getRoutesByHandlerName(Controller: Con",
+   "text": "routes.get(handlerName)"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 68,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--input=./test/integration/commands/import-credentials/credentials.json'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 100,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--separate', '--input=./test/integration/commands/import-credentials/separate', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 138,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=.\\\\test\\\\integration\\\\commands\\\\import-credentials\\\\credentials.json', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 164,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--input=./test/integration/commands/import-credentials/credentials-object.json'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 174,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', '--include=id,name,ty"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 202,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', '--exclude=createdAt,"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 228,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', '--include=unknownPro"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 237,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', '--include=id,name,ty"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 256,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', `--userId=${owner.id}"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 284,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials-updated.json', `--userId=${m"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 327,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', `--userId=${member.id"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 352,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials-updated.json', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 392,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', `--userId=${owner.id}"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 420,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials-updated.json', `--projectId="
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 463,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--input=./test/integration/commands/import-credentials/credentials.json'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 486,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--input=./test/integration/commands/import-credentials/credentials.json'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 516,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials.json', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 575,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--input=${inputPath}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/credentials.cmd.test.ts",
+   "line": 590,
+   "predicted": "packages/cli/src/commands/import/credentials.ts:ImportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-credentials/credentials-updated.json', `--projectId="
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/credentials.test.ts",
+   "line": 33,
+   "predicted": "packages/cli/src/commands/export/credentials.ts:ExportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', `--projectId=${project.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/credentials.test.ts",
+   "line": 43,
+   "predicted": "packages/cli/src/commands/export/credentials.ts:ExportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ `--id=${credential.id}`, `--projectId=${project.id}`, `--output=${outputFile}`, ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/credentials.test.ts",
+   "line": 62,
+   "predicted": "packages/cli/src/commands/export/credentials.ts:ExportCredentialsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${projectA.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 41,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ `--id=${workflow.id}`, `--version=${workflow.versionId}`, '--published', `--output=${outputFile}"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 55,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', `--version=${workflow.versionId}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 64,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', `--projectId=${project.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 74,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--projectId=${project.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 89,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${projectA.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 114,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 159,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${version1Id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 206,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, '--published', `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 223,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ `--id=${workflow.id}`, `--version=${workflow.versionId}`, `--output=${outputFile}`, ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 271,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${version1Id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 285,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${nonExistentVersionId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 299,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, '--published'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 307,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${nonExistentId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 318,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 334,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 349,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, '--pretty', `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 370,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', '--published', `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 400,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${version2Id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 448,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${version1Id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/export/workflow.test.ts",
+   "line": 477,
+   "predicted": "packages/cli/src/commands/export/workflow.ts:ExportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--version=${version2Id}`, `--output=${outputFile}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 45,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--separate', '--input=./test/integration/commands/import-workflows/separate', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 87,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined/combined.json', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 128,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--input=./test/integration/commands/import-workflows/combined/single.json'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 160,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/original.json', `--us"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 187,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/updated.json', `--use"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 224,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/original.json', `--us"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 249,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/updated.json', ])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 283,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/original.json', `--us"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 310,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/updated.json', `--pro"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 340,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/updated.json', `--use"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 359,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/with-history/workflow-with-metadata.json',"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 417,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--separate', '--input=./test/integration/commands/import-workflows/separate', '--activeState=fr"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 440,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/original.json', '--ac"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 450,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([ '--input=./test/integration/commands/import-workflows/combined-with-update/updated.json', '--act"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 485,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--input=${fixture}`, '--activeState=fromJson'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/import.cmd.test.ts",
+   "line": 495,
+   "predicted": "packages/cli/src/commands/import/workflow.ts:ImportWorkflowsCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--input=${fixture}`, '--activeState=false'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 38,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run()"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 53,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(argv)"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 82,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--deleteWorkflowsAndCredentials'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 126,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--deleteWorkflowsAndCredentials'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 146,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--deleteWorkflowsAndCredentials'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 160,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--userId=${userId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 171,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--userId=${member.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 199,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--userId=${normalMember.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 236,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${projectId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 248,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${memberProject.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 276,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${normalMemberProject.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/ldap/reset.test.ts",
+   "line": 333,
+   "predicted": "packages/cli/src/commands/ldap/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--projectId=${teamProject.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/license.cmd.test.ts",
+   "line": 31,
+   "predicted": "packages/cli/src/commands/license/clear.ts:ClearLicenseCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run()"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/publish/workflow.test.ts",
+   "line": 28,
+   "predicted": "packages/cli/src/commands/publish/workflow.ts:PublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--versionId=${workflow.versionId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/publish/workflow.test.ts",
+   "line": 50,
+   "predicted": "packages/cli/src/commands/publish/workflow.ts:PublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', `--id=${workflow.id}`, `--versionId=${workflow.versionId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/publish/workflow.test.ts",
+   "line": 72,
+   "predicted": "packages/cli/src/commands/publish/workflow.ts:PublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/publish/workflow.test.ts",
+   "line": 93,
+   "predicted": "packages/cli/src/commands/publish/workflow.ts:PublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${nonExistentWorkflowId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/publish/workflow.test.ts",
+   "line": 109,
+   "predicted": "packages/cli/src/commands/publish/workflow.ts:PublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, `--versionId=${nonExistentVersionId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/reset.cmd.test.ts",
+   "line": 59,
+   "predicted": "packages/cli/src/commands/user-management/reset.ts:Reset.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run()"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/unpublish/workflow.test.ts",
+   "line": 28,
+   "predicted": "packages/cli/src/commands/unpublish/workflow.ts:UnpublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/unpublish/workflow.test.ts",
+   "line": 56,
+   "predicted": "packages/cli/src/commands/unpublish/workflow.ts:UnpublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflows[0].id}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/unpublish/workflow.test.ts",
+   "line": 83,
+   "predicted": "packages/cli/src/commands/unpublish/workflow.ts:UnpublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/unpublish/workflow.test.ts",
+   "line": 112,
+   "predicted": "packages/cli/src/commands/unpublish/workflow.ts:UnpublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', '--id=123'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/unpublish/workflow.test.ts",
+   "line": 141,
+   "predicted": "packages/cli/src/commands/unpublish/workflow.ts:UnpublishWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${nonExistentWorkflowId}`])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/update/workflow.test.ts",
+   "line": 34,
+   "predicted": "packages/cli/src/commands/update/workflow.ts:UpdateWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', '--active=true'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/update/workflow.test.ts",
+   "line": 64,
+   "predicted": "packages/cli/src/commands/update/workflow.ts:UpdateWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run(['--all', '--active=false'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/update/workflow.test.ts",
+   "line": 94,
+   "predicted": "packages/cli/src/commands/update/workflow.ts:UpdateWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflow.id}`, '--active=true'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/update/workflow.test.ts",
+   "line": 118,
+   "predicted": "packages/cli/src/commands/update/workflow.ts:UpdateWorkflowCommand.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run([`--id=${workflows[0].id}`, '--active=false'])"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/worker.cmd.test.ts",
+   "line": 68,
+   "predicted": "packages/cli/src/commands/worker.ts:Worker.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run()"
+  },
+  {
+   "file": "packages/cli/test/integration/commands/worker.cmd.test.ts",
+   "line": 103,
+   "predicted": "packages/cli/src/commands/worker.ts:Worker.run",
+   "compiler": "packages/cli/test/integration/shared/utils/test-command.ts:run.?",
+   "typed_as_X": false,
+   "callee": "packages/cli/test/integration/shared/utils/test-command.ts setupTestCommand.(anonymous)<T extends CommandClass>(Command:",
+   "text": "command.run()"
+  }
+ ],
+ "lacking_pair_records_read": 0,
+ "of_them_still_lacking_in_the_card": 0,
+ "of_those_placed_on_the_pairs_target_by_their_first_site": 0,
+ "placed_by_the_classifiers_factory": {}
+}

@@ -1,0 +1,18 @@
+  393 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.isEqual
+  299 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.basename
+  277 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.joinPath
+  140 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.dirname
+   43 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.isEqualOrParent
+   37 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.relativePath
+   36 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.extname
+   18 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.normalizePath
+   16 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.basenameOrAuthority
+    8 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.isEqualAuthority
+    5 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> ExtUri.getComparisonKey
+    5 needs inference | named import of a constant [reached by the signature of what the name holds] | a constant (= call of a method (ts lib), declared return type that nam | member of a function | -> WorkbenchContributionsRegistry.getWorkbenchContribution
+    4 needs inference | top-level const of the file, un-annotated [reached by the signature of what the name holds] | = call of a method (ts lib), declared return type that names its own t | member of a function | -> ExtUri.isEqualAuthority
+    4 needs inference | top-level const of the file, un-annotated [reached by the signature of what the name holds] | = call of a method (ts lib), declared return type that names its own t | member of a function | -> ExtUri.hasTrailingPathSeparator
+{"at":"extensions/copilot/src/util/vs/base/common/resources.ts:178","text":"isEqualAuthority(base.authority, parentCandidate.authority)","context":"","links":[]}
+{"at":"extensions/copilot/src/util/vs/base/common/resources.ts:192","text":"basename(resource)","context":"","links":[]}
+{"at":"extensions/copilot/src/util/vs/base/common/resources.ts:238","text":"isEqualAuthority(from.authority, to.authority)","context":"","links":[]}
+{"at":"extensions/copilot/src/util/vs/base/common/resources.ts:298","text":"hasTrailingPathSeparator(resource, sep)","context":"","links":[]}

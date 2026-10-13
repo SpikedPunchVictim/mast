@@ -2942,3 +2942,22 @@ every part (D205). Measured against the cards of f2abfd0: n8n's 80 projects 895 
 lacks to agree (61,653 to 62,548), wrong 1 before and after; vscode 50 more than stage 6 by
 the difference of totals, wrong 249 before and after; nest and the shapes fixture unchanged.
 A union `this` whose members type the member differently stays in reserve.
+
+## Stage 8 sized, not proposed for building yet: a call given a class by its bare name (2026-10-12, s44)
+
+s40 held 4,127 vscode sites whose receiver comes from `this._register(…)` with a call as the
+argument. s44 says what they are (`spikes/s44-class-argument-of-a-call/findings.txt`). 3,192
+sites reach a call given a class by name; 2,987 of them are `createInstance`, declared
+`<Ctor extends new (...args: any[]) => unknown, R extends InstanceType<Ctor>>(ctor: Ctor, …): R`
+beside a first signature that takes a descriptor. The compiler types every one of the 2,987
+as the class and names the predicted method at 2,774; it names another at none. The resolver
+stores no edge for the form today. At least 746 of the 27,946 pairs vscode still lacks would
+be placed (2.7%): 453 by reading the declared form and a function declared several ways, 293
+more by reading a call as the argument of a call that returns its argument. nest and n8n
+have no site of this form, so both the gain and the count of none disagreeing are vscode's.
+A class whose static side fits the earlier signature's interface is a wrong edge no guard
+proposed here catches; vscode has none.
+
+Found on the way and larger: 1,301 still-lacking vscode pairs call a top-level constant set
+to `x.m.bind(x)` (`export const isEqual = extUri.isEqual.bind(extUri)`), about 37 such lines
+in vscode and none in n8n or nest. Not probed.

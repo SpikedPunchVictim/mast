@@ -460,3 +460,13 @@ spike (default 4096): vscode as one program needs more, and was run with 13000.
 | `older-wrong-edges.*.txt` | The probe that reproduces D204 and D205 on a build of e5640af |
 | `mutants.py`, `out/mutants.out.txt` | 22 single changes to the new code run against its tests: 22 killed |
 | `findings.txt` | What was built, the numbers, how it differs from s42, what the review found, what is known and left |
+
+## s44 — a call given a class by its bare name, sized on vscode, nest and n8n (`spikes/s44-class-argument-of-a-call/`)
+
+| File | What it is |
+|---|---|
+| `class-argument.mjs`, `out/vscode.json`, `out/nest.json`, `out/n8n-*.json` | Every method call whose receiver comes from a call given a class of the corpus by name, grouped by how the callee is declared, each checked against the compiler; and the pairs still lacking in a card that it would place. vscode: 2,987 sites through `createInstance`, 0 where the compiler names another method, 746 pairs. `node class-argument.mjs <corpus root> <tsconfig> <prefix or ''> <why-lacking-pairs.jsonl.gz or -> <card.json or -> <out.json>` |
+| `probe/`, `out/probe-calls.txt` | The `createInstance` shapes and seven awkward forms, indexed by the build of 1256818 and scored by `eval-suite/graph-scorecard.mjs` (listed with s42's `calls.mjs`): no edge today for any |
+| `still-lacking-tally.mjs`, `out/still-lacking-tally.vscode.txt` | s39's records that the card of 1256818 still lacks, by factory and by what the receiver is |
+| `by-factory.mjs`, `out/by-factory.bind.vscode.txt` | The 1,301 still-lacking vscode pairs whose callee is a constant set to `x.m.bind(x)` |
+| `findings.txt` | The numbers, the rule they point at, and two things found on the way |

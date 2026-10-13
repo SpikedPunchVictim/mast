@@ -1,0 +1,164 @@
+{
+ "spike": "checker-widening s44 class-argument",
+ "root": ".",
+ "tsconfig": "packages/@n8n/db/tsconfig.json",
+ "prefix": "packages/@n8n/db",
+ "files_in_the_program_from_the_corpus": 517,
+ "method_calls_read": 8192,
+ "sites_whose_receiver_is_set_from_a_call": 3241,
+ "sites_where_the_call_reached_is_given_a_class_by_its_bare_name": {
+  "sites": 302,
+  "direct": 302,
+  "through_a_call_returning_its_argument": 0,
+  "the_compiler_types_the_call_as_X": 182,
+  "same_method": 181,
+  "another_or_none": 0,
+  "lacking_pairs_placed": 0
+ },
+ "by_how_the_callee_is_declared": {
+  "(outside the corpus) ContainerClass.get<T>(type: ServiceIdentifier<T>): T | declarations: 1 | the class is argument 0": {
+   "sites": 182,
+   "direct": 182,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 182,
+   "same_method": 181,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is a class outside the corpus": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) SelectQueryBuilder.innerJoin(entity: Function | string, alias: string, condition?: string, parameters?: ObjectLiteral): this | declarations: 4 | the class is argument 0": {
+   "sites": 32,
+   "direct": 32,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 31,
+    "no member m on X or a parent": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) SelectQueryBuilder.from<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, aliasName: string): SelectQueryBuilder<T> | declarations: 2 | the class is argument 0": {
+   "sites": 27,
+   "direct": 27,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 23,
+    "no member m on X or a parent": 4
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) EntityManager.createQueryBuilder<Entity extends ObjectLiteral>(entityClass: EntityTarget<Entity>, alias: string, queryRunner?: QueryRunner): SelectQueryBuilder<Entity> | declarations: 2 | the class is argument 0": {
+   "sites": 24,
+   "direct": 24,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 24
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) EntityManager.getRepository<Entity extends ObjectLiteral>(target: EntityTarget<Entity>): Repository<Entity> | declarations: 1 | the class is argument 0": {
+   "sites": 13,
+   "direct": 13,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 9,
+    "no member m on X or a parent": 4
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) SelectQueryBuilder.leftJoin(entity: Function | string, alias: string, condition?: string, parameters?: ObjectLiteral): this | declarations: 4 | the class is argument 0": {
+   "sites": 9,
+   "direct": 9,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 8,
+    "no member m on X or a parent": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) QueryBuilder.update(updateSet: QueryDeepPartialEntity<Entity>): UpdateQueryBuilder<Entity> | declarations: 4 | the class is argument 0": {
+   "sites": 6,
+   "direct": 6,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 6
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) QueryBuilder.update<Entity extends ObjectLiteral>(entity: EntityTarget<Entity>, updateSet?: QueryDeepPartialEntity<Entity>): UpdateQueryBuilder<Entity> | declarations: 4 | the class is argument 0": {
+   "sites": 4,
+   "direct": 4,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 3,
+    "no member m on X or a parent": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) InsertQueryBuilder.into<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, columns?: string[]): InsertQueryBuilder<T> | declarations: 1 | the class is argument 0": {
+   "sites": 3,
+   "direct": 3,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 3
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) (anonymous)<T>(item: T, deep?: false): MaybeMocked<T> | declarations: 1 | the class is argument 0": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 1
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(outside the corpus) DeleteQueryBuilder.from<T extends ObjectLiteral>(entityTarget: EntityTarget<T>, aliasName?: string): DeleteQueryBuilder<T> | declarations: 1 | the class is argument 0": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "a parent: is not a class": 1
+   },
+   "lacking_pairs_placed": 0
+  }
+ },
+ "read_through_and_the_call_reached_is_given_no_class": {},
+ "read_through_and_given_no_class_total": 0,
+ "sites_where_the_compiler_names_another_method_or_none": [],
+ "lacking_pair_records_read": 0,
+ "of_them_still_lacking_in_the_card": 0,
+ "of_those_placed_on_the_pairs_target_by_their_first_site": 0,
+ "placed_by_the_classifiers_factory": {}
+}
