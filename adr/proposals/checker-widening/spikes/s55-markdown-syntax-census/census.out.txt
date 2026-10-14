@@ -1,0 +1,56 @@
+s55 census (read only; symlinks not followed; skips node_modules and .git; *.md)
+MEASURED. Setext rule: CommonMark underline (=+ or -+, <=3 spaces indent, trailing ws) directly under a
+paragraph line; outside fences (lenient closer rule, as eval-suite) and outside leading front matter
+(--- to next ---/..., or +++ to next +++).
+
+root      files | a:files  L1(===)  L2(---) | b(+++):files  with-# | c(...):files  with-#
+vscode      342 |       2        1       8 |            0       0 |            0       0
+n8n         583 |       0        0       0 |            0       0 |            0       0
+nest         44 |       0        0       0 |            0       0 |            0       0
+directus     96 |       0        0       0 |            0       0 |            0       0
+mast       1894 |       0        0       0 |            0       0 |            0       0
+arch       1529 |       2        0       2 |            0       0 |            0       0
+TOTAL      4488 |       4        1      10 |            0       0 |            0       0
+(a) L2 underlines of 1-2 dashes counted among L2: 7
+
+(a) examples, up to 5 per root
+ vscode:
+   $T/vscode-ref/extensions/vscode-colorize-tests/test/colorize-fixtures/test.md:9  L1 "Alternate Header 1"
+   $T/vscode-ref/extensions/vscode-colorize-tests/test/colorize-fixtures/test.md:11  L2 "Alternate Header 2"
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:3  L2 "Tabstops"
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:8  L2 "Placeholders"
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:13  L2 "Choice"
+ n8n:
+   (none)
+ nest:
+   (none)
+ directus:
+   (none)
+ mast:
+   (none)
+ arch:
+   $ARCH/reviews/2026-09-02-13-libs-policy-review-opus.md:13  L2 "reviewed: 2026-09-01"
+   $ARCH/spikes/s12-2026-08-31-instruction-topicality-classifier-heads/GATE.md:274  L2 "output of a throwaway computation and could not have been ch"
+
+(a) candidate underlines rejected by the rule, by reason (all roots)
+      3434  after blank
+       112  inside fence
+         3  after table row
+         1  after thematic break
+         1  after list item
+
+(b) TOML front matter files (0)
+(c) YAML closed by "..." files (0)
+
+ALL (a) HITS
+   $T/vscode-ref/extensions/vscode-colorize-tests/test/colorize-fixtures/test.md:9
+   $T/vscode-ref/extensions/vscode-colorize-tests/test/colorize-fixtures/test.md:11
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:3
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:8
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:13
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:18
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:63
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:88
+   $T/vscode-ref/src/vs/editor/contrib/snippet/browser/snippet.md:109
+   $ARCH/reviews/2026-09-02-13-libs-policy-review-opus.md:13
+   $ARCH/spikes/s12-2026-08-31-instruction-topicality-classifier-heads/GATE.md:274
