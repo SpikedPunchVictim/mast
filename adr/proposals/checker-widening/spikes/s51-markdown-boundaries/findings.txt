@@ -52,3 +52,11 @@ NOT MEASURED
   - Setext headings, `+++` TOML front matter and `...` as a front-matter closer: not handled,
     not counted.
   - Search quality: nothing here scores retrieval; this measures chunk boundaries only.
+
+CORRECTION, 2026-10-14 (later the same day)
+  directus-ref's `readme.md` is a symbolic link to `directus/readme.md`, and `find` listed both,
+  so directus has 96 distinct .md files, not 97, and every total above that includes directus
+  counts that one file twice (2,959 is 2,958 distinct; 4,488 is 4,487). No verdict changes: the
+  file agrees with the reference under both of its paths. Found when eval-suite's
+  markdown-boundaries.mjs, which does not follow symbolic links (as mast's own walk does not,
+  D160), counted 96.

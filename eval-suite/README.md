@@ -17,3 +17,4 @@ Rules:
 |---|---|---|
 | `replay-check.mjs` | Does a run of real commits, indexed one at a time, leave the graph a full index would build? | `node eval-suite/replay-check.mjs` (needs `dist/`; see the file header) |
 | `graph-scorecard.mjs` | For each kind of symbol, edge and import mast stores, how much agrees with the TypeScript compiler, and what a change moved | See [`GRAPH-SCORECARD.md`](GRAPH-SCORECARD.md). Baselines are in `baselines/` |
+| `markdown-boundaries.mjs` | Do the built Markdown chunker's heading chunks start on the lines a separate reading of the file (`markdown-boundaries-lib.mjs`) gives, across every `.md` file under the roots? | `node eval-suite/markdown-boundaries.mjs [--strict] <root>...` (needs `dist/`; see the file header) |
