@@ -20,7 +20,7 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 |---|---|---|---|
 | M1 | Setext headings, `+++` and `...` front matter stay unsupported. Measured: 11 setext underlines in 4 of 4,488 files (2 not meant as headings), 0 `+++`, 0 `...`. | s55 `findings.txt`; MAST_SPEC §10.1 | done |
 | M2 | Doc chunks share `mast_search` results with code. s01: a named declaration is never displaced (0 of 1,191), but a bare lowercase word on a docs-heavy repo is (2 of 47, post hoc), and 60.5% of the top 10 of 12 real agent queries were docs. Action: say in the tool description how to keep docs out (`language`) or ask for them. A pre-registered stage 2 is not run for 0.5.0. | doc-search-quality `RESEARCH.md`, s01 `findings.txt` | open |
-| M3 | eval-suite's markdown check counts 1,894 `.md` files in this repo; the index holds 120. Find why, and whether the check or the walker is wrong. | this file | open |
+| M3 | eval-suite's markdown check counts 1,894 `.md` files in this repo; the index holds 120. Find why, and whether the check or the walker is wrong. | this file, "M3 finding" | done |
 
 ## TypeScript — open ledger rows
 
@@ -54,3 +54,87 @@ the cause.
 
 L7–L9 need type inference or a diagnosis first. They are worked last, and the release does not
 wait on them: each ends either fixed or `deferred` with what was learned.
+
+
+## M3 finding
+
+**Question.** `eval-suite/markdown-boundaries.mjs .` reported 1,894 `.md` files; a research note said 126 tracked, 120 indexed by mast, about 9,151 under `integration/results/`. Which files does the check walk that mast's walker does not, and the reverse?
+
+**Verdict.** No bug in mast's walker. The numbers fit once they are split. The check walks 1,774 files that mast never indexes; mast walks none that the check misses. Whether the check should narrow is a judgement call (below), not a correctness defect.
+
+### Counts (all derived 2026-10-14, branch `feat/include-dot-dirs`)
+
+| Set | Count | How |
+|---|---|---|
+| check's walk | **1,897** | `node eval-suite/markdown-boundaries.mjs . --out <scratch>` prints `1897 md files, 0 differ`; a replica of `markdownFilesUnder` (skips only `node_modules` and `.git`, no symlinks followed) gives the same 1,897 |
+| mast's walk | **123** | `node dist/cli/index.js walk . --files --json`, 231 files in all, filtered to `.md` |
+| git-tracked `.md` | **129** | `git ls-files '*.md'` |
+| `.md` under `integration/results/`, any depth | 9,151 | `find integration/results -type f -name '*.md'` |
+| ...of those, outside a nested `node_modules` | 1,768 | same, with `-not -path '*/node_modules/*'` |
+
+The 126, the 120 and the 1,894 did not reproduce: I get 129, 123 and 1,897. Each is 3 or 6 away. The 1,894 vs 1,897 gap was seen in two runs of the same check on the same day; `integration/results/` is gitignored and holds run output, so the check's file count is not stable between runs. I did not find which 3 files differ and did not look for a cause.
+
+### Grouped difference (check minus mast = 1,774; mast minus check = 0)
+
+| Group | Files | Reason |
+|---|---|---|
+| `integration/results/**` | 1,768 | excluded by `mast.config.json` (`integration/results/**`); also gitignored (`integration/.gitignore: results/`), 0 tracked. The check skips only `node_modules`, so it reads them. A further 7,383 under nested `node_modules` (9,151 - 1,768) are skipped by both |
+| `.history/**` | 6 | dot directory not listed in `include_dot_dirs` (only `.agents` is). Deliberate: ADR 018 says `.history` holds "editor-saved copies of files already indexed" and indexing them would duplicate declarations. All 6 are tracked |
+| symlinks | 0 | none among the `.md` files |
+| other | 0 | |
+
+Sum: 1,768 + 6 = 1,774; 123 + 1,774 = 1,897. Tracked 129 = mast's 123 + the 6 `.history` files, so every tracked `.md` is indexed except `.history`. `.agents/README.md` is walked, as `include_dot_dirs` says. `.claude/` (untracked) contains no `.md` at depth.
+
+Reconciling the original claim: 120/126 are the repo proper (123/129 today). 9,151 is every `.md` under `integration/results/` including nested `node_modules`. The 1,894 is 123 + 1,768 + 6 +/- drift.
+
+### Walker check
+
+I looked for `.md` files that the config says to index but the walker drops. There are none. Every non-excluded, non-dot-dir `.md` is in mast's list. The only tracked `.md` mast skips are the 6 `.history` ones, and ADR 018 records that choice.
+
+### Does the check read files mast never indexes?
+
+Yes: 1,774 of its 1,897 (94%). `eval-suite/markdown-boundaries.mjs` documents "Walks every `.md` file under each root, outside `node_modules` and `.git`", so this matches its stated contract. The header says it compares the chunker with a reference reading; it does not say it mirrors mast's walk. Walking extra files is not wrong in itself.
+
+Two things make it worth deciding on purpose:
+1. **Unstable corpus.** 1,768 of the files are untracked run output in a 5.2 GB directory. A result of "0 differ" on `.` depends on whatever the last integration run left there (1,894 then 1,897).
+2. **Unrepresentative sample.** 93% of the files are `integration/results/` output (1,768 of 1,897), so a pass on `.` says mostly that the chunker agrees with the reference on that corpus. Only 123 files are what mast serves.
+
+### Proposal (not implemented)
+
+Pick one of these; I lean to (a):
+- (a) Keep the broad walk, and report the split: print `N md files (M in mast's walk)` and exit status on the mast subset separately. Needs a mast-walk list, which `mast walk --files --json` gives without building an index.
+- (b) Default to mast's walk (`mast walk <root> --files --json`, `.md` only), with `--all` for the current behaviour. This honours `exclude_patterns` and `include_dot_dirs` but couples the suite to the CLI and to `dist/`.
+- (c) Leave as is and document that `.` includes untracked `integration/results/`.
+
+If (a) or (b) is taken, the README in `eval-suite/` and the header comment need the same edit, and `eval-suite/__tests__/suite-rule.test.mjs` should not need changing (nothing is written outside `eval-suite/out/`).
+
+### Ledger row
+
+None proposed: neither side is defective. If (c) is chosen and a later "0 differ" is quoted as evidence about the indexed markdown, that would be an instance of S-F (absence treated as evidence) and would earn a row then.
+
+### Not checked
+- Which 3 files account for 1,894 vs 1,897, and when they appeared.
+- Whether the 1,768 `integration/results/` files are mostly cloned README/docs content (a possibly useful corpus) or generated reports; I did not sample them.
+- The 126/120 figures' origin.
+
+### Commands (scratch in `/Users/spikedpunchvictim/.claude/jobs/ce306a60/tmp/m3/`)
+```
+env -u FORCE_COLOR NO_COLOR=1 node dist/cli/index.js walk . --files --json   # total_files 231, 123 .md
+git ls-files '*.md' | wc -l                                                 # 129
+node eval-suite/markdown-boundaries.mjs . --out <scratch>/out.json          # 1897 md files, 0 differ
+find integration/results -type f -name '*.md' | wc -l                       # 9151
+find integration/results -type f -name '*.md' -not -path '*/node_modules/*' | wc -l   # 1768
+git check-ignore -v integration/results/x.md                                # integration/.gitignore:1:results/
+LC_ALL=C comm -13 mast.s check.s | wc -l                                    # 1774; comm -13 check.s mast.s -> 0
+```
+
+### M3 decision (2026-10-14)
+
+Option (c): the check keeps its broad walk, and `eval-suite/README.md` now says what it covers.
+The concern in the finding, that a pass on `.` says little about the files mast serves, does not
+hold. mast's walk is a subset of the check's (the reverse difference is 0), so 0 differing files
+over 1,897 implies 0 over the 123 indexed. The broad walk only adds coverage. Reproduced before
+deciding: 129 tracked `.md` files, 6 of them under `.history/`, and 1,768 under
+`integration/results/` outside `node_modules`. The 1,894 → 1,897 drift is consistent with three
+`.md` files committed today (`RESEARCH.md`, `doc-search-quality/EVAL.md`, this tracker). That is
+inferred from timing, not checked file by file.
