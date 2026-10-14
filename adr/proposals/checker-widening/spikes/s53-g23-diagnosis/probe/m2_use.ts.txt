@@ -1,0 +1,9 @@
+import { Thing } from './lib.js';
+export class M5 extends Thing {
+	r1() { const that = this;
+		that.go(); }
+	r2() { const that = this;
+		that.peer.notify(); }
+	r3() {
+		this.go(); }
+}

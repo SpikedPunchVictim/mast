@@ -1,0 +1,220 @@
+s53: why mast stores no call edge for the 4,045 G23 pairs of s52 (vscode), 2026-10-14.  A diagnosis; nothing was fixed.
+
+HOW IT WAS RUN
+  index:  node dist/cli/index.js index $T/vscode-ref --state-dir $T/s53/state-vscode   (dist/ built from b7c58e4;
+          10,180 files, 568,871 ms).  Deleted at the end of the job.  The db is the same resolver as s52's card (s52 says its
+          index was made with the same dist/).
+  pairs:  g23-pairs.mjs re-applies tally.mjs's 22 earlier rules to s52's why-lacking-pairs.jsonl.gz and keeps what none takes:
+          4,045 records, 4,045 distinct pairs.  [measured; equals s52's G23 count]
+  scripts (all in this directory, run in this order; the kept copies show $T / $R where the job had absolute paths, so
+  they need those two substituted to run):
+          g23-pairs.mjs -> near-miss.mjs -> extract-split.mjs -> marker-rule.mjs -> chain-steps.mjs -> field-forms.mjs
+          -> classify.mjs -> head-decl.mjs.   decl.mjs, edges.mjs, run1.sh are the helpers.  *.out.txt are their outputs.
+  probes: probe/*.txt (TypeScript kept as .txt; name = <probe dir>_<file>), edges.out.txt = every POTENTIAL_CALL edge
+          dist/ stored for each (graph.db edges joined to symbols).  The compiler was NOT run on any probe.
+
+1. THE BUCKET TABLE (the near-miss pass)                    [measured: graph.db, caller key -> rows -> POTENTIAL_CALL edges]
+   Keys as eval-suite/graph-scorecard.mjs makes them (rowKeyOf: path:name, @line when the key names >1 non-marker row).
+     0  caller row missing                      (hypothesis b: refuted for all 4,045; every caller key finds exactly 1 row)
+     0  callee row missing                      (every callee key finds exactly 1 row)
+   189  caller has an edge to the same bare method name, different key   (hypothesis a)
+  3349  caller has call edges, none with that name
+   507  caller has no call edges at all
+  4045  total  (= records, = distinct pairs)
+   Cross-checks [measured]: 0 pairs have the exact pair as a POTENTIAL_CALL edge (consistent with the card: they are lacks);
+   0 have an edge of another type from the caller to the callee row.
+   The 189: 129 land on a row in another file, 60 on a row in the callee's own file.  56 of the 189 are one thing (A1 below); the
+   other 133 are "A2" below.
+   Note on the card's own words ("stored an edge ... to a method of the same name"): 189 is 4.7% of G23.  Hypothesis (a) is
+   a small part of the answer; hypotheses (b) is false; (c) and (d) are where the mass is (sections 3-4).
+
+2. WHERE IN MAST THE EDGE IS LOST: extractor or store                 [measured: dist/'s extractEdges run on each caller's file]
+   extract-split.mjs parses the caller's file with dist/ast/parser.js and runs extractEdges, i.e. the code the index ran, and asks
+   whether a record of the callee's bare method name exists from that caller, and at the first site's line (the line the record's
+   `at` gives, or up to 3 lines below it for a call split over lines).
+     X1a    288  a record at the site names exactly the compiler's callee (Type.method)       -> lost at STORE time
+     X1b  1,473  a record at the site names that method on ANOTHER type name (1,448 on the exact line, 25 within the 3-line window)
+                 -> in nearly all, the name is the START of a chain (see 3), not the receiver's type
+     X3      89  records of that name exist from the caller, none at the first site
+     X2   2,195  no record of that name from the caller                                       -> lost at EXTRACTION
+   4,045.  (A first run without the site test gave X1a 292 / X1b 1,558 / X2 2,195; kept in the shape of this table, not the file.)
+   Reading it: of the 4,045, about 1,760 (X1) have an extractor record and lose it in the store; 2,195 (X2) never get a record.
+   Of the X1 pairs, 1,423 carry a chain (`through`): the extractor wrote the call as start-type + steps + method (a.b.c.m()) and
+   the store (populate.ts resolveThroughChain / valueThroughChain) stops "as soon as a member has no stored type".
+
+3. THE CAUSES FOUND  (exclusive cascade, classify.mjs; rows sum to 4,045 [measured]; the first rule that matches wins, so a
+   pair with two causes is counted under the earlier one and each count is the count of the RULE, not of a re-index with the
+   cause removed)
+
+   Each cause: probe -> edges.out.txt.  "reproduced" = the minimal probe shows the edge missing for the cause and present for
+   the control.  The corpus count comes from the rule named, applied to the db / the records / the extractor output.
+
+   B1  204  A CHAIN ON A CLASS THAT HAS A COMPUTED-NAME METHOD IS LOST.  REPRODUCED.  A DEFECT (guard wider than the damage).
+        Probe c1/c2: class K { static make(): K; show(); toString(); [Symbol.for('debug.description')]() {...} }.
+          with the method:     b1 `const r = K.make('a'); r.show()`  -> edge to K.make only; NO edge to K.show.  b2 `K.make('a').show()` same.
+          method deleted (c2): both calls get K.show.   A direct receiver `k: K; k.show()` has its edge either way (b3, b5).
+        Probe p1/ab6: the real src/vs/base/common/uri.ts, class URI.  a1 `const resource = URI.from(..); resource.toString()`,
+          a2 `URI.parse(x).with(..).toString()`, a4 `URI.file('a').toString()` have no edge to toString/with; deleting the 3 lines
+          of `[Symbol.for('debug.description')]()` (ab6) gives all of them.  (An 8-form ablation first: deleting 5 other regions of
+          the class changed nothing.)
+        Mechanism [inferred from code, consistent with both probes]: src/ast/extractors/typescript.ts fieldNameOf (line ~1013):
+          a computed name is `null` (ignored) only when it is `Symbol.<x>` (a member_expression whose object is `Symbol`);
+          `Symbol.for('..')` is a call_expression, so it falls to UNNAMED_MEMBERS = '[]', which classFieldsOf lists as a field of
+          the class, and src/ast/types.ts says "A walk that asks the class for any member stops there".  A symbol-keyed method
+          can never be read after a dot, so the marker is not needed for it.  `[Symbol.iterator]()` does not trigger it.
+        Rule for the count: callee's owner class row has "[]" in fields.class_fields, AND the extractor wrote a record at the
+          site (X1).  The owner rows with the marker in G23: 322 pairs (URI 304, Position 9, Color 6, Range 2, Selection 1);
+          204 of them are a chain lost in the store; the other 118 lack for another reason (98+8 X2, and 12 with a record that
+          is not a chain).  URI.toString: 160 of its 237 G23 pairs are B1.
+
+   B2  484  CHAIN STARTING AT A NAMESPACE OF CONSTANTS, `Ns.constant.method()`.  REPRODUCED on the plain form.
+        Probe n: `Ctx.flag.bindTo('a')` (flag is `export const flag = new Key<boolean>()` inside `export namespace Ctx`) NO edge (n1),
+          `Ctx.flag.bindTo('a').set(true)` NO edge (n4); controls: a top-level `export const flat = new Key<number>()` -> Key.bindTo (n2)
+          and `static readonly one = new Key<number>()` on a class -> Key.bindTo (n3).
+        MAST_SPEC.md 'What the resolver does NOT catch' lists "Through a namespace, anything but a call or new of one of its names"
+          (line ~2565).  So this is a documented limit, and it is the largest single block of G23's declared pairs.
+        Rule: the extractor wrote a chain record, resolution static_method, and NO symbol of the start name exists anywhere in the db
+          (a namespace has no row).  By callee: RawContextKey.bindTo 112, IContextKey.set 70, RawContextKey.isEqualTo 77 (all of its G23 pairs),
+          plus the rest of the ContextKeys families.  [measured rule; that every start name is a namespace and not, say, an unresolved
+          import is INFERRED: sampled records say "namespace declared in the file" / "named import of a module or namespace"]
+
+   B3  271  `this.<field>.m()` WHERE THE FIELD HAS NO STORED TYPE.  REPRODUCED for two forms, a third documented.
+        Probe n, class N7:  field annotated with a qualified name  `private readonly a: shapes.IProxyShape2`   -> NO edge
+                            field set from a call                   `private readonly b = REG.as<IReg>('x')`    -> NO edge
+                            constructor parameter property, qualified type `private readonly d: shapes.IProxyShape2` -> NO edge
+                            control, plain annotation               `private readonly c: IProxyShape`           -> edge IProxyShape.$post [field_type]
+        field-forms.mjs (heuristic text scan for the first declaration of the field in the caller's file) on the 269 of the 271 that
+        have one uncalled step: 94 initialiser is a call, 83 annotation is a qualified name ns.T (+3 as a constructor parameter
+        property), 71 plain name/generic annotation (many `model: M`, a type parameter; NOT shown to be one cause), 9 a union
+        annotation, 2 `new X()`, 2 other, 5 not found.
+        NOT explained: the 71 plain annotations, 9 unions, 4 others, 5 not found = 89 (+2 pairs the scan did not cover = 91).  (A plain annotation is the control that
+        works, so those are different from the probe.)
+
+   B4  133  A MEMBER THAT IS A PROPERTY OF FUNCTION TYPE (an Event) CALLED AS THE FIRST STEP.  REPRODUCED.  NOT in the spec's list.
+        Probe n: interface Token { readonly onCancel: Event<void>; onMeth(l): IDisposable } with Event<T> = { (l): IDisposable }:
+          n5 `const s = t.onCancel(() => {}); s.dispose()` NO edge (not even for dispose);  n6 with the method onMeth: edges to
+          Token.onMeth and IDisposable.dispose.  The same pattern is `token.onCancellationRequested(..)` returning IDisposable.
+        Rule: chain whose steps include a called step, and no member_types row for the first step on any owner of the start name
+          (chain-steps.mjs).  By callee: IDisposable.dispose 46 of its 133 G23 pairs.  [rule measured; that each is an Event-typed
+          property is INFERRED from 3 sampled records and the probe]
+
+   B5-a 129  AN AWAITED STEP ON A VALUE WHOSE INTERFACE EXTENDS A UTILITY TYPE (`Required<…>`).  REPRODUCED.
+        Probe z:  interface IFileContent extends IBaseWithMeta (which extends Required<IBase>) { value: VSBuffer };
+          readFile(): Promise<IFileContent>.  z1 `const c = await fs.readFile('a'); c.value.toString()` NO edge to VSBuffer.toString;
+          control z2 (the same with an interface extending a plain interface): edge.  Probes v, w, x, y (no Required<>; decorated
+          constructor property; argument of another call; a const of the same name as the interface) all HAVE the edge, so those
+          were ruled out.
+        Mechanism [inferred from populate.ts, the comment "Awaiting a value that has a `then` gives what the `then` says, which
+          nothing stored names. A parent with no row may declare one."]: a parent with no row (Required<…> is a lib alias) stops an
+          awaited step.  Source: files.ts:1286 `IBaseFileStatWithMetadata extends Required<IBaseFileStat>`, :1339 IFileContent extends it.
+        Rule: B5 pairs (chain, none of the above) with an awaited step: 129, of which VSBuffer.toString 112.  [rule measured; the
+          Required<> parent is verified for VSBuffer.toString's chain only through IFileContent, not per pair]
+
+   A1   56  A COMPILER-SIDE ARTIFACT.  REPRODUCED.  Script files with no imports/exports that each declare a function of one name.
+        Probe g: a.ts and b.ts each declare `foo`; mast stores a.ts:bar -> a.ts:foo and b.ts:baz -> b.ts:foo, each correct for its file.
+        use.ts (a third script) calling foo()/bar() gets NO edge at all (the global is in another file, no import).  The corpus
+        pairs are the colorize/API-test fixtures (foo, bar, baz) where the compiler counts the other files' `foo` as targets too.
+        Rule: bucket-3 pair, the stored edge is resolution same_file, to a function row in another file.  Scoring artifact (hypothesis a).
+
+   Receiver forms that mast does not read (all in MAST_SPEC 10.3.1; rules apply s52's own `root`/`detail` fields).  PROBED on the
+   plain form in probe k and m (no edge in any), so the cause is "the form is not read", not a defect:
+   E1  508  `let` / `var` receiver                    (k_let_annot, k_let_unannot, m3; spec ~line 2930 "No edge is stored through a let or a var")
+   E2  386  for-of / for-in variable                  (k_forof_param, k_forof_call)
+   E3  312  element access `x = xs[i]; x.m()`         (k_elem; k_elem_direct also none)
+   E4   82  annotated constant `const x: T = ..`      (k_const_annot; spec ~line 2930/3173)
+   E8  111  cast / non-null / optional-chain receiver (k_cast: no edge; BUT k_bang `b.one!.m()` and k_param_union `x?.m()` HAVE edges,
+            so the 111 are a mixed row; the rule matched `(a as T)`, `a!`, `a?.b` in the root text; not split further)
+   C0  195  of 224: a top-level const/let of the CALLER file used from a function, the extractor writing `name.method [static_method]`
+            (probe m: `const reg = Registry.as<IReg>(..)`, `const reg2: IReg = ..`, `let reg3: IReg | undefined`, `const direct = new Reg()`
+            all NO edge from a function using them).  The other 29 of C0 are field_type 19, parameter_type 5, new_expression 3, import 1,
+            this_method 1: NOT explained.
+
+4. WHAT STAYED UNEXPLAINED (cascade rows that no probe reproduced)                                  [measured counts, 1,265 pairs]
+   A2  133  the caller has an edge to the same bare method name on ANOTHER row.  Seen in the data (e.g. IDisposable.dispose in the
+            compiler, CancellationTokenSource.dispose / ChatWebSocketConnection.dispose stored; ILogTarget.show vs ILogger.show;
+            repeated `@line` rows AbstractWorkspaceService.openNotebookDocument@72/@73; interface method vs class method).  By stored
+            resolution of the edge that IS there: new_expression 34, field_type 26, this_method 22, parameter_type 11, same_file 24 (repeated
+            rows), others.  Not probed: a near miss is a scoring/identity question, and each sub-kind is small.  (Hypothesis a.)
+   B5-b 174  chain lost, no awaited step (all B5 303 by resolution: this_method 200, parameter_type 55, static_method 29, return_type 16,
+            new_expression 3).  Samples:
+            `Deps.deps.TextLength.ofRange(..)` (a chain on a namespace-like object), `getSafeTokenizationSupport().getInitialState()`
+            (a call of a function whose return type is not a plain class), `content.value.toString()` via a field.  No single cause.
+   B3 rest 91 (271 less the 180 reproduced), C0 rest 29 (see above).
+   E5   98  `const that = this; that.x.m()` (declared far above the use, used inside nested callbacks).  The plain form WORKS:
+            probe m2 r1/r2 (`that.go()`, `that.peer.notify()`) both have edges.  Cause not found; the corpus uses are inside closures
+            of the function that declares `that`, which was not probed.
+   E9  241  an un-annotated local const whose initialiser is `… as class/interface` (178: 78+15+9+12+25+...), a call of a method/function
+            (37), `new X()` (18), `other.member` (22), `member of an expression` (17), another name, await.  Probe k: `const x = makeItem()`
+            has an edge (k_const_unannot) and `const x = new Item()` too (k_const_new), so these are not the plain forms.  Not probed.
+   E10 498  receiver `a.b` / `a.b.b` / `a.b()` / parameter / destructured, residue after the rules above.  head-decl.mjs (heuristic text
+            scan for the declaration of the head identifier) puts: 146 head not found (imports, outer scopes: e.g. `paths.posix.join` through
+            `import * as paths`), 109 a parameter of a function or callback, 72 `const x = this`, 33 element access, 18 annotated const,
+            13 a call, 10+7 let, 9 object literal, 6 cast, then a tail of for-of variables that the regex mis-parsed (written as "const: other: of ...").
+            A text scan, not a rule of the resolver; use as direction only.
+   E7    1.
+   Total unexplained: 133 + 174 + 91 + 29 + 98 + 241 + 498 + 1 = 1,265.  With the 2,780 of section 6: 4,045.
+
+5. THE CASCADE, AS PRINTED (classify.out.txt)                                             [measured; sums to 4,045]
+     56 A1   global script duplicates                   133 A2   near miss, another row
+    204 B1   computed-name method on the class          484 B2   namespace of constants
+    271 B3   this.<field> with no stored type           133 B4   function-typed property (Event)
+    303 B5   other chain (129 of them awaited, B5-a)    224 C0   record at the site, no chain, not stored (195 static_method)
+    508 E1   let/var                                    386 E2   for-of
+    312 E3   element access                              82 E4   annotated const
+     98 E5   const that = this                          111 E8   cast / non-null / optional
+    241 E9   un-annotated const, various                498 E10  residue
+      1 E7                                             4,045
+   By the card's callee names (by-callee.out.txt):
+     URI.toString 237: B1 160, E1 56, E2 10, E3 6, E8 2, C0/E9/E4 1 each.
+     VSBuffer.toString 124: B5 112 (all awaited readFile>value), A2 8, E1 4.
+     IDisposable.dispose 133: B4 46, E1 42, A2 19, E9 10, E2 8, B5 5, C0 2, E8 1.
+     RawContextKey.bindTo 129: B2 112, E1 11, B5 6.     IContextKey.set 81: B2 70, E1 5, C0 2, B3/B4/A2/E9 1.
+     RawContextKey.isEqualTo 77: B2 77 (all).
+   So for the four named blocks: toString and dispose are mostly B1 / B4 (a defect and a gap), bindTo/isEqualTo/set are namespace
+   chains (B2), VSBuffer.toString is one awaited-Required<> chain (B5-a).
+
+6. TALLY OF WHAT THE PROBES SUPPORT (counts of the rules, 4,045 = 100%)
+     rule-counted AND a probe shows the plain form lacks the edge:  A1 56, B1 204, B2 484, B3 (call initialiser 94 + qualified 86) 180,
+       B4 133, B5-a 129, C0 195, E1 508, E2 386, E3 312, E4 82, E8 111 (mixed, see above)    = 2,780  (68.7%)
+     cascade rows with no reproducing probe: 1,265 (31.3%).
+   The 2,780 hold only as far as the cascade's order: a pair that two causes touch is in the earlier row.  [measured as rules]
+   Of the 2,780, the ones that are the project's own documented limits (MAST_SPEC 10.3.1): B2, B3 (qualified), E1, E4, C0 (top-level let/var
+   and annotated), E2 and E3 by omission from the list of receiver forms read.  The ones NOT documented as far as grep of MAST_SPEC found:
+   B1, B4, B5-a, B3 (call initialiser, is a documented "factory return type" limit for a generic call only).  [inferred from reading
+   the spec headings; not an exhaustive grep]
+
+7. DEFECT LEDGER DRAFTS (not written into LEDGER.md; next free id D218; IDs below are drafts)
+
+   | D218 | 2026-10-14 | S2 | Probing why 4,045 "declared" call pairs had no edge (s53): minimal probe of a class with and without one method, then the real uri.ts with the method deleted | A class with a method under a computed name that is not `Symbol.<x>`, e.g. `[Symbol.for('debug.description')]() {…}`, makes every chain that ends on the class lose its edge: `const resource = URI.from(..); resource.toString()`, `URI.parse(x).with(..).toString()` and `URI.file('a').toString()` store `URI.from`/`URI.parse`/`URI.file` and no edge to `toString`/`with`; deleting the 3-line method (probe ab6) stores all three. The direct form `u: URI; u.toString()` is stored either way. Probe c1 (class K with the method): `K.make('a').show()` -> only `K.make`; c2 (method removed): `K.make` and `K.show`. Corpus: 322 G23 pairs have a callee on a class with the `[]` marker (URI 304 of them), 204 of them a chain lost in the store (160 of URI.toString's 237) | S-02 | The D179/D183 tests of a computed member name: they pin `[k]`/`['a']`, none runs `[Symbol.for(..)]`, `[Symbol('x')]` or any call-written key; and `fieldNameOf` special-cases `Symbol.<x>` as a member_expression only | OPEN. A fix would treat a key written as a call of `Symbol` (`Symbol.for(..)`, `Symbol(..)`) as `null` like `Symbol.x`; unpinned | measured |
+
+   Further candidates, NOT drafted as defects (documented limits or too thin): B4 (Event-typed property called as the first step of a
+   chain; 133; not in the spec's not-caught list: a candidate row if the author of the spec agrees it is a gap and not a limit); B5-a
+   (awaited step stopped by a parent with no row, `Required<…>`; 129; a deliberate conservative choice per the code comment, with a
+   cost of 112 pairs on one callee).  Both are reproduced; neither is filed because whether they are "wrong" or "a limit" is a decision
+   for the owner, not for a diagnosis.
+
+NOT MEASURED / NOT DONE
+  - The compiler was not run on any probe: "no edge" is the stored graph; whether the compiler has a pair for each probe call
+    was assumed (all are ordinary calls on declared types).
+  - The exclusive cascade counts rules, not fixes: removing a cause may not add its pairs (a pair can have two causes; the second
+    shows once the first is gone).  No cause's size is a measured gain.
+  - B2's "start name is a namespace" and B4's "first step is an Event-typed property" are inferred from samples + a probe, not
+    checked per pair.  chain-steps.mjs matches owners BY NAME across the whole index (not placed by the caller's imports), so
+    'first step stored: true' is not proof and 'false' is certain only in the sense that no same-named owner has the member.
+  - extract-split.mjs matches by method name from the caller (X1a/X1b/X3 may be satisfied by a different call of the same name in
+    the same caller); the first-site line test narrows it but the 3-line window can catch a neighbouring call (25 pairs of X1b).
+  - field-forms.mjs and head-decl.mjs are text scans (first declaration-looking line); head-decl splits are direction only.
+  - Only the first call site of each pair (`at`) is looked at; a pair with several sites may fail at a different one.
+  - 1,265 pairs (31.3%) have no reproducing probe; see section 4.  E5 (98) is the sharpest: the plain form works.
+  - Hypothesis (c) (name binding, import-path form, re-export chain) was tested only through the chain: B1/B2/B3/B4/B5 are store-side
+    walk failures, not placement failures; for X1a pairs the resolution is by `static_method` or `parameter_type` and the class is placed
+    (the probe p1 places URI via a relative import with .js). A failure of import placement was NOT found in any probe, and was not
+    counted per pair.
+  - Hypothesis (d) (something in the receiver's declaration the probe lacked): found (B1, B5-a); the probe of s52 used simple classes.
+  - Scripts print $T/$R in place of absolute paths; they were run with the real paths.  ESLint/Prettier/pnpm gate not run (scratch scripts, no tracked file touched).
+  - No tracked file was modified; nothing was committed; eval/results/ untouched.  The vscode state dir ($T/s53/state-vscode) was deleted at the end.
+
+FILES  (this directory)
+  findings.txt, edges.out.txt, probe/*.txt, g23-pairs.mjs, near-miss.mjs (+ .out.txt), extract-split.mjs (+ .out.txt), marker-rule.mjs (+ .out.txt),
+  chain-steps.mjs (+ .out.txt), field-forms.mjs (+ .out.txt), classify.mjs (+ .out.txt), head-decl.mjs (+ .out.txt), by-callee.out.txt,
+  decl.mjs, edges.mjs, run1.sh.

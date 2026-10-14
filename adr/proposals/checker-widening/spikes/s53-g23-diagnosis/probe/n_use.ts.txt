@@ -1,0 +1,15 @@
+import { Ctx, flat, Holder, Token, REG, IReg, IProxyShape } from './lib.js';
+import * as shapes from './ns/shapes.js';
+export function n1() { Ctx.flag.bindTo('a'); }
+export function n2() { flat.bindTo('a'); }
+export function n3() { Holder.one.bindTo('a'); }
+export function n4() { Ctx.flag.bindTo('a').set(true); }
+export function n5(t: Token) { const s = t.onCancel(() => {}); s.dispose(); }
+export function n6(t: Token) { const s = t.onMeth(() => {}); s.dispose(); }
+export class N7 {
+	private readonly a: shapes.IProxyShape2;
+	private readonly b = REG.as<IReg>('x');
+	private readonly c: IProxyShape;
+	constructor(c: IProxyShape, private readonly d: shapes.IProxyShape2) { this.a = null as never; this.c = c; }
+	run() { this.a.$post(1); this.b.register('x'); this.c.$post(2); this.d.$post(3); }
+}

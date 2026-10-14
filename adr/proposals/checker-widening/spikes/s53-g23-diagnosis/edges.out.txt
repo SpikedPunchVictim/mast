@@ -1,0 +1,121 @@
+### probe c1 : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:b1 -> k.ts:K.make [static_method] @2
+use.ts:b2 -> k.ts:K.make [static_method] @3
+use.ts:b3 -> k.ts:K.show [parameter_type] @4
+use.ts:b4 -> k.ts:K [construction] @5
+use.ts:b4 -> k.ts:K.show [new_expression] @5
+use.ts:b5 -> k.ts:K.toString [parameter_type] @6
+### probe c2 : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:b1 -> k.ts:K.make [static_method] @2
+use.ts:b1 -> k.ts:K.show [static_method] @2
+use.ts:b2 -> k.ts:K.show [static_method] @3
+use.ts:b2 -> k.ts:K.make [static_method] @3
+use.ts:b3 -> k.ts:K.show [parameter_type] @4
+use.ts:b4 -> k.ts:K [construction] @5
+use.ts:b4 -> k.ts:K.show [new_expression] @5
+use.ts:b5 -> k.ts:K.toString [parameter_type] @6
+### probe n : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:n2 -> lib.ts:Key.bindTo [static_method] @4
+use.ts:n3 -> lib.ts:Key.bindTo [static_method] @5
+use.ts:n6 -> lib.ts:Token.onMeth [parameter_type] @8
+use.ts:n6 -> lib.ts:IDisposable.dispose [parameter_type] @8
+use.ts:N7 -> lib.ts:Registry.as [static_method] @11
+use.ts:N7.run -> lib.ts:IProxyShape.$post [field_type] @14
+### probe g : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+### probe k : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:k_let_annot -> lib.ts:makeItem [import] @2
+use.ts:k_let_unannot -> lib.ts:makeItem [import] @3
+use.ts:k_const_annot -> lib.ts:makeItem [import] @4
+use.ts:k_const_unannot -> lib.ts:makeItem [import] @5
+use.ts:k_const_unannot -> lib.ts:Item.relayout [return_type] @5
+use.ts:k_const_new -> lib.ts:Item [construction] @6
+use.ts:k_const_new -> lib.ts:Item.relayout [new_expression] @6
+use.ts:k_top_annot -> lib.ts:Item.relayout [static_method] @11
+use.ts:k_top_new -> lib.ts:Item.relayout [static_method] @12
+use.ts:k_prop_chain -> lib.ts:Item.relayout [parameter_type] @13
+use.ts:k_prop_chain2 -> lib.ts:Item2.poke [parameter_type] @14
+use.ts:k_getter -> lib.ts:Item.relayout [parameter_type] @15
+use.ts:k_call_chain -> lib.ts:Item.relayout [parameter_type] @16
+use.ts:k_call_chain -> lib.ts:Box.first [parameter_type] @16
+use.ts:k_const_from_chain -> lib.ts:Box.first [parameter_type] @17
+use.ts:k_const_from_chain -> lib.ts:Item.relayout [parameter_type] @17
+use.ts:k_const_from_chain -> lib.ts:Item.child [parameter_type] @17
+use.ts:k_const_from_prop -> lib.ts:Item.relayout [parameter_type] @18
+use.ts:k_bang -> lib.ts:Item.relayout [parameter_type] @20
+use.ts:k_param_union -> lib.ts:Item.relayout [parameter_type] @21
+use.ts:k_param_optional -> lib.ts:Item.relayout [parameter_type] @22
+use.ts:k_inferred_ret -> lib.ts:inferred [import] @23
+### probe h : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:h1 -> lib.ts:DisposableStore [construction] @5
+use.ts:h1b -> lib.ts:DisposableStore [construction] @9
+use.ts:h1c -> lib.ts:Svc.getStore [parameter_type] @13
+use.ts:h2 -> lib.ts:Svc.readFile [parameter_type] @17
+use.ts:h2 -> lib.ts:Buf.toString [parameter_type] @18
+use.ts:h3 -> lib.ts:Svc.getDisp [parameter_type] @21
+use.ts:h3 -> lib.ts:IDisposable.dispose [parameter_type] @22
+use.ts:h3b -> lib.ts:Svc.getStore [parameter_type] @25
+use.ts:h3b -> lib.ts:DisposableStore.dispose [parameter_type] @26
+use.ts:h4 -> lib.ts:Svc.list [parameter_type] @29
+use.ts:h5 -> lib.ts:Svc.list [parameter_type] @34
+use.ts:H6.run -> lib.ts:IProxy.$post [field_type] @40
+use.ts:H6.self -> use.ts:H6.run [this_method] @41
+use.ts:h7 -> lib.ts:Reg.as [static_method] @44
+use.ts:h8 -> lib.ts:Key.bindTo [static_method] @48
+use.ts:h9 -> lib.ts:Item.relayout [parameter_type] @49
+use.ts:h9 -> lib.ts:Svc.maybe [parameter_type] @49
+use.ts:h10 -> lib.ts:Buf.toString [parameter_type] @50
+### probe z : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:z1 -> files.ts:IFileService.readFile [parameter_type] @2
+use.ts:z2 -> files.ts:IFileService.readPlain [parameter_type] @3
+use.ts:z2 -> buffer.ts:VSBuffer.toString [parameter_type] @3
+### probe w : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:W1.run -> files.ts:IFileService.readFile [field_type] @5
+use.ts:W1.run -> buffer.ts:VSBuffer.toString [this_method] @5
+use.ts:W1.run2 -> files.ts:IFileService.readFile [field_type] @6
+use.ts:W2.run -> files.ts:IFileService.readFile [field_type] @10
+use.ts:W2.run -> buffer.ts:VSBuffer.toString [this_method] @10
+### probe x : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:x1 -> files.ts:IFileService.readFile [parameter_type] @3
+use.ts:x1 -> use.ts:parse [same_file] @3
+use.ts:x1 -> buffer.ts:VSBuffer.toString [parameter_type] @3
+use.ts:x2 -> files.ts:IFileService.readFile [parameter_type] @4
+use.ts:x2 -> use.ts:parse [same_file] @4
+use.ts:x2 -> buffer.ts:VSBuffer.toString [parameter_type] @4
+use.ts:x3 -> files.ts:IFileService.readFile [parameter_type] @5
+use.ts:x3 -> buffer.ts:VSBuffer.toString [parameter_type] @5
+### probe p2 : every POTENTIAL_CALL edge stored by dist/ (b7c58e4)
+use.ts:b1 -> k.ts:K.make [static_method] @2
+use.ts:b1 -> k.ts:K.show [static_method] @2
+use.ts:b2 -> k.ts:K.show [static_method] @3
+use.ts:b2 -> k.ts:K.make [static_method] @3
+use.ts:b3 -> k.ts:K.make3 [static_method] @4
+use.ts:b3 -> k.ts:K.show [static_method] @4
+use.ts:b4 -> k.ts:K.show [static_method] @5
+use.ts:b4 -> k.ts:K.with [static_method] @5
+use.ts:b4 -> k.ts:K.make [static_method] @5
+use.ts:b5 -> k.ts:K.make [static_method] @6
+use.ts:b5 -> k.ts:K.toString [static_method] @6
+use.ts:b6 -> k.ts:K.show [parameter_type] @7
+use.ts:b6 -> k.ts:K.toString [parameter_type] @7
+### p1 = copy of src/vs/base/common/uri.ts + p1_use.ts.txt; ab6 = same with the method [Symbol.for('debug.description')]() deleted
+-- p1
+use.ts:a1 -> uri.ts:URI.from [static_method] @4
+use.ts:a2 -> uri.ts:URI.parse [static_method] @8
+use.ts:a3 -> uri.ts:URI.toString [parameter_type] @12
+use.ts:a4 -> uri.ts:URI.file [static_method] @15
+-- ab6
+use.ts:a1 -> uri.ts:URI.from [static_method] @4
+use.ts:a1 -> uri.ts:URI.toString [static_method] @5
+use.ts:a2 -> uri.ts:URI.with [static_method] @8
+use.ts:a2 -> uri.ts:URI.parse [static_method] @8
+use.ts:a2 -> uri.ts:URI.toString [static_method] @9
+use.ts:a3 -> uri.ts:URI.toString [parameter_type] @12
+use.ts:a4 -> uri.ts:URI.toString [static_method] @15
+use.ts:a4 -> uri.ts:URI.file [static_method] @15
+### probe m
+use.ts:M5.run -> lib.ts:Thing.go [this_method] @11
+use.ts:M5.run -> lib.ts:Reg.notify [this_method] @11
+### probe m2
+use.ts:M5.r1 -> lib.ts:Thing.go [this_method] @4
+use.ts:M5.r2 -> lib.ts:Reg.notify [this_method] @6
+use.ts:M5.r3 -> lib.ts:Thing.go [this_method] @8

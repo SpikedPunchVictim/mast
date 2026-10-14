@@ -541,6 +541,8 @@ Outside the checker-widening decision; numbered here with this session's spikes.
 
 Result: `findings.txt`. After the fix, the chunker matches the lenient reference on all 4,488 files of six roots; strict CommonMark differs on 2, both where the departure keeps a heading the author wrote.
 
+Promoted to `eval-suite/markdown-boundaries.mjs` (2026-10-14), the repeatable form: the reference reading is `eval-suite/markdown-boundaries-lib.mjs`, tested in `eval-suite/__tests__/markdown-boundaries.test.mjs`, and it also reads CRLF, a BOM and a tab-indented fence as the chunker now does. It exits 1 when any file differs; `--strict` lists where strict CommonMark would. First run: 0 of 4,487 files differ on the six roots (directus has 96 distinct files: s51's 97 counted a symbolic link twice, see its findings), and `--strict` lists the same 2 arch files.
+
 ## s52 — why each call pair is still lacking after R3, vscode (`spikes/s52-what-still-lacks-after-r3/`)
 
 s39's method, run again on vscode's R3 card (`$T/s65/vscode.json`, build 0452837) and an index of the same copy made by `dist/` at b7c58e4 (the same resolver). It reuses `s39…/one-card-summary.mjs` and `s20…/why-lacking.mjs` unchanged, with `WHY_LACKING_CHILD_MB=13000`.
@@ -551,3 +553,16 @@ s39's method, run again on vscode's R3 card (`$T/s65/vscode.json`, build 0452837
 | `probe/` | A 9-file project indexed with `dist/`; `edges.out.txt` is every call edge it stored. The compiler was not run on it. | — |
 
 Result: `findings.txt`. 33,251 → 25,526 lacking; 7,159 of the 7,725 that left were "needs inference" (R3's target). The largest groups are an unexplained "declared" remainder (4,045), callback parameters (3,627) and unions (2,516). The largest reproduced on the probe are a class inside a function (1,636), a field set from a function call (891), a top-level constant's initializer (836), `extends ns.X` (808) and an object type literal (515).
+
+## s53 — why 4,045 "declared" vscode pairs have no edge (`spikes/s53-g23-diagnosis/`)
+
+A diagnosis of s52's group G23 against a fresh index of vscode made by `dist/` at b7c58e4. The scripts read the records of s52 and the index's `graph.db` (read-only); each has its `.out.txt`. `probe/` holds the small projects as `.txt`, and `edges.out.txt` every call edge they stored. The compiler was not run on a probe.
+
+| Instrument | What it does |
+|---|---|
+| `g23-pairs.mjs` | Re-applies s52's `tally.mjs` rules and keeps the 4,045 G23 records. |
+| `near-miss.mjs` | Per pair, what the caller's row has stored: no row, an edge of the same method name on another row, edges with none of that name, or no call edges. |
+| `extract-split.mjs` | Runs the built extractor on each caller's file: did it write the compiler's callee, another owner of the name, or no call of that name. |
+| `marker-rule.mjs`, `chain-steps.mjs`, `field-forms.mjs`, `head-decl.mjs`, `classify.mjs` | The rules that count each cause; `classify.mjs` applies them in order, first rule wins. |
+
+Result: `findings.txt`. Near misses (an edge on another row of the method's name) are 189 of 4,045; no caller row is missing. Causes a probe reproduced cover 2,780 pairs; 1,265 stay unexplained. One defect filed, D218: a method under `[Symbol.for(…)]` stops every chain through its class (204 pairs here, 160 of them `URI.toString`).

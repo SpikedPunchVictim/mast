@@ -1,0 +1,14 @@
+  146 head not found in 150 lines above 
+  109 parameter (callback or function) 
+   72 const: const x = this 
+   33 const: element access 
+   18 const annotated: annotated const 
+   13 const: call 
+   10 let: let/var 
+    9 const: object literal 
+    7 let annotated: let/var 
+    6 const: other: of this.replacements 
+    6 const: cast 
+    5 head is this 
+    5 const: member / name 
+    4 const: other: of c.innerChanges) { 

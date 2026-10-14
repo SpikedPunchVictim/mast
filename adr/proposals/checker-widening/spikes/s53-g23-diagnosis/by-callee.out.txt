@@ -1,0 +1,14 @@
+URI.toString {"B1":160,"E1":56,"E2":10,"E3":6,"C0":1,"E9":1,"E4":1,"E8":2}
+VSBuffer.toString {"B5":112,"A2":8,"E1":4}
+IDisposable.dispose {"A2":19,"B4":46,"E1":42,"E2":8,"C0":2,"E9":10,"B5":5,"E8":1}
+RawContextKey.bindTo {"E1":11,"B2":112,"B5":6}
+IContextKey.set {"E1":5,"B2":70,"B4":1,"C0":2,"B3":1,"A2":1,"E9":1}
+RawContextKey.isEqualTo {"B2":77}
+B5 with an awaited step 129 [
+  [ 'VSBuffer.toString', 112 ],
+  [ 'IEditorPane.getControl', 4 ],
+  [ 'IIntentInvocation.buildPrompt', 2 ],
+  [ 'IChatEndpoint.makeChatRequest', 2 ],
+  [ 'ICodeEditor.hasModel', 2 ]
+]
+{ B5: 129, B1: 11, B4: 11, A2: 8, B3: 8 }
