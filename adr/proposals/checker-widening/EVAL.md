@@ -610,3 +610,12 @@ Result: `findings.txt`. Every line is unchanged (agree 210,770, wrong 249, lacks
 | `outside-g05.mjs` | Lists the pairs that moved but are not G05, with s52's record where one exists. |
 
 Result: `findings.txt`. agree +901, lacks −901, wrong 249 unchanged, and no agreeing pair lost. 873 of the 891 G05 pairs now agree. 17 of the 18 that still lack are inherited fields (read from s52's records, not probed). The compare was reproduced before commit, with the patch applied on top of D178.
+
+## s60 — D187 fixed, measured on vscode (`spikes/s60-d187-intersections/`)
+
+| Instrument | What it does |
+|---|---|
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, then compared with the s54 (D218) card (`compare.out.txt`). |
+| `probe.mjs` | What the TypeScript checker resolves `x.tool.run()` to for each intersection shape (`probe.out.txt`). Run from the scratch directory it was written in, which holds its fixture. |
+
+Result: `findings.txt`. wrong 249 → 249. agree 210,770 → 210,769: the one pair is `TerminalLinkResolver.resolveLink → ITerminalBackend.getWslPath`, a `Pick<…> & { backend?: … }` parameter whose old edge agreed by coincidence. The compare verdict is FAIL on that pair. It was accepted under "better no edge than a wrong one", after the parameter's source was read.

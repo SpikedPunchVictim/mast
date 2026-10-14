@@ -2554,10 +2554,21 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0, readsCo
     // `{ new (): T } & typeof X` names none, and is read as before.
     const namesAMember = (member: SyntaxNode): boolean =>
       nodeType(member) === 'object_type' && nodeNamedChildren(member).some((m) => nodeType(m) === 'property_signature' || nodeType(m) === 'method_signature');
-    for (const member of membersOf(type)) {
+    const parts = membersOf(type);
+    for (const [at, member] of parts.entries()) {
       if (namesAMember(member)) return null;
       const side = read(member);
-      if (side !== null && !side.name.includes(UNION_SEPARATOR)) return side;
+      if (side !== null && !side.name.includes(UNION_SEPARATOR)) {
+        // The class is right for the members only it declares. `Omit`/`Pick`
+        // of it may have dropped the member read, for a part after it to
+        // supply, and a part after it may type one as `any` or `never`
+        // (D187). Which member is read is not known here, so the type is
+        // read as no class. A part that types one as another class gives an
+        // intersection of the two, where the compiler takes the first
+        // class's method, as it does for a method both declare (D182).
+        const later = parts.slice(at + 1);
+        return later.some(typesAMemberAsNothing) || (later.length > 0 && dropsMembers(member)) ? null : side;
+      }
       // Read from outside the declaration, a member that names no class may
       // be a type parameter or `this`, which is then whatever the use site
       // has and comes first (D184).
@@ -3838,6 +3849,29 @@ function intersectionPartsOf(type: SyntaxNode): SyntaxNode[] {
     return inner !== undefined && others.length === 0 ? intersectionPartsOf(inner) : [type];
   }
   return t === 'intersection_type' ? membersOf(type).flatMap(intersectionPartsOf) : [type];
+}
+
+/**
+ * Whether `type` is `any` or `never`, or writes a member out with one of them
+ * as its type (`{ tool: any }`, `Required<{ tool: never }>`), anywhere in it.
+ * An intersection with such a member has `any` or `never` for it, which
+ * names no class.
+ */
+function typesAMemberAsNothing(type: SyntaxNode): boolean {
+  if (nodeType(type) === 'predefined_type') return type.text === 'any' || type.text === 'never';
+  return nodeNamedChildren(type).some(typesAMemberAsNothing);
+}
+
+/** Whether `type` is, or is a `Readonly`/`Partial`-style wrapper of, a `Pick<…>` or `Omit<…>`. */
+function dropsMembers(type: SyntaxNode): boolean {
+  const t = nodeType(type);
+  if (t === 'parenthesized_type') return typesIn(type).some(dropsMembers);
+  if (t !== 'generic_type') return false;
+  if (leavesMembersOut(type)) return true;
+  const name = type.childForFieldName('name');
+  const typeArguments = type.childForFieldName('type_arguments');
+  const isTheLibrarys = name !== null && typeParameterAround(name, name.text) === null && !isTypeNameOfFile(name, name.text);
+  return isTheLibrarys && SAME_MEMBERS_WRAPPERS.has(name.text) && typeArguments !== null && typesIn(typeArguments).slice(0, 1).some(dropsMembers);
 }
 
 /** Whether `type` is the library's `Pick<…>` or `Omit<…>`, which has some of the members of the type it names and not others. */

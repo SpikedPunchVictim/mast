@@ -1,0 +1,13 @@
+sameSig -> Tool.run Tool & Other
+diffSigStr -> Tool.runT Tool & Other
+diffSigNum -> Other.runT Tool & Other
+named -> Tool.run Tool & Other
+omit -> Other.run Other
+anyP -> none any
+unk -> none any
+nev -> none never
+extraOnly -> Tool.run Tool
+opt -> Tool.run Tool & Other
+method -> Tool.run Tool & { run(): string; }
+methodNum -> undefined.runT Tool & { runT(a: number): void; }
+DIAG Property 'run' does not exist on type 'never'.
