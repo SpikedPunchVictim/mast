@@ -106,6 +106,8 @@ when the index was built by another schema version.
   function longer than one chunk, which had one symbol row per chunk (D097). A class with a method
   named `[Symbol.for('…')]` or `[Symbol('…')]` no longer hides every chained call that ends on
   it (D218).
+- `mast index --checker` finds a project's `@types` beside its own tsconfig, not from the
+  directory mast was launched in, so its verdicts no longer change with where you run it (D221).
 - A file skipped as unchanged kept `is_exported` from before the edit (D132).
 - `mast_callers` and `mast_rename_impact` no longer list a caller as both verified and a
   potential match (D156), and the compiler pass (`--checker`) names the correct caller and no

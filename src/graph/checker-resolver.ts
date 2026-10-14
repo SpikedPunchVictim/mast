@@ -134,7 +134,11 @@ export function discoverTsConfigProjects(projectRoot: string): TsProjectDiscover
       skipped.push({ configDir, reason: 'no_include_base_config' });
       continue;
     }
-    projects.push({ configDir, fileNames: parsed.fileNames, compilerOptions: parsed.options });
+    // `configFilePath` is set because parseJsonConfigFileContent does not set it when given a
+    // parsed object, and without it the compiler finds the default `typeRoots` (every
+    // `node_modules/@types` above a directory) from the process's cwd, not from the tsconfig:
+    // the checker edges then depend on where mast was launched (D221, the class of D203).
+    projects.push({ configDir, fileNames: parsed.fileNames, compilerOptions: { ...parsed.options, configFilePath: configPath } });
   }
 
   return { projects, skipped };

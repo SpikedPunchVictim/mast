@@ -130,6 +130,46 @@ describe('discoverTsConfigProjects — tsconfig.json AT the project root (single
   });
 });
 
+// D221: the program a tsconfig project gets must come from the tsconfig, not from the directory
+// mast was launched in. `ts.parseJsonConfigFileContent` given an object does not record the
+// tsconfig's path, so the compiler found the default `typeRoots` (`node_modules/@types`, upward)
+// from the process's cwd. The test process's cwd is this repository, which has no `svcglobal`
+// package: a project whose own `@types` is beside its tsconfig only resolves it if the path is used.
+describe('discoverTsConfigProjects — the project\'s own @types, whatever the launch directory (D221)', () => {
+  let rootDir: string;
+
+  beforeAll(() => {
+    rootDir = mkdtempSync(join(tmpdir(), 'mast-checker-typeroots-'));
+    writeFileSync(join(rootDir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'NodeNext', strict: true }, include: ['src'] }));
+    mkdirSync(join(rootDir, 'src'));
+    mkdirSync(join(rootDir, 'node_modules', '@types', 'svcglobal'), { recursive: true });
+    writeFileSync(join(rootDir, 'node_modules', '@types', 'svcglobal', 'index.d.ts'), 'declare const svc: { render(): void };\n');
+    writeFileSync(join(rootDir, 'src', 'a.ts'), 'export function render(): void {}\n');
+    writeFileSync(join(rootDir, 'src', 'use.ts'), 'export function go(): void { svc.render(); }\n');
+  });
+
+  afterAll(() => {
+    rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it('resolves a global declared by the project\'s @types to that declaration, not to the queried function', () => {
+    const { projects } = discoverTsConfigProjects(rootDir);
+    const handle = new RealTsProjectResolver(rootDir).loadProgram(projects[0]!);
+
+    const result = handle.classify({
+      relFilePath: 'src/use.ts',
+      bareName: 'render',
+      startLine: 1,
+      endLine: 1,
+      queriedFilePath: 'src/a.ts',
+      queriedLine: 1,
+    });
+    handle.dispose();
+
+    expect(result.kind).toBe('resolves_to_different');
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Classification — real compiler, adversarial false-green gate
 // (IMPLEMENTATION_PLAN_VEXP.md Stage 1.2: "zero checker edges that name-match
