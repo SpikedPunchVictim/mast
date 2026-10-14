@@ -21,6 +21,18 @@ describe('referenceHeadingLines: headings and front matter', () => {
     expect(lines).toEqual([6]);
   });
 
+  it('takes a --- opener with trailing spaces for front matter', () => {
+    const lines = referenceHeadingLines('---  \ntitle: x\n# a yaml comment\n---\n\n# Real\n', 2);
+
+    expect(lines).toEqual([6]);
+  });
+
+  it('closes front matter on a --- closer with trailing whitespace', () => {
+    const lines = referenceHeadingLines('---\ntitle: x\n# a yaml comment\n---\t \n\n# Real\n', 2);
+
+    expect(lines).toEqual([6]);
+  });
+
   it('does not take a --- on line 1 with no closer for front matter', () => {
     const lines = referenceHeadingLines('---\n\n# Title\n\nbody\n', 2);
 

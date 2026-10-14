@@ -35,8 +35,12 @@ export function referenceHeadingLines(text, depth, { strict = false } = {}) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   const found = [];
   let start = 0;
-  if (lines[0] === '---') {
-    const end = lines.indexOf('---', 1);
+  // Trailing whitespace is allowed on both delimiters because the chunker's
+  // FRONT_MATTER_RE is /^---\s*$/ (src/ast/extractors/markdown.ts); a stricter reading
+  // would report a false difference on such a file.
+  const isDelimiter = (line) => line !== undefined && /^---\s*$/.test(line);
+  if (isDelimiter(lines[0])) {
+    const end = lines.findIndex((line, i) => i > 0 && isDelimiter(line));
     if (end > 0) start = end + 1;
   }
   let opener = null;
