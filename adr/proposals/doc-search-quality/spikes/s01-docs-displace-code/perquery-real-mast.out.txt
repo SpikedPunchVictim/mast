@@ -1,0 +1,13 @@
+shape	query	target	same_name_decls	rank_ALL	rank_CODE	docs_in_ALL_top10	ALL_n	CODE_n	D_fired
+real	stale_files stale_breakdown changed unindexed deleted freshness_cause	-	-	-	-	3	10	10	0
+real	reindex on read before query refresh stale file mtime	-	-	-	-	7	10	10	0
+real	D072 stale incremental manifest files.mtime disagree	-	-	-	-	4	10	10	0
+real	isFileUnchanged	-	-	-	-	7	10	3	1
+real	startup reindex ladder runIndex incremental serve watcher debounce	-	-	-	-	4	10	10	1
+real	re_export_files insertInto edges pass 2 resolve call edges	-	-	-	-	6	10	10	0
+real	test helper scratch project runIndex openGraph edges dump mkdtemp	-	-	-	-	5	10	10	1
+real	reindexStaleFile query-time re-parse stale file on read	-	-	-	-	8	10	10	0
+real	legacyGlobalFirstMatch	-	-	-	-	4	4	0	0
+real	call graph edge accuracy reference compiler type checker ground truth wrong edges	-	-	-	-	10	10	10	0
+real	symbols row insert sub-chunk insertSymbol chunk_index	-	-	-	-	5	10	10	0
+real	verifiedCallers POTENTIAL_CALL to_id symbol name callers handler	-	-	-	-	6	10	10	0

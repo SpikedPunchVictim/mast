@@ -1,0 +1,18 @@
+# doc-search-quality — instruments
+
+No decision has been taken here. `RESEARCH.md` is a research note (with errata in its §9), not a
+pre-registration.
+
+## s01 — do doc chunks displace code for code-token queries (`spikes/s01-docs-displace-code/`)
+
+An exploratory spike, not confirmatory. Fresh indexes of mast, nest-ref and n8n-ref were built by `dist/` at 6065f40, with state under `$T/doc-spike/`. The raw top-10 files there are not kept.
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `gen-queries.mjs` | Code-token queries from each index's declarations, seed 20261014: bare name, name + signature tokens, name + neighbour tokens. The `lc-` set is lowercase bare names, added post hoc. | `queries-*.json` |
+| `extract-real-queries.mjs` | The 12 recorded `mast_search` queries in this repo's `.mast` metrics (read-only). | `queries-real-mast.json` |
+| `run-arms.mjs` | `fusedSearch` from `dist/` in-process with the handler's config, asserting that ranker D is on. Arm ALL is every chunk; arm CODE is `language: 'typescript'`. | `$T/doc-spike/raw-*.jsonl` |
+| `parity-check.mjs` | Checks the arm-ALL top 10 against `mast search --json`. | `parity-*.out.txt` |
+| `analyze.mjs`, `emit-perquery.mjs` | Recall@10, target rank, doc share, and displacement by chunk kind; one row per query. | `analysis-*.out.txt`, `perquery-*.out.txt` |
+
+Result: `findings.txt`. Over 1,191 queries naming a declaration, 0 targets were pushed out of the top 10 by docs (mast 46.9% docs, nest 5.0%, n8n 4.7%). On mast's 47 lowercase bare-name queries (post hoc), 2 targets were pushed out and docs held 40.2% of the top 10. Before commit, the table was recomputed from the `perquery-*` files and agreed.

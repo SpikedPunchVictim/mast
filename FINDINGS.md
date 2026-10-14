@@ -52,6 +52,8 @@ question that may already be answerable without running anything.
 | `symbol_count` | all 8 journals | 255 | `e1-scan-score.mjs` and `e1-hoist-score`'s **Gate C** | **a correctness input**, not descriptive |
 | `edge_count` | all 8 journals | 255 | `e1-unread-fit.mjs` (ms/edge, edges/chunk), `e1-ladder-score`, `e1-scan-score` | partly read |
 | `measurement.wal_boundary`, `measurement.stderr_lines` | all 8 journals | 255 | nothing | diagnostics-grade; not a measurement series |
+| `excluded_docs`, `ranked_keys`, `excluded_files` (the doc share of the agents' candidate pool) | `eval/results/ab-runs/search-log.jsonl`, written at `eval/ab-search.mjs:114-117` | **147** calls (pool 6,765 slots) | **nothing** (`kept_keys` in the same rows is read by `ab-score.mjs:44`; these three are not) | **unread**, see 1.5 |
+| `arm_D_doc_share`, `arm_L_doc_count` (doc share of the top-10 window, per query set) | `eval/results/q1-reserve-decomp.json` `results.*.gate`, written at `eval/q1-reserve-decomp.mjs:271-272` | **3** query sets (11 + 28 + 20 = 59 queries) | **nothing** (the runner prints `arm_D_doc_share` at `:294` as it runs; no scorer reads the JSON; the counts are quoted in prose at `retrieval-q1/PLAN-EXCERPT.md:850-853`) | **unread**, see 1.5 |
 
 > **[CORRECTION, 2026-08-18 — every row-count in the table above was stale, not just the one that
 > was being closed.]** The table was written when there were five journals and carried "all five
@@ -364,6 +366,62 @@ The same journal's `chunk_fts_count` and `identifier_fts_count` are **now closed
 >
 > `e1-fts-invariant.mjs` now enumerates the journals in a constant and counts from them, so the
 > total is derived rather than incremented. The maintenance rule in §6 is amended accordingly.
+
+### 1.5 Doc-chunk share of search results — two series, nothing reads them
+
+Added 2026-10-14. Neither series is an E1 journal and neither was recorded to answer a doc question:
+both were by-products of Q1 instruments built before ranker D shipped and before the vector store
+was deleted (`1522ef1`). Both are therefore **pre-shipped-pipeline** measurements of how many
+`chunk_type = 'doc'` chunks the then-pipeline put in the result window. Re-derived on 2026-10-14
+from the two files, not copied from the prose that quotes them.
+
+**`eval/results/ab-runs/search-log.jsonl` — 147 rows** (69 lexical-arm, 78 hybrid-arm calls; kluster
+`ab-state`; queries are real subagent queries, tasks built from indexed `.md` text). Each row logs the
+pre-exclusion pool (`ranked_keys`, size `limit*5`, 25-60), `kept_keys` (post-exclusion) and
+`excluded_docs` (count of `chunk_type === 'doc'` in the pool).
+
+- Pool: `excluded_docs` sums to **1,653** of **6,765** pooled slots = **24.4%**. In all 147 rows
+  `excluded_docs` equals the number of `ranked_keys` whose file path ends `.md`, so the `.md`
+  extension is an exact proxy for `doc` in this log.
+- Top-10 window (the first 10 `ranked_keys`, counted by `.md`): **316 of 1,470 slots = 21.5%**;
+  108 of 147 calls had at least one. Lexical arm **30.0%** (207/690), hybrid arm **14.0%**
+  (109/780).
+- **Do not use "keys absent from `kept_keys`" as the window doc count.** It gives 380/1,470 = 25.9%,
+  but 64 of those 380 are non-`.md` keys, every one at a window position beyond the call's `limit`
+  (28 calls). 44 calls asked for fewer than 10 results (pool 25-40, so `limit` 5-8), and `kept_keys`
+  holds only `limit` entries, so code keys at positions `limit+1`..10 of the window read as
+  "excluded". `returned` equals `limit` in all 147 rows; the 44 calls with
+  `returned < 10` are those 44 short-limit calls, not calls starved of results by doc exclusion.
+- **Upward bias that remains:** the task text was copied from `.md` files, so doc chunks of the
+  task's own source file are in the pool. The log does not say how many. `excluded_files` (134
+  across the log) counts them by path but cannot be joined to chunk type. Treat 21.5% and 24.4% as
+  upper bounds for ordinary doc crowding on kluster.
+- **What it could answer:** how the doc share of the pool differs by arm, by `limit`, and by task,
+  and whether a code target that appears in `ranked_keys` but not in `kept_keys` was there because
+  of the doc exclusion or the `limit` cut. It cannot say whether the docs were useful: no relevance
+  was recorded for them.
+
+**`eval/results/q1-reserve-decomp.json` `results.*.gate` — 3 query sets.** `arm_L_doc_count` is the
+number of `doc` chunks in arm L's top-10 windows (trigram FTS alone, no ranker D); `arm_D_doc_share`
+is arm D's `doc` hits over arm D's returned chunks. The L slot count is **not recorded**, so the L
+shares below assume every window was full (n x 10); the D share is recorded.
+
+| set | queries | arm L doc chunks | arm L share (if windows full) | arm D share (recorded) |
+|---|---|---|---|---|
+| kluster-normal | 11 | 27 | 24.5% (27/110) | 11.8% |
+| kluster-anti | 28 | 128 | 45.7% (128/280) | 26.1% |
+| nest-external | 20 | 4 | 2.0% (4/200) | 4.0% |
+
+Back-computing the D share against a full window gives 13/110, 73/280 and 8/200, each of which
+reproduces the recorded 3-decimal figure; that agrees with full windows for D but does not prove it
+for L. These are **not** the shipped configuration (no ranker D, trigram FTS only, queries worded
+to defeat trigram FTS on the anti set).
+
+- **What it could answer:** the doc share under FTS alone on prose-like queries, and whether the
+  decomposition arm changed it (see §3). It cannot answer anything about FTS + ranker D, the shipped
+  pipeline; no artifact does.
+- **Nothing measures doc share under the shipped pipeline** other than the exploratory spike
+  `adr/proposals/doc-search-quality/spikes/s01-docs-displace-code/` (not registered; see §5).
 
 ---
 
@@ -853,6 +911,7 @@ regression.
 | E1-SCAN's own **H3** — "removing the scan does not make edges linear" | Registered band [1.15, 1.55] on the post-fix T8→T9 slope; observed **1.1051**, missing low. The `POTENTIAL_CALL` floor the hypothesis rested on does not exist — see §1.1. |
 | **Something other than the scan is also super-linear** in the edges phase | Inferred from the two-term model's misfit (§2.3). E1-LADDER measured it instead: post-fix **b = 1.0184** over nine rungs, leave-one-out [0.9944, 1.0449]. The misfit was a property of the model, not of the code. |
 | E1-LADDER's own **H3** — "the fix postpones the knee rather than removing it" | Registered bar 1.30 on the max adjacent local slope; observed **1.5813** (T7→T8), so **refuted as registered**. But the bar was unresolvable: that statistic's width across rep pairings reaches **1.560**. A knee that unbends is not a knee — T8→T9 is **0.868**. See the caution below. |
+| Q1/RESERVE's pre-registered **"doc-magnet"** prediction — decomposition (arm D) over-returns `doc` chunks relative to the trigram FTS arm (L) | Gate 5 (`retrieval-q1/PLAN-EXCERPT.md:748`); falsified, "inverted" at `:850-853`. Re-derived from `eval/results/q1-reserve-decomp.json`: arm D doc share is **below** arm L on two of three sets — kluster-anti **26.1% vs 45.7%** (L 128/280 slots, if windows full), kluster-normal **11.8% vs 24.5%** (27/110) — and **not** on nest-external, where D is higher, **4.0% vs 2.0%** (L 4/200; D about 8/200). The "inverted" verdict is the kluster result; nest went the predicted direction by about four slots. Arm L is not the shipped pipeline (no ranker D), so this is no statement about doc share today. See §1.5. |
 
 #### Do not register a bar finer than its statistic can resolve
 

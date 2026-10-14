@@ -1,0 +1,219 @@
+s01: do doc chunks displace code results for code-token queries whose target is a code declaration.
+2026-10-14. EXPLORATORY SPIKE, not a pre-registration: no hypothesis, bar or verdict was registered
+before the run, and nothing here is a confirmatory claim or citable as a finding (FINDINGS.md section
+5). It follows stage 1 of ../../RESEARCH.md. Paths below are shown as $R (the mast repo) and $T (the
+job's tmp; scratch is $T/doc-spike/). Labels: MEASURED (a number from a run in this session),
+INFERRED (read off code or arithmetic, not run), UNMEASURED.
+
+FINDINGS.md check that CLAUDE.md asks for before a registration (done for the spike, repeated if this
+is promoted): section 1 now carries row 1.5 (doc share in the search log and q1-reserve-decomp, both
+unread, both pre-shipped-pipeline); section 3 now carries the Q1 doc-magnet refutation. No dead
+hypothesis in section 3 or settled question in section 4 concerns the shipped FTS + ranker D pipeline
+and docs, so nothing here reopens one.
+
+WHAT WAS RUN
+  Indexes: fresh, built by dist/cli/index.js index <root> --state-dir $T/doc-spike/state-<corpus>.
+    mast  = $R working tree (mast.config.json applies: integration/results and eval-suite/fixtures
+            excluded, .agents included). 229 files, 2,489 chunks, 1,166 doc chunks (46.9%).
+    nest  = $T/nest-ref copy. 1,334 files, 5,270 chunks, 262 doc (5.0%).
+    n8n   = $T/n8n-ref copy. 13,985 files, 74,640 chunks, 3,484 doc (4.7%).
+    corpus-composition.out.txt has the counts by language and chunk_type. The mast snapshot predates
+    this spike's own files; it already held ../../RESEARCH.md (uncommitted) as a doc.
+  Search path: run-arms.mjs calls fusedSearch from dist/search/fused.js in-process, the call the
+    mast_search handler makes (src/mcp/tools/search.ts), with the handler's config
+    { rrf_k, declaration_exact_ranker } taken from resolveConfig for the same root and state dir
+    (rrf_k 60, declaration_exact_ranker true). The script throws if the ranker is not on, and throws if
+    a probe symbol does not make ranker D fire. ALL top-10 matched `mast search --json` on every one of
+    the queries checked: mast 28/28, mast-lowercase 16/16, nest 20/20, n8n 11/11 (parity-*.out.txt,
+    every k-th query, not all).
+  Arms, both at limit 10 (the shipped default window), same index, same query:
+    ALL   {query}                          every chunk
+    CODE  {query, language: 'typescript'}  docs removed by the language PRE-filter (scope.ts applies it
+                                           inside both rankers' pools, so CODE has a full budget)
+    Each is also run at limit 50 to read the target's rank beyond 10.
+  Queries (gen-queries.mjs, seed 20261014; the query files were written before any arm ran):
+    Default sets: 150 target declarations per corpus, sampled from chunks with chunk_type function,
+      method, class_shell, interface or type, language typescript, outside test/fixture paths. Up to
+      three queries per target: bare (the stored symbol_name, e.g. "Class.method"); sig (name + 1-2
+      identifier tokens from the declaration's first signature line); nbr (name + 1-2 tokens from the
+      parent class, file stem or sibling declarations). Counts: mast 392 queries, nest 394, n8n 405
+      (1,191 total; 450 targets; 309 distinct target files).
+    Lowercase set (POST-HOC, added after the mast and nest default results showed the ranker-D-silent
+      stratum had n=3): targets whose last name segment is 4+ lowercase letters, query = that segment
+      alone. mast 47 (the whole pool), nest 100, n8n 100.
+    Real agent queries: extract-real-queries.mjs read the 12 mast_search calls out of $R/.mast
+      (sqlite3 -readonly). That index is a stale schema and is NOT searched; only the query text is
+      used, run against the fresh mast index. No target, so no recall.
+  Scripts: gen-queries.mjs, extract-real-queries.mjs, run-arms.mjs, analyze.mjs, emit-perquery.mjs,
+    parity-check.mjs. Outputs: analysis-*.out.txt, perquery-*.out.txt, parity-*.out.txt,
+    corpus-composition.out.txt. The raw top-10 lists stay in $T/doc-spike/raw-*.jsonl.
+  Definitions: recall@10 = the target chunk is in the 10 results. Rank = window position, else the
+    limit-50 position floored at 11, else 51 (censored). "Pushed out" = in CODE's window and not in
+    ALL's. "Worse" = rank in ALL greater than rank in CODE. "Displaced code result" = in CODE's window,
+    not in ALL's, classified by symbol_name and by whether its text contains the target's name.
+  Intervals: a percentile cluster bootstrap (B 2000, seed 20261014; clusters = target file; over the
+    per-query quantity). eval/e1-stats.mjs was read and not used: every estimator in it (olsFit,
+    hc3SlopeSe, cr1SlopeSe, wildClusterBootstrap) is an OLS-slope estimator for the E1 scaling ladder;
+    this spike has means and proportions and no slope. Where all queries agree the bootstrap interval
+    collapses to [0, 0] and says nothing; those cells are described by counts instead.
+
+MEASURED
+  Per arm, per corpus. n = queries; clusters = distinct target files.
+
+  default sets (ranker D fired in the ALL arm on 389/392 mast, 394/394 nest, 405/405 n8n queries; the
+  3 mast queries are the ones with no declaration-name match, see analysis-mast.out.txt)
+    corpus  n    clusters  recall@10 ALL         recall@10 CODE        MRR@10 ALL/CODE   target rank 1 ALL/CODE
+    mast    392  52        353/392 = 90.1%       353/392 = 90.1%       0.761 / 0.761     257 / 257
+                           [80.3, 96.5]          [80.3, 96.5]
+    nest    394  113       163/394 = 41.4%       163/394 = 41.4%       0.322 / 0.323     109 / 109
+                           [31.8, 50.7]          [31.8, 50.7]
+    n8n     405  144       290/405 = 71.6%       290/405 = 71.6%       0.624 / 0.624     227 / 227
+                           [64.2, 78.3]          [64.2, 78.3]
+    Target in top 10 in CODE and not in ALL ("pushed out"): mast 0/392, nest 0/394, n8n 0/405.
+    Target in top 10 in ALL and not in CODE: 0 in all three. Paired difference CODE-ALL in recall@10:
+    0.0 in all three (interval [0, 0], uninformative).
+    The low recall on nest and n8n is not the docs: it follows the target's name being shared. Recall@10
+    by name (ALL arm): mast unique 95.1% (332/349) vs shared 48.8% (21/43); nest unique 70.2% vs shared
+    21.5%; n8n unique 81.8% (n=280) vs shared 48.8% (n=125).
+  Doc share of ALL's top 10, pooled over slots:
+    mast 414/2,956 = 14.0% (per-query mean 12.8% [9.7, 17.1]; 178 of 392 queries held a doc;
+         bare 17.4%, sig 14.0%, nbr 12.0%)
+    nest 44/3,637 = 1.2% (8 of 394 queries)      n8n 29/3,464 = 0.8% (18 of 405 queries)
+    Against the docs' share of the index: mast 46.9%, nest 5.0%, n8n 4.7%. Docs are UNDER-represented
+    in the top 10 of these queries relative to the corpus, in all three.
+  Target rank worse in ALL than in CODE: mast 2/392, nest 4/394, n8n 0/405. The 2 in mast are both the
+    target src/mcp/server.ts:194 `serve` (queries "serve" and "serve isNeverIndexed server"; ALL rank
+    51 and 42, CODE rank 15; 6 and 5 docs in the ALL window above it). In nest the 4 each lose 1 place
+    with no doc above the target in the window. The reverse (better in ALL than CODE): mast 1, nest 0,
+    n8n 0. Ordering noise: the same query at limit 10 and limit 50 gave a different top-10 order in
+    83/394 nest queries, 68/405 n8n and 0/392 mast (run-arms header; ties in the fused order), so a
+    1-place change is within that noise.
+  Pooled over the three default sets: 0 pushed out in 1,191 queries (450 targets, 309 target files).
+    Rule of three on the 309 files, one-sided 95%: at most about 1.0% of target files (INFERRED; an
+    approximation, not the cluster bootstrap, which is degenerate at zero).
+
+  lowercase set (POST-HOC; ranker D fired on 0 queries in every corpus)
+    corpus  n    clusters  recall@10 ALL    recall@10 CODE   pushed out  worse in ALL (doc above it)  doc share ALL top-10
+    mast    47   24        18/47 = 38.3%    20/47 = 42.6%    2/47        15/47 (13)                   182/453 = 40.2% [31.4, 46.4]
+                           [21.4, 53.5]     [22.0, 59.6]
+    nest    100  89        15/100           15/100           0/100       6/100 (1)                    30/994 = 3.0%
+    n8n     100  98        2/100            2/100            0/100       1/100 (0)                    4/1,000 = 0.4%
+    mast paired CODE-ALL recall@10: +2 queries of 47 (+4.3%, bootstrap [0.0, 8.6], 24 clusters). In
+    mast the median target rank is 51 (censored) in ALL and 26 in CODE; in mast, 39 of 47 queries held a
+    doc in ALL's window. Targets with a unique name: mast 23 (recall ALL 60.9%, 7 worse, 1 pushed out),
+    nest 5, n8n 4. 96 of 100 n8n targets and 95 of 100 nest targets share their name with another
+    declaration, so recall there mostly measures name ambiguity; "worse" is the usable column.
+    Both mast pushed-out targets are `serve`-like bare words (src/mcp/server.ts:194 is one).
+
+  What the docs displace: results in CODE's top 10 that are absent from ALL's top 10 (set difference;
+  not a causal attribution, it includes reordering). Classified by the displaced result's own text.
+    default sets
+      mast  218 results in 93 of 392 queries: 150 (68.8%) a declaration of another symbol whose text
+            does not contain the target's name; 51 (23.4%) a declaration of another symbol that
+            contains the name (call site or body mention); 15 (6.9%) a block chunk without the name;
+            2 (0.9%) a block chunk with it; 0 the target; 0 a same-name declaration.
+            By chunk_type: function 142, interface 43, block 17, type 10, method 4, class_shell 2.
+            CODE-window rank of those results: median 9; 213/218 at rank 6 or lower; 0/218 at rank 1-3.
+      nest  48 in 12 of 394: 25 declaration no mention, 11 call site/body mention, 8 block no mention,
+            4 same-name declaration, 0 target. Median CODE rank 7; 6/48 at rank 1-3.
+      n8n   21 in 15 of 405: 15 declaration no mention, 6 block no mention. Median CODE rank 10.
+    lowercase set
+      mast  116 in 29 of 47: 78 (67.2%) call site/body mention, 31 (26.7%) declaration no mention,
+            3 block with name, 2 the target, 2 a same-name declaration. Median CODE rank 8; 100/116 at
+            rank 6 or lower; 4/116 at rank 1-3. By chunk_type: function 50, class_shell 27,
+            interface 23, method 13, block 3.
+      nest  66 in 37 of 100: 48 call site/body mention, 15 declaration no mention, 3 block.
+      n8n   5 in 5 of 100.
+    "declaration no mention" on the default sets includes results matched on the extra signature or
+    neighbour tokens, not on the name. Docs mostly take the tail of the window (rank 6-10).
+
+  Fewer than 10 results: in mast 184 of 392 default queries returned fewer than 10 in ALL (208 in CODE),
+    nest 59 (60), n8n 118 (118). Where a list is short, a doc fills an empty slot and displaces nothing.
+    In mast 24 queries reach 10 results in ALL only because of docs.
+
+  Real agent queries (mast, n=12, no target, so no recall; descriptive):
+    ALL top-10 doc share 69/114 slots = 60.5%; all 12 queries held a doc. Recorded in the metrics table
+    on the stale index: 47/95 = 49.5% (re-derived here from results_json by file extension; a different
+    index, limits and scopes, so not comparable). Of the 12,
+    ranker D fired on 3, although 10 of the 12 hold a term the eligibility test accepts (stale_files,
+    D072, runIndex, ...): eligible is not the same as matching a declaration name. Code results in
+    CODE's window but not ALL's, by chunk_type: function 43, block 4, interface 7, method 3, type 1.
+    Query 14 (legacyGlobalFirstMatch, a name absent from HEAD code) returned 4 results, all docs.
+
+WHAT THIS SAYS
+  MEASURED, in these three corpora and these generated queries: when the query holds the target's
+  declaration name, ranker D fires and the target is not pushed out of the top 10 by docs, nor ranked
+  lower, apart from 2 of 1,191 queries, both for one lowercase-named target, and 4 one-place shifts in
+  nest within the tie noise. That holds on the docs-heavy corpus (46.9% of chunks are docs, 14.0% of the
+  top-10 slots on these queries). Docs occupy 6-10th places.
+  MEASURED, post-hoc and on one docs-heavy corpus: when the query is a bare lowercase word, ranker D is
+  silent and docs do displace: 40.2% of top-10 slots, 15 of 47 targets ranked lower, 2 pushed out. On
+  nest and n8n (docs 5.0% and 4.7% of chunks) the same query shape gives 3.0% and 0.4% doc share and
+  essentially no rank change.
+  INFERRED from code (fused.ts, section 2.4 of RESEARCH.md): the first result agrees with the RRF
+  arithmetic, a declaration at D rank 1 outscores any FTS-only doc. The second is the case where
+  that arithmetic does not apply. This spike did not test the arithmetic directly; it tested outcomes.
+  What the displaced code results are (MEASURED): other declarations and call sites, at rank 6-10, not
+  the declaration the query names (0 of 218 on the default mast set; 4 of 48 on default nest, all
+  same-name declarations; 4 of 116 in the lowercase mast set, 2 the target and 2 same-name).
+  So where docs displace code they displace the weaker half of the list.
+  BIAS toward ALL, stated plainly: the default queries are built from the target, so every query holds
+  the exact declaration name and ranker D fires by construction (389/392, 394/394 and 405/405 against 3
+  of 12 real queries). A bare exact name is the case ranker D wins. The sig and nbr shapes add tokens
+  that appear in the target's own text, which helps the target in both arms equally. The null on the
+  default sets therefore says "declaration targets are protected when named", not "docs do not matter".
+  BIAS in the lowercase set: the target is one declaration among many sharing the word, so recall is a
+  weak instrument there (nest and n8n at 15% and 2%).
+  The mast corpus is docs-heavy because agents wrote its ADRs and the ADRs quote its symbol names; that
+  vocabulary overlap is built in, so mast is the favourable case for finding displacement.
+  The recorded windows are of the shipped default (limit 10) with no file_pattern or chunk_type.
+
+NOT MEASURED
+  - Whether any doc in a window was useful. No relevance was judged; nothing here says docs are noise.
+  - Token cost of doc results (a doc chunk can run to chunk_split_threshold = 100 lines). tokens_returned
+    was not computed for either arm.
+  - Natural-language / prose queries (question b of RESEARCH.md). None were run.
+  - A target-bearing real-query set. The 12 real queries have no ground truth and come from one repo and
+    two sessions on a different index state.
+  - Displacement when an agent scopes (file_pattern, chunk_type): the real calls did, the arms did not.
+  - Test files: *.test.ts and *.spec.ts are excluded by default, so the code pool is smaller than a
+    repo with its tests indexed; the CODE arm also drops JavaScript chunks (3, 41 and 112 chunks in
+    mast, nest, n8n), not only docs. No target is JavaScript.
+  - A causal attribution of rank loss to docs: "worse" and "displaced" are comparisons of two lists.
+    The "doc above it in ALL's window" count is the nearest thing, and exists only for ranks 1-10.
+  - How many of the nest limit-10 vs limit-50 order differences are RRF ties vs dedup backfill; only
+    the count (83 and 68) is recorded.
+  - Corpora beyond three: nest and n8n are 5% docs, mast 47%; nothing at 15-30%. vscode, directus and
+    the grizzly notes were not indexed.
+  - n8n parity with the CLI was checked on 11 queries, not all; nest on 20, mast on 28 and 16.
+  - No adversarial pass (CLAUDE.md 11.8) was run. Independent checks done: the 'pushed out' and doc
+    share counts were recomputed from the per-query TSVs with awk and agree with analyze.mjs on all six
+    sets; the CLI parity check above. The cluster bootstrap and the classification were not re-derived.
+
+DOES THIS ARGUE FOR A PRE-REGISTERED STAGE 2
+  Not for the question as asked. On queries naming a declaration, displacement of the target is absent
+  at n=1,191 queries, and a registration would be spent confirming a null that the RRF arithmetic already
+  predicts. The action that null supports is the one RESEARCH.md section 6 named: a tool-description
+  hint, not a ranker change.
+  It argues for a narrower stage 2: queries with no declaration-name match (lowercase words, column and
+  concept tokens: 9 of 12 real queries did not fire D) against a docs-heavy corpus, with the outcome
+  being rank of a target in the top 10 and tokens returned. The post-hoc mast lowercase result (15/47
+  worse, 2 pushed out, 40.2% doc share) is the only signal here and it is post-hoc, from one corpus whose
+  docs quote its code. A registration would need to fix:
+    1. Query provenance. Generated queries make D fire by construction. Use real agent queries, or
+       queries written without the target's name in the declaration-name position, with the
+       leakage audit that eval/ab-audit-paraphrase.mjs set precedent for.
+    2. Relevance when the name is shared. Use a gold set of acceptable chunks (any declaration of that
+       name, or a file-level target) so that recall measures docs, not name ambiguity; 96/100 n8n and
+       95/100 nest lowercase targets shared names.
+    3. A noise floor for the decision rule (ADR 010 section 6): the limit-10 vs limit-50 order
+       differs in up to 21% of nest queries, so a one-place rank change cannot be a bar. Simulate the
+       rule actually registered.
+    4. Corpora and their docs. mast's ADR vocabulary overlaps its code by construction; need at least
+       one docs-heavy corpus whose docs were not written by the agents that query it.
+    5. Token cost as a registered secondary, since the one measured displacement here (docs in the tail
+       of the window) is a slot and token cost, not a recall loss.
+    6. What the CODE arm is. A language pre-filter removes JavaScript too; decide whether the product
+       option under test is a language filter, a doc down-weight or a default scope, because the three
+       have different arms.
+    7. The FINDINGS.md section 1 and section 3 check, stated in the registration.
