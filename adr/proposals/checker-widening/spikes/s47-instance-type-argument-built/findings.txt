@@ -1,5 +1,5 @@
 s47: stage 9, first part: a call that returns `InstanceType` of the class it is given
-(`x.f(Tool).run()`), built, reviewed, narrowed, and scored on every corpus but vscode.
+(`x.f(Tool).run()`), built, reviewed, narrowed, and scored on every corpus.
 2026-10-13.
 
 CHECKED FIRST
@@ -39,7 +39,7 @@ THE REVIEW, AND WHY R2 IS NOT s44's
   What a named type is, its own file says. Nothing in the file that declares the method
   does, so the built rule trusts no parameter type at all.
 
-WHAT THAT COSTS (inferred from the code and the text of the corpus; no card)
+WHAT THAT COSTS (inferred from the code and the text of the corpus; the card below agrees)
   The form is declared in three files of vscode and in none of nest or n8n (text search
   for `extends InstanceType<`): instantiation.ts:60, instantiationService.ts:117 and
   instantiationServiceMock.ts:56. Each has, before it,
@@ -51,6 +51,7 @@ WHAT THAT COSTS (inferred from the code and the text of the corpus; no card)
 
 MEASURED, the corpora (run-corpora.sh; before = the cards of 47d8029, s46's run)
   POTENTIAL_CALL, distinct pairs        agree               wrong      lacks
+  vscode                               209,577 -> 209,577   249 -> 249   26,523 -> 26,523
   n8n, 80 projects (out/n8n-80.json)    62,548 -> 62,548    1 -> 1     4,185 -> 4,185
   n8n packages/cli                      23,114 -> 23,114    0 -> 0     1,096 -> 1,096
   n8n packages/core                      1,150 ->  1,150    0 -> 0        54 ->    54
@@ -59,12 +60,13 @@ MEASURED, the corpora (run-corpora.sh; before = the cards of 47d8029, s46's run)
   mast                                   1,394 ->  1,410    0 -> 0        42 ->    42
   mast: the 16 new pairs are the calls made by the four new functions of the extractor
   (out/mast-compare.txt lists them). Every compare says nothing that agreed was lost.
-  vscode: NOT RUN. The index was built; the scorecard was stopped after 47 minutes with
-  7.5 minutes of CPU, the machine being out of memory for other work (swap 32.4 of
-  33.8 GB). The user chose to run it when memory is free.
+  vscode: no pair changed bucket (out/vscode-analysis.txt); absent -> wrong 0. The card
+  was run after the commit of the rule (db3028b), on the index that commit's build made,
+  by a delegated run whose numbers were read again here from the log and the analysis.
+  The first attempt was stopped after 47 minutes with 7.5 of CPU, the machine being out
+  of memory for other work; the second took 260 s (out/run-corpora.out.txt).
 
 NOT CHECKED
-  - vscode's card for this build. "Unchanged" above is an expectation.
   - Whether any single-signature declaration of the form exists in vscode outside the
     three files found by text; the search was for one spelling of the constraint.
   - JavaScript sources, and declarations merged across files.

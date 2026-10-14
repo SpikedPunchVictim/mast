@@ -3002,8 +3002,8 @@ it leaves vscode's `createInstance` unread: all three declarations of it have a 
 signature first (D210). So the 453 pairs of s44 are not placed by this part.
 
 No pair changes on n8n (80 projects, cli, core), nest or the shapes fixture, and mast gains
-the 16 pairs of the new code. vscode's card was not run, for want of memory on the machine;
-it is expected unchanged and that is not measured.
+the 16 pairs of the new code. vscode's card, run after the commit once the machine had
+memory, is unchanged pair for pair (209,577 agree, 249 wrong, 26,523 lacking).
 
 Stage 9b, not built: ask the type of the signature before in its own file. The index holds
 every class's and interface's field names (`symbols.fields`); a required field that a
