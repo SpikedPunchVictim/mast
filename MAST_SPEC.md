@@ -3268,7 +3268,13 @@ is the class: not in a subclass, where the field is a member of what `this` is a
 has no stored type; not under a `this` parameter that names another type; not in
 JavaScript; and not for an initializer that starts at any other name
 (`make(new X())`, `other.make(new X())`), which is read in the class's scope and not
-in the scope of the method the call is in. The names written as the initializer's
+in the scope of the method the call is in. The one other start that is read is a call
+of a function by its bare name with no name written in its arguments
+(`private readonly count = obs(1)`): `this.count.get()` is then
+`obs(1).get()`, a method of what the function declares it returns, placed by the rules
+for a call of a function. A method that has a local or a parameter of the name, a
+nested function with a `this` of its own, and `(await this.count).get()` get no edge
+from it. The names written as the initializer's
 arguments are read with the parameters of the method the call is in: a method with a
 parameter named `Emitter` gets no edge from `this.onDone.fire()`, where the compiler
 reads the class. When the initializer is no chain the rules can read, the field is

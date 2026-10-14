@@ -1,0 +1,55 @@
+G05 records 891, distinct pairs 891
+G05 pairs, before -> after: { 'lacks -> agree': 873, 'lacks -> lacks': 18 }
+moved to agree, by callee: [
+  [
+    'src/vs/base/common/observableInternal/base.ts:ISettable.set',
+    419
+  ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get',
+    314
+  ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read',
+    50
+  ],
+  [
+    'extensions/copilot/src/util/vs/base/common/observableInternal/base.ts:ISettable.set',
+    19
+  ],
+  [
+    'src/vs/base/common/observableInternal/observables/observableSignal.ts:IObservableSignal.trigger',
+    18
+  ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.map',
+    15
+  ],
+  [
+    'extensions/copilot/src/util/vs/base/common/observableInternal/base.ts:IObservableWithChange.get',
+    10
+  ],
+  [
+    'extensions/copilot/src/util/vs/base/common/observableInternal/base.ts:IObservableWithChange.read',
+    7
+  ]
+]
+still lacking, by callee: [
+  [ 'src/vs/base/common/observableInternal/base.ts:ISettable.set', 9 ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get',
+    5
+  ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read',
+    3
+  ],
+  [
+    'src/vs/base/common/observableInternal/base.ts:IObservableWithChange.recomputeInitiallyAndOnChange',
+    1
+  ]
+]
+all moves between buckets, whole card: { 'lacks -> agree': 901 }
+newly wrong: 0 []
+agree lost: 0 []
+lacks -> agree, whole card: 901  of them not in G05: 28

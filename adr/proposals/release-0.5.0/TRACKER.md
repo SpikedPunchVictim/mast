@@ -43,7 +43,7 @@ the cause.
 
 | # | Group | Pairs | Recorded in | Status |
 |---|---|---|---|---|
-| L1 | A field set from a function call (G05) | 891, probe | s52 | open |
+| L1 | A field set from a function call (G05) | 891, probe | s52, s57 | done: 873 of 891 agree (+901 overall, wrong unchanged). Left: 17 inherited fields; initializers that write a name in their arguments are deliberately not read |
 | L2 | `ns.T` annotations and `extends ns.X` | 808, probe | s52 | open |
 | L3 | A class declared inside a function | 1,636, probe | s52 | open |
 | L4 | An object type literal | 515, probe | s52 | open |

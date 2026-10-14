@@ -47,7 +47,7 @@ export class Box {
     );
   });
 
-  it('reads the annotation and not the initializer when a field has both, and nothing from an initializer that is not `new X()`', async () => {
+  it('reads the annotation and not the initializer when a field has both, and nothing from a call that does not return a class (a function that does is read: field-from-call-edges)', async () => {
     writeFiles(dir, {
       'src/store.ts': STORE,
       'src/box.ts': `import * as stores from './store.js';
@@ -75,6 +75,7 @@ export class Box {
         'POTENTIAL_CALL src/box.ts:Box -> src/store.ts:Store',
         'POTENTIAL_CALL src/box.ts:Box -> src/store.ts:Store.open',
         'POTENTIAL_CALL src/box.ts:Box.a -> src/store.ts:Other.get',
+        'POTENTIAL_CALL src/box.ts:Box.b -> src/store.ts:Store.get',
         'POTENTIAL_CALL src/box.ts:make -> src/store.ts:Store',
       ],
       ['POTENTIAL_CALL'],

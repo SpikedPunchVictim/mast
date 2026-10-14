@@ -1,0 +1,76 @@
+s57: L1 / G05 closed (a field with no annotation, set from a call of a function, is read as what the function declares it returns), measured on vscode, 2026-10-14.
+
+THE CHANGE   [measured: diff]
+  src/ast/extractors/typescript.ts resolveFieldSource: the existing field-source path (names.fieldSources, built by collectFieldSources for a
+  public_field_definition with no type_annotation and a call_expression initializer) only accepted an initializer written on `this`
+  (`this._register(..)`).  It now also accepts a call of a function by its bare name (parseReceiver gives `returned: true`), and then hands the
+  call to resolveCallSite exactly as resolveLocalSource does for a local const: the same `return_type` resolution, so the guards for overloads,
+  an unconstrained type parameter, a union, `any`, a type-predicate and a return type named through a namespace are the ones valueThroughChain
+  already applies (populate.ts) -- no second mechanism.  Three extractor-side guards:
+    - site.ownThis        a nested function with a `this` of its own is not the object whose field this is.
+    - isOnAnAwaited       `(await this.f).m()` is not read, as for a local const (D185): `await` of a value with a `then` gives something else.
+    - an argument name    if the initializer's call writes any name in its arguments (`keep(new X())`, `make(x)`), nothing is read: those names
+                          resolve in the scope of the method the call is in, which is not the field initializer's scope.
+  A local or parameter of the method with the callee's name is already refused by resolveName.
+  MAST_SPEC.md "What a field or a parameter holds" updated (it said an initializer starting at any other name is not read).
+  Pins:
+    src/indexer/__tests__/field-from-call-edges.test.ts (new, 3 tests)
+      "reads the field as what the function declares it returns, through the interface and its parents"  fields from make(), arrow(), a static
+          field, both() (Both extends Reader, Writer: viaD reaches Reader.read and Writer.write), over('x') (overloads that all return Other).
+          RED before [measured]: "expected [ ...(13) ] to deeply equal [ ...(19) ]", the six missing Box.via* -> Tool.run / Reader.read /
+          Writer.write / Other.run edges.  Green after.
+      "stores no edge where the name in the initializer is not the function at the call"  RED before [measured]: Box.anArrow -> Tool.run missing
+          (the arrow keeps `this`; the test's other methods -- a parameter and a local named `make`, an alias, two functions with their own
+          `this`, an awaited thenable -- must get nothing).  Green after.
+      "stores no edge where the function does not say one type, as for a local constant"  inferred / union / generic(1) / split (two return
+          types) / any / `t.Tool` through a namespace / Promise<Tool>, un-awaited and awaited.  A GUARD: it passed before the change (nothing was
+          read) and passes after.
+      Mutations [measured]: without `site.ownThis` the ownThis and ownThisCalled methods get Tool.run (test 3 fails); without `isOnAnAwaited`
+          awaitedThenable gets Thenable.run (test 3 fails); without the argument-name guard src/indexer/__tests__/given-argument-edges.test.ts
+          "notOnThis" gets Emitter.fire (that test fails; it is the existing pin for that guard).
+    src/indexer/__tests__/field-binding-edges.test.ts: one expectation changed.  `private made = make()` was pinned as "no edge" (a limit,
+          not a property); Box.b -> Store.get is now expected, and the title says so.
+  An isSameDeclaration(names, root, value, site.call) check was tried and REMOVED: with it deleted no test, of the five shadowing forms tried
+  (parameter, local function, alias const, nested this, awaited), changed; resolveName's null for a local or a parameter covers them.
+  pnpm gate [measured]: exit 0, 172 test files, 2,917 tests passed.
+
+HOW IT WAS RUN
+  index:  node dist/cli/index.js index $T/vscode-ref --state-dir $T/l1/state-vscode   (dist/ built by pnpm gate from the change; 10,180 files
+          indexed, 399,383 ms).  State deleted afterwards.
+  score:  node --max-old-space-size=12000 eval-suite/graph-scorecard.mjs run --root $T/vscode-ref --tsconfig src/tsconfig.json
+          --db $T/l1/state-vscode/graph.db --label L1 --out $T/l1/vscode.json   (89,447 ms, peak rss 1,721 MB; corpus_hash bb7a264f... equals
+          the D218 card's).
+  compare: against $T/d218/vscode.json (label D218).  compare.out.txt = its output, ANSI and paths stripped.
+  g05-moved.mjs / g05-moved.out.txt: the 891 G05 pairs of s52 (tally.mjs's rule, re-applied after G01-G04; it reproduces 891 records, 891
+          distinct pairs) looked up in both cards, and the whole-card moves.  outside-g05.mjs / outside-g05.out.txt: the movers that are not G05.
+
+RESULT   [measured]
+  edge: POTENTIAL_CALL   agree 210,770 -> 211,671 (+901)   wrong 249 -> 249 (0)   lacks 25,330 -> 24,429 (-901)   extra 0 -> 0
+  Verdict line: "PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed."  Buckets moved: lacks -> agree, 901, and nothing else.
+  Newly wrong pairs: 0 (set difference of the wrong lists).  Agreeing pairs lost: 0 (set difference of the agree lists).
+  G05 (891 pairs): lacks -> agree 873, lacks -> lacks 18.  By callee, moved: ISettable.set 419 (+19 in the copilot copy), IObservableWithChange.get
+          314 (+10), .read 50 (+7), IObservableSignal.trigger 18, .map 15.
+  The other 901 - 873 = 28 movers are not G05 (outside-g05.out.txt): 11 `this.<m>()...` chain receivers, 5 un-annotated fields set from a call that
+          s52 classed differently (4 from a method of the package, 1 static field from a function), 2 fields with no initializer, and 10 singles
+          of other roots (a local const, a parameter, a destructured binding, a getter, a callback parameter).  Their causes are NOT
+          established; they are pairs whose other sites now resolve through the changed path, or that s52's one record per pair
+          classed under another rule.  [inferred]
+  The by-shape rows of the compare: return_type agree +957, field_type -27, parameter_type -3, this_method -26.  957 = 901 + 56: 56 pairs
+          that agreed before under another label are labelled return_type now.  Why the label changes is NOT established (the pair loses
+          no agreement; the label looks like it follows one site of the pair).
+
+STILL LACKING (G05, 18)   [measured that they lack; the reason is read from s52's records, not probed]
+  17 are INHERITED fields (the field is declared in a parent class: names.fieldSources is the class's own fields only, and the
+  existing `this.make(..)` rule stops there too, per MAST_SPEC).  1 is an own field: this._isVisibleDelayed in
+  inlineEditsLongDistanceHint.ts:151, recomputeInitiallyAndOnChange; not opened here.
+
+INFERRED
+  The no-new-wrong result is expected from the reuse of the local-const path (same writer, same guards) and from the three extractor guards;
+  it is measured on vscode only.
+
+NOT MEASURED
+  - Any corpus other than vscode (mast, n8n, nest, directus cards were not re-run).
+  - An initializer with an argument name (`obs(x)`, `derived(this, ...)` with a name inside): left unread on purpose, so G05 pairs with
+    such initializers are in the 18 or were not in G05's 891.  How many vscode fields have a bare-name call with a name in its arguments
+    is not counted here; that is the size of the next step (read the argument names in the scope of the initializer).
+  - Index size or timing (index wall 399 s here vs 873 s for D218's, from a different load; not comparable).

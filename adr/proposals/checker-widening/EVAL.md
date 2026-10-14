@@ -600,3 +600,13 @@ Result: `findings.txt`. One card had 1,337 program files where the others had 1,
 | `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, then compared with the s54 (D218) card (`compare.out.txt`). |
 
 Result: `findings.txt`. Every line is unchanged (agree 210,770, wrong 249, lacks 25,330), with no agreeing pair lost and nothing newly wrong. The unit tests pin the fix; this corpus does not, since the shape moves no scored key on vscode. How often the shape occurs there was not counted.
+
+## s57 — L1 / G05: a field set from a call of a function, measured on vscode (`spikes/s57-l1-field-from-call/`)
+
+| Instrument | What it does |
+|---|---|
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the change, then compared with the D218 card (`compare.out.txt`). |
+| `g05-moved.mjs` | Looks up s52's 891 G05 pairs (tally.mjs's rule, applied after G01–G04) in two cards, and lists the moves across the whole card, new wrong pairs and lost agreeing pairs. Needs the two cards and s52's `why-lacking-pairs.jsonl.gz`. |
+| `outside-g05.mjs` | Lists the pairs that moved but are not G05, with s52's record where one exists. |
+
+Result: `findings.txt`. agree +901, lacks −901, wrong 249 unchanged, and no agreeing pair lost. 873 of the 891 G05 pairs now agree. 17 of the 18 that still lack are inherited fields (read from s52's records, not probed). The compare was reproduced before commit, with the patch applied on top of D178.

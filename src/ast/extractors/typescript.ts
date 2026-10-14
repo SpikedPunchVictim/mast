@@ -3354,12 +3354,30 @@ function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: L
 /**
  * `method` called on a field of the class, read as called on the call the
  * field was set from (`this.a.m()` as `this.make(new X()).m()`). Only a call
- * written on `this`: any other name in a field's initializer is read in the
- * class's scope, which is not the scope of the method the call is in.
+ * written on `this`, or a call of a function by a bare name (s57): any other
+ * name in a field's initializer is read in the class's scope, which is not the
+ * scope of the method the call is in.
  */
 function resolveFieldSource(env: LocalTypeEnvironment, site: CallSite, value: SyntaxNode, method: string, names: ScopeNames): ResolvedCall | null {
   const parsed = parseReceiver(unwrapValue(value), method);
-  if (parsed === null || parsed.receiver?.split('.')[0] !== 'this') return null;
+  if (parsed === null) return null;
+  // A call of a function (`= make()`) is read as the same call held in a local
+  // constant is (`resolveReturned`, then the declared return type when the edge
+  // is stored). `make` is read where the method calls, and a local or a
+  // parameter of the method that shares the name is not the function the field
+  // was set from: `resolveName` returns null for both. `this` has to be the
+  // class's (a nested function with its own `this` is not the object whose
+  // field this is), and `(await this.f).m()` is not read, as for a constant
+  // (D185): what `await` gives is not what the field holds when that has a `then`.
+  if (parsed.returned === true) {
+    const root = parsed.receiver;
+    if (root === null || site.ownThis || isOnAnAwaited(site.call)) return null;
+    // A name written in an argument (`keep(new X())`, `keep(x)`) is read where
+    // the method calls, which is not the scope of the field's initializer.
+    if (parsed.through?.some((step) => step.written?.some((argument) => argument !== null) === true) === true) return null;
+    return resolveCallSite(env, site, parsed, names);
+  }
+  if (parsed.receiver?.split('.')[0] !== 'this') return null;
   // A call is a step of a chain, and a chain is never read through a field again.
   return resolveCallSite(env, site, parsed, names);
 }

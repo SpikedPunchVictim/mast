@@ -1,0 +1,21 @@
+moved 901, outside G05 28
+{
+  'own field un-annotated | = call of a method (same package), DECLA | ': 3,
+  'own field with no annotation and no initializer |  | ': 2,
+  'this.b.b | root: this | ': 5,
+  'class, static side; own static field un-annotated | = call of a function (same package), dec | ': 1,
+  'this.b.b().b | root: this | ': 1,
+  'this.b.b()?.b.b | root: this | ': 1,
+  'this.b.b() | root: this | ': 3,
+  'this.b.b()?.b | root: this | ': 1,
+  'own field un-annotated | = call of a method (same package), decla | ': 1,
+  'own getter, inferred return |  | ': 1,
+  'parameter, un-annotated | of a callback passed as an argument | ': 1,
+  'a?.b.b | root: local const, un-annotated | ': 1,
+  'destructured binding | from an un-annotated parameter | ': 1,
+  'a.b.b | root: local const, un-annotated | ': 1,
+  'a.b | root: parameter, annotated | ': 1,
+  'local const, un-annotated | = this.field | ': 1,
+  'a.b | root: parameter, un-annotated | ': 2,
+  'a.b.b | root: parameter, un-annotated | ': 1
+}

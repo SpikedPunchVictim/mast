@@ -57,6 +57,9 @@ when the index was built by another schema version.
     on a class passed as an argument or by `InstanceType` (the fixed rows among
     D177 to D214; D185 to D188 and D192 are still open);
   - a method of a `this` parameter (D170).
+  - a method called on a class field with no type annotation that is set from a call of a function
+    (`private readonly x = obs(1)`, then `this.x.get()`), read from the return type the function
+    declares; on vscode this added 901 edges the compiler agrees with and no wrong one.
 - `mast_signature` gives type context for a type imported under an alias or through a
   re-export, and for a type name however it is spelled (D114, D149).
 - `mast_search`'s description, the server instructions, `mast prime` and the skill say how to
