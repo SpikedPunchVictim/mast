@@ -10,11 +10,12 @@ import { chunkId, sha256 } from './typescript.js';
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 
 /**
- * Fence line: a run of 3+ backticks or tildes, then the info string (empty on a closer). The
+ * Fence line: up to three spaces (a tab makes indented code, CommonMark counts it as four
+ * columns), a run of 3+ backticks or tildes, then the info string (empty on a closer). The
  * info string is lazy and the tail `\s*` so a CRLF line's `\r` stays out of it: `.` does not
  * match `\r`, and a fence ending in one would otherwise never match or never be bare.
  */
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})(.*?)\s*$/;
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*?)\s*$/;
 
 /** Front matter delimiter: `---` alone on its line. */
 const FRONT_MATTER_RE = /^---\s*$/;

@@ -161,6 +161,12 @@ describe('MarkdownExtractor', () => {
     expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
   });
 
+  // CommonMark counts a tab as four columns, so a tab before ``` makes indented code, not a fence.
+  it('a fence line indented with a tab is not a fence', () => {
+    const chunks = extract('# A\n\n\t```\n# H\n```\n\n# B\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > H', 'doc.md > B']);
+  });
+
   it('reads fences in a file with CRLF line endings', () => {
     const chunks = extract('# A\r\n\r\n```bash\r\n# inside\r\n```\r\n\r\n# B\r\n');
     expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
