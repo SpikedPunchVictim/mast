@@ -53,8 +53,9 @@ the cause.
 | L8 | Unions | 2,516, no probe | s52 | open |
 | L9 | G23 "declared", cause unknown | 1,265 | s53 | open |
 
-L7–L9 need type inference or a diagnosis first. They are worked last, and the release does not
-wait on them: each ends either fixed or `deferred` with what was learned.
+L7–L9 need type inference or a diagnosis first. Decided 2026-10-14 (the user agreed to the
+recommendation): code freezes once D185–D192, D210 and L2–L6 are closed. L7–L9 are diagnosed, not
+fixed, for 0.5.0, and deferred to 0.5.1 with what was learned recorded here.
 
 
 ## M3 finding
