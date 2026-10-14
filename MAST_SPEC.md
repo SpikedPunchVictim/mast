@@ -2385,8 +2385,10 @@ Rules:
   `symbol_name` is the file name alone. A file with no headings is one
   preamble chunk.
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
-  headings (`===`/`---` underlines) are not recognised — this repo's docs use
-  ATX exclusively.
+  headings (`===`/`---` underlines) are not recognised. Spike s55 of
+  `adr/proposals/checker-widening/` counted 11 underlines in 4 of 4,488 files
+  across six roots, 2 of them not meant as headings, so supporting them would
+  trade 9 headings for 2 wrong ones.
 - A fence is 3+ backticks or tildes after at most three spaces; a backtick
   fence whose info string holds a backtick is not one (` ```inline``` ` is code
   text). It closes as CommonMark has it: on a fence of the same character, at
@@ -2400,7 +2402,9 @@ Rules:
   `---`, line 1 is an ordinary line. A document that opens with a `---` rule
   and has another later loses the headings between them, as Jekyll reads it
   too; no such document was found among 1,469 that open with `---` (spike s51
-  of `adr/proposals/checker-widening/`). `...` does not close front matter.
+  of `adr/proposals/checker-widening/`). `...` does not close front matter,
+  and `+++` TOML front matter is not recognised; s55 found neither in 4,488
+  files.
 - A leading byte-order mark is dropped (D217), and CRLF line endings read the
   same as LF.
 - `is_exported` is always `false` — `only_exported: true` searches exclude
