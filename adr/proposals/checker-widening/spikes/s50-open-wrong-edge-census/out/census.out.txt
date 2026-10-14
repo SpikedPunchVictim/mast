@@ -1,0 +1,7 @@
+exit 0
+vscode-ref files 12577 {"D178":26,"D185":15,"D186/D192":163,"D187":323,"D188":0} D178 used 18 D186/D192 relative 0
+n8n-ref files 22736 {"D178":31,"D185":1,"D186/D192":36,"D187":234,"D188":1} D178 used 16 D186/D192 relative 10
+nest-ref files 1728 {"D178":0,"D185":0,"D186/D192":1,"D187":20,"D188":0} D178 used 0 D186/D192 relative 0
+directus-ref files 3220 {"D178":5,"D185":0,"D186/D192":9,"D187":33,"D188":0} D178 used 2 D186/D192 relative 0
+
+[exited with code 0]

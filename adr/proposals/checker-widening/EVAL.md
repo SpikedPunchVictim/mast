@@ -519,3 +519,11 @@ Result: `findings.txt`. vscode gains 420 agreeing pairs (209,577 to 209,997) and
 
 Result: `findings.txt`. vscode 577 pairs from lacks to agree, 0 newly wrong, nothing lost (card run after the commit, once the machine had memory). n8n, nest, the shapes fixture and mast's own source: no pair wrong, nothing lost. A review before the commit gave D213 and D214, both fixed.
 
+
+## s50 — how often the corpora have the shape of each open wrong-edge defect (`spikes/s50-open-wrong-edge-census/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `census.mjs` | Parses every source file of each corpus (no checker, no index) and lists the sites with the shape of D178, D185, D186/D192, D187 and D188. | the JSON it is given; the kept copy is `out/census.json` |
+
+Result: `findings.txt`. Upper bounds of 0 to 323 sites per defect per corpus; none of them shares a caller with a wrong pair on the vscode, n8n cli or nest cards, so no wrong pair on those cards comes from the six.

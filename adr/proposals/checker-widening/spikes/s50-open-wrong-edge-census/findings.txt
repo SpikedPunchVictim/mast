@@ -1,0 +1,66 @@
+s50: how often the corpora have the shape of each open wrong-edge defect (D178, D185,
+D186, D187, D188, D192), before choosing which to fix. 2026-10-14.
+
+CHECKED FIRST
+  FINDINGS.md §1 (unread data) and §3 (dead hypotheses): nothing on these shapes; FINDINGS
+  indexes the search experiments, not the resolver. Each of the six rows says "not counted
+  on a corpus".
+
+WHAT WAS RUN
+  census.mjs: parse only (no checker, no index), every .ts/.tsx/.js/.mjs/.cjs file under
+  each corpus root but node_modules, .git and out*. A site is a place with the defect's
+  shape; whether mast stores an edge there, and whether the compiler names another target,
+  is not asked, so every count is an upper bound. Checked first on a five-file project of
+  the six rows' own reproductions: each shape found (out of the census-probe, not kept).
+  mast's own repository was run and dropped: its 58,767 files are fixtures, dist and
+  scratch, among them the tests written for these defects.
+
+MEASURED, sites (out/census.out.txt; every site listed in out/census.json)
+                     files    D178 (used)   D185   D186/D192 (relative)   D187   D188
+  vscode            12,577     26 (18)       15     163 (0)                323     0
+  n8n               22,736     31 (16)        1      36 (10)               234     1
+  nest               1,728      0 (0)         0       1 (0)                 20     0
+  directus           3,220      5 (2)         0       9 (0)                 33     0
+
+MEASURED, against the cards (vscode s65, n8n cli s65, nest s65; the files each card scores)
+  A wrong pair's caller is in the file of its call site, so a site that gives a wrong pair
+  shares a file with one. vscode's 249 wrong pairs are in 134 files; n8n cli and nest have
+  none. Sites in a file with a wrong pair: D187 6, every other defect 0. The six D187 sites
+  are 3 in the colorize fixture test-checker.ts (scored; an annotation
+  `ExportDeclaration & { readonly isTypeOnly: true; … }`, whose 9 wrong pairs are callers
+  `SymbolTrackerImpl.report*` calling `onDiagnosticReported`, not through it) and 2 in
+  fileService.ts, whose 3 wrong pairs are callers `cloneFile` and `doMoveCopy`, not the
+  functions that hold the intersections (`doReadFileStream`, `createWatcher`), and 1 in
+  historyService.ts (a field of an interface; the file's one wrong pair is
+  `editorPane.getSelection()` in `notifyNavigation`). So no wrong pair on these cards
+  comes from any of the six.
+
+READ AT THE SITES (spot reading, not every site)
+  - D178, every "used" site listed in vscode, n8n and directus: the lazy-load idiom,
+    `import type { X } from 'pkg'` then `const { X } = await import('pkg')` and `new X()`
+    (n8n posthog/index.ts:15,56; eval-insights.service.ts:1,277; vscode's are `http`,
+    `https`, `monaco`, `ts` the same way). The value is the class the type names, so the
+    edge the defect stores goes where the compiler's does. Inferred from the text: none
+    of these sites was asked of the compiler.
+  - D185, vscode's 15: each awaited name is, by its name and use, a Promise
+    (`(await this.provider).getChildren`, `(await resolvedResources).join`). A Promise has
+    no member of the called name, so the defect would store no edge, not a wrong one.
+    Inferred; no checker run.
+  - D186/D192, n8n's 10 relative ones: each adds a property to `ServiceHelpers` in
+    packages/testing; a call through it is lacking, not wrong. 142 of vscode's 163 augment
+    the `vscode` module (the proposed API .d.ts files) and are used from extensions/, which
+    no card scores. Unmeasured.
+
+WHAT THIS SAYS
+  On the code the cards score, the six open defects cost no wrong pair (measured). Where
+  the shapes occur, what was read gives either the right target or none (inferred). They
+  stay real defects with reproductions; fixing them is correctness on code not seen yet,
+  with no measured gain on these corpora, and a guard for D187 could cost agreeing pairs
+  at its 610 sites.
+
+NOT MEASURED
+  - The files no card scores: vscode's extensions/ and build/, n8n beyond cli and core
+    (n8n's 80-project run has 1 wrong pair; not matched here).
+  - The JavaScript of every corpus: no card scores JavaScript.
+  - Whether any D185 site's type has its own `then`, and whether any augmentation of
+    `vscode` redeclares a method the base declares.
