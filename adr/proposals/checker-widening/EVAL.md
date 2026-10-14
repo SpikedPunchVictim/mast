@@ -517,5 +517,5 @@ Result: `findings.txt`. vscode gains 420 agreeing pairs (209,577 to 209,997) and
 | `run-corpora.sh` | As s48's, comparing with the cards of 244b8ee. `SKIP_VSCODE=1` stops before vscode. | `$T/s65/`; the kept copies are in `out/` |
 | `mutants.py` | 24 mutations of R3 against four test files. | stdout; `out/mutants.out.txt` |
 
-Result: `findings.txt`. n8n, nest, the shapes fixture and mast's own source: no pair wrong, nothing lost. vscode not yet scored (memory). A review before the commit gave D213 and D214, both fixed.
+Result: `findings.txt`. vscode 577 pairs from lacks to agree, 0 newly wrong, nothing lost (card run after the commit, once the machine had memory). n8n, nest, the shapes fixture and mast's own source: no pair wrong, nothing lost. A review before the commit gave D213 and D214, both fixed.
 

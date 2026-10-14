@@ -3034,7 +3034,8 @@ leads to. That covers s44's `this._register(this.inst.createInstance(X))` and ev
 call with a declared return type. A review found a name inside it read in the wrong scope
 (D213) and a cost exponential in constants (D214); both are fixed and pinned.
 
-n8n, nest and the shapes fixture do not move, as s44 expected. vscode, where s44 counted at
-least 293 pairs, is not scored yet: its card starved for memory and waits for a run with
-memory free.
+n8n, nest and the shapes fixture do not move, as s44 expected. On vscode, where s44 counted
+at least 293 pairs, 577 pairs move from lacking to agreeing, none becomes wrong and none that
+agreed is lost (209,997 -> 210,574 agree, 249 wrong, 26,103 -> 25,526 lacking). The card was
+run after the commit once the machine had memory.
 

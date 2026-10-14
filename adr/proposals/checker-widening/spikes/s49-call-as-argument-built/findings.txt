@@ -1,6 +1,6 @@
 s49: R3 built: a call written as the argument of a call that returns its argument is read
 as the chain it is (`this._register(this.inst.createInstance(Tool)).run()`,
-`s.add(m.make()).run()`). Reviewed, fixed, scored on every corpus but vscode. 2026-10-13.
+`s.add(m.make()).run()`). Reviewed, fixed, scored on every corpus. 2026-10-13; vscode 2026-10-14.
 
 CHECKED FIRST
   s44 sized R3 at 293 vscode pairs (a lower bound: only a pair's first site), and named
@@ -49,6 +49,7 @@ THE REVIEW (before the commit; reproduced here as failing tests first)
 MEASURED, the corpora (run-corpora.sh with SKIP_VSCODE=1, on the final build; before =
 the cards of 244b8ee)
   POTENTIAL_CALL, distinct pairs        agree               wrong    lacks
+  vscode                               209,997 -> 210,574   249 -> 249   26,103 -> 25,526
   n8n, 80 projects (out/n8n-80.json)    62,548 ->  62,548   1 -> 1    4,185 -> 4,185
   n8n packages/cli                      23,114 ->  23,114   0 -> 0    1,096 -> 1,096
   n8n packages/core                      1,150 ->   1,150   0 -> 0       54 ->    54
@@ -58,12 +59,24 @@ the cards of 244b8ee)
   mast: 25 pairs new, 10 gone, all calls of the functions this change added or split
   (`resolveThroughChain` into `valueThroughChain`). Every compare ends PASS.
   The build before the review's fixes gave the same figures on these five.
+  vscode: 577 pairs lacks -> agree and no other pair changed bucket; absent -> wrong 0
+  (out/vscode-analysis.txt; out/vscode-compare.json lists all 577). By how the call is
+  written: ident.m() 543 (510 other file, 33 same), expr.m() 22, this.field.m() 12. By
+  the rule that stored the edge: new_expression +232, parameter_type +202, this_method
+  +150; 7 pairs that already agreed are now stored under another rule (field_type -6,
+  static_method -1), none lost. Card run after the commit of R3 (0452837), on its build,
+  by a delegated run; the numbers above were read again here from the kept outputs, and
+  three of the 577 opened in the source: `disposables.add(quickInputService
+  .createInputBox())` then `inputBox.hide()`, `this._register(this.mainInstantiationService
+  .createInstance(SharedProcess, …))` then `sharedProcess.connect()`, and
+  `this._register(loggerService.createLogger(…))` then `logger.getLevel()`.
+  577 is above s44's lower bound of 293. How the 577 divide between s44's 293 and its
+  1,882 unsized sites was not checked.
 
 NOT MEASURED
-  - vscode, the only corpus s44 expects R3 to move. Its card was started on the build
-    before the review's fixes and stopped after 60 minutes starved of memory (swap 30.1
-    of 30.7 GB used, 86 MB resident, 13% CPU). To run when memory is free:
-      SKIP_VSCODE= T=… R=… sh run-corpora.sh   (or only its last block)
+  - vscode on the build before the review's fixes: that card was stopped after 60
+    minutes starved of memory (swap 30.1 of 30.7 GB used, 86 MB resident, 13% CPU). Only
+    the final build was scored on vscode, above.
   - Index cost. out/index-durations.txt: the final build's index times are 4 to 5 times
     those of 244b8ee on every corpus, the 88-file shapes fixture among them (337 ms ->
     1,416 ms). Measured afterwards on the mast repository, one after another at load

@@ -14,3 +14,8 @@ n8n-core card exit 0
 n8n-core compare exit 0
 n8n-80 exit 0
 ALLDONE without vscode
+vscode, run alone after the commit of R3 (0452837) on its build, 2026-10-14T07:30Z to 07:55Z:
+vscode index exit 0 (10,180 files, 584,272 ms)
+vscode card exit 0 (wall_ms 845909, peak_rss_mb 1711)
+vscode analysis exit 0
+vscode compare exit 0
