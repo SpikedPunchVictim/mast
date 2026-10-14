@@ -583,3 +583,12 @@ Result: `findings.txt`. agree +196, lacks −196, wrong 249 unchanged, no agreei
 | `census.mjs [--hits]` | Walks `*.md` in the six roots of s51 (symbolic links not followed) and counts setext underlines, `+++` front matter, and `---` front matter closed by `...`, outside fences and front matter. | stdout; kept as `census.out.txt` |
 
 Result: `findings.txt`. 4,488 files (s51's 4,487 plus `CHANGELOG.md`). Setext: 11 underlines in 4 files, 9 meant as headings and 2 not. `+++` front matter: 0 files. `...` closer: 0 files. Recounted with an independent awk scan before commit, and it agreed. That scan's one extra hit, vscode `test.md:79`, sits under a thematic break and is correctly rejected.
+
+## s58 — D203, why one nest card had a smaller program (`spikes/s58-d203-program-drift/`)
+
+| Instrument | What it does |
+|---|---|
+| `probe.mjs` | Builds a corpus's program the way `graph-scorecard.mjs run` did before the fix, and counts its files inside and outside the root. |
+| `graph-scorecard.mjs run` / `compare` (changed) | `run` records `program_files_hash` and builds its program with `configFilePath`. `compare` refuses cards of one corpus whose programs differ. |
+
+Result: `findings.txt`. One card had 1,337 program files where the others had 1,451, because of the directory `run` was launched from, through the default `typeRoots`. A load hypothesis was refuted by 12 runs under load average up to 76. Reproduced before commit: nest 1,141 against 1,027 by launch directory, and vscode 8,331 either way.

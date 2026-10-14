@@ -118,7 +118,37 @@ function refusalsOf(before, after) {
     if (before[field] !== after[field]) reasons.push(`${field} differs: ${JSON.stringify(before[field])} and ${JSON.stringify(after[field])}`);
   }
   if (after.scored_typescript_files === 0) reasons.push('the second scorecard scored no file');
+  reasons.push(...programRefusalsOf(before, after));
   return reasons;
+}
+
+/**
+ * D203: two runs over the same files (`corpus_hash`) built programs of 1451 and 1337 files,
+ * and the smaller one's reference lacked three pairs. `corpus_hash` covers the files
+ * scored, not the files the compiler pulled in (declarations, `@types`, anything outside
+ * the corpus), so it cannot see this.
+ *
+ * Refused rather than failed: with the same inputs the program should be the same, so a
+ * difference is the reference changing under the measurement, and every move in the
+ * comparison is then unattributable to the change under test, not a verdict on it.
+ * Checked only when the corpus is the same: when the files changed, the program is
+ * expected to change with them.
+ *
+ * `program_files_hash` is compared when both cards have it; a card from before it was
+ * recorded has only the count, which is compared instead. A card with neither is not
+ * checked, because there is nothing to compare, and that is a gap and not a pass.
+ */
+function programRefusalsOf(before, after) {
+  if (before.corpus_hash === undefined || before.corpus_hash !== after.corpus_hash) return [];
+  if (before.program_files_hash !== undefined && after.program_files_hash !== undefined) {
+    return before.program_files_hash === after.program_files_hash
+      ? []
+      : [`the compiler's program holds a different set of files over the same corpus (${before.program_source_files ?? '?'} and ${after.program_source_files ?? '?'} files)`];
+  }
+  if (before.program_source_files === undefined || after.program_source_files === undefined) return [];
+  return before.program_source_files === after.program_source_files
+    ? []
+    : [`the compiler's program holds ${before.program_source_files} and ${after.program_source_files} files over the same corpus`];
 }
 
 const COLUMNS = ['reference', 'mast', ...BUCKETS];

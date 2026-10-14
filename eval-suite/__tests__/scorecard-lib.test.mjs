@@ -116,6 +116,67 @@ describe('compareScorecards', () => {
     expect(result.pass).toBe(false);
   });
 
+  // D203: one run of four over the same corpus built a program of 1337 files where the
+  // others had 1451, and its reference was three pairs smaller. The corpus hash covers the
+  // files scored, not the files the program was built from.
+  describe('the program the reference was built from (D203)', () => {
+    const same = { corpus_hash: 'one', program_source_files: 1451, program_files_hash: 'aaa' };
+
+    it('refuses two scorecards of the same corpus whose programs hold a different number of files', () => {
+      const before = { meta: meta(same), items: {} };
+      const after = { meta: meta({ ...same, program_source_files: 1337, program_files_hash: 'bbb' }), items: {} };
+
+      const result = compareScorecards(before, after);
+
+      expect(result.refused).toEqual([expect.stringContaining('1451')]);
+      expect(result.pass).toBe(false);
+    });
+
+    it('refuses two scorecards of the same corpus whose programs hold the same number of different files', () => {
+      const before = { meta: meta(same), items: {} };
+      const after = { meta: meta({ ...same, program_files_hash: 'bbb' }), items: {} };
+
+      const result = compareScorecards(before, after);
+
+      expect(result.refused).toEqual([expect.stringContaining('program')]);
+      expect(result.pass).toBe(false);
+    });
+
+    it('does not refuse two scorecards whose corpus changed and whose programs differ with it', () => {
+      const before = { meta: meta(same), items: {} };
+      const after = { meta: meta({ corpus_hash: 'two', program_source_files: 1460, program_files_hash: 'bbb' }), items: {} };
+
+      expect(compareScorecards(before, after).pass).toBe(true);
+    });
+
+    it('passes two scorecards of the same corpus and the same program', () => {
+      const before = { meta: meta(same), items: {} };
+
+      expect(compareScorecards(before, { meta: meta(same), items: {} }).pass).toBe(true);
+    });
+
+    // Cards made before the hash was recorded: the count is all there is to compare.
+    it('falls back to the count when a card made before the hash was recorded is compared with one that has it', () => {
+      const old = { meta: meta({ corpus_hash: 'one', program_source_files: 1451 }), items: {} };
+      const current = { meta: meta({ ...same, program_source_files: 1337, program_files_hash: 'bbb' }), items: {} };
+
+      expect(compareScorecards(old, current).refused).toEqual([expect.stringContaining('1337')]);
+    });
+
+    it('passes an old card against a current one when the counts agree, since nothing says they differ', () => {
+      const old = { meta: meta({ corpus_hash: 'one', program_source_files: 1451 }), items: {} };
+
+      expect(compareScorecards(old, { meta: meta(same), items: {} }).pass).toBe(true);
+    });
+
+    it('says in the verdict that the cards are not comparable', () => {
+      const before = { meta: meta(same), items: {} };
+      const after = { meta: meta({ ...same, program_source_files: 1337, program_files_hash: 'bbb' }), items: {} };
+
+      expect(formatComparison(compareScorecards(before, after))).toContain('FAIL: not comparable');
+    });
+  });
+
   it('fails when a key is wrong that was not wrong before', () => {
     const before = card({ calls: buckets({ unjudged: ['x'] }) });
     const after = card({ calls: buckets({ wrong: ['x'] }) });

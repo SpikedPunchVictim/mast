@@ -40,6 +40,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { workspacePackageDirs } from './workspace-packages.mjs';
+import { programOptions } from './program-options.mjs';
 import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, scoreSets, sourceBesideDeclaration } from './scorecard-lib.mjs';
 
 const SUITE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -222,9 +223,20 @@ function runScore({ flags }) {
     .sort();
   const corpusHash = createHash('sha256');
   for (const p of configFiles) corpusHash.update(p).update('\0').update(readFileSync(join(root, p))).update('\0');
-  const program = ts.createProgram({ rootNames: scored.map((f) => join(root, f.path)), options: { ...parsed.options, noEmit: true } });
+  const program = ts.createProgram({ rootNames: scored.map((f) => join(root, f.path)), options: programOptions(parsed.options, configPath) });
   const checker = program.getTypeChecker();
   const rel = (fileName) => relative(root, resolve(fileName)).split(sep).join('/');
+  const programFilesHash = (fileNames) => {
+    const nameOf = (f) => {
+      const inside = rel(f);
+      if (!inside.startsWith('..')) return inside;
+      const absolute = resolve(f).split(sep).join('/');
+      const at = absolute.lastIndexOf('/node_modules/');
+      return at === -1 ? absolute : absolute.slice(at + 1);
+    };
+    const names = fileNames.map(nameOf).sort();
+    return createHash('sha256').update(names.join('\0')).digest('hex');
+  };
   const resolveAlias = (symbol) => {
     let s = symbol;
     for (let hop = 0; hop < 8 && s && s.flags & ts.SymbolFlags.Alias; hop++) s = checker.getAliasedSymbol(s);
@@ -747,6 +759,11 @@ function runScore({ flags }) {
       tsconfig_files: configFiles.length,
       corpus_hash: corpusHash.digest('hex'),
       program_source_files: program.getSourceFiles().length,
+      // D203: the list behind the count. A path inside the root is relative to it; one
+      // outside it is cut to what follows its last `node_modules/` (the compiler's own lib,
+      // an @types package), so a committed baseline and a run on another machine agree.
+      // Any other outside file keeps its absolute path, and then differs per machine.
+      program_files_hash: programFilesHash(program.getSourceFiles().map((sf) => sf.fileName)),
       repeated_symbol_rows: repeatedRows,
       wall_ms: Date.now() - started,
       peak_rss_mb: Math.round(process.resourceUsage().maxRSS / 1024),

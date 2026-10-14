@@ -107,7 +107,14 @@ row id, so the same thing has the same key in two runs.
   was judged by. When the files changed, as this repository's do with every change, the
   move is listed and does not fail;
 - two scorecards whose `meta.root`, `tsconfig` or `prefix` differ, or a second scorecard
-  that scored no file. `run` itself exits 2 when it scored no file.
+  that scored no file. `run` itself exits 2 when it scored no file;
+- two scorecards with the same `meta.corpus_hash` whose compiler programs differ
+  (`meta.program_files_hash`, a hash of the program's source-file list; a card from before
+  it was recorded is compared by `program_source_files` alone, and a card with neither is
+  not checked). The hash covers the files scored and not the files the compiler pulled
+  in, so the reference can change under a fixed corpus (D203). This is a refusal: the
+  cards are not comparable, and no move in them is a verdict on the change. A different
+  corpus is expected to give a different program and is not refused.
 
 Every other move is listed and does not fail: a `lacks` that becomes `agree` is the gain a
 change was made for.

@@ -32,7 +32,8 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 | D187 | `Omit<A,'k'> & { k: B }` read as `A` for `k`, parameter and field (S1). | open |
 | D188 | A JSDoc `@type` cast inside a chain in a `.js` file is ignored (S1). | open |
 | D192 | An overload a module augmentation adds to a function is not seen (S1). | open |
-| D203 | A scorecard run can build a smaller reference without saying so (S2). | open |
+| D203 | A scorecard run can build a smaller reference without saying so (S2). | done |
+| D203b | The product's checker pass (`src/graph/checker-resolver.ts`) builds its program from parsed options without `configFilePath`, as the scorecard did, so its `@types` may depend on the directory mast is launched from. Inferred from code, not yet reproduced. | open |
 | D210 | `descriptors.SyncDescriptor0<T>` in a signature is not read; needs the named type's own file ("stage 9b") (S3). | open |
 
 ## TypeScript — lacking edges on vscode (25,330 after D218)
