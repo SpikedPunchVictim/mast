@@ -139,3 +139,17 @@ deciding: 129 tracked `.md` files, 6 of them under `.history/`, and 1,768 under
 `integration/results/` outside `node_modules`. The 1,894 → 1,897 drift is consistent with three
 `.md` files committed today (`RESEARCH.md`, `doc-search-quality/EVAL.md`, this tracker). That is
 inferred from timing, not checked file by file.
+
+## Release gate — after the last code change, before the version bump
+
+Asked for on 2026-10-14: "before we release, we should do a bug-hunt, and ensure that the
+scorecards still look good, and we're not regressing through our changes". These run once the
+items above are closed or deferred. Any code change they cause re-opens R1.
+
+| # | Item | Status |
+|---|---|---|
+| R1 | Regression scorecards at the release commit. Each corpus is compared twice, against the committed baselines (`eval-suite/baselines/`: mast, n8n-cli, n8n-core, shapes, made 2026-10-11/12) and against the resolver as it stood before this tracker (0180a1c, built in a worktree and scored with the current scorecard, so only the resolver differs). vscode is also compared with the D218 card. nest gets a fresh pair, because D203 changed its program. The bar on every corpus is no new wrong pair and no agreeing pair lost, except moves already accepted and recorded (D187's one pair). Baselines are regenerated and committed afterwards. | open |
+| R2 | `replay-check.mjs`: an incremental run over real commits still equals a full index. | open |
+| R3 | `markdown-boundaries.mjs` on the six roots: still 0 differing files. | open |
+| R4 | Bug hunt: adversarial reviews of the release diff (v0.4.1..release), briefed from the questions in `docs/defects/SHAPES.md`, one per area: (a) extractor and resolver, (b) checker pass, scorecard and eval-suite, (c) CLI, MCP and the claims in README, CHANGELOG and MAST_SPEC checked against the code. Every finding is reproduced before it is filed. Fixes re-open R1. | open |
+| R5 | `pnpm gate` at the release commit, and the CHANGELOG checked line by line against the ledger. | open |
