@@ -1015,7 +1015,15 @@ function fieldNameOf(name: SyntaxNode | null): string | null {
   const inner = name.namedChildren[0] ?? null;
   if (inner === null) return UNNAMED_MEMBERS;
   if (nodeType(inner) === 'string') return inner.text.slice(1, -1);
-  return nodeType(inner) === 'member_expression' && inner.childForFieldName('object')?.text === 'Symbol' ? null : UNNAMED_MEMBERS;
+  if (nodeType(inner) === 'member_expression' && inner.childForFieldName('object')?.text === 'Symbol') return null;
+  // `Symbol('x')` and `Symbol.for('x')` evaluate to a symbol, which no string method name can equal, so
+  // like `Symbol.x` they are no member a name after a dot reads (D218). An identifier is left unnamed:
+  // it may hold a string, and the extractor cannot tell.
+  if (nodeType(inner) === 'call_expression') {
+    const callee = inner.childForFieldName('function');
+    if (callee !== null && (callee.text === 'Symbol' || callee.text === 'Symbol.for')) return null;
+  }
+  return UNNAMED_MEMBERS;
 }
 
 /** The names a class body assigns as `this.name = …`, at any depth. */

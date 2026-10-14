@@ -566,3 +566,12 @@ A diagnosis of s52's group G23 against a fresh index of vscode made by `dist/` a
 | `marker-rule.mjs`, `chain-steps.mjs`, `field-forms.mjs`, `head-decl.mjs`, `classify.mjs` | The rules that count each cause; `classify.mjs` applies them in order, first rule wins. |
 
 Result: `findings.txt`. Near misses (an edge on another row of the method's name) are 189 of 4,045; no caller row is missing. Causes a probe reproduced cover 2,780 pairs; 1,265 stay unexplained. One defect filed, D218: a method under `[Symbol.for(…)]` stops every chain through its class (204 pairs here, 160 of them `URI.toString`).
+
+## s54 — D218 fixed, measured on vscode (`spikes/s54-d218-symbol-keys/`)
+
+| Instrument | What it does |
+|---|---|
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, compared with the R3 card (`compare.out.txt`). |
+| `b1-subset.mjs` | Of s53's 204 B1 pairs, how many moved between the two cards. Needs the two cards and s53's `classify.mjs` output from `$T`. |
+
+Result: `findings.txt`. agree +196, lacks −196, wrong 249 unchanged, no agreeing pair lost; 184 of the 204 B1 pairs now agree. The other 20 have a step whose return type is not stored (inferred, not probed).

@@ -99,7 +99,9 @@ when the index was built by another schema version.
   D164); `export * as ns from` (D096); a path alias in a package's own `tsconfig.json` (D087); a
   workspace package imported by name, or by subpath (D100, D119); a `declare` declaration or a
   method with no body (D107, D109); a variable holding a function expression (D144); and a
-  function longer than one chunk, which had one symbol row per chunk (D097).
+  function longer than one chunk, which had one symbol row per chunk (D097). A class with a method
+  named `[Symbol.for('…')]` or `[Symbol('…')]` no longer hides every chained call that ends on
+  it (D218).
 - A file skipped as unchanged kept `is_exported` from before the edit (D132).
 - `mast_callers` and `mast_rename_impact` no longer list a caller as both verified and a
   potential match (D156), and the compiler pass (`--checker`) names the correct caller and no

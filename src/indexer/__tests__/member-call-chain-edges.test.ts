@@ -485,4 +485,43 @@ export function notAwaited(m: Maker): void { m.thenable().run(); }
       }
     }
   });
+
+  // A key that is a call of `Symbol` evaluates to a symbol, which no method name
+  // read after a dot can equal (D218); the walk may pass through such a member.
+  const K_WITH = (key: string): string => `export class K {
+  static make(_: string): K { return new K(); }
+  show(): void {}
+  ${key}() {}
+}
+`;
+  const K_USE = `import { K } from './k.js';
+export function chain(): void { K.make('a').show(); }
+export function local(): void { const k = K.make('a'); k.show(); }
+`;
+  const K_USE_EDGES = [
+    'POTENTIAL_CALL src/use.ts:chain -> src/k.ts:K.make',
+    'POTENTIAL_CALL src/use.ts:chain -> src/k.ts:K.show',
+    'POTENTIAL_CALL src/use.ts:local -> src/k.ts:K.make',
+    'POTENTIAL_CALL src/use.ts:local -> src/k.ts:K.show',
+  ];
+
+  it.each([["[Symbol.for('x')]"], ["[Symbol('x')]"]])('walks through a class whose method is named %s (D218)', async (key) => {
+    writeFiles(dir, { 'src/k.ts': K_WITH(key), 'src/use.ts': K_USE });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/k.ts:K.make -> src/k.ts:K', ...K_USE_EDGES], ['POTENTIAL_CALL']);
+  });
+
+  it('still stops at a class whose method is named by an identifier that may hold a symbol (D218)', async () => {
+    writeFiles(dir, { 'src/k.ts': `const s = Symbol('x');\n${K_WITH('[s]')}`, 'src/use.ts': K_USE });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/k.ts:K.make -> src/k.ts:K',
+        'POTENTIAL_CALL src/use.ts:chain -> src/k.ts:K.make',
+        'POTENTIAL_CALL src/use.ts:local -> src/k.ts:K.make',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
 });
