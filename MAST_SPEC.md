@@ -2387,6 +2387,22 @@ Rules:
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
   headings (`===`/`---` underlines) are not recognised — this repo's docs use
   ATX exclusively.
+- A fence is 3+ backticks or tildes after at most three spaces; a backtick
+  fence whose info string holds a backtick is not one (` ```inline``` ` is code
+  text). It closes as CommonMark has it: on a fence of the same character, at
+  least as long as the opener, with nothing after it (D216). One departure:
+  an opener with no such closer anywhere below it is read as plain text, where
+  CommonMark runs it to the end of the document and every later heading is
+  lost. The departure is narrow — a single bare closer further down still
+  closes it, as in CommonMark.
+- Leading front matter — `---` on line 1 through the next `---` — holds no
+  headings (D215). It stays in the preamble chunk's content. With no closing
+  `---`, line 1 is an ordinary line. A document that opens with a `---` rule
+  and has another later loses the headings between them, as Jekyll reads it
+  too; no such document was found among 1,469 that open with `---` (spike s51
+  of `adr/proposals/checker-widening/`). `...` does not close front matter.
+- A leading byte-order mark is dropped (D217), and CRLF line endings read the
+  same as LF.
 - `is_exported` is always `false` — `only_exported: true` searches exclude
   docs by construction. `parent_symbol` is always `null`; `language` is
   `markdown`.

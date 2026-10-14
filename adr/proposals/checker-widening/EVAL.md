@@ -527,3 +527,16 @@ Result: `findings.txt`. vscode 577 pairs from lacks to agree, 0 newly wrong, not
 | `census.mjs` | Parses every source file of each corpus (no checker, no index) and lists the sites with the shape of D178, D185, D186/D192, D187 and D188. | the JSON it is given; the kept copy is `out/census.json` |
 
 Result: `findings.txt`. Upper bounds of 0 to 323 sites per defect per corpus; none of them shares a caller with a wrong pair on the vscode, n8n cli or nest cards, so no wrong pair on those cards comes from the six.
+
+## s51 — the markdown chunker's heading boundaries, for D215, D216 and D217 (`spikes/s51-markdown-boundaries/`)
+
+Outside the checker-widening decision; numbered here with this session's spikes. Each script reads `.md` files only and prints to stdout.
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `diverge.mjs` | Compares the built chunker's depth-2 heading chunks with a reference reading (front matter skipped, CommonMark fences; `LENIENT=1` adds the chunker's one departure). Needs `dist/` built. | stdout; kept as `out/diverge.out.txt` |
+| `front-matter.mjs` | Lists files whose line 1 is `---`: closed or not, and regions holding a `#` line or a line not shaped like a YAML key. | stdout; `out/front-matter.out.txt` |
+| `encodings.mjs` | Counts files with CRLF endings or a leading BOM, and backtick fence lines with a backtick in the info string. | stdout; `out/encodings.out.txt` |
+| `old-scan.mjs` | The pre-fix scan, re-typed from eb28276, on the files given. | stdout; `out/old-scan-proposal.out.txt` |
+
+Result: `findings.txt`. After the fix, the chunker matches the lenient reference on all 4,488 files of six roots; strict CommonMark differs on 2, both where the departure keeps a heading the author wrote.

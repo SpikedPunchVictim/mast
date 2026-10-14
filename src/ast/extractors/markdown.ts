@@ -9,8 +9,22 @@ import { chunkId, sha256 } from './typescript.js';
 /** ATX heading: 1–6 `#` followed by whitespace and the heading text. */
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 
-/** Fence opener/closer: ``` or ~~~ optionally followed by an info string. */
-const FENCE_RE = /^\s{0,3}(```|~~~)/;
+/**
+ * Fence line: a run of 3+ backticks or tildes, then the info string (empty on a closer). The
+ * info string is lazy and the tail `\s*` so a CRLF line's `\r` stays out of it: `.` does not
+ * match `\r`, and a fence ending in one would otherwise never match or never be bare.
+ */
+const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})(.*?)\s*$/;
+
+/** Front matter delimiter: `---` alone on its line. */
+const FRONT_MATTER_RE = /^---\s*$/;
+
+interface Fence {
+  readonly char: string;
+  readonly length: number;
+  /** True when nothing but whitespace follows the marker — only such a line can close. */
+  readonly isBare: boolean;
+}
 
 interface Section {
   /** 1-indexed line of the section's heading (or 1 for the preamble). */
@@ -37,7 +51,12 @@ interface Section {
  *   the section's own heading, joined with " > ".
  * - Content before the first boundary heading becomes a preamble chunk whose
  *   `symbol_name` is the file name alone.
- * - `#` lines inside fenced code blocks (``` or ~~~) are not headings.
+ * - `#` lines inside fenced code blocks (``` or ~~~) are not headings. A fence
+ *   closes, as in CommonMark, only on a bare fence of its character at least
+ *   as long as the opener; an opener nothing below can close is plain text.
+ * - Leading front matter (`---` on line 1 through the next `---`) holds no
+ *   headings; it stays in the preamble chunk's content.
+ * - A leading byte-order mark is dropped; CRLF reads the same as LF.
  * - Setext headings (`===` / `---` underlines) are not recognised — this
  *   repo's docs use ATX exclusively, and supporting both complicates the
  *   fence-aware scan for no observed payoff.
@@ -68,7 +87,8 @@ export class MarkdownExtractor implements LanguageExtractor {
   ): Chunk[] {
     if (src.trim() === '') return [];
 
-    const lines = src.split('\n');
+    // A byte-order mark would hide front matter and a heading on line 1 (D217).
+    const lines = src.replace(/^\uFEFF/, '').split('\n');
     // Drop a trailing empty element produced by a terminating newline so the
     // last section's end_line matches the real last line of the file.
     if (lines[lines.length - 1] === '') lines.pop();
@@ -79,24 +99,28 @@ export class MarkdownExtractor implements LanguageExtractor {
     // the heading path of each new section. Sparse when a document skips
     // levels (e.g. `#` straight to `###`) — holes are filtered from paths.
     const headingStack: (string | undefined)[] = [];
-    let inFence = false;
-    let fenceMarker = '';
+    const fences = lines.map(parseFence);
+    const longestBareBelow = longestBareFenceBelow(fences);
+    let open: Fence | undefined;
 
-    for (let i = 0; i < lines.length; i++) {
+    for (let i = frontMatterEnd(lines); i < lines.length; i++) {
       const line = lines[i] ?? '';
 
-      const fence = FENCE_RE.exec(line);
-      if (fence !== null) {
-        const marker = fence[1] ?? '';
-        if (!inFence) {
-          inFence = true;
-          fenceMarker = marker;
-        } else if (marker === fenceMarker) {
-          inFence = false;
+      const fence = fences[i];
+      if (open !== undefined) {
+        // CommonMark: only a bare fence of the opener's character, at least as long, closes it.
+        if (fence !== undefined && fence.isBare && fence.char === open.char && fence.length >= open.length) {
+          open = undefined;
         }
         continue;
       }
-      if (inFence) continue;
+      // An opener nothing below can close is read as text, not as a fence running to the end
+      // of the file as CommonMark has it: in both files where this fires on the roots measured
+      // (D216, spike s51), running to the end would drop headings the author wrote.
+      if (fence !== undefined && (longestBareBelow.get(fence.char)?.[i + 1] ?? 0) >= fence.length) {
+        open = fence;
+        continue;
+      }
 
       const heading = HEADING_RE.exec(line);
       if (heading === null) continue;
@@ -152,6 +176,47 @@ export class MarkdownExtractor implements LanguageExtractor {
 function fileNameOf(filePath: string): string {
   const idx = filePath.lastIndexOf('/');
   return idx === -1 ? filePath : filePath.slice(idx + 1);
+}
+
+function parseFence(line: string): Fence | undefined {
+  const match = FENCE_RE.exec(line);
+  if (match === null) return undefined;
+  const marker = match[1] ?? '';
+  const info = match[2] ?? '';
+  // CommonMark: a backtick fence's info string holds no backtick, so ```inline``` is code text.
+  if (marker.startsWith('`') && info.includes('`')) return undefined;
+  return { char: marker.charAt(0), length: marker.length, isBare: info.trim() === '' };
+}
+
+/**
+ * Per fence character, the longest bare fence at or below each line (index `lines.length`
+ * holds 0), so whether an opener can ever be closed is one lookup rather than a scan.
+ */
+function longestBareFenceBelow(fences: readonly (Fence | undefined)[]): Map<string, number[]> {
+  const result = new Map<string, number[]>();
+  for (const char of ['`', '~']) {
+    const longest = new Array<number>(fences.length + 1).fill(0);
+    for (let i = fences.length - 1; i >= 0; i--) {
+      const fence = fences[i];
+      const here = fence !== undefined && fence.isBare && fence.char === char ? fence.length : 0;
+      longest[i] = Math.max(here, longest[i + 1] ?? 0);
+    }
+    result.set(char, longest);
+  }
+  return result;
+}
+
+/**
+ * Index of the first line after leading front matter: a `---` on line 1 through the next
+ * `---` (D215 — a YAML `# comment` there is not a heading). 0 when line 1 opens none, or
+ * when nothing closes it, in which case the `---` is an ordinary line.
+ */
+function frontMatterEnd(lines: readonly string[]): number {
+  if (!FRONT_MATTER_RE.test(lines[0] ?? '')) return 0;
+  for (let i = 1; i < lines.length; i++) {
+    if (FRONT_MATTER_RE.test(lines[i] ?? '')) return i + 1;
+  }
+  return 0;
 }
 
 interface PushSectionOpts {
