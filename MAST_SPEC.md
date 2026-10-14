@@ -3010,14 +3010,28 @@ nothing else, and `C` is written in no other parameter except inside the library
 `ConstructorParameters<…>`, which says what the rest of the call is given.
 
 This form alone is read where the method or function is declared several ways. Every
-signature that has the form takes the class at the same position, and every other
-signature, before or after, has no parameter at that position and no rest parameter.
-A signature with a parameter there, of whatever type, stores no position for any of
-them: `any`, a type alias, an interface with a construct signature, one with no member
-a class lacks (`{ name: string }`, `{}`), and `Record<string, any>` all take a class,
-and what a named type is its own file says, not this one (D209). vscode's own
-declaration, whose first signature takes `descriptors.SyncDescriptor0<T>`, is therefore
-not read.
+signature that has the form takes the class at the same position. Every other
+signature, before or after, has no parameter at that position and no rest parameter;
+or, one of them at most, has a parameter there annotated with one named type, written
+bare or with type arguments (`Desc<T>`), or through a namespace the file imports
+(`descriptors.SyncDescriptor0<T>`, as vscode's `createInstance` has it). A type written
+around the name (`Omit<Desc, 'a'>`, `Partial<Desc>`, `Desc | undefined`, `Desc & X`),
+a type parameter, and anything else stores no position (D209, D211).
+
+The named type is then asked, in its own file, whether a class can be given as it. The
+record names that type in place of the owner (`TypedMember.unlessGiven`), it is placed
+as any type the file names, and the position is stored only when the row is a class or
+an interface with a field that a value of it must have and a class does not have of
+itself: one not declared with `?`, and not `name`, `length`, `prototype` or another
+member of every function. An interface declared more than once in its file needs what
+any of the declarations does. An alias is not asked, nor a type with no row, and
+methods are not counted. Which instance fields are optional is kept with the field
+names (`symbols.fields.optional`) and is part of what a file exports, so the members
+of the files that import the type are stored again when a field comes to be optional.
+
+One case is knowingly read wrong: a class that has, or inherits, a static member of
+the needed field's name fits the other signature, and the call is still followed to
+the class (s44: 0 of 2,987 calls in vscode).
 
 **A call that returns the value it is given.** `this.register(new Emitter()).fire()`
 and `const e = this.register(new Emitter()); e.fire()`, where the method is declared

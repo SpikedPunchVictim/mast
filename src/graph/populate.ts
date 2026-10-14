@@ -819,6 +819,34 @@ const TYPE_KINDS_WITH_MEMBERS: readonly string[] = ['class', 'interface', 'type'
 const CONSTRUCTED_KINDS: readonly string[] = ['class'];
 
 /**
+ * The names every class has on its static side, as a function has them. A
+ * type that needs only these is given a class as readily as anything.
+ */
+const NAMES_EVERY_CLASS_HAS: ReadonlySet<string> = new Set(['name', 'length', 'prototype', 'arguments', 'caller', 'apply', 'call', 'bind', 'toString', 'constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'valueOf']);
+
+/**
+ * Whether no class is a value of the type in row `typeId` by what the row
+ * says: a class or an interface that declares a field it needs and a class
+ * does not have of itself. An alias, and a type whose fields are all
+ * optional or all a function's own, may be given a class, and so may a type
+ * with no row. A class that happens to declare a static of the field's name
+ * is not told apart (s44, k1: 0 of 2,987 calls in vscode).
+ */
+async function refusesAClass(db: Db, typeId: number | null): Promise<boolean> {
+  if (typeId === null) return false;
+  const row = await db.selectFrom('symbols').select(['file_id', 'name']).where('id', '=', typeId).executeTakeFirst();
+  if (row === undefined) return false;
+  // An interface declared twice needs what either declaration does, whichever
+  // comes first. An alias is not asked: one of its parts may be any function.
+  const declarations = await db.selectFrom('symbols').select('fields').where('file_id', '=', row.file_id).where('name', '=', row.name).where('kind', 'in', ['class', 'interface']).execute();
+  return declarations.some((declaration) => {
+    const fields = fieldNamesOf(declaration.fields);
+    const optional = new Set(fields.optional ?? []);
+    return fields.instance.some((name) => !optional.has(name) && !NAMES_EVERY_CLASS_HAS.has(name) && name !== UNNAMED_MEMBERS);
+  });
+}
+
+/**
  * Stores what each `TYPED_AS` record says a member is: the row of the type it
  * names, placed by the file's own evidence as the target of an `extends` is
  * (D085). A record whose type has no row, or a row that is not a class, an
@@ -892,6 +920,9 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       continue;
     }
     if (owner_id !== null && member.argument !== undefined && member.typeArgument === undefined) {
+      // Another signature takes a named type at the position. The position
+      // holds only if no class can be given as that type.
+      if (member.unlessGiven === true && !(await refusesAClass(db, await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, 'type')))) continue;
       values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: member.self === true ? 1 : 0, type_id: owner_id, argument: member.argument, type_argument: null, part: 0 });
       continue;
     }

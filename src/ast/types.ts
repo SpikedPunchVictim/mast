@@ -74,6 +74,11 @@ export interface Chunk {
 export interface ClassFieldNames {
   readonly instance: readonly string[];
   readonly static: readonly string[];
+  /**
+   * The instance names declared with `?`, which a value of the type may not
+   * have. Absent when there is none.
+   */
+  readonly optional?: readonly string[];
 }
 
 /**
@@ -149,6 +154,13 @@ export interface TypedMember {
    * the caller's file says where it writes `new X(…)`.
    */
   readonly argument?: number;
+  /**
+   * With `argument`, on a member declared several ways: the record names, in
+   * place of the owner, the type another signature takes at that position,
+   * and the position holds only if no class is a value of that type, which
+   * the type's own file says (`refusesAClass` in the store).
+   */
+  readonly unlessGiven?: true;
   /**
    * The type named is generic and written with the declaration's own type
    * parameter as this one of its type arguments, counted from 0, and with

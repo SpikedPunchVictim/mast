@@ -3009,3 +3009,20 @@ Stage 9b, not built: ask the type of the signature before in its own file. The i
 every class's and interface's field names (`symbols.fields`); a required field that a
 class's static side does not have refuses a class. Optional fields are not marked yet. R3
 comes after it.
+
+## Stage 9b built: the other signature's type is asked in its own file (2026-10-13)
+
+`spikes/s48-type-that-refuses-a-class-built/`. One signature beside the `InstanceType` form
+may now take a named type at the class's position, and the position is stored only when
+that type, in its own file, is a class or interface with a required field that no class
+has of itself. That is what a class cannot be given as, so the compiler cannot have chosen
+that signature. The store needed one addition, which fields are optional, and no table.
+
+vscode: 420 pairs from lacking to agreeing, none to wrong (209,997 agree, 249 wrong, 26,103
+lacking). s44 estimated 453. The other corpora do not move. A review before the commit
+found the type read through `Omit<…>` and `Pick<…>` (D211), and optional members and a
+twice-declared interface read wrong (D212); all are fixed and pinned. A class with a static
+of the needed field's name, its own or inherited, is still read wrong and is pinned as such.
+
+R3 is next: a call as the argument of a call that returns its argument.
+

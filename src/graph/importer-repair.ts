@@ -57,6 +57,8 @@ export async function readExportSurface(db: Db, filePath: string): Promise<Expor
     return [
       ...names.instance.map((field) => `${s.name}.${field}|field`),
       ...names.static.map((field) => `${s.name}.${field}|static field`),
+      // Whether a value of the type must have the field is what an importer reads (`refusesAClass`).
+      ...(names.optional ?? []).map((field) => `${s.name}.${field}|optional`),
     ];
   });
   const stars = await db

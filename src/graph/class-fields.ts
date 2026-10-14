@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ClassFieldNames } from '../ast/types.js';
 
 const NO_FIELDS: ClassFieldNames = { instance: [], static: [] };
-const classFieldNamesSchema = z.object({ instance: z.array(z.string()), static: z.array(z.string()) });
+const classFieldNamesSchema = z.object({ instance: z.array(z.string()), static: z.array(z.string()), optional: z.array(z.string()).optional() });
 
 /**
  * The stored `symbols.fields` of a class row (D115). A row with none has no
@@ -17,5 +17,7 @@ export function fieldNamesOf(stored: string | null): ClassFieldNames {
     return NO_FIELDS;
   }
   const parsed = classFieldNamesSchema.safeParse(value);
-  return parsed.success ? parsed.data : NO_FIELDS;
+  if (!parsed.success) return NO_FIELDS;
+  const { instance, static: statics, optional } = parsed.data;
+  return optional === undefined ? { instance, static: statics } : { instance, static: statics, optional };
 }

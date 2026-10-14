@@ -1086,18 +1086,21 @@ function classFieldsOf(bodyNode: SyntaxNode | null, hasNamespace = false, isJava
   if (bodyNode === null) return {};
   const instance = new Set<string>(isJavaScript ? assignedOnThis(bodyNode) : []);
   const statics = new Set<string>(hasNamespace ? [UNNAMED_MEMBERS] : []);
+  const optional = new Set<string>();
   for (const member of nodeNamedChildren(bodyNode)) {
     const mt = nodeType(member);
     if (mt === 'public_field_definition' || mt === 'property_signature') {
       const name = fieldNameOf(member.childForFieldName('name'));
       if (name === null) continue;
       (isStaticMember(member) ? statics : instance).add(name);
+      if (!isStaticMember(member) && nodeChildren(member).some((child) => nodeType(child) === '?')) optional.add(name);
     } else if (isUnderAnotherSpelling(member)) {
       // A method under a quoted or a computed name has no row a walk finds by
       // the name. Listed here it ends the walk as a field of the name does,
       // where it would go on to a parent's method (D183).
       const name = fieldNameOf(member.childForFieldName('name'));
       if (name !== null) (isStaticMember(member) ? statics : instance).add(name);
+      if (name !== null && !isStaticMember(member) && nodeChildren(member).some((child) => nodeType(child) === '?')) optional.add(name);
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       for (const param of nodeNamedChildren(member.childForFieldName('parameters') ?? member)) {
         const pt = nodeType(param);
@@ -1105,11 +1108,12 @@ function classFieldsOf(bodyNode: SyntaxNode | null, hasNamespace = false, isJava
         if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
         const name = findChildByType(param, 'identifier')?.text;
         if (name !== undefined) instance.add(name);
+        if (name !== undefined && pt === 'optional_parameter') optional.add(name);
       }
     }
   }
   if (instance.size === 0 && statics.size === 0) return {};
-  return { class_fields: { instance: [...instance].sort(), static: [...statics].sort() } };
+  return { class_fields: { instance: [...instance].sort(), static: [...statics].sort(), ...(optional.size === 0 ? {} : { optional: [...optional].sort() }) } };
 }
 
 function classShellBodyHashOf(bodyNode: SyntaxNode, src: string): string {
@@ -3915,18 +3919,65 @@ function namesOutsideConstructorParameters(node: SyntaxNode, name: string): bool
   return (nodeType(node) === 'type_identifier' && node.text === name) || nodeNamedChildren(node).some((child) => namesOutsideConstructorParameters(child, name));
 }
 
+/** The parameters of `signature` that take an argument: a `this` parameter takes none. */
+function takingOf(signature: SyntaxNode): SyntaxNode[] {
+  const params = signature.childForFieldName('parameters');
+  return (params === null ? [] : typesIn(params)).filter((param) => nodeType(param.childForFieldName('pattern') ?? param) !== 'this');
+}
+
 /**
  * Whether a call that gives a class at `position` cannot be a call of
- * `signature`: it has no parameter there, and no rest parameter before. A
- * parameter of any type is not told apart here: an alias, an interface with
- * a construct signature, one with no member a class lacks (`name`) and
- * `Record<string, any>` all take a class, and which of them a named type is
- * its own file says (D209).
+ * `signature` by what the signature alone says: it has no parameter there,
+ * and no rest parameter before.
  */
 function leavesAClassTo(signature: SyntaxNode, position: number): boolean {
-  const params = signature.childForFieldName('parameters');
-  const taking = (params === null ? [] : typesIn(params)).filter((param) => nodeType(param.childForFieldName('pattern') ?? param) !== 'this');
+  const taking = takingOf(signature);
   return taking.length <= position && !taking.some((param) => nodeType(param.childForFieldName('pattern') ?? param) === 'rest_pattern');
+}
+
+/**
+ * The one type `signature` names for its parameter at `position`, as an
+ * annotation is read for any value (`declaredTypeIn`): not a type parameter,
+ * a union, an intersection, an array or a promise. Whether a class can be
+ * given as it is the type's own file's to say: an alias, an interface with a
+ * construct signature, one with no member a class lacks (`name`) and
+ * `Record<string, any>` all take a class (D209). A name written through a
+ * namespace the file imports (`ns.T`, as vscode writes the one before its
+ * `createInstance`) is the module's export of the last name.
+ */
+function namedTypeAt(signature: SyntaxNode, position: number): NamedType | null {
+  const taking = takingOf(signature);
+  const param = taking[position];
+  if (param === undefined || taking.slice(0, position + 1).some((each) => nodeType(each.childForFieldName('pattern') ?? each) === 'rest_pattern')) return null;
+  const annotation = findChildByType(param, 'type_annotation');
+  const written = annotation === null ? undefined : typesIn(annotation)[0];
+  const qualified = written !== undefined && nodeType(written) === 'generic_type' ? written.childForFieldName('name') : written;
+  if (qualified != null && nodeType(qualified) === 'nested_type_identifier') {
+    const namespace = qualified.childForFieldName('module');
+    const name = qualified.childForFieldName('name');
+    if (namespace === null || nodeType(namespace) !== 'identifier' || name === null) return null;
+    let root = signature;
+    while (root.parent !== null) root = root.parent;
+    const module = namespaceImportModules(nodeNamedChildren(root)).get(namespace.text);
+    return module === undefined ? null : { name: name.text, importModule: module };
+  }
+  // The name as it is written and nothing around it: `Omit<T, 'a'>` and
+  // `Partial<T>` need less than `T` does, and `T & any` and `T | undefined`
+  // take more than `T` (D211).
+  const type = declaredTypeIn(annotation);
+  return type === null || type.name === null || qualified == null || qualified.text !== type.name ? null : { name: type.name };
+}
+
+/** A type by the name the file writes, or by a module's export of it. */
+interface NamedType {
+  readonly name: string;
+  readonly importModule?: string;
+}
+
+/** What a call says of what it returns, and the type that must take no class for it to be so. */
+interface ArgumentOfSignatures {
+  readonly argument: ReturnedArgument;
+  readonly unlessGiven: NamedType | null;
 }
 
 /**
@@ -3936,15 +3987,26 @@ function leavesAClassTo(signature: SyntaxNode, position: number): boolean {
  * read only for the `InstanceType` form: every signature that has the form
  * takes the class at one position, and no other signature, before or after,
  * can be given a class there. One after is asked too, because the form may
- * refuse a call by what else it is given.
+ * refuse a call by what else it is given. A signature has no parameter
+ * there, or, one of them at most, names one type for it (`unlessGiven`).
  */
-function argumentOfSignatures(seen: readonly { readonly node: SyntaxNode; readonly argument: ReturnedArgument | null }[]): ReturnedArgument | null {
+function argumentOfSignatures(seen: readonly { readonly node: SyntaxNode; readonly argument: ReturnedArgument | null }[]): ArgumentOfSignatures | null {
   const [first] = seen;
   if (first === undefined) return null;
-  if (seen.length === 1) return first.argument;
+  if (seen.length === 1) return first.argument === null ? null : { argument: first.argument, unlessGiven: null };
   const argument = seen.find((each) => each.argument?.ofInstanceType === true)?.argument ?? null;
   if (argument === null) return null;
-  return seen.every((each) => (each.argument?.ofInstanceType === true ? each.argument.position === argument.position : leavesAClassTo(each.node, argument.position))) ? argument : null;
+  const named: NamedType[] = [];
+  for (const each of seen) {
+    if (each.argument?.ofInstanceType === true) {
+      if (each.argument.position !== argument.position) return null;
+    } else if (!leavesAClassTo(each.node, argument.position)) {
+      const name = namedTypeAt(each.node, argument.position);
+      if (name === null) return null;
+      named.push(name);
+    }
+  }
+  return named.length > 1 ? null : { argument, unlessGiven: named[0] ?? null };
 }
 
 /**
@@ -4060,9 +4122,9 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
     if (first === undefined) continue;
     // What a call is given says what it returns where there is one way to call
     // it, and for one form where there are several (`argumentOfSignatures`).
-    const argument = argumentOfSignatures(seen);
-    if (argument !== null && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
-      edges.push(returnedByArgument(ownerName, ownerLine, { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false }, argument));
+    const said = argumentOfSignatures(seen);
+    if (said !== null && WRITTEN_MEMBER_NAMES.has(nodeType(first.name))) {
+      edges.push(returnedByArgument(ownerName, ownerLine, { name: first.name.text, isStatic: first.isStatic, isCall: true, awaited: false }, said));
       continue;
     }
     if (first.type === null) continue;
@@ -4110,9 +4172,9 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
     const seen = declared.some((each) => each.isSignature) ? declared.filter((each) => each.isSignature) : declared;
     const type = seen[0]?.type ?? null;
     const row = declared.find((each) => !each.isSignature);
-    const argument = argumentOfSignatures(seen);
-    if (argument !== null && row !== undefined) {
-      edges.push(returnedByArgument(name, row.line, { name: RETURNED, isStatic: false, isCall: true, awaited: false }, argument));
+    const said = argumentOfSignatures(seen);
+    if (said !== null && row !== undefined) {
+      edges.push(returnedByArgument(name, row.line, { name: RETURNED, isStatic: false, isCall: true, awaited: false }, said));
       continue;
     }
     if (type === null || type.name === null || row === undefined) continue;
@@ -4125,8 +4187,12 @@ function emitReturnTypes(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): 
 }
 
 /** The `TYPED_AS` record of a member whose call returns what one argument says. */
-function returnedByArgument(ownerName: string, ownerLine: number, member: TypedMember, argument: ReturnedArgument): EdgeRecord {
-  const { position, carried, itself } = argument;
+function returnedByArgument(ownerName: string, ownerLine: number, member: TypedMember, said: ArgumentOfSignatures): EdgeRecord {
+  const { position, carried, itself } = said.argument;
+  if (said.unlessGiven !== null) {
+    const { name, importModule } = said.unlessGiven;
+    return { fromName: ownerName, fromLine: ownerLine, toName: name, ...(importModule === undefined ? {} : { importModule }), edgeType: TYPED_AS, member: { ...member, argument: position, unlessGiven: true } };
+  }
   if (itself) return { fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { ...member, argument: position, self: true } };
   if (carried === null) return { fromName: ownerName, fromLine: ownerLine, toName: ownerName, edgeType: TYPED_AS, member: { ...member, argument: position } };
   return { fromName: ownerName, fromLine: ownerLine, toName: carried.type, edgeType: TYPED_AS, member: { ...member, argument: position, typeArgument: carried.at } };

@@ -500,3 +500,13 @@ Result: `findings.txt`. 0 of 96,495 `new X()` sites make the interface of such a
 | `mutants.py` | 20 mutations of the rule against three test files. | stdout; `out/mutants.out.txt` |
 
 Result: `findings.txt`. No pair changes on vscode, n8n, nest or the shapes fixture; an adversarial review gave eleven wrong edges for s44's overload guard (D209), and the narrowed rule does not read vscode's own `createInstance` (D210). The vscode card was run after the commit of the rule, once the machine had memory.
+
+## s48 — the type another signature takes, asked in its own file whether a class can be given as it; built and every corpus scored (`spikes/s48-type-that-refuses-a-class-built/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `run-corpora.sh` | As s47's, comparing with the cards of db3028b. | `$T/s64/`; the kept copies are in `out/` |
+| `mutants.py` | 26 mutations of the stage against three test files. | stdout; `out/mutants.out.txt` |
+
+Result: `findings.txt`. vscode gains 420 agreeing pairs (209,577 to 209,997) and none wrong; n8n, nest and the shapes fixture do not move. An adversarial review before the commit gave D211 and D212, both fixed.
+

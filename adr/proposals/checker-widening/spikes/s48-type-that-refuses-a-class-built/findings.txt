@@ -1,0 +1,78 @@
+s48: stage 9b: the type another signature takes at the class's position is asked, in its
+own file, whether a class can be given as it. Built, reviewed, fixed, and every corpus
+scored. 2026-10-13.
+
+CHECKED FIRST
+  s47 (the first part, db3028b) reads the `InstanceType` form beside other signatures only
+  when none has a parameter at the position, and so does not read vscode's `createInstance`
+  (D210). D209 says why no parameter type can be trusted from the declaring file alone.
+  FINDINGS.md has no line on optional fields or on which types a class is assignable to.
+  The index already holds the field names of every class and interface (`symbols.fields`,
+  D115) and counts them in what a file exports.
+
+WHAT WAS BUILT
+  - One signature other than the form may have a parameter at the position, annotated with
+    one named type written bare or with type arguments, or through a namespace import
+    (`descriptors.SyncDescriptor0<T>`): `namedTypeAt`, `argumentOfSignatures`.
+  - The record names that type (`TypedMember.unlessGiven`). When members are stored the
+    position is kept only if the type refuses a class (`refusesAClass`): a class or
+    interface row with an instance field that is not optional and is not a name every
+    class has (`name`, `length`, `prototype`, …). Every declaration of the name in the
+    type's file is asked.
+  - Optional instance fields are kept with the field names (`fields.optional`), for a
+    field, a parameter property and a member under a quoted name, and are part of what a
+    file exports (`readExportSurface`), which is what stores the importer's members again
+    when a field becomes optional.
+  No table and no column was added.
+  Tests: src/indexer/__tests__/instance-type-argument-edges.test.ts, 6 tests: one fixture
+  of callers, one declaration gaining and losing the form, and four edits of the file that
+  declares the type (field made optional, renamed to `name`, type made an alias, field in
+  the second of two declarations), each incremental index compared with a full one.
+  `pnpm gate`: exit 0, 169 files, 2,862 tests.
+  mutants.py: 26 mutants, 26 killed (out/mutants.out.txt). Three earlier runs had
+  survivors, each answered with a case or by removing a check that had become redundant.
+
+THE REVIEW (before the commit; every case reproduced here as a failing test first)
+  D211  The type was read with the reader of any annotation, which reads through
+        `Omit<T, …>`, `Pick<T, …>`, `Partial<T>`, `T | undefined` and `T & any`:
+        wrong edges for the first two and the last. Now the name must be the annotation
+        as written.
+  D212  An optional parameter property and an optional quoted member were listed as
+        needed; with one more argument typed `any` the compiler takes the other
+        signature. And only the first declaration of a twice-declared interface was
+        asked, so a full index and an incremental one disagreed after the two were
+        swapped. Both fixed.
+  Held under the review: aliased and barrel imports, default imports, a type parameter of
+  the owner named like the type, 60 incremental steps over 14 scenarios.
+  Left wrong, knowingly: a class that has or inherits a static member of the needed
+  field's name fits the other signature and is still followed (`staticSideFits`,
+  `staticSideInherited` in the test). s44 measured 0 of 2,987 such calls in vscode.
+
+MEASURED, the corpora (run-corpora.sh on the final build; before = the cards of db3028b)
+  POTENTIAL_CALL, distinct pairs        agree               wrong        lacks
+  vscode                               209,577 -> 209,997   249 -> 249   26,523 -> 26,103
+  n8n, 80 projects (out/n8n-80.json)    62,548 ->  62,548   1 -> 1        4,185 ->  4,185
+  n8n packages/cli                      23,114 ->  23,114   0 -> 0        1,096 ->  1,096
+  n8n packages/core                      1,150 ->   1,150   0 -> 0           54 ->     54
+  nest                                   4,084 ->   4,084   0 -> 0          319 ->    319
+  shapes fixture                           260 ->     260   3 -> 3           51 ->     51
+  mast                                   1,410 ->   1,422   0 -> 0           42 ->     42
+  vscode: 420 pairs from lacking to agreeing and no other change of bucket; absent ->
+  wrong 0 (out/vscode-analysis.txt). The build before the review's fixes gave the same
+  420, so the fixes cost vscode nothing.
+  mast: 13 pairs new and 1 gone, all calls made by the functions this stage added or
+  rewrote (out/mast-compare.txt).
+  s44 estimated 453 for R1 and R2. 420 is what is placed; the 33 between were not looked
+  for one by one.
+
+NOT CHECKED
+  - Which 33 of s44's pairs are not placed, and why.
+  - JavaScript classes as the named type (fields assigned on `this`).
+  - `exactOptionalPropertyTypes` off, non-strict options, a project that adds a member to
+    the global `Function`.
+  - A type reached through `export * as ns` and then `ns.T`: the reviewer's run stored no
+    edge for it at any step, so it is neither wrong nor read.
+
+NEXT
+  R3: a call as the argument of a call that returns its argument
+  (`this._register(inst.createInstance(X))`), s44's further 293 pairs.
