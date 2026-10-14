@@ -1,0 +1,179 @@
+s52: why each call pair is still lacking after R3 (build 0452837, resolver of dist/ at b7c58e4), vscode. 2026-10-14.
+
+HOW IT WAS RUN
+  card:  $T/s65/vscode.json (eval-suite/graph-scorecard.mjs, label R3, build 0452837, one program,
+         src/tsconfig.json, copy vscode-ref at 65f2c060, corpus_hash bb7a264f...).
+  index: node dist/cli/index.js index $T/vscode-ref --state-dir $T/s52/state-vscode  (dist/ built from
+         b7c58e4; only the markdown chunker differs from 0452837's resolver). 10,180 files, 364 s.
+  steps: s39-what-still-lacks-after-step-2/one-card-summary.mjs on the card -> s1-summary.json (+ cards dir);
+         s20-what-still-lacks/why-lacking.mjs <vscode-ref> <graph.db> s1-summary.json <cards dir> <scratch> <out>
+         with WHY_LACKING_CHILD_MB=13000 (machine: 16 GiB; the child finished in 79 s, exit 0, no OOM).
+         tally.mjs (new, this directory) counts the per-pair records.
+  Neither script was changed. why-lacking.mjs's first line and "n8n.json" name are its fixed text; this is vscode.
+  Probe: probe/ , a small project indexed with the same dist/; probe/edges.out.txt is every POTENTIAL_CALL edge it
+         stored (graph.db edges joined to symbols). The compiler was NOT run on the probe.
+
+REVIEWED by the session that asked for it, before commit (recomputed, not re-read): the 25,526 records equal
+  the card's lacks as sets (0 either way); the verdict counts 11,474 / 349 / 12,996 / 707 reproduce; tally.mjs re-run
+  gives tally.out.txt byte for byte, and its 24 G rows sum to 25,526; probe/edges.out.txt has no edge from use2.ts
+  H2.ta..td and has u5 > IReadable.get. why-lacking-summary.txt's cross-check line names "s1 (s19 n8n-80.json)" and
+  "the 80 cards": that is the script's fixed text, as s39 notes.
+
+CROSS-CHECK (passes; the numbers below are quoted only because of this)
+  card lacks 25,526 | recomputed from the card 25,526 | classified 25,526 (distinct 25,526) | not found again 0 |
+  first site of another shape 0. Every "written as" row equals the card's (table in why-lacking-summary.txt).
+  [measured]
+
+1. THE CLASSIFICATION, against s39 (build f2abfd0, 33,251 lacking)           [measured, distinct pairs, first call site]
+  verdict of the simulated declared-only walk (an UPPER BOUND, name binding assumed perfect; says nothing about what
+  mast's resolver does):
+                                s39 (f2abfd0)        s52 (0452837)       change
+  lacking pairs                 33,251               25,526              -7,725
+  declared                      11,528  34.7%        11,474  44.9%          -54
+  + a generic step                 719   2.2%           349   1.4%         -370
+  needs inference               20,155  60.6%        12,996  50.9%       -7,159
+  declarations lead elsewhere      849   2.6%           707   2.8%         -142
+  So 7,159 of the 7,725 pairs that left the lacking set were "needs inference" ones; "declared" barely moved.
+  By how the call is written (pairs):   s39    s52     change
+    this.field.m()                     7,423  2,905   -4,518
+    ident.m()                         14,392 12,640   -1,752
+    f()                                4,490  3,209   -1,281
+    expr.m()                           6,766  6,592     -174
+    new X() 73=73, super.m() 33=33, this.m() 74=74 (unchanged)
+  By reason (all forms summed from the two summary files):
+    "call whose declared return type is its own type parameter": 7,702 -> 1,836   (R3's target: most of it gone)
+    "un-annotated parameter of a callback (contextual type)":     3,638 -> 3,637   (not touched)
+    setTimeout/clearTimeout lib global:                              861 ->   861   (not touched)
+  Where the call sits (s39 -> s52): class not top-level 1,637 -> 1,636; initializer of top-level non-function
+    constant 836 -> 836; prefix-op generics 68 -> 68; typeof import() 14 -> 14; extends clause 10 -> 10; decorator 1 -> 1.
+    "rule of MAST_SPEC 10.3.1 seems to apply as written": 751 -> 751 (same count; not reproduced as a coincidence
+    check, the two sets were not diffed).
+
+  Group by group against s39's V1-V6:
+  V1 this._register(...)/.add(...) receivers   s39 5,082 + 990   s52: factory this._register 272; factory ending
+       ".add" 209.  Shrank by about 4,800 / 780.  [measured; the records' `factory` is set only for the
+       "needs inference" verdict, so a `_register` receiver counted "declared" is not in the 272]
+  V2 class not top-level            1,637 -> 1,636   (unchanged)
+  V3 top-level constant initializer   836 ->   836   (unchanged; 832 of them are createDecorator<I>(...) /
+       createServiceIdentifier / refineServiceDecorator, see G02)
+  V4 `extends ns.X` / annotation `ns.T`   s39 700 + 263   s52 814 pairs whose declared walk has a "namespace import"
+       link (812 with nothing special about where the call sits). The definitions are not the same (s39 split the
+       parent from the annotation; this count cannot), so it is not a like-for-like comparison.
+  V5 long tail of "declared"      s39 45 groups of 49-789 pairs; here "declared, nowhere special" is G23 = 4,045 (below).
+  V6 rule seems to apply          751 -> 751. Of the 751: 425 link through a namespace import (V4), 229 top-level
+       constant `= new X()` (G06 below), 82 a function declared in the file, 15 other (s39: "about 400", 229, 82).
+
+2. THE RANKED GROUPS  [measured: counts. Groups are EXCLUSIVE: the first rule in tally.mjs that matches a record wins, so
+   the 24 rows add to 25,526. A pair with two causes is counted once, under the earlier row; sizes of later rows are
+   what remains. Each count is an UPPER BOUND on what a rule for it would place, not a measured gain, and says nothing
+   about the wrong edges it would add.]  Full printout: tally.out.txt.
+   Largest first (all rows with 800+ pairs, then the probe-confirmed smaller ones):
+   rank  pairs  group
+    1    4,045  G23 "declared" yet no edge, nothing special about the call: the walk ends on the compiler's target
+                and mast has none.  CAUSE NOT FOUND.  2,186 own class, 1,439 own interface, 264 interface via a
+                generic step, 109 the function named.  Spread over callee names: toString 370 (URI.toString 216,
+                VSBuffer.toString 124), dispose 223, bindTo 129, set 98, isEqualTo 77, with 73. Receivers: local const
+                un-annotated 753, `a.b` 708, local let annotated 369, for-of variable 254+140, `a.b()` 231.
+                (The probe's simple cases of these forms HAVE edges: use.ts t1 t1b t1c t2, use3.ts v1 v4 v6 C3 C4, so
+                the cause is something other than the plain form.)
+    2    3,627  G12 needs inference: un-annotated parameter of a callback (contextual type): 2,137 `ident.m()` other
+                file, 458 same file, 567 `a.b`.  Needs the type the callee's parameter gives the callback.  Not probed.
+    3    2,516  G08 receiver is a union (flag "union of types", every member tried; the compiler has one pair per
+                member).  By callee: URI.toString 64, then the
+                ContextKeyExpr family, ContextKey{False,True,Not,Equals,NotEquals,Regex,NotRegex,And,Or,In,NotIn}Expr.negate,
+                32 callers each (one call site yields one pair per union member). 457 local
+                const, 405 annotated parameter, 349 `a.b`, 336 `a.b()`.  Probe: a PARAMETER typed by a union alias has
+                its edges (use.ts t3, with one_of=2); a union reached through a property (use.ts t3b, use2.ts u4) has none.
+    4    1,636  G01 caller inside a class that is not top-level (declared in a function body or a class expression).
+                Probe use.ts t8: no edge.  778 `ident.m()` other file, 388 `f()`, 202 `expr.m()`.
+    5    1,618  G11 the declared walk crosses another extends link (class->class 642, two-level 229, generic class
+                125, interface->interface 119+60).  By callee: Emitter.fire 160, IDisposable.dispose 82, ContextKey
+                negate 48, DisposableStore.add 45.  Probe use5.ts: a class extending a class, an interface extending an
+                interface, and two levels (x1 x2 x3, field from `new`, constructor parameter property) ALL HAVE edges,
+                so the extends link alone is NOT the cause.  CAUSE NOT FOUND.
+    6    1,377  G16 needs inference: lib globals/types (Map 720 incl. lib type Map, Set, array lib methods).  Not probed.
+    7    1,210  G14 needs inference: `a ?? b` / `c ? a : b` (473 `f()` of a named-import constant, 468 `ident.m()`).
+    8      919  G04 setTimeout 537, clearTimeout 317, clearInterval 34, setInterval 31: the compiler's target is
+                extensions/php-language-features/src/typings/node.additions.d.ts, an ambient declaration of another
+                extension.  Not probed.
+    9      904  G17 needs inference: field with no annotation and no initializer 582; getter with inferred return 322.
+   10      891  G05 `this.field.m()` where the field has no annotation and is set from a call of a FUNCTION
+                (872 own + 19 inherited).  By callee: ISettable.set 428, IObservableWithChange.get 319, .read 53.
+                Probe use2.ts H2: the field set by obsR(1) (generic function returning IReadable<T>), obsPlain()
+                (non-generic returning an interface that extends two interfaces), obsOne(1), obs(1): NO edge for
+                any of the four (only the edge to the function itself).  The same call held in a LOCAL const has
+                its edge (use2.ts u5, use3.ts v4).  So the missing piece is the field's type from a function call,
+                generic or not.  [measured on the probe; the 891 are the corpus pairs of that description]
+   11      836  G02 call in the initializer of a top-level non-function constant: createDecorator 604 +
+                213 (copilot copy), refineServiceDecorator 17, 2 others.  Probe decor.ts and lib.ts IFileSvc:
+                no edge from the constant to createDecorator.
+   12      808  G09 the declared walk goes through `extends ns.X` / `ns.T` (namespace import), by callee IEditor.focus 107,
+                IEditor.getPosition 50, IActiveCodeEditor.getSelections 45.  Probe use.ts t7: no edge.
+   13      718  G15 needs inference: type parameter with no constraint (and G13 640: call whose declared return type is its
+                own type parameter, the rest of R3's target: 286 of those have no named factory).
+   14      515  G07 receiver walk passes through an object type literal (`{a: T}`), flag "object type literal".
+                Probe use3.ts v3, use2.ts u3: no edge (a declared interface property, v1 / v6, has its edge).
+   --      409  G19 destructuring; 392 G18 callee with inferred return type; 304 G20 member not on declared type;
+                464 G21 other needs-inference; 517 G22 declarations lead elsewhere (compiler narrowed/overloaded).
+   --      377  G06b `f()` where f is `const $ = dom.$` (a top-level const set to another module's member): 376 are
+                dom.ts:$.  Probe use4.ts: `const dl = lib.dollar; dl('x')` no edge, `lib.dollar('x')` has one.
+   --      229  G06 top-level const of the CALLER file set by `new X()`, then used from a function: probe use3.ts v5
+                (localUri.toString()): no edge; the same const imported from another file (v5b) has its edge.
+                A documented limit, not a defect: MAST_SPEC.md "A call on a local constant" ends "A constant at
+                the top level of a file, and one imported, are not read this way", and the next section reads the
+                imported one. (Added by the reviewing session.)
+   --       93  G03 prefix-op generics 68, typeof import() 14, extends clause 10, decorator 1 (tree-sitter reading).
+
+3. WHAT MAST'S RESOLVER WOULD NEED for the top candidates  [inferred from the probe + the records unless said]
+   Ranked by size among groups whose missing piece was reproduced on the probe (size = upper bound, pairs):
+   a. G01 1,636: a call inside a class declared in a function body or a class expression has to get a caller
+      symbol and a `this` type; today the probe's local class yields no edge at all (even this.run()).
+   b. G05 891: the declared type of a class field with no annotation, taken from the initializer when that is a call
+      of a function with a declared return type (a field set by `new X()` already works: use3.ts C4,
+      use5.ts H5; a method call, R3's `_register`). Needs the function's return type, then (for IObs<T>) the members of
+      its interface and its `extends` parents (ISettable, IReadable).
+   c. G02 836: the call is made by the initializer of `export const IFoo = createDecorator<IFoo>(...)`. The compiler's
+      caller key is `file:IFoo` (the constant, which shares its name with the interface). Mast stores no call edge for
+      the initializer of a top-level constant that is not a function (probe confirms). Needs a caller symbol for such a
+      call (the constant) and the edge to the imported function; the callee itself is a plain named import.
+   d. G09 808: `extends ns.X` parent (and annotation `ns.T`) where ns is `import * as ns`; walk must follow the
+      namespace import to the declaration.
+   e. G07 515: a member whose type is an object type literal, `{a: Uri}`; the member's type has to be read from the
+      literal (declared interface properties already work).
+   f. G06b 377 / G06 229: a top-level const aliasing another module's function (`const $ = dom.$`), and a
+      same-file top-level const `new X()` used from a function.
+   Not probe-confirmed but larger: G12 callback parameter (3,627) needs the contextual type, i.e. the parameter
+   type of the function the callback is passed to; G08 unions behind a property (part of 2,516); G23 and G11 have no known cause.
+
+4. PROBE (probe/, 9 files; edges in probe/edges.out.txt)  [measured: edges stored by dist/ of b7c58e4]
+   HAS EDGE: t1 t1b t1c (local const from method with declared return, param), t2 (IDisp.dispose), t3 (union param, both
+   members), t6 (arrow const function), x1 x2 x3 (class/interface extends, 1-2 levels), H5 H5b,
+   use3.ts v1 (interface property), v4, v5b (const imported from another file), v6, C3, C4, use2.ts u2 (static field),
+   u5 (local const from generic function), use4.ts w2.
+   NO EDGE: use.ts t3b (`exprs.one.negate()`, union behind object-type-literal property), t4 / use2.ts ta tb tc td
+   (field from function call), t5 (`Keys.one.bindTo`, const in a namespace), t7 (extends ns.IEd), t8 (class in
+   function), decor.ts and lib.ts (top-level const initializer call); use2.ts u1 (inferred object literal property),
+   u3 (typed object type literal), u4 (property typed by a union alias); use3.ts v3 (param `{a: Uri}`), v5 (same-file
+   top-level const `new Uri()`); use4.ts w1 (`const dl = lib.dollar`).
+   Note t5: `Keys.one.bindTo` (a const inside an `export namespace`) has no edge, and RawKey.bindTo is 129+91 of
+   G23/G06's pairs in the corpus: probable cause, not mapped to the exact record counts.
+
+NOT MEASURED / NOT DONE
+  - No group's size is a measured gain: each is the number of lacking pairs with that description, an upper bound.
+    The wrong edges a rule would add were not measured.
+  - "Declared" is an upper bound by construction (perfect name binding).  4,045 of the 11,474 declared pairs (G23) and
+    1,618 in G11 have NO known cause; the probe's simple forms of the same shapes work.  Their causes are unknown.
+  - G04, G08 (union behind a property: only 2 probes), G11, G12, G14, G16, G17 were not probed or only thinly.
+  - Exclusive grouping is by first rule; it assigns a multi-cause pair to the earlier row only.  G05..G07 flags are read
+    from the script's `detail`/`flags`; a flag ("object type literal", "union of types") means the walk passed through
+    one, not that it is the cause.  The probe tested two members of G07 and one of G08.
+  - V4 is not compared like for like (see 1).  V1's 272/209 count only records whose verdict is "needs inference".
+  - The compiler was not run on the probe: "no edge" is the stored graph; whether the compiler would have a pair for
+    each probe call was not checked (all are ordinary calls on declared types).
+  - EVAL.md, FINDINGS.md and the ledger were not updated (this job may not touch tracked files).
+  - Memory: 16 GiB machine; vm_stat showed ~40% free before the 13 GB child ran; it completed without swapping errors.
+
+FILES
+  findings.txt, tally.mjs, tally.out.txt (its output), s1-summary.json, why-lacking-summary.txt, why-lacking.json,
+  why-lacking-pairs.jsonl.gz (one record per lacking pair, 25,526 lines), probe/ (TypeScript kept as .txt; edges.out.txt).
+  Reuses s39-what-still-lacks-after-step-2/one-card-summary.mjs and s20-what-still-lacks/why-lacking.mjs unchanged.

@@ -1,0 +1,248 @@
+records: 25526  (distinct pairs: 25526)
+
+== s39 groups, as s39 counted them (overlapping)
+    272 V1a receiver set from this._register(…) [factory, needs inference]
+    209 V1b receiver set from a call written ….add(…) [factory]
+   1836 V1c  needs inference: call whose declared return type is its own type parameter (any receiver)
+   1636 V2  inside a class that is not top-level
+    836 V3  in the initializer of a top-level constant that is not a function
+    814 V4a a link of the declared walk is a namespace import
+    812 V4b  ... of those, context nowhere special
+    751 V6  rule_seems_to_apply
+    425 V6a   of those: link through a namespace import
+    229 V6b   of those: top-level const `= new X()` root
+     82 V6c   of those: call of a function declared in the file
+     15 V6d   of those: other
+
+== exclusive groups (first rule that matches wins; they sum to the records)
+   1636 G01 caller inside a class that is not top-level [probe t8: no edge]
+    836 G02 call is in the initializer of a top-level non-function constant, createDecorator<I>(..) and kin [probe decor.ts: no edge]
+     93 G03 other where-the-call-sits parse cases (prefix-op generics, typeof import(), extends clause, decorator)
+    919 G04 setTimeout/clearTimeout/setInterval/clearInterval (compiler picks a .d.ts typings declaration) [not probed]
+    891 G05 this.field set from a call of a FUNCTION (field has no annotation) [probe use2.ts H2: no edge, generic or not]
+    229 G06 top-level const of the CALLER file set by `new X()`, used from a function [probe use3.ts v5: no edge]
+    377 G06b f() where f is a top-level const set to another module's member, `const $ = dom.$` [probe use4.ts: see findings]
+    515 G07 receiver walk passes through an object type literal (`{a: T}`) [probe use3.ts v3, use2.ts u3: no edge]
+   2516 G08 receiver is a union (every member tried) [probe: param typed by union alias HAS edges; union behind a property has none]
+    808 G09 declared walk goes through `extends ns.X` (namespace import) [probe use.ts t7: no edge]
+    481 G10 declared walk goes through an interface extending a generic interface [not probed apart from G05]
+   1618 G11 declared walk goes through another extends link (class/interface, relative import or same file) [not probed]
+   3627 G12 needs inference: un-annotated parameter of a callback (contextual type)
+    640 G13 needs inference: call whose declared return type is its own type parameter
+   1210 G14 needs inference: conditional or binary expression (a ?? b, c ? a : b)
+    718 G15 needs inference: type parameter with no constraint
+   1377 G16 needs inference: lib globals/types (Map, Set, array lib method)
+    904 G17 needs inference: field/getter/accessor with no annotation (assigned elsewhere or inferred)
+    392 G18 needs inference: callee with an inferred return type
+    409 G19 needs inference: destructuring
+    304 G20 needs inference: member not found on the declared type
+    464 G21 needs inference: any other
+    517 G22 declarations lead elsewhere (compiler narrowed, inferred or overloaded)
+   4045 G23 declared (incl. plus a generic step), nowhere special: the walk ends on the compiler's target, cause not found
+  25526 total
+
+-- G23 by how the call is written | what the receiver is
+   753 ident.m(), other file | local const, un-annotated
+   708 expr.m(), other file | a.b
+   369 ident.m(), other file | local let/var, annotated
+   254 ident.m(), other file | for-of/for-in variable
+   231 expr.m(), other file | a.b()
+   178 ident.m(), same file | local const, un-annotated
+   144 this.field.m(), other file | own field annotated
+   140 ident.m(), same file | for-of/for-in variable
+   100 this.field.m(), other file | own field un-annotated
+    89 ident.m(), other file | local let/var, un-annotated
+    86 ident.m(), other file | top-level const of the file, un-annotated
+    82 ident.m(), other file | local const, annotated
+    58 f(), other file | function declared in the file
+    55 expr.m(), other file | this.b[i]
+    47 ident.m(), same file | local let/var, annotated
+    43 ident.m(), other file | parameter, annotated
+    39 expr.m(), other file | a[i]
+    37 this.field.m(), other file | own getter, declared
+    34 expr.m(), other file | a.b.b()
+    33 this.field.m(), other file | own constructor parameter property
+
+-- G23 by callee name
+   370 toString
+   223 dispose
+   129 bindTo
+    98 set
+    77 isEqualTo
+    73 with
+    38 setHandler
+    36 get
+    35 add
+    35 foo
+    34 cancel
+    28 getConfigurationProperties
+    25 getStartPosition@300
+    24 getValue
+    22 validate
+
+-- G23 by callee
+   216 src/vs/base/common/uri.ts:URI.toString
+   129 src/vs/platform/contextkey/common/contextkey.ts:RawContextKey.bindTo
+   124 src/vs/base/common/buffer.ts:VSBuffer.toString
+   108 src/vs/base/common/lifecycle.ts:IDisposable.dispose
+    81 src/vs/platform/contextkey/common/contextkey.ts:IContextKey.set
+    77 src/vs/platform/contextkey/common/contextkey.ts:RawContextKey.isEqualTo
+    60 src/vs/base/common/uri.ts:URI.with
+    38 src/vs/workbench/services/extensions/common/extensionsRegistry.ts:IExtensionPoint.setHandler
+    28 src/vs/platform/configuration/common/configurationRegistry.ts:IConfigurationRegistry.getConfigurationProperties
+    25 src/vs/base/common/lifecycle.ts:DisposableStore.add
+    25 src/vs/editor/common/core/range.ts:Range.getStartPosition@300
+    24 extensions/copilot/src/util/vs/base/common/lifecycle.ts:IDisposable.dispose
+
+-- G05 by callee
+   428 src/vs/base/common/observableInternal/base.ts:ISettable.set
+   319 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+    53 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+    19 extensions/copilot/src/util/vs/base/common/observableInternal/base.ts:ISettable.set
+    18 src/vs/base/common/observableInternal/observables/observableSignal.ts:IObservableSignal.trigger
+    15 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.map
+
+-- G06 by callee
+    91 src/vs/platform/contextkey/common/contextkey.ts:RawContextKey.bindTo
+    13 extensions/copilot/src/extension/completions-core/vscode-node/lib/src/logger.ts:Logger.debug
+    10 src/vs/platform/contextkey/common/contextkey.ts:RawContextKey.isEqualTo
+     7 extensions/copilot/src/util/vs/base/common/map.ts:Cache.get
+     6 extensions/copilot/src/util/vs/base/common/map.ts:LRUCache.set
+
+-- G06b by callee
+   376 src/vs/base/browser/dom.ts:$
+     1 src/vs/base/browser/dom.ts:h
+
+-- G07 by callee
+    43 src/vs/base/common/uri.ts:URI.toString
+    16 src/vs/base/common/lifecycle.ts:IDisposable.dispose
+    15 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+    12 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+     8 src/vs/base/common/async.ts:DeferredPromise.complete
+     8 src/vs/platform/agentHost/node/codex/codexAppServerClient.ts:ICodexAppServerClient.request
+
+-- G04 by callee
+   537 extensions/php-language-features/src/typings/node.additions.d.ts:setTimeout
+   317 extensions/php-language-features/src/typings/node.additions.d.ts:clearTimeout
+    34 extensions/php-language-features/src/typings/node.additions.d.ts:clearInterval
+    31 extensions/php-language-features/src/typings/node.additions.d.ts:setInterval
+
+-- G11 by callee
+   160 src/vs/base/common/event.ts:Emitter.fire
+    82 src/vs/base/common/lifecycle.ts:IDisposable.dispose
+    48 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyDefinedExpr.negate
+    45 src/vs/base/common/lifecycle.ts:DisposableStore.add
+    26 src/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+    21 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+
+-- G11 by links
+   642 class extends class (named import (relative), same package)
+   229 class extends class (named import (relative), same package) -> class extends class (named 
+   125 class extends generic class (named import (relative), same package)
+   119 interface extends interface (declared in the file, same file)
+    84 class extends class (declared in the file, same file)
+    60 interface extends interface (named import (relative), same package)
+
+-- G23 by reason
+  2186 declared | m declared on the receiver's own class
+  1439 declared | m declared on the receiver's own interface
+   264 declared, plus a generic step read off the call | m declared on the receiver's own interface
+   109 declared | the function named
+    43 declared, plus a generic step read off the call | m declared on the receiver's own class
+     3 declared | the class named
+     1 declared, plus a generic step read off the call | the class named
+
+-- G08 by callee
+    64 src/vs/base/common/uri.ts:URI.toString
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyFalseExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyTrueExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyNotExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyEqualsExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyNotEqualsExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyRegexExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyNotRegexExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyAndExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyOrExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyInExpr.negate
+    32 src/vs/platform/contextkey/common/contextkey.ts:ContextKeyNotInExpr.negate
+
+-- G08 by how the call is written | root
+   457 ident.m(), other file | local const, un-annotated
+   405 ident.m(), other file | parameter, annotated
+   349 expr.m(), other file | a.b
+   336 expr.m(), other file | a.b()
+    96 expr.m(), same file | a[i]
+    94 ident.m(), same file | for-of/for-in variable
+    92 ident.m(), other file | top-level const of the file, un-annotated
+    87 expr.m(), same file | this.b[i]
+
+-- G02 by callee
+   604 src/vs/platform/instantiation/common/instantiation.ts:createDecorator
+   213 extensions/copilot/src/util/vs/platform/instantiation/common/instantiation.ts:createDecorator
+    17 src/vs/platform/instantiation/common/instantiation.ts:refineServiceDecorator
+     1 extensions/copilot/src/extension/completions-core/vscode-node/lib/src/snippy/connectionState.ts:registerConnectionState
+     1 src/vs/base/common/types.ts:upcast
+
+-- G10 by callee
+    74 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+    30 src/vs/base/common/observableInternal/base.ts:ISettable.set
+    28 src/vs/base/common/uri.ts:URI.toString
+    25 src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+     8 src/vs/workbench/contrib/chat/common/model/chatModel.ts:IChatModel.getRequests
+     7 src/vs/workbench/contrib/chat/common/chatModes.ts:IChatModes.findModeByName
+     6 src/vs/editor/common/core/ranges/lineRange.ts:LineRange.toInclusiveRange
+     6 src/vs/workbench/contrib/chat/common/chatModes.ts:IChatModes.findModeById
+
+-- G09 by callee
+   107 src/vs/editor/common/editorCommon.ts:IEditor.focus
+    50 src/vs/editor/common/editorCommon.ts:IEditor.getPosition
+    45 src/vs/editor/browser/editorBrowser.ts:IActiveCodeEditor.getSelections
+    43 src/vs/editor/common/editorCommon.ts:IEditor.getSelection
+    42 src/vs/editor/common/editorCommon.ts:IEditor.createDecorationsCollection
+    38 src/vs/editor/browser/editorBrowser.ts:IActiveCodeEditor.getPosition
+    34 src/vs/editor/common/editorCommon.ts:IEditor.getSelections
+    31 src/vs/editor/common/editorCommon.ts:IEditor.setSelection
+
+-- G12 by shape | root
+  2137 ident.m(), other file | parameter, un-annotated
+   567 expr.m(), other file | a.b
+   458 ident.m(), same file | parameter, un-annotated
+   277 ident.m(), other file | local const, un-annotated
+    64 expr.m(), other file | a.b()
+    35 expr.m(), other file | a.b.b
+    20 expr.m(), same file | a.b
+    12 expr.m(), other file | a.b.b()
+
+-- G13 by factory
+   286 (none)
+    55 accessor.get
+    27 raceCancellationError
+    26 disposables.add
+    21 ….createInstance
+    21 StandaloneServices.get
+    17 ….invokeFunction
+    16 ….add
+    16 ….getProvider
+    14 disposableStackStore.add
+    10 ….find
+     9 viewsService.getActiveViewWithId
+
+-- G14 by shape | root
+   473 f(), other file | named import of a constant [reached by the signature of what the name holds]
+   468 ident.m(), other file | local const, un-annotated
+    77 ident.m(), same file | local const, un-annotated
+    69 expr.m(), other file | a.b
+    17 expr.m(), other file | (a ?? b)
+    14 this.field.m(), other file | own field un-annotated
+
+-- G17 by reason
+   582 field with no annotation and no initializer
+   322 getter with an inferred return type
+
+-- G01 by shape
+   778 call written as ident.m(), other file
+   388 call written as f(), other file
+   202 call written as expr.m(), other file
+    74 call written as ident.m(), same file
+    53 call written as new X(), other file
+    50 call written as f(), same file

@@ -1,0 +1,30 @@
+export interface IDisp { dispose(): void }
+export class Uri { toString(): string { return 'u'; } render(): string { return 'r'; } }
+export class Box { getUri(): Uri { return new Uri(); } getDisp(): IDisp { return { dispose() {} }; } }
+export function createDecorator<T>(id: string): { (): void; type: T } { return null as never; }
+export interface IFileSvc { read(): string }
+export const IFileSvc = createDecorator<IFileSvc>('fileSvc');
+export class ExprA { negate(): ExprA { return this; } }
+export class ExprB { negate(): ExprB { return this; } }
+export type Expr = ExprA | ExprB;
+export const exprs: { one: Expr } = { one: new ExprA() };
+export interface ISettable<T> { set(v: T): void }
+export interface IReadable<T> { get(): T }
+export interface IObs<T> extends IReadable<T>, ISettable<T> {}
+export declare function obs<T>(v: T): IObs<T>;
+export class RawKey { bindTo(s: string): string { return s; } }
+export namespace Keys { export const one = new RawKey(); }
+export const dollar = (tag: string): string => tag;
+export namespace Ns { export interface IEd { focus(): void } }
+export declare function obsR<T>(v: T): IReadable<T>;
+export interface IObsPlain extends IReadable<number>, ISettable<number> {}
+export declare function obsPlain(): IObsPlain;
+export interface IObsOne<T> extends IReadable<T> {}
+export declare function obsOne<T>(v: T): IObsOne<T>;
+export const plainKeys = { one: new RawKey() };
+export class StaticKeys { static readonly one = new RawKey(); }
+export const exprHolder: { one: ExprA } = { one: new ExprA() };
+export interface HasExprs { one: Expr }
+export interface HasUri { uri: Uri }
+export const sharedUri = new Uri();
+export class WithUri { u: Uri = new Uri(); }

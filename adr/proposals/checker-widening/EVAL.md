@@ -540,3 +540,14 @@ Outside the checker-widening decision; numbered here with this session's spikes.
 | `old-scan.mjs` | The pre-fix scan, re-typed from eb28276, on the files given. | stdout; `out/old-scan-proposal.out.txt` |
 
 Result: `findings.txt`. After the fix, the chunker matches the lenient reference on all 4,488 files of six roots; strict CommonMark differs on 2, both where the departure keeps a heading the author wrote.
+
+## s52 — why each call pair is still lacking after R3, vscode (`spikes/s52-what-still-lacks-after-r3/`)
+
+s39's method, run again on vscode's R3 card (`$T/s65/vscode.json`, build 0452837) and an index of the same copy made by `dist/` at b7c58e4 (the same resolver). It reuses `s39…/one-card-summary.mjs` and `s20…/why-lacking.mjs` unchanged, with `WHY_LACKING_CHILD_MB=13000`.
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `tally.mjs` | Counts `why-lacking-pairs.jsonl.gz` in s39's groups (V1–V6, which overlap) and in 24 exclusive groups (first matching rule wins) that sum to the card's lacks. | stdout; kept as `tally.out.txt` |
+| `probe/` | A 9-file project indexed with `dist/`; `edges.out.txt` is every call edge it stored. The compiler was not run on it. | — |
+
+Result: `findings.txt`. 33,251 → 25,526 lacking; 7,159 of the 7,725 that left were "needs inference" (R3's target). The largest groups are an unexplained "declared" remainder (4,045), callback parameters (3,627) and unions (2,516). The largest reproduced on the probe are a class inside a function (1,636), a field set from a function call (891), a top-level constant's initializer (836), `extends ns.X` (808) and an object type literal (515).

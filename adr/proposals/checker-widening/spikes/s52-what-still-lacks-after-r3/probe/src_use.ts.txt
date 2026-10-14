@@ -1,0 +1,14 @@
+import { Box, Uri, IDisp, ExprA, ExprB, Expr, exprs, obs, Keys, dollar, Ns, IFileSvc } from './lib.js';
+export interface IEd2 extends Ns.IEd { other(): void }
+export function t1(b: Box) { const u = b.getUri(); return u.toString(); }
+export function t1b(b: Box) { const u = b.getUri(); return u.render(); }
+export function t1c(u: Uri) { return u.toString(); }
+export function t2(b: Box) { const d = b.getDisp(); d.dispose(); }
+export function t3(e: Expr) { return e.negate(); }
+export function t3b() { return exprs.one.negate(); }
+export class Holder { private readonly _v = obs(1); t4() { this._v.set(2); return this._v.get(); } }
+export function t5(s: string) { return Keys.one.bindTo(s); }
+export function t6() { return dollar('div'); }
+export function t7(e: IEd2) { e.focus(); }
+export function t8() { class Inner { run() { return 1; } go() { return this.run(); } } return new Inner(); }
+export const decor = IFileSvc;

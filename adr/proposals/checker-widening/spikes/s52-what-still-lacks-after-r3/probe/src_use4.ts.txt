@@ -1,0 +1,4 @@
+import * as lib from './lib.js';
+const dl = lib.dollar;
+export function w1() { return dl('div'); }
+export function w2() { return lib.dollar('div'); }

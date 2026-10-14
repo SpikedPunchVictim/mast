@@ -1,0 +1,10 @@
+import { HasUri, Uri, sharedUri, obsPlain, WithUri } from './lib.js';
+const localUri = new Uri();
+export function v1(h: HasUri) { return h.uri.toString(); }
+export class C3 { u: Uri = new Uri(); m() { return this.u.toString(); } }
+export function v3(o: { a: Uri }) { return o.a.toString(); }
+export function v4() { const o = obsPlain(); return o.get(); }
+export function v5() { return localUri.toString(); }
+export function v5b() { return sharedUri.toString(); }
+export function v6(w: WithUri) { return w.u.toString(); }
+export class C4 { private readonly _w = new WithUri(); m() { return this._w.u.toString(); } }
