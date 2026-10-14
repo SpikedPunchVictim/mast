@@ -3054,6 +3054,24 @@ caller's file writes says what the value is. The two kinds of argument are kept
 apart both ways: `new X()` given to a parameter that takes a constructor, or one
 that takes a constant made for a type, gives no edge either.
 
+An argument written as a call (`this.register(this.inst.createInstance(Tool)).run()`,
+`s.add(m.make()).run()`) is carried as the chain a method called on it would be placed
+through: the class its receiver is placed at by the file's own rules, the members read
+from there, and the call itself as the last of them, with its own arguments read the
+same way. When the walk reaches a member that returns that position as it is, it walks
+the argument's chain and goes on from the value that leads to; where that chain has a
+member with no stored type, there is no edge. The rows read on the way are read by the
+calling file, so a change of what the inner call returns places the outer call again.
+Every name in it is held to the place the chain is read from, as a constant's are:
+it is carried as nothing when a name it reaches is another declaration's there than
+where it is written (a constant read from a nested function with a parameter of the
+name, D213), when it is awaited, parenthesized or cast, and when it stands in a
+field's initializer and starts at anything but `this` (the initializer is in the
+class's scope and the call that reads the field is in a method's). A call site reads
+at most 64 calls given as arguments, one inside or set from another included; past
+that an argument is carried as nothing (D214). A call given where a class or a
+constant made for a type is read gives no edge.
+
 **A call that returns what the constant it is given was made for.**
 `accessor.get(IStore).read()` and `const store = accessor.get(IStore); store.read()`,
 where the method is declared `get<T>(id: ServiceIdentifier<T>): T` and the constant

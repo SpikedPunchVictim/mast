@@ -224,8 +224,9 @@ export interface ChainStep {
   readonly awaited?: true;
   /**
    * On a called step: what is written at each position of the call, for the
-   * positions that are a bare name the file imports or may declare, or such
-   * a name constructed (`new X(…)`), and null for any other. Absent when no
+   * positions that are a bare name the file imports or may declare, such a
+   * name constructed (`new X(…)`), or a call the file's own rules place the
+   * receiver of, and null for any other. Absent when no
    * position is one of the two, when one of them is a spread, and when the
    * call writes its type arguments out.
    */
@@ -243,6 +244,21 @@ export interface StepArgument {
    * says one of the two.
    */
   readonly importModule?: string | null;
+  /**
+   * The argument is a call (`a.make()` in `s.add(a.make())`) and the value is
+   * what it returns: `name` is the class its chain starts at, as the part
+   * before the dot of an edge's `toName` is, read by `resolution`, and
+   * `through` is the members read from there, the last of them the call.
+   * `inStaticMethod` as on an edge.
+   */
+  readonly called?: CalledArgument;
+}
+
+/** The call a `StepArgument` is, as the chain an edge would carry to a method called on it. */
+export interface CalledArgument {
+  readonly resolution: CallerResolution;
+  readonly through: readonly ChainStep[];
+  readonly inStaticMethod?: true;
 }
 
 /**

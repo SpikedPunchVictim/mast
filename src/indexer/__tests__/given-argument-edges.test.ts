@@ -204,10 +204,11 @@ export function nested(s: Store): void { s.add(keep(new Emitter())); s.add(s.add
       call('withArguments', 'src/lib.ts:Store.add'),
       call('withArguments', 'src/types.ts:Typed'),
       call('withArguments', 'src/types.ts:Typed.fire'),
-      // The argument of the outer `add` is a call, which is not read.
+      // The argument of the outer `add` is a call, read as the chain it is (called-argument-edges.test.ts).
       call('nested', 'src/lib.ts:Store.add'),
       call('nested', 'src/lib.ts:keep'),
       call('nested', 'src/types.ts:Emitter'),
+      call('nested', FIRE),
     ]);
   });
 

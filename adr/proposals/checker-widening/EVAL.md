@@ -510,3 +510,12 @@ Result: `findings.txt`. No pair changes on vscode, n8n, nest or the shapes fixtu
 
 Result: `findings.txt`. vscode gains 420 agreeing pairs (209,577 to 209,997) and none wrong; n8n, nest and the shapes fixture do not move. An adversarial review before the commit gave D211 and D212, both fixed.
 
+## s49 — R3: a call written as the argument of a call that returns its argument, read as a chain (`spikes/s49-call-as-argument-built/`)
+
+| Instrument | What it does | Writes |
+|---|---|---|
+| `run-corpora.sh` | As s48's, comparing with the cards of 244b8ee. `SKIP_VSCODE=1` stops before vscode. | `$T/s65/`; the kept copies are in `out/` |
+| `mutants.py` | 24 mutations of R3 against four test files. | stdout; `out/mutants.out.txt` |
+
+Result: `findings.txt`. n8n, nest, the shapes fixture and mast's own source: no pair wrong, nothing lost. vscode not yet scored (memory). A review before the commit gave D213 and D214, both fixed.
+

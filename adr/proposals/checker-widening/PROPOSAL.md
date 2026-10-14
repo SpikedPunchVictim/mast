@@ -3026,3 +3026,15 @@ of the needed field's name, its own or inherited, is still read wrong and is pin
 
 R3 is next: a call as the argument of a call that returns its argument.
 
+## R3 built: a call given to a call that returns its argument (2026-10-13)
+
+`spikes/s49-call-as-argument-built/`. An argument written as a call is carried as the chain
+a method called on it would be placed through, and the walk goes on from what that chain
+leads to. That covers s44's `this._register(this.inst.createInstance(X))` and every inner
+call with a declared return type. A review found a name inside it read in the wrong scope
+(D213) and a cost exponential in constants (D214); both are fixed and pinned.
+
+n8n, nest and the shapes fixture do not move, as s44 expected. vscode, where s44 counted at
+least 293 pairs, is not scored yet: its card starved for memory and waits for a run with
+memory free.
+

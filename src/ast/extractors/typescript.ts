@@ -1860,8 +1860,11 @@ function makerPlacedByImport(madeBy: MadeBy, importBindings: ReadonlyMap<string,
 /** `placedByImport` for the names written as the arguments of a step's call. */
 function argumentsPlacedByImport(step: ChainStep, importBindings: ReadonlyMap<string, ImportBinding>): ChainStep {
   if (step.args === undefined) return step;
-  const placed = step.args.map((argument): StepArgument | null => {
-    if (argument === null || argument.importModule !== undefined) return argument;
+  const placed = step.args.map((given): StepArgument | null => {
+    if (given === null) return null;
+    // A call's own arguments are placed as the call's are.
+    const argument = given.called === undefined ? given : { ...given, called: { ...given.called, through: given.called.through.map((inner) => argumentsPlacedByImport(inner, importBindings)) } };
+    if (argument.importModule !== undefined) return argument;
     const binding = importBindings.get(argument.name);
     return binding === undefined ? { ...argument, importModule: null } : { ...argument, name: binding.exported, importModule: binding.module };
   });
@@ -2323,6 +2326,7 @@ function emitCallEdges(
     declarations: localDeclarations(bodyNode),
     ownParams: withOwnName(ownParamNames(paramsNode), bodyNode),
     paramSources: parameterSources(paramsNode),
+    isStaticScope,
     // A field is read while `this` is the class, and on the side `this` is (D172).
     ...(isOwn ? { fieldSources: new Map(fieldSources.filter((f) => f.isStatic === isStaticScope).map((f) => [f.name, f.value])) } : {}),
   };
@@ -2690,6 +2694,8 @@ interface ScopeNames {
    * outside a class and where a `this` parameter says `this` is another type.
    */
   readonly fieldSources?: ReadonlyMap<string, SyntaxNode>;
+  /** The scope is a static member's: `this` in it is the class. */
+  readonly isStaticScope: boolean;
 }
 
 /** A field with no annotation whose initializer is a call, which is then what the field is. */
@@ -3262,7 +3268,7 @@ function resolveCallSite(
   // from a module (`ns.a.m()`) and not from a union.
   if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
   // The receiver may be a constant that was itself set from a chain.
-  return { ...direct, through: [...(direct.through ?? []), ...through.map((step) => withArgumentsRead(step, names))] };
+  return { ...direct, through: [...(direct.through ?? []), ...through.map((step) => withArgumentsRead(env, site, step, names, depth))] };
 }
 
 /**
@@ -3432,13 +3438,13 @@ interface ParsedCallee {
 
 /** A step of a chain as it is written, before the names in its call are read. */
 interface ParsedStep extends ChainStep {
-  /** On a called step: the node at each position of the call that is a bare name or `new` of one, and null for any other. */
+  /** On a called step: the node at each position of the call that is a bare name, `new` of one or a call, and null for any other. */
   readonly written?: readonly (SyntaxNode | null)[];
 }
 
 /**
- * The arguments of `call` written as a bare name or as `new` of one
- * (`new X(…)`), by position. Null when the call says its type arguments
+ * The arguments of `call` written as a bare name, as `new` of one
+ * (`new X(…)`) or as a call, by position. Null when the call says its type arguments
  * (what it returns is then what they say, not what it is given), when an
  * argument is a spread (the positions after it are not the ones written),
  * and when no argument is one of the two.
@@ -3448,7 +3454,7 @@ function namesWrittenIn(call: SyntaxNode): readonly (SyntaxNode | null)[] | null
   if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) return null;
   const written = typesIn(list);
   if (written.some((argument) => nodeType(argument) === 'spread_element')) return null;
-  const names = written.map((argument) => (nodeType(argument) === 'identifier' || constructedNameOf(argument) !== null ? argument : null));
+  const names = written.map((argument) => (nodeType(argument) === 'identifier' || nodeType(argument) === 'call_expression' || constructedNameOf(argument) !== null ? argument : null));
   return names.some((name) => name !== null) ? names : null;
 }
 
@@ -3465,11 +3471,12 @@ function constructedNameOf(argument: SyntaxNode): SyntaxNode | null {
  * one that is no local and no parameter by its name, which the file may declare. Whether it is a class is settled when the
  * edge is stored.
  */
-function withArgumentsRead(step: ParsedStep, names: ScopeNames): ChainStep {
+function withArgumentsRead(env: LocalTypeEnvironment, site: CallSite, step: ParsedStep, names: ScopeNames, depth: number): ChainStep {
   const { written, ...read } = step;
   if (written === undefined) return read;
   const args = written.map((node): StepArgument | null => {
     if (node === null) return null;
+    if (nodeType(node) === 'call_expression') return calledArgument(env, site, node, names, depth);
     const constructed = constructedNameOf(node);
     const name = constructed ?? node;
     const how = constructed === null ? {} : { constructed: true as const };
@@ -3478,6 +3485,66 @@ function withArgumentsRead(step: ParsedStep, names: ScopeNames): ChainStep {
     return names.ownParams.has(name.text) ? null : { name: name.text, ...how };
   });
   return args.some((argument) => argument !== null) ? { ...read, args } : read;
+}
+
+/** What a call written as an argument is asked for, to read it as the receiver of a call is read. No method has this name. */
+const OF_THE_VALUE = '';
+
+/**
+ * A call written as an argument, as the chain a method called on it would be
+ * placed through (`m.make()` as the receiver of `m.make().x()`). Null when a
+ * name it starts at is another declaration's where the call around it is read
+ * from: a constant's initializer read from a nested function with a
+ * parameter of the name, and anything but `this` in a field's initializer,
+ * which is in the class's scope and not the method's. Every name reached from
+ * it is held to the place the chain is read from, `site.call`, as a
+ * constant's are (D213). `depth` is the constants followed so far, so that one
+ * set from itself comes to an end.
+ */
+function calledArgument(env: LocalTypeEnvironment, site: CallSite, call: SyntaxNode, names: ScopeNames, depth: number): StepArgument | null {
+  // A constant read in several arguments is read once for each, and each of
+  // those reads its own arguments again, so what one call carries grows as the
+  // arguments to the power of the constants: four constants of twenty
+  // arguments each were 14.7 s for one call (D214). A call site reads so many
+  // and no more; past that an argument is carried as nothing, which is no edge.
+  const read = calledArgumentsRead.get(site) ?? 0;
+  if (read >= MAX_CALLED_ARGUMENTS) return null;
+  calledArgumentsRead.set(site, read + 1);
+  return readCalledArgument(env, site, call, names, depth);
+}
+
+/** How many calls given as arguments a call site reads, at most, one inside or set from another included. */
+const MAX_CALLED_ARGUMENTS = 64;
+
+/** How many calls given as arguments each call site has read. */
+const calledArgumentsRead = new WeakMap<CallSite, number>();
+
+/** `calledArgument`, past its count. */
+function readCalledArgument(env: LocalTypeEnvironment, site: CallSite, call: SyntaxNode, names: ScopeNames, depth: number): StepArgument | null {
+  const parsed = parseReceiver(call, OF_THE_VALUE);
+  if (parsed === null) return null;
+  const root = parsed.receiver?.split('.')[0];
+  if (root !== 'this' && (isInAFieldInitializer(call) || (root !== undefined && !isSameDeclaration(names, root, call, site.call)))) return null;
+  const resolved = resolveCallSite(env, site, parsed, names, false, depth);
+  if (resolved === null || resolved.through === undefined) return null;
+  return {
+    name: resolved.callee.slice(0, resolved.callee.length - OF_THE_VALUE.length - 1),
+    ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
+    called: {
+      resolution: resolved.resolution,
+      through: resolved.through,
+      ...(names.isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
+    },
+  };
+}
+
+/** Whether `node` is written in the initializer of a class field and in no function inside it. */
+function isInAFieldInitializer(node: SyntaxNode): boolean {
+  for (let at = node.parent; at !== null; at = at.parent) {
+    if (NESTED_FUNCTION_TYPES.has(nodeType(at))) return false;
+    if (nodeType(at) === 'public_field_definition') return true;
+  }
+  return false;
 }
 
 /**

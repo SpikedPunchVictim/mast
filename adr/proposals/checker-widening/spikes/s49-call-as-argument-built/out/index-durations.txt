@@ -1,0 +1,12 @@
+s64 shapes files: 88 indexed, 0 skipped  chunks: +521 -0  duration: 337ms
+s64 mast files: 227 indexed, 0 skipped  chunks: +2447 -0  duration: 2715ms
+s64 nest files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 5426ms
+s64 n8n files: 13985 indexed, 0 skipped  chunks: +74640 -0  duration: 108127ms
+s65-prefix shapes files: 88 indexed, 0 skipped  chunks: +521 -0  duration: 365ms
+s65-prefix mast files: 227 indexed, 0 skipped  chunks: +2456 -0  duration: 2634ms
+s65-prefix nest files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 5332ms
+s65-prefix n8n files: 13985 indexed, 0 skipped  chunks: +74640 -0  duration: 109067ms
+s65 shapes files: 88 indexed, 0 skipped  chunks: +521 -0  duration: 1416ms
+s65 mast files: 227 indexed, 0 skipped  chunks: +2459 -0  duration: 11691ms
+s65 nest files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 29815ms
+s65 n8n files: 13985 indexed, 0 skipped  chunks: +74640 -0  duration: 528307ms

@@ -1614,7 +1614,7 @@ type MemberSide = 'static' | 'instance';
  * so do `this.m()` and `super.m()` written in a static method; a call on a
  * value of the class reaches instance members (D118).
  */
-function memberSideOf(edge: EdgeRecord): MemberSide | null {
+function memberSideOf(edge: ChainRoot): MemberSide | null {
   if (edge.resolution === undefined || !MEMBER_OF_A_CLASS.has(edge.resolution)) return null;
   return edge.resolution === 'static_method' || edge.inStaticMethod === true ? 'static' : 'instance';
 }
@@ -1836,8 +1836,16 @@ async function firstAbove(
 
 /** The members a chained call reads, as part of the key its placing is kept under. */
 function chainKey(edge: EdgeRecord): string {
-  const written = (argument: StepArgument | null): string => (argument === null ? '' : `${argument.constructed === true ? 'new ' : ''}${argument.name}@${String(argument.importModule)}`);
-  return (edge.through ?? [])
+  return stepsKey(edge.through ?? []);
+}
+
+/** `chainKey` for the steps of a chain, an edge's own or those of a call written as an argument. */
+function stepsKey(through: readonly ChainStep[]): string {
+  const called = (argument: StepArgument): string =>
+    argument.called === undefined ? '' : `#${argument.called.resolution}${argument.called.inStaticMethod === true ? '$' : ''}[${stepsKey(argument.called.through)}]`;
+  const written = (argument: StepArgument | null): string =>
+    argument === null ? '' : `${argument.constructed === true ? 'new ' : ''}${argument.name}@${String(argument.importModule)}${called(argument)}`;
+  return through
     .map((step) => `${step.member}${step.called === true ? `(${(step.args ?? []).map(written).join(',')})` : ''}${step.awaited === true ? '!' : ''}`)
     .join('.');
 }
@@ -1970,6 +1978,33 @@ async function resolveThroughChain(
   through: readonly ChainStep[],
   reads: Map<number, number>,
 ): Promise<number | null> {
+  const parts = await valueThroughChain(db, fromFileId, imports, edge, through, reads);
+  if (parts === null) return null;
+  const probe = methodProbe(db, edge.toName.slice(edge.toName.indexOf('.')), 'instance');
+  for (const row of parts) {
+    reads.set(row.id, row.file_id);
+    const found = (await probe(row)) ?? (await firstAbove(db, row, 'instance', probe, new Set(), reads));
+    if (found !== null) return typeof found === 'number' ? found : null;
+  }
+  return null;
+}
+
+/** What a chain starts at: the part of an edge that says so, and of a call written as an argument. */
+type ChainRoot = Pick<EdgeRecord, 'toName' | 'resolution' | 'importModule' | 'inStaticMethod'>;
+
+/**
+ * The value the members `through` lead to from the class `edge.toName`
+ * begins with, as the parts of it that have a row, in the order written.
+ * Null when a member on the way has no stored type.
+ */
+async function valueThroughChain(
+  db: Db,
+  fromFileId: number,
+  imports: ImportIndexLoader,
+  edge: ChainRoot,
+  through: readonly ChainStep[],
+  reads: Map<number, number>,
+): Promise<readonly WalkRow[] | null> {
   const placeImport = importPlacerFor(imports, edge.importModule);
   const dot = edge.toName.indexOf('.');
   // What a function returns is a value: its members are an instance's.
@@ -2023,6 +2058,7 @@ async function resolveThroughChain(
     const typed: number | 'stop' | null = await ask(parts, side, memberTypeProbe(db, step, side, carried, several));
     const partIds = typeof typed === 'number' ? several[PARTS_ANSWERS - typed] : undefined;
     let next: WalkRow | undefined;
+    let returned: readonly WalkRow[] | undefined;
     const taken = typeof typed === 'number' ? carried[CARRIED_ANSWERS - typed] : undefined;
     const position = typeof typed === 'number' && taken === undefined ? positionAnswered(typed) : null;
     const givenAt = typeof typed === 'number' && taken === undefined ? givenPositionAnswered(typed) : null;
@@ -2031,7 +2067,7 @@ async function resolveThroughChain(
       // made by a function that returns the generic type the parameter is
       // declared with, at the same type argument.
       const given = step.args?.[taken.position] ?? null;
-      const constant = given === null || given.constructed === true ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
+      const constant = given === null || given.constructed === true || given.called !== undefined ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
       const maker = constant === null ? undefined : await rowOf(constant.maker_id);
       if (maker !== undefined) reads.set(maker.id, maker.file_id);
       next = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
@@ -2040,16 +2076,22 @@ async function resolveThroughChain(
       // function, an interface or a constant of the name constructs nothing
       // that is stored.
       const given = step.args?.[position] ?? null;
-      const row = given === null || given.constructed === true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+      const row = given === null || given.constructed === true || given.called !== undefined ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
       next = row?.kind === 'class' ? row : undefined;
     } else if (givenAt !== null) {
-      // The value the caller wrote there is what the call returns, and only
-      // `new X(…)` says by the caller's own evidence which class it is of.
+      // The value the caller wrote there is what the call returns. `new X(…)`
+      // says by the caller's own evidence which class it is of, and a call
+      // is of what its own chain leads to.
       const given = step.args?.[givenAt] ?? null;
-      const row = given?.constructed !== true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
-      next = row?.kind === 'class' ? row : undefined;
+      if (given?.called !== undefined) {
+        returned = (await valueThroughChain(db, fromFileId, imports, { ...given.called, toName: `${given.name}.`, ...(given.importModule === undefined ? {} : { importModule: given.importModule }) }, given.called.through, reads)) ?? [];
+      } else {
+        const row = given?.constructed !== true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+        next = row?.kind === 'class' ? row : undefined;
+      }
     } else if (typed !== SELF) next = typeof typed === 'number' ? await rowOf(typed) : undefined;
-    if (partIds !== undefined) {
+    if (returned !== undefined) parts = returned;
+    else if (partIds !== undefined) {
       const rows = await Promise.all(partIds.map((id) => rowOf(id)));
       parts = rows.every((row): row is WalkRow => row !== undefined) ? rows : [];
     } else if (typed !== SELF) parts = next === undefined ? [] : [next];
@@ -2060,9 +2102,7 @@ async function resolveThroughChain(
       if ((await ask(parts, 'instance', methodProbe(db, '.then', 'instance'))) !== null) return null;
     }
   }
-  if (parts.length === 0) return null;
-  const found = await ask(parts, 'instance', methodProbe(db, edge.toName.slice(dot), 'instance'));
-  return typeof found === 'number' ? found : null;
+  return parts.length === 0 ? null : parts;
 }
 
 /**
