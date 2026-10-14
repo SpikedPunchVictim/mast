@@ -55,7 +55,7 @@ when the index was built by another schema version.
   - a method called through a chain of fields, on `new X()`, on a local or exported constant,
     on what a function or a generic call returns, on a member typed with an intersection, or
     on a class passed as an argument or by `InstanceType` (the fixed rows among
-    D177 to D214; D178, D185 to D188, D192 and D203 are still open);
+    D177 to D214; D185 to D188 and D192 are still open);
   - a method of a `this` parameter (D170).
 - `mast_signature` gives type context for a type imported under an alias or through a
   re-export, and for a type name however it is spelled (D114, D149).
@@ -108,6 +108,9 @@ when the index was built by another schema version.
   it (D218).
 - `mast index --checker` finds a project's `@types` beside its own tsconfig, not from the
   directory mast was launched in, so its verdicts no longer change with where you run it (D221).
+- A name imported with `import type` (or `import { type X }`) is no longer read as the class when
+  the file also declares a value of that name, so a call on the value no longer gets an edge to
+  the imported class. Type annotations still resolve through the import (D178).
 - A file skipped as unchanged kept `is_exported` from before the edit (D132).
 - `mast_callers` and `mast_rename_impact` no longer list a caller as both verified and a
   potential match (D156), and the compiler pass (`--checker`) names the correct caller and no

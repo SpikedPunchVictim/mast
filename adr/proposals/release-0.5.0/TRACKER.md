@@ -26,7 +26,7 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 
 | # | Item | Status |
 |---|---|---|
-| D178 | A value the file declares is read as the type-only import of the same name (S1). | open |
+| D178 | A value the file declares is read as the type-only import of the same name (S1). | done |
 | D185 | `(await x).run()` on a type with a `then` read as that type, no chain (S1). | open |
 | D186 | A method a module augmentation adds to a class is not seen (S1). | open |
 | D187 | `Omit<A,'k'> & { k: B }` read as `A` for `k`, parameter and field (S1). | open |

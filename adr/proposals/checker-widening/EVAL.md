@@ -592,3 +592,11 @@ Result: `findings.txt`. 4,488 files (s51's 4,487 plus `CHANGELOG.md`). Setext: 1
 | `graph-scorecard.mjs run` / `compare` (changed) | `run` records `program_files_hash` and builds its program with `configFilePath`. `compare` refuses cards of one corpus whose programs differ. |
 
 Result: `findings.txt`. One card had 1,337 program files where the others had 1,451, because of the directory `run` was launched from, through the default `typeRoots`. A load hypothesis was refuted by 12 runs under load average up to 76. Reproduced before commit: nest 1,141 against 1,027 by launch directory, and vscode 8,331 either way.
+
+## s56 — D178 fixed, measured on vscode (`spikes/s56-d178-type-only-imports/`)
+
+| Instrument | What it does |
+|---|---|
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, then compared with the s54 (D218) card (`compare.out.txt`). |
+
+Result: `findings.txt`. Every line is unchanged (agree 210,770, wrong 249, lacks 25,330), with no agreeing pair lost and nothing newly wrong. The unit tests pin the fix; this corpus does not, since the shape moves no scored key on vscode. How often the shape occurs there was not counted.

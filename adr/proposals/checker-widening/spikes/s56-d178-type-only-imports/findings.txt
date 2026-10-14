@@ -1,0 +1,51 @@
+s56: D178 fixed (a name imported with `import type` / `import { type X }` is no longer read as the value of that name), measured on vscode, 2026-10-14.
+
+THE CHANGE   [measured: diff]
+  src/ast/extractors/typescript.ts
+    ImportBinding gains `typeOnly?: true`; namedImportBindings sets it for `import type { X }` / `import type X` (the statement has a
+    `type` child) and `import { type X }` (the specifier has one).  No import row, no schema column: the writer already places a record
+    by the `importModule` the extractor gives it, and `importModule: null` places it by no import (D106), so the fix is carried through
+    the extractor's record and the writer needed no change.  Schema stays 1.4.0.
+    extractEdges builds `valueBindings` = importBindings minus every type-only binding whose local name the file also declares at top
+    level (`sameFileNames`).  placedByImport reads a record's first name from `valueBindings` unless usesNameAsType(edge): IMPLEMENTS,
+    TYPED_AS that is not `constructed`, resolution field_type / parameter_type.  Arguments of a call and the maker of a constant are
+    always values.  EXTENDS is read as a value.
+  WHAT IT PRODUCES for the D178 file: NO edge.  Not `Other.build`.  The record loses its import, falls to the file's own declaration
+    (`const Tool = Other`), a constant with no `Tool.build` row, and is dropped.  Resolving `Other.build` would need the type of
+    `const Tool = Other` (a constant aliasing an import); that is a separate rule, not done.  Better no edge than a wrong one.
+  WHY the demotion needs a same-file declaration: with no value of the name in the file, a type-only import can only be used as a type
+    (a value use does not compile), so it is the only candidate and is kept; `typeof Tool` of a type-only import is a value query that
+    does compile and would otherwise lose its edge.  [inferred from the language rules, not measured]
+  Pins, in src/indexer/__tests__/member-call-chain-edges.test.ts:
+    "does not read a value of the file as the class of %s (D178)"  x2 rows, `import type { Tool }` and `import { type Tool }`; the file
+      calls `new Tool().build()`, `const c = new Tool(); c.build()` and `Tool.make()` beside `const Tool = Other`.
+      RED before the fix [measured]: both rows "expected [ …(5) ] to deeply equal []"; stored: use.ts:{direct,named} -> Tool and
+      Tool.build, use.ts:stat -> Tool.make.  Green after.
+    "resolves a type annotation to the type-only import, beside a value of the same name (D178)"  a GUARD: passed before and after.
+    "still resolves a type annotation to the class a type-only import names (D178)"  a GUARD: passed before and after.
+  pnpm gate [measured]: exit 0, 171 test files, 2,918 tests passed (4 of them new: 2 red rows, 2 guards).
+
+HOW IT WAS RUN
+  index:  node dist/cli/index.js index $T/vscode-ref --state-dir $T/d178/state-vscode  (dist/ built by pnpm gate from the fix;
+          10,180 files indexed, 752,513 ms).  State deleted afterwards.
+  score:  node --max-old-space-size=12000 eval-suite/graph-scorecard.mjs run --root $T/vscode-ref --tsconfig src/tsconfig.json
+          --db $T/d178/state-vscode/graph.db --label D178 --out $T/d178/vscode.json   (69,076 ms, peak rss 1,936 MB;
+          corpus_hash bb7a264f... equals the baseline's).
+  compare: node eval-suite/graph-scorecard.mjs compare $T/d218/vscode.json $T/d178/vscode.json.  compare.out.txt = its output with
+          ANSI and paths stripped.
+
+RESULT   [measured]
+  edge: POTENTIAL_CALL   agree 210,770 -> 210,770 (0)   wrong 249 -> 249 (0)   lacks 25,330 -> 25,330 (0)   extra 0 -> 0
+  Every line of the table is unchanged, and the compare output has no "Keys that changed bucket" section.  Verdict line: "PASS: nothing
+  that agreed was lost, and nothing new is wrong or unconfirmed."  Newly wrong 0; agreeing pairs lost 0.
+  The fix is a no-op on vscode as scored: this corpus has no (or no scored) call that this shape moves.
+
+NOT MEASURED
+  - Whether vscode contains ANY file with a type-only import beside a same-name value (this run shows only that no scored key moved;
+    a count of the shape was not made).  The D178 shape has 0 wrong on n8n's 80 projects per the ledger, so it was never counted.
+  - Any corpus other than vscode.
+  - `interface I extends T` with `T` a type-only import beside a same-name value: its EXTENDS record is read as a value and loses its
+    edge (lacks, not wrong).  Not probed.
+  - A type-only import beside a value declared other than at top level of the file (a local `const Tool` in a function): not covered;
+    the record is placed by the import as before.
+  - The checker pass (`mast index --checker`) was not run.

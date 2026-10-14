@@ -524,4 +524,63 @@ export function local(): void { const k = K.make('a'); k.show(); }
       ['POTENTIAL_CALL'],
     );
   });
+  // A name imported with `import type` is a type only; a value of the file with
+  // the same name is what a call on it reaches, not the module's class (D178).
+  const T_TOOL = 'export class Tool { build(): void {} static make(): void {} }\n';
+  const T_OTHER = 'export class Other { build(): void {} }\n';
+
+  it.each([
+    ['import type { Tool }', "import type { Tool } from './tool.js';"],
+    ['import { type Tool }', "import { type Tool } from './tool.js';"],
+  ])('does not read a value of the file as the class of %s (D178)', async (_label, importLine) => {
+    writeFiles(dir, {
+      'src/tool.ts': T_TOOL,
+      'src/other.ts': T_OTHER,
+      'src/use.ts': `${importLine}
+import { Other } from './other.js';
+const Tool = Other;
+export function named(): void {
+  const c = new Tool();
+  c.build();
+}
+export function direct(): void {
+  new Tool().build();
+}
+export function stat(): void {
+  Tool.make();
+}
+`,
+    });
+
+    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+  });
+
+  it('resolves a type annotation to the type-only import, beside a value of the same name (D178)', async () => {
+    writeFiles(dir, {
+      'src/tool.ts': T_TOOL,
+      'src/other.ts': T_OTHER,
+      'src/use.ts': `import type { Tool } from './tool.js';
+import { Other } from './other.js';
+const Tool = Other;
+export function typed(x: Tool): void {
+  x.build();
+}
+`,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:typed -> src/tool.ts:Tool.build'], ['POTENTIAL_CALL']);
+  });
+
+  it('still resolves a type annotation to the class a type-only import names (D178)', async () => {
+    writeFiles(dir, {
+      'src/tool.ts': T_TOOL,
+      'src/use.ts': `import type { Tool } from './tool.js';
+export function typed(x: Tool): void {
+  x.build();
+}
+`,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:typed -> src/tool.ts:Tool.build'], ['POTENTIAL_CALL']);
+  });
 });

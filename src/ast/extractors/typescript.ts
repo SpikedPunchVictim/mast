@@ -1319,6 +1319,12 @@ function hasFromClause(node: SyntaxNode): boolean {
 interface ImportBinding {
   readonly exported: string;
   readonly module: string;
+  /**
+   * Written `import type { X }` or `import { type X }`. It binds the type
+   * meaning of the name and not its value: the file may declare a value of the
+   * same name beside it, which is what a use as a value reaches (D178).
+   */
+  readonly typeOnly?: true;
 }
 
 /**
@@ -1354,8 +1360,9 @@ function namedImportBindings(topLevel: readonly SyntaxNode[]): Map<string, Impor
     const moduleNode = findChildByType(node, 'string');
     if (moduleNode === null) continue;
     const defaultLocal = importClause === null ? undefined : defaultImportName(importClause);
+    const statementIsTypeOnly = nodeChildren(node).some((child) => nodeType(child) === 'type');
     if (defaultLocal !== undefined && !bindings.has(defaultLocal)) {
-      bindings.set(defaultLocal, { exported: 'default', module: moduleNode.text.slice(1, -1) });
+      bindings.set(defaultLocal, { exported: 'default', module: moduleNode.text.slice(1, -1), ...(statementIsTypeOnly ? { typeOnly: true } : {}) });
     }
     if (namedImports === null) continue;
     for (const spec of nodeNamedChildren(namedImports)) {
@@ -1363,7 +1370,8 @@ function namedImportBindings(topLevel: readonly SyntaxNode[]): Map<string, Impor
       const exported = specifierName(spec, 'name');
       if (exported === undefined) continue;
       const local = specifierName(spec, 'alias') ?? exported;
-      if (!bindings.has(local)) bindings.set(local, { exported, module: moduleNode.text.slice(1, -1) });
+      const typeOnly = statementIsTypeOnly || nodeChildren(spec).some((child) => nodeType(child) === 'type');
+      if (!bindings.has(local)) bindings.set(local, { exported, module: moduleNode.text.slice(1, -1), ...(typeOnly ? { typeOnly: true } : {}) });
     }
   }
   return bindings;
@@ -1836,7 +1844,24 @@ export function extractEdges(
     }
   }
 
-  return edges.map((edge) => placedByImport(edge, importBindings));
+  // A type-only import beside a value of the file with the same name: a use of
+  // the name as a value is the file's own, the import is the type (D178).
+  const valueBindings = new Map([...importBindings].filter(([local, binding]) => binding.typeOnly !== true || !sameFileNames.includes(local)));
+  return edges.map((edge) => placedByImport(edge, usesNameAsType(edge) ? importBindings : valueBindings, valueBindings));
+}
+
+/**
+ * Whether a record reads the first name of its `toName` as a type: the type of
+ * a parameter or a field, an `implements`, and the type a member is declared
+ * with. Every other record is a call or construction of a value. An `extends`
+ * is read as a value, since a class extends one, and an interface that extends
+ * a type-only import beside a value of that name loses its edge, not gains a
+ * wrong one.
+ */
+function usesNameAsType(edge: EdgeRecord): boolean {
+  if (edge.edgeType === 'IMPLEMENTS') return true;
+  if (edge.edgeType === 'TYPED_AS') return edge.member?.constructed !== true;
+  return edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
 }
 
 /**
@@ -1847,12 +1872,14 @@ export function extractEdges(
 function placedByImport(
   edge: EdgeRecord,
   importBindings: ReadonlyMap<string, ImportBinding>,
+  valueBindings: ReadonlyMap<string, ImportBinding>,
 ): EdgeRecord {
-  const withArguments = edge.through === undefined ? edge : { ...edge, through: edge.through.map((step) => argumentsPlacedByImport(step, importBindings)) };
+  // What a call is given and what makes a constant are values, whatever the record is.
+  const withArguments = edge.through === undefined ? edge : { ...edge, through: edge.through.map((step) => argumentsPlacedByImport(step, valueBindings)) };
   if (edge.edgeType === 'PARENT_OF' || edge.resolution === 'same_file' || edge.resolution === 'this_method') return withArguments;
   // Already placed, by a dynamic import in the function that makes the call.
   if (edge.importModule !== undefined) return withArguments;
-  const withMaker = withArguments.member?.madeBy === undefined ? withArguments : { ...withArguments, member: { ...withArguments.member, madeBy: makerPlacedByImport(withArguments.member.madeBy, importBindings) } };
+  const withMaker = withArguments.member?.madeBy === undefined ? withArguments : { ...withArguments, member: { ...withArguments.member, madeBy: makerPlacedByImport(withArguments.member.madeBy, valueBindings) } };
   const dot = edge.toName.indexOf('.');
   const binding = importBindings.get(dot === -1 ? edge.toName : edge.toName.slice(0, dot));
   if (binding === undefined) return { ...withMaker, importModule: null };
