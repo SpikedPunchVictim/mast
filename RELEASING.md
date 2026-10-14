@@ -70,6 +70,8 @@ running `pnpm up`. When a release bumps the schema:
 ## Checklist
 
 - [ ] `package.json` version bumped
+- [ ] `CHANGELOG.md`: the `Unreleased` heading becomes the version and date, and its compare link
+      ends at the new tag
 - [ ] `pnpm typecheck && pnpm lint && pnpm build && pnpm test` green locally
 - [ ] Schema change, if any, called out in the release notes
 - [ ] Tag matches the version exactly

@@ -1,0 +1,187 @@
+# Changelog
+
+All notable changes to `@spikedpunch/mast` are recorded here, for someone running the CLI or the
+MCP tools on their own repository. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which says what was
+wrong and what output it gave. The index schema is versioned apart from the package, and only
+0.5.0 changed it (see below).
+
+## [0.5.0] - Unreleased
+
+**Upgrading rebuilds your index once.** The index schema goes from 1.3.0 to 1.4.0. The first
+`mast serve` or `mast index` after the upgrade empties the existing index and builds it again
+from scratch, and says so in one line. Until then `mast search` and `mast query` stop with an
+error naming both versions, rather than answering from rows the old version wrote. Usage
+metrics are kept. Nothing is lost that cannot be rebuilt. For scale: one measured full index of
+vscode (10,180 files) took 364 s. Rows that a `mast serve` of an older version, left running,
+writes into the rebuilt index are read again rather than trusted (D142). `mast upgrade` reports
+when the index was built by another schema version.
+
+### Added
+
+- `include_dot_dirs` in `mast.config.json`: dot directories (`.agents`, `.storybook`) were never
+  indexed and no setting could change that. List them as paths relative to the project root
+  (not globs); each is walked recursively. It is opt-in because a dot directory often holds
+  editor history or a second checkout of your source (D071).
+- `mast walk [path]` shows which directories and files the config makes mast walk, without an
+  index, so a config change can be checked before paying for an index run. Options: `--depth`,
+  `--files`, `--state-dir`, `--json`. It flags an `include_dot_dirs` entry that matched
+  nothing and says why, and notes when a config saved in the state directory supplies keys
+  `mast.config.json` does not set.
+- `mast status` and `mast_status` name the stale files (up to 20 per category: changed,
+  unindexed, deleted) and report `stale_breakdown`, `stale_paths` and `index_schema_version`
+  beside `schema_version`. An index built by another schema version is never reported fresh;
+  its `freshness_cause` is `index_version`.
+- Call edges, so `mast_callers`, `mast_rename_impact` and transitive caller walks find more real
+  callers. The new edges are those the TypeScript compiler agrees with, measured on n8n, nest
+  and vscode (the per-rule counts are in the commit messages). A call is now linked when it is:
+  - `new X()` (stored against the class), and a caller of `X` now includes the callers of its
+    constructor (so a class constructed everywhere no longer shows no callers);
+  - a static call, `X.make()`;
+  - `this.m()` of a method the class inherits from its direct parent, and a call of an
+    inherited member that lands on the class that declares it;
+  - a method called through an interface (`store.get()` with `store: Store`); each method of an
+    interface now has a symbol, `Interface.method` (D168);
+  - a call through a namespace import, or through a namespace another file exports (D167);
+  - a call nested in a function, a default value or a field initializer (D098, D101), and an
+    awaited call with type arguments (D103);
+  - a decorator written as a call (D157, D159);
+  - a method called on a receiver typed `X | null`, `= new X()`, `readonly`, a type alias, or a
+    union whose members share one declaration, or several declarations (an edge to each
+    declaration a call may run, D197);
+  - a method called through a chain of fields, on `new X()`, on a local or exported constant,
+    on what a function or a generic call returns, on a member typed with an intersection, or
+    on a class passed as an argument or by `InstanceType` (the fixed rows among
+    D177 to D214; D178, D185 to D188, D192 and D203 are still open);
+  - a method of a `this` parameter (D170).
+- `mast_signature` gives type context for a type imported under an alias or through a
+  re-export, and for a type name however it is spelled (D114, D149).
+- `mast serve` leaves quickly when its client goes away: 22 to 25 s on nest became 9 to 16 ms
+  (D161).
+
+### Changed
+
+- Index schema 1.4.0, described at the top of this section. An import keeps its local name
+  (`import { a as b }`), which `mast_signature` reads.
+- `mast index` over an index of another version always runs as a full index, and prints one line
+  on stderr naming both versions. The readers (`mast_search`, `mast_callers` and the other tools that
+  answer from stored rows) refuse such an index with an error naming both versions (D113, D129,
+  D138). An index built by a newer mast is never emptied; the older one stops and says to upgrade.
+- Every command prints a rejected config as one line, `mast: <message>`, exit 1. `mast index` and
+  `mast init` refuse a project path that does not exist or is not a directory, where they
+  previously indexed it as empty and created a state directory there (D075).
+- `mast prime` says a stale index is still usable, gives the stale count as a share of the
+  index, and names up to three files per category.
+- README: states that dot directories are skipped unless named, and documents `mast walk` and
+  the schema rebuild.
+
+### Fixed
+
+- Wrong or missing answers after an incremental run. Several ways an incremental run left the
+  graph different from a full index, with `stale_files: 0`, are closed: editing a callee dropped
+  its callers' edges (D081); a file that re-exports, or changes where a re-export points, was
+  skipped as unchanged (D079, D089); a change in one file that alters what another resolves to
+  was not applied (D084, D090 to D095); and a first index that was killed left files with no
+  edges (D137). A full index also no longer depends on the order files are walked (D083, D094).
+- `mast status` no longer reports files as stale that an incremental run will not reindex
+  (D072).
+- Wrong edges removed. A call was linked to a declaration it does not call when: a local name
+  hid an imported one (D104, D117, D123, D163); the first `new` bound a name for a whole
+  function (D116); a field or a static member of one name hid or was confused with a method
+  (D115, D118, D179); a barrel re-exported a name it does not export (D120); a re-export was
+  stored on a private declaration of the same name (D146); or two declarations in a file shared
+  a name (D121).
+- Missing edges added. Names were not found through: an aliased import (D106); an import then
+  exported (D108); `export { a as b }` (D124); a default import or default export (D130, D148,
+  D164); `export * as ns from` (D096); a path alias in a package's own `tsconfig.json` (D087); a
+  workspace package imported by name, or by subpath (D100, D119); a `declare` declaration or a
+  method with no body (D107, D109); a variable holding a function expression (D144); and a
+  function longer than one chunk, which had one symbol row per chunk (D097).
+- A file skipped as unchanged kept `is_exported` from before the edit (D132).
+- `mast_callers` and `mast_rename_impact` no longer list a caller as both verified and a
+  potential match (D156), and the compiler pass (`--checker`) names the correct caller and no
+  longer keeps edges after a third file changes (D150, D154, D155, D159).
+- Watching: a `mast serve` held one open file per watched file, including files it never
+  indexes, and several together exhausted a machine's file table; it now watches far fewer
+  (this repository 1,026 to 219 open files, nest 1,658 to 1,334) (D158). A symbolic link is no
+  longer watched (D160). Edits under a directory whose name starts with two dots are heard
+  (D073), and the walker and the watcher now agree on a state directory with no leading dot
+  or one above the project root (D076, D078).
+- Markdown: YAML comments in front matter are no longer heading chunks, a fence closes only on a
+  bare fence of the same character at least as long as its opener, a leading byte-order mark no
+  longer hides front matter or a first-line heading, and a tab-indented ``` is no longer read
+  as a fence, as in CommonMark (D215, D216, D217).
+
+## [0.4.1] - 2026-10-04
+
+### Fixed
+
+- `mast setup` finds a project dependency's binary below the project root, so it works when mast
+  is installed in a subdirectory (`typescript/node_modules/.bin/mast`). Previously it refused
+  and told you to install mast, which was already installed (D070).
+
+## [0.4.0] - 2026-10-04
+
+### Added
+
+- `mast setup <harness> [path]` installs the session-primer and search-reminder hooks for Claude
+  Code, Cursor and VS Code, with `--global`, `--check`, `--remove` and `--dry-run`. For
+  Windsurf, Zed and Claude Desktop, which have no usable hooks, it installs static
+  instructions only and says so.
+- `mast prime` prints the rules for choosing mast over grep, followed by the live index health.
+  It exits 0 in every state.
+- `mast hook` is the hook entry point. Its reminder to use `mast_search` follows the project's own
+  `file_extensions`, and stays quiet when the search is for a language mast does not index.
+- `mast docs signals` prints the signal reference. The skill text is shorter.
+
+### Changed
+
+- The MCP server sends instructions to the client, and reports the real package version in the
+  handshake instead of `0.1.0` (D066).
+
+### Fixed
+
+- `mast serve` announced watcher readiness before it held, so a file created just after the
+  announcement could stay unindexed; under load 12 of 550 files were lost, and 0 of 250 after
+  the fix (D067).
+- The repository's own index no longer covers harness output under `integration/results/`
+  (D068).
+
+## [0.3.0] - 2026-09-04
+
+### Added
+
+- `mast serve` watches for changes by default. `--no-watch` opts out and `--watch` is still
+  accepted.
+- `unindexed_files` appears on every result-set tool, not only `mast_search`, when the index is
+  behind: a caller no longer reads an empty answer as "not there" for a file mast never saw
+  (D054).
+- `--reindex` on `mast search` and `mast query` refreshes the index incrementally before the
+  query. It does not create an index that was never built.
+- `mast serve` writes `[mast] watch: watching for changes` to stderr when the initial scan has
+  finished (D061).
+- `freshness_cause` gains `root_mismatch`, for a status measured against a project root the
+  index was not built for (D048).
+
+### Fixed
+
+- A directory-only import specifier (`./routes/`) resolved to a sibling `Routes.ts`, leaving
+  `routes/index.ts` with no recorded importers (D047).
+- A file created while `mast serve` ran was invisible to every read tool for the rest of the
+  session (D054).
+- The cached freshness count could outlive a reindex and warn about files just indexed, and
+  was kept when a watch batch failed (D055, D060).
+
+## [0.2.0] - 2026-08-20
+
+First release after mast was split out of the kluster monorepo on 2026-08-19 (see
+`docs/provenance/`). No earlier tag exists, so earlier changes are not recorded here.
+
+[0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/SpikedPunchVictim/mast/releases/tag/v0.2.0
