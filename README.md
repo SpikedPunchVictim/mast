@@ -827,6 +827,8 @@ Lexical BM25 + declaration-exact search over the indexed codebase.
 }
 ```
 
+**Docs and code share one ranking.** A query that names a declaration is not displaced by Markdown chunks, but a bare word on a docs-heavy repo can be (s01: 60.5% of the top 10 for 12 real queries on mast itself were docs). `language: "typescript"` excludes docs (it also excludes `.js`/`.jsx`, which are `"javascript"`); `language: "markdown"` returns docs only. `language` and `file_pattern` filter inside both rankers before the pool is capped; `chunk_type` and `only_exported` filter after ranking, so `chunk_type: "doc"` can return fewer than `limit` results.
+
 **Returns:** `{ results[], suggestions?, index_empty?, unindexed_files?, _stats }`. Each result includes `file_path`, `start_line`, `end_line`, `content`, `chunk_type`, `symbol_name`, `parent_symbol`, `is_exported`, `match_score` (BM25 score, negative; `null` when the hit came only from ranker D), `rank`, `match_snippet`, an optional `stale` flag, and an optional `related` hint when a method and its class shell both matched (only the higher-ranked one is returned). `suggestions` is present, possibly empty, only when `results` is empty — a zero-result "did you mean" assist. See [The signals](#the-signals) for `stale`, `index_empty`, and `unindexed_files`.
 
 **Why:** `grep` and `glob` find exact strings and require the caller to already know the pattern. `mast_search` ranks by relevance across two signals fused with Reciprocal Rank Fusion:

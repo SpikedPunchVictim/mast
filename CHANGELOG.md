@@ -59,6 +59,10 @@ when the index was built by another schema version.
   - a method of a `this` parameter (D170).
 - `mast_signature` gives type context for a type imported under an alias or through a
   re-export, and for a type name however it is spelled (D114, D149).
+- `mast_search`'s description, the server instructions, `mast prime` and the skill say how to
+  control Markdown in results: `language: 'typescript'` leaves docs out (and `.js`/`.jsx`),
+  `language: 'markdown'` returns docs only, and `chunk_type: 'doc'` filters after ranking, so it
+  can return fewer than `limit`. Search itself is unchanged.
 - `mast serve` leaves quickly when its client goes away: 22 to 25 s on nest became 9 to 16 ms
   (D161).
 

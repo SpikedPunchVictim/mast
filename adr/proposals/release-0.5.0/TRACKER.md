@@ -19,7 +19,7 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 | # | Item | Recorded in | Status |
 |---|---|---|---|
 | M1 | Setext headings, `+++` and `...` front matter stay unsupported. Measured: 11 setext underlines in 4 of 4,488 files (2 not meant as headings), 0 `+++`, 0 `...`. | s55 `findings.txt`; MAST_SPEC §10.1 | done |
-| M2 | Doc chunks share `mast_search` results with code. s01: a named declaration is never displaced (0 of 1,191), but a bare lowercase word on a docs-heavy repo is (2 of 47, post hoc), and 60.5% of the top 10 of 12 real agent queries were docs. Action: say in the tool description how to keep docs out (`language`) or ask for them. A pre-registered stage 2 is not run for 0.5.0. | doc-search-quality `RESEARCH.md`, s01 `findings.txt` | open |
+| M2 | Doc chunks share `mast_search` results with code. s01: a named declaration is never displaced (0 of 1,191), but a bare lowercase word on a docs-heavy repo is (2 of 47, post hoc), and 60.5% of the top 10 of 12 real agent queries were docs. Action: say in the tool description how to keep docs out (`language`) or ask for them. A pre-registered stage 2 is not run for 0.5.0. | doc-search-quality `RESEARCH.md`, s01 `findings.txt` | done |
 | M3 | eval-suite's markdown check counts 1,894 `.md` files in this repo; the index holds 120. Find why, and whether the check or the walker is wrong. | this file, "M3 finding" | done |
 
 ## TypeScript — open ledger rows

@@ -15,6 +15,10 @@ graph, so prefer it over reading files or grepping.
 - **Use code tokens in queries** — function names, type names, column names.
   `createTable uuid primaryKey` beats `migration pattern`. An exact symbol name in the
   query anchors its declaration to the top.
+- **Docs rank with code.** A query naming a declaration is not displaced, but a bare word can
+  fill the top results with Markdown. `language: "typescript"` leaves docs out (and .js/.jsx;
+  use `"javascript"` for those); `language: "markdown"` returns docs only. `chunk_type: "doc"`
+  filters after ranking and can return fewer than `limit`.
 - When a query returns nothing, **change vocabulary — do not repeat it**.
 - **Call `mast_reindex` after creating or renaming files**, before any query that depends
   on what you just wrote. Editing the *body* of a file MAST already knows is handled for
