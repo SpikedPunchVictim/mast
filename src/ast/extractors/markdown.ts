@@ -43,7 +43,7 @@ interface Section {
  * empty `symbols` / `imports` / `edges`, and empty `identifierRows` because
  * `identifier_fts` feeds `mast_callers` potential_matches, where prose that
  * merely mentions a symbol name is noise, not a call site — docs participate
- * in search via chunk_fts + vectors only.
+ * in search via chunk_fts only.
  *
  * Chunking rules (documented in MAST_SPEC.md §10.1):
  * - A new chunk starts at every ATX heading of level ≤ `maxHeadingDepth`;
