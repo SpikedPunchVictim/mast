@@ -317,6 +317,30 @@ describe('resolveConfig — errors the user can fix are UserErrors', () => {
   it('names the file when mast.config.json is not JSON', () => {
     expect(() => resolveWithRaw('{')).toThrow(/mast\.config\.json is not valid JSON/);
   });
+
+  // D236: only include_dot_dirs was checked. A string exclude_patterns threw a
+  // TypeError in the walker, and \`mast index\` then indexed node_modules and
+  // exited 0; a string file_extensions threw a TypeError with a stack.
+  it.each([
+    ['file_extensions', '".ts"'],
+    ['exclude_patterns', '"**/docs/**"'],
+    ['state_dir', '7'],
+    ['rrf_k', '"60"'],
+    ['declaration_exact_ranker', '"yes"'],
+    ['chunk_split_threshold', 'null'],
+    ['context_lines', '[3]'],
+    ['markdown_heading_depth', '"2"'],
+  ])('throws a UserError naming %s when its value has the wrong type (D236)', (key, value) => {
+    expect(() => resolveWithRaw(`{"${key}":${value}}`)).toThrow(new RegExp(`mast\\.config\\.json: ${key} must be`));
+  });
+
+  it('throws a UserError when mast.config.json is not an object (D236)', () => {
+    expect(() => resolveWithRaw('["*.ts"]')).toThrow(/mast\.config\.json must be a JSON object/);
+  });
+
+  it('keeps accepting a key it does not know, as a config written for an older mast has', () => {
+    expect(() => resolveWithRaw('{"embedding_model":"jina"}')).not.toThrow();
+  });
 });
 
 describe('assertProjectRootIsDirectory', () => {

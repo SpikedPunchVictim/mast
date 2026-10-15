@@ -124,6 +124,45 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
+const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * The type each key of `mast.config.json` must have, and how the message says
+ * it. `include_dot_dirs` is checked after the merge, where its entries are
+ * normalised too. A key not listed is let through unread: a config written for
+ * an older mast may still carry one.
+ */
+const PROJECT_CONFIG_SHAPES: readonly (readonly [key: keyof MastConfig, isValid: (value: unknown) => boolean, expected: string])[] = [
+  ['state_dir', (value) => typeof value === 'string', 'a path'],
+  ['file_extensions', isStringArray, 'an array of extensions, such as [".ts", ".md"]'],
+  ['exclude_patterns', isStringArray, 'an array of glob patterns, such as ["**/docs/**"]'],
+  ['rrf_k', isFiniteNumber, 'a number'],
+  ['declaration_exact_ranker', (value) => typeof value === 'boolean', 'true or false'],
+  ['chunk_split_threshold', isFiniteNumber, 'a number'],
+  ['context_lines', isFiniteNumber, 'a number'],
+  ['markdown_heading_depth', isFiniteNumber, 'a number'],
+];
+
+/**
+ * `parsed` as a project config, once each key it sets has the type the code
+ * reads it as. Before this only \`include_dot_dirs\` was checked: a string
+ * \`exclude_patterns\` made the walk throw a TypeError, and \`mast index\` caught
+ * it and indexed with no excludes at all, exiting 0 (D236).
+ *
+ * @throws UserError naming `configFile` and the first key of the wrong type.
+ */
+function validateProjectConfig(parsed: unknown, configFile: string): Partial<MastConfig> {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new UserError(`${configFile} must be a JSON object, such as {"exclude_patterns": ["**/docs/**"]}`);
+  }
+  // Narrowed from unknown by the check above; each key read is checked below.
+  const record = parsed as Record<string, unknown>;
+  for (const [key, isValid, expected] of PROJECT_CONFIG_SHAPES) {
+    if (key in record && !isValid(record[key])) throw new UserError(`${configFile}: ${key} must be ${expected}`);
+  }
+  return record;
+}
+
 /**
  * Picks ONLY the customisation keys out of a persisted `<state_dir>/config.json`
  * — never `state_dir`/`project_root`/`resolved_state_dir`/`resolved_project_root`.
@@ -195,8 +234,9 @@ function pickStateConfigCustomization(source: Partial<MastConfig> | null): Parti
  *
  * `include_dot_dirs` is validated and normalised here (`normalizeDotDirs`).
  *
- * @throws UserError when `mast.config.json` is not JSON or `include_dot_dirs` is not a
- * string array, and its subclass InvalidDotDirError for an entry that is rejected.
+ * @throws UserError when `mast.config.json` is not a JSON object, a key it sets has
+ * the wrong type, or `include_dot_dirs` is not a string array, and its subclass
+ * InvalidDotDirError for an entry that is rejected.
  *
  * Priority order for every other config key (highest to lowest):
  * 1. Explicit overrides passed to this function (`extensions`/`excludePatterns`
@@ -213,23 +253,22 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
 
   // Never-shipped ⇒ no back-compat (IMPLEMENTATION_PLAN.md Stage 7 decision
   // 2): a `mast.config.json` written before Stage 7.2 may still carry the
-  // removed embedding-model / Transformers.js cache-dir config keys. Nothing
-  // here validates the parsed shape (plain JSON.parse + cast, no zod) — this
-  // file is developer-authored and colocated with source control, unlike the
-  // machine-written state config.json below which DOES get minimal shape
-  // validation (see `pickStateConfigCustomization`). Those extra keys just
-  // ride along on `fileConfig`/`merged` unread — the spread below never looks
-  // them up, and `writeStateConfig` re-persisting `merged` via
-  // `JSON.stringify` carries them along harmlessly too.
+  // removed embedding-model / Transformers.js cache-dir config keys. Each key
+  // this code reads is checked for its type (`validateProjectConfig`, D236);
+  // those extra keys ride along on `fileConfig`/`merged` unread — the spread
+  // below never looks them up, and `writeStateConfig` re-persisting `merged`
+  // via `JSON.stringify` carries them along harmlessly too.
   let fileConfig: Partial<MastConfig> = {};
   if (existsSync(configFile)) {
     const raw = readFileSync(configFile, 'utf-8');
+    let parsed: unknown;
     try {
-      fileConfig = JSON.parse(raw) as Partial<MastConfig>;
+      parsed = JSON.parse(raw);
     } catch (err) {
       if (!(err instanceof SyntaxError)) throw err;
       throw new UserError(`${configFile} is not valid JSON: ${err.message}`);
     }
+    fileConfig = validateProjectConfig(parsed, configFile);
   }
 
   // State dir chain is resolved first and independently of the customisation
@@ -247,7 +286,7 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
 
   const merged: MastConfig = { ...DEFAULTS, ...stateConfig, ...fileConfig, ...cliOverrides };
 
-  // The one key validated on the way in. A malformed entry here does not fail
+  // Validated after the merge, as the saved config can supply it. A malformed entry here does not fail
   // loudly by itself: the walker would hand it to fast-glob as a pattern, which
   // matches nothing and reports nothing, and the directory the user asked for
   // stays out of the index with `index_fresh: true`.
