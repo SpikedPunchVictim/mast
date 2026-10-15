@@ -1,0 +1,16 @@
+S1 section by name: Handoff 2026-10-13 fix after first review (sv T-06-337)
+   shell chars=4892   mast mast_search chars=4014 (hits=1)
+S2 term inside one file (grants-unavailable in T-06-337)
+   shell chars=347   mast mast_search chars=8324 (hits=3)
+S3 frontmatter status of one task
+   shell chars=318   mast mast_search chars=1022 (hits=1)
+S4 status across docs: which tasks are status: ready
+   shell chars=52   mast mast_search chars=34328 (hits=20)
+S5 cross-doc term (AUDIT_BEARING_CONTEXT_KEYS) in arch
+   shell chars=4011   mast mast_search chars=19313 (hits=8)
+S6 resolve task id -> path
+   shell chars=111   mast mast_search chars=1020 (hits=1)
+S7 one named section of an ADR (pl arch/010 invariant 9 area): grep -n + sed 690,716
+   shell chars=2275   mast mast_search chars=1983 (hits=2)
+S8 ADR table row lookup: grep "^| P[0-9]* |" style (sv PATTERNS-like table in arch/edge/DECISIONS.md)
+   shell chars=102   mast mast_search chars=12095 (hits=3)

@@ -1,0 +1,187 @@
+== A. headline (calls; result chars; share of ALL tool-result chars)
+pl ALL calls 35495 chars 94597726 sessions+subagent files 352 Bash share chars 87.2%
+  agents_md:plan_cli     calls    99 chars    220375 (0.2% of all)  | pure-only calls    12 chars     59920 (0.1%)
+  agents_md:read         calls  1450 chars   9057350 (9.6% of all)  | pure-only calls   466 chars   2324672 (2.5%)
+  agents_md:write_only   calls    13 chars      5111 (0.0% of all)  | pure-only calls     4 chars       256 (0.0%)
+  arch:plan_cli          calls   642 chars    915054 (1.0% of all)  | pure-only calls   227 chars    413405 (0.4%)
+  arch:read              calls  2616 chars   9703670 (10.3% of all)  | pure-only calls  1155 chars   4700848 (5.0%)
+  arch:write_only        calls    55 chars     97911 (0.1% of all)  | pure-only calls     5 chars      9331 (0.0%)
+  mast                   calls   139 chars    604862 (0.6% of all)  | pure-only calls     0 chars         0 (0.0%)
+  other_md:plan_cli      calls   482 chars    792640 (0.8% of all)  | pure-only calls   110 chars    140906 (0.1%)
+  other_md:read          calls  1233 chars   3481758 (3.7% of all)  | pure-only calls   463 chars   1056572 (1.1%)
+  other_md:write_only    calls    22 chars     16589 (0.0% of all)  | pure-only calls    12 chars       372 (0.0%)
+sv ALL calls 24021 chars 68893806 sessions+subagent files 335 Bash share chars 88.5%
+  agents_md:plan_cli     calls    18 chars     27386 (0.0% of all)  | pure-only calls     2 chars      7601 (0.0%)
+  agents_md:read         calls  2159 chars  11978661 (17.4% of all)  | pure-only calls  1063 chars   5235023 (7.6%)
+  agents_md:write_only   calls    34 chars      7474 (0.0% of all)  | pure-only calls     5 chars       338 (0.0%)
+  arch:plan_cli          calls   366 chars    472836 (0.7% of all)  | pure-only calls   156 chars    205258 (0.3%)
+  arch:read              calls  2257 chars   7801017 (11.3% of all)  | pure-only calls  1091 chars   4216114 (6.1%)
+  arch:write_only        calls   111 chars     90518 (0.1% of all)  | pure-only calls     1 chars       273 (0.0%)
+  mast                   calls    72 chars    144830 (0.2% of all)  | pure-only calls     0 chars         0 (0.0%)
+  other_md:plan_cli      calls    94 chars    167647 (0.2% of all)  | pure-only calls    34 chars     39564 (0.1%)
+  other_md:read          calls  1354 chars   6709210 (9.7% of all)  | pure-only calls   609 chars   2603851 (3.8%)
+  other_md:write_only    calls     7 chars      1500 (0.0% of all)  | pure-only calls     2 chars       361 (0.0%)
+
+== A2. subagent vs main for arch reads
+  ('pl', 'main') [868, 2125689]
+  ('pl', 'subagent') [1748, 7577981]
+  ('sv', 'main') [1000, 2219015]
+  ('sv', 'subagent') [1257, 5582002]
+
+== B. intent distribution, arch:read (all) | pure only; chars p50/p90
+- pl
+  line_range           all n= 678 (25.9%) chars= 3118949 (32.1%) p50= 3471 p90= 10228 | pure n= 409 chars= 2054056 p50= 3653
+  whole_file           all n= 193 ( 7.4%) chars= 1530509 (15.8%) p50= 6418 p90= 17702 | pure n= 109 chars=  846601 p50= 6418
+  content_search       all n= 461 (17.6%) chars= 1298611 (13.4%) p50= 1707 p90=  6689 | pure n= 184 chars=  527327 p50= 1858
+  id_lookup            all n= 297 (11.4%) chars=  773030 ( 8.0%) p50= 1767 p90=  6291 | pure n= 106 chars=  302526 p50= 1825
+  table_row            all n= 202 ( 7.7%) chars=  707961 ( 7.3%) p50= 2378 p90=  8629 | pure n= 120 chars=  483502 p50= 2640
+  git_history          all n=  75 ( 2.9%) chars=  692495 ( 7.1%) p50= 8678 p90= 21655 | pure n=  33 chars=  396123 p50=12271
+  toc_headings         all n= 194 ( 7.4%) chars=  627970 ( 6.5%) p50= 1895 p90=  8731 | pure n= 127 chars=  403217 p50= 1655
+  crossref_links       all n=  74 ( 2.8%) chars=  237036 ( 2.4%) p50= 2199 p90=  8289 | pure n=  18 chars=   39900 p50= 1606
+  script_reads_md      all n= 150 ( 5.7%) chars=  221345 ( 2.3%) p50=  581 p90=  4316 | pure n=  20 chars=   28518 p50=  710
+  dir_listing          all n= 101 ( 3.9%) chars=  151591 ( 1.6%) p50=  647 p90=  4304 | pure n=  30 chars=   37157 p50=  647
+  frontmatter_status   all n=  57 ( 2.2%) chars=  122330 ( 1.3%) p50= 1391 p90=  5584 | pure n=  27 chars=   69858 p50= 1658
+  other_read           all n=  93 ( 3.6%) chars=  119114 ( 1.2%) p50=  316 p90=  4202 | pure n=  20 chars=   19191 p50=  252
+  file_head_tail       all n=  35 ( 1.3%) chars=   91335 ( 0.9%) p50= 2459 p90=  4816 | pure n=  13 chars=   27708 p50= 1950
+  size_probe           all n=   6 ( 0.2%) chars=   11394 ( 0.1%) p50= 2570 p90=  3926 | pure n=   1 chars=    2606 p50= 2606
+  TOTAL n=2616 chars=9703670
+- sv
+  line_range           all n= 640 (28.4%) chars= 2836251 (36.4%) p50= 3121 p90= 10002 | pure n= 386 chars= 1937588 p50= 3742
+  whole_file           all n= 152 ( 6.7%) chars= 1145926 (14.7%) p50= 6728 p90= 16624 | pure n=  92 chars=  737215 p50= 7735
+  content_search       all n= 332 (14.7%) chars=  981164 (12.6%) p50= 1370 p90=  7904 | pure n= 159 chars=  485774 p50= 1440
+  table_row            all n= 214 ( 9.5%) chars=  637737 ( 8.2%) p50= 2033 p90=  6540 | pure n= 142 chars=  439418 p50= 2010
+  id_lookup            all n= 224 ( 9.9%) chars=  506914 ( 6.5%) p50= 1545 p90=  5293 | pure n= 108 chars=  246697 p50= 1377
+  git_history          all n=  61 ( 2.7%) chars=  463339 ( 5.9%) p50= 6014 p90= 16408 | pure n=  29 chars=  266974 p50= 8091
+  toc_headings         all n= 132 ( 5.8%) chars=  416823 ( 5.3%) p50= 2185 p90=  6984 | pure n=  92 chars=  285256 p50= 2534
+  dir_listing          all n=  83 ( 3.7%) chars=  182303 ( 2.3%) p50=  766 p90=  6002 | pure n=  29 chars=   84963 p50= 1527
+  other_read           all n= 131 ( 5.8%) chars=  164608 ( 2.1%) p50=  148 p90=  4407 | pure n=  29 chars=   18414 p50=   31
+  script_reads_md      all n= 151 ( 6.7%) chars=  157876 ( 2.0%) p50=  417 p90=  2596 | pure n=  26 chars=   43102 p50=  420
+  crossref_links       all n=  51 ( 2.3%) chars=  152344 ( 2.0%) p50= 2004 p90=  5176 | pure n=   7 chars=   14931 p50= 2646
+  frontmatter_status   all n=  50 ( 2.2%) chars=   84006 ( 1.1%) p50=  904 p90=  2668 | pure n=  20 chars=   34609 p50=  777
+  file_head_tail       all n=  18 ( 0.8%) chars=   42525 ( 0.5%) p50=  958 p90=  8398 | pure n=   7 chars=    8796 p50=  572
+  size_probe           all n=  18 ( 0.8%) chars=   29201 ( 0.4%) p50= 1572 p90=  3405 | pure n=   1 chars=     269 p50=  269
+  TOTAL n=2257 chars=7801017
+- both
+  line_range           all n=1318 (27.0%) chars= 5955200 (34.0%) p50= 3279 p90= 10109 | pure n= 795 chars= 3991644 p50= 3698
+  whole_file           all n= 345 ( 7.1%) chars= 2676435 (15.3%) p50= 6456 p90= 16918 | pure n= 201 chars= 1583816 p50= 7016
+  content_search       all n= 793 (16.3%) chars= 2279775 (13.0%) p50= 1565 p90=  7164 | pure n= 343 chars= 1013101 p50= 1573
+  table_row            all n= 416 ( 8.5%) chars= 1345698 ( 7.7%) p50= 2249 p90=  7617 | pure n= 262 chars=  922920 p50= 2273
+  id_lookup            all n= 521 (10.7%) chars= 1279944 ( 7.3%) p50= 1615 p90=  6051 | pure n= 214 chars=  549223 p50= 1610
+  git_history          all n= 136 ( 2.8%) chars= 1155834 ( 6.6%) p50= 7591 p90= 17236 | pure n=  62 chars=  663097 p50=11019
+  toc_headings         all n= 326 ( 6.7%) chars= 1044793 ( 6.0%) p50= 2054 p90=  8081 | pure n= 219 chars=  688473 p50= 1983
+  crossref_links       all n= 125 ( 2.6%) chars=  389380 ( 2.2%) p50= 2073 p90=  6636 | pure n=  25 chars=   54831 p50= 2310
+  script_reads_md      all n= 301 ( 6.2%) chars=  379221 ( 2.2%) p50=  458 p90=  3433 | pure n=  46 chars=   71620 p50=  422
+  dir_listing          all n= 184 ( 3.8%) chars=  333894 ( 1.9%) p50=  691 p90=  4453 | pure n=  59 chars=  122120 p50=  815
+  other_read           all n= 224 ( 4.6%) chars=  283722 ( 1.6%) p50=  205 p90=  4254 | pure n=  49 chars=   37605 p50=   55
+  frontmatter_status   all n= 107 ( 2.2%) chars=  206336 ( 1.2%) p50= 1088 p90=  4837 | pure n=  47 chars=  104467 p50= 1176
+  file_head_tail       all n=  53 ( 1.1%) chars=  133860 ( 0.8%) p50= 2291 p90=  4816 | pure n=  20 chars=   36504 p50= 1347
+  size_probe           all n=  24 ( 0.5%) chars=   40595 ( 0.2%) p50= 1572 p90=  3405 | pure n=   2 chars=    2875 p50= 2606
+  TOTAL n=4873 chars=17504687
+
+== C. tags on arch:read (non-exclusive) n / chars
+  awk_range              all n=  67 chars=  305292 | pure n=  36 chars=  184432
+  cut_trunc              all n=2283 chars= 7318642 | pure n=1028 chars= 3607965
+  grep_line_nums         all n=2791 chars= 8648222 | pure n=1299 chars= 4253158
+  head_cap               all n=2411 chars= 8201657 | pure n=1015 chars= 3709876
+  id_glob                all n=1919 chars= 6807970 | pure n= 868 chars= 3523659
+  multi_corpus           all n= 193 chars=  495507 | pure n= 109 chars=  324642
+  named_section          all n= 204 chars=  863529 | pure n= 122 chars=  577183
+  recursive_over_arch    all n= 532 chars= 1541238 | pure n= 254 chars=  824341
+  sed_after_var          all n=  67 chars=  204963 | pure n=  24 chars=   75437
+
+== D. plan CLI subcommands (all Bash with plan invocation, any scope)
+   ('pl', 'check') 1148 chars 1781960
+   ('sv', 'check') 350 chars 269032
+   ('pl', 'set') 219 chars 297862
+   ('sv', 'set') 169 chars 269019
+   ('pl', 'show') 110 chars 352771
+   ('pl', 'new') 89 chars 88059
+   ('pl', 'renumber') 51 chars 163077
+   ('pl', 'tasks') 50 chars 111763
+   ('sv', 'show') 47 chars 168235
+   ('sv', 'new') 45 chars 55950
+   ('sv', 'tasks') 43 chars 133544
+   ('pl', 'generate') 21 chars 15636
+   ('sv', 'generate') 16 chars 33913
+   ('pl', 'exit') 8 chars 7721
+   ('sv', 'help') 7 chars 26169
+   ('pl', 'help') 5 chars 15156
+   ('sv', 'status') 3 chars 8982
+   ('pl', 'status') 2 chars 8621
+   ('sv', 'around') 1 chars 400
+
+== E. line_range spans (lines requested by the first sed -n a,bp), arch:read pure
+  n 1081 p50 26 p90 135 mean 55.1
+
+== F. chains (arch:read + arch plan_cli + arch write excluded) 
+  chains 1913 length dist [(1, 830), (2, 460), (3, 258), (4, 112), (5, 83), (6, 56), (7, 33), (8, 23), (9, 15), (10, 6), (11, 5), (12, 9), (13, 3), (14, 3)] >=15: 17
+  chains>=3 calls: n 623 calls 3123 chars 9945721 of 17504687
+  top chain signatures (first 6 calls of chains with >=2 arch reads): sig | n | mean chars
+   toc_headings > line_range                                                                    50    8619
+   content_search > line_range                                                                  37    8040
+   line_range x2                                                                                27    7250
+   content_search x2                                                                            25    4160
+   id_lookup > line_range                                                                       23    8782
+   content_search > table_row                                                                   15    4895
+   table_row > content_search                                                                   15   10007
+   table_row > line_range                                                                       14    7126
+   toc_headings > line_range x2                                                                 13   15697
+   whole_file x2                                                                                11   17245
+   id_lookup x2                                                                                 11    3065
+   content_search > id_lookup                                                                   11    5068
+   content_search > whole_file                                                                   9   18015
+   whole_file > line_range                                                                       9   18820
+   table_row > content_search > line_range                                                       9    9580
+   line_range > content_search                                                                   8    7165
+   line_range x3                                                                                 8    9072
+   line_range > id_lookup                                                                        7    5372
+  top transitions (a -> b): n | mean chars of pair
+   line_range -> line_range                       313    8722
+   content_search -> line_range                   151    8528
+   toc_headings -> line_range                     140    9560
+   content_search -> content_search               118    4918
+   id_lookup -> line_range                        117    6902
+   line_range -> content_search                    95    6183
+   line_range -> script_reads_md                   74    3368
+   line_range -> id_lookup                         70    6365
+   table_row -> line_range                         67    6297
+   content_search -> table_row                     57    5041
+   id_lookup -> id_lookup                          56    3227
+   table_row -> content_search                     56    7046
+   content_search -> id_lookup                     49    5831
+   script_reads_md -> script_reads_md              48    3133
+  duration (s) first->last call in chains>=3 calls: n 623 p50 71.995 p90 2090.286 sum h 209.3
+
+== G. discovery then fetch: a toc_headings/content_search/id_lookup call followed (in chain) by line_range or whole_file naming same key or no key
+  adjacent discovery->line_range pairs 408 chars 3433589
+
+== H. re-reads: same (session,agent,key) hit by arch:read calls repeatedly
+  distinct (agent,key) 1408 with >=3 reads 334 reads in those 2459 chars 7405980 of all keyed chars 13404109
+
+== I. mast calls in grizzly sessions
+   ('pl', 'mcp__mast__mast_callers') 11 39560
+   ('pl', 'mcp__mast__mast_efficiency') 1 451
+   ('pl', 'mcp__mast__mast_implementors') 2 2942
+   ('pl', 'mcp__mast__mast_reindex') 8 1408
+   ('pl', 'mcp__mast__mast_search') 32 530124
+   ('pl', 'mcp__mast__mast_status') 85 30377
+   ('sv', 'mcp__mast__mast_callers') 14 28157
+   ('sv', 'mcp__mast__mast_reindex') 5 890
+   ('sv', 'mcp__mast__mast_search') 6 99069
+   ('sv', 'mcp__mast__mast_status') 47 16714
+
+== J. branches seen in arch:read rows
+   ('pl', 'whoopes/pl-1') 2256
+   ('sv', 'whoopes/ingest-sv') 2208
+   ('pl', 'whoopes/t-19-013') 351
+   ('sv', 'gitbutler/workspace') 25
+   ('sv', 'whoopes/t06-333-hang') 22
+   ('pl', 'whoopes/pl-2') 6
+   ('pl', 'HEAD') 3
+   ('sv', 'main') 2
+
+== K. agents_md / other_md read totals (not arch)
+   agents_md:read pl 1450 9057350
+   agents_md:read sv 2159 11978661
+   other_md:read pl 1233 3481758
+   other_md:read sv 1354 6709210

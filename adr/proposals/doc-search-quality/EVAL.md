@@ -16,3 +16,12 @@ An exploratory spike, not confirmatory. Fresh indexes of mast, nest-ref and n8n-
 | `analyze.mjs`, `emit-perquery.mjs` | Recall@10, target rank, doc share, and displacement by chunk kind; one row per query. | `analysis-*.out.txt`, `perquery-*.out.txt` |
 
 Result: `findings.txt`. Over 1,191 queries naming a declaration, 0 targets were pushed out of the top 10 by docs (mast 46.9% docs, nest 5.0%, n8n 4.7%). On mast's 47 lowercase bare-name queries (post hoc), 2 targets were pushed out and docs held 40.2% of the top 10. Before commit, the table was recomputed from the `perquery-*` files and agreed.
+
+## s02 — how grizzly sessions read their arch Markdown (`spikes/s02-grizzly-markdown-reads/`)
+
+| Instrument | What it does |
+|---|---|
+| `extract.py` + `analyze.py` | Stream grizzly-pl and grizzly-sv session transcripts (5 sessions and their subagents), classify every tool call that reads Markdown by intent, and chain them. |
+| `replay.py` | Eight lookups modelled on real ones: shell result size against `mast_search` result size on a copy of each `arch/`. |
+
+Result: `summary.txt`. Arch reads are 5.0–10.3% (pl) and 6.1–11.3% (sv) of all tool-result chars, between the lower and upper bounds. 98% of them go through Bash and none through Grep or Glob, and 72–78% of the chars come from subagents. 34% of the chars are `sed -n` line ranges after a find. mast has no headings listing for a document, and its doc hits cost 8–34K chars where the shell spent 52–350 on five of the eight replays. Ranked changes: a Markdown outline tool, a size cap on doc hits, steering for the Bash path, and indexing `.agents/` with `include_dot_dirs`.
