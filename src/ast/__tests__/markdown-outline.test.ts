@@ -115,6 +115,12 @@ describe('heading text', () => {
   it('drops a closing sequence written after a space', () => {
     expect(scanMarkdown('## Usage ##\n').headings.map((h) => h.text)).toEqual(['Usage']);
   });
+
+  // D256: the opener's space was taken by the opener, so a heading of only a
+  // closing sequence kept it as its text.
+  it('reads a heading made only of a closing sequence as empty', () => {
+    expect(scanMarkdown('### ###\n## #\n').headings.map((h) => h.text)).toEqual(['', '']);
+  });
 });
 
 describe('renderSubtree', () => {

@@ -9,7 +9,8 @@ import { chunkId, sha256 } from './typescript.js';
 /**
  * ATX heading: 1–6 `#` followed by whitespace and the heading text. A closing
  * `#` run is dropped only after whitespace, as CommonMark has it, so `## Learn
- * C#` keeps its `#` (D245).
+ * C#` keeps its `#` (D245). A text that is all `#` is a closing run with no text
+ * before it, and is emptied where the regex is read (D256).
  */
 const HEADING_RE = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 
@@ -204,7 +205,9 @@ export function scanMarkdown(src: string): MarkdownScan {
     const heading = HEADING_RE.exec(lines[i] ?? '');
     if (heading === null) continue;
     const level = (heading[1] ?? '').length;
-    const text = heading[2] ?? '';
+    // `### ###` is an empty heading: its opener took the space, so the regex's
+    // closing run, which needs a space before it, cannot match (D256).
+    const text = /^#+$/.test(heading[2] ?? '') ? '' : (heading[2] ?? '');
     headingStack.splice(level - 1);
     const ancestors = headingStack.filter((t): t is string => t !== undefined);
     headingStack[level - 1] = text;

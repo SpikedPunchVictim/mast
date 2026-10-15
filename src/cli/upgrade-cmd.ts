@@ -102,14 +102,15 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
   if (f.indexedSchema !== null && compareVersions(f.indexedSchema, f.currentSchema) > 0) {
     out.push(
       `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}, so a newer mast built it.`,
-      'This build leaves it as it is, and `mast index`, `mast serve`, `mast search` and `mast query` stop with an error naming both versions.',
+      // D263: not every `mast query` tool stops; the ones that read no stored rows answer.
+      'This build leaves it as it is: `mast index`, `mast serve`, `mast search` and the `mast query` tools that read stored rows stop with an error naming both versions; `mast_status` and `mast_outline` still answer.',
       'Use the newer mast, or delete the state directory to let this one index from scratch.', '');
   } else if (f.indexedSchema !== null && f.indexedSchema !== f.currentSchema) {
     const size = f.chunkCount === null ? 'your whole project' : `${f.chunkCount.toLocaleString('en-US')} chunks`;
     out.push(
       `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}.`,
       `The next \`mast serve\` or \`mast index\` will empty it and reindex ${size} from scratch.`,
-      'Until one of them has run, `mast search` and `mast query` stop with an error naming both versions.',
+      'Until one of them has run, `mast search` and the `mast query` tools that read stored rows stop with an error naming both versions; `mast_status` and `mast_outline` still answer.',
       'Nothing is lost that cannot be rebuilt (the index is derived state, and usage metrics are kept), but budget the time.', '');
   }
   out.push(...afterUpgradingLines(f.installed));

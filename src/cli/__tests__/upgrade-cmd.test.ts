@@ -85,8 +85,13 @@ describe('buildUpgradeReport', () => {
   it('says searches stop until the rebuild, and that usage metrics are kept', () => {
     const out = buildUpgradeReport(FACTS({ indexedSchema: '1.2.0' }));
 
-    expect(out).toMatch(/`mast search` and `mast query` stop with an error/);
+    expect(out).toMatch(/`mast search` and the `mast query` tools that read stored rows stop with an error/);
     expect(out).toMatch(/metrics are kept/);
+  });
+
+  // D263: it said `mast query` stops, but mast_status and mast_outline answer.
+  it.each([['1.2.0'], ['9.9.9']])('says which mast query tools still answer over a schema %s index (D263)', (indexedSchema) => {
+    expect(buildUpgradeReport(FACTS({ indexedSchema }))).toMatch(/`mast_status` and `mast_outline` still answer/);
   });
 
   // D235: such an index is never emptied; `mast index` and `mast serve` stop.

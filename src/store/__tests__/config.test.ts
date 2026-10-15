@@ -334,6 +334,11 @@ describe('resolveConfig — errors the user can fix are UserErrors', () => {
     expect(() => resolveWithRaw(`{"${key}":${value}}`)).toThrow(new RegExp(`mast\\.config\\.json: ${key} must be`));
   });
 
+  // D264: a type check let 0 through, and \`mast index\` ran out of heap (exit 134).
+  it.each(['0', '-5', '2.5'])('throws a UserError naming chunk_split_threshold when it is %s (D264)', (value) => {
+    expect(() => resolveWithRaw(`{"chunk_split_threshold":${value}}`)).toThrow(/chunk_split_threshold must be a whole number of 1 or more/);
+  });
+
   it('throws a UserError when mast.config.json is not an object (D236)', () => {
     expect(() => resolveWithRaw('["*.ts"]')).toThrow(/mast\.config\.json must be a JSON object/);
   });

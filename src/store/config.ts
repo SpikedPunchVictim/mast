@@ -126,6 +126,10 @@ function isStringArray(value: unknown): value is string[] {
 
 const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value);
 
+// A line count: 0 or less splits a section into chunks of no lines without end,
+// and \`mast index\` ran out of heap (exit 134, D264).
+const isLineCount = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+
 /**
  * The type each key of `mast.config.json` must have, and how the message says
  * it. `include_dot_dirs` is checked after the merge, where its entries are
@@ -138,7 +142,7 @@ const PROJECT_CONFIG_SHAPES: readonly (readonly [key: keyof MastConfig, isValid:
   ['exclude_patterns', isStringArray, 'an array of glob patterns, such as ["**/docs/**"]'],
   ['rrf_k', isFiniteNumber, 'a number'],
   ['declaration_exact_ranker', (value) => typeof value === 'boolean', 'true or false'],
-  ['chunk_split_threshold', isFiniteNumber, 'a number'],
+  ['chunk_split_threshold', isLineCount, 'a whole number of 1 or more'],
   ['context_lines', isFiniteNumber, 'a number'],
   ['markdown_heading_depth', isFiniteNumber, 'a number'],
 ];
