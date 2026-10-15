@@ -21,6 +21,9 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 | M1 | Setext headings, `+++` and `...` front matter stay unsupported. Measured: 11 setext underlines in 4 of 4,488 files (2 not meant as headings), 0 `+++`, 0 `...`. | s55 `findings.txt`; MAST_SPEC §10.1 | done |
 | M2 | Doc chunks share `mast_search` results with code. s01: a named declaration is never displaced (0 of 1,191), but a bare lowercase word on a docs-heavy repo is (2 of 47, post hoc), and 60.5% of the top 10 of 12 real agent queries were docs. Action: say in the tool description how to keep docs out (`language`) or ask for them. A pre-registered stage 2 is not run for 0.5.0. | doc-search-quality `RESEARCH.md`, s01 `findings.txt` | done |
 | M3 | eval-suite's markdown check counts 1,894 `.md` files in this repo; the index holds 120. Find why, and whether the check or the walker is wrong. | this file, "M3 finding" | done |
+| M4 | A Markdown outline tool: a document's (or a directory's) headings with line ranges and sizes, and its front-matter fields. In grizzly, 326 heading listings and 345 whole-file reads were made with shell tools, and `mast_exports` and the skeleton return nothing for `.md`. | doc-search-quality s02 `summary.txt` | deferred to 0.5.1 (code freeze) |
+| M5 | A size cap on doc hits in `mast_search` (snippet or `max_chars`). On five of eight grizzly lookups, mast's result was 8–34K chars against 52–350 from the shell; content is 82% of the response bytes. Without M5, steering sessions to mast costs them tokens. | s02 `replay.out`, `summary.txt` | deferred to 0.5.1 (code freeze) |
+| M6 | Grizzly-side setup, not mast code: `include_dot_dirs: [".agents"]` (21.0M chars of review-feedback reads that mast cannot see), and a hook or CLAUDE.md steering that reaches Bash (its hook matches `Grep|Glob`, which were never called). Worth it only once M4 and M5 ship. | s02 `summary.txt` | for the user, after 0.5.0 |
 
 ## TypeScript — open ledger rows
 
