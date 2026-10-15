@@ -113,7 +113,9 @@ function linePart(path: string, scan: MarkdownScan, startLine: number, endLine: 
 function disambiguationHint(candidates: readonly MarkdownHeading[]): string {
   const [first] = candidates;
   const parent = first?.ancestors.at(-1);
-  return first !== undefined && parent !== undefined
+  // Siblings under one parent share this path, so suggesting it would just come back ambiguous (D237).
+  const isUnique = candidates.filter((h) => h.text === first?.text && h.ancestors.at(-1) === parent).length === 1;
+  return first !== undefined && parent !== undefined && isUnique
     ? `name it with an ancestor, e.g. "${parent} > ${first.text}"`
     : 'ask by start_line and end_line from the candidates';
 }

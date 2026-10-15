@@ -38,6 +38,7 @@ beforeAll(async () => {
   mkdirSync(join(root, 'docs', 'tasks'), { recursive: true });
   mkdirSync(join(root, 'node_modules', 'pkg'), { recursive: true });
   writeFileSync(join(root, 'docs', 'guide.md'), GUIDE);
+  writeFileSync(join(root, 'repeat.md'), '# Guide\n## Install\na\n## Usage\nb\n## Install\nc\n');
   writeFileSync(join(root, 'docs', 'tasks', 'T-2.md'), '---\ntitle: Second\nstatus: open\n---\nbody\n');
   writeFileSync(join(root, 'docs', 'tasks', 'T-1.md'), '# First task\n');
   writeFileSync(join(root, 'docs', 'code.ts'), 'export const x = 1;\n');
@@ -129,6 +130,15 @@ describe('mast_section', () => {
       error: 'heading is ambiguous; name it with an ancestor, e.g. "Install > macOS"',
       candidates: ['5-6 guide.md > Guide > Install > macOS', '8-9 guide.md > Guide > Notes > macOS'],
     }]);
+  });
+
+  it('points at line ranges when the ancestor path repeats as well (D237)', async () => {
+    const response = await call('mast_section', { sections: [{ file_path: 'repeat.md', heading: 'Install' }] });
+
+    expect(response['errors']).toEqual([expect.objectContaining({
+      error: 'heading is ambiguous; ask by start_line and end_line from the candidates',
+      candidates: ['2-3 repeat.md > Guide > Install', '6-7 repeat.md > Guide > Install'],
+    })]);
   });
 
   it.each([
