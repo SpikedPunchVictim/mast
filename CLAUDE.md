@@ -519,10 +519,22 @@ is worse than a missing one, because it resolves: the reader lands on a real par
 it is the one meant.
 
 Enforced, not trusted to memory: `src/__tests__/no-line-citations.test.ts` fails the gate over any
-tracked Markdown carrying a citation line number outside a fenced block, and the same sweep was run
-by hand once over code comments, which the test does not scan because a `path:line` inside a string
-literal is real data — a chunk id, an expected search hit, a line of `mast_outline` output. That
-distinction is the judgement the test cannot make and a reviewer can.
+living Markdown carrying a citation line number outside a fenced block. It reads **three**
+spellings, because the sweep that motivated it read only one and the other two survived it — the
+`path.ext:1234` form, the prose form `(line N)` or `(lines N–M)`, and a document cited by line
+where there is no extension to match on, as in `ADR 021:N` (D272).
+
+**Dated records are exempt, and deliberately so.** A line number in a `PLAN-EXCERPT.md` shard, an
+`eval/results/` artifact or an archived session log is an observation made about a document at a
+version — "the registration at line 5151 says" — not an address the reader is meant to follow.
+Rewriting it would falsify a record of what was read. It is the same category as a stack trace, and
+the test names the paths it leaves aside.
+
+The test does not scan code, because a `path:line` inside a string literal is usually real data — a
+chunk id, an expected search hit, a line of `mast_outline` output — and no regex tells the two apart.
+That distinction stays a reviewer's judgement; code comments were swept by hand instead. That hand
+sweep is the weaker instrument of the two, because a comment reads like prose and gets skimmed, and
+it missed a substantial share on its first pass (D272).
 
 ### 11.8 Switch stance before you finish, not after
 

@@ -154,7 +154,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -334,7 +334,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -423,7 +423,7 @@ exactly where real input stops being any of those.
 
 ## S-10 — The check you ran is not the check that governs
 
-**Instances**: D021, D022, D053, D062, D065, D229. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
+**Instances**: D021, D022, D053, D062, D065, D229, D272. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
 
 A green result is reported, and it is real — it just came from a narrower instrument than the one
 that decides. D021 ran `tsc --noEmit`, the first half of a `typecheck` script whose second half
@@ -453,6 +453,19 @@ sit in the corpus-integrity gate for thirteen days (D052).
 > **Ask**: does this gate enforce anything? Ask the tool what it applies to the file — ESLint's
 > `--print-config`, `tsc --showConfig`, the resolved include globs — rather than inferring coverage
 > from the directory named on the command line. Green over an empty rule set is the same green.
+
+D272 is the same narrowness one level further down, and is worth separating because it arrives from
+the opposite direction. Here the command was right and the rule was right; what was too small was
+the **pattern the check matched**. A rule written as "no document cites a line number" was enforced
+by a regex for `path.ext:1234`, and when the same citation was written as prose — `(line N)`, `ADR
+021:N` — the check reported a clean tree, because a pattern that does not match is indistinguishable
+from a document that is clean. This is the version that hides best: the instrument was built *for*
+this defect, by the person who had just written the rule, in the file the rule names, and it was run
+and seen to pass. The question to ask is not whether the check ran but what it can see.
+
+> **Ask**: write the fact this check is meant to catch down the *other* ways a person would — in
+> prose, abbreviated, in a table cell, without the file extension. Does the check still catch it? An
+> allowlist entry is a decision someone made; an unmatched spelling is a blind spot nobody did.
 
 > **Ask**: what state does your working copy hold that a fresh checkout will not — a build cache, a
 > gitignored artifact, a previously-built `dist/`, an installed binary, a warm database? Which of

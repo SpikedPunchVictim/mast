@@ -30,10 +30,10 @@ Every line below was found by one of these, and each hit was opened:
    checked for `OPEN`, `in part`, `still open` and `unpinned`. Ten rows have escaped `\|` in a cell
    and so do not split cleanly; they were checked by whole-line grep, which found D199 and D202
    (both fixed, unpinned) and nothing else open.
-3. ADR 021 "Not decided here" (lines 123–129), and ADR 022 "Not decided here" (from line 50), read in full.
+3. ADR 021 "Not decided here" and ADR 022 "Not decided here", each read in full from its heading.
 4. The known items the brief names, each located (see the "Confirmed present" column).
-5. The ranked 0.5.1 plan in `checker-widening/spikes/s68-l7-l9-diagnosis/findings.txt` §4 (lines
-   249–279), read in full, because the 0.5.0 tracker summarises it and drops some ranks.
+5. The ranked 0.5.1 plan in `checker-widening/spikes/s68-l7-l9-diagnosis/findings.txt` §4, read in
+   full, because the 0.5.0 tracker summarises it and drops some ranks.
 
 The shell was zsh, where unquoted `--include=` globs fail; the greps were run under `bash -c`.
 
@@ -90,8 +90,8 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| MD-1 | M5: a pointer-sized answer for doc lookups in `mast_search`. A `locate` answer is larger than the shell's grep in 131 of 137 calls of 300–1,000 chars and wins only above about 4K. Redesign from s03 (context lines, broad searches only). | 0.5.0 TRACKER, row M5 (line 25): deferred to 0.5.1 by user decision 2026-10-14 | open, deferred to 0.5.1 |
-| MD-2 | M8: a `PreToolUse` nudge on Bash, narrow. Spike first, to measure whether it saves time or tokens at all. Built only if the spike shows a saving. | 0.5.0 TRACKER, row M8 (line 28): deferred 2026-10-15 | open, deferred to 0.5.1 |
+| MD-1 | M5: a pointer-sized answer for doc lookups in `mast_search`. A `locate` answer is larger than the shell's grep in 131 of 137 calls of 300–1,000 chars and wins only above about 4K. Redesign from s03 (context lines, broad searches only). | 0.5.0 TRACKER, row M5: deferred to 0.5.1 by user decision 2026-10-14 | open, deferred to 0.5.1 |
+| MD-2 | M8: a `PreToolUse` nudge on Bash, narrow. Spike first, to measure whether it saves time or tokens at all. Built only if the spike shows a saving. | 0.5.0 TRACKER, row M8: deferred 2026-10-15 | open, deferred to 0.5.1 |
 | MD-3 | D257: a heading whose text starts with `#` cannot be fetched by that text (`findHeading`). | LEDGER.md, by ID; 0.5.0 TRACKER R4 row | **fixed 2026-10-15** |
 | MD-4 | D255: the D237 ambiguity hint can name the request that was just ambiguous, or one that the tool cannot resolve. | LEDGER.md, by ID; 0.5.0 TRACKER R4 row | **fixed 2026-10-15** |
 
@@ -100,11 +100,11 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
 | S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md, D260, Fix cell "Still left behind after exit 0" | open |
-| S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021:125–127; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md` | open |
-| S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021:128–129. **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
-| S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7 (line 27); ADR 022, "Not decided here" (line 52) | open |
-| S-5 | M7, open: seeding a worktree's index by cloning the main checkout's needs a content-hash skip first. Measured on nest: 8.4 s against 6.5 s for a full index. "Deferred to 0.5.1 at the earliest." | ADR 022:22–25; 0.5.0 TRACKER, row M7 | open, deferred to 0.5.1 at the earliest |
-| S-6 | ADR 022, "Not decided": a state directory given as an absolute path, or one outside the worktree, makes the worktree's server index into another checkout's index. Not guarded. | ADR 022, "Not decided here" (line 55 onward) | open |
+| S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021, "Not decided here"; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md` | open |
+| S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021, "Not decided here". **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
+| S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7; ADR 022, "Not decided here" | open |
+| S-5 | M7, open: seeding a worktree's index by cloning the main checkout's needs a content-hash skip first. Measured on nest: 8.4 s against 6.5 s for a full index. "Deferred to 0.5.1 at the earliest." | ADR 022, "Not decided here"; 0.5.0 TRACKER, row M7 | open, deferred to 0.5.1 at the earliest |
+| S-6 | ADR 022, "Not decided": a state directory given as an absolute path, or one outside the worktree, makes the worktree's server index into another checkout's index. Not guarded. | ADR 022, "Not decided here" | open |
 | S-7 | D158 remainder: one open file per indexed file, so several servers on a large repository can fill the descriptor table again. Nothing counts or reports what a watch holds. One recursive watch is in reserve behind a spike. | LEDGER.md, D158, Fix cell "Fixed in part … Still open" | open |
 
 ## 4. Scorecard and eval-suite
@@ -159,22 +159,22 @@ Every item the brief named is recorded, at the locations shown:
 
 | Item | Where it is recorded |
 |---|---|
-| D228–D232 | LEDGER.md, D228–D232 (five rows, all fixed 2026-10-15 — §4); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
+| D228–D232 | LEDGER.md, D228–D232 (five rows, all fixed 2026-10-15 — §4); 0.5.0 TRACKER R4 row: deferred to 0.5.1 |
 | D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. All four were **fixed 2026-10-15** (see R-9, R-10, MD-3, MD-4); the markdown pair's pins are in `src/ast/__tests__/markdown-outline.test.ts` and `src/mcp/tools/__tests__/doc-read-tools.test.ts` |
 | D268 | LEDGER.md, by ID. Found 2026-10-15, after this list was assembled — so it appears here and at R-31, not in §6 of the sweep above. See R-31 |
 | D248 remainder (a wrong intermediate re-export hop) | LEDGER.md, D248, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
 | D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md, D260, Fix cell. See S-1 |
-| L7 callback parameters | 0.5.0 TRACKER, row L7 (line 57). See R-17 |
-| L8 unions | 0.5.0 TRACKER, row L8 (line 58). See R-18 |
-| L9 G23 "declared" | 0.5.0 TRACKER, row L9 (line 59). See R-19 |
-| ADR 021 "Not decided here" | ADR 021:123–129. See S-2 and S-3 |
+| L7 callback parameters | 0.5.0 TRACKER, row L7. See R-17 |
+| L8 unions | 0.5.0 TRACKER, row L8. See R-18 |
+| L9 G23 "declared" | 0.5.0 TRACKER, row L9. See R-19 |
+| ADR 021 "Not decided here" | ADR 021, "Not decided here". See S-2 and S-3 |
 
 ## 7. Conflicts and ambiguities
 
-- **A-1. Tracker says `done`, ledger says `OPEN`.** The 0.5.0 TRACKER lists D178 (line 34), D185 (35),
-  D186 (36), D187 (37), D188 (38), D192 (39) and D203 (40) under "TypeScript — open ledger rows" as
-  `done`. The ledger Fix cells for each say `OPEN` or name a residual: LEDGER.md, D178, D185, D186, D187, D188,
-  D192, D203. I treated the ledger as authoritative and listed each residual above (R-1 to R-7).
+- **A-1. Tracker says `done`, ledger says `OPEN`.** The 0.5.0 TRACKER lists D178, D185, D186, D187, D188,
+  D192 and D203 under "TypeScript — open ledger rows" as `done`. The ledger Fix cells for each say
+  `OPEN` or name a residual: LEDGER.md, D178, D185, D186, D187, D188, D192, D203. I treated the ledger
+  as authoritative and listed each residual above (R-1 to R-7).
   The 0.5.0 tracker was not changed, and that is for the user to decide.
 - **A-2. ADR 021 "Not decided" item on worktrees may be already answered.** It says the worktree
   runs "without a watcher" is "a separate change". M7 built exactly that in `e592ea1` (ADR 022). I

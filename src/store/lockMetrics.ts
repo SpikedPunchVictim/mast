@@ -5,8 +5,9 @@ import type { LockType } from './lock.js';
 // ---------------------------------------------------------------------------
 // Lock timing instrumentation — GITNEXUS_COMPARISON.md §13.7 step 0.
 //
-// MAST_SPEC.md asserts lock holding is per-file-parse (10-50ms), not
-// per-tool-call. `runIndex` (indexer/index.ts:46) violates this by wrapping
+// MAST_SPEC.md §7.6 Write Locking scopes `structure.lock` to "coarse
+// writers only", so lock holding is per-run, not per-tool-call. `runIndex`
+// (indexer/index.ts) violates this by wrapping
 // an entire index run in `withLock`. This module makes the violation
 // measurable: wait time before acquisition, whether acquisition ultimately
 // failed, and how long the lock was actually held.
