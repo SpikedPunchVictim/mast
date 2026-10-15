@@ -70,7 +70,7 @@ header says.
 | R-28 | s68 §4 rank 10, L7-O/P: object-literal argument, and `then()`. | s68 §4, rank 10 (218 / 145, "med") | open |
 | R-29 | s68 §4, not recommended: L7-G/V/N2 generic callbacks and `accessor.get(IFoo)`, about 634 pairs, "high" risk, "not recommended before a generics design". | s68 §4 | open, not recommended by the spike |
 | R-30 | s68 §4, deliberate refusals: L9-LETVAR (685) and L8 narrowing (570). Listed only so the reader knows they are not in the plan. | s68 §4 | not a work item |
-| R-31 | D268: the other caller of `filesBehindStars`, `constantOfTheName`, flattens the star closure and takes a constant thereunder only when the name has exactly one exporter among all the files behind the stars — no depth, no shadowing, so a constant the nearer file exports resolves to nothing. Found 2026-10-15 while fixing D253; `constantTypeOf` shares the helper and the shape. | LEDGER.md, D268 (added 2026-10-15; not in the assembly sweep) | open, added to 0.6.0 by user decision 2026-10-15 |
+| R-31 | D268: the other caller of `filesBehindStars`, `constantOfTheName`, flattens the star closure and takes a constant thereunder only when the name has exactly one exporter among all the files behind the stars — no depth, no shadowing, so a constant the nearer file exports resolves to nothing. Found 2026-10-15 while fixing D253; `constantTypeOf` shares the helper and the shape. | LEDGER.md, D268 (added 2026-10-15; not in the assembly sweep) | **fixed 2026-10-15** — both arms |
 
 D253 and D254, listed at R-9 and R-10, were **fixed 2026-10-15** — see their rows in
 `docs/defects/LEDGER.md` for the pins, which are in `src/indexer/__tests__/reexport-shapes.test.ts`.

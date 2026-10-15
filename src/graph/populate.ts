@@ -2444,12 +2444,15 @@ async function constantOfTheName<Row extends { readonly file_id: number }>(
   };
   if ((await exportingAnother([file.id])).size > 0) return null;
   const behindStars = await filesBehindStars(db, file.id);
+  const behind = behindStars.map((row) => row.file_id);
   const stored: Row[] = [];
-  for (const batch of chunkValuesForSqlite(behindStars, 1, NAME_LOOKUP_PARAMS)) stored.push(...(await storedIn(batch, true)));
-  const others = await exportingAnother(behindStars);
+  for (const batch of chunkValuesForSqlite(behind, 1, NAME_LOOKUP_PARAMS)) stored.push(...(await storedIn(batch, true)));
+  const others = await exportingAnother(behind);
   for (const each of stored) others.delete(each.file_id);
-  const [only, ...more] = stored;
-  return only === undefined || more.length > 0 || others.size > 0 ? null : only;
+  const nearest = nearestOnly(behindStars, [...others, ...stored.map((row) => row.file_id)]);
+  const beside = [...others].filter((id) => nearest.has(id));
+  const [only, ...more] = stored.filter((row) => nearest.has(row.file_id));
+  return only === undefined || more.length > 0 || beside.length > 0 ? null : only;
 }
 
 /**
@@ -2460,26 +2463,52 @@ async function constantOfTheName<Row extends { readonly file_id: number }>(
  */
 const NAME_LOOKUP_PARAMS = 3;
 
-/** The files `fileId` reaches through `export *`, itself not among them unless a star leads back. */
-async function filesBehindStars(db: Db, fileId: number): Promise<number[]> {
+/** A file the stars behind a module reach, and how many `export *` hops away it is. */
+interface StarReach {
+  readonly file_id: number;
+  readonly depth: number;
+}
+
+/**
+ * The files `fileId` reaches through `export *`, each with the fewest hops that
+ * reach it. `fileId` is not among them unless a star leads back.
+ */
+async function filesBehindStars(db: Db, fileId: number): Promise<StarReach[]> {
   const rows = await db
-    .withRecursive('re_export_chain', (qb) =>
+    .withRecursive('re_export_chain(file_id, depth)', (qb) =>
       qb
         .selectFrom('re_export_files')
-        .select('to_file_id as file_id')
+        .select(['to_file_id as file_id', sql<number>`1`.as('depth')])
         .where('from_file_id', '=', fileId)
         .union(
           qb
             .selectFrom('re_export_files as rf')
             .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
-            .select('rf.to_file_id as file_id'),
+            .select(['rf.to_file_id as file_id', sql<number>`re_export_chain.depth + 1`.as('depth')])
+            // The depth column makes each row of a cycle distinct, where a bare
+            // file id deduplicated it away; the bound is what ends the walk now.
+            .where('re_export_chain.depth', '<', MAX_STAR_DEPTH),
         ),
     )
     .selectFrom('re_export_chain')
-    .select('file_id')
-    .distinct()
+    .select(['file_id', sql<number>`min(depth)`.as('depth')])
+    .groupBy('file_id')
     .execute();
-  return rows.map((row) => row.file_id);
+  return rows;
+}
+
+/**
+ * The files among `exporters` that are no further from the module than any
+ * other one of them. A file's own export of a name shadows what its stars bring
+ * (D242), so only the files the fewest stars away are read: a name supplied
+ * behind one of them is not the name the importer sees, and it must not count
+ * against the one it does (D268).
+ */
+function nearestOnly(reach: readonly StarReach[], exporters: Iterable<number>): Set<number> {
+  const depthOf = new Map(reach.map((row) => [row.file_id, row.depth]));
+  const all = [...exporters];
+  const nearest = all.reduce((least, id) => Math.min(least, depthOf.get(id) ?? Infinity), Infinity);
+  return new Set(all.filter((id) => depthOf.get(id) === nearest));
 }
 
 /** The `kind` of a type alias's row. */
@@ -2524,7 +2553,13 @@ async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): 
   };
   const own = await exportersOf([file.id]);
   if (own.size > 0) return own.get(file.id) ?? null;
-  const [only, ...others] = [...(await exportersOf(await filesBehindStars(db, file.id)))];
+  const behindStars = await filesBehindStars(db, file.id);
+  const found = await exportersOf(behindStars.map((row) => row.file_id));
+  // Same shadowing rule as `constantOfTheName` above: only the nearest exporters
+  // are read, so a file behind one that has the name does not make it two types
+  // (D268, D242).
+  const nearest = nearestOnly(behindStars, found.keys());
+  const [only, ...others] = [...found].filter(([id]) => nearest.has(id));
   return only === undefined || others.length > 0 ? null : only[1];
 }
 

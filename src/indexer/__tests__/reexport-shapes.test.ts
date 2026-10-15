@@ -1053,6 +1053,72 @@ describe('a name the stars export with no row of its own', () => {
 // claim.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// D268 — the same rule, reached through the walk's other caller.
+// `constantOfTheName` flattens the star closure and reads every file behind the
+// stars at once, so a constant further down counts against the one the nearest
+// file exports, and the name resolves to nothing at all.
+// ---------------------------------------------------------------------------
+
+describe('a constant a nearer star file shadows', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('constant-shadow');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A class, and a constant of it the maker does say the type of. */
+  const DEEP = 'export class Tool { run(): void {} }\nexport const holder = new Tool();\n';
+  const MID = `${STAR('./a-deep.js')}export class Other { run(): void {} }\nexport const holder = new Other();\n`;
+  const USER = `import { holder } from './n-top.js';\nexport function use(): void { holder.run(); }\n`;
+
+  it('takes the constant the nearest file exports, not nothing', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': DEEP,
+      'src/m-mid.ts': MID,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Other.run']);
+  });
+
+  // The control: with nothing between, the deeper constant is what the name
+  // means, and it resolves as it always has.
+  it('still takes a constant with nothing between it and the import', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': DEEP,
+      'src/n-top.ts': STAR('./a-deep.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/z-user.ts:use -> src/a-deep.ts:Tool.run']);
+  });
+
+  // The walk's other arm: a constant the maker says nothing about, so its type
+  // comes from the declaration's annotation (`constantTypeOf`) rather than from
+  // the maker (`constantOfTheName`).
+  it('takes the type the nearest annotation gives, not nothing', async () => {
+    const annotated = (type: string) =>
+      `function pick(): ${type} { return new ${type}(); }\nexport const holder: ${type} = pick();\n`;
+    writeFiles(dir, {
+      'src/a-deep.ts': `export class Tool { run(): void {} }\n${annotated('Tool')}`,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export class Other { run(): void {} }\n${annotated('Other')}`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/a-deep.ts:pick -> src/a-deep.ts:Tool',
+      'POTENTIAL_CALL src/m-mid.ts:pick -> src/m-mid.ts:Other',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Other.run',
+    ]);
+  });
+});
+
 describe('a star barrel that shadows the name it stars', () => {
   let dir: string;
 
