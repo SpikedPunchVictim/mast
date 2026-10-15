@@ -1984,6 +1984,7 @@ function emitClassEdges(
   }
   // In JavaScript a field can be set again to anything, and nothing says what it is.
   const fieldSources = isJavaScript ? [] : collectFieldSources(bodyNode);
+  const fieldLiterals = isJavaScript ? [] : collectFieldLiterals(bodyNode);
 
   // A method's decorators are not its children: they come before it in the body.
   let decoratorsBefore: SyntaxNode[] = [];
@@ -2004,7 +2005,7 @@ function emitClassEdges(
       const value = member.childForFieldName('value');
       if (value !== null) {
         // A static field's initializer has the class for its `this`, as a static method has.
-        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member), fieldSources);
+        emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member), fieldSources, fieldLiterals);
       }
       continue;
     }
@@ -2039,6 +2040,7 @@ function emitClassEdges(
       onCallSite,
       isStaticMember(member),
       fieldSources,
+      fieldLiterals,
     );
   }
 }
@@ -2338,6 +2340,8 @@ function emitCallEdges(
   isStaticScope = false,
   // The fields of the class around that are set from a call and say no type.
   fieldSources: readonly FieldSource[] = [],
+  // The fields of the class around that are annotated with an object type written out.
+  fieldLiterals: readonly FieldLiteral[] = [],
 ): void {
   const env = new LocalTypeEnvironment();
   seedFileScope(env);
@@ -2366,9 +2370,15 @@ function emitCallEdges(
     declarations: localDeclarations(bodyNode),
     ownParams: withOwnName(ownParamNames(paramsNode), bodyNode),
     paramSources: parameterSources(paramsNode),
+    paramLiterals: parameterLiterals(paramsNode),
     isStaticScope,
     // A field is read while `this` is the class, and on the side `this` is (D172).
-    ...(isOwn ? { fieldSources: new Map(fieldSources.filter((f) => f.isStatic === isStaticScope).map((f) => [f.name, f.value])) } : {}),
+    ...(isOwn
+      ? {
+          fieldSources: new Map(fieldSources.filter((f) => f.isStatic === isStaticScope).map((f) => [f.name, f.value])),
+          fieldLiterals: new Map(fieldLiterals.filter((f) => f.isStatic === isStaticScope).map((f) => [f.name, f.literal])),
+        }
+      : {}),
   };
 
   for (const site of collectCallSites(bodyNode, paramsNode)) {
@@ -2746,8 +2756,159 @@ interface ScopeNames {
    * outside a class and where a `this` parameter says `this` is another type.
    */
   readonly fieldSources?: ReadonlyMap<string, SyntaxNode>;
+  /** The parameters of the declaration annotated with an object type written out, by name. */
+  readonly paramLiterals: ReadonlyMap<string, SyntaxNode>;
+  /**
+   * The fields of the side `this` is here that the class annotates with an
+   * object type written out. Absent where `fieldSources` is: outside a class,
+   * and where a `this` parameter says `this` is another type.
+   */
+  readonly fieldLiterals?: ReadonlyMap<string, SyntaxNode>;
   /** The scope is a static member's: `this` in it is the class. */
   readonly isStaticScope: boolean;
+}
+
+/** What a member of an object type written out in an annotation is: another object type written out, or a type that is named. */
+type LiteralMember = { readonly literal: SyntaxNode } | { readonly named: string };
+
+/**
+ * The members of an object type written out that say what they are (`{ a: Uri }`,
+ * `{ a?: Uri }`, `{ readonly a: { b: Uri } }`). A name written twice in the
+ * type, or once as a property and once as a method, has none: which it is, is
+ * not said. A method, an index signature and a member whose annotation names
+ * no one type (a union, an array, a type parameter, an intersection, `Promise<…>`,
+ * `this`) have none either; a walk that reaches one stops.
+ */
+function literalMembersOf(objectType: SyntaxNode): Map<string, LiteralMember> {
+  const written = new Map<string, number>();
+  for (const member of nodeNamedChildren(objectType)) {
+    const name = member.childForFieldName('name');
+    const spelled = name === null ? null : fieldNameOf(name);
+    if (spelled !== null) written.set(spelled, (written.get(spelled) ?? 0) + 1);
+  }
+  const members = new Map<string, LiteralMember>();
+  for (const member of nodeNamedChildren(objectType)) {
+    const name = member.childForFieldName('name');
+    if (nodeType(member) !== 'property_signature' || name === null || !WRITTEN_MEMBER_NAMES.has(nodeType(name)) || written.get(name.text) !== 1) continue;
+    const annotation = findChildByType(member, 'type_annotation');
+    const first = annotation === null ? undefined : typesIn(annotation)[0];
+    if (first !== undefined && nodeType(first) === 'object_type') {
+      members.set(name.text, { literal: first });
+      continue;
+    }
+    // Awaiting what a `Promise<X>` member holds is not reading `X` off the member.
+    const type = declaredTypeIn(annotation);
+    if (type !== null && type.name !== null && !type.awaited && type.more.length === 0) members.set(name.text, { named: type.name });
+  }
+  return members;
+}
+
+/** The object type each parameter annotated with one is annotated with, by the parameter's name. */
+function parameterLiterals(paramsNode: SyntaxNode | null): Map<string, SyntaxNode> {
+  const literals = new Map<string, SyntaxNode>();
+  if (paramsNode === null || nodeType(paramsNode) === 'identifier') return literals;
+  for (const param of nodeNamedChildren(paramsNode)) {
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    const pattern = param.childForFieldName('pattern');
+    const annotation = findChildByType(param, 'type_annotation');
+    const written = annotation === null ? undefined : typesIn(annotation)[0];
+    if (pattern === null || nodeType(pattern) !== 'identifier' || written === undefined || nodeType(written) !== 'object_type') continue;
+    literals.set(pattern.text, written);
+  }
+  return literals;
+}
+
+/** A field of a class annotated with an object type written out. */
+interface FieldLiteral {
+  readonly name: string;
+  readonly literal: SyntaxNode;
+  readonly isStatic: boolean;
+}
+
+/**
+ * The fields of a class body annotated with an object type written out, and
+ * the constructor parameter properties that are. A name the body declares
+ * twice on one side is left out: which declaration the compiler reads is not
+ * decided here.
+ */
+function collectFieldLiterals(classBody: SyntaxNode): FieldLiteral[] {
+  const declared: { readonly name: string; readonly isStatic: boolean; readonly literal: SyntaxNode | null }[] = [];
+  const literalOf = (node: SyntaxNode): SyntaxNode | null => {
+    const annotation = findChildByType(node, 'type_annotation');
+    const written = annotation === null ? undefined : typesIn(annotation)[0];
+    return written !== undefined && nodeType(written) === 'object_type' ? written : null;
+  };
+  for (const member of nodeNamedChildren(classBody)) {
+    const mt = nodeType(member);
+    const name = member.childForFieldName('name');
+    if (mt === 'public_field_definition' && name !== null && WRITTEN_MEMBER_NAMES.has(nodeType(name))) {
+      declared.push({ name: name.text, isStatic: isStaticMember(member), literal: literalOf(member) });
+    } else if (mt === 'method_definition' && name?.text === 'constructor') {
+      const params = member.childForFieldName('parameters');
+      for (const param of params === null ? [] : nodeNamedChildren(params)) {
+        const property = findChildByType(param, 'identifier');
+        if (property !== null && nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) declared.push({ name: property.text, isStatic: false, literal: literalOf(param) });
+      }
+    }
+  }
+  const sideOf = (each: { readonly name: string; readonly isStatic: boolean }): string => `${String(each.isStatic)} ${each.name}`;
+  const counts = new Map<string, number>();
+  for (const each of declared) counts.set(sideOf(each), (counts.get(sideOf(each)) ?? 0) + 1);
+  const literals: FieldLiteral[] = [];
+  for (const each of declared) {
+    if (each.literal !== null && counts.get(sideOf(each)) === 1) literals.push({ name: each.name, literal: each.literal, isStatic: each.isStatic });
+  }
+  return literals;
+}
+
+/** The object type a chain starts at, and the rule that reads the named type it ends in. */
+interface LiteralRoot {
+  readonly literal: SyntaxNode;
+  /** The steps of the chain that are read from the literal, and then from the type it ends in. */
+  readonly steps: readonly ParsedStep[];
+  readonly resolution: 'parameter_type' | 'field_type';
+}
+
+/**
+ * The object type written out that the receiver of a chain is annotated with:
+ * a parameter of the scope (`o.a.m()`), or a field of the class (`this.a.b.m()`).
+ * Null for any other receiver, and where the name is another declaration's
+ * at the call: a local or a nested function's parameter of the name.
+ */
+function literalRootOf(site: CallSite, parsed: ParsedCallee, through: readonly ParsedStep[], names: ScopeNames): LiteralRoot | null {
+  const { receiver } = parsed;
+  if (receiver === null || parsed.returned === true) return null;
+  if (receiver === 'this') {
+    const [field, ...steps] = through;
+    const literal = field === undefined || site.ownThis || field.called === true || field.awaited === true ? undefined : names.fieldLiterals?.get(field.member);
+    return literal === undefined ? null : { literal, steps, resolution: 'field_type' };
+  }
+  if (receiver.includes('.') || site.nestedParams.has(receiver) || visibleDeclaration(names.declarations, receiver, site.call) !== null) return null;
+  const literal = names.paramLiterals.get(receiver);
+  return literal === undefined ? null : { literal, steps: through, resolution: 'parameter_type' };
+}
+
+/**
+ * `method` called on the member a chain ends at, where the chain begins in an
+ * object type written out: the named type of the last member read from the
+ * literals is the receiver, and the steps after it are a chain on it.
+ * Null when a step is called or awaited, names a member the literal does not
+ * say the type of, or leaves the literal without reaching a named type.
+ */
+function resolveThroughLiteral(env: LocalTypeEnvironment, site: CallSite, method: string, root: LiteralRoot, names: ScopeNames, depth: number): ResolvedCall | null {
+  let literal = root.literal;
+  for (const [at, step] of root.steps.entries()) {
+    if (step.called === true || step.awaited === true) return null;
+    const member = literalMembersOf(literal).get(step.member);
+    if (member === undefined) return null;
+    if ('literal' in member) {
+      literal = member.literal;
+      continue;
+    }
+    const rest = root.steps.slice(at + 1).map((later) => withArgumentsRead(env, site, later, names, depth));
+    return { callee: `${member.named}.${method}`, resolution: root.resolution, ...(rest.length === 0 ? {} : { through: rest }) };
+  }
+  return null;
 }
 
 /** A field with no annotation whose initializer is a call, which is then what the field is. */
@@ -3313,6 +3474,10 @@ function resolveCallSite(
   depth = 0,
 ): ResolvedCall | null {
   const { through } = parsed;
+  if (through !== undefined) {
+    const literal = literalRootOf(site, parsed, through, names);
+    if (literal !== null) return resolveThroughLiteral(env, site, parsed.method, literal, names, depth);
+  }
   const direct = parsed.returned === true ? resolveReturned(env, site, parsed, names) : resolveReceiver(env, site, parsed, names, isConstruction, depth);
   if (through === undefined) {
     // `this.f.m()` where the class has no binding for `f` (it inherits the

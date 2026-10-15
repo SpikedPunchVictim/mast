@@ -57,6 +57,10 @@ when the index was built by another schema version.
     on a class passed as an argument or by `InstanceType` (the fixed rows among
     D177 to D214);
   - a method of a `this` parameter (D170).
+  - a method called through a member of an object type written in the receiver's annotation:
+    `o.a.m()` for a parameter `o: { a: Uri }`, and `this.state.a.m()` for a field annotated
+    `{ a: Uri }`, nested literals included. On vscode this added 65 edges the compiler agrees with
+    and no wrong one.
   - a call written in a class declared inside a function, a method or a class expression, as a call
     from the declaration around the class (the compiler's caller); `this` and `super` there give no
     edge, and the class itself is still not a symbol. On vscode this added 1,228 edges the compiler

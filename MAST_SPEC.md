@@ -3267,6 +3267,25 @@ is read in place of the initializer when a field has both. A constructor paramet
 is a field when it is marked with an accessibility modifier, `readonly` or
 `override`, and is also a parameter of the constructor under its bare name.
 
+**A member of an object type written in the annotation** (L4). A parameter, a field or
+a parameter property annotated with an object type (`o: { a: Uri }`) binds no name, as
+above, but a chain on it is read from the type: `o.a.m()` is a call on a `Uri`, as the
+call on a parameter annotated `Uri` is (`parameter_type`; `field_type` for
+`this.state.a.m()`), and `o.a.b.m()` through `{ a: { b: Uri } }` is read the same way.
+A member is read when its annotation is read as above (`a: Uri`, `a?: Uri`,
+`readonly a: Uri`, `a: Uri | undefined`, `a: Box<Uri>` as the rules read it) or is
+another object type written out. The literal is read where it is written: a parameter
+of the declaration, a field or a parameter property of the class around the call (the
+side `this` is), and not a local, a nested function's parameter, a destructured name,
+or a literal reached through a declared type's member (`interface H { ctx: { a: Uri } }`).
+A name the type or the class body declares twice, a method signature, an index
+signature, a union or an intersection of literals (`{ a: Uri } | undefined`), a member
+typed by a union of two, an array, a type parameter or `Promise<…>`, and a step that
+is called or awaited have no edge. A member typed by a union alias is read as a
+parameter of that alias is, with the same exception for a receiver tested before the
+call. A literal in a type alias (`type T = { a: Uri }`) is read, as before, by the
+alias's members.
+
 A field with no annotation that is set from a call written on `this`
 (`private readonly onDone = this.register(new Emitter())`) is read, at
 `this.onDone.fire()`, as that call with the method after it: the chain

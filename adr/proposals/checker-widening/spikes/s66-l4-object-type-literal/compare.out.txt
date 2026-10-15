@@ -1,0 +1,156 @@
+before: $T/l1-baseline.json
+after:  $T/s65l4/vscode.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                              8153      8126      8124         2        27         0         0
+edge: IMPLEMENTS                           4907      4852      4852         0        55         0         0
+edge: PARENT_OF                           94337     94342     94323         0        14        19         0
+edge: POTENTIAL_CALL                     236349    217621    211736       249     24364         0      5636
+                                              .       +65       +65         .       -65         .         .
+edge: RE_EXPORTS (to the declaration)      1415      1415      1405        10         0         0         0
+export * (file to file)                      86        86        86         0         0         0         0
+file: indexed                              8056      6483      6483         0      1573         0         0
+import: named binding                    152201    152201    152201         0         0         0         0
+import: the file it resolves to           90098     91380     90098         0         0         0      1282
+symbol flag: is_exported                 139330    139330    139251        79         0         0         0
+symbol: class                             12406     12407     12405         0         1         2         0
+symbol: export                             1730      1730      1730         0         0         0         0
+symbol: function                          16623     18193     16621         0         2      1572         0
+symbol: interface                         12223     12229     12223         0         0         6         0
+symbol: method                            93532     93551     93532         0         0        19         0
+symbol: one key, more than one row            0       116         0         0         0         0       116
+symbol: type                               4551      4555      4551         0         0         4         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: agree -> lacks (1)
+    src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink > src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath
+  edge: POTENTIAL_CALL: lacks -> agree (66)
+    extensions/copilot/src/extension/completions-core/vscode-node/lib/src/openai/fetch.ts:LiveOpenAIFetcher.handleError > extensions/copilot/src/platform/networking/common/fetcherService.ts:IHeaders.get
+    extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/components/currentFile.tsx:AfterCursor > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/textDocument.ts:TextDocumentContents.getText
+    extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/components/currentFile.tsx:BeforeCursor > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/textDocument.ts:TextDocumentContents.getText
+    extensions/copilot/src/extension/completions-core/vscode-node/lib/src/telemetry.ts:TelemetryWithExp.extendWithExpTelemetry > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/experiments/expConfig.ts:ExpConfig.addToTelemetry
+    extensions/copilot/src/extension/completions-core/vscode-node/lib/src/telemetry.ts:TelemetryWithExp.extendWithExpTelemetry > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/experiments/filters.ts:FilterSettings.addToTelemetry
+    extensions/copilot/src/extension/inlineEdits/node/nextEditProviderTelemetry.ts:NextEditProviderTelemetryBuilder.setPostProcessingOutcome > extensions/copilot/src/util/vs/editor/common/core/edits/stringEdit.ts:BaseStringReplacement.toString
+    extensions/copilot/src/extension/inlineEdits/node/nextEditProviderTelemetry.ts:NextEditProviderTelemetryBuilder.setPostProcessingOutcome > extensions/copilot/src/util/vs/editor/common/core/range.ts:Range.toString
+    extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._provideInlineCompletionItemsRegular > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+    extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._returnCompletions > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+    extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._returnNES > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+    extensions/copilot/src/extension/mcp/vscode-node/commands.ts:McpSetupCommands.constructor > extensions/copilot/src/util/vs/base/common/async.ts:DeferredPromise.complete
+    extensions/copilot/src/extension/mcp/vscode-node/commands.ts:McpSetupCommands.constructor > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.dispose
+    extensions/copilot/src/extension/xtab/common/recentFilesForPrompt.ts:clipAroundFocalRanges > extensions/copilot/src/util/vs/editor/common/core/text/abstractText.ts:AbstractText.getLines
+    extensions/copilot/src/extension/xtab/common/recentFilesForPrompt.ts:clipAroundFocalRanges > extensions/copilot/src/util/vs/editor/common/core/text/abstractText.ts:StringText.getTransformer
+    extensions/copilot/src/platform/workspaceChunkSearch/node/codeSearch/externalIngestIndex.ts:ExternalIngestIndex.doIngest > extensions/copilot/src/util/vs/base/common/async.ts:CancelablePromise.cancel
+    extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.getEmbeddingsForFiles > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.add
+    extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.searchSubsetOfFiles > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.toString
+    extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.toSemanticChunks > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.add
+    extensions/copilot/src/util/vs/base/common/event.ts:EventMultiplexer.unhook > extensions/copilot/src/util/vs/base/common/lifecycle.ts:IDisposable.dispose
+    extensions/typescript-language-features/src/typescriptServiceClient.ts:TypeScriptServiceClient.constructor > extensions/typescript-language-features/src/configuration/configuration.ts:ServiceConfigurationProvider.loadFromWorkspace
+    ... 46 more, in the JSON
+
+FAIL: 1 that agreed no longer do, 0 newly wrong, 0 newly unjudged or extra.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction              18244     18245     18236         8         0         0         1
+call edge, stored as field_type                41498     41505     41383       115         0         0         7
+                                                 +21       +21       +21         .         .         .         .
+call edge, stored as import                    34576     34576     34575         1         0         0         0
+call edge, stored as new_expression             7753      7753      7748         5         0         0         0
+                                                  -1        -1        -1         .         .         .         .
+call edge, stored as parameter_type            17419     17429     17330        89         0         0        10
+                                                 +46       +46       +46         .         .         .         .
+call edge, stored as return_type                2021      2021      2014         7         0         0         0
+call edge, stored as same_file                 14049     19663     14049         0         0         0      5614
+call edge, stored as static_method             10296     10296     10296         0         0         0         0
+call edge, stored as super_method               1842      1842      1842         0         0         0         0
+call edge, stored as this_method               64287     64291     64263        24         0         0         4
+                                                  -1        -1        -1         .         .         .         .
+call written as expr.m(), other file           13195      7365      7365         0      5830         0         0
+                                                   .       +56       +56         .       -56         .         .
+call written as expr.m(), same file              957       373       373         0       584         0         0
+                                                   .        +1        +1         .        -1         .         .
+call written as f(), other file                33507     30395     30395         0      3112         0         0
+call written as f(), same file                 14146     14049     14049         0        97         0         0
+call written as ident.m(), other file          43825     33305     33305         0     10520         0         0
+                                                   .        +8        +8         .        -8         .         .
+call written as ident.m(), same file            5606      3589      3589         0      2017         0         0
+call written as new X(), other file            13920     13857     13857         0        63         0         0
+call written as new X(), same file              4389      4379      4379         0        10         0         0
+call written as super.m(), other file           1614      1586      1586         0        28         0         0
+call written as super.m(), same file             251       246       246         0         5         0         0
+call written as this.field.m(), other file     50830     48872     48872         0      1958         0         0
+call written as this.field.m(), same file       3354      3288      3288         0        66         0         0
+call written as this.m(), other file            6508      6449      6449         0        59         0         0
+call written as this.m(), same file            43998     43983     43983         0        15         0         0
+
+== all lacks -> agree pairs (66), from the two scorecard JSONs (the compare prints 20)
+extensions/copilot/src/extension/completions-core/vscode-node/lib/src/openai/fetch.ts:LiveOpenAIFetcher.handleError > extensions/copilot/src/platform/networking/common/fetcherService.ts:IHeaders.get
+extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/components/currentFile.tsx:AfterCursor > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/textDocument.ts:TextDocumentContents.getText
+extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/components/currentFile.tsx:BeforeCursor > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/textDocument.ts:TextDocumentContents.getText
+extensions/copilot/src/extension/completions-core/vscode-node/lib/src/telemetry.ts:TelemetryWithExp.extendWithExpTelemetry > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/experiments/expConfig.ts:ExpConfig.addToTelemetry
+extensions/copilot/src/extension/completions-core/vscode-node/lib/src/telemetry.ts:TelemetryWithExp.extendWithExpTelemetry > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/experiments/filters.ts:FilterSettings.addToTelemetry
+extensions/copilot/src/extension/inlineEdits/node/nextEditProviderTelemetry.ts:NextEditProviderTelemetryBuilder.setPostProcessingOutcome > extensions/copilot/src/util/vs/editor/common/core/edits/stringEdit.ts:BaseStringReplacement.toString
+extensions/copilot/src/extension/inlineEdits/node/nextEditProviderTelemetry.ts:NextEditProviderTelemetryBuilder.setPostProcessingOutcome > extensions/copilot/src/util/vs/editor/common/core/range.ts:Range.toString
+extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._provideInlineCompletionItemsRegular > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._returnCompletions > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+extensions/copilot/src/extension/inlineEdits/vscode-node/jointInlineCompletionProvider.ts:JointCompletionsProvider._returnNES > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.cancel
+extensions/copilot/src/extension/mcp/vscode-node/commands.ts:McpSetupCommands.constructor > extensions/copilot/src/util/vs/base/common/async.ts:DeferredPromise.complete
+extensions/copilot/src/extension/mcp/vscode-node/commands.ts:McpSetupCommands.constructor > extensions/copilot/src/util/vs/base/common/cancellation.ts:CancellationTokenSource.dispose
+extensions/copilot/src/extension/xtab/common/recentFilesForPrompt.ts:clipAroundFocalRanges > extensions/copilot/src/util/vs/editor/common/core/text/abstractText.ts:AbstractText.getLines
+extensions/copilot/src/extension/xtab/common/recentFilesForPrompt.ts:clipAroundFocalRanges > extensions/copilot/src/util/vs/editor/common/core/text/abstractText.ts:StringText.getTransformer
+extensions/copilot/src/platform/workspaceChunkSearch/node/codeSearch/externalIngestIndex.ts:ExternalIngestIndex.doIngest > extensions/copilot/src/util/vs/base/common/async.ts:CancelablePromise.cancel
+extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.getEmbeddingsForFiles > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.add
+extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.searchSubsetOfFiles > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.toString
+extensions/copilot/src/platform/workspaceChunkSearch/node/workspaceChunkEmbeddingsIndex.ts:WorkspaceChunkEmbeddingsIndex.toSemanticChunks > extensions/copilot/src/util/common/telemetryCorrelationId.ts:CallTracker.add
+extensions/copilot/src/util/vs/base/common/event.ts:EventMultiplexer.unhook > extensions/copilot/src/util/vs/base/common/lifecycle.ts:IDisposable.dispose
+extensions/typescript-language-features/src/typescriptServiceClient.ts:TypeScriptServiceClient.constructor > extensions/typescript-language-features/src/configuration/configuration.ts:ServiceConfigurationProvider.loadFromWorkspace
+src/vs/base/common/event.ts:EventMultiplexer.unhook > src/vs/base/common/lifecycle.ts:IDisposable.dispose
+src/vs/editor/browser/widget/diffEditor/components/diffEditorSash.ts:SashLayout > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+src/vs/editor/browser/widget/diffEditor/components/diffEditorSash.ts:SashLayout._computeSashLeft > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/components/gutterIndicatorMenu.ts:option > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.map
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/components/gutterIndicatorMenu.ts:option > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsCustomView.ts:InlineEditsCustomView.getRendering > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/utils.ts:createRectangle > src/vs/editor/common/core/2d/point.ts:Point.deltaX
+src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/utils/utils.ts:createRectangle > src/vs/editor/common/core/2d/point.ts:Point.deltaY
+src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts:ParameterHintsWidget.render > src/vs/base/browser/ui/scrollbar/scrollableElement.ts:DomScrollableElement.scanDomNode
+src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts:ParameterHintsWidget.renderMarkdownDocs > src/vs/base/browser/ui/scrollbar/scrollableElement.ts:DomScrollableElement.scanDomNode
+src/vs/editor/contrib/suggest/browser/suggestCommitCharacters.ts:CommitCharacterController.constructor > src/vs/editor/common/core/characterClassifier.ts:CharacterSet.has
+src/vs/platform/agentHost/node/agentSideEffects.ts:AgentSideEffects._sendTurnMessage > src/vs/platform/agentHost/common/agentService.ts:IAgentChats.changeAgent
+src/vs/platform/agentHost/node/agentSideEffects.ts:AgentSideEffects._sendTurnMessage > src/vs/platform/agentHost/common/agentService.ts:IAgentChats.changeModel
+src/vs/platform/agentHost/node/agentSideEffects.ts:AgentSideEffects._sendTurnMessage > src/vs/platform/agentHost/common/agentService.ts:IAgentChats.sendMessage
+src/vs/platform/agentHost/node/shared/worktreeIsolation.ts:WorktreeIsolation._writeWorktreeMetadata > src/vs/base/common/uri.ts:URI.toString
+src/vs/platform/quickinput/browser/quickInputUtils.ts:renderQuickInputDescription > src/vs/base/common/lifecycle.ts:DisposableStore.add
+src/vs/sessions/contrib/chat/browser/newChatInput.ts:NewChatInputWidget._createEditor > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read
+src/vs/sessions/contrib/chat/browser/newChatInput.ts:NewChatInputWidget._createInputToolbar > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+src/vs/sessions/contrib/chat/browser/newChatInput.ts:NewChatInputWidget._getTerminalCommandPrefix > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+src/vs/sessions/contrib/chat/browser/newChatInput.ts:NewChatInputWidget.constructor > src/vs/base/common/observableInternal/base.ts:IObservableWithChange.get
+src/vs/sessions/contrib/providers/remoteAgentHost/browser/remoteAgentHost.contribution.ts:RemoteAgentHostContribution._attemptManagedReconnect > src/vs/base/common/lifecycle.ts:DisposableMap.deleteAndDispose
+src/vs/workbench/api/browser/mainThreadDocuments.ts:MainThreadDocuments._onModelModeChanged > src/vs/editor/common/model.ts:ITextModel.getLanguageId
+src/vs/workbench/api/common/extHostTesting.ts:TestObservers.applyDiff > src/vs/workbench/contrib/testing/common/testTypes.ts:AbstractIncrementalTestCollection.apply
+src/vs/workbench/api/common/extHostTesting.ts:TestObservers.getMirroredTestDataByReference > src/vs/workbench/api/common/extHostTesting.ts:MirroredTestCollection.getMirroredTestDataByReference
+src/vs/workbench/contrib/browserView/electron-browser/features/browserEditorChatFeatures.ts:BrowserEditorChatIntegration._deleteCommentAttachments > src/vs/workbench/contrib/chat/browser/attachments/chatAttachmentModel.ts:ChatAttachmentModel.delete
+src/vs/workbench/contrib/browserView/electron-browser/features/browserTabManagementFeatures.ts:LocalhostLinkOpenerContribution.openExternal > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.ts:AgentHostMcpServerLogRegistry.record > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostSessionHandler.ts:AgentHostSessionHandler._createAndSubscribe > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/attachments/chatAttachmentWidgets.ts:hookUpSymbolAttachmentDragAndContextMenu > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts:ChatInputPart.startGenerating > src/vs/base/common/async.ts:DeferredPromise.complete
+src/vs/workbench/contrib/chat/browser/widget/input/editor/agentHostInputCompletions.ts:AgentHostInputCompletions._insertedRange > src/vs/editor/common/core/range.ts:Range.setEndPosition
+src/vs/workbench/contrib/chat/common/plugins/pluginMarketplaceService.ts:parsePluginSource > src/vs/platform/log/common/log.ts:ILogger.warn
+src/vs/workbench/contrib/chat/common/promptSyntax/computeAutomaticInstructions.ts:ComputeAutomaticInstructions.addApplyingInstructions > src/vs/base/common/map.ts:ResourceSet.has
+src/vs/workbench/contrib/comments/browser/commentService.ts:CommentService.removeContinueOnComment > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/debug/browser/debugHover.ts:DebugHoverComputer.compute > src/vs/editor/common/core/range.ts:Range.equalsRange@262
+src/vs/workbench/contrib/debug/common/debugModel.ts:DebugModel.getBreakpoints > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/inlineChat/browser/inlineChatSessionService.ts:askInPanelChat > src/vs/editor/common/core/range.ts:Range.isEmpty@69
+src/vs/workbench/contrib/inlineChat/browser/inlineChatZoneWidget.ts:InlineChatZoneWidget.constructor > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/mcp/browser/mcpResourceQuickAccess.ts:McpResourcePickHelper._resourceToAttachment > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/mcp/common/mcpConfigFileUtils.ts:getMcpServerMapping > src/vs/editor/common/model.ts:ITextModel.getPositionAt
+src/vs/workbench/contrib/mcp/common/mcpConfigFileUtils.ts:getMcpServerMapping > src/vs/editor/common/model.ts:ITextModel.getValue
+src/vs/workbench/contrib/notebook/browser/view/renderers/backLayerWebView.ts:BackLayerWebView.initializeMarkup > src/vs/base/common/async.ts:DeferredPromise.complete
+src/vs/workbench/test/browser/componentFixtures/editor/inlineCompletions/other.fixture.ts:createLongDistanceEditor > src/vs/base/common/lifecycle.ts:DisposableStore.add
+src/vs/workbench/test/browser/componentFixtures/editor/inlineCompletions/other.fixture.ts:createLongDistanceEditor > src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts:CodeEditorWidget.focus
+src/vs/workbench/test/browser/componentFixtures/editor/inlineCompletions/other.fixture.ts:createLongDistanceEditor > src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts:CodeEditorWidget.setModel
+src/vs/workbench/test/browser/componentFixtures/editor/inlineCompletions/other.fixture.ts:createLongDistanceEditor > src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts:CodeEditorWidget.setPosition
+
+== agree -> lacks (1): D187, not this change
+src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink > src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath

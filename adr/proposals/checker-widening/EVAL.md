@@ -654,3 +654,13 @@ Result: `findings.txt`. 0 pairs move in any bucket; wrong 249 → 249. `awaited-
 | `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored, compared with L1's card (`compare.out.txt`). |
 
 Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 212,899 (+1,228), wrong 249 → 249, lacks −1,228. 1,229 pairs moved lacks → agree; 1,228 of them are among s52's 1,636 G01 pairs, and 408 G01 pairs still lack. The one agree → lacks pair is D187's. Every symbol line is unchanged. A class that is the whole body of an arrow (`() => class { x = this.run(); }`), at the top level and as a class field, gave no edge in a probe, so the wrong `this` the agent suspected was not reproduced.
+
+## s66 — L4, an object type literal in the annotation (`spikes/s66-l4-object-type-literal/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/object-type-literal-edges.test.ts` | Ten tests: the literal forms that are read, the forms pinned as no edge (index signature, method signature, a name written twice, an intersection or union of literals, an array, a type parameter, `Promise<X>`), and an incremental run. |
+| `spikes/s66-l4-object-type-literal/g07-shapes.mjs` | Sorts s52's 515 G07 pairs by where the literal is written, using a backward text search of the source (a heuristic). |
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored, compared with L1's card (`compare.out.txt`). |
+
+Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 211,736, wrong 249 → 249. 66 pairs moved lacks → agree, 65 of them among the 515 G07 pairs, and the one agree → lacks pair is D187's. About 350 of the 515 reach the literal through another declaration (a member of an interface, an alias, or a local set from a call), which would need the literal's members stored under an owner; that is not done.

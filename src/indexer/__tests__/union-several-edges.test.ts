@@ -404,7 +404,6 @@ export function tested(c: Ctx): void { if (c.kind === 'exec') return; c.own(); }
 export function throughAMember(c: Ctx): void { c.kind.own(); }
 export function picked(c: Picked): void { c.own(); }
 export function ofTheValue(): void { const d = new Dual(); d.own(); }
-export function inAChain(h: { ctx: Ctx }): void { h.ctx.own(); }
 `,
     });
 

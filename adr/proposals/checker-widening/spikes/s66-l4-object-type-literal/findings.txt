@@ -1,0 +1,92 @@
+s66 - L4: a member read off an object type literal written in the annotation of the receiver.
+
+Instruments: object-type-literal-edges.test.ts (new, 10 tests), g07-shapes.mjs (this directory), graph-scorecard on
+vscode (label l4 against the L1 baseline). $T = scratch dir, $R = the worktree.
+Source of the item: s52 group G07 (515 pairs, flag "object type literal"); probe s52/probe/src_use3.ts.txt v3.
+
+WHAT G07 IS (measured: g07-shapes.mjs over s52/why-lacking-pairs.jsonl.gz, first-rule-wins as s52/tally.mjs)
+  515 records, 515 distinct pairs. The flag is "the receiver walk passes through an object type literal", wherever the
+  literal is written. By the first name of the call text, the declaration found by a text search backwards (<= 80 lines;
+  a heuristic over text, not the compiler's answer):
+     pairs  recovered  shape
+       263        6    a local declared by an initializer or a pattern (type flows from a call, an element, a destructuring)
+        87        5    a name annotated with a named type (the literal is a member of that type: interface, alias, class)
+        60        1    declaration not found within 80 lines
+        55       19    this.<field>... (the field's annotation, or the type of a member of the field's type)
+        47       34    a name annotated with a literal written at the parameter/variable itself
+         3        0    receiver starts at a cast or a call
+  Only the last two rows' literal can be "the annotation itself" (102 pairs); 53 of them are recovered.
+  The majority (350 = 263 + 87) reaches the literal through another declaration or another expression and is out of this
+  change's reach by design (see NOT COVERED).
+
+CAUSE (inferred from code, confirmed by the red tests)
+  collectParamBindings / collectClassFieldBindings bind a name only when instanceNameIn(annotation) is a class; an object
+  type gives null, so `o` and `this.state` have no binding, resolveReceiver returns null and a chain `o.a.m()` never
+  starts. A declared interface works because member_types stores `owner -> member -> type_id` rows; an object type has
+  no symbol row to own such records, so nothing is stored for it.
+
+FIX (extractor only; no stored row, no schema change, CURRENT_SCHEMA_VERSION untouched)
+  literalRootOf(): the chain's root is a parameter of the scope annotated with an object type, or `this.<field>` where
+  the class annotates the field (or a constructor parameter property) with one. resolveThroughLiteral() walks the
+  steps through the literal's members (literalMembersOf) and stops at the first member that names a type
+  (declaredTypeIn, the rule interface members use); the call is then `Type.method` with the rule of the root
+  (parameter_type / field_type) and the remaining steps as `through`. The edge is stored and resolved exactly as for a
+  parameter annotated with Type, so an incremental run follows the named class's file like any parameter edge.
+
+READ (tests in object-type-literal-edges.test.ts)
+  parameter of a function, arrow, method                  `o: { a: Uri }`         o.a.m()
+  optional / readonly / `X | undefined` / generic member  `a?: Uri`, `readonly a`, `a: Uri | undefined`, `a: Box<Uri>`
+  nested literal                                          `{ a: { b: Uri } }`     o.a.b.m()
+  field and constructor parameter property of the class   `this.state.a.m()`, `this.given.b.m()`
+  static and instance field of one name, each on its side
+  steps after the named type                              o.a.with().go()
+  member typed by a union alias                           as a parameter of that alias is (edges "one of 2"); not when
+                                                          the receiver `h.ctx` was tested before the call (receiverTested)
+LEFT UNREAD, each pinned with a test that stores no edge
+  index signature; method signature (called or read); a name written twice in the literal (property + method);
+  intersection of literals; union of literals; `{...} | undefined` annotation; member typed by a union of two, an array or
+  an unconstrained type parameter; `Promise<X>` member and `(await o.a).m()`; a member the literal does not declare; a
+  call on the literal itself (`o.toString()`); a shadowing local; a nested function's parameter of the same name; a
+  destructured parameter (`({ a }: { a: Uri })`); a class field declared twice on one side.
+
+CHANGED PIN (deliberate)
+  union-several-edges.test.ts had `inAChain(h: { ctx: Ctx })` in the "stores none ... is written out" test: a literal
+  parameter whose member is a union alias, with no edge because nothing read the literal. It now has the two
+  "one of 2" edges, the ones `maybe(c: Ctx | undefined)` has. The line is removed there and the case is pinned in the new
+  file, with the tested-receiver counterpart (no edge).
+
+RED (before the change; 5 of 10 failed, the other 5 are the no-edge pins, which passed)
+  expected [] to deeply equal [ …(6) ]                  parameter / optional / readonly / nested / arrow / method
+  expected [] to deeply equal [ …(2) ]                  field and constructor parameter property
+  expected [ Array(1) ] to deeply equal [ …(3) ]        steps after the named type (only the construction edge in Uri.with)
+  expected [] to deeply equal [ …(2) ]                  static and instance field
+  expected [] to deeply equal [ Array(1) ]              incremental: method added to the named class
+  (the union-alias test was added after the first gate run; that it was red before is inferred from the removed pin in union-several-edges.test.ts, not run.)
+GREEN: 10 of 10 in the file; pnpm gate exit 0 (see the report for counts).
+
+VSCODE (measured: vscode-ref, graph-scorecard label l4 against $T/l1-baseline.json; compare.out.txt)
+  index: 10,180 files, 421 s. POTENTIAL_CALL: agree 211,671 -> 211,736 (+65), wrong 249 -> 249, lacks 24,429 -> 24,364 (-65).
+  lacks -> agree: 66 pairs. agree -> lacks: 1, TerminalLinkResolver.resolveLink -> ITerminalBackend.getWslPath, which is D187's.
+  Newly wrong: 0. Wrong pairs that left: 0. Newly extra / unjudged: 0. The compare prints FAIL for the D187 pair only.
+  Of the 66: 65 are G07 pairs (65 of 515 = 12.6%); 1 is not in G07 (CommentService.removeContinueOnComment -> URI.toString,
+  from `pendingComment: { range; uri: URI; ... }`, a literal parameter that s52 did not flag).
+  By shape (g07-shapes.mjs, heuristic): literal at the parameter 34 of 47; this.<field> 19 of 55; named-type root 5 of 87;
+  local by initializer 6 of 263; not found 1 of 60.
+  Every recovered pair is an agree with the compiler's own pair, so none of the 66 can be a wrong edge; no new edge was
+  stored that the compiler does not have (extra 0).
+
+NOT COVERED (measured counts are of the s52 pairs; the reasons are read from sampled source, not from a full classification)
+  - 450 of the 515 G07 pairs still lack. 350 reach the literal through another declaration (a member of an interface, alias
+    or class that is a literal: `options.telemetry.callerInfo`; a local from a call or element access; a for-of variable).
+    Reading those needs the literal's members stored under an owner, which has no symbol row (a synthetic owner row or
+    a flattened `member.sub` record); not attempted here.
+  - of the 47 literal-at-the-name pairs, 13 stay. A sample of them (not a full classification; the search for the
+    declaration is a heuristic): `{...} | undefined` parameters (pinned no edge), annotated locals (`let x: {...}`; the
+    existing rules read no annotated local at all, with or without a literal), a nested function's parameter
+    (`async (args: {...}) =>`), `X[]` / for-of element access.
+  - this.<field> pairs that stay (36 of 55): element access (`this.delayers[key].cancel()`), a method result
+    (`this.getExtUri(p).providerExtUri.x()`), a field typed by an alias or an interface whose member is the literal.
+  - JavaScript files: no annotations to read (collectFieldLiterals is skipped there, as collectFieldSources is).
+  - A literal written in a type alias (`type T = { a: Uri }`) was already read by emitAliasMemberTypes; not touched.
+  - tsc was not run on the test fixtures; the claim that the compiler says Uri.toString is the scorecard's (65 agree).
+  - Index time was not compared with the baseline (421 s, one run, other agents were indexing).
