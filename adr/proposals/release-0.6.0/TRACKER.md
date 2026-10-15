@@ -99,7 +99,7 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md, D260, Fix cell "Still left behind after exit 0" | open |
+| S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md, D260, Fix cell "Still left behind after exit 0" | **fixed 2026-10-15, in part.** The record is removed when the lease is lost while it still names the holder; the lock directory is left deliberately, because removing it can delete a successor's lock. Reproducing the remainder found a worse defect in the same release path: see D274 (fixed) and D275 (`structure.lock`, **OPEN**) |
 | S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021, "Not decided here"; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md` | open |
 | S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021, "Not decided here". **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
 | S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7; ADR 022, "Not decided here" | open |
@@ -163,7 +163,7 @@ Every item the brief named is recorded, at the locations shown:
 | D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. All four were **fixed 2026-10-15** (see R-9, R-10, MD-3, MD-4); the markdown pair's pins are in `src/ast/__tests__/markdown-outline.test.ts` and `src/mcp/tools/__tests__/doc-read-tools.test.ts` |
 | D268 | LEDGER.md, by ID. Found 2026-10-15, after this list was assembled — so it appears here and at R-31, not in §6 of the sweep above. See R-31 |
 | D248 remainder (a wrong intermediate re-export hop) | LEDGER.md, D248, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
-| D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md, D260, Fix cell. See S-1 |
+| D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md, D260, Fix cell. See S-1. Reproducing it found D274 (the same release removing a successor's lock and record — fixed) and D275 (`structure.lock` releases a lock it has lost — **OPEN**) |
 | L7 callback parameters | 0.5.0 TRACKER, row L7. See R-17 |
 | L8 unions | 0.5.0 TRACKER, row L8. See R-18 |
 | L9 G23 "declared" | 0.5.0 TRACKER, row L9. See R-19 |
