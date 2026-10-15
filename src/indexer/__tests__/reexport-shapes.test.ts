@@ -978,3 +978,66 @@ describe('a name a file behind a star exports itself', () => {
     await expectGraphEqualsFullIndex(dir);
   });
 });
+
+// ---------------------------------------------------------------------------
+// D253 — the other arm of D242. A name the stars export with no row of its own
+// (`export const helper = mk()`) blanks the name behind the stars (D189), and
+// that check walked the whole closure without a depth, so a rowless export
+// *deeper* than the file that declares the name blanked the declaration in
+// front of it. The deeper file sorts first here, so a closure-wide check fires.
+// ---------------------------------------------------------------------------
+
+/** A name a file exports with no symbol row: a constant whose maker says nothing about its type. */
+const ROWLESS_SRC = `function mk(): number { return 0; }
+export const helper = mk();
+export const Client = mk();
+`;
+
+describe('a name the stars export with no row of its own', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('star-rowless');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not blank a nearer file that declares the name', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Client.send',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:helper',
+    ]);
+  });
+
+  // The D189 case this must not lose: with nothing between, the rowless export
+  // is what the name means, and there is no row to point an edge at.
+  it('still blanks a name no nearer file declares', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/n-top.ts': STAR('./a-deep.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, []);
+  });
+
+  it('still blanks a name a file at the same distance exports with no row', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`,
+      'src/n-top.ts': `${STAR('./m-mid.js')}${STAR('./b-other.js')}`,
+      'src/b-other.ts': ROWLESS_SRC,
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, []);
+  });
+});

@@ -3033,31 +3033,42 @@ async function resolveThroughStarChain(
     .execute();
 
   if (candidates.length === 0) return null;
+  const [first] = candidates;
+  // The length check above has returned, but a destructuring read does not
+  // carry that to the type system, and the rowless walk below needs the depth.
+  if (first === undefined) return null;
   // A file behind the stars that exports the name as something with no row
   // either stands in front of the candidates or makes the name two things,
-  // and it is none of them in both cases (D189).
+  // and it is none of them in both cases (D189). Only a rowless file no further
+  // away than the nearest candidate can do either: one deeper than it lies
+  // behind a file that already supplies the name, and that file's own export
+  // shadows it (D242, whose rule this arm was missing — D253).
   if (rowless.length > 0) {
     const behind = await db
-      .withRecursive('re_export_chain', (qb) =>
+      .withRecursive('re_export_chain(file_id, depth)', (qb) =>
         qb
           .selectFrom('re_export_files')
-          .select('to_file_id as file_id')
+          .select(['to_file_id as file_id', sql<number>`1`.as('depth')])
           .where('from_file_id', '=', startFileId)
           .union(
             qb
               .selectFrom('re_export_files as rf')
               .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
-              .select('rf.to_file_id as file_id'),
+              .select(['rf.to_file_id as file_id', sql<number>`re_export_chain.depth + 1`.as('depth')])
+              // The depth column makes each row of a cycle distinct, where a
+              // bare file id deduplicated it away; the bound is what ends the
+              // walk now.
+              .where('re_export_chain.depth', '<', MAX_STAR_DEPTH),
           ),
       )
       .selectFrom('re_export_chain')
       .select('file_id')
       .where('file_id', 'in', rowless)
+      .where('depth', '<=', first.depth)
       .executeTakeFirst();
     if (behind !== undefined) return null;
   }
 
-  const [first] = candidates;
   const nearest = candidates.filter((c) => c.depth === first?.depth && c.is_default_export === first.is_default_export);
   const declared = nearest.find((c) => c.kind !== 'export');
   if (declared !== undefined) return declarationBehindLocalAlias(db, declared.id);
