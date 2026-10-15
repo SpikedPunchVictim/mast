@@ -2497,6 +2497,15 @@ Rules:
 - Content before the first boundary heading becomes a preamble chunk whose
   `symbol_name` is the file name alone. A file with no headings is one
   preamble chunk.
+- A heading line is CommonMark's ATX heading: at most three spaces of indent, one
+  to six `#`, then a space, a tab or the end of the line (D230). So a heading may
+  be indented — `  ## Required Changes` starts a section — a bare `##` is a
+  heading with no text, and a `#` followed by anything else, a no-break space
+  included, is not a heading. Four spaces make indented code. Of the four, only
+  the indent occurs: 26 lines in 16 files of 5,505 across nine corpora, all of
+  them backstage changelogs, measured 2026-10-15. A `#` line inside an HTML
+  comment is read as a heading, on both the chunker's side and the check's: no
+  HTML block is modelled, and none of the 5,505 files had one.
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
   headings (`===`/`---` underlines) are not recognised. Spike s55 of
   `adr/proposals/checker-widening/` counted 11 underlines in 4 of 4,488 files

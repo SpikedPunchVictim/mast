@@ -7,12 +7,24 @@ import { chunkId, sha256 } from './typescript.js';
 // ---------------------------------------------------------------------------
 
 /**
- * ATX heading: 1–6 `#` followed by whitespace and the heading text. A closing
- * `#` run is dropped only after whitespace, as CommonMark has it, so `## Learn
- * C#` keeps its `#` (D245). A text that is all `#` is a closing run with no text
- * before it, and is emptied where the regex is read (D256).
+ * ATX heading, as CommonMark has it: up to three spaces of indent, 1–6 `#`, then a space, a
+ * tab or the end of the line. Three things follow from reading the rule and not a looser
+ * one, and all three are lines that started no section before 2026-10-15 (D230):
+ *
+ *  - the indent, which the chunker required to be absent, so `  ## Required Changes` was
+ *    body text (26 lines in 16 files of 5,505 across nine corpora, measured 2026-10-15);
+ *  - `\s` is not CommonMark's whitespace, so a `#` followed by a no-break space is a
+ *    paragraph and not a heading;
+ *  - an opener may have no text after it, which makes a bare `##` a heading with none.
+ *
+ * A closing `#` run is dropped only after whitespace, so `## Learn C#` keeps its `#` (D245).
+ * A text that is all `#` is a closing run with no text before it, and is emptied where the
+ * regex is read (D256).
+ *
+ * The tail is `[ \t]*\r?$` and not `\s*$` for the reason `FENCE_RE` below gives: a CRLF
+ * line's `\r` must be absorbed without becoming the heading's text.
  */
-const HEADING_RE = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]+(.*?)(?:[ \t]+#+)?)?[ \t]*\r?$/;
 
 /**
  * Fence line: up to three spaces (a tab makes indented code, CommonMark counts it as four

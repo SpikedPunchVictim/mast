@@ -6,7 +6,21 @@
  * matter, which CommonMark does not have.
  */
 
-const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+/**
+ * CommonMark's ATX heading line: up to three spaces of indent, one to six `#`, then a space,
+ * a tab or the end of the line.
+ *
+ * This is deliberately not the regex the chunker reads. It was, until 2026-10-15, and the
+ * two agreed line for line on every file of nine corpora — which is what made the check
+ * blind on the one rule it exists to watch (D230). The three differences it was blind to:
+ * an indent, which the chunker did not allow; `\s`, which is not CommonMark's whitespace,
+ * and so made a `#` followed by a no-break space a heading; and a third, an opener
+ * with no text, which made a bare `##` nothing at all. Only the line is read here, never
+ * the text, so the closing `#` run that D245 and D256 settled on the chunker's side is
+ * not restated.
+ * D245 and D256 settled on the chunker's side is not restated.
+ */
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]|$)/;
 // Up to three SPACES: a tab counts as four columns in CommonMark, which makes indented code.
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
@@ -62,7 +76,7 @@ export function referenceHeadingLines(text, depth, { strict = false } = {}) {
       }
     }
     const h = HEADING.exec(line);
-    if (h && h[1].length <= depth) found.push(i + 1);
+    if (h !== null && h[1].length <= depth) found.push(i + 1);
   }
   return found;
 }

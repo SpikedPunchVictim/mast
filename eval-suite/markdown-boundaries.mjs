@@ -5,7 +5,10 @@
  *
  * S51 of `adr/proposals/checker-widening/spikes/s51-markdown-boundaries/diverge.mjs`
  * reduced to a check. The reference reading is `markdown-boundaries-lib.mjs`, which
- * imports nothing from the chunker. Rules: `MAST_SPEC.md` section 10.1.
+ * imports nothing from the chunker. The heading line is the one rule it must not borrow
+ * from it: it read the chunker's own regex until 2026-10-15, so the two agreed line for
+ * line on every file of nine corpora and a heading the chunker read wrongly could not
+ * show at all (D230). Rules: `MAST_SPEC.md` section 10.1.
  *
  * Not part of `pnpm gate`. Run it after a change to the Markdown chunker, from the
  * repository root, on the trees you care about:

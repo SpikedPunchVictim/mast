@@ -40,6 +40,14 @@ describe('referenceHeadingLines: headings and front matter', () => {
   });
 });
 
+
+/**
+ * A no-break space, written as an escape: the character itself is invisible in a source
+ * file, and `no-irregular-whitespace` refuses one. Which of the two follows a `#` is
+ * exactly what CommonMark's rule and a `\s` disagree about (D230).
+ */
+const NBSP = String.fromCharCode(0xa0);
+
 const at = (src, options) => referenceHeadingLines(src, 2, options);
 
 describe('referenceHeadingLines: fences', () => {
@@ -113,6 +121,36 @@ describe('referenceHeadingLines: line endings, byte-order mark, tabs', () => {
 
   it('does not take a fence line indented with a tab for a fence', () => {
     expect(at('# A\n\n\t```\n# H\n```\n\n# B\n')).toEqual([1, 4, 7]);
+  });
+});
+
+describe('referenceHeadingLines: which line is an ATX heading', () => {
+  // The reference read the chunker's own regex here, so it agreed with it line for line on
+  // every file of nine corpora and could not report a heading the chunker reads wrongly
+  // (D230). It now reads CommonMark's rule, and each case below is one the two disagreed on.
+  it('reads a heading indented by up to three spaces', () => {
+    expect(at('  ## Required Changes\n\nbody\n')).toEqual([1]);
+  });
+
+  it('reads no heading indented by four spaces, which is a code block', () => {
+    expect(at('    ## Not a heading\n')).toEqual([]);
+  });
+
+  it('reads a bare ## as a heading with no text', () => {
+    expect(at('# A\n\n##\n\nbody\n')).toEqual([1, 3]);
+  });
+
+  // `\s` is not CommonMark's whitespace, and the old reference's `\s+` made this a heading.
+  it('reads no heading where the # is followed by a no-break space', () => {
+    expect(at(`#${NBSP}A\n`)).toEqual([]);
+  });
+
+  it('reads a heading whose hashes are followed by a tab', () => {
+    expect(at('#\tA\n')).toEqual([1]);
+  });
+
+  it('reads no heading on an indented ## line inside a fence', () => {
+    expect(at('# A\n\n```\n  ## inside\n```\n')).toEqual([1]);
   });
 });
 
