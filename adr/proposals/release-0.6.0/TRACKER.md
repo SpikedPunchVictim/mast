@@ -86,8 +86,8 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 |---|---|---|---|
 | MD-1 | M5: a pointer-sized answer for doc lookups in `mast_search`. A `locate` answer is larger than the shell's grep in 131 of 137 calls of 300–1,000 chars and wins only above about 4K. Redesign from s03 (context lines, broad searches only). | 0.5.0 TRACKER, row M5 (line 25): deferred to 0.5.1 by user decision 2026-10-14 | open, deferred to 0.5.1 |
 | MD-2 | M8: a `PreToolUse` nudge on Bash, narrow. Spike first, to measure whether it saves time or tokens at all. Built only if the spike shows a saving. | 0.5.0 TRACKER, row M8 (line 28): deferred 2026-10-15 | open, deferred to 0.5.1 |
-| MD-3 | D257: a heading whose text starts with `#` cannot be fetched by that text (`findHeading`). | LEDGER.md:46, Fix cell "OPEN"; 0.5.0 TRACKER R4 row | open, deferred to 0.5.1 |
-| MD-4 | D255: the D237 ambiguity hint can name the request that was just ambiguous, or one that the tool cannot resolve. | LEDGER.md:48, Fix cell "OPEN"; 0.5.0 TRACKER R4 row | open, deferred to 0.5.1 |
+| MD-3 | D257: a heading whose text starts with `#` cannot be fetched by that text (`findHeading`). | LEDGER.md, by ID; 0.5.0 TRACKER R4 row | **fixed 2026-10-15** |
+| MD-4 | D255: the D237 ambiguity hint can name the request that was just ambiguous, or one that the tool cannot resolve. | LEDGER.md, by ID; 0.5.0 TRACKER R4 row | **fixed 2026-10-15** |
 
 ## 3. Serve, writer lease and worktrees
 
@@ -154,7 +154,7 @@ Every item the brief named is recorded, at the locations shown:
 | Item | Where it is recorded |
 |---|---|
 | D228–D232 | LEDGER.md:71–75 (OPEN); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
-| D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. D253 and D254 were **fixed 2026-10-15** (see R-9, R-10); D255 and D257 are still open |
+| D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. All four were **fixed 2026-10-15** (see R-9, R-10, MD-3, MD-4); the markdown pair's pins are in `src/ast/__tests__/markdown-outline.test.ts` and `src/mcp/tools/__tests__/doc-read-tools.test.ts` |
 | D268 | LEDGER.md, by ID. Found 2026-10-15, after this list was assembled — so it appears here and at R-31, not in §6 of the sweep above. See R-31 |
 | D248 remainder (a wrong intermediate re-export hop) | LEDGER.md:55, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
 | D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md:43, Fix cell. See S-1 |
