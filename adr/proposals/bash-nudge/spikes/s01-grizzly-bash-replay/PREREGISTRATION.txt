@@ -1,0 +1,81 @@
+s01 pre-registration - written and saved BEFORE any Bash call was counted or any mast query was run. 2026-10-15.
+Tracker item M8 (adr/proposals/release-0.5.0/TRACKER.md): would a PreToolUse hook on Bash that nudges toward mast save
+result chars (token proxy) and/or calls/wall-clock?
+
+WHAT I CHECKED IN FINDINGS.md (CLAUDE.md rule)
+  Section 1 (unread data): rows are indexing-scale journals (potential_call_count, phase_ms, write_spans, FTS counts,
+    external_ms, edge_count, search-log doc share, q1-reserve-decomp doc share). None records Bash calls, nudges, or
+    shell-vs-mast result sizes. Nothing there answers M8. The nearest is 1.5 (doc share of search results) - about ranking,
+    not about shell-vs-mast cost. Result: no unread series bears on this question.
+  Section 3 (dead hypotheses): nothing about hooks, nudges, or steering agents from shell to mast. The nearest cautionary
+    entry is "Do not register a bar finer than its statistic can resolve": I therefore register bars on medians and on
+    win-counts with n stated, not on fine ratios.
+  Outside FINDINGS.md, prior evidence taken as given (not redone): doc-search-quality s02 (grizzly Markdown reads) and s03
+    (backtest). s03: for Markdown reads the shell is cheaper except whole-file reads of files >= 6,000 chars. Class (b)
+    below is therefore re-used from s03, with its numbers re-checked against s03's committed estimate.out.txt.
+
+QUESTIONS
+  Q1 (share)  What share of grizzly sessions' Bash calls and Bash result chars does the proposed matcher fire on, per class?
+  Q2 (false)  Of the fires, what fraction is not a code search (a false fire)?
+  Q3 (cost)   For class (a) calls with a replayable mast side, how many chars does the mast answer return vs the recorded
+              shell result (which rtk may already have condensed)?
+  Q4 (need)   Would the mast answer have served the session's actual need (judged from the session's next call)?
+  Q5 (calls/time)  Calls added or saved; wall-clock if timestamps allow.
+
+MATCHER (implemented in matcher.py; this text is the rule, the code must agree)
+  Command is split into segments on && || ; newline and on pipes; leading env assignments and `rtk`/`rtk proxy` prefixes
+  are stripped. A segment fires class (a) when ALL hold:
+   a1. first word is grep, egrep, or rg (git grep counts as grep);
+   a2. recursive: grep with -r/-R/--recursive (alone or inside a short-flag cluster such as -rn, -rIn), or rg/git grep
+       with no explicit file operand (a directory operand or no operand);  rg pointed at a single file with an extension
+       is NOT recursive;
+   a3. the pattern is ONE identifier-like code token, or an alternation of such tokens with | (after removing -e, \b, \<, \>,
+       surrounding quotes, and a trailing \( or a literal ( ). Identifier-like (STRICT): [A-Za-z_$][A-Za-z0-9_$]* of length
+       >= 4 with an underscore OR a lower-to-upper case transition OR a leading upper+lower (PascalCase) OR all caps >= 4
+       containing no digit-only form. A LOOSE variant (any [A-Za-z_]\w{3,} word) is reported as a sensitivity only.
+   a4. the search target is not Markdown/docs: no --include=*.md, no operand ending .md, no operand under arch/ or docs/.
+  Class (b): a segment whose first word is cat (not `cat >`, not heredoc) with one operand ending .md, whose recorded
+  result is >= 6,000 chars (the hook would stat the file; result chars is the proxy for file size).
+  Never fire: sed -n, awk, head, tail, wc, ls, find, git (other), cat of a non-.md or of a small .md.
+  The matcher is applied to the FULL command text from the transcript (not a 300-char cut).
+
+FALSE FIRE
+  A class (a) fire is FALSE if a manual read of a stratified sample (the first 40 chosen by seeded random.Random(8)) shows
+  the command is not trying to locate a code symbol (e.g. searches logs, node_modules, generated files, config values,
+  git-ignored output, or a non-code target). Stated as count of 40 and extrapolated with the sample size stated. If the
+  sample is automatic-only (path-based), that is stated.
+
+REPLAY (class a)
+  Population: every matched class (a) call whose target is inside a grizzly repo that can be cloned (grizzly-pl,
+  grizzly-sv, grizzly-platform, grizzly-wip, grizzly-exp, grizzly-platform-typescript) and whose cwd/path is resolvable.
+  If more than 150 are replayable, a random sample of 150 (seed 8) with n stated.
+  Mast side: clone the repo into $T/m8/ (read-only source), check out the last commit at or before the call timestamp
+  (batched by month if per-call checkout is too slow; state it), index with the r1-after build, then ask mast the
+  question the shell asked: `mast search "<token>"` for a bare identifier (the nudge's target tool for discovery), and
+  `mast query mast_callers` when the following call shows the session wanted callers (judged by the session's NEXT call
+  command, by rule not by feel: next call greps the token again with `(` suffix / reads a function body -> locate; callers
+  intent is only recorded when the original pattern ends in `(`). Both mast outputs are measured, the SMALLER is NOT chosen
+  post hoc: the registered mast side is mast_search with the default limit; mast_callers is reported separately.
+  Shell side: recorded result chars from the transcript. rtk condenses, so the recorded number is a LOWER bound on
+  what the command produced; I also re-run the shell command read-only in the clone (rg/grep against the checkout) and
+  report both, noting the clone is at an approximate commit so the re-run is a cross-check only.
+  Next-call test (Q4): the mast answer "serves the need" iff the file path of the shell's top hit appears in the mast
+  results' paths (top 10), AND the session's next call reads that file (path match). Where there is no next call
+  or no path, counted 'undetermined', not as a win.
+
+KILL CRITERIA (registered; the nudge is dead - not built - if ANY holds)
+  K1  Class (a)+(b) matched calls are < 2% of all Bash result chars (the ceiling on any saving is below that share, before
+      any mast cost).
+  K2  On the replayable class (a) calls, median mast chars >= median shell chars AND mast is smaller on fewer than 50% of calls.
+  K3  False fires > 25% of class (a) fires on the labelled sample.
+  K4  The mast answer serves the need in fewer than 50% of determined cases (a nudge that steers to a non-answer costs a
+      wasted call plus the shell call anyway).
+  Saves-time/tokens verdict requires: none of K1..K4, and total mast chars < total shell chars on the replayable set.
+  Class (b): decided from s03 (whole-file >= 6,000: recorded 799K -> counterfactual 144K, cf larger in 7 of 73), re-checked;
+  also K1 applied to its share of Bash chars.
+  Because bars on medians of heavy-tailed data are noisy, medians and totals are both reported, with the per-call win count.
+
+WHAT I EXPECT TO BE UNABLE TO CHECK (registered in advance)
+  Whether agents would obey a nudge (behaviour); tokens (chars are a proxy; rtk condensing not undone); wall-clock of the
+  mast calls themselves under a live MCP server; calls in sessions that never ran grep at all; the 300-char cut is not
+  an issue here (full commands used) but heredoc-wrapped commands are parsed best-effort.
