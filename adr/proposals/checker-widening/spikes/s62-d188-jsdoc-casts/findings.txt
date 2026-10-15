@@ -1,0 +1,64 @@
+s62 - D188: a JSDoc cast in a JavaScript file is read as the expression it casts.
+
+Instruments: local-binding-chain-edges.test.ts (new test), graph-scorecard on vscode.
+$T = scratch dir, $R = the worktree.
+
+CAUSE (inferred from code, then measured by the red test)
+  unwrapValue() and parseReceiver() strip parenthesized_expression, so
+  `/** @type {Other} */ (h.tool).run()` was parsed as `h.tool.run()`. The
+  comment is a sibling of the brackets, or, at the start of a statement, a
+  sibling of the expression_statement that begins with them.
+
+FIX
+  isJsDocCast(paren): the brackets, or the node that begins with them (climbing
+  while the node is the first child and shares the parent's start), have a
+  previous sibling comment containing @type or @satisfies (word boundary, so
+  @typedef does not count). unwrapValue stops at such brackets and
+  parseReceiver does not look inside them for `new X()`, so no chain starts at
+  or passes through a cast. No edge, not Other.run: the type the comment names
+  is not read.
+
+RED (before the fix), 6 wrong edges to Tool.run:
+  castBase, castInAnExpression, castInPlace, castOfCall, castOfNew, castSatisfies
+  castInTheMiddle `(/** @type */ (x)).m()` and a constant set from a cast were
+  already without an edge (the second by isTypedByAComment).
+GREEN: 7 of 7 tests in the file (see the gate counts in the report).
+
+WHERE A CAST CAN SIT (S-E)
+  1 receiver of the last call, `/** @type */ (a.b).m()`           guarded (red -> green)
+  2 base of a chain, `/** @type */ (a).b.m()`                    guarded (red -> green)
+  3 a step in the middle, `/** @type */ (a.b()).c.m()`          guarded (red -> green)
+  4 a doubled bracket, `(/** @type */ (a.b)).m()`               guarded (green before and after)
+  5 a construction, `/** @type */ (new X()).m()`                 guarded (red -> green)
+  6 @satisfies in place of @type                                 guarded (red -> green)
+  7 a cast inside an expression, `1 + /** @type */ (a.b).m()`    guarded (red -> green)
+  8 a local constant set from a cast, `const t = /** */ (a.b)`   guarded before (isTypedByAComment); also by 1-3 now
+  9 a constant with @type on its declaration                     guarded before (same test)
+ 10 a field set from a cast, `f = /** @type */ (make())`        guarded by the same unwrapValue stop in
+                                                                  collectFieldSources/resolveFieldSource;
+                                                                  NOT pinned by a test (the fixture stored
+                                                                  no edge for the field even before the fix)
+ 11 an argument, `f(/** @type */ (x))`                           guarded structurally: namesWrittenIn keeps only a
+                                                                  bare name, a call or a `new`, never brackets
+ 12 a destructured source `const { t } = /** @type */ (h)`      guarded by 8/9 and by the stop in unwrapValue
+ 13 a cast in a TypeScript file                              NOT guarded, deliberately: the compiler ignores a JSDoc @type in
+                                                                  .ts/.tsx/.mts/.cts, so the call is on Tool. isJsDocCast applies
+                                                                  only to a tree extractEdges noted as JavaScript (.js/.jsx/.mjs/.cjs,
+                                                                  languageFromExt). Pinned: 'keeps the edge through brackets that a
+                                                                  JSDoc @type precedes in a TypeScript file' (red on the first patch:
+                                                                  the edge to Tool.run was missing).
+ Not handled: a cast written with `as` is not a JSDoc cast and is read elsewhere (D182 and the annotation
+ readers); a JSDoc type on a parameter or a function return is the annotation readers' (not this change).
+
+VSCODE (measured, vscode-ref, label D188 against L1 baseline)
+  POTENTIAL_CALL: agree 211,671 -> 211,670, wrong 249 -> 249, lacks 24,429 -> 24,430.
+  The one pair that moved is TerminalLinkResolver.resolveLink -> ITerminalBackend.getWslPath,
+  which D187 moved (agree -> lacks) and which is not this change's. 0 newly wrong.
+  The compare prints FAIL for that pair; it is the expected D187 pair.
+  Not counted on a corpus: vscode has few JSDoc casts in its TypeScript, so this change is
+  a no-op there by design; the tests are the evidence.
+
+NOT CHECKED
+  Cast as a bare call argument's effect on overload choice, the `written` arguments of
+  a step (they are never brackets). tsc was not run on the new fixture: the claim
+  that the compiler says Other.run is the ledger row's (measured there with checkJs).

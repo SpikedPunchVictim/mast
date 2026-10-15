@@ -619,3 +619,11 @@ Result: `findings.txt`. agree +901, lacks −901, wrong 249 unchanged, and no ag
 | `probe.mjs` | What the TypeScript checker resolves `x.tool.run()` to for each intersection shape (`probe.out.txt`). Run from the scratch directory it was written in, which holds its fixture. |
 
 Result: `findings.txt`. wrong 249 → 249. agree 210,770 → 210,769: the one pair is `TerminalLinkResolver.resolveLink → ITerminalBackend.getWslPath`, a `Pick<…> & { backend?: … }` parameter whose old edge agreed by coincidence. The compare verdict is FAIL on that pair. It was accepted under "better no edge than a wrong one", after the parameter's source was read.
+
+## s62 — D188, JSDoc casts in a chain (`spikes/s62-d188-jsdoc-casts/`)
+
+| Instrument | What it does |
+|---|---|
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the first version of the fix, then compared with L1's card (`compare.out.txt`). |
+
+Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pair `resolveLink → getWslPath`), and nothing newly wrong. The change does nothing on vscode by design; the tests are the evidence. The guard was later narrowed to JavaScript files, which can only restore edges in vscode's `.ts` (inferred, not re-scored).

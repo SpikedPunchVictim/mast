@@ -55,7 +55,7 @@ when the index was built by another schema version.
   - a method called through a chain of fields, on `new X()`, on a local or exported constant,
     on what a function or a generic call returns, on a member typed with an intersection, or
     on a class passed as an argument or by `InstanceType` (the fixed rows among
-    D177 to D214; D185, D186, D188 and D192 are still open);
+    D177 to D214; D185, D186 and D192 are still open);
   - a method of a `this` parameter (D170).
   - a method called on a class field with no type annotation that is set from a call of a function
     (`private readonly x = obs(1)`, then `this.x.get()`), read from the return type the function
@@ -117,6 +117,9 @@ when the index was built by another schema version.
 - A value typed `Omit<X, 'm'> & { m: Y }`, `Pick<X, …> & {…}` or `X & { m: any }` is no longer read
   as `X` for a method called on `m`, which gave an edge to the wrong class. Such a call now has no
   edge (D187).
+- A JSDoc cast in a JavaScript file (`/** @type {T} */ (x).m()`, or `@satisfies`) is no longer read
+  as the expression it casts, which gave an edge to that expression's class. Such a call now has no
+  edge (D188).
 - A file skipped as unchanged kept `is_exported` from before the edit (D132).
 - `mast_callers` and `mast_rename_impact` no longer list a caller as both verified and a
   potential match (D156), and the compiler pass (`--checker`) names the correct caller and no

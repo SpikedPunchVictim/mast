@@ -220,6 +220,111 @@ export function anyMember({ tool }: Holder & { tool: any }): void { tool.run(); 
     );
   });
 
+  // D188: a JSDoc cast in a JavaScript file is the type its comment says, not
+  // the type of the expression in the brackets. Better no edge than a wrong one.
+  it('stores no edge through brackets that a JSDoc @type or @satisfies comment precedes', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/b.js': `import { Holder, Tool } from './types.js';
+export function castInPlace() {
+  const h = new Holder();
+  /** @type {import('./types.js').Other} */ (h.tool).run();
+}
+export function castSatisfies() {
+  const h = new Holder();
+  /** @satisfies {import('./types.js').Other} */ (h.tool).run();
+}
+export function castBase() {
+  const h = new Holder();
+  /** @type {{ tool: import('./types.js').Other }} */ (h).tool.run();
+}
+export function castOfCall() {
+  const h = new Holder();
+  /** @type {import('./types.js').Other} */ (h.maker.make()).run();
+}
+export function castInTheMiddle() {
+  const h = new Holder();
+  (/** @type {import('./types.js').Other} */ (h.maker.make())).run();
+}
+export function castOfNew() {
+  new Holder();
+  /** @type {import('./types.js').Other} */ (new Tool()).run();
+}
+export function castInAnExpression() {
+  const h = new Holder();
+  const x = 1 + /** @type {import('./types.js').Other} */ (h.tool).run();
+  return x;
+}
+export function castBehindAConstant() {
+  const h = new Holder();
+  const t = /** @type {import('./types.js').Other} */ (h.maker.make()).self;
+  t.run();
+}
+export function uncast() {
+  const h = new Holder();
+  (h.tool).run();
+}
+export function plainComment() {
+  const h = new Holder();
+  /** The tool. */ (h.tool).run();
+}
+export function typedefComment() {
+  const h = new Holder();
+  /** @typedef {number} N */ (h.tool).run();
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/b.js:castBehindAConstant -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castBehindAConstant -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/b.js:castBase -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castInAnExpression -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castInPlace -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castInTheMiddle -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castInTheMiddle -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/b.js:castOfCall -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castOfCall -> src/types.ts:Maker.make',
+        'POTENTIAL_CALL src/b.js:castOfNew -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:castOfNew -> src/types.ts:Tool',
+        'POTENTIAL_CALL src/b.js:castSatisfies -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:plainComment -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:plainComment -> ' + RUN,
+        'POTENTIAL_CALL src/b.js:typedefComment -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:typedefComment -> ' + RUN,
+        'POTENTIAL_CALL src/b.js:uncast -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/b.js:uncast -> ' + RUN,
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  // The compiler ignores a JSDoc @type in a TypeScript file, so the call is on Tool.
+  it('keeps the edge through brackets that a JSDoc @type precedes in a TypeScript file', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/c.ts': `import { Holder } from './types.js';
+export function castInPlace(): void {
+  const h = new Holder();
+  /** @type {import('./types.js').Other} */ (h.tool).run();
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/c.ts:castInPlace -> src/types.ts:Holder',
+        'POTENTIAL_CALL src/c.ts:castInPlace -> ' + RUN,
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
   it('reads the name as what hides it: a local or a callback parameter over a destructured parameter', async () => {
     writeFiles(dir, {
       'src/types.ts': TYPES,

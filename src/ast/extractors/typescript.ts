@@ -1786,6 +1786,7 @@ export function extractEdges(
   const topLevel = nodeChildren(parsedTree.rootNode);
   const edges: EdgeRecord[] = [];
   const isJavaScript = languageFromExt(extname(filePath)) === 'javascript';
+  if (isJavaScript) javaScriptTrees.add(parsedTree);
 
   // File-scoped callables: named imports + same-file top-level symbol names.
   // An import is in scope under its local name (`Y` of `import { X as Y }`);
@@ -3651,18 +3652,50 @@ function parseCallee(call: SyntaxNode): ParsedCallee | null {
 /** `method` called on the expression `objectNode`, as `parseCallee` reads what is before the dot. */
 function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | null {
   // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
-  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' ? (objectNode.namedChildren[0] ?? null) : objectNode);
+  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' && !isJsDocCast(objectNode) ? (objectNode.namedChildren[0] ?? null) : objectNode);
   if (constructed !== null) return { receiver: null, method, constructed };
   const receiver = receiverString(objectNode);
   if (receiver !== null) return { receiver, method };
   return parseChain(objectNode, method);
 }
 
-/** `(x)` and `x!` read as `x`. */
+/**
+ * `(x)` and `x!` read as `x`, except brackets that are a JSDoc cast, which
+ * stay: they are not read as the expression they hold, so nothing can start
+ * a chain at them (D188).
+ */
 function unwrapValue(node: SyntaxNode): SyntaxNode {
   const t = nodeType(node);
+  if (isJsDocCast(node)) return node;
   const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? node.namedChildren[0] : undefined;
   return inner === undefined ? node : unwrapValue(inner);
+}
+
+/**
+ * The trees of JavaScript files, noted by `extractEdges`. Whether brackets are
+ * a cast depends on the language, which the parse tree does not carry (the
+ * TypeScript grammar reads both); a WeakSet leaves the readers below their
+ * argument lists and holds nothing past the tree.
+ */
+const javaScriptTrees = new WeakSet<Tree>();
+
+const JSDOC_CAST = /@(?:type|satisfies)\b/;
+
+/**
+ * Whether `node` is brackets that a JSDoc `@type` or `@satisfies` comment
+ * precedes in a JavaScript file, where that is a cast and the expression has
+ * the type the comment says. In a TypeScript file the compiler ignores the
+ * comment, so the brackets are read through. The comment is a sibling of the brackets, or of the
+ * node that begins with them (`/** @type {T} *\/ (a).b()` as a statement has
+ * it before the statement). Any comment with the tag counts, and the type it
+ * names is not read: no edge is better than one to the class of `a`.
+ */
+function isJsDocCast(node: SyntaxNode): boolean {
+  if (nodeType(node) !== 'parenthesized_expression' || !javaScriptTrees.has(node.tree)) return false;
+  let at: SyntaxNode = node;
+  while (at.previousSibling === null && at.parent !== null && at.parent.startIndex === at.startIndex) at = at.parent;
+  const before = at.previousSibling;
+  return before !== null && nodeType(before) === 'comment' && JSDOC_CAST.test(before.text);
 }
 
 /**
