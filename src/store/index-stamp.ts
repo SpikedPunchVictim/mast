@@ -73,7 +73,7 @@ function versionParts(version: string): readonly number[] {
 }
 
 /** Negative when `a` is the older version, 0 when they are the same. */
-function compareVersions(a: string, b: string): number {
+export function compareVersions(a: string, b: string): number {
   const left = versionParts(a);
   const right = versionParts(b);
   for (let i = 0; i < 3; i++) {

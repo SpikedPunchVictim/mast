@@ -93,8 +93,21 @@ describe('renderPrime', () => {
     // stretch of work; none of the files it was editing were among the 116.
     const out = renderPrime(stale, RULES, NOW);
 
-    expect(out).toMatch(/8 of 412 files/);
     expect(out).toMatch(/every other file.*current/i);
+  });
+
+  // D234: stale_files counts unindexed files, which indexed_files cannot, and
+  // "behind on 10 of 3 files" followed.
+  it('gives the stale count beside the indexed count, not as a share of it (D234)', () => {
+    const out = renderPrime({ ...stale, indexed_files: 3, stale_files: 10 }, RULES, NOW);
+
+    expect(out).toContain('The index (3 files) is behind on 10 files.');
+  });
+
+  it('says how many paths `mast status` lists, not that it lists them all (D234)', () => {
+    const out = renderPrime(stale, RULES, NOW);
+
+    expect(out).toContain('`mast status` lists up to 20 of each.');
   });
 
   it('names the affected files, at most three per category, and says how many it left out', () => {
@@ -147,6 +160,19 @@ describe('renderPrime', () => {
     expect(out).not.toContain('412 files, last indexed');
   });
 
+  // D235: a newer mast's index is never rebuilt by this one, and its server
+  // stops before the handshake, so mast_reindex is no way out.
+  it('over an index a newer schema built, says to upgrade or use other tools, and not to reindex (D235)', () => {
+    const newer: StatusReport = {
+      ...fresh, schema_version: '1.4.0', index_schema_version: '1.10.0', index_fresh: false, freshness_cause: 'index_version',
+    };
+
+    const out = renderPrime(newer, RULES, NOW);
+
+    expect(out).toContain('A newer mast built it');
+    expect(out).not.toContain('mast_reindex');
+  });
+
   it('asks for a reindex when index.json cannot be read', () => {
     const unreadable: StatusReport = {
       ...fresh, index_schema_version: null, indexed_files: null, index_fresh: false, freshness_cause: 'stamp_unreadable',
@@ -161,7 +187,7 @@ describe('renderPrime', () => {
   it('reports waiting edges beside stale files when both are present', () => {
     const out = renderPrime({ ...stale, pending_edge_repairs: 5 }, RULES, NOW);
 
-    expect(out).toContain('The index is behind on 8 of 412 files.');
+    expect(out).toContain('The index (412 files) is behind on 8 files.');
     expect(out).toContain('5 files');
   });
 

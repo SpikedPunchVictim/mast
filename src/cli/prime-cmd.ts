@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { Command } from 'commander';
 import { buildStatus, type StatusReport } from './status.js';
 import { PACKAGE_ROOT } from './docs-cmd.js';
+import { compareVersions } from '../store/index-stamp.js';
+import { STALE_PATHS_CAP } from '../indexer/freshness.js';
 
 /** Absolute path of the shipped rules text; `assets` is in the package's `files`. */
 export const PRIME_ASSET_PATH = join(PACKAGE_ROOT, 'assets', 'prime.md');
@@ -37,11 +39,15 @@ export function renderPrime(status: StatusReport, rules: string, now: Date): str
   // The read tools refuse an index of another schema version (D138), so the
   // rules are followed by how to get one they will answer from.
   if (status.freshness_cause === 'index_version') {
+    // This mast never empties an index a newer one built, and its server stops
+    // before the handshake over one, so mast_reindex is no way out there (D235).
+    const isNewer = status.index_schema_version !== null && compareVersions(status.index_schema_version, status.schema_version) > 0;
     return rules.trimEnd() + '\n\n' + [
       `The mast index at ${status.state_dir} was built by schema ${String(status.index_schema_version)}, ` +
         `and this mast reads schema ${status.schema_version}.`,
-      'Every mast read tool returns an error until the two match. Call mast_reindex: it rebuilds an index an older mast built.',
-      'If it refuses, a newer mast built the index; use ordinary search tools here.',
+      isNewer
+        ? 'A newer mast built it, and this one will not rebuild it. Upgrade mast, or use ordinary search tools here.'
+        : 'The mast tools that read the index return an error until the two match. Call mast_reindex: it rebuilds an index an older mast built.',
     ].join('\n') + '\n';
   }
 
@@ -80,7 +86,9 @@ function describeDrift(status: StatusReport): string[] {
   const lines: string[] = [];
   if ((status.stale_files ?? 0) > 0) {
     lines.push(
-      `The index is behind on ${String(status.stale_files ?? 0)} of ${String(status.indexed_files ?? 0)} files. ` +
+      // Not "N of M": the stale count includes unindexed files, which the
+      // indexed count cannot (D234).
+      `The index (${String(status.indexed_files ?? 0)} files) is behind on ${String(status.stale_files ?? 0)} files. ` +
       'Results for every other file are current, so keep using mast.',
     );
   }
@@ -114,7 +122,7 @@ function describeDrift(status: StatusReport): string[] {
     lines.push(`Indexed but gone from disk (${String(counts.deleted)}): ${named('deleted')}.`);
   }
   if (counts.unindexed > 0 || counts.deleted > 0) {
-    lines.push('Call mast_reindex to bring those in; it only processes files that differ. `mast status` lists them all.');
+    lines.push(`Call mast_reindex to bring those in; it only processes files that differ. \`mast status\` lists up to ${String(STALE_PATHS_CAP)} of each.`);
   }
   return lines;
 }

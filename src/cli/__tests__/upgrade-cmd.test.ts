@@ -89,6 +89,14 @@ describe('buildUpgradeReport', () => {
     expect(out).toMatch(/metrics are kept/);
   });
 
+  // D235: such an index is never emptied; `mast index` and `mast serve` stop.
+  it('says an index a newer schema built is left alone and refused, not rebuilt (D235)', () => {
+    const out = buildUpgradeReport(FACTS({ indexedSchema: '9.9.9' }));
+
+    expect(out).toContain('a newer mast built it');
+    expect(out).not.toMatch(/will empty it/);
+  });
+
   it('does not threaten a reindex when the schema is unchanged', () => {
     expect(buildUpgradeReport(FACTS())).not.toMatch(/reindex/i);
   });

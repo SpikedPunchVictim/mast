@@ -97,7 +97,14 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
   }
 
   // The half npm cannot tell them. Only warn when there is an index to lose.
-  if (f.indexedSchema !== null && f.indexedSchema !== f.currentSchema) {
+  // An index a newer mast built is never emptied by this one: index and serve
+  // stop over it (D129), so it is not a rebuild to budget for (D235).
+  if (f.indexedSchema !== null && compareVersions(f.indexedSchema, f.currentSchema) > 0) {
+    out.push(
+      `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}, so a newer mast built it.`,
+      'This build leaves it as it is, and `mast index`, `mast serve`, `mast search` and `mast query` stop with an error naming both versions.',
+      'Use the newer mast, or delete the state directory to let this one index from scratch.', '');
+  } else if (f.indexedSchema !== null && f.indexedSchema !== f.currentSchema) {
     const size = f.chunkCount === null ? 'your whole project' : `${f.chunkCount.toLocaleString('en-US')} chunks`;
     out.push(
       `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}.`,
