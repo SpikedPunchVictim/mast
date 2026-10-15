@@ -772,7 +772,7 @@ mast's hooks, rules files or skill blocks are installed, it lists the `mast setu
 
 ## MCP Tool Reference
 
-MAST registers 11 tools with the MCP server. Every read tool includes a `_stats` block:
+MAST registers 13 tools with the MCP server. Every read tool includes a `_stats` block:
 
 ```typescript
 {
@@ -962,6 +962,42 @@ Composed refactor checklist for renaming a symbol: declaration sites, verified c
 **Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** A rename touches more than call sites — barrel re-exports (`export { Foo } from './foo'`, possibly aliased) also need updating, and are easy to miss with a plain caller search. `mast_rename_impact` composes `mast_callers`' machinery with barrel-export detection so the assistant gets one checklist instead of three separate queries.
+
+---
+
+### `mast_outline`
+
+The headings of a Markdown file with each one's line range and size, or one line per `.md` file under a directory (title and status fields), without the text.
+
+```typescript
+{
+  paths:  string[],                   // .md files or directories, 1-20
+  limit?: number                      // directory lines (default 50)
+}
+```
+
+**Returns:** `{ outline, errors?, files_truncated?, _stats }`, where `outline` is plain text: `1-9 75c # Guide` per heading, at every level.
+
+**Why:** On a large Markdown file an agent usually needs one part. Replaying grizzly's recorded whole-file reads (spike s03), outline + one section was no larger in 66 of 73 reads of files of 6,000 characters or more, and larger in 10 of 16 under 3,000 — so the tool description tells agents to use it only above about 6,000. The replay assumes one section was needed after the outline.
+
+---
+
+### `mast_section`
+
+Parts of Markdown files, several per call, by heading (`"Install"` or `"Guide > Install"`, subsections included) or by exact line range.
+
+```typescript
+{
+  sections: Array<{
+    file_path:   string,
+    heading?:    string,              // or both line fields
+    start_line?: number,
+    end_line?:   number
+  }>                                  // 1-20
+}
+```
+
+**Returns:** `{ sections, errors?, _stats }`. A heading that names more than one section is not guessed at: its `errors` entry lists the candidates.
 
 ---
 

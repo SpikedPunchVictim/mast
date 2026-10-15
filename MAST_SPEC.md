@@ -701,7 +701,7 @@ position is all that RRF uses.
 ### 7.4 Startup Reindex (Primary Pipeline Hook)
 
 When `mast serve` starts, the goal is **time-to-first-query in single-digit
-seconds**. All 11 tools are registered and ready to serve as soon as Step 3
+seconds**. All 13 tools are registered and ready to serve as soon as Step 3
 completes — there is no reduced-capability window and no discriminator on tool
 responses to track. Cold-start dead time is the single biggest UX risk to MAST
 adoption — see Failure 4 in the design review — so this ladder is structured to
@@ -735,10 +735,10 @@ startup
   │    └─ verify chunk_fts and identifier_fts tables exist (created on first init)
   │
   ├─ STEP 3 (sync, < 1s): open MCP transport — SERVER READY
-  │    ├─ register all 11 tools (mast_search, mast_project_skeleton,
+  │    ├─ register all 13 tools (mast_search, mast_project_skeleton,
   │    │  mast_exports, mast_signature, mast_callers, mast_dependencies,
   │    │  mast_implementors, mast_reindex, mast_status, mast_efficiency,
-  │    │  mast_rename_impact)
+  │    │  mast_rename_impact, mast_outline, mast_section)
   │    └─ accept incoming MCP connections
   │
   └─ STEP 4 (async): background incremental reindex
@@ -1978,6 +1978,88 @@ Section sources and semantics:
 **When used:** before renaming any exported symbol — replaces the
 callers-then-grep-then-barrel-hunt sequence with one call, and again after the
 rename (the checklist should come back empty for the old name).
+
+---
+
+### `mast_outline`
+
+The headings of a Markdown file, or the Markdown files of a directory, without
+their text (M4, narrowed after spike s03 — `adr/proposals/doc-search-quality/`).
+
+**Input:**
+```json
+{ "paths": ["docs/guide.md", "docs/tasks"], "limit": 50 }
+```
+
+**Output:** `{ outline, errors?, files_truncated?, _stats }`. `outline` is plain
+text, not objects, because s03's saving depends on an outline staying small
+(median 509 characters on grizzly's files):
+
+```
+docs/guide.md | 9 lines | 75 chars
+fm: title=Guide status=active
+1-9 75c # Guide
+3-6 35c   ## Install
+5-6 16c     ### macOS
+```
+
+- A file gives a header with its line and character counts, its front matter as
+  flat `key=value` (a list as `[a,b]`, a value over 60 characters cut and marked
+  `…`), and every ATX heading at every level as `<start>-<end> <chars>c`, where the
+  range and size cover the heading's subsections.
+- A directory gives one line per `.md` file under it, in path order:
+  `<path> | <title> | status=… epic=… depends_on=…` (title from front matter, else
+  the first `#` heading). The files are those `walkProject` returns, so a directory
+  outline leaves out exactly what the index leaves out. `limit` caps the lines
+  (default 50); `files_truncated` then carries the real count.
+- Headings are found by the scan the doc chunker uses (`scanMarkdown`, §10.1):
+  fences, front matter, a byte-order mark and CRLF are handled identically.
+- The file is read from disk on each call, so the answer is current whatever the
+  index state; the tool does not consult the index and is not refused over another
+  schema version.
+- A path outside the project root (by `..` or through a symlink), a missing path,
+  or a file that is not `.md` is reported in `errors` with the path it named; the
+  other paths are still answered.
+
+**When used:** before reading a Markdown file of about 6,000 characters or more
+whole. Replaying grizzly's single whole-file reads (s03), outline + one section
+was no larger in 66 of 73 reads of files that size, and larger in 10 of 16 reads
+of files under 3,000 characters, which is why the description names the
+threshold. The replay assumes one median section was needed after the outline;
+which parts sessions actually used was not observable.
+
+---
+
+### `mast_section`
+
+The text of parts of Markdown files, several per call.
+
+**Input:**
+```json
+{ "sections": [
+  { "file_path": "docs/guide.md", "heading": "Notes > macOS" },
+  { "file_path": "docs/guide.md", "start_line": 3, "end_line": 4 }
+] }
+```
+
+**Output:** `{ sections, errors?, _stats }`. Each part, in request order, is a
+`<path>:<start>-<end> <chars>c  <file > ancestors > heading>` line followed by its
+lines verbatim.
+
+- `heading` names a heading by its own text, optionally preceded by its nearest
+  ancestors (`>`-separated; leading `#`s ignored). The part is the heading with its
+  subsections. When the name matches more than one heading the part is not
+  returned: `errors` carries the candidates as `<start>-<end> <heading path>`.
+- `start_line` and `end_line` return exactly those lines (an `end_line` past the
+  file stops at its end), labelled with the section the first line is in. s03
+  found that only 89 of 655 recorded range reads lined up with a section, so a
+  heading-only tool would have returned 1.7x what sessions read (median).
+- A part gives either `heading` or both line fields; anything else, a missing
+  heading, `end_line` before `start_line`, or `start_line` past the end is
+  reported in `errors` with the request echoed, and the other parts are returned.
+- A heading whose own text contains `>` cannot be named, since `>` separates the
+  path; ask for it by line range from the outline.
+- Same path rules and the same read-from-disk behaviour as `mast_outline`.
 
 ---
 
@@ -3695,7 +3777,7 @@ candidates out of `potential_matches` and report honest counts in
 
 Defined in full in §7.4. Summary: a four-step ladder that brings the whole index
 (graph + FTS) online in 2–4 seconds via a Docker-baked seed index (§13.8), with all
-11 tools registered and ready to serve as soon as Step 3 completes — no tool is
+13 tools registered and ready to serve as soon as Step 3 completes — no tool is
 unavailable or degraded during startup. One *signal* does warm up: `mast_search`'s
 `unindexed_files` is served from a cached probe, and until the first measurement
 lands the count is unknown and the field is omitted (ADR 016). Step 4 then catches

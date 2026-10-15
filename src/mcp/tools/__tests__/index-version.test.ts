@@ -31,8 +31,11 @@ const READ_TOOLS: Readonly<Record<string, Record<string, unknown>>> = {
   mast_rename_impact: { symbol: 'add' },
 };
 
-/** `mast_status` reports the version, `mast_reindex` repairs it, `mast_efficiency` reads kept metrics. */
-const NOT_A_READ: readonly string[] = ['mast_status', 'mast_reindex', 'mast_efficiency'];
+/**
+ * `mast_status` reports the version, `mast_reindex` repairs it, `mast_efficiency` reads kept
+ * metrics, and `mast_outline` / `mast_section` read the Markdown file on disk, never a stored row.
+ */
+const NOT_A_READ: readonly string[] = ['mast_status', 'mast_reindex', 'mast_efficiency', 'mast_outline', 'mast_section'];
 
 let dir: string;
 let config: ResolvedConfig;

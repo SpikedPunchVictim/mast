@@ -22,6 +22,16 @@ when the index was built by another schema version.
 
 ### Added
 
+- `mast_outline` and `mast_section`, two MCP tools for reading large Markdown files in parts.
+  `mast_outline` gives every heading of a `.md` file with its line range and size in characters,
+  and its front matter, or one line per `.md` file under a directory with its title and status
+  fields. `mast_section` returns parts of `.md` files, several per call, by heading
+  (`"Install"`, or `"Guide > Install"` when the name repeats) or by exact line range. A heading
+  that names more than one section is reported with its candidates rather than guessed. Both read
+  the file from disk, so they answer whatever the index state. Their descriptions say to use
+  them only for a file of about 6,000 characters or more that would otherwise be read whole:
+  replaying a project's recorded reads, the pair was no larger than the whole file in 66 of 73
+  such reads, and larger for most files under 3,000 characters.
 - `include_dot_dirs` in `mast.config.json`: dot directories (`.agents`, `.storybook`) were never
   indexed and no setting could change that. List them as paths relative to the project root
   (not globs); each is walked recursively. It is opt-in because a dot directory often holds

@@ -702,6 +702,51 @@ export interface ExportsResponse {
   readonly _stats: ToolStats;
 }
 
+// --- mast_outline / mast_section ---
+
+/** One path `mast_outline` could not answer, and why. */
+export interface OutlineError {
+  readonly path: string;
+  readonly error: string;
+}
+
+export interface OutlineResponse {
+  /**
+   * Plain text, not objects: a file's outline (header, front matter, one line
+   * per heading with its line range and size), or one line per Markdown file
+   * for a directory. Formats in `ast/markdown-outline.ts`. Empty when no path
+   * could be answered.
+   */
+  readonly outline: string;
+  /** Present only when some path failed; the others are still answered. */
+  readonly errors?: readonly OutlineError[];
+  /**
+   * The real number of directory lines when the response was capped to `limit`.
+   * Omitted when nothing was left out (D043's convention).
+   */
+  readonly files_truncated?: number;
+  readonly _stats: ToolStats;
+}
+
+/** One requested part `mast_section` could not return, echoing the request. */
+export interface SectionError {
+  readonly file_path: string;
+  readonly heading?: string;
+  readonly start_line?: number;
+  readonly end_line?: number;
+  readonly error: string;
+  /** For an ambiguous heading: each match as `<start>-<end> <heading path>`. */
+  readonly candidates?: readonly string[];
+}
+
+export interface SectionResponse {
+  /** Each part in request order: a `<path>:<start>-<end> <chars>c  <heading path>` line, then its text. */
+  readonly sections: string;
+  /** Present only when some part failed; the others are still returned. */
+  readonly errors?: readonly SectionError[];
+  readonly _stats: ToolStats;
+}
+
 // --- mast_signature ---
 
 export interface SignatureInput {

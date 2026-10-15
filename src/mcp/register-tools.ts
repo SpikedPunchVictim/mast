@@ -11,6 +11,8 @@ import { registerReindexTool }          from './tools/reindex.js';
 import { registerStatusTool }           from './tools/status.js';
 import { registerEfficiencyTool }       from './tools/efficiency.js';
 import { registerRenameImpactTool }     from './tools/rename-impact.js';
+import { registerOutlineTool } from './tools/outline.js';
+import { registerSectionTool } from './tools/section.js';
 
 /**
  * Register every MAST MCP tool against `server`.
@@ -41,4 +43,6 @@ export function registerAllTools(server: McpServer, ctx: AppContext): void {
   registerStatusTool(server, ctx);
   registerEfficiencyTool(server, ctx);
   registerRenameImpactTool(server, ctx);
+  registerOutlineTool(server, ctx);
+  registerSectionTool(server, ctx);
 }

@@ -35,3 +35,15 @@ Result: `summary.txt`. Arch reads are 5.0–10.3% (pl) and 6.1–11.3% (sv) of a
 | `estimate.py` | Replays every fully parsed chain (927 calls, 592 chains) as the proposed tools, by class and under ten variants; `estimate.out.txt`, re-run by the coordinator as `rerun.out.txt`. |
 
 Result: `findings.txt`. As designed, M4 and M5 return 74.6% more chars than the shell did on the replayable 26.5% of result chars, and no chain needs fewer calls (strict API −219% calls; with list arguments −40%). Sessions read a median 32-line window around a hit, and only 89 of 655 range reads match a section, so rounding to a section costs more in 321 of 331 single `sed` reads. Whole-file reads are the one gain: +54% chars, and a rule of "outline then a section only for files of 6,000 chars or more" nets 14.1% of the replayable chars. `section` taking an exact line range brings the total to +1.4%. Tokens, wall-clock and changed agent behaviour are not measured.
+
+## M4 as built — `mast_outline` and `mast_section` (not an experiment)
+
+The narrowed M4 (user decision 2026-10-14, after s03) uses s03's costed formats. Its checks are tests, not a spike:
+
+| Instrument | What it pins |
+|---|---|
+| `src/ast/__tests__/markdown-outline.test.ts` | The outline, directory line, heading lookup, subtree and line-range text, with sizes counted by hand from the fixture. |
+| `src/mcp/tools/__tests__/doc-read-tools.test.ts` | The handlers: directory walk (the indexer's own excludes), `limit`, paths outside the root by `..` and by symlink, non-Markdown, ambiguous and missing headings, bad line ranges. |
+| `src/ast/extractors/__tests__/markdown.test.ts` | Unchanged and still passing after the chunker moved onto the shared `scanMarkdown`, so an outline's headings are the chunker's headings. |
+
+No token or wall-clock saving is claimed for the shipped tools. s03's +14% is a replay estimate under its op model, and whether agents follow the 6,000-char guidance is unmeasured.

@@ -290,13 +290,13 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
       rmSync(tmpProjectRoot, { recursive: true, force: true });
     });
 
-    it('registers exactly 11 tools, matching the spec\'s "all 11 tools" claim', () => {
-      expect(registeredToolNames.length).toBe(11);
+    it('registers exactly 13 tools, matching the spec\'s "all 13 tools" claim', () => {
+      expect(registeredToolNames.length).toBe(13);
     });
 
     it('the registered tool names match the spec\'s enumerated list exactly', () => {
       const spec = readSpec();
-      const anchor = 'register all 11 tools (';
+      const anchor = 'register all 13 tools (';
       const anchorIdx = spec.indexOf(anchor);
       if (anchorIdx === -1) {
         throw new Error(`MAST_SPEC.md anchor not found: ${JSON.stringify(anchor)}`);
@@ -304,7 +304,7 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
       const listStart = anchorIdx + anchor.length;
       const listEnd = spec.indexOf(')', listStart);
       if (listEnd === -1) {
-        throw new Error('MAST_SPEC.md: unterminated tool list after "register all 11 tools ("');
+        throw new Error('MAST_SPEC.md: unterminated tool list after "register all 13 tools ("');
       }
       // The list spans several lines of the startup-ladder box-drawing
       // diagram (each continuation line prefixed with "│    │  "); strip

@@ -20,6 +20,12 @@ const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*?)\s*$/;
 /** Front matter delimiter: `---` alone on its line. */
 const FRONT_MATTER_RE = /^---\s*$/;
 
+/** A front-matter `key: value` line; the value may be empty (a list follows). */
+const FRONT_MATTER_FIELD_RE = /^([A-Za-z_][\w.-]*):\s*(.*?)\s*$/;
+
+/** A front-matter list item: `- value`, indented or not. */
+const FRONT_MATTER_ITEM_RE = /^\s*-\s+(.*?)\s*$/;
+
 interface Fence {
   readonly char: string;
   readonly length: number;
@@ -88,60 +94,17 @@ export class MarkdownExtractor implements LanguageExtractor {
   ): Chunk[] {
     if (src.trim() === '') return [];
 
-    // A byte-order mark would hide front matter and a heading on line 1 (D217).
-    const lines = src.replace(/^\uFEFF/, '').split('\n');
-    // Drop a trailing empty element produced by a terminating newline so the
-    // last section's end_line matches the real last line of the file.
-    if (lines[lines.length - 1] === '') lines.pop();
-
+    const { lines, headings } = scanMarkdown(src);
     const fileName = fileNameOf(filePath);
     const sections: Section[] = [];
-    // Last-seen heading text per level (1-indexed); shallower ancestors form
-    // the heading path of each new section. Sparse when a document skips
-    // levels (e.g. `#` straight to `###`) — holes are filtered from paths.
-    const headingStack: (string | undefined)[] = [];
-    const fences = lines.map(parseFence);
-    const longestBareBelow = longestBareFenceBelow(fences);
-    let open: Fence | undefined;
-
-    for (let i = frontMatterEnd(lines); i < lines.length; i++) {
-      const line = lines[i] ?? '';
-
-      const fence = fences[i];
-      if (open !== undefined) {
-        // CommonMark: only a bare fence of the opener's character, at least as long, closes it.
-        if (fence !== undefined && fence.isBare && fence.char === open.char && fence.length >= open.length) {
-          open = undefined;
-        }
-        continue;
-      }
-      // An opener nothing below can close is read as text, not as a fence running to the end
-      // of the file as CommonMark has it: in both files where this fires on the roots measured
-      // (D216, spike s51), running to the end would drop headings the author wrote.
-      if (fence !== undefined && (longestBareBelow.get(fence.char)?.[i + 1] ?? 0) >= fence.length) {
-        open = fence;
-        continue;
-      }
-
-      const heading = HEADING_RE.exec(line);
-      if (heading === null) continue;
-      const level = (heading[1] ?? '').length;
-      const text = heading[2] ?? '';
-
-      // Track ancestors at every level so folded deep headings still
-      // contribute to the path of later, shallower-or-equal siblings' children.
-      headingStack.splice(level - 1);
-      headingStack[level - 1] = text;
-
-      if (level > maxHeadingDepth) continue; // folds into the current section
-
+    for (const heading of headings) {
+      if (heading.level > maxHeadingDepth) continue; // folds into the current section
       // First boundary heading below line 1 implies a preamble chunk.
-      if (sections.length === 0 && i > 0) {
+      if (sections.length === 0 && heading.line > 1) {
         sections.push({ startLine: 1, symbolName: fileName });
       }
-      const ancestors = headingStack.slice(0, level).filter((t): t is string => t !== undefined);
-      const path = [fileName, ...ancestors].join(' > ');
-      sections.push({ startLine: i + 1, symbolName: path });
+      const path = [fileName, ...heading.ancestors, heading.text].join(' > ');
+      sections.push({ startLine: heading.line, symbolName: path });
     }
 
     // No headings at all — the whole file is one preamble chunk.
@@ -167,6 +130,125 @@ export class MarkdownExtractor implements LanguageExtractor {
     }
     return chunks;
   }
+}
+
+/** One ATX heading as {@link scanMarkdown} found it. */
+export interface MarkdownHeading {
+  /** 1-indexed line of the heading. */
+  readonly line: number;
+  readonly level: number;
+  readonly text: string;
+  /** Texts of the enclosing headings, outermost first; levels a document skips leave no hole. */
+  readonly ancestors: readonly string[];
+  /** Last line before the next heading of any level. */
+  readonly ownEnd: number;
+  /** Last line before the next heading of this level or shallower: the heading's subsections included. */
+  readonly subtreeEnd: number;
+}
+
+/** What one fence- and front-matter-aware pass over a Markdown file finds. */
+export interface MarkdownScan {
+  /** The file's lines; a terminating newline adds no empty last line. */
+  readonly lines: readonly string[];
+  /**
+   * Leading front matter as flat `key → value`. A YAML list under a key reads as
+   * `[a,b]`; anything nested deeper is not represented. Empty when there is none.
+   */
+  readonly frontMatter: ReadonlyMap<string, string>;
+  /** Every ATX heading of every level, in file order. */
+  readonly headings: readonly MarkdownHeading[];
+}
+
+/**
+ * The heading scan behind both the doc chunker and the outline and section
+ * tools, so that a heading the index chunks on is the same heading an outline
+ * shows. Rules are those listed on {@link MarkdownExtractor}.
+ */
+export function scanMarkdown(src: string): MarkdownScan {
+  // A byte-order mark would hide front matter and a heading on line 1 (D217).
+  const lines = src.replace(/^\uFEFF/, '').split('\n');
+  // Drop a trailing empty element produced by a terminating newline so the
+  // last section's end line matches the real last line of the file.
+  if (lines[lines.length - 1] === '') lines.pop();
+
+  const bodyStart = frontMatterEnd(lines);
+  const found: { line: number; level: number; text: string; ancestors: string[] }[] = [];
+  // Last-seen heading text per level (1-indexed). Sparse when a document skips
+  // levels (e.g. `#` straight to `###`) — holes are filtered from paths.
+  const headingStack: (string | undefined)[] = [];
+  const fences = lines.map(parseFence);
+  const longestBareBelow = longestBareFenceBelow(fences);
+  let open: Fence | undefined;
+
+  for (let i = bodyStart; i < lines.length; i++) {
+    const fence = fences[i];
+    if (open !== undefined) {
+      // CommonMark: only a bare fence of the opener's character, at least as long, closes it.
+      if (fence !== undefined && fence.isBare && fence.char === open.char && fence.length >= open.length) {
+        open = undefined;
+      }
+      continue;
+    }
+    // An opener nothing below can close is read as text, not as a fence running to the end
+    // of the file as CommonMark has it: in both files where this fires on the roots measured
+    // (D216, spike s51), running to the end would drop headings the author wrote.
+    if (fence !== undefined && (longestBareBelow.get(fence.char)?.[i + 1] ?? 0) >= fence.length) {
+      open = fence;
+      continue;
+    }
+
+    const heading = HEADING_RE.exec(lines[i] ?? '');
+    if (heading === null) continue;
+    const level = (heading[1] ?? '').length;
+    const text = heading[2] ?? '';
+    headingStack.splice(level - 1);
+    const ancestors = headingStack.filter((t): t is string => t !== undefined);
+    headingStack[level - 1] = text;
+    found.push({ line: i + 1, level, text, ancestors });
+  }
+
+  // One pass with a stack of headings whose subtree is still open: a heading
+  // closes every open one at its level or deeper.
+  const subtreeEnds = found.map(() => lines.length);
+  const openSubtrees: { readonly index: number; readonly level: number }[] = [];
+  found.forEach((heading, index) => {
+    let top = openSubtrees.at(-1);
+    while (top !== undefined && top.level >= heading.level) {
+      subtreeEnds[top.index] = heading.line - 1;
+      openSubtrees.pop();
+      top = openSubtrees.at(-1);
+    }
+    openSubtrees.push({ index, level: heading.level });
+  });
+  const headings = found.map((heading, k): MarkdownHeading => {
+    const next = found[k + 1];
+    return {
+      ...heading,
+      ownEnd: next !== undefined ? next.line - 1 : lines.length,
+      subtreeEnd: subtreeEnds[k] ?? lines.length,
+    };
+  });
+  return { lines, frontMatter: frontMatterFields(lines.slice(1, Math.max(bodyStart - 1, 1))), headings };
+}
+
+/** Flat `key: value` lines, and `- item` lines under a bare `key:` as `[a,b]`. */
+function frontMatterFields(lines: readonly string[]): ReadonlyMap<string, string> {
+  const fields = new Map<string, string>();
+  let lastKey: string | undefined;
+  for (const line of lines) {
+    const pair = FRONT_MATTER_FIELD_RE.exec(line);
+    if (pair !== null) {
+      lastKey = pair[1] ?? '';
+      fields.set(lastKey, pair[2] ?? '');
+      continue;
+    }
+    const item = FRONT_MATTER_ITEM_RE.exec(line);
+    if (item === null || lastKey === undefined) continue;
+    const listed = fields.get(lastKey) ?? '';
+    const items = listed.startsWith('[') && listed.endsWith(']') ? `${listed.slice(1, -1)},` : '';
+    fields.set(lastKey, `[${items}${item[1] ?? ''}]`);
+  }
+  return fields;
 }
 
 // ---------------------------------------------------------------------------
