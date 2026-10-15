@@ -872,7 +872,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
   const CLOSED = -1;
   for (const record of records) {
     const { member } = record;
-    if (member === undefined) continue;
+    if (member === undefined || member.augments === true) continue;
     if (member.madeBy !== undefined) {
       // Both by the file's own evidence: the function as the value its name
       // is, and the type argument as a type. Whether the row is a function
@@ -1001,6 +1001,56 @@ async function insertConstantNames(db: Db, filePath: string, records: readonly E
   for (const batch of chunkRowsForSqlite(rows)) {
     await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
+}
+
+/**
+ * Stores the names the `declare module` blocks of a file declare, each with
+ * the file the block's specifier resolves to. Run for every file before any
+ * call is placed (`insertGraphEdges`): a call is placed by reading the module's
+ * own file, and whether another file adds to what it reads has to be known
+ * whichever file is stored first.
+ */
+async function insertModuleAugmentations(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  const rows: { file_id: number; module_path: string; name: string }[] = [];
+  const file = records.some((record) => record.member?.augments === true)
+    ? await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst()
+    : undefined;
+  if (file === undefined) return;
+  for (const record of records) {
+    if (record.member?.augments !== true || typeof record.toResolvedPath !== 'string') continue;
+    rows.push({ file_id: file.id, module_path: record.toResolvedPath, name: record.member.name });
+  }
+  for (const batch of chunkRowsForSqlite(rows)) {
+    await db.insertInto('module_augmentations').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+}
+
+/** Whether any `declare module` block in the index names a module the index holds. */
+async function hasModuleAugmentations(db: Db): Promise<boolean> {
+  return (await db.selectFrom('module_augmentations').select('file_id').limit(1).executeTakeFirst()) !== undefined;
+}
+
+/**
+ * The rows among `ids` that a `declare module` block of another file adds to:
+ * a class, an interface or a function, or a member of one, whose name a block
+ * names for the module the row's file is. The compiler reads such a name as
+ * the declarations of every file together, and the walks here read one file's
+ * (D186, D192); a call placed by reading such a row is not placed at all.
+ */
+async function augmentedRowsAmong(db: Db, ids: readonly number[]): Promise<{ id: number; file_id: number }[]> {
+  const found: { id: number; file_id: number }[] = [];
+  for (const batch of chunkValuesForSqlite(ids)) {
+    const rows = await db
+      .selectFrom('symbols as s')
+      .innerJoin('files as f', 'f.id', 's.file_id')
+      .innerJoin('module_augmentations as m', 'm.module_path', 'f.path')
+      .select(['s.id', 's.file_id'])
+      .where('s.id', 'in', batch)
+      .where(sql<boolean>`(s.name = m.name OR substr(s.name, 1, length(m.name) + 1) = m.name || '.')`)
+      .execute();
+    found.push(...rows);
+  }
+  return found;
 }
 
 /**
@@ -1149,23 +1199,49 @@ async function insertEdgesReportingUnresolved(
   const callToSeveral = new Map<string, readonly number[]>();
   // The rows a chained call was placed by reading, with the file of each.
   const chainReads = new Map<number, number>();
+  // Whether any block in the index adds to a module's classes or functions is
+  // asked once: most projects have none, and then no call asks further.
+  const watchesAugmentations = await hasModuleAugmentations(db);
   for (const [key, edge] of callEdgesByKey) {
     const placer = importPlacerFor(imports, edge.importModule);
     if (edge.resolution === 'new_expression' && !(await constructsAClass(db, fromFile.id, placer, edge.toName))) continue;
-    const targetId = edge.through !== undefined
-      ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, chainReads)
+    // The rows this call was placed by, kept apart from the other calls' so
+    // that a block adding to one of them drops this call alone.
+    const reads = new Map<number, number>();
+    // The classes a walk up the hierarchy passed: asked about, and not kept as
+    // reads of the file, as they never were.
+    const passed = new Map<number, number>();
+    let targetId = edge.through !== undefined
+      ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, reads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
-        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
+        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed)) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
-        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], chainReads) : null) ??
+        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], reads) : null) ??
         // `f()` where `f` is no function may be a call of a constant bound to a method.
-        (await resolveBoundConstant(db, fromFile.id, placer, edge, chainReads));
-    if (targetId !== null) callToMap.set(key, targetId);
+        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads));
     // Nothing found on a receiver declared with a type: the type may be a
     // union behind a name, whose members declare the method separately.
-    const several = targetId === null && edge.through === undefined
+    let several = targetId === null && edge.through === undefined
       ? await resolveEveryMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))
       : null;
+    if ((targetId !== null || several !== null) && watchesAugmentations) {
+      // Better no edge than a wrong one: a `declare module` block in another
+      // file adds members and overloads to a name the walk read in one file
+      // (D186, D192). The compiler's answer is in a file that has no row here.
+      // A plain call of a function is placed by the file's own import, and
+      // the function it names is where the call goes whichever overload runs.
+      const namesAMember = edge.through === undefined && memberSideOf(edge) !== null;
+      const placed = [...reads.keys(), ...passed.keys(), ...(targetId === null || !namesAMember ? [] : [targetId]), ...(several ?? []), ...(await receiverRowIdOf(db, fromFile.id, placer, edge))];
+      const augmented = await augmentedRowsAmong(db, placed);
+      if (augmented.length > 0) {
+        // Kept like any row a call read, so that a change to the block puts this call right.
+        for (const row of augmented) reads.set(row.id, row.file_id);
+        targetId = null;
+        several = null;
+      }
+    }
+    for (const [id, fileId] of reads) chainReads.set(id, fileId);
+    if (targetId !== null) callToMap.set(key, targetId);
     if (several !== null) callToSeveral.set(key, several);
   }
   // Kept whether or not the walk ended in an edge: a change to any of these
@@ -1299,6 +1375,22 @@ async function insertEdgesReportingUnresolved(
   return unresolved;
 }
 
+/** The modules that a `declare module` block in one of `paths` names, as stored. */
+export async function readAugmentedModules(db: Db, paths: readonly string[]): Promise<string[]> {
+  const modules = new Set<string>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const rows = await db
+      .selectFrom('module_augmentations as m')
+      .innerJoin('files as f', 'f.id', 'm.file_id')
+      .select('m.module_path')
+      .distinct()
+      .where('f.path', 'in', batch)
+      .execute();
+    for (const row of rows) modules.add(row.module_path);
+  }
+  return [...modules];
+}
+
 /**
  * Paths of the files, other than `paths` themselves, that hold an edge or a
  * star re-export row into one of `paths`.
@@ -1413,6 +1505,7 @@ export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void
     .where('owner_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
     .execute();
   await db.deleteFrom('constant_types').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('module_augmentations').where('file_id', '=', file.id).execute();
   await db.deleteFrom('made_constants').where('file_id', '=', file.id).execute();
   await db.deleteFrom('bound_constants').where('file_id', '=', file.id).execute();
   await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
@@ -1490,6 +1583,7 @@ export async function insertGraphEdges(
   }
 
   await inBatches(files, (file) => insertConstantNames(db, file.filePath, file.edges));
+  await inBatches(files, (file) => insertModuleAugmentations(db, file.filePath, file.edges));
   await inBatches(files, async (file) => {
     await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType !== 'RE_EXPORTS' && e.edgeType !== 'POTENTIAL_CALL'));
   });
@@ -1595,6 +1689,23 @@ async function resolveCallTarget(
   }
 }
 
+/**
+ * The row of the class a call written on a receiver names, as the call's rule
+ * places it: the one the compiler reads the member from, whichever class above
+ * it declares the member. None for a call that is not on a class, and for one
+ * through a chain (the rows of a chain are those it read).
+ */
+async function receiverRowIdOf(db: Db, fromFileId: number, placeImport: ImportPlacer, edge: EdgeRecord): Promise<number[]> {
+  const side = memberSideOf(edge);
+  const dot = edge.toName.indexOf('.');
+  if (side === null || dot === -1 || edge.through !== undefined) return [];
+  const className = edge.toName.slice(0, dot);
+  const id = edge.resolution === 'this_method'
+    ? await resolveSameFileScoped(db, fromFileId, className)
+    : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className);
+  return id === null ? [] : [id];
+}
+
 /** The rules whose `toName` is `Class.member`, with `Class` placed by the file's own evidence. */
 const MEMBER_OF_A_CLASS: ReadonlySet<CallerResolution> = new Set<CallerResolution>([
   'this_method',
@@ -1655,6 +1766,7 @@ async function resolveInheritedMember(
   resolution: CallerResolution | undefined,
   toName: string,
   side: MemberSide | null,
+  reads?: Map<number, number>,
 ): Promise<number | null> {
   const dot = toName.indexOf('.');
   if (side === null || dot === -1) return null;
@@ -1673,7 +1785,7 @@ async function resolveInheritedMember(
   const isDeclaredType = resolution === 'field_type' || resolution === 'parameter_type';
   if (own.kind === ALIAS_KIND && (side === 'static' || !isDeclaredType)) return null;
 
-  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set());
+  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set(), reads);
   return typeof found === 'number' ? found : null;
 }
 
@@ -1786,8 +1898,9 @@ function memberAbove(
   member: string,
   side: MemberSide,
   passed: Set<number>,
+  reads?: Map<number, number>,
 ): Promise<number | 'stop' | null> {
-  return firstAbove(db, current, side, methodProbe(db, member, side), passed);
+  return firstAbove(db, current, side, methodProbe(db, member, side), passed, reads);
 }
 
 /**

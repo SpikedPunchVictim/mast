@@ -82,7 +82,11 @@ export class TypeScriptExtractor implements LanguageExtractor {
     const localAliasRecords: EdgeRecord[] = localExportAliases(nodeChildren(tree.rootNode))
       .filter(({ local }) => symbols.some((s) => s.name === local && s.kind !== 'export'))
       .map(({ local, alias }) => ({ fromName: alias, toName: local, edgeType: 'RE_EXPORTS', localAlias: true }));
-    const edges = [...extractEdges(tree, filePath, src), ...reExportEdges, ...localAliasRecords];
+    // A `declare module` block names its module as an import does; the record
+    // carries the file it resolves to, so the store need not resolve it again.
+    const placedEdges = extractEdges(tree, filePath, src).map((e) =>
+      e.member?.augments === true ? { ...e, toResolvedPath: resolver.resolve(e.toName, filePath).resolvedPath } : e);
+    const edges = [...placedEdges, ...reExportEdges, ...localAliasRecords];
 
     // F5 (Stage 3): qualified compounds ("Class.method") for identifier_fts.
     // `searchIdentifiers` phrase-quotes its query term, and identifier_fts'
@@ -1813,6 +1817,7 @@ export function extractEdges(
   if (!isJavaScript) emitMadeConstants(topLevel, edges);
   if (!isJavaScript) emitBoundConstants(topLevel, edges);
   emitExportedNames(topLevel, edges, isJavaScript);
+  emitModuleAugmentations(topLevel, edges);
 
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
@@ -4535,6 +4540,43 @@ function emitExportedNames(topLevel: readonly SyntaxNode[], edges: EdgeRecord[],
           push(name.text, typeName ?? UNTYPED, typeName !== null && made !== null);
         }
       }
+    }
+  }
+}
+
+const AUGMENTABLE_DECLARATION_TYPES: ReadonlySet<string> = new Set([
+  'class_declaration',
+  'abstract_class_declaration',
+  'interface_declaration',
+  'function_signature',
+  'function_declaration',
+]);
+
+/**
+ * A `TYPED_AS` record for each class, interface or function a
+ * `declare module '<specifier>' { … }` block declares. The block adds members
+ * to a class or an interface of the module it names, and overloads to a
+ * function of it, and the module's own file lists none of them: a walk that
+ * reads the file alone commits to a reading the compiler does not make
+ * (D186, D192). The specifier is placed by `extractFile`, which has the
+ * resolver; this only says which names the block declares.
+ */
+function emitModuleAugmentations(topLevel: readonly SyntaxNode[], edges: EdgeRecord[]): void {
+  for (const node of topLevel) {
+    if (nodeType(node) !== 'ambient_declaration') continue;
+    const block = nodeNamedChildren(node)[0];
+    if (block === undefined || nodeType(block) !== 'module') continue;
+    const specifier = block.childForFieldName('name');
+    const body = block.childForFieldName('body');
+    if (specifier === null || nodeType(specifier) !== 'string' || body === null) continue;
+    const module = specifier.text.slice(1, -1);
+    for (const child of nodeNamedChildren(body)) {
+      const declared = nodeType(child) === 'export_statement' ? (nodeNamedChildren(child).find((each) => AUGMENTABLE_DECLARATION_TYPES.has(nodeType(each))) ?? child) : child;
+      if (!AUGMENTABLE_DECLARATION_TYPES.has(nodeType(declared))) continue;
+      const name = declared.childForFieldName('name')?.text;
+      if (name === undefined) continue;
+      const member: TypedMember = { name, isStatic: false, isCall: false, awaited: false, augments: true };
+      edges.push({ fromName: name, fromLine: nodeStartLine(declared), toName: module, edgeType: TYPED_AS, member });
     }
   }
 }

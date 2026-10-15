@@ -627,3 +627,12 @@ Result: `findings.txt`. wrong 249 → 249. agree 210,770 → 210,769: the one pa
 | `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the first version of the fix, then compared with L1's card (`compare.out.txt`). |
 
 Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pair `resolveLink → getWslPath`), and nothing newly wrong. The change does nothing on vscode by design; the tests are the evidence. The guard was later narrowed to JavaScript files, which can only restore edges in vscode's `.ts` (inferred, not re-scored).
+
+## s63 — D186 and D192, module augmentation (`spikes/s63-d186-d192-module-augmentation/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/module-augmentation-edges.test.ts` | The class, interface-overload and function-overload cases, a keep-the-edge guard, and an incremental edit-out/write-back of the block. |
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, then compared with L1's card (`compare.out.txt`). |
+
+Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pair only). vscode has 184 `declare module` blocks; 118 rows were stored, all naming the `'vscode'` shim, and no scored call was placed through them. The change does nothing on vscode by measurement; the tests are the evidence.

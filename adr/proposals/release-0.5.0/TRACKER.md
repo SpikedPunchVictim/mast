@@ -28,10 +28,10 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 |---|---|---|
 | D178 | A value the file declares is read as the type-only import of the same name (S1). | done |
 | D185 | `(await x).run()` on a type with a `then` read as that type, no chain (S1). | open |
-| D186 | A method a module augmentation adds to a class is not seen (S1). | open |
+| D186 | A method a module augmentation adds to a class is not seen (S1). | done |
 | D187 | `Omit<A,'k'> & { k: B }` read as `A` for `k`, parameter and field (S1). | done |
 | D188 | A JSDoc `@type` cast inside a chain in a `.js` file is ignored (S1). | done |
-| D192 | An overload a module augmentation adds to a function is not seen (S1). | open |
+| D192 | An overload a module augmentation adds to a function is not seen (S1). | done |
 | D203 | A scorecard run can build a smaller reference without saying so (S2). | done |
 | D203b | The product's checker pass (`src/graph/checker-resolver.ts`) builds its program from parsed options without `configFilePath`, as the scorecard did, so its `@types` may depend on the directory mast is launched from. Reproduced with the CLI and fixed as D221. | done |
 | D210 | `descriptors.SyncDescriptor0<T>` in a signature is not read; needs the named type's own file ("stage 9b") (S3). | open |

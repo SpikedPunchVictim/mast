@@ -211,6 +211,19 @@ interface ConstantTypesTable {
   readonly type_id: number | null;
 }
 
+/**
+ * A name that a `declare module '<specifier>' { … }` block in `file_id`
+ * declares, with the file the specifier resolves to. The names are those of
+ * the classes, interfaces and functions it adds members or overloads to, which
+ * the module's own file does not list. A specifier that resolves to no
+ * indexed file has no row: nothing in the index can read the name.
+ */
+interface ModuleAugmentationsTable {
+  readonly file_id: number;
+  readonly module_path: string;
+  readonly name: string;
+}
+
 /** A row that a chained call in the file was placed by reading, whether or not it got an edge. */
 interface ChainReadsTable {
   readonly from_file_id: number;
@@ -419,6 +432,7 @@ export interface MastDatabase {
   readonly constant_types: ConstantTypesTable;
   readonly made_constants: MadeConstantsTable;
   readonly bound_constants: BoundConstantsTable;
+  readonly module_augmentations: ModuleAugmentationsTable;
   readonly chain_reads: ChainReadsTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
@@ -532,6 +546,14 @@ CREATE TABLE IF NOT EXISTS bound_constants (
 );
 CREATE INDEX IF NOT EXISTS idx_bound_constants_type ON bound_constants(type_id);
 CREATE INDEX IF NOT EXISTS idx_bound_constants_name ON bound_constants(name);
+
+CREATE TABLE IF NOT EXISTS module_augmentations (
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module_path  TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  PRIMARY KEY (module_path, name, file_id)
+);
+CREATE INDEX IF NOT EXISTS idx_module_augmentations_file ON module_augmentations(file_id);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

@@ -28,6 +28,7 @@ import {
 import {
   clearOutgoingEdges,
   findFilesWithEdgesInto,
+  readAugmentedModules,
   insertGraphEdges,
   insertReExportFiles,
   type FileEdgeData,
@@ -77,10 +78,16 @@ export interface EdgeRepairMemo {
    */
   readonly memberTypes: Map<string, { owner: ClassRef; members: string; isConstant: boolean }>;
   readonly memberTypePaths: Set<string>;
+  /**
+   * The modules that a `declare module` block in a file about to be removed
+   * names. A call that was left unplaced because of the block has no edge to
+   * find its file by, and the block going leaves it right to place.
+   */
+  readonly augmentedModules: Set<string>;
 }
 
 export function newEdgeRepairMemo(): EdgeRepairMemo {
-  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set() };
+  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
 }
 
 /** Reads the member types of the files of `paths` that `memo` does not have yet. */
@@ -122,6 +129,7 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
     const surface = await readExportSurface(db, path);
     if (surface !== null) memo.surfaces.set(path, surface);
   }
+  for (const module of await readAugmentedModules(db, paths)) memo.augmentedModules.add(module);
 }
 
 /** The part of a file's extraction that resolving it again needs. */
@@ -220,6 +228,14 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     extractForReResolve(barrels);
   }
   for (const path of await findFilesWithEdgesInto(db, shadowed)) candidates.add(path);
+  // A `declare module` block added, changed or removed changes what a file
+  // that reads the module may place (D186, D192): the module's own file, and
+  // every file with an edge into it or a row of it read.
+  const augmentedModules = new Set(memo.augmentedModules);
+  for (const file of input.written) {
+    for (const edge of file.edges) if (edge.member?.augments === true && typeof edge.toResolvedPath === 'string') augmentedModules.add(edge.toResolvedPath);
+  }
+  for (const path of [...augmentedModules, ...(await findFilesWithEdgesInto(db, [...augmentedModules]))]) candidates.add(path);
   // Where an import of a deleted or shadowed file points has changed even if
   // the importer names nothing that file exported (D093).
   for (const path of await findImportersOfFiles(db, [...input.deleted, ...shadowed])) candidates.add(path);

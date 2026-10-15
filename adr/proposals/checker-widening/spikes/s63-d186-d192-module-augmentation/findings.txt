@@ -1,0 +1,88 @@
+s63 - D186, D192: a name that a `declare module` block in another file adds to is not read from the file that declares it.
+
+Instruments: module-augmentation-edges.test.ts (new, 5 tests), graph-scorecard on vscode.
+$T = scratch dir, $R = the worktree.
+
+CAUSE (inferred from code, then measured by the red tests)
+  The extractor leaves a `declare module '<spec>' { ... }` block as a block chunk:
+  unwrapAmbient() does not open it (AMBIENT_DECLARATION_TYPES has no module), so no
+  symbol, no signature and no record comes out of it. The walks in populate.ts
+  (methodProbe / firstAbove / resolveInheritedMember / valueThroughChain) read the rows
+  of an owner's name in the owner's file only, so "no other declaration there" was read
+  as "no other declaration".
+
+FIX
+  extractor   emitModuleAugmentations(): a TYPED_AS record (member.augments) for each
+              class, interface and function (incl. overload signatures, under `export`
+              or not) a top-level `declare module '<spec>'` block declares. extractFile
+              places the specifier with the resolver it already holds (toResolvedPath).
+              Why the extractor and not a read of the block chunks: the specifier has to
+              be resolved as an import is, and the chunk is text.
+  store       table module_augmentations(file_id, module_path, name). CREATE TABLE IF NOT
+              EXISTS inside the 1.4.0 schema text; CURRENT_SCHEMA_VERSION is not changed.
+              Written for every file before any call is placed (insertGraphEdges, beside
+              insertConstantNames); cleared with the file's other rows.
+  resolver    per call edge, when the table has any row: the rows the call was placed by
+              (chain reads, the classes an inherited-member walk passed, the receiver's
+              class, and for `Class.member` calls the member found) are asked whether a
+              block adds to one of them (a row named N, or a member `N.x`, in the file that
+              is the block's module). If so the call gets no edge and the row is kept in
+              chain_reads, so that a change to the block puts the call right.
+              A plain call of a function (import / same_file) keeps its edge: the function
+              it names is where the call goes whichever overload runs.
+  incremental rememberBeforeRemoval reads the modules the removed files' blocks named;
+              repairEdgesAfterWrites adds the module's own file and every file with an
+              edge into it or a read of it to the files to resolve again. Pinned by the
+              incremental test (red when that block is removed: "expected [] to deeply
+              equal [ 2 edges ]").
+
+RED (before the fix; tests 1-3, wrong edges present)
+  D186 class        Par.make -> Tool (kept), a6 -> Par.make and a6 -> Tool.run (wrong)
+  D186 interface    use -> Maker.make and use -> Tool.run (wrong)
+  D192 function     go -> Tool.run (wrong)
+  Test 4 (no block / a block of other names) is a guard, green before and after; the
+  first run of it was red on a hand-written list that left out two declaration edges.
+GREEN: 5 of 5 tests in the file; pnpm gate exit 0 (176 files, 2,948 tests).
+
+WHAT A BLOCK DOES AND DOES NOT STOP (S-E)
+  1 member of a class declared in the module, block adds the class        no edge (pinned)
+  2 member of a subclass whose parent the block adds to (D186 shape)      no edge (pinned)
+  3 member of an interface, block adds an overload                        no edge (pinned)
+  4 return of a function the block adds an overload to (D192)             no edge (pinned)
+  5 block names another name, or another module                           edge kept (pinned)
+  6 plain call `make(1)` of the augmented function                        edge to the in-file declaration KEPT, by design
+  7 whole class stops, not only the member the block names                conservative: names are stored, not members
+  NOT handled
+  - `declare global { interface Array<T> { ... } }` and an interface merged across two
+    files with no `declare module`: no record, still read from one file.
+  - an enum, namespace, type alias or constant a block adds to: only class, interface and
+    function names are recorded.
+  - a specifier the resolver does not place on an indexed file (a package in node_modules):
+    no row; nothing in the index reads the name either, so no in-file reading is wrong.
+  - a block whose module is a barrel that re-exports the name: the row names the barrel,
+    not the file that declares the class; not tested, not measured.
+  - a `declare module` nested in a namespace or in another block.
+
+VSCODE (measured, vscode-ref, label D186 against L1 baseline)
+  POTENTIAL_CALL: agree 211,671 -> 211,670, wrong 249 -> 249, lacks 24,429 -> 24,430.
+  The one pair that moved is TerminalLinkResolver.resolveLink -> ITerminalBackend.getWslPath,
+  which D187 moved (agree -> lacks). 0 newly wrong. The compare prints FAIL for that pair.
+  Every other line of the scorecard is unchanged from the baseline.
+  `declare module` blocks in vscode-ref (grep over .ts/.tsx/.mts/.js outside node_modules,
+  `declare module '...'` or "..."): 184 blocks, of which 1 has a relative specifier
+  (extensions/typescript-language-features/src/tsServer/protocol/protocol.d.ts, into
+  node_modules/typescript, not an indexed file) and 150 name 'vscode'. Stored after the
+  index: 118 module_augmentations rows, all for one module,
+  extensions/copilot/src/util/common/test/shims/vscodeTypesShim.ts (the resolver places
+  'vscode' there), from 5 files. No call in the scored set was placed by reading
+  those names, so the change is a no-op on vscode by measurement; the tests are the
+  evidence that it does anything. Index run: 10,180 files, 509 s, 27,694 chain_reads rows.
+  (The chain_reads count of the baseline index was not taken.)
+
+NOT CHECKED
+  tsc was not run on the test fixtures: that the compiler names AugSub.make / Other.run
+  is the ledger rows' claim (measured there). No corpus with relative augmentations was
+  scored; the five corpora of the ledger row were not re-run. Index-time cost of the
+  per-edge check on a project with many augmented names was not measured (the table is
+  read once per file and the per-edge query runs only when it has a row; vscode has rows,
+  and the run took 509 s, inside the 400-900 s range seen for the baseline).

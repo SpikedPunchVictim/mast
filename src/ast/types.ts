@@ -186,6 +186,15 @@ export interface TypedMember {
    * `toName` is the type `tool` is declared with. Stored in `bound_constants`.
    */
   readonly boundTo?: BoundTo;
+  /**
+   * The record is about a name a `declare module '<specifier>' { … }` block of
+   * the file declares (a class, an interface, a function), and about no member:
+   * `name` is the declared name, there is no owner, and the record's `toName`
+   * is the specifier, which `toResolvedPath` places as an import is. Stored in
+   * `module_augmentations`. A name so declared has members and overloads that
+   * the file declaring it does not list (D186, D192).
+   */
+  readonly augments?: true;
 }
 
 /** The method a constant was bound from. */
