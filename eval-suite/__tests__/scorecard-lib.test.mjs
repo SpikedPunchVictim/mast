@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { scoreSets, countsOf, compareScorecards, formatComparison, sourceBesideDeclaration, reExportEnds } from '../scorecard-lib.mjs';
 
-const card = (items) => ({ items });
-const meta = (m) => ({ root: 'r', tsconfig: 'tsconfig.json', prefix: '', scored_typescript_files: 3, ...m });
+const meta = (m) => ({ root: 'r', tsconfig: 'tsconfig.json', prefix: '', scored_typescript_files: 3, scored_files: ['a.ts'], repeated_symbol_keys: {}, ...m });
+const card = (items) => ({ meta: meta({}), items });
 const buckets = (b) => ({ agree: [], wrong: [], lacks: [], extra: [], unjudged: [], ...b });
 
 describe('scoreSets', () => {
@@ -108,11 +108,30 @@ describe('compareScorecards', () => {
 
   it('refuses a scorecard that scored no file', () => {
     const before = { meta: meta({}), items: {} };
-    const after = { meta: meta({ scored_typescript_files: 0 }), items: {} };
+    const after = { meta: meta({ scored_typescript_files: 0, scored_files: [] }), items: {} };
 
     const result = compareScorecards(before, after);
 
     expect(result.refused).toEqual([expect.stringContaining('no file')]);
+    expect(result.pass).toBe(false);
+  });
+
+  // D252: only the second card was checked, so an empty first card was refused for
+  // the program it built instead.
+  it('refuses a first scorecard that scored no file, for that reason (D252)', () => {
+    const before = { meta: meta({ corpus_hash: 'h', scored_typescript_files: 0, scored_files: [], program_files_hash: 'x' }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'h', program_files_hash: 'y' }), items: {} };
+
+    expect(compareScorecards(before, after).refused).toEqual(['the first scorecard scored no file']);
+  });
+
+  // D250: with no meta on either side every refusal and every loss was skipped.
+  it.each([['first', 'before'], ['second', 'after']])('refuses when the %s scorecard has no meta (D250)', (label, side) => {
+    const bare = { items: {} };
+
+    const result = compareScorecards(side === 'before' ? bare : card({}), side === 'after' ? bare : card({}));
+
+    expect(result.refused).toEqual([`the ${label} scorecard has no meta`]);
     expect(result.pass).toBe(false);
   });
 
@@ -141,11 +160,57 @@ describe('compareScorecards', () => {
     expect(result.pass).toBe(false);
   });
 
-  it('does not fail on more repeated rows when the corpus changed', () => {
-    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1 }), items: {} };
-    const after = { meta: meta({ corpus_hash: 'k', repeated_symbol_rows: 2 }), items: {} };
+  it('does not fail on a key that repeats for the first time when the corpus changed', () => {
+    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1, repeated_symbol_keys: { 'method a.ts:A.x': 1 } }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'k', repeated_symbol_rows: 2, repeated_symbol_keys: { 'method a.ts:A.x': 1, 'method a.ts:A.y': 1 } }), items: {} };
 
     expect(compareScorecards(before, after).pass).toBe(true);
+  });
+
+  // D249: the rise was checked only over the same corpus, and a baseline never shares
+  // its corpus with a later run, so a third accessor row passed against it.
+  it('fails when a key that already repeated gains a row, when the corpus changed (D249)', () => {
+    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1, repeated_symbol_keys: { 'method a.ts:A.x': 1 } }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'k', repeated_symbol_rows: 2, repeated_symbol_keys: { 'method a.ts:A.x': 2 } }), items: {} };
+
+    const result = compareScorecards(before, after);
+
+    expect(result.repeatedKeysRose).toEqual([{ key: 'method a.ts:A.x', before: 1, after: 2 }]);
+    expect(result.pass).toBe(false);
+  });
+
+  it('fails when two repeated keys trade rows over the same corpus, though the total is unchanged (D249)', () => {
+    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1, repeated_symbol_keys: { 'method a.ts:A.x': 1 } }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1, repeated_symbol_keys: { 'method a.ts:A.y': 1 } }), items: {} };
+
+    expect(compareScorecards(before, after).repeatedKeysRose).toEqual([{ key: 'method a.ts:A.y', before: 0, after: 1 }]);
+  });
+
+  // D249: the reference is built over the files mast scored, so a file mast stops
+  // indexing takes its keys out of both sides, and over a changed corpus that read as a move.
+  it('fails when a file scored before is not scored now, when the corpus changed (D249)', () => {
+    const before = { meta: meta({ corpus_hash: 'one', scored_files: ['a.ts', 'scripts/tool.ts'] }), items: { calls: buckets({ agree: ['scripts/tool.ts:tool > a.ts:f'] }) } };
+    const after = { meta: meta({ corpus_hash: 'two', scored_files: ['a.ts'] }), items: { calls: buckets({}) } };
+
+    const result = compareScorecards(before, after);
+
+    expect(result.filesNoLongerScored).toEqual(['scripts/tool.ts']);
+    expect(result.pass).toBe(false);
+  });
+
+  it('names the files no longer scored in the verdict', () => {
+    const before = { meta: meta({ scored_files: ['a.ts', 'b.ts'] }), items: {} };
+    const after = { meta: meta({ scored_files: ['a.ts'] }), items: {} };
+
+    expect(formatComparison(compareScorecards(before, after))).toContain('b.ts');
+  });
+
+  it('refuses a scorecard that does not record the files it scored', () => {
+    const { scored_files: _omitted, ...old } = meta({});
+
+    const result = compareScorecards({ meta: old, items: {} }, card({}));
+
+    expect(result.refused).toEqual([expect.stringContaining('files it scored')]);
   });
 
   // D203: one run of four over the same corpus built a program of 1337 files where the
@@ -199,6 +264,18 @@ describe('compareScorecards', () => {
       const old = { meta: meta({ corpus_hash: 'one', program_source_files: 1451 }), items: {} };
 
       expect(compareScorecards(old, { meta: meta(same), items: {} }).pass).toBe(true);
+    });
+
+    // D251: the program is built from the files mast scored, so mast dropping a file
+    // changed it, and the refusal blamed the reference and hid the losses.
+    it('does not refuse when the program differs because mast scored a different set of files (D251)', () => {
+      const before = { meta: meta({ ...same, scored_files: ['a.ts', 'src/use.ts'] }), items: { 'file: indexed': buckets({ agree: ['a.ts', 'src/use.ts'] }) } };
+      const after = { meta: meta({ ...same, scored_files: ['a.ts'], program_files_hash: 'bbb' }), items: { 'file: indexed': buckets({ agree: ['a.ts'], lacks: ['src/use.ts'] }) } };
+
+      const result = compareScorecards(before, after);
+
+      expect(result.refused).toEqual([]);
+      expect(result.lostAgree).toEqual([{ item: 'file: indexed', key: 'src/use.ts', now: 'lacks' }]);
     });
 
     it('says in the verdict that the cards are not comparable', () => {
@@ -299,6 +376,28 @@ describe('reExportEnds', () => {
 
   it('follows a marker that leads to a marker to the declaration at the end', () => {
     const ends = reExportEnds([{ from_id: 1, to_id: 4 }, { from_id: 4, to_id: 3 }], symbols);
+
+    expect(ends.filter((e) => e.fromId === 1).map((e) => e.endId)).toEqual([3]);
+  });
+
+  // D248: D225's walk returned on an id it had seen without a pair, so a wrong edge
+  // that closes a cycle was not reported at all.
+  it('reports a marker whose edge leads back to itself', () => {
+    const ends = reExportEnds([{ from_id: 1, to_id: 2 }, { from_id: 1, to_id: 1 }], symbols);
+
+    expect(ends.map((e) => [e.fromId, e.endId])).toEqual([[1, 2], [1, 1]]);
+  });
+
+  it('reports a marker whose chain leads back into itself through another marker', () => {
+    const ends = reExportEnds([{ from_id: 1, to_id: 2 }, { from_id: 1, to_id: 4 }, { from_id: 4, to_id: 1 }], symbols);
+
+    expect(ends.filter((e) => e.fromId === 1).map((e) => e.endId)).toEqual([2, 1]);
+  });
+
+  it('reports a declaration reached along two paths once', () => {
+    const five = new Map([...symbols, [5, { kind: 'export' }]]);
+
+    const ends = reExportEnds([{ from_id: 1, to_id: 4 }, { from_id: 1, to_id: 5 }, { from_id: 4, to_id: 3 }, { from_id: 5, to_id: 3 }], five);
 
     expect(ends.filter((e) => e.fromId === 1).map((e) => e.endId)).toEqual([3]);
   });

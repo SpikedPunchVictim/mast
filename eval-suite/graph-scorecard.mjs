@@ -156,6 +156,8 @@ function runScore({ flags }) {
   const mastSymbols = {};
   const mastExported = new Map();
   let repeatedRows = 0;
+  /** `<kind> <key>` -> rows beyond the first, so a comparison can say which key gained one (D249). */
+  const repeatedByKey = new Map();
   /**
    * Keys that name more than one declaration row: a static and an instance member of one
    * name, a getter and a setter, a class merged with an interface, a type and a value of
@@ -172,7 +174,10 @@ function runScore({ flags }) {
     }
     if (!scoredPaths.has(s.path)) continue;
     const kindKeys = (mastSymbols[s.kind] ??= new Set());
-    if (kindKeys.has(key)) repeatedRows++;
+    if (kindKeys.has(key)) {
+      repeatedRows++;
+      repeatedByKey.set(`${s.kind} ${key}`, (repeatedByKey.get(`${s.kind} ${key}`) ?? 0) + 1);
+    }
     kindKeys.add(key);
     if (s.kind !== 'export') mastExported.set(key, mastExported.get(key) === true || s.is_exported === 1);
   }
@@ -754,6 +759,8 @@ function runScore({ flags }) {
       config_errors: configErrors,
       workspace_packages_mapped_to_source: workspacePackages,
       scored_typescript_files: scored.length,
+      // D249: the reference is built over these, so one mast stops indexing leaves both sides.
+      scored_files: scored.map((f) => f.path).sort(),
       tsconfig_files: configFiles.length,
       corpus_hash: corpusHash.digest('hex'),
       program_source_files: program.getSourceFiles().length,
@@ -763,6 +770,7 @@ function runScore({ flags }) {
       // Any other outside file keeps its absolute path, and then differs per machine.
       program_files_hash: programFilesHash(program.getSourceFiles().map((sf) => sf.fileName)),
       repeated_symbol_rows: repeatedRows,
+      repeated_symbol_keys: Object.fromEntries([...repeatedByKey].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
       wall_ms: Date.now() - started,
       peak_rss_mb: Math.round(process.resourceUsage().maxRSS / 1024),
     },
@@ -776,7 +784,9 @@ function runScore({ flags }) {
   console.log(formatScorecard({ items: card.breakdowns }));
   console.log('\nSeen by the compiler and given no line item:');
   for (const [what, n] of Object.entries(card.notes)) console.log(`  ${String(n).padStart(7)}  ${what}`);
-  console.log(`\n${JSON.stringify(card.meta)}\nwritten: ${out}`);
+  // The file list runs to thousands of paths on a large corpus; it is in the card.
+  const { scored_files: _scoredFiles, ...printedMeta } = card.meta;
+  console.log(`\n${JSON.stringify(printedMeta)}\nwritten: ${out}`);
   if (scored.length === 0) {
     console.error(`no indexed TypeScript file under ${JSON.stringify(prefix)}: nothing was scored`);
     process.exit(2);

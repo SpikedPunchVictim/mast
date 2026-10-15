@@ -75,11 +75,19 @@ function stateOfEachKey(buckets) {
  *   - `newUnverified`: a key that arrives in `unjudged` or `extra`, which is something
  *     mast stores and the reference does not confirm
  *   - `refused`: the two scorecards are not of the same corpus (`meta.root`, `tsconfig`,
- *     `prefix`), the second scored no file, or either was built over a tsconfig with
- *     errors. Checked only when both carry `meta`.
+ *     `prefix`), either scored no file, either was built over a tsconfig with errors, or
+ *     either has no `meta` or no `meta.scored_files` to check the rest against (D250).
+ *   - `filesNoLongerScored`: a file the first run scored that the second did not. The
+ *     reference is built over the files mast scored, so a file mast stops indexing takes
+ *     its keys out of both sides, and over a changed corpus that read as a move (D249). A
+ *     file deleted from the corpus is listed too: the operator says which it was.
  *   - `repeatedRowsRose`: over the same corpus, more symbol rows share a key than before
  *     (`meta.repeated_symbol_rows`). The line item for repeated keys leaves out a declared
  *     accessor pair, so a third row of one passed without this (D226).
+ *   - `repeatedKeysRose`: a key with more rows than before (`meta.repeated_symbol_keys`).
+ *     Over a changed corpus only a key that already repeated counts, as new code may
+ *     declare a new pair; over the same corpus any key does, so two keys trading rows at
+ *     an equal total are seen (D249).
  */
 export function compareScorecards(before, after) {
   const refused = refusalsOf(before.meta, after.meta);
@@ -111,8 +119,30 @@ export function compareScorecards(before, after) {
     rows.push({ item, before: wasCounts, after: nowCounts, delta, moves });
   }
   const repeatedRowsRose = isSameCorpus ? repeatedRowsRise(before.meta, after.meta) : null;
-  const pass = refused.length === 0 && lostAgree.length === 0 && newWrong.length === 0 && newUnverified.length === 0 && repeatedRowsRose === null;
-  return { rows, lostAgree, newWrong, newUnverified, refused, repeatedRowsRose, pass };
+  const repeatedKeysRose = repeatedKeysRise(before.meta, after.meta, isSameCorpus);
+  const filesNoLongerScored = filesDropped(before.meta, after.meta);
+  const pass = refused.length === 0 && lostAgree.length === 0 && newWrong.length === 0 && newUnverified.length === 0
+    && repeatedRowsRose === null && repeatedKeysRose.length === 0 && filesNoLongerScored.length === 0;
+  return { rows, lostAgree, newWrong, newUnverified, refused, repeatedRowsRose, repeatedKeysRose, filesNoLongerScored, pass };
+}
+
+/** Files the first card scored and the second did not, sorted. Empty when either lacks the list. */
+function filesDropped(before, after) {
+  if (!Array.isArray(before?.scored_files) || !Array.isArray(after?.scored_files)) return [];
+  const now = new Set(after.scored_files);
+  return before.scored_files.filter((f) => !now.has(f)).sort();
+}
+
+/** Keys with more repeated rows than before; see `compareScorecards` for which keys count. */
+function repeatedKeysRise(before, after, isSameCorpus) {
+  const was = before?.repeated_symbol_keys ?? {};
+  const now = after?.repeated_symbol_keys ?? {};
+  const rose = [];
+  for (const key of Object.keys(now).sort()) {
+    const from = was[key] ?? 0;
+    if (now[key] > from && (from > 0 || isSameCorpus)) rose.push({ key, before: from, after: now[key] });
+  }
+  return rose;
 }
 
 /** The two counts of repeated symbol rows when the second is higher, otherwise null. */
@@ -122,14 +152,21 @@ function repeatedRowsRise(before, after) {
   return typeof was === 'number' && typeof now === 'number' && now > was ? { before: was, after: now } : null;
 }
 
-/** Why two scorecards cannot be compared, from their `meta`. Empty when either has none. */
+/** Why two scorecards cannot be compared, from their `meta`. */
 function refusalsOf(before, after) {
-  if (before === undefined || after === undefined) return [];
+  // D250: a card with no meta skipped every check below and every loss, and passed.
+  const missing = [['first', before], ['second', after]].filter(([, m]) => m === undefined).map(([label]) => `the ${label} scorecard has no meta`);
+  if (missing.length > 0) return missing;
   const reasons = [];
   for (const field of ['root', 'tsconfig', 'prefix']) {
     if (before[field] !== after[field]) reasons.push(`${field} differs: ${JSON.stringify(before[field])} and ${JSON.stringify(after[field])}`);
   }
-  if (after.scored_typescript_files === 0) reasons.push('the second scorecard scored no file');
+  const empty = [['first', before], ['second', after]].filter(([, m]) => m.scored_typescript_files === 0);
+  // D252: an empty card's program differs from any other, and that refusal named the wrong cause.
+  if (empty.length > 0) return [...reasons, ...empty.map(([label]) => `the ${label} scorecard scored no file`)];
+  for (const [label, card] of [['first', before], ['second', after]]) {
+    if (!Array.isArray(card.scored_files)) reasons.push(`the ${label} scorecard does not record the files it scored; run it again with this scorer`);
+  }
   // `run` writes the card and exits 2 over tsconfig errors; the exit code is not
   // what an operator reading the comparison sees (D227).
   for (const [label, card] of [['first', before], ['second', after]]) {
@@ -142,8 +179,8 @@ function refusalsOf(before, after) {
 /**
  * D203: two runs over the same files (`corpus_hash`) built programs of 1451 and 1337 files,
  * and the smaller one's reference lacked three pairs. `corpus_hash` covers the files
- * scored, not the files the compiler pulled in (declarations, `@types`, anything outside
- * the corpus), so it cannot see this.
+ * the tsconfig names, not the files the compiler pulled in (declarations, `@types`,
+ * anything outside the corpus), so it cannot see this.
  *
  * Refused rather than failed: with the same inputs the program should be the same, so a
  * difference is the reference changing under the measurement, and every move in the
@@ -157,6 +194,11 @@ function refusalsOf(before, after) {
  */
 function programRefusalsOf(before, after) {
   if (before.corpus_hash === undefined || before.corpus_hash !== after.corpus_hash) return [];
+  // D251: the program is built from the files mast scored, so when those differ the
+  // program differs because of mast, not the reference. The comparison then reports
+  // the files and the keys lost with them instead of refusing.
+  if (Array.isArray(before.scored_files) && Array.isArray(after.scored_files)
+    && before.scored_files.join('\0') !== after.scored_files.join('\0')) return [];
   if (before.program_files_hash !== undefined && after.program_files_hash !== undefined) {
     return before.program_files_hash === after.program_files_hash
       ? []
@@ -210,8 +252,11 @@ export function formatComparison(comparison, { keysPerMove = 20 } = {}) {
       ? 'PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.'
       : (comparison.refused ?? []).length > 0
         ? `FAIL: not comparable: ${comparison.refused.join('; ')}.`
-        : `FAIL: ${comparison.lostAgree.length} that agreed no longer do, ${comparison.newWrong.length} newly wrong, ${(comparison.newUnverified ?? []).length} newly unjudged or extra${comparison.repeatedRowsRose ? `, symbol rows sharing a key rose from ${comparison.repeatedRowsRose.before} to ${comparison.repeatedRowsRose.after}` : ''}.`,
+        : `FAIL: ${comparison.lostAgree.length} that agreed no longer do, ${comparison.newWrong.length} newly wrong, ${(comparison.newUnverified ?? []).length} newly unjudged or extra${comparison.repeatedRowsRose ? `, symbol rows sharing a key rose from ${comparison.repeatedRowsRose.before} to ${comparison.repeatedRowsRose.after}` : ''}${(comparison.repeatedKeysRose ?? []).length > 0 ? `, ${comparison.repeatedKeysRose.length} key(s) gained a repeated row` : ''}${(comparison.filesNoLongerScored ?? []).length > 0 ? `, ${comparison.filesNoLongerScored.length} file(s) no longer scored` : ''}.`,
   );
+  for (const r of comparison.repeatedKeysRose ?? []) lines.push(`  repeated rows: ${r.key}: ${r.before} -> ${r.after}`);
+  // Deleted from the corpus, or no longer indexed by mast: only the operator can say which.
+  for (const f of comparison.filesNoLongerScored ?? []) lines.push(`  no longer scored (deleted, or mast stopped indexing it): ${f}`);
   return lines.join('\n');
 }
 
@@ -251,12 +296,24 @@ export function reExportEnds(edges, symbolById) {
   const ends = [];
   for (const [fromId, targets] of next) {
     const seen = new Set();
+    // The markers on the path being walked. An edge back to one of them closes a cycle,
+    // which no correct chain has, so it is reported as an end on that marker. Returning
+    // on any seen id, as D225's walk did, hid it (D248); a declaration reached along a
+    // second path is still reported once.
+    const onPath = new Set([fromId]);
     const walk = (id, hops) => {
       const row = symbolById.get(id);
-      if (row === undefined || seen.has(id)) return;
+      if (row === undefined) return;
+      if (onPath.has(id)) {
+        ends.push({ fromId, endId: id });
+        return;
+      }
+      if (seen.has(id)) return;
       seen.add(id);
       if (row.kind === 'export' && next.has(id) && hops < MAX_RE_EXPORT_HOPS) {
+        onPath.add(id);
         for (const to of next.get(id)) walk(to, hops + 1);
+        onPath.delete(id);
         return;
       }
       ends.push({ fromId, endId: id });
