@@ -1,8 +1,16 @@
-# 0.5.1 — work deferred from 0.5.0, and what is still open
+# 0.6.0 — work deferred from 0.5.0, and what is still open
 
 Assembled 2026-10-15 at HEAD `e5c1d00` (`chore(release): 0.5.0`). This is an **enumeration**, not a
 plan: no priorities, estimates or order are set here. Where the spike that diagnosed an item ranked
 it, the ranking is quoted as the spike's, not as this file's.
+
+> **Renumbered 2026-10-15, before any of it was built.** Every item below was deferred to "0.5.1",
+> and that is still how the decisions that deferred them read — `adr/022-2026-10-14-worktree-index.md:25`,
+> the `release-0.5.0` tracker, the s68 `findings.txt`. Those are dated records and are left as they
+> stand; the `Status` column quotes them verbatim. The release they now point at is **0.6.0**,
+> because the resolver widening in §1 stores call edges that were not stored before, so it changes
+> what `verified_callers` and `mast_rename_impact` return. That is a feature, not a patch, and the
+> version was raised when it entered scope. Nothing else about the list changed.
 
 ## How the list was assembled
 
