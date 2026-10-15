@@ -28,6 +28,10 @@
  * (D087, D096) leaves the two graphs equal. The second part of the output is there for
  * that: for the final tree it counts the imported names the resolver could not find, so
  * a gap shows as a number that moves between runs instead of as silence.
+ *
+ * What it compares is named rather than described: `DUMPED_TABLES` below for the tables it
+ * reads a line from, `TABLES_WITHOUT_LINES` for the rest of the schema with the reason, and
+ * a run whose schema holds a table in neither list fails instead of passing unexamined.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -113,7 +117,7 @@ export function diffDumps(replayed, full) {
 const lines = (n) => (n === 1 ? '1 line' : `${n} lines`);
 
 /** Pass or fail, with every reason for a fail. */
-export function verdictOf({ missing, extra, pendingRepairs, staleFiles, steps, runsThatWroteAFile }) {
+export function verdictOf({ missing, extra, pendingRepairs, staleFiles, steps, runsThatWroteAFile, unclassifiedTables }) {
   const reasons = [];
   if (steps === 0) reasons.push('no commit was replayed');
   // A replay in which no run wrote a file compared a full index with a full index: the
@@ -121,6 +125,13 @@ export function verdictOf({ missing, extra, pendingRepairs, staleFiles, steps, r
   // reported and left out of the verdict (D232). Absent, it fails too rather than reading
   // as a pass — for a check, silence is the wrong way to be wrong.
   if (!runsThatWroteAFile) reasons.push('no run of the replay wrote a file, so the incremental path was never exercised');
+  // The dump reads a named set of tables, and the schema can grow past it. A table in
+  // neither list is rows nothing compared, which is what the dump's old claim of covering
+  // "every row of an index a tool reads" concealed (D229). Absent fails, as above.
+  if (unclassifiedTables === undefined) reasons.push('nothing said which tables of the schema the dump reads, so what it compared is unknown');
+  else if (unclassifiedTables.length > 0) {
+    reasons.push(`${unclassifiedTables.length} table(s) of the schema the dump does not classify: ${unclassifiedTables.join(', ')}`);
+  }
   if (missing > 0) reasons.push(`${lines(missing)} of the full index ${missing === 1 ? 'is' : 'are'} missing after the replay`);
   if (extra > 0) reasons.push(`${lines(extra)} after the replay ${extra === 1 ? 'is' : 'are'} not in the full index`);
   if (pendingRepairs > 0) reasons.push(`${pendingRepairs} edge repairs were still pending when the graphs were compared`);
@@ -141,19 +152,85 @@ export function classifyImportedName({ importRow, edgeStored }) {
 const textHash = (text) => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
 /**
+ * The tables `dumpGraph` reads a line from. Every table of the schema is either here or in
+ * `TABLES_WITHOUT_LINES`; `unclassifiedTables` fails the run over one in neither.
+ */
+export const DUMPED_TABLES = [
+  'files', 'symbols', 'edges', 'imports', 'chunks', 'chunk_fts', 'identifier_fts',
+  're_export_files', 'reexport_aliases', 'star_reexport_unresolved',
+  'member_types', 'constant_types', 'made_constants', 'bound_constants',
+  'module_augmentations', 'chain_reads',
+];
+
+/** The tables of the schema no line is written for, and why each is left out. */
+export const TABLES_WITHOUT_LINES = {
+  // `mast status` reports these, and `verdictOf` fails while any is still waiting, so a
+  // pending repair cannot pass unnoticed without a line per row.
+  edge_repair_pending: 'the verdict fails while `mast status` reports a repair still pending',
+  // Written by a tool call, not by an index run. Nothing here calls a tool.
+  metrics: 'tool-call telemetry, which no index run writes',
+  metrics_daily: 'tool-call telemetry, which no index run writes',
+  // The `--checker` pass's cache. The replay never runs that pass, and `dumpGraph` leaves
+  // its edges out of the edge query for the same reason.
+  checker_verdicts: 'the `--checker` pass cache, and the replay never runs that pass',
+};
+
+/**
+ * Of `tables`, those that are in neither list: the schema grew and the dump has not said
+ * what it does about the new one. Empty is the only pass (D229).
+ */
+export function unclassifiedTables(tables, dumped = DUMPED_TABLES, withoutLines = TABLES_WITHOUT_LINES) {
+  const known = new Set([...dumped, ...Object.keys(withoutLines)]);
+  return [...tables].filter((name) => !known.has(name)).sort();
+}
+
+/**
+ * The tables of a schema, given the rows of `sqlite_master`. FTS5's virtual tables hold no
+ * rows of their own, and the five shadow tables it makes under each are that same storage
+ * seen from below, so both are left out; so is SQLite's own `sqlite_*`.
+ */
+export function realTablesOf(masterRows) {
+  const virtual = masterRows.filter((r) => (r.sql ?? '').startsWith('CREATE VIRTUAL TABLE')).map((r) => r.name);
+  return masterRows
+    .map((r) => r.name)
+    .filter((name) => !name.startsWith('sqlite_'))
+    .filter((name) => !virtual.includes(name) && !virtual.some((v) => name.startsWith(`${v}_`)))
+    .sort();
+}
+
+/**
  * One line per stored row, by name and path, never by id. Every column a tool reads is in
  * its line, so a row that an incremental run left as it was shows as a difference (D134).
- * `chunks.file_mtime` is left out: it differs between two indexes of one tree.
+ *
+ * Left out, because two indexes of one tree measured differently on them (2026-10-15, an
+ * index of three files against one that had taken an edit and the revert of it):
+ * `files.mtime` and the four `files` FTS bounds, which the block allocator hands out and
+ * which therefore record the history rather than the tree. `chunk_fts` and
+ * `identifier_fts` are keyed by `chunk_id` and not by FTS5's rowid for the same reason —
+ * that rowid is a block of the allocator's, and it moves.
  */
-export function linesOf({ edges, stars, imports, symbols, reexportAliases, unresolvedStars, chunks }) {
+export function linesOf({
+  files, symbols, edges, imports, chunks, chunkFts, identifierFts,
+  stars, reexportAliases, unresolvedStars,
+  memberTypes, constantTypes, madeConstants, boundConstants, moduleAugmentations, chainReads,
+}) {
   return [
-    ...edges.map((e) => `edge|${e.t}|${e.r}|${e.fp}:${e.fn}@${e.fl}|${e.tp}:${e.tn}@${e.tl}|${e.cl ?? ''}|${e.cx ?? ''}`),
-    ...stars.map((s) => `star|${s.f}|${s.t}`),
+    ...files.map((f) => `file|${f.p}|${f.l}|${f.w}`),
+    ...symbols.map((s) => `symbol|${s.k}|${s.p}:${s.n}@${s.l}|${s.x}|${s.d ?? ''}|${s.b ?? ''}|${s.fd ?? ''}|${s.st ?? ''}|${s.dx ?? ''}`),
+    ...edges.map((e) => `edge|${e.t}|${e.r}|${e.fp}:${e.fn}@${e.fl}|${e.tp}:${e.tn}@${e.tl}|${e.cl ?? ''}|${e.cx ?? ''}|${e.oo ?? ''}`),
     ...imports.map((i) => `import|${i.f}|${i.m}|${i.s}|${i.x}|${i.p}|${i.a ?? ''}|${i.ea ?? ''}`),
-    ...symbols.map((s) => `symbol|${s.k}|${s.p}:${s.n}@${s.l}|${s.x}|${s.d ?? ''}|${s.b ?? ''}`),
+    ...chunks.map((c) => `chunk|${c.f}:${c.sl}-${c.el}|${c.id}|${c.t}|${c.n ?? ''}|${c.pn ?? ''}|${c.x}|${c.lg}|${textHash(c.c)}`),
+    ...chunkFts.map((r) => `chunk_fts|${r.f}|${r.c}|${r.n ?? ''}|${textHash(r.t)}`),
+    ...identifierFts.map((r) => `identifier_fts|${r.f}|${r.c}|${r.i}`),
+    ...stars.map((s) => `star|${s.f}|${s.t}`),
     ...reexportAliases.map((a) => `reexport_alias|${a.f}|${a.e}|${a.s}`),
     ...unresolvedStars.map((u) => `unresolved_star|${u.f}|${u.m}`),
-    ...chunks.map((c) => `chunk|${c.f}:${c.sl}-${c.el}|${c.t}|${c.n ?? ''}|${c.pn ?? ''}|${c.x}|${textHash(c.c)}`),
+    ...memberTypes.map((m) => `member_type|${m.f}:${m.o}|${m.m}|${m.st}|${m.c}|${m.aw}|${m.se}|${m.tf}:${m.tn}@${m.tl}|${m.arg ?? ''}|${m.ta ?? ''}|${m.p}`),
+    ...constantTypes.map((c) => `constant_type|${c.f}:${c.n}|${c.ty}`),
+    ...madeConstants.map((c) => `made_constant|${c.f}:${c.n}|${c.x}|${c.mf}:${c.mn}@${c.ml}|${c.tf}:${c.tn}@${c.tl}`),
+    ...boundConstants.map((c) => `bound_constant|${c.f}:${c.n}|${c.x}|${c.m}|${c.tf}:${c.tn}@${c.tl}`),
+    ...moduleAugmentations.map((a) => `module_augmentation|${a.f}|${a.m}|${a.n}`),
+    ...chainReads.map((r) => `chain_read|${r.f}|${r.tf}:${r.tn}@${r.tl}`),
   ];
 }
 
@@ -167,15 +244,23 @@ async function loadMast() {
   return { resolveConfig, openDatabase, sql, extractFile, walkProject };
 }
 
-/** Every row of an index a tool reads, as `linesOf` writes it. */
+/**
+ * Every row of the index that an index run writes, as `linesOf` writes it, and the tables
+ * of the schema that are in neither `DUMPED_TABLES` nor `TABLES_WITHOUT_LINES`.
+ */
 async function dumpGraph(mast, stateDir) {
   const { openDatabase, sql } = mast;
   const db = openDatabase(stateDir);
   try {
+    const unclassified = unclassifiedTables(realTablesOf(
+      (await sql`SELECT name, sql FROM sqlite_master WHERE type = 'table'`.execute(db)).rows,
+    ));
+    const files = await sql`
+      SELECT path AS p, language AS l, COALESCE(written_by, '') AS w FROM files`.execute(db);
     const edges = await sql`
       SELECT e.edge_type AS t, COALESCE(e.resolution, '') AS r,
              ff.path AS fp, fs.name AS fn, fs.line AS fl, tf.path AS tp, ts.name AS tn, ts.line AS tl,
-             e.call_line AS cl, e.context AS cx
+             e.call_line AS cl, e.context AS cx, e.one_of AS oo
       FROM edges e
       JOIN symbols fs ON fs.id = e.from_id JOIN files ff ON ff.id = fs.file_id
       JOIN symbols ts ON ts.id = e.to_id   JOIN files tf ON tf.id = ts.file_id
@@ -189,7 +274,8 @@ async function dumpGraph(mast, stateDir) {
       FROM imports i JOIN files f ON f.id = i.file_id`.execute(db);
     const symbols = await sql`
       SELECT s.kind AS k, f.path AS p, s.name AS n, s.line AS l, s.is_exported AS x,
-             s.declaration_hash AS d, s.body_hash AS b
+             s.declaration_hash AS d, s.body_hash AS b, s.fields AS fd, s.is_static AS st,
+             s.is_default_export AS dx
       FROM symbols s JOIN files f ON f.id = s.file_id`.execute(db);
     const reexportAliases = await sql`
       SELECT f.path AS f, a.exported_name AS e, a.source_name AS s
@@ -197,12 +283,57 @@ async function dumpGraph(mast, stateDir) {
     const unresolvedStars = await sql`
       SELECT f.path AS f, u.module AS m FROM star_reexport_unresolved u JOIN files f ON f.id = u.file_id`.execute(db);
     const chunks = await sql`
-      SELECT file_path AS f, start_line AS sl, end_line AS el, chunk_type AS t, symbol_name AS n,
-             parent_symbol AS pn, is_exported AS x, content AS c FROM chunks`.execute(db);
-    return linesOf({
-      edges: edges.rows, stars: stars.rows, imports: imports.rows, symbols: symbols.rows,
-      reexportAliases: reexportAliases.rows, unresolvedStars: unresolvedStars.rows, chunks: chunks.rows,
-    });
+      SELECT file_path AS f, chunk_id AS id, start_line AS sl, end_line AS el, chunk_type AS t,
+             symbol_name AS n, parent_symbol AS pn, is_exported AS x, language AS lg, content AS c
+      FROM chunks`.execute(db);
+    const chunkFts = await sql`
+      SELECT file_path AS f, chunk_id AS c, symbol_name AS n, content AS t FROM chunk_fts`.execute(db);
+    const identifierFts = await sql`
+      SELECT file_path AS f, chunk_id AS c, identifiers AS i FROM identifier_fts`.execute(db);
+    const memberTypes = await sql`
+      SELECT of.path AS f, o.name AS o, m.member AS m, m.is_static AS st, m.is_call AS c, m.awaited AS aw,
+             m.is_self AS se, tf.path AS tf, t.name AS tn, t.line AS tl, m.argument AS arg,
+             m.type_argument AS ta, m.part AS p
+      FROM member_types m
+      JOIN symbols o ON o.id = m.owner_id JOIN files of ON of.id = o.file_id
+      JOIN symbols t ON t.id = m.type_id  JOIN files tf ON tf.id = t.file_id`.execute(db);
+    // `constant_types.type_id` is nullable (`ON DELETE SET NULL`), so the two ends are
+    // joined with a LEFT JOIN: a row whose type has gone is a row this check must still
+    // see, and it says so rather than reading as a type at the empty path.
+    const constantTypes = await sql`
+      SELECT f.path AS f, c.name AS n,
+             COALESCE(tf.path || ':' || t.name || '@' || t.line, '(a type that is gone)') AS ty
+      FROM constant_types c JOIN files f ON f.id = c.file_id
+      LEFT JOIN symbols t ON t.id = c.type_id LEFT JOIN files tf ON tf.id = t.file_id`.execute(db);
+    const madeConstants = await sql`
+      SELECT f.path AS f, c.name AS n, c.is_exported AS x, mf.path AS mf, ms.name AS mn, ms.line AS ml,
+             tf.path AS tf, t.name AS tn, t.line AS tl
+      FROM made_constants c JOIN files f ON f.id = c.file_id
+      JOIN symbols ms ON ms.id = c.maker_id JOIN files mf ON mf.id = ms.file_id
+      JOIN symbols t ON t.id = c.type_id JOIN files tf ON tf.id = t.file_id`.execute(db);
+    const boundConstants = await sql`
+      SELECT f.path AS f, c.name AS n, c.is_exported AS x, c.member AS m, tf.path AS tf, t.name AS tn,
+             t.line AS tl
+      FROM bound_constants c JOIN files f ON f.id = c.file_id
+      JOIN symbols t ON t.id = c.type_id JOIN files tf ON tf.id = t.file_id`.execute(db);
+    const moduleAugmentations = await sql`
+      SELECT f.path AS f, a.module_path AS m, a.name AS n
+      FROM module_augmentations a JOIN files f ON f.id = a.file_id`.execute(db);
+    const chainReads = await sql`
+      SELECT f.path AS f, tf.path AS tf, t.name AS tn, t.line AS tl
+      FROM chain_reads r JOIN files f ON f.id = r.from_file_id
+      JOIN symbols t ON t.id = r.to_id JOIN files tf ON tf.id = t.file_id`.execute(db);
+    return {
+      lines: linesOf({
+        files: files.rows, edges: edges.rows, stars: stars.rows, imports: imports.rows,
+        symbols: symbols.rows, reexportAliases: reexportAliases.rows, unresolvedStars: unresolvedStars.rows,
+        chunks: chunks.rows, chunkFts: chunkFts.rows, identifierFts: identifierFts.rows,
+        memberTypes: memberTypes.rows, constantTypes: constantTypes.rows, madeConstants: madeConstants.rows,
+        boundConstants: boundConstants.rows, moduleAugmentations: moduleAugmentations.rows,
+        chainReads: chainReads.rows,
+      }),
+      unclassifiedTables: unclassified,
+    };
   } finally {
     await db.destroy();
   }
@@ -300,8 +431,9 @@ async function main() {
     cli('index', '--state-dir', fullState, clone);
     const replayed = await dumpGraph(mast, replayState);
     const full = await dumpGraph(mast, fullState);
-    const diff = diffDumps(replayed, full);
+    const diff = diffDumps(replayed.lines, full.lines);
     const written = filesWritten.filter((n) => n !== null).sort((a, b) => a - b);
+    const unclassified = [...new Set([...replayed.unclassifiedTables, ...full.unclassifiedTables])].sort();
     const verdict = verdictOf({
       missing: diff.missing.length,
       extra: diff.extra.length,
@@ -309,6 +441,7 @@ async function main() {
       staleFiles: status.stale_files ?? 0,
       steps: commits.length - 1,
       runsThatWroteAFile: written.filter((n) => n > 0).length,
+      unclassifiedTables: unclassified,
     });
 
     const result = {
@@ -324,7 +457,10 @@ async function main() {
       status_after_replay: { stale_files: status.stale_files, pending_edge_repairs: status.pending_edge_repairs, index_fresh: status.index_fresh },
       // Rows, not distinct lines: two dumps whose rows are the same but counted
       // differently are the drift this check exists to catch (D228).
-      rows: { after_replay: replayed.length, full_index: full.length },
+      rows: { after_replay: replayed.lines.length, full_index: full.lines.length },
+      tables_dumped: DUMPED_TABLES,
+      tables_without_lines: TABLES_WITHOUT_LINES,
+      tables_unclassified: unclassified,
       missing_after_replay: diff.missing,
       extra_after_replay: diff.extra,
       verdict,

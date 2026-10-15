@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { diffDumps, verdictOf, classifyImportedName, parseArgs, outPathOf, linesOf } from '../replay-check.mjs';
+import { diffDumps, verdictOf, classifyImportedName, parseArgs, outPathOf, linesOf, realTablesOf, unclassifiedTables, DUMPED_TABLES, TABLES_WITHOUT_LINES } from '../replay-check.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), '..', '..', '..');
 
@@ -41,32 +41,63 @@ describe('diffDumps', () => {
 
 describe('linesOf', () => {
   const tables = {
-    edges: [{ t: 'POTENTIAL_CALL', r: 'import', fp: 'a.ts', fn: 'f', fl: 1, tp: 'b.ts', tn: 'g', tl: 2, cl: 3, cx: 'g()' }],
+    files: [{ p: 'a.ts', l: 'typescript', w: '1.4.0' }],
+    edges: [{ t: 'POTENTIAL_CALL', r: 'import', fp: 'a.ts', fn: 'f', fl: 1, tp: 'b.ts', tn: 'g', tl: 2, cl: 3, cx: 'g()', oo: null }],
     stars: [{ f: 'a.ts', t: 'b.ts' }],
     imports: [{ f: 'a.ts', m: './b', s: '["g"]', x: 0, p: 'b.ts', a: '{"h":"g"}' }],
-    symbols: [{ k: 'function', p: 'b.ts', n: 'g', l: 2, x: 1, d: 'dh', b: 'bh' }],
+    symbols: [{ k: 'function', p: 'b.ts', n: 'g', l: 2, x: 1, d: 'dh', b: 'bh', fd: null, st: null, dx: 0 }],
     reexportAliases: [{ f: 'a.ts', e: 'h', s: 'g' }],
     unresolvedStars: [{ f: 'a.ts', m: './gone' }],
-    chunks: [{ f: 'b.ts', sl: 2, el: 4, t: 'function', n: 'g', pn: null, x: 1, c: 'function g() {}' }],
+    chunks: [{ f: 'b.ts', id: 'cid', sl: 2, el: 4, t: 'function', n: 'g', pn: null, x: 1, lg: 'typescript', c: 'function g() {}' }],
+    chunkFts: [{ f: 'b.ts', c: 'cid', n: 'g', t: 'function g() {}' }],
+    identifierFts: [{ f: 'b.ts', c: 'cid', i: 'g b.ts' }],
+    memberTypes: [{ f: 'a.ts', o: 'Box', m: 'open', st: 0, c: 1, aw: 0, se: 0, tf: 'b.ts', tn: 'T', tl: 7, arg: null, ta: null, p: 0 }],
+    constantTypes: [{ f: 'a.ts', n: 'k', ty: 'b.ts:T@7' }],
+    madeConstants: [{ f: 'a.ts', n: 'k', x: 1, mf: 'b.ts', mn: 'make', ml: 3, tf: 'b.ts', tn: 'T', tl: 7 }],
+    boundConstants: [{ f: 'a.ts', n: 'k', x: 0, m: 'run', tf: 'b.ts', tn: 'T', tl: 7 }],
+    moduleAugmentations: [{ f: 'a.ts', m: './b', n: 'T' }],
+    chainReads: [{ f: 'a.ts', tf: 'b.ts', tn: 'T', tl: 7 }],
   };
   // One changed column per case: the lines must differ, or the replay cannot see it (D134).
+  // Every column of every dumped table is here but `files.mtime` and the four `files` FTS
+  // bounds, which two indexes of one tree measured differently on, and the ids.
   const changes = [
+    ['the language of a file', 'files', { l: 'markdown' }],
+    ['the version that wrote a file', 'files', { w: '0.5.0' }],
     ['the line of a call', 'edges', { cl: 9 }],
+    ['whether an edge is one of several', 'edges', { oo: 1 }],
     ['an import alias', 'imports', { a: null }],
     ['the name an import is exported as', 'imports', { ea: '["ns"]' }],
     ['a symbol export flag', 'symbols', { x: 0 }],
     ['a symbol line', 'symbols', { l: 5 }],
     ['a symbol declaration hash', 'symbols', { d: 'other' }],
     ['a symbol body hash', 'symbols', { b: 'other' }],
+    ['a symbol field list', 'symbols', { fd: 'x: number' }],
+    ['a symbol static flag', 'symbols', { st: 1 }],
+    ['a symbol default-export flag', 'symbols', { dx: 1 }],
     ['the source of a re-export alias', 'reexportAliases', { s: 'k' }],
     ['the module of an unresolved star', 'unresolvedStars', { m: './other' }],
     ['a chunk export flag', 'chunks', { x: 0 }],
     ['the text of a chunk', 'chunks', { c: 'function g() { return 1; }' }],
     ['the end of a chunk', 'chunks', { el: 5 }],
+    ['a chunk id', 'chunks', { id: 'other' }],
+    ['a chunk language', 'chunks', { lg: 'javascript' }],
+    ['the symbol name of an FTS row', 'chunkFts', { n: 'h' }],
+    ['the text an FTS row indexes', 'chunkFts', { t: 'function h() {}' }],
+    ['an identifier index row', 'identifierFts', { i: 'g h' }],
+    ['the member a stored type is for', 'memberTypes', { m: 'close' }],
+    ['a stored member type argument', 'memberTypes', { ta: 1 }],
+    ['a constant type', 'constantTypes', { ty: 'b.ts:U@7' }],
+    // A row whose type was deleted is a row all the same, and reads as itself.
+    ['a constant type that has gone', 'constantTypes', { ty: '(a type that is gone)' }],
+    ['what makes a constant', 'madeConstants', { mn: 'build' }],
+    ['the member a constant is bound to', 'boundConstants', { m: 'stop' }],
+    ['an augmented module', 'moduleAugmentations', { m: './c' }],
+    ['a chain read', 'chainReads', { tn: 'U' }],
   ];
 
   it('gives one line per row', () => {
-    expect(linesOf(tables)).toHaveLength(7);
+    expect(linesOf(tables)).toHaveLength(16);
   });
 
   it.each(changes)('gives another line when %s changes', (_what, table, change) => {
@@ -77,7 +108,7 @@ describe('linesOf', () => {
 });
 
 describe('verdictOf', () => {
-  const clean = { missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3, runsThatWroteAFile: 3 };
+  const clean = { missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3, runsThatWroteAFile: 3, unclassifiedTables: [] };
 
   it('passes when nothing differs and nothing is left waiting', () => {
     expect(verdictOf(clean)).toEqual({ pass: true, reasons: [] });
@@ -126,6 +157,64 @@ describe('verdictOf', () => {
   // A count nobody passed is not a pass: for a check, the silent reading is the wrong one.
   it('fails rather than passing when the count of runs that wrote a file is absent', () => {
     expect(verdictOf({ missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3 }).pass).toBe(false);
+  });
+
+  // A schema table the dump neither reads nor names is a row nothing compared, which is
+  // the fault D229 found in the prose and the fix makes executable.
+  it('fails and names the tables of the schema the dump does not classify', () => {
+    const verdict = verdictOf({ ...clean, unclassifiedTables: ['module_augmentations', 'metrics'] });
+
+    expect(verdict.pass).toBe(false);
+    expect(verdict.reasons).toEqual(['2 table(s) of the schema the dump does not classify: module_augmentations, metrics']);
+  });
+
+  it('fails rather than passing when whether the dump classifies every table is absent', () => {
+    expect(verdictOf({ missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3, runsThatWroteAFile: 3 }).pass).toBe(false);
+  });
+});
+
+describe('realTablesOf', () => {
+  // What `sqlite_master` holds for an index built by the shipped schema: the tables, the
+  // two FTS5 virtual tables, and the five shadow tables FTS5 makes for each of them.
+  const master = [
+    { name: 'files', sql: 'CREATE TABLE files (id INTEGER PRIMARY KEY)' },
+    { name: 'chunks', sql: 'CREATE TABLE chunks (chunk_id TEXT PRIMARY KEY)' },
+    { name: 'chunk_fts', sql: "CREATE VIRTUAL TABLE chunk_fts USING fts5(content)" },
+    { name: 'chunk_fts_data', sql: "CREATE TABLE 'chunk_fts_data'(id INTEGER PRIMARY KEY, block BLOB)" },
+    { name: 'chunk_fts_idx', sql: "CREATE TABLE 'chunk_fts_idx'(segid, term, pgno)" },
+    { name: 'chunk_fts_config', sql: "CREATE TABLE 'chunk_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID" },
+    { name: 'identifier_fts', sql: 'CREATE VIRTUAL TABLE identifier_fts USING fts5(identifiers)' },
+    { name: 'identifier_fts_data', sql: "CREATE TABLE 'identifier_fts_data'(id INTEGER PRIMARY KEY, block BLOB)" },
+    { name: 'sqlite_sequence', sql: 'CREATE TABLE sqlite_sequence(name,seq)' },
+  ];
+
+  it('keeps the tables and drops the virtual tables, their shadow tables and sqlite_sequence', () => {
+    expect(realTablesOf(master)).toEqual(['chunks', 'files']);
+  });
+
+  it('is empty for an empty schema, rather than naming something that is not there', () => {
+    expect(realTablesOf([])).toEqual([]);
+  });
+});
+
+// D229: the dump was described as "every row of an index a tool reads" while seven tables
+// the tools read were not in it, and nothing listed what it did read. The claim is now two
+// named lists and a check that the schema has not grown past them.
+describe('unclassifiedTables', () => {
+  it('is empty when every table of the schema is dumped or named as one without lines', () => {
+    expect(unclassifiedTables([...DUMPED_TABLES, ...Object.keys(TABLES_WITHOUT_LINES)])).toEqual([]);
+  });
+
+  it('names a table that is in neither list', () => {
+    expect(unclassifiedTables(['files', 'a_table_added_later', 'metrics'])).toEqual(['a_table_added_later']);
+  });
+
+  it('names them in order, so the message does not depend on the schema\'s', () => {
+    expect(unclassifiedTables(['zebra', 'ant'])).toEqual(['ant', 'zebra']);
+  });
+
+  it('has no table in both lists, which would let a dumped table be read as one left out', () => {
+    expect(DUMPED_TABLES.filter((t) => t in TABLES_WITHOUT_LINES)).toEqual([]);
   });
 });
 
