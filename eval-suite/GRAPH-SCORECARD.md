@@ -85,8 +85,11 @@ The n8n copy has to have its workspace packages built, as for the graph-referenc
 
 ## Buckets
 
-Every key of a line item is in one bucket. A key is a path and a name, never a line or a
-row id, so the same thing has the same key in two runs.
+Every key of a line item is in one bucket. A key is a path and a name, so the same thing has
+the same key in two runs — with one exception. Where more than one row of a name is stored,
+the name alone cannot say which row an edge is on, so an end of an edge is written
+`path:name@line`, the line the declaration it is on starts at (D121). Such an edge is judged
+like any other; it is the `symbol:` items, which compare names, that cannot judge the name.
 
 | Bucket | Meaning |
 |---|---|
@@ -133,7 +136,7 @@ is from reading `src/graph/queries.ts` and `src/mcp/tools/`, on 2026-10-07.
 | `symbol: interface` | kind `interface` | the same, and `mast_implementors` | top-level interface declarations |
 | `symbol: type` | kind `type` | the same | top-level type aliases |
 | `symbol: export` | kind `export`, a marker | `mast_rename_impact` (barrel rows) | each name in `export { ... } from '...'`, and each named import exported by a clause with no `from` |
-| `symbol: one key, more than one row` | two declaration rows of one `path:name` | whichever tool looks the name up | nothing: every such key is `unjudged`, and so is every edge with one at either end. A getter and setter of one property are not counted |
+| `symbol: one key, more than one row` | two declaration rows of one `path:name` | whichever tool looks the name up | nothing: this item compares names, so every such key is `unjudged` in it. An edge with one at either end is judged all the same, under `path:name@line` (D121). A getter and setter of one property are not counted |
 | `symbol flag: is_exported` | `symbols.is_exported` | `mast_project_skeleton` | the `export` modifier, or a later `export { name }`; a member is exported when its class is and it is not private |
 | `edge: PARENT_OF` | class or interface to member | `mast_callers` (a class's callers include its constructor's), `mast_implementors` | one per member above |
 | `edge: EXTENDS` | class or interface to its parent | no tool directly; the resolver follows it for a call of an inherited member (since 2026-10-08), and repair reads it | each `extends` type the compiler resolves to an indexed declaration |
@@ -199,8 +202,9 @@ numbers, and the parameter types `mast_signature` resolves when asked.
   declaration mast has a symbol for, and outside `--prefix` no symbol is scored. A symbol
   mast loses takes its edges out of both sides. On a fixed corpus that now fails as
   `agree -> absent`; on a corpus that changed it does not.
-- A key is a path and a name. Two rows of one key cannot be told apart, so they are
-  `unjudged` (above) and not scored further.
+- A key is a path and a name, so a `symbol:` item cannot tell two rows of one key apart and
+  the name is `unjudged` there. An edge can, because its ends carry the declaration's line
+  (`path:name@line`), and a stored edge on either row is judged as usual.
 - `unjudged` holds a stored edge when any call of that name in the caller has no compiler
   symbol (a receiver typed `any`), and also correct edges from syntax the script does not
   visit: decorators that are not calls.
