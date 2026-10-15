@@ -39,6 +39,13 @@ file watcher per worktree.
    its own state directory and holds that directory's writer lease (ADR 021). A file
    created there is invisible until `mast_reindex`, and `mast_search` reports it in
    `unindexed_files` meanwhile (inferred from `src/indexer/freshness.ts`, not run).
+4. **A worktree finds mast through a global install** (the user's choice of three, the
+   same day). A committed `.mcp.json` is used in every worktree, and grizzly's starts
+   `typescript/node_modules/@spikedpunch/mast/dist/cli/index.js`, which a new worktree does
+   not have until its dependencies are installed. The README now says to install mast
+   globally and start it as `mast`. Rejected: `npx -y @spikedpunch/mast@<version>`, which
+   can fetch over the network at every start; installing dependencies in each worktree.
+   mast does not write `.mcp.json`, so this is guidance, not enforcement.
 
 ## Not decided here
 
@@ -46,8 +53,5 @@ file watcher per worktree.
   which points at the main checkout (inferred from how MCP servers are configured, not
   measured). A server-side rule cannot see it, and by the figures above subagents did most
   of the worktree reading, so this decision does not reach most of it.
-- **A worktree with no `node_modules`** cannot start grizzly's configured server at all
-  (`typescript/node_modules/@spikedpunch/mast/dist/cli/index.js`). That is the launch
-  command, not the index: the remaining M7 work.
 - **A state directory given as an absolute path, or one outside the worktree**, would
   make a worktree's server index the worktree into another checkout's index. Not guarded.

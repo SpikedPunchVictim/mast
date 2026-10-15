@@ -182,6 +182,27 @@ from the checkout.
 
 To prime the agent at session start and remind it before a search: `mast setup claude`.
 
+### Git worktrees
+
+A committed `.mcp.json` is used in every worktree of the repository, so it should start a
+`mast` that every worktree can find. **Install mast globally** and use `"command": "mast"`.
+A path into `node_modules` (`node node_modules/@spikedpunch/mast/dist/cli/index.js serve`)
+fails in a new worktree until its dependencies are installed, and that session gets no mast
+tools. Keep `--state-dir` relative (or leave it out), so each worktree gets its own index.
+In a worktree the server builds that index but does not watch for changes; call
+`mast_reindex` after creating or renaming files there.
+
+```json
+{
+  "mcpServers": {
+    "mast": { "type": "stdio", "command": "mast", "args": ["serve"] }
+  }
+}
+```
+
+A subagent that Claude Code runs in a worktree still talks to its parent session's server,
+which indexes the parent's checkout.
+
 ### Claude Desktop
 
 `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS,
