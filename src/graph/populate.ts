@@ -2940,6 +2940,12 @@ async function moduleExportedAs(db: Db, fileId: number, name: string): Promise<{
 /** Bounded hop count for chained named re-exports (barrel re-exporting a barrel). */
 const MAX_RE_EXPORT_HOPS = 5;
 
+/**
+ * Bounded star depth for {@link resolveThroughStarChain}. Far deeper than any
+ * barrel chain written by hand; it exists to end a cycle of stars.
+ */
+const MAX_STAR_DEPTH = 32;
+
 /** Follow RE_EXPORTS edges from a marker symbol to the real (non-marker) declaration. */
 async function followReExportEdgeChain(db: Db, markerId: number): Promise<number | null> {
   let currentId = markerId;
@@ -2974,6 +2980,11 @@ async function followReExportEdgeChain(db: Db, markerId: number): Promise<number
  * The second case is how package entry points are commonly built — `index.ts`
  * stars `errors/index.ts`, which re-exports each class by name — and looking
  * only for declarations found none of those names (D086).
+ *
+ * A file's own export of the name shadows the name behind its stars, so only
+ * the files the fewest stars away are read. Taken from the whole closure in
+ * path order, a declaration further down the stars of a file that declared or
+ * re-exported the name itself won whenever its path sorted first (D242).
  */
 async function resolveThroughStarChain(
   db: Db,
@@ -2983,29 +2994,34 @@ async function resolveThroughStarChain(
   rowless: readonly number[],
 ): Promise<number | null> {
   const candidates = await db
-    .withRecursive('re_export_chain', (qb) =>
+    .withRecursive('re_export_chain(file_id, depth)', (qb) =>
       qb
         .selectFrom('re_export_files')
-        .select('to_file_id as file_id')
+        .select(['to_file_id as file_id', sql<number>`1`.as('depth')])
         .where('from_file_id', '=', startFileId)
         .union(
           qb
             .selectFrom('re_export_files as rf')
             .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
-            .select('rf.to_file_id as file_id'),
+            .select(['rf.to_file_id as file_id', sql<number>`re_export_chain.depth + 1`.as('depth')])
+            // Bounds the walk round a cycle of stars, which a depth column
+            // would otherwise follow for ever.
+            .where('re_export_chain.depth', '<', MAX_STAR_DEPTH),
         ),
     )
     .selectFrom('symbols as s')
     .innerJoin('re_export_chain as rec', 'rec.file_id', 's.file_id')
     .innerJoin('files as f', 'f.id', 's.file_id')
-    .select(['s.id', 's.kind'])
+    .select(['s.id', 's.kind', 's.is_default_export', sql<number>`min(rec.depth)`.as('depth')])
     .where('s.name', '=', toName)
     // An `export *` passes on what the file exports and nothing else (D120).
     .where('s.is_exported', '=', 1)
+    .groupBy('s.id')
     // An `export *` does not pass on a default export, and the row does not say
     // whether its declaration is exported by name as well. So a row that is a
     // default export is taken only when no other file has the name (D164).
     .orderBy('s.is_default_export', 'asc')
+    .orderBy('depth', 'asc')
     // By path, not by file id: when two files behind the stars have the name,
     // the one chosen must not depend on which was written last. A re-written
     // file gets a new id, so id order made an edit to one of them move every
@@ -3041,10 +3057,14 @@ async function resolveThroughStarChain(
     if (behind !== undefined) return null;
   }
 
-  const declared = candidates.find((c) => c.kind !== 'export');
+  const [first] = candidates;
+  const nearest = candidates.filter((c) => c.depth === first?.depth && c.is_default_export === first.is_default_export);
+  const declared = nearest.find((c) => c.kind !== 'export');
   if (declared !== undefined) return declarationBehindLocalAlias(db, declared.id);
 
-  for (const marker of candidates) {
+  // A marker that leads nowhere still shadows what lies deeper, as an
+  // unresolved marker in the imported file itself does (above).
+  for (const marker of nearest) {
     const target = await followReExportEdgeChain(db, marker.id);
     if (target !== null) return rowOfMeaning(db, await declarationBehindLocalAlias(db, target), meaning);
   }

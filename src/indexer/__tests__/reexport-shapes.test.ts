@@ -918,3 +918,63 @@ describe('calls through a namespace another file exports', () => {
     await expectStoredEdges(dir, []);
   });
 });
+
+// ---------------------------------------------------------------------------
+// D242 — a file behind a star that exports a name itself shadows the same name
+// further down its own stars, as TypeScript resolves it. The deeper file sorts
+// first here, so a path order over the whole star closure picks it.
+// ---------------------------------------------------------------------------
+
+describe('a name a file behind a star exports itself', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = makeProject('star-shadow');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is its own declaration, not the one further down its stars', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': REAL_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Client.send',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:helper',
+    ]);
+  });
+
+  it('is its own named re-export, not the declaration further down its stars', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': REAL_SRC,
+      'src/b-other.ts': REAL_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export { helper, Client } from './b-other.js';\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/z-user.ts:use -> src/b-other.ts:Client.send',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/b-other.ts:helper',
+    ]);
+  });
+
+  it('moves to the file between when that file gains the name, as after a full index', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': REAL_SRC,
+      'src/m-mid.ts': STAR('./a-deep.js'),
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+    await indexFull(dir);
+
+    editFile(dir, 'src/m-mid.ts', `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`);
+    await indexIncremental(dir);
+
+    await expectGraphEqualsFullIndex(dir);
+  });
+});
