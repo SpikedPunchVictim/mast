@@ -109,7 +109,7 @@ interface EdgesTable {
   readonly from_id: number;
   readonly to_id: number;
   readonly edge_type: string;
-  /** Resolution rule for POTENTIAL_CALL edges (§10.3.1); null for others. */
+  /** Resolution rule for POTENTIAL_CALL edges (§10.3.1); `NAMESPACE_PARENT` for a parent written through a namespace import; null for others. */
   readonly resolution: string | null;
   /** 1-indexed source line of the call site; null for non-call edges. */
   readonly call_line: number | null;
@@ -945,6 +945,13 @@ export type EdgeType = (typeof EdgeType)[keyof typeof EdgeType];
  * The edges a member is looked for along when the receiver's own row does not
  * declare it: to the class or interface above, and to what a type alias names.
  */
+/**
+ * The `resolution` of an `EXTENDS` or `IMPLEMENTS` edge whose parent the file
+ * writes through a namespace import (`extends ns.X`). No other structural edge
+ * has a resolution.
+ */
+export const NAMESPACE_PARENT = 'namespace';
+
 export const PARENT_EDGE_TYPES: readonly string[] = [EdgeType.EXTENDS, EdgeType.MADE_OF, EdgeType.ONE_OF];
 
 export const SymbolKind = {

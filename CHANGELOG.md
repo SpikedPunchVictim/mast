@@ -117,6 +117,12 @@ when the index was built by another schema version.
   function longer than one chunk, which had one symbol row per chunk (D097). A class with a method
   named `[Symbol.for('…')]` or `[Symbol('…')]` no longer hides every chained call that ends on
   it (D218).
+- A type written `ns.T`, with `ns` from `import * as ns`, in a parameter, field or variable
+  annotation, or in `extends` and `implements`, is placed on the declaration it names, so calls
+  through it, and the class's parents, have their edges. On vscode this added 718 call edges
+  that agree with the compiler, 24 `EXTENDS` and 37 `IMPLEMENTS`. Three calls on an editor
+  narrowed by `hasModel()` gain an edge to the declared type's method, the known narrowing
+  limit (L2).
 - A type alias whose union is written in parentheses, `type X = (\n  A\n  | B\n)` or
   `(A | B) | C`, is read as the union it is, so a call on a value of that type has an edge to each
   member's method. It had none (D223).

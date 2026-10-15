@@ -63,18 +63,20 @@ describe('a method called on a field that is set from a call of a function', () 
     writeFiles(dir, {
       'src/types.ts': TYPES,
       'src/makers.ts': MAKERS,
-      'src/box.ts': `import { arrow, both, make, over } from './makers.js';
+      'src/box.ts': `import { arrow, both, make, over, viaNamespace } from './makers.js';
 export class Box {
   private readonly a = make();
   private b = arrow();
   static c = make();
   private d = both();
   private e = over('x');
+  private f = viaNamespace();
   viaA(): void { this.a.run(); }
   viaB(): void { this.b.run(); }
   static viaC(): void { this.c.run(); }
   viaD(): void { this.d.read(); this.d.write(1); }
   viaE(): void { this.e.run(); }
+  viaF(): void { this.f.run(); }
 }
 `,
     });
@@ -87,12 +89,14 @@ export class Box {
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:both',
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:make',
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:over',
+        'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:viaNamespace',
         'POTENTIAL_CALL src/box.ts:Box.viaA -> ' + RUN,
         'POTENTIAL_CALL src/box.ts:Box.viaB -> ' + RUN,
         'POTENTIAL_CALL src/box.ts:Box.viaC -> ' + RUN,
         'POTENTIAL_CALL src/box.ts:Box.viaD -> src/types.ts:Reader.read',
         'POTENTIAL_CALL src/box.ts:Box.viaD -> src/types.ts:Writer.write',
         'POTENTIAL_CALL src/box.ts:Box.viaE -> src/types.ts:Other.run',
+        'POTENTIAL_CALL src/box.ts:Box.viaF -> ' + RUN,
       ],
       ['POTENTIAL_CALL'],
     );
@@ -102,21 +106,19 @@ export class Box {
     writeFiles(dir, {
       'src/types.ts': TYPES,
       'src/makers.ts': MAKERS,
-      'src/box.ts': `import { anything, either, generic, inferred, later, split, viaNamespace } from './makers.js';
+      'src/box.ts': `import { anything, either, generic, inferred, later, split } from './makers.js';
 export class Box {
   private a = inferred();
   private b = either();
   private c = generic(1);
   private d = split('x');
   private e = anything();
-  private f = viaNamespace();
   private g = later();
   viaA(): void { this.a.run(); }
   viaB(): void { this.b.run(); }
   viaC(): void { this.c.run(); }
   viaD(): void { this.d.run(); }
   viaE(): void { this.e.run(); }
-  viaF(): void { this.f.run(); }
   viaG(): void { this.g.run(); }
   async awaitedG(): Promise<void> { (await this.g).run(); }
 }
@@ -133,7 +135,6 @@ export class Box {
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:inferred',
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:later',
         'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:split',
-        'POTENTIAL_CALL src/box.ts:Box -> src/makers.ts:viaNamespace',
       ],
       ['POTENTIAL_CALL'],
     );

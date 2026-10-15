@@ -1853,7 +1853,7 @@ export function extractEdges(
   // A type-only import beside a value of the file with the same name: a use of
   // the name as a value is the file's own, the import is the type (D178).
   const valueBindings = new Map([...importBindings].filter(([local, binding]) => binding.typeOnly !== true || !sameFileNames.includes(local)));
-  return edges.map((edge) => placedByImport(edge, usesNameAsType(edge) ? importBindings : valueBindings, valueBindings));
+  return edges.map((edge) => placedByImport(edge, usesNameAsType(edge) ? importBindings : valueBindings, valueBindings, namespaceModules));
 }
 
 /**
@@ -1879,6 +1879,7 @@ function placedByImport(
   edge: EdgeRecord,
   importBindings: ReadonlyMap<string, ImportBinding>,
   valueBindings: ReadonlyMap<string, ImportBinding>,
+  namespaceModules: ReadonlyMap<string, string>,
 ): EdgeRecord {
   // What a call is given and what makes a constant are values, whatever the record is.
   const withArguments = edge.through === undefined ? edge : { ...edge, through: edge.through.map((step) => argumentsPlacedByImport(step, valueBindings)) };
@@ -1887,7 +1888,16 @@ function placedByImport(
   if (edge.importModule !== undefined) return withArguments;
   const withMaker = withArguments.member?.madeBy === undefined ? withArguments : { ...withArguments, member: { ...withArguments.member, madeBy: makerPlacedByImport(withArguments.member.madeBy, valueBindings) } };
   const dot = edge.toName.indexOf('.');
-  const binding = importBindings.get(dot === -1 ? edge.toName : edge.toName.slice(0, dot));
+  const head = dot === -1 ? edge.toName : edge.toName.slice(0, dot);
+  // `ns::T` is `T` of the module `import * as ns` names, as a call `ns.f()` is `f` of it.
+  const qualifier = head.indexOf(NAMESPACE_QUALIFIER);
+  if (qualifier !== -1) {
+    const module = namespaceModules.get(head.slice(0, qualifier));
+    if (module === undefined) return { ...withMaker, importModule: null };
+    const placed = { ...withMaker, toName: `${head.slice(qualifier + NAMESPACE_QUALIFIER.length)}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: module };
+    return edge.edgeType === 'EXTENDS' || edge.edgeType === 'IMPLEMENTS' ? { ...placed, viaNamespace: true as const } : placed;
+  }
+  const binding = importBindings.get(head);
   if (binding === undefined) return { ...withMaker, importModule: null };
   return { ...withMaker, toName: `${binding.exported}${dot === -1 ? '' : edge.toName.slice(dot)}`, importModule: binding.module };
 }
@@ -2405,10 +2415,23 @@ function emitCallEdges(
       onCallSite?.('unresolved_receiver');
       continue;
     }
-    onCallSite?.('edge_emitted');
-    const line = calleeLine(call);
     // Only a receiver with a declared type can be a union, and only one the call is written on.
     const isTested = (resolved.resolution === 'parameter_type' || resolved.resolution === 'field_type') && resolved.through === undefined && isReceiverTested(call);
+    // A test may narrow the receiver to a type that redeclares the method, and a
+    // type written through a namespace import is one no call was read through
+    // before: such a call has no edge, rather than one the compiler may not take.
+    // A local set from a call has the type that call returns, and a test narrows it as well.
+    // A receiver read through a chain (a local set from `a.b()`) or from a call is narrowed by a test as well.
+    const isQueried = !isTested
+      && (((resolved.resolution === 'parameter_type' || resolved.resolution === 'field_type') && resolved.through === undefined)
+        ? isReceiverQueried(call)
+        : (resolved.resolution === 'return_type' || resolved.through !== undefined) && (isReceiverTested(call) || isReceiverQueried(call)));
+    if ((isTested || isQueried) && resolved.callee.includes(NAMESPACE_QUALIFIER)) {
+      onCallSite?.('unresolved_receiver');
+      continue;
+    }
+    onCallSite?.('edge_emitted');
+    const line = calleeLine(call);
     for (const callee of union === null ? [resolved.callee] : union.split(UNION_SEPARATOR).map((name) => `${name}${resolved.callee.slice(dot)}`)) {
       edges.push({
         fromName,
@@ -2417,6 +2440,7 @@ function emitCallEdges(
         ...(union === null ? {} : { oneOf: union }),
         ...(isTested ? { receiverTested: true as const } : {}),
         ...(isOnAnAwaited(call) ? { receiverAwaited: true as const } : {}),
+        ...(isQueried ? { receiverQueried: true as const } : {}),
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
         ...(resolved.through === undefined ? {} : { through: resolved.through }),
@@ -2618,6 +2642,10 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0, readsCo
     }
     return { name: [...names].join(UNION_SEPARATOR), side: 'instance' };
   }
+  if (t === 'nested_type_identifier') {
+    const qualified = namespaceQualifiedName(type);
+    return qualified === null ? null : { name: qualified, side: 'instance' };
+  }
   if (t === 'type_identifier') {
     const typeParameter = typeParameterAround(type, type.text);
     if (typeParameter === null) return { name: type.text, side: 'instance' };
@@ -2627,7 +2655,7 @@ function classSideOf(type: SyntaxNode, own: ClassSide | null, depth = 0, readsCo
   if (t === 'generic_type') {
     const name = type.childForFieldName('name');
     const typeArguments = type.childForFieldName('type_arguments');
-    if (name === null || nodeType(name) !== 'type_identifier') return null;
+    if (name === null || (nodeType(name) !== 'type_identifier' && nodeType(name) !== 'nested_type_identifier')) return null;
     const first = typeArguments === null ? undefined : typesIn(typeArguments)[0];
     const isTheLibrarys = typeParameterAround(name, name.text) === null && !isTypeNameOfFile(name, name.text);
     if (isTheLibrarys && name.text === 'Record') return null;
@@ -3291,6 +3319,54 @@ function isReceiverTested(call: SyntaxNode): boolean {
   for (let scope: SyntaxNode | null = call; scope !== null; scope = scope.parent) {
     if (scope.parent !== null && !TEST_SCOPE_TYPES.has(nodeType(scope))) continue;
     if ((byScope.get(scopeKey(scope))?.get(text) ?? Infinity) < call.startIndex) return true;
+  }
+  return false;
+}
+
+const TRANSPARENT_TO_A_CONDITION = new Set(['parenthesized_expression', 'unary_expression', 'await_expression', 'non_null_expression', 'as_expression']);
+const CONDITION_PARENTS = new Set(['if_statement', 'while_statement', 'do_statement', 'for_statement', 'ternary_expression']);
+
+/**
+ * Whether a method was called on the receiver of `call`, as it is written,
+ * earlier in the function, with its result used where it can decide something:
+ * as a condition, a part of one (`&&`, `||`, `!`), or an argument. A method
+ * that is a type predicate (`hasModel(): this is Active`) narrows the receiver
+ * that way, to a type that may declare the method called later (s59).
+ */
+function isReceiverQueried(call: SyntaxNode): boolean {
+  const written = call.childForFieldName('function');
+  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
+  if (receiver === null) return false;
+  const text = withoutSpace(receiver);
+  let scope: SyntaxNode = call;
+  while (scope.parent !== null && !NESTED_FUNCTION_TYPES.has(nodeType(scope))) scope = scope.parent;
+  const visit = (node: SyntaxNode): boolean => {
+    if (node.startIndex >= call.startIndex) return false;
+    if (nodeType(node) === 'call_expression') {
+      const fn = node.childForFieldName('function');
+      const object = fn !== null && nodeType(fn) === 'member_expression' ? fn.childForFieldName('object') : null;
+      if (object !== null && withoutSpace(object) === text && isUsedAsADecision(node)) return true;
+    }
+    return nodeNamedChildren(node).some(visit);
+  };
+  return visit(scope);
+}
+
+/** Whether the result of `call` is a condition, a part of one, or an argument. */
+function isUsedAsADecision(call: SyntaxNode): boolean {
+  let child: SyntaxNode = call;
+  for (let node = call.parent; node !== null; child = node, node = node.parent) {
+    const t = nodeType(node);
+    if (t === 'arguments') return true;
+    if (TRANSPARENT_TO_A_CONDITION.has(t)) continue;
+    if (t === 'binary_expression') {
+      const operator = node.childForFieldName('operator')?.text;
+      if (operator === '&&' || operator === '||' || operator === '??') continue;
+      return false;
+    }
+    if (t === 'ternary_expression') return node.childForFieldName('condition')?.id === child.id;
+    return CONDITION_PARENTS.has(t) && node.childForFieldName('condition')?.id === child.id;
   }
   return false;
 }
@@ -4002,8 +4078,69 @@ function receiverString(objectNode: SyntaxNode): string | null {
 function typeRefName(typeRef: SyntaxNode): string | null {
   const t = nodeType(typeRef);
   if (t === 'type_identifier' || t === 'identifier') return typeRef.text;
-  if (t === 'generic_type') return typeRef.childForFieldName('name')?.text ?? null;
+  if (t === 'generic_type') {
+    const name = typeRef.childForFieldName('name');
+    return name !== null && nodeType(name) === 'nested_type_identifier' ? namespaceQualifiedName(name) : name?.text ?? null;
+  }
+  // `implements ns.I` and `interface J extends ns.I` are types; `class A extends
+  // ns.B` is a value, read where no block or function can declare `ns` anew.
+  if (t === 'nested_type_identifier') return namespaceQualifiedName(typeRef);
+  if (t === 'member_expression') return isOutsideEveryScope(typeRef) ? namespaceQualifiedName(typeRef) : null;
   return null;
+}
+
+/**
+ * Joins the namespace and the type of a name written `ns.T`, in the name the
+ * extractor carries for it: `ns::T`. No identifier holds it, so no other record
+ * reads it as a name of its own, and `placedByImport` is the one place that
+ * splits it, into `T` and the module `ns` was imported from.
+ */
+const NAMESPACE_QUALIFIER = '::';
+
+/**
+ * `ns::T` for a type or a class parent written `ns.T` where `ns` is a
+ * namespace import of the file (`import * as ns from`), and null for any other
+ * qualified name: a namespace the file declares, `a.b.T`, a name imported by
+ * name that is itself a namespace another module exports (`export * as ns`),
+ * and a `ns` that a block around redeclares (see `isNamespaceShadowed`).
+ */
+function namespaceQualifiedName(node: SyntaxNode): string | null {
+  const isType = nodeType(node) === 'nested_type_identifier';
+  const qualifier = node.childForFieldName(isType ? 'module' : 'object');
+  const name = node.childForFieldName(isType ? 'name' : 'property');
+  if (qualifier === null || name === null || nodeType(qualifier) !== 'identifier') return null;
+  let root = node;
+  while (root.parent !== null) root = root.parent;
+  if (!namespaceImportModules(nodeNamedChildren(root)).has(qualifier.text) || isNamespaceShadowed(node, qualifier.text)) return null;
+  return `${qualifier.text}${NAMESPACE_QUALIFIER}${name.text}`;
+}
+
+/**
+ * Whether a block around `at` declares something of the name `name` that can
+ * be a namespace: a `namespace`, a class or an enum. Each is visible in the
+ * whole of its block, before its declaration too.
+ */
+function isNamespaceShadowed(at: SyntaxNode, name: string): boolean {
+  for (let node = at.parent; node !== null; node = node.parent) {
+    if (!BLOCK_SCOPE_TYPES.has(nodeType(node))) continue;
+    const statements = nodeNamedChildren(node).flatMap((child) => (nodeType(child) === 'switch_case' || nodeType(child) === 'switch_default' ? nodeNamedChildren(child) : [child]));
+    for (const statement of statements) {
+      const declared = nodeType(statement) === 'export_statement' ? statement.childForFieldName('declaration') ?? statement : statement;
+      const t = nodeType(declared);
+      const declares = LOCAL_TYPE_DECLARATION_TYPES.has(t) || t === 'internal_module' || t === 'module' || t === 'import_alias';
+      const declaredName = t === 'import_alias' ? findChildByType(declared, 'identifier')?.text : declared.childForFieldName('name')?.text;
+      if (declares && declaredName?.split('.')[0] === name) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether `at` is written outside every function and block: where only the file's own imports and declarations are in reach. */
+function isOutsideEveryScope(at: SyntaxNode): boolean {
+  for (let node = at.parent; node !== null; node = node.parent) {
+    if (NESTED_FUNCTION_TYPES.has(nodeType(node)) || BLOCK_SCOPE_TYPES.has(nodeType(node))) return false;
+  }
+  return true;
 }
 
 /**

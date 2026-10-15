@@ -1,4 +1,4 @@
-import { EdgeType, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
+import { EdgeType, NAMESPACE_PARENT, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
 import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
 import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
@@ -1202,7 +1202,10 @@ async function insertEdgesReportingUnresolved(
   // Whether any block in the index adds to a module's classes or functions is
   // asked once: most projects have none, and then no call asks further.
   const watchesAugmentations = await hasModuleAugmentations(db);
+  // The calls whose member was found through a parent written `extends ns.X`.
+  const crossedNamespace = new Set<string>();
   for (const [key, edge] of callEdgesByKey) {
+    const crossing = { crossed: false };
     const placer = importPlacerFor(imports, edge.importModule);
     if (edge.resolution === 'new_expression' && !(await constructsAClass(db, fromFile.id, placer, edge.toName))) continue;
     // `(await x).m()` with nothing chained in front of `x` (D185): a chain asks
@@ -1218,11 +1221,14 @@ async function insertEdgesReportingUnresolved(
     let targetId = edge.through !== undefined
       ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, reads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
-        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed)) ??
+        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed, crossing)) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
         (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], reads) : null) ??
         // `f()` where `f` is no function may be a call of a constant bound to a method.
         (await resolveBoundConstant(db, fromFile.id, placer, edge, reads));
+    // A chain's walk is not followed hop by hop; for a call that a test of the receiver
+    // makes doubtful, the rows it read say whether a parent written `extends ns.X` is among them.
+    if (targetId !== null && edge.through !== undefined && (edge.receiverTested === true || edge.receiverQueried === true) && await isReachedOnlyThroughNamespace(db, [...reads.keys()], targetId)) crossing.crossed = true;
     // Nothing found on a receiver declared with a type: the type may be a
     // union behind a name, whose members declare the method separately.
     let several = targetId === null && edge.through === undefined
@@ -1246,6 +1252,7 @@ async function insertEdgesReportingUnresolved(
     }
     for (const [id, fileId] of reads) chainReads.set(id, fileId);
     if (targetId !== null) callToMap.set(key, targetId);
+    if (targetId !== null && crossing.crossed) crossedNamespace.add(key);
     if (several !== null) callToSeveral.set(key, several);
   }
   // Kept whether or not the walk ended in an edge: a change to any of these
@@ -1303,11 +1310,15 @@ async function insertEdgesReportingUnresolved(
   const targetCountOf = (e: EdgeRecord): number => {
     const targets = e.oneOf === undefined ? new Set(placedOn(e)) : unionTargets.get(unionKey(e)) ?? null;
     if (targets === null) return 0;
-    return targets.size > 1 && e.receiverTested === true ? 0 : targets.size;
+    // A tested receiver may be narrowed to a type that redeclares the method:
+    // that is not known of one of several declarations, nor of one reached
+    // through a parent written `extends ns.X`, which no walk read before.
+    if (e.receiverTested === true && targets.size > 1) return 0;
+    return (e.receiverTested === true || e.receiverQueried === true) && crossedNamespace.has(callKey(e)) ? 0 : targets.size;
   };
 
   const unresolved: EdgeRecord[] = [];
-  const edgeValues = edges.flatMap((edge) => {
+  const edgeValues = edges.flatMap((edge): EdgeRow[] => {
     const from_id = fromRowOf(edge)?.id;
     if (edge.edgeType === 'POTENTIAL_CALL') {
       const targetCount = targetCountOf(edge);
@@ -1340,7 +1351,7 @@ async function insertEdgesReportingUnresolved(
       from_id,
       to_id,
       edge_type: edge.edgeType,
-      resolution: edge.resolution ?? null,
+      resolution: edge.viaNamespace === true ? NAMESPACE_PARENT : edge.resolution ?? null,
       call_line: edge.callLine ?? null,
       context: edge.context ?? null,
       one_of: null,
@@ -1771,6 +1782,7 @@ async function resolveInheritedMember(
   toName: string,
   side: MemberSide | null,
   reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
 ): Promise<number | null> {
   const dot = toName.indexOf('.');
   if (side === null || dot === -1) return null;
@@ -1789,7 +1801,7 @@ async function resolveInheritedMember(
   const isDeclaredType = resolution === 'field_type' || resolution === 'parameter_type';
   if (own.kind === ALIAS_KIND && (side === 'static' || !isDeclaredType)) return null;
 
-  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set(), reads);
+  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set(), reads, crossing);
   return typeof found === 'number' ? found : null;
 }
 
@@ -1856,15 +1868,73 @@ async function everyMemberAbove(db: Db, alias: WalkRow, member: string, passed: 
 }
 
 /** The rows a row names as its parents, in the order they are written. */
-function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file_id: number; kind: string; edge_type: string }[]> {
+function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file_id: number; kind: string; edge_type: string; resolution: string | null }[]> {
   return db
     .selectFrom('edges as e')
     .innerJoin('symbols as p', 'p.id', 'e.to_id')
-    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type'])
+    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type', 'e.resolution'])
     .where('e.from_id', '=', id)
     .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
     .orderBy(sql`e.rowid`, 'asc')
     .execute();
+}
+
+/**
+ * Whether the declaration `targetId` is reached from the rows a chain read only
+ * by a parent written through a namespace import (`extends ns.X`): the type
+ * that declares it is not above any of the rows by parents written otherwise.
+ * The rows are those of the whole chain, so a type above an earlier step may
+ * make this say "no" where it is so only for the last: the answer errs toward
+ * keeping the edge, as it was before this rule.
+ */
+async function isReachedOnlyThroughNamespace(db: Db, ids: readonly number[], targetId: number): Promise<boolean> {
+  const target = ids.length === 0 ? undefined : await db.selectFrom('symbols').select(['name', 'file_id']).where('id', '=', targetId).executeTakeFirst();
+  if (target === undefined || !target.name.includes('.')) return false;
+  const ownerName = target.name.slice(0, target.name.lastIndexOf('.'));
+  const seen = new Set<number>(ids);
+  let frontier = [...ids];
+  let hasNamespaceHop = false;
+  const throughNamespace = new Set<number>();
+  while (frontier.length > 0) {
+    const rows = [];
+    for (const batch of chunkValuesForSqlite(frontier)) {
+      rows.push(...(await db
+        .selectFrom('edges as e')
+        .innerJoin('symbols as p', 'p.id', 'e.to_id')
+        .select(['p.id', 'p.name', 'p.file_id', 'e.resolution'])
+        .where('e.from_id', 'in', batch)
+        .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES])
+        .execute()));
+    }
+    frontier = [];
+    for (const row of rows) {
+      if (row.resolution === NAMESPACE_PARENT) {
+        hasNamespaceHop = true;
+        throughNamespace.add(row.id);
+        continue;
+      }
+      if (row.name === ownerName && row.file_id === target.file_id) return false;
+      if (!seen.has(row.id)) {
+        seen.add(row.id);
+        frontier.push(row.id);
+      }
+    }
+  }
+  // A row the chain began at that declares the member itself is not reached through a parent.
+  const roots = await db.selectFrom('symbols').select('id').where('file_id', '=', target.file_id).where('name', '=', ownerName).where('id', 'in', [...ids]).execute();
+  const declaresItself = roots.some((root) => !throughNamespace.has(root.id));
+  return hasNamespaceHop && !declaresItself;
+}
+
+/** A row of `edges` as it is written. */
+interface EdgeRow {
+  readonly from_id: number;
+  readonly to_id: number;
+  readonly edge_type: string;
+  readonly resolution: string | null;
+  readonly call_line: number | null;
+  readonly context: string | null;
+  readonly one_of: number | null;
 }
 
 /** A row a walk for a member is on. */
@@ -1903,8 +1973,14 @@ function memberAbove(
   side: MemberSide,
   passed: Set<number>,
   reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
 ): Promise<number | 'stop' | null> {
-  return firstAbove(db, current, side, methodProbe(db, member, side), passed, reads);
+  return firstAbove(db, current, side, methodProbe(db, member, side), passed, reads, crossing);
+}
+
+/** Set by a walk when the row it found is reached through a parent written `extends ns.X`. */
+interface NamespaceCrossing {
+  crossed: boolean;
 }
 
 /**
@@ -1918,6 +1994,7 @@ async function firstAbove(
   probe: Probe,
   passed: Set<number>,
   reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
 ): Promise<number | 'stop' | null> {
   if (passed.has(current.id)) return null;
   passed.add(current.id);
@@ -1929,7 +2006,9 @@ async function firstAbove(
     // `extends` in a class is the value of that name, which is another row's.
     if (parent.kind === ALIAS_KIND && (side === 'static' || current.kind === 'class')) return 'stop';
     reads?.set(parent.id, parent.file_id);
-    return (await probe(parent)) ?? firstAbove(db, parent, side, probe, seen, reads);
+    const at = (await probe(parent)) ?? (await firstAbove(db, parent, side, probe, seen, reads, crossing));
+    if (typeof at === 'number' && crossing !== undefined && parent.resolution === NAMESPACE_PARENT) crossing.crossed = true;
+    return at;
   };
   // A union: the value is any one of its members, so the member is theirs
   // only when every one of them leads to the same declaration. Each is walked

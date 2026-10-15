@@ -2628,6 +2628,14 @@ the identifier match still lands in `identifier_fts` and surfaces as
   exports as its default when that is a named function, class or interface. A default
   export that is an expression, an unnamed function or class, or itself an import, gives
   no edge.
+  A type written `ns.T`, with `ns` from `import * as ns`, is read since 0.5.0 (L2, s59) in
+  the annotation of a parameter, a field or a variable, and in `extends` and `implements`:
+  it is placed as `T` imported from the namespace's module, through re-exports as a name
+  imported by name is. Not read: `ns` from `export * as ns`, a namespace whose module is not
+  indexed or is shadowed, and a local `const e: ns.T`. A call reached only through a parent
+  placed this way stores no edge when its receiver is tested (`x.hasModel()`) or queried
+  before the call, because the compiler may have narrowed it; the same receiver reached
+  through a parent imported by name keeps its edge, which is the known narrowing class.
 - **A dynamic import that is not destructured where it is awaited.** `const { Agent } =
   await import('./agents'); new Agent()` is caught: in sight of that declaration `Agent` is the
   name `./agents` exports, whatever the file imports statically under the same name, and

@@ -379,6 +379,20 @@ export interface EdgeRecord {
    */
   readonly receiverAwaited?: true;
   /**
+   * As `receiverTested`, wider: a method was called on the receiver earlier in
+   * the function and its result decides something (a condition, an argument),
+   * as `if (e.hasModel())` and `assertType(e.hasModel())` do. The compiler
+   * narrows the receiver by such a call when the method is a type predicate.
+   */
+  readonly receiverQueried?: true;
+  /**
+   * On an `EXTENDS` or `IMPLEMENTS` record whose parent is written through a
+   * namespace import (`extends ns.X`). The edge stored for it says so
+   * (`NAMESPACE_PARENT`), because a call that reaches a method through it, on a
+   * receiver tested before the call, has no edge (see `populate.ts`).
+   */
+  readonly viaNamespace?: true;
+  /**
    * On a call whose receiver is a chain (`a.b.c.m()`): the members read, in
    * order, between the receiver `toName` begins with and the method it ends
    * with (`b` and `c`). The receiver is placed as the rule places it, and each

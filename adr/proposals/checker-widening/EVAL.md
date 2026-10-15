@@ -646,6 +646,17 @@ Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pai
 
 Result: `findings.txt`. 0 pairs move in any bucket; wrong 249 → 249. `awaited-sites.txt` lists the 14 `(await name).m(` sites in vscode's `src`, not traced one by one. The change does nothing on vscode by measurement; the tests are the evidence. It was scored on L1's code, before D186–D188 were merged.
 
+## s59 — L2, a type written `ns.T` (`spikes/s59-l2-namespace-types/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/namespace-type-edges.test.ts` | Ten tests: `ns.T` as a parameter or field annotation, `extends`/`implements ns.X`, re-exports, an alias reached through `ns.T`, a union alias's members, and no edge for a tested or queried receiver reached through a namespace-placed parent. |
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored on 85ca86d + the change, compared with s64's card (`compare.out.txt`; `compare-d218.out.txt` is the first build against d218's). |
+| `g09-moved.mjs` | Counts how many of s52's 808 G09 pairs moved. |
+| `aq.mjs` + `$T/patches/l2-allqueried.diff` (throwaway, not committed) | Measures the variant that drops every tested or queried receiver, not only those reached through a namespace (`allqueried.out.txt`). |
+
+Result: `findings.txt`. POTENTIAL_CALL agree 212,899 → 213,617 (+718), wrong 249 → 252 (+3), lacks −718, agree lost 0; EXTENDS +24 and IMPLEMENTS +37 agree. 446 of the 808 G09 pairs agree. The scorecard's verdict is FAIL on the 3 newly wrong pairs: two `ICodeEditor.getModel` and one `IEditor.changeDecorations`, all receivers narrowed by `hasModel()`, the class 142 of the baseline's 249 wrong pairs already belong to. The bar was overridden for them by the coordinator, on the user's earlier acceptance of the narrowing class. The all-receivers variant removes 227 wrong pairs and costs 13,565 agreeing ones, and was not shipped. Reproduced by the coordinator from the two cards. Scored without L4 and D223, which landed after 85ca86d; the combined code is scored at the release checkpoint.
+
 ## s64 — L3, a class declared in a body (`spikes/s64-l3-class-in-function/`)
 
 | Instrument | What it does |

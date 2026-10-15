@@ -156,6 +156,8 @@ describe('a call of a constant set to a method bound to its own value', () => {
     expect((await dumpStoredRows(configFor(dir))).boundConstants).toEqual([
       'exported src/lib.ts:declaredLater is run of src/types.ts:Tool@2',
       'exported src/lib.ts:fromHidden is run of src/types.ts:Tool@2',
+      // `types.Tool` is `Tool` of the module `import * as types` names (L2).
+      'exported src/lib.ts:fromSpacedType is run of src/types.ts:Tool@2',
       'exported src/lib.ts:fromTwin is run of src/types.ts:Twin@13',
       'exported src/lib.ts:fromTyped is run of src/types.ts:ITool@12',
       'exported src/lib.ts:got is got of src/types.ts:Tool@2',
@@ -177,6 +179,7 @@ describe('a call of a constant set to a method bound to its own value', () => {
         call('src/use.ts:plain', RUN),
         call('src/use.ts:fromAParent', 'src/types.ts:Base.inherited'),
         call('src/use.ts:ofAHiddenValue', RUN),
+        call('src/use.ts:ofANamespacedType', RUN),
         call('src/use.ts:ofATypedValue', 'src/types.ts:ITool.run'),
         call('src/use.ts:overloaded', 'src/types.ts:Tool.over'),
         call('src/use.ts:ofAValueDeclaredLater', RUN),
