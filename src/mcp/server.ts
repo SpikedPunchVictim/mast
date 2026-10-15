@@ -3,7 +3,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ResolvedConfig } from '../store/config.js';
+import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
+import { createFileWriterLease, type WriterLease } from '../store/writer-lease.js';
+import { createWriterRole } from './writer-role.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
@@ -177,9 +179,26 @@ export interface ServeOptions {
    *
    * Set `false` (CLI `--no-watch`) for container or batch use, where the tree
    * does not change under the server and the fd cost is not worth paying.
+   *
+   * Only the writer runs the watcher (ADR 021), so this flag is what a writer
+   * is allowed to do, not what every server does.
    */
   readonly watch?: boolean;
+  /**
+   * The writer lease for this state directory (ADR 021). Defaults to the file
+   * lease, which only one server per state directory can hold. Injection seam
+   * for tests, which pass a fake instead of taking real files.
+   */
+  readonly writerLease?: WriterLease;
+  /**
+   * Milliseconds between lease attempts while another server holds the lease.
+   * Default {@link DEFAULT_LEASE_RETRY_MS}. Injection seam for tests.
+   */
+  readonly leaseRetryMs?: number;
 }
+
+/** Default interval between writer-lease attempts (ADR 021, decision 3). */
+export const DEFAULT_LEASE_RETRY_MS = 5_000;
 
 /**
  * Run the MAST MCP server.
@@ -241,10 +260,14 @@ export async function serve(options: ServeOptions): Promise<void> {
   // Each batch is one incremental Phase 1 (same structure.lock path as
   // mast_reindex). JIT staleness handling (§9.0) already guarantees read
   // correctness; watch mode only keeps the FTS/graph index fresh between reads.
+  // Only the writer runs it (ADR 021): see the writer role below.
 
-  const startWatchIfRequested = (): void => {
-    if (options.watch === false) return;
-    let watchHandle: WatchHandle | null = null;
+  let watchHandle: WatchHandle | null = null;
+  // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
+  let leaving = false;
+
+  const startWatcher = (): void => {
+    if (options.watch === false || leaving || watchHandle !== null) return;
     try {
       watchHandle = startWatchMode({
         config,
@@ -269,22 +292,102 @@ export async function serve(options: ServeOptions): Promise<void> {
     } catch (err) {
       // Degrade gracefully (EMFILE, permissions, …) — serve without watch.
       process.stderr.write(`[mast] watch: failed to start watcher, continuing without --watch: ${String(err)}\n`);
-      return;
     }
+  };
 
-    // Once the client is gone (stdin close) or a signal arrives, the watcher
-    // would keep the process alive, so the process is ended. It is ended by
-    // `process.exit` and not by closing the watcher: see `leaveWhenWorkIsDone`.
+  const stopWatcher = async (): Promise<void> => {
     const handle = watchHandle;
-    let leaving = false;
+    if (handle === null) return;
+    watchHandle = null;
+    // `stop` never rejects (see `WatchHandle.stop`), so this cannot end serving.
+    await handle.stop();
+  };
+
+  // ── Step 4: background reindex ────────────────────────────────────────────
+
+  const startStartupReindex = (): void => {
+    void (async () => {
+      try {
+        // Measured AFTER the reindex, in the same background task: a probe run
+        // before it would race the indexer and cache a count that the very next
+        // moment invalidates. On the failure path the correction is the more
+        // important half — the index is behind and nothing else will say so —
+        // which is why it lives in `reindexAndRemeasure`'s `finally`.
+        await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
+      } catch (err) {
+        process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
+      }
+    })();
+  };
+
+  // A server that takes the lease after startup missed every change made while
+  // another server watched, so it catches up before its watcher starts (ADR 021,
+  // decision 3). Failure is reported and the watcher starts anyway: the watcher
+  // is what keeps the index moving from here on.
+  const catchUpAfterTakeover = async (): Promise<void> => {
+    try {
+      await reindexAndRemeasure(config, freshness, { incremental: true, prime: true });
+    } catch (err) {
+      process.stderr.write(`[mast] writer takeover: catch-up reindex failed: ${String(err)}\n`);
+    }
+  };
+
+  // ── Writer role (ADR 021) ─────────────────────────────────────────────────
+  // One server per state directory writes in the background. The role holds
+  // the lease, or polls for it, and calls these hooks when it becomes or stops
+  // being the writer. Every server answers reads whatever its role.
+
+  const writerRole = createWriterRole({
+    lease: options.writerLease ?? createFileWriterLease({
+      stateDir: config.resolved_state_dir,
+      identity: { mast_version: CLI_VERSION, schema_version: CURRENT_SCHEMA_VERSION },
+    }),
+    retryMs: options.leaseRetryMs ?? DEFAULT_LEASE_RETRY_MS,
+    onWriterStart: async (source) => {
+      if (source === 'takeover') {
+        process.stderr.write('[mast] writer: took the writer lease, catching up before watching\n');
+        await catchUpAfterTakeover();
+      } else if (options.noStartupReindex) {
+        // No reindex is coming, so measure the drift the user has chosen to keep.
+        freshness.refresh();
+      } else {
+        startStartupReindex();
+      }
+      startWatcher();
+    },
+    onWriterStop: () => {
+      process.stderr.write('[mast] writer: lost the writer lease, stopped watching and waiting for it again\n');
+      void stopWatcher();
+    },
+    warn: (message) => process.stderr.write(`${message}\n`),
+  });
+
+  // Once the client is gone (stdin close) or a signal arrives, a running watcher
+  // or writer would keep the process alive, so the process is ended. It is ended
+  // by `process.exit` and not by closing the watcher: see `leaveWhenWorkIsDone`.
+  // Attached once, here, rather than when a watcher starts: a takeover's catch-up
+  // reindex can be running before any watcher exists, and a client that leaves
+  // then must still be waited for, not left to a process that never exits.
+  if (options.watch !== false) {
+    let leaveStarted = false;
     const leave = (): void => {
-      if (leaving) return;
+      if (leaveStarted) return;
+      leaveStarted = true;
       leaving = true;
       void leaveWhenWorkIsDone({
-        stopWatching: () => handle.stop(),
+        // The role stops polling first, so no attempt takes the lease during the
+        // wait for an index run. The lease is released last, in `closeIndex`, so
+        // no other server starts writing while this one's run is still in flight.
+        stopWatching: async () => {
+          writerRole.stop();
+          await stopWatcher();
+        },
         isIndexing: isIndexRunInFlight,
         wait: () => new Promise((resolve) => { setTimeout(resolve, 50); }),
-        closeIndex: () => db.destroy(),
+        closeIndex: async () => {
+          await writerRole.release();
+          await db.destroy();
+        },
         warn: (message) => process.stderr.write(`${message}\n`),
         exit: (code) => process.exit(code),
       });
@@ -292,29 +395,7 @@ export async function serve(options: ServeOptions): Promise<void> {
     process.stdin.on('close', leave);
     process.once('SIGTERM', leave);
     process.once('SIGINT', leave);
-  };
-
-  // ── Step 4: background reindex ────────────────────────────────────────────
-
-  if (options.noStartupReindex) {
-    // No reindex is coming, so measure the drift the user has chosen to keep.
-    freshness.refresh();
-    startWatchIfRequested();
-    return;
   }
 
-  void (async () => {
-    try {
-      // Measured AFTER the reindex, in the same background task: a probe run
-      // before it would race the indexer and cache a count that the very next
-      // moment invalidates. On the failure path the correction is the more
-      // important half — the index is behind and nothing else will say so —
-      // which is why it lives in `reindexAndRemeasure`'s `finally`.
-      await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
-    } catch (err) {
-      process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
-    }
-  })();
-
-  startWatchIfRequested();
+  await writerRole.start();
 }

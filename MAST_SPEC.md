@@ -2126,9 +2126,18 @@ Index health snapshot.
   "pending_edge_repairs": 0,
   "index_fresh": true,
   "freshness_cause": null,
-  "seed_commit": "abc1234"
+  "seed_commit": "abc1234",
+  "writer": null
 }
 ```
+
+`writer` names the server that writes the index in the background, from
+`<state dir>/writer.json` (ADR 021): `pid`, `started_at`, `mast_version`,
+`schema_version`, and `is_this_server`, which is true when the answering server is
+that process. It is `null` when no server holds the writer lease, whatever
+`writer.json` says: a writer that is killed leaves the file behind. Only one server per state
+directory holds the writer lease; every other server answers reads and waits for it.
+`writer` is absent from `mast status` (the CLI), which reports the index only.
 
 `schema_version` is `CURRENT_SCHEMA_VERSION` **as compiled into the running
 binary**, not the value stored in `index.json`. `index_schema_version` is the value

@@ -1,0 +1,10 @@
+t=6 writer: {"pid":45107,"started_at":"2026-10-15T04:24:53.523Z","mast_version":"0.4.1","schema_version":"1.4.0"}
+  A: [mast] watch: watching for changes|
+  B: 
+t=15 (A's pipe closed at t=8) writer: {"pid":45210,"started_at":"2026-10-15T04:25:01.396Z","mast_version":"0.4.1","schema_version":"1.4.0"}
+  B: [mast] writer: took the writer lease, catching up before watching|[mast] watch: watching for changes|
+  running serves: 45210 
+t=15 SIGKILL B (45210)
+t=17 writer.json: {"pid":45210,"started_at":"2026-10-15T04:25:01.396Z","mast_version":"0.4.1","schema_version":"1.4.0"}
+t=33 writer: {"pid":45369,"started_at":"2026-10-15T04:25:18.575Z","mast_version":"0.4.1","schema_version":"1.4.0"}
+  C: [mast] writer: took the writer lease, catching up before watching|[mast] watch: watching for changes|

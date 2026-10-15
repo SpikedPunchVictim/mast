@@ -5,6 +5,7 @@ import { freshnessCause } from '../../indexer/index.js';
 import { readIndexStamp, stampedVersion, stampFreshnessCause } from '../../store/index-stamp.js';
 import { measureFreshness, stalePathsSample } from '../../indexer/freshness.js';
 import { CURRENT_SCHEMA_VERSION } from '../../store/config.js';
+import { readWriterRecord } from '../../store/writer-lease.js';
 
 export function registerStatusTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -21,6 +22,7 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
       // (`mcp/tools/__tests__/status-surface-parity.test.ts`).
       const freshness = await measureFreshness(ctx.config, ctx.db);
       const stale_files = freshness.total;
+      const writerRecord = readWriterRecord(ctx.config.resolved_state_dir);
       const result: StatusResult = {
         state_dir:      ctx.config.resolved_state_dir,
         // From the binary, never from index.json — see StatusResult.schema_version.
@@ -45,6 +47,12 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         // files, and say nothing about whether the rows are right for this code.
         freshness_cause: stampCause ?? freshnessCause(freshness),
         seed_commit:    meta?.seed_commit,
+        // Compared by pid alone: the pid is what a user can match against `ps`.
+        // A pid reused by a later process would read as this server; the record
+        // does not carry enough to tell, and nothing here relies on it.
+        writer: writerRecord === null
+          ? null
+          : { ...writerRecord, is_this_server: writerRecord.pid === process.pid },
       };
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
     },

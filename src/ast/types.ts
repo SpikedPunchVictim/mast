@@ -1322,6 +1322,26 @@ export interface StatusResult {
   readonly index_fresh: boolean;
   readonly freshness_cause: FreshnessCause;
   readonly seed_commit?: string;
+  /**
+   * The writer recorded in `<state dir>/writer.json` (ADR 021), or null when
+   * none is recorded or the file cannot be read as a record. Only the holder of
+   * the writer lease writes background index runs, so this names the server
+   * doing that work. `pid` is that server's process id.
+   */
+  readonly writer: {
+    readonly pid: number;
+    /** ISO-8601 time the holder took the lease. */
+    readonly started_at: string;
+    /** The package version the holder runs. */
+    readonly mast_version: string;
+    /** `CURRENT_SCHEMA_VERSION` the holder runs. */
+    readonly schema_version: string;
+    /**
+     * True when the server answering this call is the writer. A user looking
+     * for a stray server checks this, and `pid`, to find which process it is.
+     */
+    readonly is_this_server: boolean;
+  } | null;
 }
 
 // --- mast_efficiency ---

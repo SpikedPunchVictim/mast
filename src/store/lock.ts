@@ -9,7 +9,11 @@ import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.j
 // string) so call sites' `type: LockType` parameters need no signature change.
 export type LockType = 'structure';
 
-const STALE_MS = 10_000;
+/**
+ * proper-lockfile's staleness window. Exported so the writer lease (ADR 021)
+ * judges staleness exactly as the `structure` lock does.
+ */
+export const STALE_MS = 10_000;
 
 /**
  * Thrown when the lock was taken away while this process still believed it

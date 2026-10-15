@@ -22,6 +22,13 @@ when the index was built by another schema version.
 
 ### Added
 
+- One writer per index. Only one `mast serve` per state directory runs the startup reindex and
+  the file watcher. The others answer reads, run `mast_reindex` when asked, and poll for the
+  writer lease every 5 s. When a waiting server takes the lease it catches up with an incremental
+  reindex before it starts watching; a writer that loses the lease stops watching and waits
+  again. Several sessions on one repository no longer run several watchers. `mast_status` names
+  the writer (`writer`: pid, start time, versions, and whether the answering server is it),
+  from `writer.json` in the state directory. See ADR 021.
 - `mast_outline` and `mast_section`, two MCP tools for reading large Markdown files in parts.
   `mast_outline` gives every heading of a `.md` file with its line range and size in characters,
   and its front matter, or one line per `.md` file under a directory with its title and status
