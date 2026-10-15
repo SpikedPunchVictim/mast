@@ -105,7 +105,7 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| SC-1 | D248 remainder: a wrong middle hop. The `(1,3)` mutation (`src/index.ts:helper` goes straight to `lib.ts:helper`) is not a cycle, and a line item keyed on the end cannot see it. The scorer before D225 did not see it either. | LEDGER.md:55, Fix cell "Still open". The 0.5.0 TRACKER R4 row says "D248 (the cycle part)" is fixed | open |
+| SC-1 | D248 remainder: a wrong middle hop. The `(1,3)` mutation (`src/index.ts:helper` goes straight to `lib.ts:helper`) is not a cycle, and a line item keyed on the end cannot see it. The scorer before D225 did not see it either. | LEDGER.md, D248, Fix cell. The 0.5.0 TRACKER R4 row says "D248 (the cycle part)" is fixed | **fixed 2026-10-15** — a new line item, `edge: RE_EXPORTS (one edge per marker)` |
 | SC-2 | D228: `replay-check` compares two dumps as sets, so an incremental run that leaves a row twice passes. | LEDGER.md:75, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
 | SC-3 | D229: `dumpGraph` reads a subset of the tables the tools read, while `replay-check` says it sees every stored row. | LEDGER.md:74, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
 | SC-4 | D230: the Markdown check's reference reading shares its heading rule with the chunker it checks, so the check cannot disagree with it on that rule. | LEDGER.md:73, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |

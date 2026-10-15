@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { workspacePackageDirs } from './workspace-packages.mjs';
 import { programOptions } from './program-options.mjs';
-import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, reExportEnds, scoreSets, sourceBesideDeclaration } from './scorecard-lib.mjs';
+import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, reExportEnds, scoreSets, severalEdgesPerMarker, sourceBesideDeclaration } from './scorecard-lib.mjs';
 
 const SUITE_DIR = dirname(fileURLToPath(import.meta.url));
 const PUBLISHED = resolve(SUITE_DIR, '..', 'eval', 'results');
@@ -664,6 +664,14 @@ function runScore({ flags }) {
     reExportPairs.push({ source: rowKeyOf(from), key: pairKey(rowKeyOf(from), rowKeyOf(end)) });
   }
   items['edge: RE_EXPORTS (to the declaration)'] = scoreEdges(reExportPairs, ref.reExports, (e) => e.marker);
+  {
+    const several = emptyBuckets();
+    for (const fromId of severalEdgesPerMarker(edgeRows.filter((e) => e.edge_type === 'RE_EXPORTS'))) {
+      const marker = symbolById.get(fromId);
+      if (marker !== undefined && scoredPaths.has(marker.path)) several.wrong.push(rowKeyOf(marker));
+    }
+    items['edge: RE_EXPORTS (one edge per marker)'] = several;
+  }
 
   const starPairs = starRows
     .map((r) => ({ source: pathOfFile.get(r.from_file_id), key: `${pathOfFile.get(r.from_file_id)} => ${pathOfFile.get(r.to_file_id)}` }))
