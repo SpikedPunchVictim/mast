@@ -1,0 +1,84 @@
+== G23 still lacking: card same-name edge x extractor record (l9-split.mjs)
+total 3857
+  2195 X2 | none
+  1434 X1 | none
+   131 X1 | caller has an AGREE edge of this bare name
+    47 X3 | caller has an AGREE edge of this bare name
+    38 X3 | none
+    12 X1 | caller has a WRONG edge of this bare name
+
+== X1 chain shape
+total 1577
+   315 this_method | steps=1 | firstCalled=null | awaited=false
+   259 static_method | steps=1 | firstCalled=null | awaited=false
+   205 static_method | steps=1 | firstCalled=true | awaited=false
+   189 static_method | steps=0 | firstCalled=null | awaited=false
+    96 this_method | steps=3 | firstCalled=null | awaited=true
+    81 parameter_type | steps=1 | firstCalled=true | awaited=false
+    80 same_file | steps=0 | firstCalled=null | awaited=false
+    55 static_method | steps=2 | firstCalled=null | awaited=false
+    42 this_method | steps=1 | firstCalled=true | awaited=false
+    41 this_method | steps=2 | firstCalled=null | awaited=false
+    30 field_type | steps=0 | firstCalled=null | awaited=false
+    27 parameter_type | steps=2 | firstCalled=true | awaited=true
+
+== E10 by receiver (site-shape.mjs)
+total 478
+    76 import * as ns |  | .m
+    67 for-of var |  | .m
+    56 const un-annotated | this | .m
+    43 const un-annotated | elem | .m
+    37 param annotated |  | 
+    18 const annotated | objlit | .m
+    17 const un-annotated | call | .m
+    16 callee not a property access |  | undefined
+    15 let/var annotated |  | .m
+     8 const un-annotated | objlit | .m
+     7 import * as ns |  | .m.m()
+     7 import * as ns |  | .m.m.m()
+     6 for-of var |  | 
+     5 param annotated |  | ()
+     5 param default |  | 
+     5 head SuperKeyword |  | 
+
+== E9 by receiver
+total 240
+    49 const un-annotated | as+call | 
+    40 const un-annotated | call | 
+    36 const un-annotated | prop | 
+    20 const un-annotated | as+prop | 
+    17 const un-annotated | new | 
+    14 const un-annotated | as+ident | 
+    11 const un-annotated | as+await+call | 
+     7 const un-annotated | as+call | .m()
+     7 const un-annotated | ident | 
+     6 const un-annotated | this.p | 
+     5 callee not a property access |  | undefined
+     4 const un-annotated | as+as+ident | 
+
+== E5 by receiver
+total 98
+    86 const un-annotated | this | 
+    11 const un-annotated | this.p | 
+     1 destructured const | this | 
+
+== pairs whose detail names a namespace import, by cascade row
+total 297
+   150 B3~ 
+   133 E10 
+     5 E1 r
+     4 C0 r
+     3 A  n
+     1 D0 r
+     1 E4 r
+
+== A rows by callee
+total 190
+    39 dispose
+    35 foo
+    12 bar
+     9 onDiagnosticReported
+     9 toString
+     5 isRecord
+     4 getSymbolId
+     4 getNodeId

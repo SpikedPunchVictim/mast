@@ -1,0 +1,37 @@
+import * as lib from './lib.js';
+import { Cls, Cls2, Box, Svc, IIface, Parent, mkTok, getAny, getObj, konst, Ns } from './lib.js';
+
+// E9 family: un-annotated local const with various initializers
+export function c1() { const x = getAny() as Cls; x.m(); }
+export function c2() { const x = (getAny() as Cls | undefined); x?.m(); }
+export async function c3() { const x = (await Promise.resolve(getAny())) as Cls; x.m(); }
+export function c4() { const x = new lib.Cls(); x.m(); }             // new ns.Cls()
+export function c5(s: Svc) { const x = s.cls; x.m(); }               // const x = a.b (declared field)
+export function c6(s: Svc) { const x = s.make(); x.q(); }            // const x = a.method() declared return
+export function c7(s: Svc) { const x = s.getBox().range; x.q(); }    // chain initializer
+export class C8 { svc!: Svc; go() { const x = this.svc.make(); x.q(); } }
+export class C9 { box = new Box(); go() { const x = this.box.getCls(); x.m(); } }
+export function c10(a: Cls[]) { const last = a[a.length - 1]; last!.p.q(); }   // elem then chain
+export function c11(a: Cls[]) { for (const x of a) { x.p.q(); } }
+export function c12(a: Cls[]) { const first = a[0]; first!.m(); }
+// ns annotation family
+export function n1(x: lib.Cls) { x.m(); }
+export class N2 { constructor(private readonly x: lib.Cls) {} go() { this.x.m(); } }
+export class N3 { private readonly y: lib.Cls = new Cls(); go() { this.y.m(); } }
+export function n4(x: lib.IIface) { x.go(); x.inner.q(); }
+export function n5() { lib.Ns.Inner.s(); lib.Ns.flag.m(); lib.konst.m(); lib.Ns.obj.f.m(); }
+export function n6() { Ns.flag.m(); Ns.obj.f.m(); Ns.Inner.s(); }
+// that = this
+export class T1 { svc!: Svc; helper(): void {} go() { const that = this; return { a() { that.helper(); that.svc.make(); }, b: () => that.svc.cls.m() }; } }
+export class T2 { svc!: Svc; go() { return [1].map(() => { this.svc.make(); this.svc.cls.m(); }); } }
+// Event typed property first step
+export function e1() { const t = mkTok(); const s = t.onCancel(() => {}); s.dispose(); }
+export function e2() { const t = mkTok(); const s = t.onMeth(() => {}); s.dispose(); }
+// property chains of a param
+export function k1(s: Svc) { s.cls.p.q(); }
+export function k2(b: Box) { b.range.q(); b.items[0]!.m(); }
+export function k3() { getObj().a.m(); const o = getObj(); o.a.m(); }
+export function k4(b: Box | undefined) { b?.range.q(); }
+export class Sub extends Parent { go() { super.base(); } }
+export function d1(s: Svc) { const { cls } = s; cls.m(); }
+export function d2(p = new Cls()) { p.m(); }

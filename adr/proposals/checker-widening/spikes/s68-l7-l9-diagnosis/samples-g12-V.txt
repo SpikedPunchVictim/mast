@@ -1,0 +1,27 @@
+
+### V receiver is a local variable with no annotation (initializer, not a callback parameter itself) | SequenceDiff.deltaStart  <- extensions/copilot/src/util/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts:455
+  451   
+  452   		const fullRange1 = sequence1.extendToFullLines(cur.seq1Range);
+  453   		const prefix = sequence1.getText(new OffsetRange(fullRange1.start, cur.seq1Range.start));
+  454   		if (shouldMarkAsChanged(prefix)) {
+  455 > 			newDiff = newDiff.deltaStart(-prefix.length);
+  456   		}
+  457   		const suffix = sequence1.getText(new OffsetRange(cur.seq1Range.endExclusive, fullRange1.endExclusive));
+
+### V receiver is a local variable with no annotation (initializer, not a callback parameter itself) | VirtualizedViewItem.getKey  <- src/vs/editor/browser/widget/multiDiffEditor/multiDiffEditorWidgetImpl.ts:142
+  138   				const items = viewModels.map(d => {
+  139   					const item = reader.store.add(new VirtualizedViewItem(d, this._objectPool, this.scrollLeft, delta => {
+  140   						this._scrollableElement.setScrollPosition({ scrollTop: this._scrollableElement.getScrollPosition().scrollTop + delta });
+  141   					}));
+  142 > 					const data = this._lastDocStates?.[item.getKey()];
+  143   					if (data) {
+  144   						transaction(tx => {
+
+### V receiver is a local variable with no annotation (initializer, not a callback parameter itself) | IActiveCodeEditor.getSelection  <- src/vs/workbench/contrib/terminal/browser/terminalActions.ts:574
+  570   			if (!editor || !editor.hasModel()) {
+  571   				return;
+  572   			}
+  573   			const instance = await c.service.getActiveOrCreateInstance({ acceptsInput: true });
+  574 > 			const selection = editor.getSelection();
+  575   			let text: string;
+  576   			if (selection.isEmpty()) {

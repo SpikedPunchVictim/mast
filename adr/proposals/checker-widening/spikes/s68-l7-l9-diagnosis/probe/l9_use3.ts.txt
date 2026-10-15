@@ -1,0 +1,13 @@
+import { Cls, Cls2, Svc } from './lib.js';
+function getA(): Cls | undefined { return undefined; }
+function getB(): Cls | null { return null; }
+function getC(): Cls { return new Cls(); }
+function getD(x: number): Promise<Cls | undefined> { return Promise.resolve(undefined); }
+export function r1() { const x = getA(); x?.m(); }
+export function r2() { const x = getB(); x?.m(); }
+export function r3() { const x = getC(); x.m(); }
+export async function r4() { const x = await getD(1); x?.m(); }
+export function r5() { const x = getA(); if (x) { x.m(); } }
+export function r6(provider: () => Svc) { const model = provider(); model.make(); }     // call of a callback-typed parameter
+export function r7(s: Svc) { const range = s.cls; const t = range.p; t.q(); }           // two hops
+export function r8(opts: { onHide: () => void }) { const h = opts.onHide; h(); }

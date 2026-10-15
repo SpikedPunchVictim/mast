@@ -1,0 +1,28 @@
+import { Expr, PExpr, OExpr, HasWhen, Holder, Ctx, Sa, SU, NU, N1, N2, KA } from './types.js';
+
+export function p1(e: Expr) { e.negate(); }                 // control: plain union alias param
+export function p2(e: PExpr) { e.negate(); }                // parenthesized multi-line union alias param
+export function p3(e: OExpr) { e?.negate(); }               // alias with undefined
+export function p4(e: Expr | undefined) { e?.negate(); }    // written union with undefined
+export function p5(e: KA | undefined | null) { e?.negate(); }
+export function s1(e: SU) { e.shared(); }                   // union, all inherit one declaration
+export function s2(e: SU) { e.onlyA(); }
+export function n1(e: NU) { if (e instanceof N1) { e.only1(); } }  // narrowed
+export function n2(e: NU) { e.only1(); }                    // both declare, un-narrowed
+export function q1(h: Holder) { h.when.negate(); }          // union via property (declared field, alias)
+export function q2(h: Holder) { h.pwhen.negate(); }
+export function q3(h: HasWhen) { h.when?.negate(); }
+export function q4(h: HasWhen) { h.list[0]!.negate(); }
+export function q5(h: Holder) { h.get().negate(); }         // union via method return
+export function q6(h: Holder) { h.maybe()?.negate(); }
+export function q7() { Ctx.and()?.negate(); }               // static call returning union | undefined
+export function q8(h: Holder) { const x = h.get(); x.negate(); }          // local const from declared union return
+export function q9(h: Holder) { const x = h.when; x.negate(); }
+export function r1(h: HasWhen) { for (const x of h.list) { x.negate(); } }  // for-of over union array
+export function r2(xs: Expr[]) { xs.forEach(x => x.negate()); }
+export function r3(xs: Expr[]) { xs[0]!.negate(); }
+export function r4(xs: Expr[]) { const x = xs[0]; x?.negate(); }
+export class C1 { when: Expr = new KA(); go() { this.when.negate(); } }
+export class C2 { constructor(private readonly w: Expr) {} go() { this.w.negate(); } }
+export function t1() { const e: Expr = new KA(); e.negate(); }    // annotated const
+export function t2(h: Holder) { const { when } = h; when.negate(); }

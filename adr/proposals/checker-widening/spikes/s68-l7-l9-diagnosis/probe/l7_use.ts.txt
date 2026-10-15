@@ -1,0 +1,33 @@
+import { Foo, Bar, Runner, Emitter, withFoo, useG, Box, register, registerAction, invoke, IFooService, getFoos, loadFoo } from './types.js';
+
+export function a1(items: Foo[]) { items.map(x => x.m()); }
+export function a2(items: Array<Foo>) { items.forEach(x => x.m()); }
+export function a3(items: readonly Foo[]) { return items.filter(x => x.n() > 0); }
+export function a4(items: Foo[]) { items.sort((p, q) => p.n() - q.n()); }
+export function a5(items: Foo[]) { return items.reduce((acc, x) => acc + x.n(), 0); }
+export function a6(items: Map<string, Foo>) { items.forEach(v => v.m()); }
+export class A7 { private readonly list: Foo[] = []; go() { this.list.forEach(x => x.m()); } }
+export function a8() { const xs = [new Foo()]; xs.map(x => x.m()); }
+export function a9() { getFoos().map(x => x.m()); }
+export function a10() { const xs = getFoos(); xs.map(x => x.m()); }
+export function p1() { loadFoo().then(f => f.m()); }
+export function p2(pr: Promise<Foo>) { pr.then(f => f.m()); }
+export async function p3() { const f = await loadFoo(); f.m(); }
+export function e1(em: Emitter) { em.onDid(e => e.m()); }
+export function e2(em: Emitter) { em.onDidAlias(e => e.m()); }
+export class E3 { constructor(private readonly em: Emitter) { this.em.onDid(e => e.m()); } }
+export function d1(r: Runner) { r.run(a => a.m()); }
+export function d2() { withFoo(a => a.m()); }
+export function d3() { new Box(a => a.m()); }
+export function g1() { useG(new Foo(), a => a.m()); }
+export function g2(r: Runner) { r.runG(new Foo(), a => a.m()); }
+export function o1() { register({ run: (a) => a.m() }); }
+export function o2() { register({ run(a) { a.m(); } }); }
+export function o3() { registerAction({ run: (a) => a.m() }); }
+export function o4() { const act: import('./types.js').IAction = { run: (a) => a.m() }; return act; }
+export function v1() { invoke(acc => { const s = acc.get(IFooService); s.poke(); }); }
+export function v2() { invoke(acc => acc.get(IFooService).poke()); }
+export function l1(items: Foo[]) { items.map((x: Foo) => x.m()); }
+export function l2(f: Foo) { f.m(); }
+export function l3() { const cb = (a: Foo) => a.m(); return cb; }
+export function l4() { const cb: (a: Foo) => void = (a) => a.m(); return cb; }

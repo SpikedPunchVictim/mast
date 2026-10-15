@@ -1,0 +1,20 @@
+export interface IDisposable { dispose(): void }
+export class Foo { m(): void {} n(): number { return 1; } }
+export class Bar { b(): void {} }
+export interface IFooService { readonly id: string; poke(): void }
+export const IFooService = { id: 'foo' } as ServiceId<IFooService>;
+export interface ServiceId<T> { (): void; readonly brand?: T }
+export interface Accessor { get<T>(id: ServiceId<T>): T }
+export interface Event<T> { (listener: (e: T) => unknown, thisArgs?: unknown): IDisposable }
+export type EventAlias<T> = (listener: (e: T) => unknown) => IDisposable;
+export class Runner { run(cb: (a: Foo) => void): void { cb(new Foo()); } runG<T>(v: T, cb: (a: T) => void): void { cb(v); } }
+export function withFoo(cb: (a: Foo) => void): void { cb(new Foo()); }
+export function useG<T>(v: T, cb: (a: T) => void): void { cb(v); }
+export class Box { constructor(cb: (a: Foo) => void) { cb(new Foo()); } }
+export function register(o: { run(a: Foo): void }): void { o.run(new Foo()); }
+export interface IAction { run(a: Foo): void; handler?: (a: Foo) => void }
+export function registerAction(o: IAction): void { o.run(new Foo()); }
+export function invoke<R>(fn: (acc: Accessor) => R): R { return fn({} as Accessor); }
+export class Emitter { readonly onDid: Event<Foo> = (() => ({ dispose() {} })) as Event<Foo>; readonly onDidAlias: EventAlias<Foo> = () => ({ dispose() {} }); }
+export function getFoos(): Foo[] { return []; }
+export function loadFoo(): Promise<Foo> { return Promise.resolve(new Foo()); }

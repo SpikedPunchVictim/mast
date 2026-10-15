@@ -1,0 +1,80 @@
+== G08 by origin (g08-origin.mjs)
+total 2513
+   509 param annotated directly
+   498 local const un-annotated (initializer gives the union)
+   475 property chain (a.b / this.b.b)
+   362 call result (a.b())
+   208 element access a[i]
+   146 for-of variable (element of a union array)
+    92 top-level const of the file
+    77 this.field (own field annotated with a union)
+    37 ident other: destructured binding
+    34 let/var annotated
+    31 ident other: named import of a constant
+     9 ident other: local let/var, un-annotated
+     7 ident other: local const, annotated
+     6 expr other: a.b.b.b
+
+== G08 by origin | guard-text-heuristic
+total 2513
+   367 local const un-annotated (initializer gives the union) | no guard text
+   355 property chain (a.b / this.b.b) | no guard text
+   352 call result (a.b()) | no guard text
+   281 param annotated directly | no guard text
+   228 param annotated directly | guard text names the root
+   206 element access a[i] | no guard text
+   131 local const un-annotated (initializer gives the union) | guard text names the root
+   120 property chain (a.b / this.b.b) | guard text names the root
+   103 for-of variable (element of a union array) | no guard text
+    92 top-level const of the file | no guard text
+    77 this.field (own field annotated with a union) | no guard text
+    43 for-of variable (element of a union array) | guard text names the root
+    37 ident other: destructured binding | no guard text
+    31 ident other: named import of a constant | no guard text
+
+== G08 non-ContextKeyExpr owners by origin
+total 1106
+   368 param annotated directly
+   226 local const un-annotated (initializer gives the union)
+   204 property chain (a.b / this.b.b)
+    82 for-of variable (element of a union array)
+    77 this.field (own field annotated with a union)
+    48 element access a[i]
+    34 let/var annotated
+    18 call result (a.b())
+
+== G08 ContextKey*Expr family by origin and guard
+total 1407
+   344 call result (a.b()) | no guard text
+   272 local const un-annotated (initializer gives the union) | no guard text
+   255 property chain (a.b / this.b.b) | no guard text
+   160 element access a[i] | no guard text
+   128 param annotated directly | no guard text
+    92 top-level const of the file | no guard text
+    64 for-of variable (element of a union array) | no guard text
+    32 ident other: destructured binding | no guard text
+    31 ident other: named import of a constant | no guard text
+    16 property chain (a.b / this.b.b) | guard text names the root
+    13 param annotated directly | guard text names the root
+
+== G08 non-ContextKey, param annotated directly, no guard text: owners
+total 153
+    17 AsyncDataTree
+    16 AbstractTree
+    14 CustomTask
+    12 ContributedTask
+     7 List
+     7 Table
+     6 PagedList
+     6 CommonTask
+     4 InMemoryTask
+     3 CodeCellViewModel
+     3 MarkupCellViewModel
+     2 AbstractText
+
+== G08 by callee kind
+total 2513
+  2141 class method
+   328 interface method
+    34 class accessor (a getter that returns a function)
+    10 abstract class method

@@ -1,0 +1,4 @@
+export class GBase<T> { getFocus(): T[] { return []; } }
+export class GA<T, F> extends GBase<T> { f?: F; }
+export class GB<T, F> { getFocus(): T[] { return []; } }
+export class GC<T, F> extends GA<T, F> { }

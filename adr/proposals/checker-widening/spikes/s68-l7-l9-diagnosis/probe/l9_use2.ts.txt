@@ -1,0 +1,13 @@
+import { Cls, Svc } from './lib.js';
+export class H { svc!: Svc; helper(): void {}
+  t1() { const that = this; that.helper(); that.svc.make(); }                       // direct in the same function
+  t2() { const that = this; return () => { that.helper(); }; }                       // arrow
+  t3() { const that = this; return () => { that.svc.make(); }; }                     // arrow, chain
+  t4() { const that = this; return { a() { that.helper(); } }; }                     // object literal method
+  t5() { const that = this; return { get g() { return that.svc.make(); } }; }        // object literal getter
+  t6() { const that = this; return { f: function () { that.helper(); } }; }          // function expression
+  t7() { const that = this; return { run: () => that.svc.make() }; }                 // arrow in object literal
+  t8() { const that = this; function inner() { that.helper(); } inner(); }           // nested function declaration
+  t9() { const self = this; return new Svc().getBox().items.map(function (x) { self.helper(); return x; }); }
+  t10() { return { a() { this; } }; }
+}

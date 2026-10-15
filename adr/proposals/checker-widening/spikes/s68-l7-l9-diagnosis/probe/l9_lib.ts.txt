@@ -1,0 +1,14 @@
+export interface IDisposable { dispose(): void }
+export class Cls { m(): void {} p: Cls2 = new Cls2(); self(): Cls { return this; } }
+export class Cls2 { q(): void {} r(): void {} }
+export interface IIface { go(): void; inner: Cls2 }
+export class Box { range = new Cls2(); items: Cls[] = []; getCls(): Cls { return new Cls(); } }
+export class Svc { cls: Cls = new Cls(); getBox(): Box { return new Box(); } make(): Cls2 { return new Cls2(); } }
+export const konst = new Cls();
+export namespace Ns { export const flag = new Cls(); export class Inner { static s(): void {} } export const obj = { f: new Cls() }; }
+export class Parent { base(): void {} }
+export interface Event2<T> { (l: (e: T) => unknown): IDisposable }
+export interface Tok { readonly onCancel: Event2<void>; onMeth(l: () => void): IDisposable }
+export function mkTok(): Tok { return {} as Tok; }
+export function getAny(): unknown { return null; }
+export function getObj(): { a: Cls; b?: Cls } { return { a: new Cls() }; }

@@ -1,0 +1,9 @@
+import { GA, GB, GC } from './gen.js';
+export class U1<T, F> {
+	constructor(private tree: GA<T, F> | GB<T, F>) {}
+	go() { return this.tree.getFocus(); }
+}
+export function u2<T, F>(tree: GA<T, F> | GB<T, F>) { return tree.getFocus(); }
+export function u3(tree: GA<string, number> | GB<string, number>) { return tree.getFocus(); }
+export function u4(tree: GA<string, number> | GC<string, number>) { return tree.getFocus(); }  // both inherit one declaration
+export function u5<T>(tree: GA<T, 1> | GB<T, 1>) { const f = tree.getFocus(); return f; }

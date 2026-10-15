@@ -1,0 +1,36 @@
+
+### A array-style method map/forEach/filter/find... (element type of the receiver; lib generic) | DisposableStore.dispose  <- extensions/copilot/src/util/vs/base/common/observableInternal/utils/utils.ts:315
+  311   	) {
+  312   	}
+  313   
+  314   	public dispose(): void {
+  315 > 		this._cache.forEach(entry => entry.store.dispose());
+  316   		this._cache.clear();
+  317   	}
+
+### A array-style method map/forEach/filter/find... (element type of the receiver; lib generic) | Range.getEndPosition@286  <- src/vs/editor/common/cursor/cursorDeleteOperations.ts:238
+  234   
+  235   	public static cut(config: CursorConfiguration, model: ICursorSimpleModel, selections: Selection[]): EditOperationResult {
+  236   		const commands: Array<ICommand | null> = [];
+  237   		let lastCutRange: Range | null = null;
+  238 > 		selections.sort((a, b) => Position.compare(a.getStartPosition(), b.getEndPosition()));
+  239   		for (let i = 0, len = selections.length; i < len; i++) {
+  240   			const selection = selections[i];
+
+### A array-style method map/forEach/filter/find... (element type of the receiver; lib generic) | ITreeElement.getId  <- src/vs/workbench/api/browser/mainThreadDebugService.ts:160
+  156   				if (e.added) {
+  157   					delta.added = this.convertToDto(e.added);
+  158   				}
+  159   				if (e.removed) {
+  160 > 					delta.removed = e.removed.map(x => x.getId());
+  161   				}
+  162   				if (e.changed) {
+
+### A array-style method map/forEach/filter/find... (element type of the receiver; lib generic) | ExplorerItem.rename  <- src/vs/workbench/contrib/files/browser/explorerService.ts:412
+  408   			// Handle Rename
+  409   			if (sameParentMove) {
+  410   				await Promise.all(modelElements.map(async modelElement => {
+  411   					// Rename File (Model)
+  412 > 					modelElement.rename(newElement);
+  413   					await this.view?.refresh(shouldDeepRefresh, modelElement.parent);
+  414   				}));

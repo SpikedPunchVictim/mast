@@ -1,0 +1,1 @@
+src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink > src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath

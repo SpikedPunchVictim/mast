@@ -1,0 +1,5129 @@
+{
+ "AsyncIterableObject": {
+  "pairs": 46,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/async.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/async.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "CancelableAsyncIterableProduce": {
+  "pairs": 4,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "AsyncIterableProducer": {
+  "pairs": 21,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/async.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/async.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "subtransaction": {
+  "pairs": 2,
+  "decls": 4,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ITransaction"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ITransaction"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "forEach": {
+  "pairs": 399,
+  "decls": 72,
+  "concrete": 35,
+  "generic": 37,
+  "forms": [
+   "MethodDeclaration",
+   "FunctionDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/completions-core/vscode-node/lib/src/helpers/cache.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T",
+     "K",
+     "Map<K, T>"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/map.summarized.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "URI",
+     "URI",
+     "Set<URI>"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/map.summarized.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "V",
+     "K",
+     "LinkedMap<K, V>"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "transaction": {
+  "pairs": 4,
+  "decls": 6,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ITransaction"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/transaction.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ITransaction"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "flatMap": {
+  "pairs": 75,
+  "decls": 4,
+  "concrete": 1,
+  "generic": 3,
+  "forms": [
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/common/result.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/common/result.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "never"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "map": {
+  "pairs": 571,
+  "decls": 42,
+  "concrete": 9,
+  "generic": 32,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/common/asyncIterableUtils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T0"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/common/chatResponseStreamImpl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ExtendedChatResponsePart"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/common/chatResponseStreamImpl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 2,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "forEachListener": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "const fn"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "const fn",
+    "argIdx": 1,
+    "cb": [
+     "ListenerContainer<T>"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/event.ts",
+    "form": "const fn",
+    "argIdx": 1,
+    "cb": [
+     "ListenerContainer<T>"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "then": {
+  "pairs": 145,
+  "decls": 6,
+  "concrete": 3,
+  "generic": 3,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/async.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/async.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "unknown"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/async.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "reduce": {
+  "pairs": 26,
+  "decls": 10,
+  "concrete": 0,
+  "generic": 10,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "O | undefined",
+     "I"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "R | undefined",
+     "any"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [
+     "R",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "checkAdjacentItems": {
+  "pairs": 7,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/assert.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/assert.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "equals": {
+  "pairs": 13,
+  "decls": 4,
+  "concrete": 0,
+  "generic": 4,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/markdown-language-features/src/util/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/typescript-language-features/src/utils/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "sumBy": {
+  "pairs": 3,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "every": {
+  "pairs": 28,
+  "decls": 3,
+  "concrete": 1,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/services/extensions/common/abstractExtensionService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IExtensionHostManager"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "some": {
+  "pairs": 55,
+  "decls": 4,
+  "concrete": 0,
+  "generic": 4,
+  "forms": [
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "groupAdjacentBy": {
+  "pairs": 5,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "derivedWithStore": {
+  "pairs": 1,
+  "decls": 8,
+  "concrete": 8,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReader",
+     "DisposableStore"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IReader",
+     "DisposableStore"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReader",
+     "DisposableStore"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "mapObservableArrayCached": {
+  "pairs": 22,
+  "decls": 4,
+  "concrete": 0,
+  "generic": 4,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/utils/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TIn",
+     "DisposableStore"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/utils/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "TIn"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/utils/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TIn",
+     "DisposableStore"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "forEachAdjacent": {
+  "pairs": 4,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined",
+     "T | undefined"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined",
+     "T | undefined"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "filter": {
+  "pairs": 176,
+  "decls": 47,
+  "concrete": 8,
+  "generic": 38,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "build/lib/util.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "any"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompt/common/chatVariablesCollection.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "PromptVariable"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/common/asyncIterableUtils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "forEachWithNeighbors": {
+  "pairs": 4,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined",
+     "T",
+     "T | undefined"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined",
+     "T",
+     "T | undefined"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "extendDiffsToEntireWordIfAppropriate": {
+  "pairs": 4,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "LinesSliceCharSequence",
+     "number"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/common/diff/defaultLinesDiffComputer/heuristicSequenceOptimizations.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "LinesSliceCharSequence",
+     "number"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "sort": {
+  "pairs": 19,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "autorun": {
+  "pairs": 45,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReaderWithStore"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReaderWithStore"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "sum": {
+  "pairs": 2,
+  "decls": 7,
+  "concrete": 4,
+  "generic": 3,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration",
+   "const fn"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/inlineEdits/common/workspaceEditTracker/nesHistoryContextProvider.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/editor/common/core/text/textLength.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/editor/common/core/text/textLength.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "invokeFunction": {
+  "pairs": 109,
+  "decls": 8,
+  "concrete": 2,
+  "generic": 6,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/chatSessions/copilotcli/node/test/copilotCliSessionService.spec.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "unknown",
+     "any[]"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/chatSessions/vscode-node/test/copilotCLIChatSessionParticipant.spec.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ServicesAccessor",
+     "TS"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/agent/test/copilotCLIPrompt.spec.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "{ get: (service: unknown) => { getChatEndpoint: (r"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "startActiveSpan": {
+  "pairs": 10,
+  "decls": 6,
+  "concrete": 6,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/chat/vscode-node/test/chatDebugFileLoggerService.spec.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "unknown"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/platform/otel/common/noopOtelService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "ISpanHandle"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/platform/otel/common/otelService.ts",
+    "form": "MethodSignature",
+    "argIdx": 2,
+    "cb": [
+     "ISpanHandle"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "find": {
+  "pairs": 85,
+  "decls": 8,
+  "concrete": 1,
+  "generic": 7,
+  "forms": [
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompt/common/chatVariablesCollection.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "PromptVariable"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/iterator.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "withParsedStatementTree": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/completions-core/vscode-node/lib/src/ghostText/blockTrimmer.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "StatementTree"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "measureExecTime": {
+  "pairs": 4,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/log/common/logExecTime.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "from": {
+  "pairs": 3,
+  "decls": 3,
+  "concrete": 2,
+  "generic": 1,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/logging/debugGetDependencyGraph.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "string"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/logging/debugGetDependencyGraph.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "string"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/contrib/inlineCompletions/browser/model/graph.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "visitAll": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/inline/summarizedDocument/implementation.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "SurvivingTextNode"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "cachedGetFromTSServer": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/test/simulation/language/simulationLanguageFeatureService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "TSServerClient",
+     "string",
+     "vscode.Position"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "generateScenarioTestRunner": {
+  "pairs": 2,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "buildAlternativeCells": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/notebook/common/alternativeNotebookTextDocument.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "filterMap": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "autorunWithStore": {
+  "pairs": 14,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReader",
+     "DisposableStore"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReader",
+     "DisposableStore"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDocumentEvent": {
+  "pairs": 2,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "startReporter": {
+  "pairs": 6,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/editSurvivalTracking/common/editSurvivalTrackerService.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [
+     "EditSurvivalResult"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "stest": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "SimulationTest": {
+  "pairs": 2,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "runByRepository": {
+  "pairs": 9,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/git/src/commands.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Repository",
+     "Uri"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/git/src/commands.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Repository",
+     "Uri[]"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/git/src/commands.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Repository",
+     "any"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidOpenRepository": {
+  "pairs": 2,
+  "decls": 5,
+  "concrete": 5,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/git/common/gitService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "RepoContext"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/platform/git/vscode-node/gitServiceImpl.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "RepoContext"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/platform/ignore/node/test/mockGitService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "RepoContext"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "registerCommand": {
+  "pairs": 13,
+  "decls": 7,
+  "concrete": 3,
+  "generic": 4,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/completions-core/vscode-node/extension/src/telemetry.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "unknown[]"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/extHost.api.impl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "any[]"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/vscode/extHost.api.impl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "any[]"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onWillShutdown": {
+  "pairs": 13,
+  "decls": 9,
+  "concrete": 9,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/agentHost/common/agent.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ShutdownEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/lifecycle/node/sharedProcessLifecycleService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "openCdpServer": {
+  "pairs": 4,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/debug/electron-main/extensionHostDebugIpc.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ISocket"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onData": {
+  "pairs": 1,
+  "decls": 18,
+  "concrete": 18,
+  "generic": 0,
+  "forms": [
+   "MethodSignature",
+   "MethodDeclaration",
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/typescript-language-features/src/tsServer/server.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [
+     "Proto.Response"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/typescript-language-features/src/tsServer/serverProcess.browser.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "Proto.Response"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/typescript-language-features/src/tsServer/serverProcess.electron.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "Proto.Response"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidRequestPermission": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/browserView/electron-main/browserSessionPermissions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IBrowserSessionPermissionRequest"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/browserView/electron-main/browserView.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IBrowserViewPermissionRequestEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/browserView/common/browserView.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IBrowserViewPermissionRequestEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidRequestDevice": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/browserView/electron-main/browserSessionPermissions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IBrowserSessionDeviceRequest"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChangeConfiguration": {
+  "pairs": 326,
+  "decls": 20,
+  "concrete": 20,
+  "generic": 0,
+  "forms": [
+   "Event property",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ConfigurationChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ConfigurationChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ConfigurationChangedEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "toFileStat": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/files/common/fileService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 5,
+    "cb": [
+     "IFileStat",
+     "number"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/files/common/fileService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 5,
+    "cb": [
+     "IFileStat",
+     "number"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/files/common/fileService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 5,
+    "cb": [
+     "IFileStat",
+     "number"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "event": {
+  "pairs": 2,
+  "decls": 23,
+  "concrete": 7,
+  "generic": 16,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onControlMessage": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/parts/ipc/common/ipc.net.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "VSBuffer"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withProgress": {
+  "pairs": 14,
+  "decls": 27,
+  "concrete": 23,
+  "generic": 0,
+  "forms": [
+   "MethodSignature",
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/completions-core/vscode-node/lib/src/progress.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/completions-core/vscode-node/lib/src/progress.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/extHost.api.impl.summarized.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "vscode.Progress<{ message?: string; worked?: numbe",
+     "vscode.CancellationToken"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "readLongestNodeAt": {
+  "pairs": 5,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/common/model/bracketPairsTextModelPart/bracketPairsTree/nodeReader.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "AstNode"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "findLast": {
+  "pairs": 5,
+  "decls": 9,
+  "concrete": 0,
+  "generic": 9,
+  "forms": [
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "equalsIfDefinedC": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "findIndex": {
+  "pairs": 16,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "derived": {
+  "pairs": 34,
+  "decls": 8,
+  "concrete": 0,
+  "generic": 8,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IDerivedReader<TChange>",
+     "DebugLocation"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IDerivedReader<TChange>"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IDerivedReader<TChange>"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "recomputeInitiallyAndOnChange": {
+  "pairs": 1,
+  "decls": 6,
+  "concrete": 0,
+  "generic": 6,
+  "forms": [
+   "MethodSignature",
+   "MethodDeclaration",
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/base.ts",
+    "form": "MethodSignature",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/baseObservable.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/utils/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onDidModelChange": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/common/editor/editorGroupModel.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IGroupModelChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/editor/common/editorGroupsService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IGroupModelChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/test/browser/workbenchTestServices.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IGroupModelChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "ResourceGlobMatcher": {
+  "pairs": 3,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/common/resources.ts",
+    "form": "ctor",
+    "argIdx": 0,
+    "cb": [
+     "URI"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/common/resources.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [
+     "IConfigurationChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChangeContext": {
+  "pairs": 36,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/contextkey/common/contextkey.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IContextKeyChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/chat/browser/widget/input/chatInputPart.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ removed?: IChatRequestVariableEntry[]; added?: I"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidFilesChange": {
+  "pairs": 23,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/files/common/files.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "FileChangesEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidRunOperation": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/git/src/repository.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "OperationResult"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/files/common/files.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "FileOperationEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChange": {
+  "pairs": 10,
+  "decls": 241,
+  "concrete": 230,
+  "generic": 8,
+  "forms": [
+   "MethodDeclaration",
+   "Event property",
+   "fn-typed property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-actions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IMenuChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/platform/chat/common/chatQuotaService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "autorunSelfDisposable": {
+  "pairs": 9,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReaderWithDispose"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IReaderWithDispose"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "distinct": {
+  "pairs": 5,
+  "decls": 3,
+  "concrete": 0,
+  "generic": 3,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "scripts/chat-simulation/fixtures/_chatperf_arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onWillActivateFileSystemProvider": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/files/common/files.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IFileSystemProviderActivationEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withAIClient": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/telemetry/common/1dsAppender.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IAppInsightsCore"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onclick": {
+  "pairs": 4,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/widget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IMouseEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "addStandardDisposableListener": {
+  "pairs": 51,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "const fn"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/dom.ts",
+    "form": "const fn",
+    "argIdx": 2,
+    "cb": [
+     "any"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onkeydown": {
+  "pairs": 5,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/widget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "commonPrefixLength": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onKeyDown": {
+  "pairs": 9,
+  "decls": 11,
+  "concrete": 11,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "mapFilter": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "runAndSubscribe": {
+  "pairs": 10,
+  "decls": 6,
+  "concrete": 0,
+  "generic": 6,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "_emitViewEvent": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/common/viewModel/viewModelImpl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ViewModelEventsCollector"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withViewEventsCollector": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/common/viewModel/viewModelImpl.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ViewModelEventsCollector"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "changeDecorations": {
+  "pairs": 60,
+  "decls": 12,
+  "concrete": 12,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/edit/issue-7996/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/vscode/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onEvent": {
+  "pairs": 1,
+  "decls": 6,
+  "concrete": 6,
+  "generic": 0,
+  "forms": [
+   "Event property",
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/platform/networking/node/chatWebSocketManager.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "OpenAI.Responses.ResponseStreamEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/common/viewModel/viewModelImpl.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "OutgoingViewModelEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/browserView/common/cdp/proxy.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "CDPEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "changeViewZones": {
+  "pairs": 38,
+  "decls": 12,
+  "concrete": 12,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IViewZoneChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/codeMapper/notebookEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "INotebookViewZoneChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/edit/issue-7996/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IViewZoneChangeAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "compareBy": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "TItem"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "TItem"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onDidChangeMenu": {
+  "pairs": 2,
+  "decls": 4,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-actions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IMenuRegistryChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-actions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IMenuRegistryChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/actions/common/actions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IMenuRegistryChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onMouseUp": {
+  "pairs": 3,
+  "decls": 14,
+  "concrete": 13,
+  "generic": 1,
+  "forms": [
+   "Event property",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "invokeWithinContext": {
+  "pairs": 11,
+  "decls": 6,
+  "concrete": 6,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ServicesAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ServicesAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/edit/issue-7996/codeEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ServicesAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "walk": {
+  "pairs": 5,
+  "decls": 5,
+  "concrete": 5,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/contrib/snippet/browser/snippetParser.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Marker"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/contrib/snippet/browser/snippetParser.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "Marker"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/search/node/fileSearch.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "IRawFileMatch"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "applyEditAndShowIfNeeded": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/contrib/dropOrPasteInto/browser/postEditWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 3,
+    "cb": [
+     "T",
+     "CancellationToken"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "CodeActionOracle": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/contrib/codeAction/browser/codeActionModel.ts",
+    "form": "ctor",
+    "argIdx": 2,
+    "cb": [
+     "TriggeredCodeAction | undefined"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onmousedown": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/widget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IMouseEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "getLocationLinks": {
+  "pairs": 5,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/contrib/gotoSymbol/browser/goToSymbol.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 4,
+    "cb": [
+     "T",
+     "ITextModel",
+     "Position"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "derivedHandleChanges": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IDerivedReader<TDelta>",
+     "TChangeSummary"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IDerivedReader<TDelta>",
+     "TChangeSummary"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "mapFindFirst": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onCaseSensitiveKeyDown": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onMouseDown": {
+  "pairs": 6,
+  "decls": 13,
+  "concrete": 12,
+  "generic": 1,
+  "forms": [
+   "Event property",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "editorBrowser.IEditorMouseEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillStop": {
+  "pairs": 5,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/extensions/common/extensions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "WillStopExtensionHostsEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/extensions/common/extensions.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "WillStopExtensionHostsEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "registerThemingParticipant": {
+  "pairs": 5,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onDidChangeExecution": {
+  "pairs": 6,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/notebook/common/notebookExecutionStateService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ICellExecutionStateChangedEvent | IExecutionStateC"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "changeModelDecorations": {
+  "pairs": 7,
+  "decls": 4,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/codeMapper/notebookEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/notebook/browser/notebookEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IModelDecorationsChangeAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onKeyUp": {
+  "pairs": 1,
+  "decls": 10,
+  "concrete": 10,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChangeCurrentProfile": {
+  "pairs": 7,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/userDataProfile/common/userDataProfile.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "DidChangeUserDataProfileEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "addImplementation": {
+  "pairs": 6,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onDidChangeSessionArchivedState": {
+  "pairs": 4,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/chat/browser/agentSessions/agentSessionsModel.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IAgentSession"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/chat/browser/agentSessions/agentSessionsService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IAgentSession"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChangeDirty": {
+  "pairs": 5,
+  "decls": 15,
+  "concrete": 13,
+  "generic": 2,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/api/browser/mainThreadCustomEditors.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/customEditor/common/customEditor.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/customEditor/common/customTextEditorModel.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidRegisterDescriptor": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onMouseMiddleClick": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/list/listView.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IListMouseEvent<T>"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "FastEventDispatcher": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/multiDiffEditor/browser/multiDiffEditorInput.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/contrib/multiDiffEditor/browser/multiDiffEditorInput.ts",
+    "form": "ctor",
+    "argIdx": 2,
+    "cb": [
+     "TKey"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "callOn": {
+  "pairs": 12,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/mcp/common/mcpServer.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "McpServerRequestHandler",
+     "IMcpServerConnection"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "derivedOpts": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IReader"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/observables/derived.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IReader"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidAddEvent": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/chat/common/chatDebugService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IChatDebugEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/chat/common/chatDebugServiceImpl.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IChatDebugEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "leftJoin": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/mergeEditor/browser/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TLeft",
+     "TRight"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "createSelectionsAutorun": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/mergeEditor/browser/view/editors/codeEditorView.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Range",
+     "MergeEditorViewModel"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "join": {
+  "pairs": 2,
+  "decls": 3,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodSignature",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/mergeEditor/browser/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TLeft",
+     "TRight"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/services/lifecycle/common/lifecycle.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/test/browser/workbenchTestServices.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "onBeforeShutdown": {
+  "pairs": 9,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/lifecycle/electron-main/lifecycleMainService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/lifecycle/common/lifecycle.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "BeforeShutdownEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onResultsChanged": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/testing/common/testResultService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ResultChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withLiveRun": {
+  "pairs": 6,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/api/browser/mainThreadTesting.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "LiveTestResult"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "getColor": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/theme/common/themeService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "Color",
+     "IColorTheme"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidNewSession": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/debug/browser/debugAdapterManager.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IDebugSession"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/debug/common/debug.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IDebugSession"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "createOrGetCached": {
+  "pairs": 10,
+  "decls": 2,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/textfile/common/textEditorService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/textfile/common/textEditorService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TextResourceEditorInput | IFileEditorInput | Untit"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onBeforeUnload": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/auxiliaryWindow/browser/auxiliaryWindowService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "BeforeAuxiliaryWindowUnloadEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidPaneCompositeOpen": {
+  "pairs": 2,
+  "decls": 4,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/browser/parts/paneCompositePart.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IPaneComposite"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/browser/parts/paneCompositePartService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ composite: IPaneComposite; viewContainerLocation"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/panecomposite/browser/panecomposite.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ composite: IPaneComposite; viewContainerLocation"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withWindowProgress": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/progress/browser/progressService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IProgress<{ message?: string }>"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withEachEditorNavigationStack": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/history/browser/historyService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IEditorNavigationStacks"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "createInstance": {
+  "pairs": 5,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "withProfileScopedServices": {
+  "pairs": 12,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/userDataSync/common/extensionsSync.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IGlobalExtensionEnablementService",
+     "IExtensionStorageService"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/userDataProfile/browser/extensionsResource.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IGlobalExtensionEnablementService"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withChannel": {
+  "pairs": 6,
+  "decls": 4,
+  "concrete": 1,
+  "generic": 3,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/agentHost/test/browser/editorRemoteAgentHostServiceClient.test.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/services/remote/common/abstractRemoteAgentService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/services/remote/common/remoteAgentService.ts",
+    "form": "MethodSignature",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onDidChangeViewVisibility": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/common/views.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IView"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/views/browser/viewsService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ id: string; visible: boolean }"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/views/common/viewsService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ id: string; visible: boolean }"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "ResourceMap": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "extensions/typescript-language-features/src/utils/resourceMap.ts",
+    "form": "ctor",
+    "argIdx": 0,
+    "cb": [
+     "vscode.Uri"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidDynamicOutputRendered": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/notebook/browser/diff/notebookDiffEditorBrowser.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ cell: IGenericCellViewModel; output: ICellOutput"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "runOnChange": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/utils/runOnChange.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T",
+     "RemoveUndefined<TChange>[]"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/utils/runOnChange.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T",
+     "RemoveUndefined<TChange>[]"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onkeyup": {
+  "pairs": 4,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/widget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IKeyboardEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidChangeCursorSelection": {
+  "pairs": 1,
+  "decls": 7,
+  "concrete": 7,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.2.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ICursorSelectionChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.3.summarized.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ICursorSelectionChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/extension/prompts/node/test/fixtures/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ICursorSelectionChangedEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "changeCellOverlays": {
+  "pairs": 5,
+  "decls": 6,
+  "concrete": 6,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/test/simulation/fixtures/codeMapper/notebookEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "INotebookCellOverlayChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts",
+    "form": "MethodSignature",
+    "argIdx": 0,
+    "cb": [
+     "INotebookCellOverlayChangeAccessor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/notebook/browser/notebookEditorWidget.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "INotebookCellOverlayChangeAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillFailWithConflict": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/notebook/common/notebookEditorModelResolverService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "INotebookConflictEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidEnterWorkspace": {
+  "pairs": 1,
+  "decls": 4,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/workspaces/electron-main/workspacesManagementMainService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWorkspaceEnteredEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/workspaces/electron-main/workspacesManagementMainService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWorkspaceEnteredEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/workspaces/browser/abstractWorkspaceEditingService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IDidEnterWorkspaceEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidEndSession": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/chat/common/chatDebugService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "URI"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/chat/common/chatDebugServiceImpl.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "URI"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/debug/common/debug.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ session: IDebugSession; restart: boolean }"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "groupBy": {
+  "pairs": 1,
+  "decls": 7,
+  "concrete": 0,
+  "generic": 7,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/collections.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "V"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/git/src/util.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onCommandFinished": {
+  "pairs": 1,
+  "decls": 11,
+  "concrete": 11,
+  "generic": 0,
+  "forms": [
+   "MethodSignature",
+   "MethodDeclaration",
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/agentHost/node/agentHostTerminalManager.ts",
+    "form": "MethodSignature",
+    "argIdx": 1,
+    "cb": [
+     "ICommandFinishedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/agentHost/node/agentHostTerminalManager.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ICommandFinishedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/agentHost/test/node/copilotShellTools.test.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "ICommandFinishedEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "register": {
+  "pairs": 21,
+  "decls": 6,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodSignature",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/typescript-language-features/src/languageFeatures/completions.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 7,
+    "cb": [
+     "vscode.CompletionItem"
+    ],
+    "generic": false
+   },
+   {
+    "file": "extensions/typescript-language-features/src/languageFeatures/updatePathsOnRename.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "vscode.Uri"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/globalKeybindings/electron-main/globalKeybindingsMainService.ts",
+    "form": "MethodSignature",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   }
+  ]
+ },
+ "registerSlashCommand": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onWillStartSession": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/sessions/contrib/chat/browser/nullInlineChatSessionService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IActiveCodeEditor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/inlineChat/browser/inlineChatSessionService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IActiveCodeEditor"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/inlineChat/browser/inlineChatSessionServiceImpl.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IActiveCodeEditor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "findAsync": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arrays.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "number"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "registerGutterActionsGenerator": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onDidChangeLineHeight": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/browser/editorBrowser.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ModelLineHeightChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ModelLineHeightChangedEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/common/model.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ModelLineHeightChangedEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillSaveHistory": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onDidChangeReplElements": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/debug/common/debug.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IReplElement | undefined"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidOpen": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/list/browser/listService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IOpenEvent<T | undefined>"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "sendToOneOrAllSessions": {
+  "pairs": 7,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/debug/browser/debugService.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "IDebugSession"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "debounce": {
+  "pairs": 1,
+  "decls": 12,
+  "concrete": 0,
+  "generic": 7,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": ".vscode/extensions/vscode-selfhost-test-provider/src/debounce.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "build/lib/util.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T | undefined",
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "withActiveCustomEditor": {
+  "pairs": 6,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/customEditor/browser/customEditors.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "CustomEditorUndoRedoInput"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onMouseDblClick": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/browser/ui/list/listView.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IListMouseEvent<T>"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onDidAddCapability": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/sandbox/common/terminalSandboxService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "{ id: TerminalCapability }"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/terminal/common/capabilities/capabilities.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "AnyTerminalCapabilityChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "DynamicListEventMultiplexer": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/event.ts",
+    "form": "ctor",
+    "argIdx": 3,
+    "cb": [
+     "TItem"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/event.ts",
+    "form": "ctor",
+    "argIdx": 3,
+    "cb": [
+     "TItem"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onModelAdded": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/common/services/model.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITextModel"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/common/services/modelService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITextModel"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onModelRemoved": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/common/services/model.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITextModel"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/common/services/modelService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITextModel"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidActivateLink": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "onDidStateChange": {
+  "pairs": 6,
+  "decls": 4,
+  "concrete": 4,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/tasks/common/taskService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITaskEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/tasks/common/taskSystem.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITaskEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/inlineCompletions/common/inlineCompletionsUnification.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "void"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_findWorkspaceTasks": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ConfiguringTask | Task",
+     "IWorkspaceFolder"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillChangeWorkspaceFolders": {
+  "pairs": 2,
+  "decls": 3,
+  "concrete": 3,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/standalone/browser/standaloneServices.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWorkspaceFoldersWillChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/platform/workspace/common/workspace.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWorkspaceFoldersWillChangeEvent"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/configuration/browser/configurationService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWorkspaceFoldersWillChangeEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "mapObservableDelta": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/editTelemetry/browser/helpers/utils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "TDelta"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "mapData": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 0,
+  "generic": 2,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/editor/common/core/edits/stringEdit.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/editor/common/core/edits/stringEdit.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "PendingNotificationToasts": {
+  "pairs": 1,
+  "decls": 3,
+  "concrete": 1,
+  "generic": 2,
+  "forms": [
+   "ctor"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/browser/parts/notifications/pendingNotificationToasts.ts",
+    "form": "ctor",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/browser/parts/notifications/pendingNotificationToasts.ts",
+    "form": "ctor",
+    "argIdx": 1,
+    "cb": [
+     "T",
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/workbench/browser/parts/notifications/pendingNotificationToasts.ts",
+    "form": "ctor",
+    "argIdx": 2,
+    "cb": [
+     "() => void"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withChannel": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/services/remote/common/abstractRemoteAgentService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IChannel",
+     "IRemoteAgentConnection"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidReceiveRequest": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/browser/web.api.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IRemoteResourceRequest"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withServices": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/standalone/browser/standaloneServices.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 0,
+    "cb": [],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/services/host/browser/browserHostService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ServicesAccessor"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "performAction": {
+  "pairs": 5,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/userDataSync/common/userDataSyncService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IUserDataSynchroniser"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withWebview": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/webview/browser/overlayWebview.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IWebview"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "findLastMonotonous": {
+  "pairs": 2,
+  "decls": 4,
+  "concrete": 0,
+  "generic": 4,
+  "forms": [
+   "FunctionDeclaration",
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/arraysFind.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   },
+   {
+    "file": "src/vs/base/common/arraysFind.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "T"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "withAsyncTestCodeEditor": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/test/browser/testCodeEditor.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "ITestCodeEditor",
+     "ViewModel",
+     "TestInstantiationService"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "withTestCodeEditor": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/test/browser/controller/cursor.test.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "ITestCodeEditor",
+     "ViewModel"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/test/browser/testCodeEditor.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "ITestCodeEditor",
+     "ViewModel",
+     "TestInstantiationService"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "assertSyncedModels": {
+  "pairs": 2,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/editor/test/common/model/editableTextModelTestUtils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "TextModel",
+     "() => void"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/editor/test/common/model/editableTextModelTestUtils.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "TextModel"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillDeleteSessionData": {
+  "pairs": 3,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/agentHost/common/sessionDataService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IWillDeleteSessionDataEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "arraysEqual": {
+  "pairs": 1,
+  "decls": 0,
+  "concrete": 0,
+  "generic": 0,
+  "forms": [],
+  "sample": []
+ },
+ "_withDatabase": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/agentHost/node/claude/claudeAgentSession.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "ISessionDatabase"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withWorker": {
+  "pairs": 2,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/platform/profiling/electron-browser/profileAnalysisWorkerService.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "Proxied<IProfileAnalysisWorker>"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "remove": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/sessions/services/sessions/browser/sessionsRecencyHistory.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 0,
+    "cb": [
+     "IRecencyEntry"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "showMobileContentSheet": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/sessions/browser/parts/mobile/mobilePickerSheet.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "HTMLElement",
+     "IMobileContentSheetApi"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onBeforeDispose": {
+  "pairs": 1,
+  "decls": 1,
+  "concrete": 1,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/browserView/common/browserEditorInput.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "IBeforeDisposeBrowserEditorEvent"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "registerAutorunSelfDisposable": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "FunctionDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "extensions/copilot/src/util/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IReaderWithDispose"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/common/observableInternal/reactions/autorun.ts",
+    "form": "FunctionDeclaration",
+    "argIdx": 1,
+    "cb": [
+     "IReaderWithDispose"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onWillSendRequest": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/sessions/services/sessions/browser/sessionsManagementService.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ISession"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/sessions/services/sessions/common/sessionsManagement.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ISession"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "onDidCreateInstance": {
+  "pairs": 1,
+  "decls": 2,
+  "concrete": 2,
+  "generic": 0,
+  "forms": [
+   "Event property"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/contrib/terminal/browser/terminal.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITerminalInstance"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/workbench/contrib/terminal/browser/terminal.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ITerminalInstance"
+    ],
+    "generic": false
+   }
+  ]
+ },
+ "_withAdapter": {
+  "pairs": 71,
+  "decls": 1,
+  "concrete": 0,
+  "generic": 1,
+  "forms": [
+   "MethodDeclaration"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/workbench/api/common/extHostLanguageFeatures.ts",
+    "form": "MethodDeclaration",
+    "argIdx": 2,
+    "cb": [
+     "A",
+     "IExtensionDescription"
+    ],
+    "generic": true
+   }
+  ]
+ },
+ "onMessage": {
+  "pairs": 2,
+  "decls": 14,
+  "concrete": 13,
+  "generic": 1,
+  "forms": [
+   "Event property",
+   "MethodDeclaration",
+   "MethodSignature"
+  ],
+  "sample": [
+   {
+    "file": "src/vs/base/common/worker/webWorker.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "Message"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/parts/ipc/common/ipc.net.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "ProtocolMessage"
+    ],
+    "generic": false
+   },
+   {
+    "file": "src/vs/base/parts/ipc/common/ipc.net.ts",
+    "form": "Event property",
+    "argIdx": 0,
+    "cb": [
+     "VSBuffer"
+    ],
+    "generic": false
+   }
+  ]
+ }
+}

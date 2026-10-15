@@ -1,0 +1,28 @@
+s52 records 25526; current lacks 23201 (distinct 23201); s52 records still lacking 23200
+current lacks with no s52 record: 1
+G01     1636    408
+G02      836    836
+G03       93     93
+G04      919    919
+G05      891     18
+G06      229    229
+G06b     377    377
+G07      515    514
+G08     2516   2513
+G09      808    808
+G10      481    473
+G11     1618   1615
+G12     3627   3620
+G13      640    640
+G14     1210   1210
+G15      718    717
+G16     1377   1376
+G17      904    895
+G18      392    390
+G19      409    408
+G20      304    304
+G21      464    463
+G22      517    517
+G23     4045   3857
+(node:11476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)

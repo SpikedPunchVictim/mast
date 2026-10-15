@@ -1,0 +1,293 @@
+s68: diagnosis of tracker items L7 (callback parameters), L8 (unions) and L9 (G23 "declared"), vscode, 2026-10-14.
+Diagnosis only: no production code was written, nothing in the mast repo was touched. The three items are deferred to 0.5.1;
+this is the evidence for that plan.
+
+HOW IT WAS RUN
+  card:     $T/s64/vscode.json, items['edge: POTENTIAL_CALL'].lacks = 23,201 pairs ("caller > callee" strings). [measured]
+            The card does not contain L4: G07 (object type literal) went 515 -> 514 only; it does contain L1/L3 (G05 891 -> 18,
+            G01 1,636 -> 408). So G07 will drop further; it is not one of the three items.
+  records:  adr/proposals/checker-widening/spikes/s52-what-still-lacks-after-r3/why-lacking-pairs.jsonl.gz (25,526 records, one per
+            pair, first call site). recount.mjs applies tally.mjs's 24 exclusive rules (copied in tally-s52.mjs) to them and
+            keeps the records whose pair is still in the card's lacks.
+  source:   $T/vscode-ref, read only. Syntax-only reads use the `typescript` package of the mast checkout (createSourceFile, no checker).
+  extractor: dist/ of the main checkout (extractEdges), run on the caller files for L9.
+  probes:   $T/l79/probe-l7, probe-l8, probe-l9 (sources kept in probe/*.txt), indexed with
+            env -u FORCE_COLOR NO_COLOR=1 node dist/cli/index.js index <probe> --state-dir $T/l79/state-<item>; edges read from graph.db with sqlite3
+            (edges.out.txt: every POTENTIAL_CALL edge, caller > callee [resolution] one_of). The compiler was NOT run on the probes: "no
+            edge" is the stored graph; whether the compiler has a pair for each probe call was assumed (all are ordinary calls on declared
+            types). State dirs deleted.
+  Not run:  no vscode re-index. $T/l2/state-vscode/graph.db was looked at and is not usable (33,520 symbols, 0 edges), so the db-side
+            rows of s53's cascade (B2..B5 store-side chain loss) could NOT be recomputed; see L9.
+  Scripts take their paths as arguments; the commands are in the order below. Outputs are the *.out.txt files.
+    recount.mjs <records.gz> <card> <work dir>              -> recount.out.txt
+    callback-classify.mjs / outer-decls.mjs / g12-classes.mjs / outer-recv.mjs   (L7)   -> g12-classes.out.txt, l7-tables.out.txt
+    g08-origin.mjs / union-families.mjs / paren-alias-scan.mjs                   (L8)   -> l8-tables.out.txt, union-families.out.txt, paren-alias-scan.out.txt
+    l9-split.mjs / l9-cascade.mjs / site-shape.mjs / l9-explain.mjs              (L9)   -> l9-cascade.out.txt, l9-explain.out.txt, l9-tables.out.txt
+    tab.mjs (table printer), sample-sites.mjs, sample-decl.mjs (read call sites in the source) -> samples-*.txt
+    work/*.jsonl.gz = the per-pair labelled results (g12c, g08o, g23x, g23-shape-all).
+
+0. RE-COUNT OF EACH GROUP AGAINST THE CURRENT LACKS                                             [measured]
+   s52 records 25,526; current lacks 23,201; s52 records still lacking 23,200; current lacks with no s52 record 1
+   (TerminalLinkResolver.resolveLink > ITerminalBackend.getWslPath).  Group = s52's exclusive group (first rule wins).
+     group   s52     now
+     G12    3,627   3,620    L7  (7 left the set)
+     G08    2,516   2,513    L8
+     G23    4,045   3,857    L9's source group (-188: D218 moved 184 of s53's B1 pairs; the other 4 not traced)
+   Other groups for scale: G01 1,636 -> 408, G05 891 -> 18, G07 515 -> 514, G11 1,618 -> 1,615, G02 836 -> 836.
+   Unit of every count below: PAIRS (caller, callee), classified by the first call site of each pair. A union call site gives one pair per
+   member, so pair counts overstate sites; where it matters the sites are given.
+
+1. L7  CALLBACK PARAMETERS  (G12): 3,620 pairs still lacking                                   [measured count; classes are name-based heuristics]
+   What the pair is: a receiver whose type is the parameter type of a function expression with no annotation; the type comes from the
+   function the expression is passed to (contextual typing).  callback-classify.mjs reads the site and the callback's parent.
+   Receiver root (3,620): the callback's own parameter 3,267; an un-annotated local const whose initializer is rooted at a callback
+     parameter 348 (almost all `const s = accessor.get(IFoo)`, i.e. a second hop through a generic call); 5 not located.
+   Callback passed as (3,267 parameters): `a.m(cb)` 2,680, `f(cb)` 254, property/method of an object-literal argument 218,
+     `new X(cb)` 85, other 30. Receiver is parameter 0 of the callback in 1,585 of 1,600 array-style/then callbacks.
+   SUB-SHAPE TABLE (g12-classes.out.txt; "how the type would have to be found")
+     pairs  class
+     1,455  A  outer callee is an array-style lib method (map 571, forEach 399, filter 176, find 85, flatMap 75, some 55, every 28,
+               reduce 26, sort 19, findIndex 16): type = element type of the OUTER receiver.  Outer receiver (1,451 located):
+               this.field annotated 348, local const un-annotated 303, `a.b` 209, call result 179, param annotated 134,
+               local annotated 66, this.field un-annotated 79 (many `new Set<X>()`), other 133.  Annotated outer receivers 548, of which
+               a plain array type `X[]`/`Array<X>`/`readonly X[]` 491, Map/Set 15, other 42.
+       145  P  `.then(cb)`: value type of the outer receiver; outer receiver is a call result in 77, annotated 34, un-annotated 20.
+       492  E  Event listener `x.onDidFoo(e => ...)`: outer callee name has an `Event<X>` property declaration in the source
+               (onDidChangeConfiguration 326, onDidChangeContext 36, onDidFilesChange 23, ...); outer receiver this.field annotated 346,
+               param annotated 111.  Type = the type argument X of the property's declared type (Event<T> = a call signature
+               `(listener: (e: T) => any)`).
+       439  D  outer callee declares ONE concrete function-typed parameter whose parameter is written (method 323: invokeFunction 109,
+               changeDecorations 60, changeViewZones 38, withProgress, invokeWithinContext, ...; function 116).
+       161  M  the name has both concrete and generic declarations.
+       209  G  the name's declarations give the callback a parameter that is a type parameter of the callee (autorun/derived readers,
+               checkAdjacentItems, _withAdapter): needs generic inference from other arguments.
+       218  O  callback is a property/method of an object literal argument (createEditorServices 75, registerTerminalAction 28, ...):
+               type = parameter type of the function it is passed to, then the property's declared type inside it.
+        85  N/N2 `new X(cb)` (AsyncIterableObject 46, AsyncIterableProducer 21): 8 concrete, 77 generic or not found.
+       348  V  local const rooted at a callback parameter (`accessor.get(IFoo)`, `reader.store.add(new C(..))`): callback-param type AND a
+               generic return substitution (get<T>(id: ServiceIdentifier<T>): T).
+        33  U/U2 outer declaration not found in the source / no function-typed parameter.
+        30  X  other forms (var, assign, return); 5 not located.
+   (name-based: "D/E/M/G" look up every declaration of that name in the vscode source with no binding, so an overloaded or
+   homonymous name lands in M or G. The class counts are an upper bound on what a rule could place, not a measured gain.)
+   SOURCE READ: 25 call sites in samples-g12-A.txt, samples-g12-rest.txt, samples-g12-V.txt (3 to 4 per class A, E, D, G, M, O, P, V),
+   plus the outer-receiver reads of all 2,680 `a.m(cb)` sites. Examples: textEdit.ts:238 `selections.sort((a,b) => ..b.getEndPosition())`
+   with `selections: Selection[]` a parameter (A, annotated); listService-like `this.configurationService.onDidChangeConfiguration(e =>
+   e.affectsConfiguration(..))` (E); `this._editor.invokeWithinContext(accessor => accessor.get(IInstantiationService))` (D);
+   `derived(reader => reader.store.add(..))` (G); `registerTerminalAction({ ..., run: (xterm) => xterm.scrollUpLine() })` (O).
+   PROBE (probe-l7, edges.out.txt)                                                              [measured on the probe]
+     NO EDGE:  a1 `items.map(x => x.m())` (param `Foo[]`), a2 `Array<Foo>`, a3 `readonly Foo[]` (filter), a4 sort, a5 reduce,
+               a6 `Map<string,Foo>.forEach`, a7 `this.list.forEach` (field `Foo[]`), a8/a10 (un-annotated array), a9, p1 `loadFoo().then`,
+               p2 `pr.then` (param Promise<Foo>), e1 `em.onDid(e => e.m())` (`Event<Foo>` property, interface with call signature),
+               e2 (`EventAlias<Foo>` function-type alias), E3 (same in a constructor), d1 `r.run(a => a.m())` (method declares
+               `cb: (a: Foo) => void`), d2 `withFoo(a => a.m())`, d3 `new Box(a => a.m())`, g1/g2 generic, o1/o2/o3 object-literal
+               argument (`register({run: a => a.m()})`, interface-typed), o4 `const act: IAction = {run: a => a.m()}`,
+               v1/v2 `invoke(acc => acc.get(IFooService).poke())`, l4 `const cb: (a: Foo) => void = a => a.m()`.
+     HAS EDGE: l1 `items.map((x: Foo) => x.m())` (annotated callback parameter), l2, l3 (annotated arrow const), p3 `await loadFoo()`.
+     So every shape is missing for the same reason: nothing stores or reads a callback parameter's contextual type; the controls
+     (annotation written on the parameter; `await`) work.
+   WHAT MAST WOULD NEED
+     data it does not store: for each function/method/constructor row, the parameters that are function types with written parameter
+       types (which argument position, which parameter type names); today `parameter_type` is read from the enclosing function's own
+       annotations by the extractor, not stored per callee.  For Event: the type argument of a property typed `Event<X>` (the
+       `type_argument` column exists in member_types; whether it is filled for these was not checked [unmeasured]).
+     a rule: the callback's parameter k has the type the callee declares for parameter k of the function-typed argument j.
+     what it deliberately does not do: generic inference (G, V, N2, most of O's inner types), overload selection, union-of-function types.
+   RISK OF WRONG EDGES [inferred, not measured]: low for E and D when the outer call itself resolves to one declaration and the
+     function-typed parameter has a written, non-generic type (the callback parameter then has that type by definition); rises with
+     name-based or overloaded outer callees (addEventListener-style overloads; D vs M above: 161 pairs sit on names with both kinds).
+     Array-style (A): low when the outer receiver has a written array type; `map`/`filter` on a non-array (an observable's map) is the
+     risk, removed by requiring the receiver's written type. Narrowing inside the callback is the same as for a parameter today.
+   SIZE (upper bound, pairs): A with a written array outer receiver 506 (491 + 15 Map/Set), A in all 1,455; E 492; D 439 (+ M 161);
+     O 218; P 145 (34 with a written outer type, 77 behind a call result); V 348 (needs generics); G+N2 286 (needs generics).
+   NOT MEASURED: any wrong edge a rule would add; how many of these pairs would then pass the method walk on the callback's type
+     (some callee types are unions or inherited members: G08/G11 overlap is not removed); whether the outer callee is the one the
+     name-based lookup found.
+
+2. L8  UNIONS  (G08): 2,513 pairs still lacking, from 866 call sites (distinct first site + caller) [measured]
+   Where the union enters the receiver (g08-origin.mjs, from s52's own root fields):
+     pairs  origin
+       509  parameter annotated directly                   (the probe-confirmed WORKING form; see below)
+       498  local const un-annotated (initializer gives the union); over all 2,513 pairs, 400 have the detail `= call of a method, DECLARED return type`
+       475  property chain `a.b.m()`, `this.b.b.m()`
+       362  call result `a.b().m()` (`ContextKeyExpr.and(..)?.negate()`)
+       208  element access `a[i].m()`      146 for-of variable      92 top-level const      77 this.field annotated with a union
+        37  destructured   34 let/var annotated   31 named-import constant   ~14 other forms
+   Families (union-families.out.txt): the 16-member ContextKeyExpression alias is 1,407 pairs (56%; 1,200 of them at sites with 16 pairs,
+     210 at sites with 15): negate, keys, serialize, evaluate, equals, substituteConstants, cmp, map.  The rest, 1,106 pairs: URI.toString 72
+     (69 sites), IObservableWithChange.get/read 54+, Result Ok/Error 33+33, tree classes (AsyncDataTree/AbstractTree/List/Table/PagedList),
+     tasks (CustomTask/ContributedTask/InMemoryTask/CommonTask), editor classes.
+   ContextKeyExpression by origin (ck-origin.txt): call result 344, local const 272, property chain 271, element 160, PARAM ANNOTATED 141,
+     top-level const 92, for-of 64, destructured 32, imported const 31.
+   FINDINGS FROM THE PROBE (probe-l8; edges.out.txt)                                            [measured on the probe]
+     F1  A UNION ALIAS WRITTEN IN PARENTHESES IS NOT READ AS A UNION.  `type Expr = KA | KB | KC` as a parameter type: 3 edges, one_of=3
+         (p1, w6).  `type PExpr = (\n KA | KB\n | KC\n)`: NO edge (p2); single-line `type P1L = (KA | KB | KC)` none (w1); `( KA | KB ) | KC`
+         none (w2); `type PAlias = PExpr` none (w3); `constructor(private w: PExpr)` then this.w.negate() none (W5.go).  `x: (KA | undefined)` has
+         its edge (w4).  Mechanism [inferred from the code, consistent with the probes]: aliasPartsOf (src/ast/extractors/typescript.ts,
+         ~line 2123) tests `nodeType(value) === 'union_type'` on the alias value; a parenthesized_type goes to readAliasParts, which
+         unwraps the parentheses and then does not read a union (comment above aliasPartsOf: "A mapped type, a union, ... end the reading").
+         vscode's ContextKeyExpression is declared `export type ContextKeyExpression = ( ... | ... )` (contextkey.ts:83). paren-alias-scan.mjs
+         finds 21 such aliases in the corpus (ContextKeyExpression 16 members, ViewEvent 18, MarkedToken 21, AppResourcePath 26, IMouseTarget 11,
+         OutgoingViewModelEvent 16, ...).  The 141 ContextKeyExpression pairs with a directly annotated parameter are 9 call sites, each with
+         ContextKeyExpression in the signature above it (checked by text). Not a documented limit (MAST_SPEC does not list it): a candidate
+         defect row for the owner to file.
+     F2  A UNION THAT IS NOT WRITTEN ON THE RECEIVER GIVES NO EDGE.  The same alias, plain form, reached through: a property of a parameter
+         `h.when.negate()` (q1, q2, q3), element `h.list[0]!` (q4, r3), declared method return `h.get().negate()` (q5, q6), static call `Ctx.and()?.negate()`
+         (q7), local const from a declared return `const x = h.get()` (q8), local const from a property (q9), for-of (r1), array callback
+         (r2), destructured (t2): NO edge in all.  HAS edge: param annotated (p1, p3, p4, p5), this.field annotated (C1.go), constructor
+         parameter property (C2.go).  This is MAST_SPEC's "A union reached in the middle of a chain ... end with no edge" plus the same
+         at the END of a chain (a declared union return), which the spec's sentence does not name.
+     F3  Narrowing: `if (e instanceof N1) e.only1()` (n1) stores nothing; un-narrowed `e.only1()` (n2) has both (one_of=2).  Matches the spec.
+     F4  Written unions of generic classes with inherited members work in the plain form (U1.go, u2, u3, u5: one_of=2); u4 (both inherit one
+         declaration) has one edge.  So the 140 non-ContextKey directly-annotated parameter pairs are NOT explained by generics.
+   NARROWING (heuristic, g08-origin.mjs): 570 of the 2,513 pairs (228 of the 509 directly annotated parameters) sit in a function where an
+     `if`/`while`/`?:`/`&&` before the call names the receiver root together with instanceof, an is*()/has*() call, `.kind ===`, `typeof` or
+     `in`.  The compiler's pair set at such a site is the narrowed members; mast declines by design (the spec's tested-before-the-call rule).
+     [inferred: guard text found, not that it narrows]. Examples read: `obs instanceof AutorunObserver`, `isSearchTreeFileMatch(element)`,
+     `event instanceof StandardKeyboardEvent`, `_isStoredFileWorkingCopy(this._workingCopy)`.
+   SUB-SHAPE TABLE (pairs; guard column = the heuristic above)
+     origin                                      no guard text   guard text   needs
+     param annotated directly                        281          228        F1 for the 141 ContextKey pairs; the other 140: unexplained
+     local const from a declared union return        367          131        F2 (+ the declared-return walk already exists)
+     property chain                                  355          120        F2
+     call result                                     352           10        F2
+     element access a[i]                             206            2        element-access reading (L9 ELEM) + union
+     for-of variable                                 103           43        for-of reading (L9 FOROF) + union
+     top-level const / imported const                123            0        top-level const reading (L9 C0) + union
+     this.field annotated                             77            0        unexplained (probe C1 has edges; sampled sites are guards or fields of an
+                                                                              interface-typed union) [unmeasured]
+     others                                          ~85          ~25
+   SOURCE READ: 16 sites of 4 origins (g08-origin samples), 8 directly-annotated parameter sites, 5 this.field sites; tree/Task unions were
+     not traced to their alias.
+   WHAT MAST WOULD NEED
+     F1: read a parenthesized_type around a union as the union (a rule in aliasPartsOf; no new data).
+     F2: where a walk ends on a ONE_OF alias (data it already stores: ONE_OF edges alias -> members), write one record per member with the
+         `oneOf` count, as for a written union, instead of requiring all members to lead to one row.  No new column.
+     What it must keep not doing: reading a narrowing test (570 pairs stay lacking), a union of class sides, a union inside an intersection.
+   RISK OF WRONG EDGES: F1 near zero [inferred: it makes the alias behave as the plain form, for which the final build measured vscode wrong
+     249 -> 249 with +266 agree: PROPOSAL.md "Step 2, several edges for one call: built"]. F2 is the same marked, unverified-caller
+     edge (not in verified_callers), so the risk is the narrowing the heuristic above sees at 570 of 2,513 pairs; an extra edge to a member
+     the compiler narrowed away counts as wrong on the card [inferred; unmeasured for F2].
+   SIZE (upper bound, pairs): F1 141 (+ the other 20 parenthesized aliases, unmeasured). F2: local const 367 + property 355 + call result 352
+     + imported/top-level const 123 = 1,197 without guard text (1,458 with); element/for-of 309 more only with the L9 receiver rules.
+
+3. L9  G23 "DECLARED, NOTHING SPECIAL": 3,857 pairs still lacking (s53: 4,045; D218 -188)         [measured count]
+   s53 left 1,265 pairs unexplained (A2 133, B5-b 174, B3 rest 91, C0 rest 29, E5 98, E9 241, E10 498, E7 1).  Those cannot be recomputed
+   exactly now: they rest on s53's graph.db and intermediate files, which are gone.  What was done instead: the db-free rows of the cascade
+   were rebuilt from the current card, the CURRENT extractor and the source, then each row was named by a probe or by MAST_SPEC.
+   Steps (l9-split.mjs, l9-cascade.mjs, site-shape.mjs, l9-explain.mjs; l9-tables.out.txt):
+     card x extractor:  X2 (the current extractor writes no record of that method name from the caller) 2,195; X1 (a record at the site)
+        1,577 (1,434 + 131 + 12); X3 (records elsewhere in the caller) 85.  s53 had X2 2,195 / X1 1,761: the same X2, X1 less D218.
+        Same bare name already an edge of the caller in the card: 131+47 AGREE, 12 WRONG = 190 (s53 bucket 3: 189).
+     s53's E rows rebuilt by the same rules: E1 492 (508), E2 383 (386), E3 311 (312), E4 82 (82), E5 98 (98), E8 110 (111), E9 240 (241),
+        E10 478 (498), E7 1 (1)  [s53 in brackets]: they reproduce to within 20, so the X2 half of s53's unexplained set is recoverable.
+   SUB-CAUSE TABLE (l9-explain.out.txt; first matching rule wins; [P] = reproduced on probe-l9 (plain form no edge, control has), [D] = documented
+   in MAST_SPEC, [U] = neither)
+     pairs  label
+       685  LETVAR      let/var receiver, bare or with a chain                                  [D "No edge is stored through a let or a var"]
+       472  FOROF       for-of/for-in variable, bare or as a chain head                          [P c11; D by omission]
+       392  B4~         chain whose first step is a call of a member (Event-typed property, or any member call)   [P e1: `t.onCancel(..)` then `s.dispose()` none, `t.onMeth(..)` has it]
+       319  B3~         this.<field>... chain with a record written (s53 B3: call-initialised field, qualified annotation)   [P s53 n]
+       311  ELEM        element access receiver, `a[i].m()`                                      [P c10, c12; D]
+       253  NSC         chain starting at a namespace of constants `Ns.flag.m()`                 [P n6; D "Through a namespace, anything but a call or new"]
+       196  NS-T        receiver annotated with a qualified type `ns.T` (param 37+, this.field 150, ctor property)   [P n1, N2, N3, n4]
+       190  A           near miss, caller already has an edge of this bare name (48 are colorize/test fixtures; callee foo 35+bar 12, dispose 39) [U]
+       158  THIS        `const that = this` used inside a function of its own `this`           [P use2.ts t4 t5 t6 t8 t9 vs t1 t2 t3 t7]   <- NEW CAUSE (E5)
+       126  ANNOTCONST  const with an annotation, bare or chain                                   [D]
+       124  CAST        const initialised with `e as C`, `(await e) as C`, `e as C | undefined`   [P c1 c2 c3; D "a cast"]
+       124  C0          top-level const/let of the caller file used from a function              [P s53 m; D]
+       115  NS-H        chain whose head is a namespace import `ns.Class.s()`, `new ns.X()`        [P c4, n5]
+       109  CONSTCALL   un-annotated const from a call/property, no cast                          [U] plain forms have edges (c5 c6 c7 C8 C9 r1-r5)
+       102  B5~         other chain lost in the store                                             [U]
+        89  CASTRCV     receiver written `(a as T).m()`, `a!.m()`, `a?.b.m()`                    [mixed, s53 k_bang has edges]
+        78  ELEM2       const initialised with an element access                                  [P c10]
+        13  D0          records of the name exist in the caller but none at the first site       [U]
+         1  other
+   Notes on the table: rows B4~, B3~ and B5~ are the store-side rows. s53 derived them from the db (B4 133, B3 271, B5 303); here they are
+   syntactic and therefore SUPERSETS (B4~ counts any chain whose first step is a call, e.g. `getX().foo()`). Do not compare them with
+   s53's. The counts of the other rows are rule counts: a pair with two causes is under the earlier row.
+   NEW CAUSES FOUND BY THIS DIAGNOSIS (not in s53):
+     THIS (158): `const that = this; ... { get g() { return that.x.m() } }`.  The extractor reads a const whose initializer is `this` "where the
+        call is" (MAST_SPEC, "A call on a local constant"); inside an object-literal method/getter, a function expression or a nested function
+        declaration `this` is another object, so it refuses.  Probe: that.helper() / that.svc.make() have edges in the same function (t1), in an arrow
+        (t2, t3, t7); NO edge in an object-literal method (t4), a getter (t5), a function expression (t6), a nested function declaration (t8) or a
+        function expression passed to map (t9).  Corpus: E5 98 pairs + 60 more that chain from such a `that` (rd = const un-annotated, init = this).
+        e.g. snippetsResource.ts:157 `get isChecked() { return !that.excludedSnippets.has(resource); }` [read].
+     NS-T (196): the qualified annotation `x: editorBrowser.IContentWidget` (param, field, constructor property).  Probe n1/N2/N3/n4: no edge; plain
+        name has it.  MAST_SPEC lists `ns.T` as not read.  These pairs went to G23 and not to G09 because s52's G09 rule keys on a `links` entry,
+        and these have the namespace import in `detail`.  They are the same cause as G09 (808): 196 + 808 + NS-H 115 are one namespace-import rule.
+     CAST (124): `const x = expr as Cls; x.m()`.  Probe c1, c2, c3: no edge.  The cast states the type, so the compiler's answer is the same.
+     ELEM2/FOROF chain variants: `const last = a[i]; last.range.m()` and `for (const x of xs) x.p.m()` are the same missing receiver forms as E2/E3, one
+        step further.
+   STILL UNEXPLAINED (plainly):
+     - 190 A (near misses; 48 are fixtures where the compiler counts a global function of another script file, s53 A1; the rest are e.g. `dispose` on
+       `const subscription = source.token.onCancellationRequested(..)`, which is B4 in disguise, and same-name methods on two types);
+     - 109 CONSTCALL: `const model = modelProvider(); model.m()`, `const x = getPreferencesEditor(accessor); x?.m()`, `const decorationColor =
+       minimapOptions.getColor(..)`: the plain forms HAVE edges in the probe (r1..r5, c5..c7, C8, C9), so the cause is something in the real
+       declaration (a callback-typed parameter `modelProvider` is one: r6, documented) that the probe lacked;
+     - 102 B5~ and the part of B4~ (392) / B3~ (319) that are not the reproduced forms: store-side, cannot be separated without a db;
+     - 13 D0; the 140 directly-annotated-parameter pairs of L8 (a different group, G08).
+     So of 3,857: 190 + 109 + 102 + 13 + 1 = 415 have no cause (measured count of the labelled rows), and up to ~710 more (B4~/B3~ residue)
+     could not be placed; everything else is either a reproduced probe form or a documented limit.  The tracker's "cause unknown" holds only
+     for that ~415 to ~1,100 range, not for 1,265 or for the whole group.
+   SOURCE READ: E10 21 sites (local-const, namespace-import and for-of roots), 14 annotated-parameter sites, E9 14 sites (new X, as class, call of a
+     method), A/CONSTCALL/B5 15 sites: samples printed with sample-decl.mjs; the shapes are in l9-tables.out.txt.
+   WHAT MAST WOULD NEED (per sub-cause)
+     THIS: when the initializer of a const is `this`, resolve `this` at the declaration (the enclosing method's class). Rule only; no data.
+     NS-T / NS-H / NSC (and G09): follow `import * as ns` to the module and its exported declaration for an annotation, an extends clause, a chain
+        head; for NSC also store the constants of a `namespace` with their types (a namespace has no symbol row today). Data: namespace members.
+     CAST: a const initialised by `e as T`, T named, is T. Rule only.
+     ELEM/ELEM2/FOROF: the element type of a written array type for `a[i]` and for-of. Rule; data already (annotation text).
+     LETVAR (685 incl. annotated 34-ish): deliberately not done (a let may hold something else); an annotated let/var with a non-union class type is
+        the compiler's declared type too, but assignment narrowing exists. Policy decision, not a gap.
+     B4: store Event-typed (function-typed) property members and their call result type. Data: member_types for function-typed properties.
+   RISK OF WRONG EDGES [inferred]: THIS, CAST, NS-*: low (the compiler's type is the stated/declared one). ELEM/FOROF: low for written array
+     types; `noUncheckedIndexedAccess` makes the element possibly undefined but the call target is the same. LETVAR: medium (narrowing by assignment).
+   SIZE (upper bound, pairs, rule counts): THIS 158; CAST 124 (+ CASTRCV 89 partly); NS-T 196 + NS-H 115 + NSC 253 = 564 (+ G09 808 outside this item);
+     ELEM 311 + ELEM2 78 + FOROF 472 = 861; LETVAR 685 (not recommended); B4~ up to 392.
+
+4. RANKED 0.5.1 PLAN (upper bound in pairs; "risk" = chance of an edge the compiler does not have)    [sizes measured as rule counts; gains and risks inferred]
+     rank  item                                              pairs (ub)   risk       effort / data
+      1    L8-F1 parenthesized union alias read as a union      141+      ~none      one rule in aliasPartsOf; a defect row, not a feature
+      2    L9-THIS  `const that = this` across a function       158       low        one rule in the extractor's local-constant read
+      3    L9-CAST  `const x = e as C`                           124       low        one rule; the cast states the type
+      4    L7-E     Event<X> listener callback parameter         492       low        store type_argument of Event-typed properties; read the call signature's
+                                                                                        listener parameter; outer receiver must already resolve (all 457 annotated)
+      5    L8-F2    union at the end of a chain (declared union   1,197      low-med    writer: one record per member for a walk ending on a ONE_OF alias; the
+                    return, property, local const from a call)               (1,458)    same marked edge as for a written union; keep the narrowing refusal
+      6    L9-NS    namespace imports: ns.T annotation, ns.Cls.m(),  564      low        follow `import * as ns`; + namespace-of-constants rows (NSC 253);
+                    Ns.flag.m()  (with G09 808)                              (1,372)    shares the work with G09
+      7    L7-D     callback param of a method/function that      439+161    low-med    store function-typed parameter signatures per row; needs the outer call resolved
+                    declares a concrete function-typed parameter
+      8    L7-A     array-style callbacks, outer receiver with a   506        low        element type of `X[]`/`Array<X>`; (1,455 if the outer receiver is itself
+                    written array type                                       (1,455)    resolved through chains: heavier)
+      9    L9-ELEM/FOROF  element/for-of receivers               861        low        element type of a written array; two receiver forms
+     10    L7-O/P  object-literal argument, then()                218 / 145  med        outer callee's parameter type, then the property's type
+     --    L7-G/V/N2 generic callbacks, accessor.get(IFoo)       ~634       high       generic inference; not recommended before a generics design (see G13/G15)
+     --    L9-LETVAR, L8-narrowing (570)                         685 / 570  --         deliberate refusals; leave
+   Overlaps are not removed: a pair can sit under two causes (a union in a callback in a for-of); sums across items are not additive.
+
+5. PROPOSED TRACKER CELLS
+   L7:  diagnosed (s68), deferred to 0.5.1: 3,620 pairs still lack (s52 3,627). The probe (31 shapes) confirms nothing stores a callback parameter's
+        contextual type; annotated-parameter and await controls work. Largest sub-shapes: array-style callbacks 1,455 (506 with a written array outer
+        receiver), Event<X> listeners 492, callee-declared function-typed parameters 439+161, object-literal arguments 218, generic/accessor.get 634.
+        Needs stored function-typed parameter signatures + Event type arguments; generic inference stays out.
+   L8:  diagnosed (s68), deferred to 0.5.1: 2,513 pairs from 866 sites still lack; 56% is one 16-member alias (ContextKeyExpression). Two causes found on
+        the probe: (F1) a union alias written in parentheses is not read as a union (141 pairs, a defect, ~no risk); (F2) a union reached through a
+        property, an element or a declared union return has no edge (1,197 pairs without guard text). 570 pairs sit under a narrowing test and stay lacking
+        by design.
+   L9:  diagnosed (s68), deferred to 0.5.1: G23 is 3,857 pairs (D218 -188). Mostly named now: let/var 685, for-of 472, element access 389, namespace imports
+        564 (probe-reproduced; NS-T is G09's cause), `that = this` across a function boundary 158 (new cause), `as C` constants 124, Event-property first
+        step up to 392, annotated consts 126. Unexplained: about 415 pairs (near misses 190, un-annotated const from a call 109, other chains 102, 14
+        other), up to ~710 more cannot be placed without a graph.db.
+
+NOT MEASURED / NOT DONE
+  - No wrong edge a rule would add was measured; every risk above is inferred, except the final union build's 249 -> 249 on vscode, which is s38's.
+  - The compiler was not run on any probe.
+  - L7 classes are name-based and syntax-only; the outer callee was never bound. M and G are probably overstated for G and understated for D.
+  - L8 narrowing is a text heuristic (guard text before the call), not a flow analysis.
+  - L9: s53's db-side rows were not recomputed (no vscode graph.db); B4~/B3~/B5~ are syntactic supersets of s53's B4/B3/B5. The count of s53's 1,265 as
+    a set could not be reproduced; the 415 is a count of labelled rows in a cascade, not of that set.
+  - Only the first call site of each pair is examined; a pair with several sites may fail at another.
+  - The card predates L4; G07 will fall further. Item overlaps with G07/G09/G11/G14 were not removed.
+  - ESLint/Prettier/pnpm gate not run: scratch scripts, no tracked file touched; nothing committed; eval/results/ untouched.

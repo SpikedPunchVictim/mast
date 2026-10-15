@@ -684,3 +684,15 @@ Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 211,736, wrong 249 → 
 | `probe/` + `edges.sh` | One case per shape, indexed with the build at the time (`edges.out.txt`). |
 
 Result: `findings.txt`. s54's 20 could not be re-identified: s53's per-pair `chain.jsonl` was not kept, a loss of empirical data worth noting. Of the 132, every class but one is a documented limit. The exception is calling a property whose annotation is a function type (11), which is now recorded as a limit in MAST_SPEC. No code changed.
+
+## s68 — L7, L8 and L9 diagnosed (`spikes/s68-l7-l9-diagnosis/`)
+
+| Instrument | What it does |
+|---|---|
+| `recount.mjs` + `tally-s52.mjs` | Applies s52's 24 exclusive rules to its 25,526 records and keeps those still in s64's lacks (`recount.out.txt`). |
+| `callback-classify.mjs`, `outer-decls.mjs`, `g12-classes.mjs`, `outer-recv.mjs` | L7: sort G12's pairs by how the callback's parameter type would have to be found (`g12-classes.out.txt`, `l7-tables.out.txt`). Name-based and syntax-only. |
+| `g08-origin.mjs`, `union-families.mjs`, `paren-alias-scan.mjs` | L8: where the union enters the receiver, the alias families, and the aliases written in parentheses (`l8-tables.out.txt`, `union-families.out.txt`, `paren-alias-scan.out.txt`). |
+| `l9-split.mjs`, `l9-cascade.mjs`, `site-shape.mjs`, `l9-explain.mjs` | L9: G23 split by receiver shape (`l9-cascade.out.txt`, `l9-explain.out.txt`, `l9-tables.out.txt`). |
+| `probe/` + `edges.out.txt` | One case per shape, indexed with the build of the time; the stored edges. The compiler was not run on the probes. |
+
+Result: `findings.txt`, with a ranked 0.5.1 plan in its section 4. No production code. Its first-ranked item, a union alias written in parentheses, was a defect; the author reproduced it and fixed it as D223. Sizes are measured rule counts; gains and wrong-edge risks are inferred, none measured.

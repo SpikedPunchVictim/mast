@@ -1,0 +1,142 @@
+== G12 classes (g12-classes.mjs)
+  1455 A array-style method map/forEach/filter/find... (element type of the receiver; lib generic)
+   116 D outer callee declares a concrete callback parameter type (function)
+   323 D outer callee declares a concrete callback parameter type (method)
+   492 E Event<X> property listener (type argument of an Event-typed property)
+   209 G outer callee declares a callback parameter type that is a type parameter (needs inference from other arguments / receiver)
+   161 M declarations of that name: some generic some concrete
+     8 N new X(cb), constructor declares a concrete callback parameter type
+    77 N2 new X(cb), generic or not found
+   218 O callback is a property/method of an object literal argument (type from the parameter type of the function it is passed to)
+   145 P Promise.then (value type of the awaited receiver)
+    29 U outer callee declaration not found in the source (lib or external)
+     4 U2 declarations found but no function-typed parameter
+   348 V receiver is a local variable with no annotation (initializer, not a callback parameter itself)
+     1 X other (assign)
+     8 X other (other(cb))
+    15 X other (other)
+     6 X other (var)
+     4 Z unresolved site (decl-not-found)
+     1 Z unresolved site (site-not-found)
+  3620 total
+
+== G12: fn kind | outer form
+total 3267
+  2676 ArrowFunction | a.m(cb)
+   254 ArrowFunction | f(cb)
+   215 ArrowFunction | object-literal
+    85 ArrowFunction | new X(cb)
+    13 ArrowFunction | other
+     8 ArrowFunction | other(cb)
+     6 ArrowFunction | var
+     4 FunctionExpression | a.m(cb)
+     3 FunctionExpression | object-literal
+     2 FunctionExpression | other
+     1 ArrowFunction | assign
+
+== G12: parameter index of the receiver (A+P callbacks)
+total 1600
+  1585 0
+    15 1
+
+== G12 A: outer receiver (items in items.map(..))
+total 1451
+   348 this.field annotated
+   303 var un-annotated
+   209 a.b (property of another value)
+   179 call result
+   134 param annotated
+    79 this.field un-annotated
+    67 ident, declaration not found
+    66 var annotated
+    20 this.field, member not found in the class (inherited?)
+    19 param un-annotated
+    17 ArrayLiteralExpression
+     5 BinaryExpression
+     2 ElementAccessExpression
+     1 ThisKeyword
+
+== G12 A: written type of the outer receiver, when annotated
+total 548
+   491 array: plain
+    41 other
+    15 Map/Set
+     1 array: union
+
+== G12 P (then): outer receiver
+total 145
+    77 call result
+    18 param annotated
+    16 this.field annotated
+    10 var un-annotated
+    10 a.b (property of another value)
+    10 this.field un-annotated
+     2 ident, declaration not found
+     2 var annotated
+
+== G12 E (Event listener): outer receiver
+total 489
+   346 this.field annotated
+   111 param annotated
+     7 a.b (property of another value)
+     7 ThisKeyword
+     6 var un-annotated
+     3 param un-annotated
+     3 ident, declaration not found
+     3 this.field, member not found in the class (inherited?)
+
+== G12 V (local const rooted at a callback param): initializer root
+total 348
+   167 accessor
+    24 (none)
+    22 reader
+     9 store
+     9 serviceAccessor
+     8 extension
+     8 statusReader
+     7 e
+
+== G12 outer names, a.m(cb) top 25
+total 2680
+   571 map
+   399 forEach
+   326 onDidChangeConfiguration
+   176 filter
+   145 then
+   109 invokeFunction
+    85 find
+    75 flatMap
+    71 _withAdapter
+    60 changeDecorations
+    55 some
+    38 changeViewZones
+    36 onDidChangeContext
+    35 addStandardDisposableListener
+    28 every
+    26 reduce
+    23 onDidFilesChange
+    21 register
+    19 sort
+    16 findIndex
+    14 withProgress
+    13 registerCommand
+    13 onWillShutdown
+    12 callOn
+    12 withProfileScopedServices
+
+== G12 D/M by outer name
+total 600
+   109 invokeFunction
+    60 changeDecorations
+    51 addStandardDisposableListener
+    45 autorun
+    38 changeViewZones
+    21 register
+    14 autorunWithStore
+    14 withProgress
+    13 registerCommand
+    12 callOn
+    12 withProfileScopedServices
+    11 invokeWithinContext
+    10 startActiveSpan
+    10 onDidChange
