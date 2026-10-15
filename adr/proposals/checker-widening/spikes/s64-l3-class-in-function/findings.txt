@@ -1,0 +1,66 @@
+s64 - L3: a class declared in a body (function, method, class expression) gives its calls to the declaration around it.
+
+Instruments: local-class-edges.test.ts (new), call-edges.test.ts (one pin turned), graph-scorecard on vscode
+(compare.out.txt here). $T = scratch dir. Baseline = the L1 baseline run of HEAD (D187 included).
+
+CAUSE [read in code, then measured by the red tests]
+  collectCallSites() and localDeclarations() returned at a nested class, so no call inside one was read.
+  The scorecard keys a call by the nearest enclosing declaration that has a top-level key
+  (callerOf, graph-scorecard.mjs): a member of a class that is not top-level has none (baseKeyOfDecl),
+  so the caller is the function/method around the class. All 1,636 G01 pairs read that way
+  (e.g. `createCancelablePromise`, `ToolCallingLoop.runOne`; 171 of the 324 callers have a dot).
+  So mast needs no symbol for a local class, only to read its calls and give them that caller.
+  Nothing stored for the class: two `class Impl` in one file do not meet, mast_search / mast_exports /
+  mast_project_skeleton / symbol lines of the scorecard are unchanged (measured, below).
+
+FIX
+  collectCallSites enters a nested class with ownThis = true (whole class: methods, field initializers,
+  static blocks, heritage), so a call on `this`/`super`, or on a constant set from them, gives no edge.
+  localDeclarations enters it too, so a name the class declares (a parameter of its methods, a const in
+  them, the name of a class expression `class Named {}`) hides the import / symbol of that name.
+  Decorators inside the class stay unread (emitDecoratorEdges reads top-level classes only).
+
+RED (before the fix), 6 of 7 in local-class-edges.test.ts failed, all "expected [] to deeply equal [...]":
+  belongs to the function around the class; ... the method around the class; ... around a class expression;
+  two functions each declare `class Impl`; a name the class declares; is not a symbol of the file.
+  The 7th (this/super read as the class's own) passed before: it is a guard against a wrong edge. With
+  ownThis left false in the new branch it fails with a wrong edge
+  `Outer.build -> Outer.run`, so it pins the rule. The pin in call-edges.test.ts
+  "does not give a function the calls made inside a class it declares" asserted the old limit and was
+  turned (renamed, expects `outer -> helper`).
+GREEN: 7 of 7; pnpm gate exit 0, 177 files, 2955 tests.
+
+MEASURED ON vscode (index 529 s, 10180 files; scorecard 100 s)
+  POTENTIAL_CALL  agree 211,671 -> 212,899 (+1,228)   wrong 249 -> 249   lacks 24,429 -> 23,201 (-1,228)
+  keys that changed bucket: lacks -> agree 1,229; agree -> lacks 1 (D187's TerminalLinkResolver.resolveLink >
+  ITerminalBackend.getWslPath, expected); newly wrong 0; newly unjudged/extra 0.
+  G01 (s52 why-lacking-pairs.jsonl.gz, context "inside a class that is not top-level"): 1,636 pairs,
+  1,228 now agree, 408 still lack, 0 in any other bucket.
+  The 1,229th recovered pair is not in G01 as s52 labelled it:
+  PreferencesActionsContribution.registerKeybindingEditorActions > ServicesAccessor.get
+  (preferences.contribution.ts, `run(accessor: ServicesAccessor)` inside `class extends Action2`); read
+  in source, a parameter_type call the compiler agrees with.
+  Every other line of the compare table (EXTENDS, IMPLEMENTS, PARENT_OF, symbol lines, import, file) has
+  no change. By shape, the recovered: ident.m() other file +652, f() other file +380, expr.m() +68+5,
+  new X() +53+7, f() same file +49, ident.m() same file +14; by stored resolution parameter_type +462,
+  import +412, static_method +206, construction +60, same_file +49, new_expression +23, return_type +17,
+  field_type -1 (the D187 pair).
+
+THE 408 G01 PAIRS STILL LACKING [inferred from the card verdicts of s52; not diagnosed one by one]
+  By shape: expr.m() other 133, ident.m() other 127, ident.m() same 60, this.field.m() other 35 + same 4,
+  this.m() other 17, super.m() other 16 + same 5, f() other 8, expr.m() same 2, f() same 1.
+  They are not this change's reach: the receiver is a `this`/`super` of the local class (it extends an
+  imported class), a generic return, a mapped type or an un-annotated callback parameter (s52 "needs
+  inference"), or a receiver declared by other rules than the ones that read it. Reading `this`/`super`
+  of a local class would need the class's own member table, i.e. a symbol; that is the product decision
+  below, not done here.
+
+NOT MEASURED
+  Incremental indexing of a file with a local class (the change is in extraction, and the graph is rebuilt
+  per file; local-class tests use a full index). Other corpora (only vscode was scored). A JS file
+  (tree-sitter-javascript class nodes are the same types; no JS fixture).
+
+DEFERRED PRODUCT DECISION
+  How a local class appears in mast_search / mast_exports / the skeleton: today it is not there at all, as
+  for any local declaration. Giving it symbol rows would need a key that two same-named classes in a file
+  (or an outer method's `Local`) do not share, and a rule for `this`.

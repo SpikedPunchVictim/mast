@@ -2535,6 +2535,14 @@ decorator's arguments has the same caller. `this` there is not the instance, so
 `@Check(() => this.m())` gives no edge to the class's `m`. Only top-level classes are
 read, as for every other call.
 
+A class declared inside a body (`function f() { class Impl { m() { helper(); } } }`), or a
+class expression there, has no symbol of its own: a call in it is a call from the declaration
+around it, as one in a nested function is, and the compiler gives it that caller. Inside it
+`this` and `super` are the class's own, so a call on either gives no edge, nor does one on a
+constant set from them. Two such classes of one name in a file do not meet: neither is stored,
+and a name the class declares hides the import or symbol of that name (`mast_search` and
+`mast_exports` list neither the class nor its members).
+
 A name declared inside the declaration is that declaration and not the import or
 top-level symbol of the same name: a parameter, a `const`, `let` or `var` (destructured or
 not), a loop variable, a caught value, a function or class declared inside (D101, D104).

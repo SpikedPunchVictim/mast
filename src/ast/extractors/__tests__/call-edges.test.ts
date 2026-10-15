@@ -152,7 +152,7 @@ describe('extractEdges — POTENTIAL_CALL', () => {
     });
   });
 
-  it('does not give a function the calls made inside a class it declares', () => {
+  it('gives a function the calls made inside a class it declares (L3)', () => {
     const edges = potentialCalls(edgesOf(`
       function helper(): number { return 1; }
       export function outer(): void {
@@ -161,8 +161,8 @@ describe('extractEdges — POTENTIAL_CALL', () => {
       }
     `));
 
-    // `Inner.m` has no symbol, so the call has no caller to be stored under.
-    expect(edges.map((e) => `${e.fromName} -> ${e.toName}`)).toEqual([]);
+    // `Inner.m` has no symbol, so the call is the function's, as the compiler has it.
+    expect(edges.map((e) => `${e.fromName} -> ${e.toName}`)).toEqual(['outer -> helper']);
   });
 
   it('resolves a same-file function call', () => {

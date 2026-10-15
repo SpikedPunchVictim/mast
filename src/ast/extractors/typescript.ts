@@ -2305,10 +2305,9 @@ function calleeLine(call: SyntaxNode): number {
  * - `bare_call_unresolved`: the callee parsed as a receiver-less call
  *   (`foo()`) but the name matched neither an import nor a same-file symbol.
  *
- * **Boundary**: `collectCallSites` does not descend into a nested class —
- * those call sites are never handed to `parseCallee` at all and are outside
- * this invariant. Nested functions of every kind are inside it (D098), and so
- * is a decorator written as a call on a top-level class, its members or their
+ * **Boundary**: nested functions of every kind are inside this invariant
+ * (D098), and so are the calls of a class declared in a body (L3), and so is
+ * a decorator written as a call on a top-level class, its members or their
  * parameters, with the calls in its arguments (`emitDecoratorEdges`).
  */
 export type CallSiteOutcome =
@@ -2835,8 +2834,9 @@ const BLOCK_SCOPE_TYPES = new Set(['statement_block', 'switch_body', 'for_statem
 /**
  * Every name declared in a function body, nested functions included, each
  * with the node it is visible in. A `var` is visible in the whole function
- * that declares it; anything else in its block. Nested classes are not
- * entered: `collectCallSites` reads no call there.
+ * that declares it; anything else in its block. Nested classes are entered
+ * as `collectCallSites` enters them (L3), and the name of a class expression
+ * is visible in the class only.
  */
 function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
   const found: LocalDeclaration[] = [];
@@ -2862,7 +2862,11 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
       const name = node.childForFieldName('name')?.text;
       if (name !== undefined) found.push({ name, scope: block, isNestedParam: false, constructed: null, imported: null });
     }
-    if (NESTED_CLASS_TYPES.has(t)) return;
+    // `const K = class Named {}` binds `Named` inside the class, as a function expression's name is.
+    if (t === 'class') {
+      const ownName = node.childForFieldName('name')?.text;
+      if (ownName !== undefined) found.push({ name: ownName, scope: node, isNestedParam: true, constructed: null, imported: null });
+    }
 
     let innerBlock = block;
     let innerFn = fn;
@@ -3148,20 +3152,26 @@ const NESTED_CLASS_TYPES = new Set(['class_declaration', 'abstract_class_declara
  * A call belongs to the nearest enclosing declaration that has a symbol.
  * Functions nested in a body (declarations, expressions, arrows, object-literal
  * methods) have none, so this descends into them and the calls there are the
- * enclosing declaration's (D098). It records what each one changes on the way
- * down, see {@link CallSite}. It does not descend into a nested class, whose
- * calls are left unlinked, nor into a parameter's decorators, which
- * `emitDecoratorEdges` reads as a scope of their own.
+ * enclosing declaration's (D098), and so are those of a class declared in the
+ * body (L3), in which `this` and `super` are the class's own. It records what
+ * each one changes on the way down, see {@link CallSite}. It does not descend
+ * into a parameter's decorators, which `emitDecoratorEdges` reads as a scope
+ * of their own.
  */
 function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = null): CallSite[] {
   const sites: CallSite[] = [];
   const consider = (node: SyntaxNode, ownThis: boolean, nestedParams: ReadonlyMap<string, string | null>): void => {
     const t = nodeType(node);
-    if (NESTED_CLASS_TYPES.has(t) || t === 'decorator') return;
+    if (t === 'decorator') return;
 
     let innerOwnThis = ownThis;
     let innerParams = nestedParams;
-    if (NESTED_FUNCTION_TYPES.has(t)) {
+    // A class in a body has no symbol, so its calls are the enclosing declaration's, which is
+    // the caller the compiler gives them. `this` in it, in a field initializer as in a method,
+    // is the class's and not the enclosing one's (L3).
+    if (NESTED_CLASS_TYPES.has(t)) {
+      innerOwnThis = true;
+    } else if (NESTED_FUNCTION_TYPES.has(t)) {
       innerOwnThis = ownThis || t !== 'arrow_function';
       innerParams = new Map([...nestedParams, ...declaredParams(node)]);
     } else if (t === 'call_expression' || t === 'new_expression') {

@@ -645,3 +645,12 @@ Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pai
 | `eval-suite/graph-scorecard.mjs` + `spikes/s61-d185-await/moved.mjs` | vscode re-indexed and re-scored with the fix on L1's code, compared with L1's card (`compare.out.txt`); `moved.mjs` lists every pair that changes bucket. |
 
 Result: `findings.txt`. 0 pairs move in any bucket; wrong 249 → 249. `awaited-sites.txt` lists the 14 `(await name).m(` sites in vscode's `src`, not traced one by one. The change does nothing on vscode by measurement; the tests are the evidence. It was scored on L1's code, before D186–D188 were merged.
+
+## s64 — L3, a class declared in a body (`spikes/s64-l3-class-in-function/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/local-class-edges.test.ts` | Seven tests: the caller is the function or method around the class, a class expression, two functions with a class of one name, names the class declares, the class not a symbol, and `this`/`super` as the class's own. |
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored, compared with L1's card (`compare.out.txt`). |
+
+Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 212,899 (+1,228), wrong 249 → 249, lacks −1,228. 1,229 pairs moved lacks → agree; 1,228 of them are among s52's 1,636 G01 pairs, and 408 G01 pairs still lack. The one agree → lacks pair is D187's. Every symbol line is unchanged. A class that is the whole body of an arrow (`() => class { x = this.run(); }`), at the top level and as a class field, gave no edge in a probe, so the wrong `this` the agent suspected was not reproduced.

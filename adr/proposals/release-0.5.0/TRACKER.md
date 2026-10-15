@@ -45,7 +45,7 @@ the cause.
 |---|---|---|---|---|
 | L1 | A field set from a function call (G05) | 891, probe | s52, s57 | done: 873 of 891 agree (+901 overall, wrong unchanged). Left: 17 inherited fields; initializers that write a name in their arguments are deliberately not read |
 | L2 | `ns.T` annotations and `extends ns.X` | 808, probe | s52 | open |
-| L3 | A class declared inside a function | 1,636, probe | s52 | open |
+| L3 | A class declared inside a function | 1,636, probe | s52 | done (s64): 1,228 of 1,636 agree, and wrong is unchanged. 408 remain: `this`/`super` of the local class (which would need it as a symbol, a product decision), generic returns and callback parameters |
 | L4 | An object type literal | 515, probe | s52 | open |
 | L5 | A top-level constant's initializer (G06). MAST_SPEC says it is deliberately not read; changing that is a decision, not a fix. | 836, probe | s52; MAST_SPEC ~2942 | deferred to 0.5.1 (user decision, 2026-10-14). The caller would be a top-level constant that is not a function, and such a constant has no symbol (MAST_SPEC, the symbol table: "Everything else at top level" is a `block`). Giving it one adds a symbol kind that search, `mast_exports` and the skeleton would show, and that is too wide a change for this release. Borrowing the same-named interface's row as the caller would match the scorecard key, but it names the wrong caller, so it was rejected. 817 of the 836 are `createDecorator` (604 + 213 in the copilot copy) |
 | L6 | D218's remaining 20: a chain step whose return type is not stored | 20, inferred | s54 | open |
