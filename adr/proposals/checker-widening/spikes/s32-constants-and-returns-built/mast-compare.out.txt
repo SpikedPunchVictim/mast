@@ -1,0 +1,111 @@
+before: eval-suite/baselines/mast.json
+after:  $T/s39/mast.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 9         9         9         0         0         0         0
+edge: IMPLEMENTS                              8         8         8         0         0         0         0
+edge: PARENT_OF                             114       114       114         0         0         0         0
+edge: POTENTIAL_CALL                       1274      1232      1232         0        42         0         0
+                                            +25       +28       +28         .        -3         .         .
+edge: RE_EXPORTS (to the declaration)        17        17        17         0         0         0         0
+export * (file to file)                       4         4         4         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       832       832       832         0         0         0         0
+                                             +5        +5        +5         .         .         .         .
+import: the file it resolves to             319       320       319         0         0         0         1
+symbol flag: is_exported                   1011      1011      1011         0         0         0         0
+                                             +9        +9        +9         .         .         .         .
+symbol: class                                30        30        30         0         0         0         0
+symbol: export                               21        21        21         0         0         0         0
+symbol: function                            577       577       577         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+symbol: interface                           224       224       224         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+symbol: method                              114       114       114         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                 66        66        66         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: absent -> agree (25)
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:constructionIn
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:declaredTypeIn
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:isFunctionValue
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:namesBoundBy
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:nodeChildren
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:nodeNamedChildren
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:nodeStartLine
+    src/ast/extractors/typescript.ts:emitExportedNames > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:declaredTypeIn
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:findChildByType
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:isAmbientFunction
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:isFunctionValue
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:nodeStartLine
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:nodeType
+    src/ast/extractors/typescript.ts:emitReturnTypes > src/ast/extractors/typescript.ts:topLevelDeclaration
+    src/ast/extractors/typescript.ts:extractEdges > src/ast/extractors/typescript.ts:emitExportedNames
+    src/ast/extractors/typescript.ts:extractEdges > src/ast/extractors/typescript.ts:emitReturnTypes
+    src/ast/extractors/typescript.ts:resolveCallSite > src/ast/extractors/typescript.ts:resolveReturned
+    src/ast/extractors/typescript.ts:resolveReturned > src/ast/extractors/typescript.ts:resolveName
+    ... 5 more, in the JSON
+  edge: POTENTIAL_CALL: lacks -> agree (3)
+    src/ast/extractors/typescript.ts:TypeScriptExtractor.extract > src/indexer/import-resolver.ts:ImportResolver.resolve
+    src/indexer/index.ts:runIndexCounted > src/indexer/import-resolver.ts:ImportResolver.drainMiscased
+    src/mcp/server.ts:serve > src/mcp/freshness-probe.ts:FreshnessProbe.refresh
+  import: named binding: absent -> agree (5)
+    src/ast/extractors/typescript.ts { RETURNED } from '../types.js'
+    src/ast/extractors/typescript.ts { UNTYPED } from '../types.js'
+    src/graph/importer-repair.ts { EdgeRecord } from '../ast/types.js'
+    src/graph/populate.ts { UNTYPED } from '../ast/types.js'
+    src/indexer/edge-repair.ts { withRowlessNames } from '../graph/importer-repair.js'
+  symbol flag: is_exported: absent -> agree (9)
+    src/ast/extractors/typescript.ts:emitExportedNames exported=false
+    src/ast/extractors/typescript.ts:emitReturnTypes exported=false
+    src/ast/extractors/typescript.ts:resolveReturned exported=false
+    src/graph/db.ts:ConstantTypesTable exported=false
+    src/graph/importer-repair.ts:StoredTypes exported=true
+    src/graph/importer-repair.ts:withRowlessNames exported=true
+    src/graph/populate.ts:constantTypeOf exported=false
+    src/graph/populate.ts:exportsARowNamed exported=false
+    src/graph/populate.ts:filesExportingRowless exported=false
+  symbol: function: absent -> agree (7)
+    src/ast/extractors/typescript.ts:emitExportedNames
+    src/ast/extractors/typescript.ts:emitReturnTypes
+    src/ast/extractors/typescript.ts:resolveReturned
+    src/graph/importer-repair.ts:withRowlessNames
+    src/graph/populate.ts:constantTypeOf
+    src/graph/populate.ts:exportsARowNamed
+    src/graph/populate.ts:filesExportingRowless
+  symbol: interface: absent -> agree (2)
+    src/graph/db.ts:ConstantTypesTable
+    src/graph/importer-repair.ts:StoredTypes
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction            25        25        25         0         0         0         0
+call edge, stored as import                 343       343       343         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+call edge, stored as new_expression           7         7         7         0         0         0         0
+call edge, stored as parameter_type          66        66        66         0         0         0         0
+call edge, stored as return_type              3         3         3         0         0         0         0
+                                             +3        +3        +3         .         .         .         .
+call edge, stored as same_file              778       778       778         0         0         0         0
+                                            +23       +23       +23         .         .         .         .
+call edge, stored as super_method             1         1         1         0         0         0         0
+call edge, stored as this_method              9         9         9         0         0         0         0
+call written as expr.m(), other file          5         5         5         0         0         0         0
+                                              .        +1        +1         .        -1         .         .
+call written as f(), other file             347       343       343         0         4         0         0
+                                             +2        +2        +2         .         .         .         .
+call written as f(), same file              779       778       778         0         1         0         0
+                                            +23       +23       +23         .         .         .         .
+call written as ident.m(), other file        37        33        33         0         4         0         0
+                                              .        +2        +2         .        -2         .         .
+call written as ident.m(), same file         71        38        38         0        33         0         0
+call written as new X(), other file          13        13        13         0         0         0         0
+call written as new X(), same file           12        12        12         0         0         0         0
+call written as super.m(), other file         1         1         1         0         0         0         0
+call written as this.m(), same file           9         9         9         0         0         0         0

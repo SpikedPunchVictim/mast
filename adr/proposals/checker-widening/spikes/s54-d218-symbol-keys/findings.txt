@@ -1,0 +1,48 @@
+s54: D218 fixed (a computed method key written as a call of `Symbol` no longer marks the class), measured on vscode, 2026-10-14.
+
+THE CHANGE   [measured: diff]
+  src/ast/extractors/typescript.ts fieldNameOf: a computed key that is a call_expression whose callee text is `Symbol` or
+  `Symbol.for` now returns null (no member), as `Symbol.<x>` already did.  Every other computed key still gives UNNAMED_MEMBERS,
+  an identifier holding a symbol (`const s = Symbol(); [s]()`) included.
+  Pins, in src/indexer/__tests__/member-call-chain-edges.test.ts:
+    "walks through a class whose method is named %s (D218)"  x2 rows, [Symbol.for('x')] and [Symbol('x')].
+      RED before the fix [measured]: both rows "expected [ ...(3) ] to deeply equal [ ...(5) ]"; the diff shows the missing
+      `use.ts:chain -> k.ts:K.show` and `use.ts:local -> k.ts:K.show`.  Green after.
+    "still stops at a class whose method is named by an identifier that may hold a symbol (D218)"  a GUARD: it passed
+      before the fix (the first run's failure was a wrong expectation of mine, K.make -> K was missing from it) and passes after.
+  pnpm gate [measured]: exit 0, 171 test files, 2,912 tests passed.
+
+HOW IT WAS RUN
+  index:  node dist/cli/index.js index $T/vscode-ref --state-dir $T/d218/state-vscode  (dist/ built by pnpm gate from the fix;
+          10,180 files indexed, 873,359 ms).  State deleted afterwards.
+  score:  node --max-old-space-size=12000 eval-suite/graph-scorecard.mjs run --root $T/vscode-ref --tsconfig src/tsconfig.json
+          --db $T/d218/state-vscode/graph.db --label D218 --out $T/d218/vscode.json   (376,751 ms, peak rss 2,754 MB;
+          corpus_hash bb7a264f... equals the baseline's).
+  compare: against $T/s65/vscode.json (label R3).  compare.out.txt = its output with ANSI and paths stripped.
+  b1-subset.mjs / b1-subset.out.txt: reads both cards' "edge: POTENTIAL_CALL" agree/wrong/lacks lists directly and the B1 pair
+          list that s53's classify.mjs writes (rerun here on s53's inputs: 204 B1).  Needs the $T inputs to rerun.
+
+RESULT   [measured]
+  edge: POTENTIAL_CALL   agree 210,574 -> 210,770 (+196)   wrong 249 -> 249 (0)   lacks 25,526 -> 25,330 (-196)
+  (the compare table shows the changes: +196 agree, -196 lacks.)  Verdict line: "PASS: nothing that agreed was lost, and nothing
+  new is wrong or unconfirmed."  Every other line is unchanged except the by-shape breakdown, which moves the same 196:
+  static_method +189, this_method +11, field_type -2, parameter_type -2 (agree); expr.m() other file +104, ident.m() other file +92.
+  All moves between buckets in POTENTIAL_CALL: lacks -> agree, 196, and nothing else.
+  The B1 subset (204 pairs, s53 classify.mjs): 184 lacks -> agree, 20 still lacks.
+  The other 12 of the 196 are NOT in s53's B1 list; all are URI.toString callees in src/vs/... (s53 counted B1 only for the
+  G23 records; these 12 were evidently classed by another s53 rule or were outside G23).  [measured that they moved; the reason
+  they were outside B1 is NOT established.]
+  Newly WRONG pairs: 0 [measured: set difference of the two cards' wrong lists].
+
+INFERRED
+  The 20 B1 pairs still lacking all have callee URI.toString/URI.with and a chain whose step is a member call whose return type is
+  not stored (uri(), toResource(), getCanonicalUri(), _pathToUri(), widgetRef().viewModel.model.sessionResource, ...), in
+  s53's chain.jsonl.  That is a second cause behind the same callee, not this defect; read from chain.jsonl, not probed.
+  The no-new-wrong result is expected from the rule (a symbol never equals a method name) but is only measured on vscode.
+
+NOT MEASURED
+  - Any corpus other than vscode (mast, n8n, nest, directus cards were not re-run).
+  - Whether the 20 still-lacking B1 pairs and the 12 non-B1 movers have the causes inferred above.
+  - A computed key written as a call of an aliased Symbol (`const S = Symbol; [S('x')]`) or `globalThis.Symbol(..)`: still
+    marked, by design.
+  - Index-size or timing effect (index wall 873 s here vs 569 s in s53, from a different load; not comparable).

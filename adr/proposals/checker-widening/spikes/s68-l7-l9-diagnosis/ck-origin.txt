@@ -1,0 +1,10 @@
+total 1407
+   344 call result (a.b())
+   272 local const un-annotated (initializer gives the union)
+   271 property chain (a.b / this.b.b)
+   160 element access a[i]
+   141 param annotated directly
+    92 top-level const of the file
+    64 for-of variable (element of a union array)
+    32 ident other: destructured binding
+    31 ident other: named import of a constant

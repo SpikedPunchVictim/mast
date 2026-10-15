@@ -1,0 +1,42 @@
+import { Tool, Other, Fake, Maker } from './types.js';
+export class C {
+  tool!: Tool; static tool: Other;
+  m(): Tool { return new Tool(); }
+  static m(): Other { return new Other(); }
+  static sm(): Other { return new Other(); }
+  a(): void { const s = this; s.m(); }
+  b(): () => void { const s = this; return function () { s.m(); }; }
+  c(): (this: Fake) => void { return function (this: Fake) { const s = this; s.make(); }; }
+  d(): void { const o = { m(): Other { return new Other(); }, f(): void { const s = this; s.m(); } }; void o; }
+  e(): void { const K = class { m(): Other { return new Other(); } f(): void { const s = this; s.m(); } }; void K; }
+  static sf(): void { const s = this; s.sm(); }
+  static sg(): void { const s = this; s.m().run(); }
+  static sh(): void { const { tool } = this; tool.run(); }
+  static si(): void { const t = this.tool; t.run(); }
+  static sj(): void { const t = this.m(); t.run(); }
+  g(): void { const { tool } = this; tool.run(); }
+  g2(): void { const t = this.tool; t.run(); }
+  g3(): void { const t = this.m(); t.run(); }
+  get p(): Tool { const s = this; return s.m(); }
+  af = (): void => { const s = this; s.m(); };
+  fi = ((): Tool => { const s = this; return s.m(); })();
+  h(): void { const f = (): void => { const s = this; s.m(); }; void f; }
+  i(): void { const self = this; const o = { f(): void { self.m(); } }; void o; }
+  j(this: Fake): void { const s = this; s.make(); }
+  k(): void { const t = this.tool; const o = { tool: new Other(), f(): void { t.run(); } }; void o; }
+  l(): void { const o = { tool: new Other(), f(): void { const t = this.tool; t.run(); } }; void o; }
+  n(): void { const o = { tool: new Other(), f: (): void => { const t = this.tool; t.run(); } }; void o; }
+  o(): void { const f = function (this: Fake): void { const { tool } = this; tool.run(); }; void f; }
+  static { const s = this; s.sm(); }
+  static { const t = this.tool; t.run(); }
+}
+export class D extends C {
+  q(): void { const t = super.m(); t.run(); }
+  r(): void { const t = this.m(); t.run(); }
+  s(): void { const { tool } = this; tool.run(); }
+}
+export function withThis(this: Maker): void { const s = this; s.make().run(); }
+export function withThis2(this: Maker): void { const t = this.make(); t.run(); }
+export function withThis3(this: Maker): void { const { spare } = this; spare.run(); }
+export const obj = { make(): Other { return new Other(); }, f(): void { const s = this; s.make(); } };
+export const obj2 = { tool: new Other(), f(): void { const { tool } = this; tool.run(); } };

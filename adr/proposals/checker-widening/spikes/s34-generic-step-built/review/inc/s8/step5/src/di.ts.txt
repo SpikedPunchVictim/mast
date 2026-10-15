@@ -1,0 +1,2 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export class make { static x = 1; }

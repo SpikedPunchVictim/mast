@@ -1,0 +1,18 @@
+agree in D223 card: 213093; in neither L3 nor L4 card: 128; wrong: 249, new vs both: 0
+3	ContextKeyAndExpr.evaluate
+3	ContextKeyDefinedExpr.evaluate
+3	ContextKeyEqualsExpr.evaluate
+3	ContextKeyFalseExpr.evaluate
+3	ContextKeyGreaterEqualsExpr.evaluate
+3	ContextKeyGreaterExpr.evaluate
+3	ContextKeyInExpr.evaluate
+3	ContextKeyNotEqualsExpr.evaluate
+3	ContextKeyNotExpr.evaluate
+3	ContextKeyNotInExpr.evaluate
+3	ContextKeyNotRegexExpr.evaluate
+3	ContextKeyOrExpr.evaluate
+3	ContextKeyRegexExpr.evaluate
+3	ContextKeySmallerEqualsExpr.evaluate
+3	ContextKeySmallerExpr.evaluate
+L3-card agree pairs not agreeing now: 0
+

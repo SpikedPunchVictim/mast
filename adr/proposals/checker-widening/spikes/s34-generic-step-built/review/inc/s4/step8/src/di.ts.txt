@@ -1,0 +1,5 @@
+import { Base } from './base.js';
+import { Given } from './given.js';
+export class ContainerClass extends Base { override get(type: unknown): any { return type; } }
+export const Container = new ContainerClass();
+void Given;

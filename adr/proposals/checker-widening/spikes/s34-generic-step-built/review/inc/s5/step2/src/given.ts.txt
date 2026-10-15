@@ -1,0 +1,3 @@
+export class Given { run(): void {} }
+class Main { run(): void {} }
+export default Main;

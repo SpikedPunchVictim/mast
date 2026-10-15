@@ -1,0 +1,92 @@
+s43: the rule of s42 built (stage 7 of the member types), and every corpus scored. 2026-10-12.
+
+WHAT WAS BUILT
+  1. A member of a class or an interface annotated with an intersection stores every part
+     that is one type with a row, in the order written, up to the first part that is not
+     (an object type, a union, a type parameter, a name with no row, `Pick<…>`, `Omit<…>`).
+     `member_types` has a `part` column in its key (unreleased 1.4.0, no bump: an index made
+     by an earlier 1.4.0 build has to be rebuilt). A call through the member goes to the first
+     part, with the rows above it, that declares the method.
+  2. A property written in an object type of a type alias (the alias itself, or a part of its
+     intersection) is stored on the alias's row as an interface's property is.
+  Tests: src/indexer/__tests__/intersection-member-edges.test.ts (6 tests). Spec: MAST_SPEC.md
+  10.3.1, in "A receiver typed as a type alias" and in the paragraph on what a member stores.
+
+HOW IT DIFFERS FROM s42'S PROPOSAL
+  - What a METHOD written in an alias's object type returns is not stored (a part written
+    before may declare the method, and the call is then that part's).
+  - A name two object types of one alias declare stores nothing.
+  - An intersection whose first part is `Pick<…>`/`Omit<…>` stores nothing (D204).
+  - An intersection in parentheses is its parts.
+  - The parts of a type inside `Promise<…>` are not stored.
+  - `readMemberTypes` (importer-repair.ts) was NOT changed. s42 said it must read the new
+    column. With the owner's file not written, the parts stored can only get shorter or longer,
+    which the text compared already shows; with it written, the callers are placed again by
+    the rows they read. Removing the change left every test passing, a far caller's included
+    (the last test of the file), so it was taken out.
+
+MEASURED (run-corpora.sh; before = the cards of f2abfd0, the build before stage 6)
+  POTENTIAL_CALL, distinct pairs        agree             wrong        lacks
+  n8n, 80 projects (out/n8n-80.json)    61,653 -> 62,548  1 -> 1       5,080 -> 4,185
+  n8n packages/cli                      23,100 -> 23,114  0 -> 0       1,110 -> 1,096
+  n8n packages/core                      1,148 ->  1,150  0 -> 0          56 ->    54
+  nest                                   4,084 ->  4,084  0 -> 0         319 ->   319
+  shapes fixture                           260 ->    260  4 -> 4          51 ->    51
+  mast                                   1,328 ->  1,367  0 -> 0          42 ->    42
+  vscode                               202,849 -> 208,154 249 -> 249   33,251 -> 27,946
+  n8n: 895 pairs from lacks to agree. Stage 6 moved none on n8n (s41), so all 895 are this
+  rule's. The one wrong pair is the same pair as before (McpServer.handleDeleteRequest >
+  McpTransport.handleRequest). 24 rows of a later part and 906 rows owned by a type alias
+  are stored.
+  vscode: 5,305 pairs from lacks to agree against f2abfd0, absent -> wrong 0
+  (out/vscode-analysis.txt). Stage 6 measured 5,255 against the same card (s41), so 50 are
+  this rule's: a difference of two totals, not a list of pairs, since no card of e5640af was
+  kept. 29 rows of a later part are stored.
+  nest's card has program_source_files 1451 and reference 4,403 (D203 did not recur).
+  mast: 40 pairs came (the code of stages 6 and 7; read in part, not all) and one went from
+  agree to absent, `isReceiverTested > unwrapped`. The source has no such call at f2abfd0,
+  at e5640af or now. The baseline card for mast (s50, corpus hash a2dc8c72…) was made 23
+  minutes before a second one (s51, cb81cf51…, 1,327 agreeing, without the pair), so from a
+  working tree that was edited again before f2abfd0 was committed: mast's "before" is that
+  tree and not the commit. s41's 1,327 is the s51 card's count. Which card s41 compared with
+  was not checked.
+
+  s42 gave 854 as the upper bound for these two parts on n8n; 895 moved. The 41 more were
+  not classified (a union `this` whose members all say the same parts is read, which s42
+  counted as a third step).
+  The first build, before the review's fixes, moved 899 on n8n
+  (out/n8n-80-before-review.json): the fixes cost 4 pairs.
+
+THE REVIEW (one adversarial pass on the uncommitted change, every finding run here as a
+failing test before anything was changed)
+  Wrong edges the first build wrote and e5640af did not, all fixed and pinned:
+    - `Omit<X,'m'>` / `Pick<…>` as a later part read as `X`
+    - `A & (B & C)`: the part in parentheses read as `B` alone, and the walk went on to the next
+    - what a method of an alias's object type returns, where a part before declares the method
+    - a member two object types of one alias declare, read from the one that could be read
+    - an awaited member of several parts not asked for a `then`
+  Older wrong edges, reproduced with a build of e5640af and scored `wrong` by the compiler
+  (older-wrong-edges.*.txt), fixed, filed:
+    - D204  `helpers: Omit<BinH,'getBinary'> & Third`, `helpers.getBinary()` -> BinH.getBinary
+    - D205  `helpers: ReqH & Thenish`, `(await t.helpers).request()` -> ReqH.request
+  Four tests that pinned nothing were rewritten or removed.
+  Incremental indexing: the review ran about 65 edit steps over 7 scenarios against a full
+  index and found no difference. NOT rerun here; the file's own two edit tests are.
+
+MUTANTS (mutants.py, out/mutants.out.txt): 22 single changes, 22 killed.
+
+KNOWN AND LEFT
+  - A property an alias writes out is read as written there when a part written before
+    declares it too (`type T = HasH & { helpers: ReqH }`). The compiler resolves a method
+    both types declare to the earlier part's; the scorecard counts the edge as agreeing,
+    because its reference lists every declaration of the method. The edge is to a
+    declaration the call can reach by the reference, and not always the one the compiler
+    resolves. The same holds for two parts of one intersection, as it did for an alias's
+    parts before this rule.
+  - A later part that is an alias of `Record<'m', …>` is passed over as declaring nothing
+    (the review's finding 7; older for an alias's own parts). NOT reproduced here.
+  - A receiver (a parameter, a field binding) annotated `Omit<X,'m'> & Y` or `A & B` is read
+    by other code (`classSideOf`): first part only, and D204's shape was not looked at there.
+  - A union `this` whose members type the member differently and lead to one method: no edge.
+  - A `then` declared only by a part that is not stored is not seen.
+  - Not run: JavaScript files, `.d.ts` owners, enum or function names as parts, directus.

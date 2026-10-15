@@ -1,0 +1,176 @@
+before: eval-suite/baselines/shapes.json
+after:  $T/s19c/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 6         6         6         0         0         0         0
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                              87        87        87         0         0         0         0
+                                            +25       +25       +25         .         .         .         .
+edge: POTENTIAL_CALL                        116       106       105         1        10         0         0
+                                            +20       +19       +19         .        +1         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       3         3         3         0         0         0         0
+file: indexed                                56        56        56         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+import: named binding                        47        47        47         0         0         0         0
+import: the file it resolves to              33        33        33         0         0         0         0
+symbol flag: is_exported                    217       217       217         0         0         0         0
+                                            +40       +40       +40         .         .         .         .
+symbol: class                                39        39        39         0         0         0         0
+                                             +8        +8        +8         .         .         .         .
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                             85        85        85         0         0         0         0
+                                             +5        +5        +5         .         .         .         .
+symbol: interface                            10        10        10         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol: method                               84        84        84         0         0         0         0
+                                            +25       +25       +25         .         .         .         .
+symbol: one key, more than one row            0         5         0         0         0         0         5
+symbol: type                                  2         2         2         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+
+Keys that changed bucket:
+  edge: PARENT_OF: absent -> agree (25)
+    packages/this-parameter/src/sides.ts:A > packages/this-parameter/src/sides.ts:A.x
+    packages/this-parameter/src/sides.ts:B > packages/this-parameter/src/sides.ts:B.x
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:Fields.onClass
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:Fields.plain
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:Fields.viaCtor
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:Fields.viaInstance
+    packages/this-parameter/src/sides.ts:Holder > packages/this-parameter/src/sides.ts:Holder.constructor
+    packages/this-parameter/src/sides.ts:Holder > packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:Mixin > packages/this-parameter/src/sides.ts:Mixin.onInstance
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaCtor
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaInstance
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaInstanceType
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.wrapped
+    packages/this-parameter/src/sides.ts:Shapes > packages/this-parameter/src/sides.ts:Shapes.loose
+    packages/this-parameter/src/sides.ts:Shapes > packages/this-parameter/src/sides.ts:Shapes.mixed
+    packages/this-parameter/src/sides.ts:Shapes > packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:Shapes > packages/this-parameter/src/sides.ts:Shapes.optional
+    packages/this-parameter/src/sides.ts:Shapes > packages/this-parameter/src/sides.ts:Shapes.picked
+    ... 5 more, in the JSON
+  edge: POTENTIAL_CALL: absent -> agree (19)
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:A
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:A.x
+    packages/this-parameter/src/sides.ts:Fields > packages/this-parameter/src/sides.ts:B
+    packages/this-parameter/src/sides.ts:Fields.onClass > packages/this-parameter/src/sides.ts:A.x
+    packages/this-parameter/src/sides.ts:Fields.plain > packages/this-parameter/src/sides.ts:B.x
+    packages/this-parameter/src/sides.ts:Fields.viaCtor > packages/this-parameter/src/sides.ts:A.x
+    packages/this-parameter/src/sides.ts:Fields.viaInstance > packages/this-parameter/src/sides.ts:B.x
+    packages/this-parameter/src/sides.ts:Model.viaCtor > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model.viaInstance > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.wrapped > packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:Shapes.loose > packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:Shapes.mixed > packages/this-parameter/src/sides.ts:Mixin.onInstance
+    packages/this-parameter/src/sides.ts:Shapes.optional > packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:Shapes.picked > packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:Shapes.wrapped > packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:onCtor > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:onReadonly > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/type-name-scope/src/shadow.ts:plain > packages/type-name-scope/src/shadow.ts:Store.get
+  edge: POTENTIAL_CALL: absent -> lacks (1)
+    packages/this-parameter/src/sides.ts:Shapes.mixed > packages/this-parameter/src/sides.ts:Shapes.onInstance
+  file: indexed: absent -> agree (2)
+    packages/this-parameter/src/sides.ts
+    packages/type-name-scope/src/shadow.ts
+  symbol flag: is_exported: absent -> agree (40)
+    packages/this-parameter/src/sides.ts:A exported=true
+    packages/this-parameter/src/sides.ts:A.x exported=true
+    packages/this-parameter/src/sides.ts:B exported=true
+    packages/this-parameter/src/sides.ts:B.x exported=true
+    packages/this-parameter/src/sides.ts:Fields exported=true
+    packages/this-parameter/src/sides.ts:Fields.onClass exported=true
+    packages/this-parameter/src/sides.ts:Fields.plain exported=true
+    packages/this-parameter/src/sides.ts:Fields.viaCtor exported=true
+    packages/this-parameter/src/sides.ts:Fields.viaInstance exported=true
+    packages/this-parameter/src/sides.ts:Holder exported=true
+    packages/this-parameter/src/sides.ts:Holder.constructor exported=true
+    packages/this-parameter/src/sides.ts:Holder.held exported=true
+    packages/this-parameter/src/sides.ts:Mixin exported=true
+    packages/this-parameter/src/sides.ts:Mixin.onInstance exported=true
+    packages/this-parameter/src/sides.ts:Model exported=true
+    packages/this-parameter/src/sides.ts:Model.onClass exported=true
+    packages/this-parameter/src/sides.ts:Model.onInstance exported=true
+    packages/this-parameter/src/sides.ts:Model.viaCtor exported=true
+    packages/this-parameter/src/sides.ts:Model.viaInstance exported=true
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType exported=true
+    ... 20 more, in the JSON
+  symbol: class: absent -> agree (8)
+    packages/this-parameter/src/sides.ts:A
+    packages/this-parameter/src/sides.ts:B
+    packages/this-parameter/src/sides.ts:Fields
+    packages/this-parameter/src/sides.ts:Holder
+    packages/this-parameter/src/sides.ts:Model
+    packages/this-parameter/src/sides.ts:Shapes
+    packages/type-name-scope/src/shadow.ts:Box
+    packages/type-name-scope/src/shadow.ts:Store
+  symbol: function: absent -> agree (5)
+    packages/this-parameter/src/sides.ts:onCtor
+    packages/this-parameter/src/sides.ts:onReadonly
+    packages/type-name-scope/src/shadow.ts:generic
+    packages/type-name-scope/src/shadow.ts:nested
+    packages/type-name-scope/src/shadow.ts:plain
+  symbol: interface: absent -> agree (1)
+    packages/this-parameter/src/sides.ts:Mixin
+  symbol: method: absent -> agree (25)
+    packages/this-parameter/src/sides.ts:A.x
+    packages/this-parameter/src/sides.ts:B.x
+    packages/this-parameter/src/sides.ts:Fields.onClass
+    packages/this-parameter/src/sides.ts:Fields.plain
+    packages/this-parameter/src/sides.ts:Fields.viaCtor
+    packages/this-parameter/src/sides.ts:Fields.viaInstance
+    packages/this-parameter/src/sides.ts:Holder.constructor
+    packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:Mixin.onInstance
+    packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.viaCtor
+    packages/this-parameter/src/sides.ts:Model.viaInstance
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType
+    packages/this-parameter/src/sides.ts:Model.wrapped
+    packages/this-parameter/src/sides.ts:Shapes.loose
+    packages/this-parameter/src/sides.ts:Shapes.mixed
+    packages/this-parameter/src/sides.ts:Shapes.onInstance
+    packages/this-parameter/src/sides.ts:Shapes.optional
+    packages/this-parameter/src/sides.ts:Shapes.picked
+    ... 5 more, in the JSON
+  symbol: type: absent -> agree (1)
+    packages/type-name-scope/src/shadow.ts:Getter
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 23        23        23         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as field_type                    9         9         8         1         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call edge, stored as import                       27        27        27         0         0         0         0
+call edge, stored as new_expression                2         2         2         0         0         0         0
+call edge, stored as parameter_type               19        19        19         0         0         0         0
+                                                  +6        +6        +6         .         .         .         .
+call edge, stored as same_file                     4         4         4         0         0         0         0
+call edge, stored as static_method                 9         9         9         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as this_method                  13        13        13         0         0         0         0
+                                                  +4        +4        +4         .         .         .         .
+call written as expr.m(), other file               2         0         0         0         2         0         0
+call written as f(), other file                   22        22        22         0         0         0         0
+call written as f(), same file                     4         4         4         0         0         0         0
+call written as ident.m(), other file             24        20        20         0         4         0         0
+call written as ident.m(), same file               6         6         6         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call written as new X(), other file               17        15        15         0         2         0         0
+call written as new X(), same file                 8         8         8         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call written as this.field.m(), other file         4         3         3         0         1         0         0
+call written as this.field.m(), same file          5         5         5         0         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call written as this.m(), other file               2         2         2         0         0         0         0
+call written as this.m(), same file               21        20        20         0         1         0         0
+                                                 +12       +11       +11         .        +1         .         .

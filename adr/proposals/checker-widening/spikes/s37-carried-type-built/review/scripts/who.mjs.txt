@@ -1,0 +1,28 @@
+// usage: node who.mjs <projectDir> [method=read]  -> per call `.method()`: enclosing fn, receiver type, declaration that the checker resolves
+import { createRequire } from 'node:module';
+import path from 'node:path';
+const require = createRequire('<repo>/package.json');
+const ts = require('typescript');
+const dir = path.resolve(process.argv[2]); const method = process.argv[3] ?? 'read';
+const cfg = ts.readConfigFile(path.join(dir, 'tsconfig.json'), ts.sys.readFile);
+const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dir);
+const program = ts.createProgram(parsed.fileNames, parsed.options);
+const checker = program.getTypeChecker();
+const diags = ts.getPreEmitDiagnostics(program);
+for (const d of diags) console.log('DIAG', d.file ? path.relative(dir, d.file.fileName) + ':' + (d.file.getLineAndCharacterOfPosition(d.start).line + 1) : '', ts.flattenDiagnosticMessageText(d.messageText, ' ').slice(0, 160));
+for (const sf of program.getSourceFiles()) {
+  if (sf.isDeclarationFile || !sf.fileName.startsWith(dir)) continue;
+  const visit = (n, fn) => {
+    if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) fn = n.name.getText();
+    if (ts.isVariableDeclaration(n) && n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))) fn = n.name.getText();
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === method) {
+      const recv = checker.getTypeAtLocation(n.expression.expression);
+      const sig = checker.getResolvedSignature(n);
+      const decl = sig?.declaration;
+      const where = decl ? path.relative(dir, decl.getSourceFile().fileName) + ':' + (decl.parent.name?.getText?.() ?? '?') + '.' + (decl.name?.getText?.() ?? '?') : 'none';
+      console.log(`TSC ${path.relative(dir, sf.fileName)}:${fn} receiver=${checker.typeToString(recv)} -> ${where}`);
+    }
+    ts.forEachChild(n, (c) => visit(c, fn));
+  };
+  visit(sf, '<top>');
+}

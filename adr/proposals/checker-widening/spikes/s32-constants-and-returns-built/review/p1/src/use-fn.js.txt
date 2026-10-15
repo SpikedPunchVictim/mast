@@ -1,0 +1,5 @@
+import { make, holder } from './makers.js';
+export function j001() { make().run(); }
+export function j002() { const t = holder(); t.tool.run(); }
+/** @param {() => import('./types.js').Other} make */
+export function j003(make) { make().run(); }

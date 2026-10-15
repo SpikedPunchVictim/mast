@@ -1,0 +1,67 @@
+M01	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/jsconst.js:jsMade is src/types.ts:Tool@2 (class)
+  p2 mutant only: src/jsconst.js:jsTyped is src/types.ts:Tool@2 (class)
+  p2 mutant only: src/jsconst.js:onlyOther is src/types.ts:Tool@2 (class)
+  p2 mutant only: src/use-d.ts:49	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d028
+  p2 mutant only: src/use-d.ts:50	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d029
+M03	SAME	(tsc errors: 0)
+M06	SAME	(tsc errors: 0)
+M08	SAME	(tsc errors: 0)
+M10	SAME	(tsc errors: 0)
+M11	DIFFERS	(tsc errors: 0)
+  p1 mutant only: src/makers.ts:annotated@46(function).() is src/types.ts:Other@3 (class)
+  p1 mutant only: src/use-fn.ts:45	src/types.ts:Other.run@3	POTENTIAL_CALL return_type from f039
+M12	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/constants.ts:hidden is src/types.ts:Tool@2 (class)
+  p2 mutant only: src/default-other.ts:d is src/types.ts:Other@3 (class)
+  p3 mutant only: src/b-default.ts:made is src/types.ts:Other@2 (class)
+  p3 mutant only: src/use.ts:41	src/types.ts:Other.run@2	POTENTIAL_CALL static_method from u028
+  p3 unmutated only: src/use.ts:41	src/types.ts:Tool.run@1	POTENTIAL_CALL static_method from u028
+M13	SAME	(tsc errors: 0)
+M16	SAME	(tsc errors: 1)
+M18	DIFFERS	(tsc errors: 0)
+  p1 mutant only: src/makers.ts:overAwait@40(function).() is src/types.ts:Tool@2 (class)
+  p1 mutant only: src/use-fn.ts:39	src/types.ts:Tool.run@2	POTENTIAL_CALL return_type from f033
+  p1 mutant only: src/use-fn.ts:40	src/types.ts:Tool.run@2	POTENTIAL_CALL return_type from f034
+M22	SAME	(tsc errors: 0)
+M24	SAME	(tsc errors: 0)
+M25	SAME	(tsc errors: 0)
+M28	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/constants.ts:merged is src/types.ts:Merged@17 (interface)
+  p2 mutant only: src/use-c.ts read src/types.ts:Merged@17
+  p2 unmutated only: src/constants.ts:merged is src/types.ts:Merged@16 (class)
+  p2 unmutated only: src/use-c.ts read src/types.ts:Merged@16
+M28b	SAME	(tsc errors: 0)
+M32	SAME	(tsc errors: 0)
+M34	SAME	(tsc errors: 0)
+M35	SAME	(tsc errors: 1)
+M35b	SAME	(tsc errors: 1)
+M37	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-c.ts read src/constants.ts:withType@52
+M38	DIFFERS	(tsc errors: 0)
+  p1 mutant only: src/use-fn.ts read src/makers.ts:thisy@52
+M39	DIFFERS	(tsc errors: 0)
+  p1 mutant only: src/use-fn.ts read src/makers.ts:thisy@52
+M40	SAME	(tsc errors: 0)
+M41	SAME	(tsc errors: 0)
+M42	SAME	(tsc errors: 0)
+M43	SAME	(tsc errors: 0)
+M44	SAME	(tsc errors: 0)
+M45	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-c.ts:52	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c048
+M45b	SAME	(tsc errors: 0)
+M46	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-c.ts:52	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c048
+  p2 mutant only: src/use-d.ts:36	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d015
+M47	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-c.ts:52	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from c048
+M48	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-d.ts:36	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d015
+M50	DIFFERS	(tsc errors: 0)
+  p2 mutant only: src/use-d.ts:40	src/types.ts:Other.run@3	POTENTIAL_CALL static_method from d019
+  p2 unmutated only: src/use-d.ts:38	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d017
+  p2 unmutated only: src/use-d.ts:39	src/types.ts:Tool.run@2	POTENTIAL_CALL static_method from d018
+M53	SAME	(tsc errors: 0)
+M54	SAME	(tsc errors: 0)
+M56	SAME	(tsc errors: 0)
+M64	SAME	(tsc errors: 0)

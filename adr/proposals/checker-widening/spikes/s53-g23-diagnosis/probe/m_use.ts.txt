@@ -1,0 +1,12 @@
+import { Registry, IReg, Thing, Reg } from './lib.js';
+const reg = Registry.as<IReg>('x');
+const reg2: IReg = Registry.as<IReg>('x');
+let reg3: IReg | undefined;
+const direct = new Reg();
+export function m1() { reg.notify(); }
+export function m2() { reg2.notify(); }
+export function m3() { reg3?.notify(); }
+export function m4() { direct.notify(); }
+export class M5 extends Thing {
+	run() { const that = this; that.go(); that.peer.notify(); this.peer.notify(); }
+}

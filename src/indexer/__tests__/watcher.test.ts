@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveConfig } from '../../store/config.js';
 import {
   WatchScheduler, shouldWatchPath, startWatchMode, findUnwatchedEntries,
   type WatchPathFilter, type WatchHandle, type StartWatchModeOptions,
-  type FsWatcher, type ListedEntry,
+  type FsWatcher, type FsWatcherOptions, type ListedEntry,
 } from '../watcher.js';
 
 // ---------------------------------------------------------------------------
@@ -14,6 +14,13 @@ import {
 // ---------------------------------------------------------------------------
 
 const DEBOUNCE = 500;
+
+/** A promise and the function that resolves it. */
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve = (): void => {};
+  const promise = new Promise<void>((r) => { resolve = r; });
+  return { promise, resolve };
+}
 
 interface Harness {
   /**
@@ -178,6 +185,38 @@ describe('WatchScheduler', () => {
 
     expect(h.batches).toHaveLength(0);
   });
+
+  it('whenIdle() resolves only once the batch in flight has settled', async () => {
+    const h = makeHarness({ autoResolve: false });
+    h.scheduler.notify('a.ts');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE);
+    let idle = false;
+    const waiting = h.scheduler.whenIdle().then(() => { idle = true; });
+
+    await vi.advanceTimersByTimeAsync(DEBOUNCE);
+    const idleWhileRunning = idle;
+    h.resolvers[0]!.resolve();
+    await waiting;
+
+    expect({ idleWhileRunning, idle }).toEqual({ idleWhileRunning: false, idle: true });
+  });
+
+  it('whenIdle() resolves once a batch in flight has failed', async () => {
+    const h = makeHarness({ autoResolve: false });
+    h.scheduler.notify('a.ts');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE);
+    const waiting = h.scheduler.whenIdle();
+
+    h.resolvers[0]!.reject(new Error('boom'));
+
+    await expect(waiting).resolves.toBeUndefined();
+  });
+
+  it('whenIdle() resolves at once when nothing is running', async () => {
+    const h = makeHarness();
+
+    await expect(h.scheduler.whenIdle()).resolves.toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -190,11 +229,26 @@ describe('shouldWatchPath', () => {
     stateDir: '/proj/.mast',
     extensions: ['.ts', '.md'],
     excludeRegexes: [/^(.+\/)?node_modules\/.*$/, /^dist\/.*$/],
+    dotDirs: ['.agents', '..scratch'],
   };
 
   it('accepts a source file with a watched extension', () => {
     expect(shouldWatchPath(filter, '/proj/src/index.ts')).toBe(true);
     expect(shouldWatchPath(filter, '/proj/README.md')).toBe(true);
+  });
+
+  /**
+   * "Inside the state directory" is true of every project file when the state
+   * directory is the project root or above it. Read literally, that turned
+   * watch mode off without a word; the walker indexes those files regardless.
+   */
+  it.each([
+    ['the project root', '/work/proj'],
+    ['a directory above the project root', '/work'],
+  ])('accepts a source file when the state directory is %s', (_label, stateDir) => {
+    const containing: WatchPathFilter = { ...filter, projectRoot: '/work/proj', stateDir };
+
+    expect(shouldWatchPath(containing, '/work/proj/src/index.ts')).toBe(true);
   });
 
   it('rejects unwatched extensions', () => {
@@ -214,6 +268,20 @@ describe('shouldWatchPath', () => {
   it('rejects paths outside the project root', () => {
     expect(shouldWatchPath(filter, '/elsewhere/file.ts')).toBe(false);
   });
+
+  it('rejects a file in a dot directory that include_dot_dirs does not name', () => {
+    expect(shouldWatchPath(filter, '/proj/.history/src/index.ts')).toBe(false);
+  });
+
+  // `relative()` returns `..scratch/note.md` for this path. Reading a leading
+  // `..` as "outside the root" dropped every event in such a directory.
+  it('accepts a file in a named directory whose name starts with two dots', () => {
+    expect(shouldWatchPath(filter, '/proj/..scratch/note.md')).toBe(true);
+  });
+
+  it('accepts a file in a dot directory that include_dot_dirs names', () => {
+    expect(shouldWatchPath(filter, '/proj/.agents/notes/plan.md')).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -231,8 +299,8 @@ describe('findUnwatchedEntries', () => {
       return entries;
     };
   }
-  const file = (name: string): ListedEntry => ({ name, isDirectory: false });
-  const dir = (name: string): ListedEntry => ({ name, isDirectory: true });
+  const file = (name: string): ListedEntry => ({ name, isDirectory: false, isFile: true });
+  const dir = (name: string): ListedEntry => ({ name, isDirectory: true, isFile: false });
   const notIgnored = (): boolean => false;
 
   it('reports a file that is on disk but unknown to the watcher', async () => {
@@ -244,6 +312,17 @@ describe('findUnwatchedEntries', () => {
     });
 
     expect(result.files).toEqual(['/proj/missed.ts']);
+  });
+
+  it('looks inside a watched directory whose name starts with two dots', async () => {
+    const result = await findUnwatchedEntries({
+      watched: { '/proj/..scratch': [] },
+      projectRoot: root,
+      listDirectory: fakeDisk({ '/proj/..scratch': [file('missed.md')] }),
+      isIgnored: notIgnored,
+    });
+
+    expect(result.files).toEqual(['/proj/..scratch/missed.md']);
   });
 
   it('does not report a file the watcher already knows', async () => {
@@ -274,6 +353,20 @@ describe('findUnwatchedEntries', () => {
       directories: ['/proj/newdir', '/proj/newdir/deep'],
       roots: ['/proj/newdir'],
     });
+  });
+
+  it('tells the predicate which entries are files, so a file can be ignored by its name alone', async () => {
+    const result = await findUnwatchedEntries({
+      watched: { '/proj': [] },
+      projectRoot: root,
+      listDirectory: fakeDisk({
+        '/proj': [file('logo.png'), dir('icons.png'), { name: 'link.png', isDirectory: false, isFile: false }],
+        '/proj/icons.png': [],
+      }),
+      isIgnored: (p, isFile) => isFile && p.endsWith('.png'),
+    });
+
+    expect(result.roots).toEqual(['/proj/icons.png', '/proj/link.png']);
   });
 
   it('skips ignored entries, and does not descend into an ignored directory', async () => {
@@ -450,6 +543,155 @@ class FakeWatcher implements FsWatcher {
   emitReady(): void { for (const l of this.readyListeners) l(); }
 }
 
+/**
+ * The predicate handed to chokidar decides which directories get an OS watch at
+ * all. It has to agree with the walker: a directory the walker enters and the
+ * watcher prunes is a file that changes without the index hearing about it.
+ */
+describe('startWatchMode — which directories it asks chokidar to ignore', () => {
+  let dir: string;
+  let handle: WatchHandle | undefined;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'mast-watch-dot-'));
+  });
+
+  afterEach(async () => {
+    await handle?.close().catch(() => {});
+    handle = undefined;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function ignoredPredicate(
+    includeDotDirs: readonly string[],
+    otherConfig: Record<string, unknown> = {},
+  ): FsWatcherOptions['ignored'] {
+    writeFileSync(join(dir, 'mast.config.json'), JSON.stringify({ include_dot_dirs: includeDotDirs, ...otherConfig }));
+    let ignored: FsWatcherOptions['ignored'] | undefined;
+    handle = startWatchMode({
+      config: resolveConfig({ projectRoot: dir }),
+      runBatch: async () => {},
+      onWarn: () => {},
+      watcherFactory: (_root, opts) => { ignored = opts.ignored; return new FakeWatcher(); },
+    });
+    if (ignored === undefined) throw new Error('the watcher factory was not called');
+    return ignored;
+  }
+
+  it('ignores a dot directory that include_dot_dirs does not name', () => {
+    const ignored = ignoredPredicate(['.agents']);
+
+    expect(ignored(join(dir, '.git'))).toBe(true);
+  });
+
+  it('descends into a dot directory that include_dot_dirs names', () => {
+    const ignored = ignoredPredicate(['.agents']);
+
+    expect(ignored(join(dir, '.agents'))).toBe(false);
+    expect(ignored(join(dir, '.agents', 'notes', 'plan.md'))).toBe(false);
+  });
+
+  it('descends into the dot-leading parent of a named subdirectory', () => {
+    const ignored = ignoredPredicate(['.github/workflows']);
+
+    expect(ignored(join(dir, '.github'))).toBe(false);
+    expect(ignored(join(dir, '.github', 'actions'))).toBe(true);
+  });
+
+  it('descends into a named directory whose name starts with two dots', () => {
+    const ignored = ignoredPredicate(['..scratch']);
+
+    expect(ignored(join(dir, '..scratch'))).toBe(false);
+  });
+
+  it('ignores a directory whose name starts with two dots when it is not named', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, '..scratch'))).toBe(true);
+  });
+
+  it('descends into the project when the state directory is the project root', () => {
+    const ignored = ignoredPredicate([], { state_dir: '.' });
+
+    expect(ignored(join(dir, 'src'))).toBe(false);
+  });
+
+  it('ignores a state directory below the root whose name has no leading dot', () => {
+    const ignored = ignoredPredicate([], { state_dir: 'mast-state' });
+
+    expect(ignored(join(dir, 'mast-state'))).toBe(true);
+  });
+
+  // D158: chokidar holds one open file per file it is not told to ignore.
+  const aFile = { isFile: (): boolean => true };
+  const aDirectory = { isFile: (): boolean => false };
+
+  it('ignores a file whose extension is not indexed', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'src', 'logo.png'), aFile)).toBe(true);
+  });
+
+  it('watches a file whose extension is indexed', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'src', 'index.ts'), aFile)).toBe(false);
+  });
+
+  it('descends into a directory whose name ends like a file that is not indexed', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'icons.png'), aDirectory)).toBe(false);
+  });
+
+  it('does not ignore by extension a path it has not been told is a file', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'icons.png'))).toBe(false);
+  });
+
+  // D160: the walk follows no symbolic link, so nothing reached through one
+  // is ever indexed. chokidar follows them unless each is ignored.
+  it('ignores a symbolic link to a directory', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'mast-watch-outside-'));
+    symlinkSync(outside, join(dir, 'linked'));
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'linked'), aDirectory)).toBe(true);
+    rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('ignores a symbolic link to a file with an indexed extension', () => {
+    writeFileSync(join(dir, 'real.ts'), 'export const a = 1;\n');
+    symlinkSync(join(dir, 'real.ts'), join(dir, 'link.ts'));
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'link.ts'), aFile)).toBe(true);
+  });
+
+  it('watches a project whose root is itself a symbolic link', () => {
+    const real = join(dir, 'real-root');
+    mkdirSync(join(real, 'src'), { recursive: true });
+    const link = join(dir, 'link-root');
+    symlinkSync(real, link);
+    let ignored: FsWatcherOptions['ignored'] | undefined;
+    handle = startWatchMode({
+      config: resolveConfig({ projectRoot: link }),
+      runBatch: async () => {},
+      onWarn: () => {},
+      watcherFactory: (_root, opts) => { ignored = opts.ignored; return new FakeWatcher(); },
+    });
+
+    expect([ignored?.(link, aDirectory), ignored?.(join(link, 'src'), aDirectory)]).toEqual([false, false]);
+  });
+
+  it('still descends into ordinary directories', () => {
+    const ignored = ignoredPredicate([]);
+
+    expect(ignored(join(dir, 'src'))).toBe(false);
+  });
+});
+
 describe('startWatchMode with a watcher that loses events', () => {
   let dir: string;
   let handles: WatchHandle[];
@@ -478,6 +720,63 @@ describe('startWatchMode with a watcher that loses events', () => {
     handles.push(handle);
     return handle;
   }
+
+  // D161: closing a directory watch blocks for about 45 ms on macOS, so a server
+  // that is leaving stops the work and leaves the watches to the exit.
+  it('stop() waits for the batch in flight and closes no OS watch', async () => {
+    const fake = new FakeWatcher();
+    fake.watched = { [dir]: ['seed.ts'] };
+    const batch = deferred();
+    const started = deferred();
+    const handle = startWithFake(fake, {
+      settleMs: 0,
+      runBatch: async () => { started.resolve(); await batch.promise; },
+    });
+    fake.emitReady();
+    writeFileSync(join(dir, 'created-in-gap.ts'), 'export const gap = 1;\n');
+    await started.promise;
+    let stopped = false;
+    const stopping = handle.stop().then(() => { stopped = true; });
+
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const stoppedWhileRunning = stopped;
+    batch.resolve();
+    await stopping;
+
+    expect({ stoppedWhileRunning, stopped, closed: fake.closeCount }).toEqual({
+      stoppedWhileRunning: false, stopped: true, closed: 0,
+    });
+  });
+
+  it('stop() starts no batch for a change that was waiting', async () => {
+    const fake = new FakeWatcher();
+    fake.watched = { [dir]: ['seed.ts'] };
+    let batches = 0;
+    const handle = startWithFake(fake, { settleMs: 0, debounceMs: 40, runBatch: async () => { batches++; } });
+    const ready = deferred();
+    fake.onReady(() => { setTimeout(ready.resolve, 20); });
+    writeFileSync(join(dir, 'created-in-gap.ts'), 'export const gap = 1;\n');
+    fake.emitReady();
+    await ready.promise;
+
+    await handle.stop();
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    expect(batches).toBe(0);
+  });
+
+  it('stop() cancels the readiness announcement', async () => {
+    const fake = new FakeWatcher();
+    fake.watched = { [dir]: ['seed.ts'] };
+    let announced = false;
+    const handle = startWithFake(fake, { settleMs: 30, onReady: () => { announced = true; } });
+    fake.emitReady();
+
+    await handle.stop();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(announced).toBe(false);
+  });
 
   it('queues a file created in the gap before announcing readiness', async () => {
     const fake = new FakeWatcher();

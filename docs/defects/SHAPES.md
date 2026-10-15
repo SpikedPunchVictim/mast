@@ -12,7 +12,7 @@ it into the review brief. Copy the questions, not the prose, and not the whole f
 
 ## S-01 — Damage that leaves the exit code alone
 
-**Instances**: D002, D003, D012, D022, D038. **Rung**: brief, with one instance promoted (below).
+**Instances**: D002, D003, D012, D022, D038, D075, D080, D081, D083, D084, D085, D088, D094, D101, D104, D106, D111, D125, D127, D129, D132, D137, D227, D236, D250. **Rung**: brief, with one instance promoted (below).
 
 The package's own operating manual calls this the worst class most systems have, and it is the one
 `mast` is structurally most exposed to: an index is a *derived* artifact, so nothing downstream can
@@ -45,7 +45,7 @@ is the per-emit-site duplication CLAUDE.md §5.6 explicitly rejects. It stays a 
 
 ## S-02 — A guard whose condition is right for the case it was written for
 
-**Instances**: D006, D007, D019, D047, D048, D067. **Rung**: brief — declined for promotion 2026-09-01, reason below.
+**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201, D204, D205, D206, D208, D209, D212, D213, D214, D215, D216, D217, D218, D222, D223, D226, D235, D237, D242, D243, D246, D247, D248, D255, D258, D264. **Rung**: brief — declined for promotion 2026-09-01, reason below.
 
 Not a guard in the wrong *place* — a guard whose predicate is correct for the situation its author
 had in mind and silently wrong for the general one. D019's FTS guard fires on *was this file ever
@@ -95,11 +95,25 @@ that — re-running the finished fix against the production-scale artifact did, 
 (below)" and no such subsection existed under this shape — the pointer had been dangling since
 2026-08-18. See LEDGER D050.)*
 
+### The resolver's instances (2026-10-08)
+
+Ten of the rows above, D115 to D124, are one finding repeated: a rule of the call resolver that is
+right for the code it was tested on and stores a wrong edge on a shape nobody wrote a test for. An
+adversarial review found all ten in one pass; the scorecard had shown 0 wrong, because the three
+corpora it scores store none of them.
+
+**Promoted in part.** `eval-suite/fixtures/resolver-shapes/` holds each shape, and
+`eval-suite/baselines/shapes.json` its wrong, lacking and unjudged keys, so `compare` fails when a
+change stores a new wrong edge there. Two limits: `compare` is run by hand and is not in
+`pnpm gate`, and the corpus holds only shapes somebody has already found. Finding the next one
+stays a review question, and the brief for it is the Ask above, put to each rule the resolver
+applies by name.
+
 ---
 
 ## S-03 — A number that travelled through prose
 
-**Instances**: D008, D017, D018. **Rung**: brief.
+**Instances**: D008, D017, D018, D141. **Rung**: brief.
 
 A figure enters a plan, a comment, or a summary; it is then re-quoted, reasoned from, and built on,
 without anyone returning to the artifact it came from. D008's "~2 MB page cache" was wrong by 8×
@@ -137,7 +151,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -226,7 +240,7 @@ the code and confirm — stays first.
 
 ## S-05 — Two producers of one value, drifting apart
 
-**Instances**: D014, D016, D023, D024, D043, D066. **Rung**: **promoted in part — see below.**
+**Instances**: D014, D016, D023, D024, D043, D066, D072, D074, D076, D077, D079, D080, D089, D113, D122, D125, D126, D130, D133, D138, D155, D176, D190, D204, D207, D221, D224, D230, D234, D253, D254. **Rung**: **promoted in part — see below.**
 
 The same quantity computed in two places, by two authors, drifting apart. Renamed from "two
 implementations of one statistic" when D023 arrived: the value that disagreed there was a **file
@@ -296,7 +310,7 @@ published is precisely D014's hazard.
 
 ## S-06 — An instrument calibrated for a different decision than the one registered
 
-**Instances**: D011, D014, D015. **Rung**: brief.
+**Instances**: D011, D014, D015, D134, D135, D147. **Rung**: brief.
 
 Distinct from S-05: here there is only one implementation and it is internally correct — it is
 answering a different question than the one asked. D015 sized a sample for a *mean* when the
@@ -317,7 +331,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -382,7 +396,7 @@ itself have to admit the key) — the same rung, the same file.
 
 ## S-09 — Tests that use inputs no user would produce
 
-**Instances**: D002, D004, D023, D047, D070. **Rung**: brief.
+**Instances**: D002, D004, D023, D047, D070, D097, D098, D100, D101, D102, D103, D105, D109, D120, D121, D124, D139, D140, D144, D145, D146, D149, D153, D158, D161, D162, D165, D191, D210, D215, D216, D217, D244, D245, D256, D257. **Rung**: brief.
 
 The first three S0s in this ledger share it, and D047 — filed 2026-09-01, and the first slash-terminated import specifier any fixture in this package has ever contained — is the fourth. (The ledger now holds ten S0s; the six from the 2026-08-20 bug hunt have not been assessed against this shape.) D004's four sites had tests, and not one used a path containing
 an underscore or two paths differing only by case — in a package that indexes real repositories,
@@ -406,7 +420,7 @@ exactly where real input stops being any of those.
 
 ## S-10 — The check you ran is not the check that governs
 
-**Instances**: D021, D022, D053, D062, D065. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
+**Instances**: D021, D022, D053, D062, D065, D229. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
 
 A green result is reported, and it is real — it just came from a narrower instrument than the one
 that decides. D021 ran `tsc --noEmit`, the first half of a `typecheck` script whose second half
@@ -471,7 +485,7 @@ the mechanical half — that local and CI run the same list.
 
 ## S-11 — One message for two causes that demand opposite responses
 
-**Instances**: D061, D063. **Rung**: brief, with one clause promotable (below). *(Added 2026-09-04.)*
+**Instances**: D061, D063, D225, D228, D232, D239, D241, D251, D252, D259, D260. **Rung**: brief, with one clause promotable (below). *(Added 2026-09-04.)*
 
 A signal is emitted faithfully and read correctly, and still tells the reader nothing, because more
 than one state produces it and those states call for opposite actions. D061 is the silent form:
@@ -505,3 +519,24 @@ success path if it emits on any failure path.** D061's watcher violated exactly 
 pinned by a test asserting readiness fires. Applied to new subsystems, it is checkable by reading
 one file.
 
+## S-12 — A test's time limit that claims a speed nobody meant
+
+**Instances**: D064, D200, D202. **Rung**: the default limit is set for the suite (`testTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
+
+A test of "this ends up right" also fails when it is slow, by a limit its author did not choose:
+the runner's default, or a wait written for an idle machine. It passes every time it is run alone
+and when it was written, so the first failure arrives in someone else's commit and is answered by
+running the gate again. D064 bounded a watcher event at 10 s; D200 put 32 index passes under the
+default 5 s.
+
+> **Ask**: how long does this test take alone, and what limit is it under? If the work grows with
+> a list of steps, or waits on another process, and the limit is the default, name the load under
+> which it fails.
+
+**Promotion**: declined on 2026-10-12. The decidable part would be a check that fails when a test
+takes more than a share of its limit, and on a machine that is sometimes loaded that check is the
+flake it is meant to prevent. It stays a brief.
+
+Taken up in part the same day (D202): two more tests failed by the default in the next two gate
+runs, a different one each time, so the default itself was replaced with a limit chosen for the
+suite. The check described above is still declined.

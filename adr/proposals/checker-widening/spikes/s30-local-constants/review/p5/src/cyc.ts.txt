@@ -1,0 +1,9 @@
+// @ts-nocheck
+import { Other, Holder } from "./types.js";
+export function c02(): void { const a = b; const b = a; a.make(); }
+export function c03(): void { const a = a.x; a.make(); }
+export function c04(): void { const a = b.x; const b = a.y; b.make(); }
+export function c06(): void { const f = () => g.x; const g = f.y; g.make(); }
+export function c07(): void { const { a } = a; a.make(); }
+export function c08(): void { const { a: b } = c; const { b: c } = b; c.make(); }
+export function m10(h: Holder, o) { const t = h.tool; var t = new Other(); t.run(); }

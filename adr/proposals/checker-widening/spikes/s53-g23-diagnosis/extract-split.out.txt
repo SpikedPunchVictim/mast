@@ -1,0 +1,5 @@
+   288 X1a record at the site names exactly the compiler's callee; not stored
+  1473 X1b record at the site names that method on another type
+  2195 X2 no record of that method name from the caller
+    89 X3 records of that name exist, none at the first site
+  4045 total

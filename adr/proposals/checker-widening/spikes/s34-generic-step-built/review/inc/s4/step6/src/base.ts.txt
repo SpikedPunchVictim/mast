@@ -1,0 +1,2 @@
+import { Ctor } from './ctor.js';
+export class Base { get<T>(type: Ctor<T>): T { return new type(); } }

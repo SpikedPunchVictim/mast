@@ -1,0 +1,97 @@
+before: eval-suite/baselines/shapes.json
+after:  $T/s30/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                18        18        18         0         0         0         0
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                             140       140       140         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+edge: POTENTIAL_CALL                        218       179       178         1        39         0         0
+                                             +9       +10       +10         .        -1         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       3         3         3         0         0         0         0
+file: indexed                                66        66        66         0         0         0         0
+import: named binding                        78        78        78         0         0         0         0
+import: the file it resolves to              38        38        38         0         0         0         0
+symbol flag: is_exported                    369       369       369         0         0         0         0
+                                             +8        +8        +8         .         .         .         .
+symbol: class                                52        52        52         0         0         0         0
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                            138       138       138         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+symbol: interface                            25        25        25         0         0         0         0
+symbol: method                              137       137       137         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+symbol: one key, more than one row            0         5         0         0         0         0         5
+symbol: type                                 20        20        20         0         0         0         0
+
+Keys that changed bucket:
+  edge: PARENT_OF: absent -> agree (4)
+    packages/member-chain/src/types.ts:Holder > packages/member-chain/src/types.ts:Holder.create
+    packages/member-chain/src/types.ts:Holder > packages/member-chain/src/types.ts:Holder.inferred
+    packages/member-chain/src/types.ts:Holder > packages/member-chain/src/types.ts:Holder.later
+    packages/member-chain/src/types.ts:Holder > packages/member-chain/src/types.ts:Holder.self
+  edge: POTENTIAL_CALL: absent -> agree (8)
+    packages/member-chain/src/use.ts:afterAwait > packages/member-chain/src/types.ts:Holder.later
+    packages/member-chain/src/use.ts:afterAwait > packages/member-chain/src/types.ts:Tool.run
+    packages/member-chain/src/use.ts:afterInferred > packages/member-chain/src/types.ts:Holder.inferred
+    packages/member-chain/src/use.ts:afterStatic > packages/member-chain/src/types.ts:Holder.create
+    packages/member-chain/src/use.ts:afterStatic > packages/member-chain/src/types.ts:Tool.run
+    packages/member-chain/src/use.ts:afterThis > packages/member-chain/src/types.ts:Holder.make
+    packages/member-chain/src/use.ts:afterThis > packages/member-chain/src/types.ts:Holder.self
+    packages/member-chain/src/use.ts:afterThis > packages/member-chain/src/types.ts:Tool.run
+  edge: POTENTIAL_CALL: absent -> lacks (1)
+    packages/member-chain/src/use.ts:afterInferred > packages/member-chain/src/types.ts:Tool.run
+  edge: POTENTIAL_CALL: lacks -> agree (2)
+    packages/member-chain/src/use.ts:afterCall > packages/member-chain/src/types.ts:Tool.run
+    packages/new-receiver/src/use.ts:describedAfter > packages/new-receiver/src/tool.ts:Base.describe
+  symbol flag: is_exported: absent -> agree (8)
+    packages/member-chain/src/types.ts:Holder.create exported=true
+    packages/member-chain/src/types.ts:Holder.inferred exported=true
+    packages/member-chain/src/types.ts:Holder.later exported=true
+    packages/member-chain/src/types.ts:Holder.self exported=true
+    packages/member-chain/src/use.ts:afterAwait exported=true
+    packages/member-chain/src/use.ts:afterInferred exported=true
+    packages/member-chain/src/use.ts:afterStatic exported=true
+    packages/member-chain/src/use.ts:afterThis exported=true
+  symbol: function: absent -> agree (4)
+    packages/member-chain/src/use.ts:afterAwait
+    packages/member-chain/src/use.ts:afterInferred
+    packages/member-chain/src/use.ts:afterStatic
+    packages/member-chain/src/use.ts:afterThis
+  symbol: method: absent -> agree (4)
+    packages/member-chain/src/types.ts:Holder.create
+    packages/member-chain/src/types.ts:Holder.inferred
+    packages/member-chain/src/types.ts:Holder.later
+    packages/member-chain/src/types.ts:Holder.self
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 37        37        37         0         0         0         0
+call edge, stored as field_type                   18        18        17         1         0         0         0
+call edge, stored as import                       27        27        27         0         0         0         0
+call edge, stored as new_expression                9         9         9         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as parameter_type               53        53        53         0         0         0         0
+                                                  +7        +7        +7         .         .         .         .
+call edge, stored as same_file                     5         5         5         0         0         0         0
+call edge, stored as static_method                12        12        12         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as this_method                  18        18        18         0         0         0         0
+call written as expr.m(), other file              25        20        20         0         5         0         0
+                                                  +5        +6        +6         .        -1         .         .
+call written as expr.m(), same file                1         1         1         0         0         0         0
+call written as f(), other file                   22        22        22         0         0         0         0
+call written as f(), same file                     5         5         5         0         0         0         0
+call written as ident.m(), other file             40        34        34         0         6         0         0
+                                                  +4        +4        +4         .         .         .         .
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file               26        24        24         0         2         0         0
+call written as new X(), same file                13        13        13         0         0         0         0
+call written as this.field.m(), other file        16        11        11         0         5         0         0
+call written as this.field.m(), same file          6         6         6         0         0         0         0
+call written as this.m(), other file              36        16        16         0        20         0         0
+call written as this.m(), same file               21        20        20         0         1         0         0

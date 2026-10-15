@@ -1,0 +1,5 @@
+import { Tool, Tagged } from './t.js';
+export class Box<T> { both(): T & Tagged { throw 0; } bothField!: T & Tagged; and(): this & Tagged { throw 0; } run(): void {} }
+export function a4param(b: Box<Tool>) { b.both().run(); }
+export function a4this(b: Box<Tool>) { b.and().run(); }
+export function a4field(b: Box<Tool>) { b.bothField.run(); }

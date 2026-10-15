@@ -1,0 +1,4 @@
+import { make, A } from './lib';
+import { RB } from './b';
+export const RA = make<A>('a');
+export default RB;

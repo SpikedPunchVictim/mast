@@ -1,0 +1,4 @@
+import type { Tool } from './lib.js';
+import { Other } from './lib.js';
+declare const Tool: typeof Other;
+export function typeOnly(): void { new Tool().build(); }

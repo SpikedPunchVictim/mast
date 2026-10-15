@@ -1,0 +1,10 @@
+export class Model { static s(): void {} i(): void {} }
+export const inst = new Model();
+export const Alias = Model;
+export namespace NS { export function s(): void {} }
+export const obj = { go(): void {} };
+export function viaVar(this: typeof inst): void { this.i(); }
+export function viaAlias(this: typeof Alias): void { this.s(); }
+export function viaNs(this: typeof NS): void { this.s(); }
+export function viaObj(this: typeof obj): void { this.go(); }
+export function viaInstTypeAlias(this: InstanceType<typeof Alias>): void { this.i(); }

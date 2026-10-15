@@ -1,0 +1,7 @@
+step 0 (step0): same  [4 calls: src/given.ts:Given.run@1 src/given.ts:Main.run@2 ]
+step 1 (step1): same  [2 calls: ]
+step 2 (step2): same  [4 calls: src/given.ts:Given.run@1 src/given.ts:Main.run@2 ]
+step 3 (step3): same  [4 calls: src/given.ts:Given.run@1 src/given.ts:Second.run@3 ]
+step 4 (step4): same  [4 calls: src/deep.ts:Given.run@1 src/deep.ts:Main.run@2 ]
+step 5 (step5): same  [2 calls: ]
+step 6 (step6): same  [4 calls: src/deep.ts:Given.run@1 src/deep.ts:Main.run@2 ]

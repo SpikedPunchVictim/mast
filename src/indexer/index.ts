@@ -3,17 +3,26 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import type { ResolvedConfig } from '../store/config.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
+import { NewerIndexError, readIndexStamp, rebuildNotice } from '../store/index-stamp.js';
+import { clearDerivedState } from '../store/derived-state.js';
 import { initLockMarkers, withLock } from '../store/lock.js';
 import type { LockMetricsSink } from '../store/lockMetrics.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { openDatabase, readPragmaValue, type OpenDatabaseOptions } from '../graph/db.js';
-import { populateFile, insertEdges, insertReExportFiles, removeDeletedFiles } from '../graph/populate.js';
-import type { PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
+import {
+  populateFile,
+  insertGraphEdges,
+  removeDeletedFiles,
+  removeCheckerResults,
+  type FileEdgeData,
+} from '../graph/populate.js';
+import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile } from '../ast/extract.js';
 import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
 import type { IndexFreshness } from './freshness.js';
+import { newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites } from './edge-repair.js';
 
 export interface IndexResult {
   readonly filesIndexed: number;
@@ -49,6 +58,26 @@ export interface IndexResult {
    * `staleWriteRejections`.
    */
   readonly miscasedImports: MiscasedImportReport;
+  /**
+   * Files whose edges this run found affected by another file's change and did
+   * not get to before {@link IndexOptions.edgeRepairBudgetMs} ran out. They are
+   * recorded in the index and the next incremental run takes them up. Answers
+   * drawn from edges may be missing or out of date for these files until then.
+   */
+  readonly edgeRepairsPending: number;
+  /**
+   * Files this run resolved again without re-writing them: holders of edges
+   * into a re-written file, importers of a changed name, and any left waiting
+   * by an earlier run. Zero on a full run, which re-writes everything.
+   */
+  readonly filesReResolved: number;
+  /**
+   * Edges and verdicts of `mast index --checker` this run removed. Any run that
+   * writes or deletes a file removes all of them, because what a call resolves
+   * to can change with a file that is neither end of the edge (D150). Both are
+   * zero when the pass never ran, or when the run changed nothing.
+   */
+  readonly checkerResultsRemoved: CheckerResultCounts;
   readonly durationMs: number;
   /**
    * The `cache_size` / `mmap_size` actually in force on this run's connection,
@@ -112,6 +141,21 @@ export interface IndexOptions {
   /** Called after each file is processed (parse phase) with running and total counts. */
   readonly onProgress?: (processed: number, total: number) => void;
   /**
+   * How long, in milliseconds, an incremental run may spend resolving again
+   * files it did not re-write but which import from one it did. Past it, the
+   * files not yet reached are recorded and reported
+   * ({@link IndexResult.edgeRepairsPending}) instead of resolved.
+   *
+   * Omitted means no limit, which is what a caller who asked for an index run
+   * and is waiting for it wants. A background run passes
+   * {@link BACKGROUND_EDGE_REPAIR_BUDGET_MS}: one edit to a widely imported
+   * file can touch thousands of importers (5,011 for one n8n file,
+   * adr/proposals/incremental-graph-correctness/spikes/s3-importers).
+   *
+   * Files that re-export are outside the limit and always resolved.
+   */
+  readonly edgeRepairBudgetMs?: number;
+  /**
    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
    * reads (`isFileUnchanged`, the final `chunkCount()`) and, via
    * `populateFile`'s `chunkWriter` param, for the per-file chunk WRITE too —
@@ -161,6 +205,14 @@ export interface IndexOptions {
    */
   readonly unsafeSkipFtsDeletes?: boolean;
 }
+
+/**
+ * {@link IndexOptions.edgeRepairBudgetMs} for a run nobody is waiting on: the
+ * watcher's batches. A starting value (decided 2026-10-06), about 520 to 600
+ * files at the 3.3 to 3.8 ms per file measured in
+ * adr/proposals/incremental-graph-correctness/spikes/s5-reresolve-cost.
+ */
+export const BACKGROUND_EDGE_REPAIR_BUDGET_MS = 2_000;
 
 /**
  * Fresh best-effort mtime read (seconds), used wherever a value written to
@@ -257,14 +309,45 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  * cross-file edge targets are always resolvable regardless of how finely
  * pass 1's own lock acquisitions are chunked.
  */
-export async function runIndex(
+let indexRunsInFlight = 0;
+
+/**
+ * True from the call of a `runIndex` in this process until it has returned or
+ * thrown. Not "a lock is held": a run walks the project before it takes the
+ * structure lock, and takes and releases it several times.
+ */
+export function isIndexRunInFlight(): boolean {
+  return indexRunsInFlight > 0;
+}
+
+export async function runIndex(config: ResolvedConfig, requested: IndexOptions): Promise<IndexResult> {
+  indexRunsInFlight++;
+  try {
+    return await runIndexCounted(config, requested);
+  } finally {
+    indexRunsInFlight--;
+  }
+}
+
+async function runIndexCounted(
   config: ResolvedConfig,
-  options: IndexOptions,
+  requested: IndexOptions,
 ): Promise<IndexResult> {
   const startMs = Date.now();
   // initLockMarkers is idempotent — safe to call on every run so that
   // `mast index` works even without a prior `mast init`.
   initLockMarkers(config.resolved_state_dir);
+
+  // What the run does with each stamp is the table in
+  // adr/proposals/schema-rebuild/PROPOSAL.md, design 3. `mast serve` checks at
+  // startup; a git hook's incremental run is often first after an upgrade, and
+  // without this it kept the old graph under the new version (D113).
+  const stamp = readIndexStamp(config.resolved_state_dir);
+  if (stamp.kind === 'newer') throw new NewerIndexError(config.resolved_state_dir, stamp.meta.schema_version);
+  const mustEmpty = stamp.kind === 'older' || stamp.kind === 'unreadable';
+  // No stamp means no run ever finished here. The files such a run did write
+  // would be skipped as unchanged and never reach the edge pass (D137).
+  const options: IndexOptions = stamp.kind === 'current' ? requested : { ...requested, incremental: false };
 
   const lockOptions = {
     maxRetries: 5,
@@ -272,11 +355,27 @@ export async function runIndex(
     caller: 'index-run',
     sink: options.lockMetricsSink,
   };
+  // Under the lock, and before the manifest is read below: a run that cannot
+  // take the lock fails here with the old index untouched (D127).
+  if (mustEmpty) {
+    await withLock(config.resolved_state_dir, 'structure', lockOptions, () => {
+      clearDerivedState(config.resolved_state_dir);
+      // An unreadable stamp is left as it is: the next run finds it unreadable
+      // again if this one dies.
+      if (stamp.kind === 'older') markIndexCleared(config.resolved_state_dir, stamp.meta);
+      return Promise.resolve();
+    });
+  }
   const doExtract = options.extractFileFn ?? extractFile;
 
   // Opening the db handle is connection setup, not a graph/chunk-store
   // mutation — no lock needed.
   const db = openDatabase(config.resolved_state_dir, options.dbOptions ?? {});
+
+  const hasFileRows =
+    mustEmpty || (await db.selectFrom('files').select('path').limit(1).executeTakeFirst()) !== undefined;
+  const notice = rebuildNotice(stamp, hasFileRows);
+  if (notice !== null) process.stderr.write(`[mast] ${notice}\n`);
 
   // M1 (eval/GITNEXUS_COMPARISON.md §15.1): chunks live in graph.db's
   // `chunks` table by default — `SqliteChunkStore` wraps the same `db`
@@ -309,25 +408,43 @@ export async function runIndex(
   const { stale, added, deleted } = diffManifest(currentFiles, prevManifest);
 
   let chunksRemoved = 0;
+  let checkerEdgesRemoved = 0;
+  let checkerVerdictsRemoved = 0;
+  const countCheckerResultsRemoved = (removed: CheckerResultCounts): void => {
+    checkerEdgesRemoved += removed.edges;
+    checkerVerdictsRemoved += removed.verdicts;
+  };
 
   // Deleted-file cleanup — cascade removes symbols/edges/imports/chunks from
   // the graph (one transaction, `removeDeletedFiles`). Its own short lock
   // acquisition, separate from pass 1's per-batch locks.
+  // What the deletes and re-writes below are about to destroy and pass 2 needs:
+  // which other files hold an edge into each file, and what each exported
+  // (D081, D084). A full run re-writes every file, so it collects nothing.
+  const repairMemo = newEdgeRepairMemo();
+  // Rows the purge below removes; edge repair treats them as deleted (D224).
+  let outOfWalk: string[] = [];
+
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
+    if (options.incremental) await rememberBeforeRemoval(db, repairMemo, deleted);
+    // A file that is gone changes what calls resolve to as much as one that
+    // was edited. Counted before the delete, whose cascade takes some of them.
+    if (deleted.length > 0) countCheckerResultsRemoved(await removeCheckerResults(db));
     chunksRemoved += await removeDeletedFiles(db, deleted);
 
-    // Full reindex: also purge DB entries for files no longer in the current
-    // walk (e.g. dist/ files left over from a previous indexing configuration
-    // that predates the current exclude_patterns). These are invisible to the
-    // manifest-diff above because they were never written to file_manifest.json
-    // under the current config.
-    if (!options.incremental) {
-      const currentPaths = new Set(currentFiles.map((e) => e.relativePath));
-      const dbRows = await db.selectFrom('files').select('path').execute();
-      const orphans = dbRows.map((r) => r.path).filter((p) => !currentPaths.has(p));
-      if (orphans.length > 0) {
-        chunksRemoved += await removeDeletedFiles(db, orphans);
-      }
+    // Also purge rows for files no longer in the current walk (e.g. dist/ files
+    // left over from a configuration that predates the current exclude_patterns).
+    // The manifest diff above cannot see them when file_manifest.json does not
+    // list them. This ran on full runs only until D224: `measureFreshness` counts
+    // such a row deleted from the rows alone, so an index holding one never read
+    // fresh however often it was incrementally reindexed.
+    const currentPaths = new Set(currentFiles.map((e) => e.relativePath));
+    const dbRows = await db.selectFrom('files').select('path').execute();
+    outOfWalk = dbRows.map((r) => r.path).filter((p) => !currentPaths.has(p));
+    if (outOfWalk.length > 0) {
+      if (options.incremental) await rememberBeforeRemoval(db, repairMemo, outOfWalk);
+      countCheckerResultsRemoved(await removeCheckerResults(db));
+      chunksRemoved += await removeDeletedFiles(db, outOfWalk);
     }
   });
 
@@ -340,16 +457,27 @@ export async function runIndex(
   // incremental run would do nothing about it — a state that never converges.
   // On a full run every file is reindexed regardless, so this is scoped to the
   // incremental path and costs one indexed `path` scan.
+  //
+  // The same reasoning covers a row that exists but is stamped older than the
+  // file on disk while the manifest is current (D072): `measureFreshness`
+  // counts it, the manifest diff does not. Queueing it here is what makes the
+  // work set equal to what the status surfaces call stale, so a state they
+  // report is always one an incremental run acts on.
   let toIndex: FileEntry[];
   if (options.incremental) {
     const queued = new Set([...stale, ...added].map((e) => e.relativePath));
-    const indexedPaths = new Set(
-      (await db.selectFrom('files').select('path').execute()).map((r) => r.path),
+    const rows = new Map(
+      (await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute()).map((r) => [r.path, r]),
     );
-    const neverWritten = currentFiles.filter(
-      (e) => !queued.has(e.relativePath) && !indexedPaths.has(e.relativePath),
-    );
-    toIndex = [...stale, ...added, ...neverWritten];
+    const behindOrMissing = currentFiles.filter((e) => {
+      if (queued.has(e.relativePath)) return false;
+      const row = rows.get(e.relativePath);
+      // A row another schema version wrote is behind whatever its mtime says:
+      // a running server of that version refreshes a file in its own shape
+      // and leaves `index.json` alone (D142).
+      return row === undefined || e.mtime > row.mtime || row.written_by !== CURRENT_SCHEMA_VERSION;
+    });
+    toIndex = [...stale, ...added, ...behindOrMissing];
   } else {
     toIndex = currentFiles;
   }
@@ -404,6 +532,10 @@ export async function runIndex(
     // UNLOCKED. This is exactly the window in which a concurrent JIT
     // re-parse of a not-yet-reached file can acquire structure.lock.
     const parsed: ParsedItem[] = [];
+    // Files the stability skip passed over, with the stamp their parse was
+    // read at. Nothing is re-written for them, but the stamp still has to move
+    // — see the `UPDATE` in the write phase below (D072).
+    const stable: { readonly relativePath: string; readonly mtime: number }[] = [];
     for (const entry of batch) {
       try {
         // F12: stat IMMEDIATELY BEFORE doExtract, not after — mirrors
@@ -423,6 +555,7 @@ export async function runIndex(
         // check is conservative and bails to a full rewrite on any doubt.
         if (options.incremental && await isFileUnchanged(db, chunkStore, entry.relativePath, result)) {
           filesStable++;
+          stable.push({ relativePath: entry.relativePath, mtime: preParseMtime });
         } else {
           parsed.push({ entry, result, mtime: preParseMtime });
           // `filesIndexed` / `chunksAdded` are NOT incremented here. Both are
@@ -472,6 +605,9 @@ export async function runIndex(
       // still fails to index — it just fails loudly and is correctly
       // classified, instead of silently amputating the file under a WARN and
       // a miscounted `parseErrors`.
+      if (options.incremental) {
+        await rememberBeforeRemoval(db, repairMemo, parsed.map((item) => item.entry.relativePath));
+      }
       for (const { entry, result, mtime } of parsed) {
         // `mtime` is the PRE-parse stamp captured in the parse loop above
         // (F12 invariant 1) — carried through untouched, NOT re-stat'd here.
@@ -479,7 +615,7 @@ export async function runIndex(
         // it reads disk state AFTER doExtract already read the content, so a
         // concurrent edit landing in between gets stamped as newer-than-content.
         try {
-          const { chunksRemoved: removed, written } = await populateFile(db, {
+          const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } = await populateFile(db, {
             filePath: entry.relativePath,
             language: result.language,
             mtime,
@@ -501,6 +637,7 @@ export async function runIndex(
             continue;
           }
           chunksRemoved += removed;
+          countCheckerResultsRemoved(checkerRows);
           // Counted HERE, not in the parse loop: this is the first point at
           // which the file is known to be in the index (D038). A stale-write
           // rejection `continue`s above and a write failure `continue`s below,
@@ -515,6 +652,22 @@ export async function runIndex(
         }
         edgeDataByFile.set(entry.relativePath, result);
       }
+      // A skipped file's stored content is what is on disk now, so its row may
+      // carry the newer stamp. Without this the row keeps the old one while the
+      // finalise phase gives the manifest the new one: `measureFreshness` (disk
+      // newer than either record) then reports the file changed, `diffManifest`
+      // (manifest only) never queues it again, and no incremental run can clear
+      // the count (D072). The `mtime <` condition is the same monotonic guard
+      // `populateFile` applies: a concurrent JIT refresh that already stamped a
+      // newer value wins.
+      for (const { relativePath, mtime } of stable) {
+        await db
+          .updateTable('files')
+          .set({ mtime })
+          .where('path', '=', relativePath)
+          .where('mtime', '<', mtime)
+          .execute();
+      }
       lockBodyEnd = performance.now();
     });
     if (options.writeSpans !== undefined) {
@@ -523,24 +676,54 @@ export async function runIndex(
     phase.write += Date.now() - batchWriteStart;
   }
 
-  // Pass 2: insert edges and star re-export rows now that all files' symbols
-  // and file rows exist (both may reference files indexed later in pass 1).
+  // Pass 2: star re-export rows, then named re-export edges, then every other
+  // edge, now that all files' symbols and file rows exist. The staging is what
+  // makes the result independent of walk order — see `insertGraphEdges`.
   // Batched the same way as pass 1 and for the same reason (F1) — each batch
   // gets its own short lock instead of one lock spanning every file's edges.
   // Safe because ALL of pass 1 (every batch above) has already completed by
-  // the time this loop starts, so every cross-file edge target this run
-  // could produce already exists, independent of how pass 2's own lock
-  // acquisitions are chunked.
-  const edgeEntries = [...edgeDataByFile];
+  // the time this starts, so every cross-file edge target this run could
+  // produce already exists, independent of how pass 2's own lock acquisitions
+  // are chunked.
   const edgesStart = Date.now();
-  for (let i = 0; i < edgeEntries.length; i += LANCE_BATCH) {
-    const batch = edgeEntries.slice(i, i + LANCE_BATCH);
-    await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
-      for (const [filePath, data] of batch) {
-        await insertEdges(db, filePath, data.edges);
-        await insertReExportFiles(db, filePath, data.starReExports);
-      }
+  const inLock = <T>(work: () => Promise<T>): Promise<T> =>
+    withLock(config.resolved_state_dir, 'structure', lockOptions, work);
+  const edgeData: FileEdgeData[] = [...edgeDataByFile].map(([filePath, data]) => ({
+    filePath,
+    edges: data.edges,
+    starReExports: data.starReExports,
+  }));
+
+  let edgeRepairsPending = 0;
+  let filesReResolved = 0;
+  if (options.incremental) {
+    // A file this run wrote has its records in `edgeData` already; one it
+    // failed on will be retried whole.
+    const walkedByPath = new Map(currentFiles.map((entry) => [entry.relativePath, entry]));
+    const repaired = await repairEdgesAfterWrites(db, {
+      memo: repairMemo,
+      written: edgeData,
+      deleted: [...deleted, ...outOfWalk],
+      canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
+      readRecords: (path) => {
+        const entry = walkedByPath.get(path);
+        if (entry === undefined) return undefined;
+        try {
+          return doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
+        } catch (err) {
+          // Its stored edges into files this run did not touch are still right,
+          // so they are left in place; only the affected ones stay missing.
+          process.stderr.write(`[mast] WARN: could not re-read ${entry.path} to restore its edges: ${String(err)}\n`);
+          return undefined;
+        }
+      },
+      budgetMs: options.edgeRepairBudgetMs,
+      inLock,
     });
+    edgeRepairsPending = repaired.pending;
+    filesReResolved = repaired.filesReResolved;
+  } else {
+    await insertGraphEdges(db, edgeData, inLock);
   }
 
   phase.edges = Date.now() - edgesStart;
@@ -614,6 +797,9 @@ export async function runIndex(
     // Drained, not read: the resolver is cached for the process lifetime and
     // serves every run, so each run must clear what it reported.
     miscasedImports: getImportResolver(config.resolved_project_root).drainMiscased(),
+    edgeRepairsPending,
+    filesReResolved,
+    checkerResultsRemoved: { edges: checkerEdgesRemoved, verdicts: checkerVerdictsRemoved },
     durationMs: Date.now() - startMs,
     phaseMs: phase,
     appliedPragmas,
@@ -664,6 +850,61 @@ async function isFileUnchanged(
   // all — neither can be content-verified here, so both bail to a full rewrite.
   if (result.chunks.some((c) => c.chunk_type === 'block' || c.chunk_type === 'doc')) return false;
 
+  // No row means nothing is stored to be equal to. A file that extracts to
+  // nothing at all (a barrel of `export *` lines, a `.d.ts` holding one
+  // reference directive) would otherwise pass every comparison below as
+  // empty-against-empty, and a run that met it for the first time would never
+  // write it (D079).
+  const fileRow = await db
+    .selectFrom('files')
+    .select(['id', 'written_by'])
+    .where('path', '=', filePath)
+    .executeTakeFirst();
+  if (fileRow === undefined) return false;
+
+  // Rows another schema version wrote are not compared at all: the checks
+  // below cover what this version knows can differ, and another version may
+  // store differently something they do not read (D142).
+  if (fileRow.written_by !== CURRENT_SCHEMA_VERSION) return false;
+
+  // Star re-exports are written by the run (`insertReExportFiles`) and appear
+  // in no chunk, symbol or import, so nothing below can see one change. They
+  // are not compared, because the stored form is a resolved file id and the
+  // parsed form is a specifier: a file that has any, or had any, is re-written.
+  // Such files are barrels, so the write this gives up is a small one.
+  if (result.starReExports.length > 0) return false;
+  const storedReExport = await db
+    .selectFrom('re_export_files')
+    .select('to_file_id')
+    .where('from_file_id', '=', fileRow.id)
+    .limit(1)
+    .executeTakeFirst();
+  if (storedReExport !== undefined) return false;
+  // A star that resolved to no file has no row above; it is recorded on its
+  // own, and removing the statement has to remove that record (D133).
+  const storedUnresolvedStar = await db
+    .selectFrom('star_reexport_unresolved')
+    .select('module')
+    .where('file_id', '=', fileRow.id)
+    .limit(1)
+    .executeTakeFirst();
+  if (storedUnresolvedStar !== undefined) return false;
+
+  // Named re-exports, for the same reason (D089). `export { x } from './a.js'`
+  // leaves a symbol with no hash, no chunk and no import row, so re-pointing it
+  // at `./b.js` changes nothing compared below. Where it points lives only in
+  // the edge it produces, which is written in pass 2 and only for a file that
+  // was re-written.
+  if (result.symbols.some((s) => s.kind === 'export')) return false;
+  const storedMarker = await db
+    .selectFrom('symbols')
+    .select('id')
+    .where('file_id', '=', fileRow.id)
+    .where('kind', '=', 'export')
+    .limit(1)
+    .executeTakeFirst();
+  if (storedMarker !== undefined) return false;
+
   // Structure: identical set of chunk ids, each carrying identical content.
   // The content comparison is what catches an edit outside every symbol body
   // — the import line, a top-level comment, a re-export (D030).
@@ -676,7 +917,7 @@ async function isFileUnchanged(
   const storedSymbols = await db
     .selectFrom('symbols as s')
     .innerJoin('files as f', 'f.id', 's.file_id')
-    .select(['s.name', 's.line', 's.declaration_hash', 's.body_hash'])
+    .select(['s.name', 's.line', 's.declaration_hash', 's.body_hash', 's.is_exported'])
     .where('f.path', '=', filePath)
     .execute();
 
@@ -688,7 +929,7 @@ async function isFileUnchanged(
   const storedImports = await db
     .selectFrom('imports as i')
     .innerJoin('files as f', 'f.id', 'i.file_id')
-    .select(['i.module', 'i.symbols', 'i.is_external', 'i.resolved_path'])
+    .select(['i.module', 'i.symbols', 'i.aliases', 'i.exported_as', 'i.is_external', 'i.resolved_path'])
     .where('f.path', '=', filePath)
     .execute();
 
@@ -705,6 +946,9 @@ function importSignature(
   imports: readonly {
     module: string;
     symbols?: readonly string[] | string;
+    aliases?: Readonly<Record<string, string>> | string | null;
+    exportedAs?: readonly string[];
+    exported_as?: string | null;
     isExternal?: boolean;
     is_external?: number;
     resolvedPath?: string | null;
@@ -714,23 +958,34 @@ function importSignature(
   return imports
     .map((i) => {
       const symbols = typeof i.symbols === 'string' ? i.symbols : JSON.stringify(i.symbols ?? []);
+      // Local names are part of the row: `{ a as b }` to `{ a as c }` changes
+      // no exported name and, far from any declaration, no chunk.
+      const aliases = typeof i.aliases === 'string' ? i.aliases : JSON.stringify(i.aliases ?? null);
+      // So is what the file exports the module as: `export { ns };` names no
+      // declaration and can sit outside every chunk.
+      const exportedAs = i.exported_as ?? (i.exportedAs === undefined ? '' : JSON.stringify(i.exportedAs));
       const external = i.isExternal ?? i.is_external === 1;
       const resolved = i.resolvedPath ?? i.resolved_path ?? '';
-      return `${i.module}|${symbols}|${external ? 1 : 0}|${resolved}`;
+      return `${i.module}|${symbols}|${aliases === 'null' ? '' : aliases}|${exportedAs}|${external ? 1 : 0}|${resolved}`;
     })
     .sort()
     .join('\n');
 }
 
-/** Order-independent signature of a symbol set's identity + stability hashes. */
+/**
+ * Order-independent signature of a symbol set's identity + stability hashes.
+ * The export flag is part of it: `export { foo };` can sit far below `foo`,
+ * outside its chunk and its hashes, and still decides the flag (D132).
+ */
 function symbolSignature(
-  symbols: readonly { name: string; line: number; declarationHash?: string | null; declaration_hash?: string | null; bodyHash?: string | null; body_hash?: string | null }[],
+  symbols: readonly { name: string; line: number; declarationHash?: string | null; declaration_hash?: string | null; bodyHash?: string | null; body_hash?: string | null; isExported?: boolean; is_exported?: number }[],
 ): string {
   return symbols
     .map((s) => {
       const decl = s.declarationHash ?? s.declaration_hash ?? '';
       const body = s.bodyHash ?? s.body_hash ?? '';
-      return `${s.name}|${s.line}|${decl}|${body}`;
+      const exported = s.isExported ?? s.is_exported === 1;
+      return `${s.name}|${s.line}|${decl}|${body}|${exported ? 1 : 0}`;
     })
     .sort()
     .join('\n');
@@ -784,7 +1039,9 @@ function symbolSignature(
  * exact split always travels beside it in `stale_breakdown`.
  */
 export function freshnessCause(freshness: IndexFreshness): FreshnessCause {
-  if (freshness.total === 0) return null;
+  // Last in order of alarm: every file is indexed and current, and only
+  // answers drawn from edges are affected.
+  if (freshness.total === 0) return freshness.pendingEdgeRepairs > 0 ? 'edge_repair_pending' : null;
   const matched = freshness.walked - freshness.unindexed;
   if (freshness.unindexed > matched && freshness.deleted > matched) return 'root_mismatch';
   if (freshness.stale > 0) return 'phase1_stale';
@@ -793,17 +1050,28 @@ export function freshnessCause(freshness: IndexFreshness): FreshnessCause {
 }
 
 /**
- * Load `index.json` from the state directory, or return null if absent.
- *
- * Unvalidated cast, not a zod parse — an `index.json` written before Stage
- * 7.2 (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion") may still
- * carry the removed `model` field; it rides along as an untyped extra key
- * and is simply never read, so old files load without error.
+ * The contents of `index.json`, or null when there is none or it cannot be
+ * read. A caller that has to tell those two apart, or to compare the version
+ * with this binary's, uses `readIndexStamp`.
  */
 export function loadIndexMeta(stateDir: string): IndexMeta | null {
-  const metaPath = join(stateDir, 'index.json');
-  if (!existsSync(metaPath)) return null;
-  return JSON.parse(readFileSync(metaPath, 'utf-8')) as IndexMeta;
+  const stamp = readIndexStamp(stateDir);
+  return stamp.kind === 'absent' || stamp.kind === 'unreadable' ? null : stamp.meta;
+}
+
+/**
+ * Rewrite `index.json` after the index was emptied for a rebuild. It keeps the
+ * name of the version that built the old index, so a rebuild that dies is
+ * started again by the next run, and it says nothing is indexed, which is
+ * true and is what `assertServableIndex` refuses to serve without a reindex.
+ */
+export function markIndexCleared(stateDir: string, stamped: IndexMeta): void {
+  writeIndexMeta(stateDir, {
+    schema_version: stamped.schema_version,
+    last_indexed: null,
+    file_count: 0,
+    chunk_count: 0,
+  });
 }
 
 /** Write `index.json` to the state directory. */

@@ -1,0 +1,10 @@
+export interface Foo { m(): void }
+export type Al = Foo;
+export class Impl implements Foo {
+  m(): void {}
+  viaIface(this: Foo): void { this.m(); }
+  viaAlias(this: Al): void { this.m(); }
+  viaComment(this: /* self */ Impl): void { this.m(); }
+}
+export class Entity { persist(): void {} }
+export class Repo<T extends Entity> { persist(): void {} save(this: T): void { this.persist(); } }

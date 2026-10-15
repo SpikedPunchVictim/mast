@@ -20,6 +20,19 @@ export class LocalTypeEnvironment {
   /** Receiver expression (`repo`, `this.repo`) → its resolved type name. */
   private readonly receiverTypes = new Map<string, { type: string; resolution: CallerResolution }>();
 
+  /** `import * as ns from './x'`, by local name: the module's specifier as written. */
+  private readonly namespaceModules = new Map<string, string>();
+
+  /** `import * as ns from './x'` → `ns.f()` is a call of the `f` that `./x` exports. */
+  recordNamespaceImport(localName: string, module: string): void {
+    if (!this.namespaceModules.has(localName)) this.namespaceModules.set(localName, module);
+  }
+
+  /** The module a namespace import bound `localName` to, or undefined when none did. */
+  namespaceModule(localName: string): string | undefined {
+    return this.namespaceModules.get(localName);
+  }
+
   /** `import { handleLogin } from './h'` → bare call `handleLogin()` resolves. */
   recordImport(localName: string): void {
     if (!this.bareCallables.has(localName)) this.bareCallables.set(localName, 'import');
@@ -54,7 +67,12 @@ export class LocalTypeEnvironment {
       return resolution === undefined ? null : { callee: method, resolution };
     }
     const binding = this.receiverTypes.get(receiver);
-    if (binding === undefined) return null;
+    if (binding === undefined) {
+      // No value of that name is bound here, and the file imports or declares
+      // the name: `X.make()` on a class. Whether `X` is a class is settled when
+      // the edge is stored, by whether `X.make` is a symbol in X's file.
+      return this.bareCallables.has(receiver) ? { callee: `${receiver}.${method}`, resolution: 'static_method' } : null;
+    }
     return { callee: `${binding.type}.${method}`, resolution: binding.resolution };
   }
 }

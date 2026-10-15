@@ -1,0 +1,8 @@
+export class Foo { f1(): void {} f2(): void {} f3(): void {} f4(): void {} static sf(): void {} }
+export class Box<T extends Foo, U extends typeof Foo, V = Foo> {
+  m1(this: T): void { this.f1(); }
+  m2(this: U): void { this.sf(); }
+  m3(this: V): void { this.f2(); }
+  m4<W extends T>(this: W): void { this.f3(); }
+  m5(this: InstanceType<U>): void { this.f4(); }
+}

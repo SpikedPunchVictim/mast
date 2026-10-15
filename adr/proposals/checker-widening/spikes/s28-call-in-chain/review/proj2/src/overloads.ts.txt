@@ -1,0 +1,67 @@
+import { Tool, Other } from './tool.js';
+export class Ov {
+  same(a: string): Tool;
+  same(a: number): Tool;
+  same(_: unknown): Tool { return new Tool(); }
+  diff(a: string): Tool;
+  diff(a: number): Other;
+  diff(_: unknown): Tool | Other { return new Tool(); }
+  part(a: string): Tool;
+  part(a: number): { run(): void };
+  part(_: unknown): any { return new Tool(); }
+  implOnly(a: string): Other;
+  implOnly(_: unknown): Tool { return new Tool(); }
+  'quoted'(a: number): Other;
+  quoted(a: string): Tool;
+  quoted(_: unknown): any { return new Tool(); }
+  static st(a: string): Tool;
+  static st(a: number): Other;
+  static st(_: unknown): any { return new Tool(); }
+  st(): Tool { return new Tool(); }
+  prom(a: string): Promise<Tool>;
+  prom(a: number): Tool;
+  prom(_: unknown): any { return new Tool(); }
+  selfOr(a: string): this;
+  selfOr(a: number): Ov;
+  selfOr(_: unknown): any { return this; }
+  run(): void {}
+}
+export function u_1(o: Ov) { o.same('a').run(); }
+export function u_2(o: Ov) { o.diff(1).run(); }
+export function u_3(o: Ov) { o.part(1).run(); }
+export function u_4(o: Ov) { o.implOnly('a').run(); }
+export function u_5(o: Ov) { o.quoted(1).run(); }
+export function u_6(o: Ov) { Ov.st(1).run(); }
+export function u_7(o: Ov) { o.st().run(); }
+export function u_8(o: Ov) { o.prom(1).run(); }
+export function u_9(o: Ov) { o.selfOr(1).run(); }
+export interface Mg { get(a: string): Tool }
+export interface Mg { get(a: number): { run(): void } }
+export interface Mg2 { get(a: string): Tool }
+export interface Mg2 { get(a: number): Other }
+export interface Mg3 { get(a: string): Tool }
+export interface Mg3 { get(a: number): Tool }
+export class Mc { get(a: string): Tool { return new Tool(); } }
+export interface Mc { get(a: number, b: number): { run(): void } }
+export class Mc2 { }
+export interface Mc2 { get(a: number): Tool }
+export interface Aug { get(a: string): Tool }
+export function v_1(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { a.get(1).run(); }
+export function v_2(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { b.get(1).run(); }
+export function v_3(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { c.get(1).run(); }
+export function v_4(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { d.get(1, 2).run(); }
+export function v_5(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { e.get(1).run(); }
+export function v_6(a: Mg, b: Mg2, c: Mg3, d: Mc, e: Mc2, f: Aug) { f.get(1).run(); }
+export abstract class AbsOv {
+  abstract mk(a: string): Tool;
+  abstract mk(a: number): Other;
+  abstract one(): Tool;
+}
+export function w_1(a: AbsOv) { a.mk(1).run(); }
+export function w_2(a: AbsOv) { a.one().run(); }
+export interface SubOv extends Mg3 { get(a: boolean): Other }
+export interface SubOv2 extends Mg3 { get(a: boolean): { run(): void } }
+export interface SubOv3 extends Mg3 { get: (a: boolean) => Other }
+export function x_1(a: SubOv, b: SubOv2, c: SubOv3) { a.get(true).run(); }
+export function x_2(a: SubOv, b: SubOv2, c: SubOv3) { b.get(true).run(); }
+export function x_3(a: SubOv, b: SubOv2, c: SubOv3) { c.get(true).run(); }

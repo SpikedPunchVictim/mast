@@ -1,0 +1,1 @@
+export interface DExt { tool: any }

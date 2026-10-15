@@ -1,0 +1,162 @@
+
+### E Event<X> property listener (type argument of an Event-typed property) | Repository.status  <- extensions/github/src/shareProviders.ts:41
+   37   			this.hasGitHubRepositories = true;
+   38   			vscode.commands.executeCommand('setContext', 'github.hasGitHubRepo', true);
+   39   		} else {
+   40   			this.disposables.push(this.gitAPI.onDidOpenRepository(async e => {
+   41 > 				await e.status();
+   42   				if (repositoryHasGitHubRemote(e)) {
+   43   					vscode.commands.executeCommand('setContext', 'github.hasGitHubRepo', true);
+
+### E Event<X> property listener (type argument of an Event-typed property) | ConfigurationChangedEvent.hasChanged  <- src/vs/workbench/contrib/comments/browser/commentThreadZoneWidget.ts:173
+  169   		this.create();
+  170   
+  171   		this._globalToDispose.add(this.themeService.onDidColorThemeChange(this._applyTheme, this));
+  172   		this._globalToDispose.add(this.editor.onDidChangeConfiguration(e => {
+  173 > 			if (e.hasChanged(EditorOption.fontInfo)) {
+  174   				this._applyTheme();
+  175   			}
+
+### E Event<X> property listener (type argument of an Event-typed property) | IConfigurationChangeEvent.affectsConfiguration  <- src/vs/workbench/contrib/markers/browser/markersView.ts:196
+  192   		}, this.contextKeyService));
+  193   
+  194   		// Update filter, whenever the "files.exclude" setting is changed
+  195   		this._register(this.configurationService.onDidChangeConfiguration(e => {
+  196 > 			if (this.filters.excludedFiles && e.affectsConfiguration('files.exclude')) {
+  197   				this.updateFilter();
+  198   			}
+
+### D outer callee declares a concrete callback parameter type (function) | ITransaction.updateObserver  <- extensions/copilot/src/util/vs/base/common/observableInternal/observables/observableFromEvent.ts:118
+  114   					(tx) => {
+  115   						getLogger()?.handleObservableUpdated(this, { oldValue, newValue, change: undefined, didChange, hadValue: this._hasValue });
+  116   
+  117   						for (const o of this._observers) {
+  118 > 							tx.updateObserver(o, this);
+  119   							o.handleChange(this, undefined);
+  120   						}
+
+### D outer callee declares a concrete callback parameter type (method) | IViewZoneChangeAccessor.removeZone  <- src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsView.ts:241
+  237   				const scrollHeight = this._editor.getScrollHeight();
+  238   				const viewZoneHeight = minScrollHeight - scrollHeight + 1 /* Add 1px so there is a small gap */;
+  239   
+  240   				if (viewZoneHeight !== 0 && viewZoneId !== undefined) {
+  241 > 					accessor.removeZone(viewZoneId);
+  242   					viewZoneId = undefined;
+  243   				}
+
+### D outer callee declares a concrete callback parameter type (method) | ServicesAccessor.get  <- src/vs/workbench/contrib/chat/browser/chatEditing/chatEditingCodeEditorIntegration.ts:449
+  445   					let widget = this._diffHunkWidgetPool.get();
+  446   					if (!widget) {
+  447   						// make a new one
+  448   						widget = this._editor.invokeWithinContext(accessor => {
+  449 > 							const instaService = accessor.get(IInstantiationService);
+  450   							return instaService.createInstance(DiffHunkWidget, this._editor, diff, diffEntry, this._editor.getModel()!.getVersionId(), isCreatedContent ? 0
+  451   						});
+
+### G outer callee declares a callback parameter type that is a type parameter (needs inference from other arguments / receiver) | Position.isBeforeOrEqual@112  <- extensions/copilot/src/util/vs/editor/common/core/edits/textEdit.ts:46
+   42   
+   43   	constructor(
+   44   		public readonly replacements: readonly TextReplacement[]
+   45   	) {
+   46 > 		assertFn(() => checkAdjacentItems(replacements, (a, b) => a.range.getEndPosition().isBeforeOrEqual(b.range.getStartPosition())));
+   47   	}
+   48   
+
+### G outer callee declares a callback parameter type that is a type parameter (needs inference from other arguments / receiver) | DisposableStore.add  <- src/vs/editor/contrib/inlineCompletions/browser/hintsWidget/inlineCompletionsHintsWidget.ts:80
+   76   				return;
+   77   			}
+   78   
+   79   			const contentWidgetValue = derived((reader) => {
+   80 > 				const contentWidget = reader.store.add(this.instantiationService.createInstance(
+   81   					InlineSuggestionHintsContentWidget.hot.read(reader),
+   82   					this.editor,
+
+### G outer callee declares a callback parameter type that is a type parameter (needs inference from other arguments / receiver) | DocumentSymbolAdapter.provideDocumentSymbols  <- src/vs/workbench/api/common/extHostLanguageFeatures.ts:2274
+ 2270   		return this._createDisposable(handle);
+ 2271   	}
+ 2272   
+ 2273   	$provideDocumentSymbols(handle: number, resource: UriComponents, token: CancellationToken): Promise<languages.DocumentSymbol[] | undefined> {
+ 2274 > 		return this._withAdapter(handle, DocumentSymbolAdapter, adapter => adapter.provideDocumentSymbols(URI.revive(resource), token), undefined, token);
+ 2275   	}
+ 2276   
+
+### M declarations of that name: some generic some concrete | BaseStringReplacement.getNewLength  <- extensions/copilot/src/platform/editSurvivalTracking/common/arcTracker.ts:32
+   28   		this._updatedTrackedEdit = onlyTrackedEdit;
+   29   	}
+   30   
+   31   	getAcceptedRestrainedCharactersCount(): number {
+   32 > 		const s = sum(this._updatedTrackedEdit.replacements, e => e.getNewLength());
+   33   		return s;
+   34   	}
+
+### M declarations of that name: some generic some concrete | IMouseEvent.preventDefault  <- src/vs/editor/browser/widget/diffEditor/features/hideUnchangedRegionsFeature.ts:251
+  247   				const region = model.unchangedRegions.get().find(r => r.modifiedUnchangedRange.contains(lineNumber));
+  248   				if (!region) { return; }
+  249   				region.collapseAll(undefined);
+  250   				event.event.stopPropagation();
+  251 > 				event.event.preventDefault();
+  252   			}
+  253   		}));
+
+### M declarations of that name: some generic some concrete | ServicesAccessor.get  <- src/vs/workbench/contrib/chat/browser/chatSetup/chatSetupProviders.ts:896
+  892   export class ChatCodeActionsProvider {
+  893   
+  894   	static registerProvider(instantiationService: IInstantiationService): IDisposable {
+  895   		return instantiationService.invokeFunction(accessor => {
+  896 > 			const languageFeaturesService = accessor.get(ILanguageFeaturesService);
+  897   
+  898   			const provider = instantiationService.createInstance(ChatCodeActionsProvider);
+
+### O callback is a property/method of an object literal argument (type from the parameter type of the function it is passed to) | IChangeContext.didChange  <- extensions/copilot/src/util/vs/base/common/observableInternal/utils/runOnChange.ts:22
+   18   	return autorunWithStoreHandleChanges({
+   19   		changeTracker: {
+   20   			createChangeSummary: () => ({ deltas: [] as RemoveUndefined<TChange>[], didChange: false }),
+   21   			handleChange: (context, changeSummary) => {
+   22 > 				if (context.didChange(observable)) {
+   23   					const e = context.change;
+   24   					if (e !== undefined) {
+
+### O callback is a property/method of an object literal argument (type from the parameter type of the function it is passed to) | IXtermTerminal.scrollUpLine  <- src/vs/workbench/contrib/terminal/browser/terminalActions.ts:664
+  660   			when: sharedWhenClause.focusInAny_and_normalBuffer,
+  661   			weight: KeybindingWeight.WorkbenchContrib
+  662   		},
+  663   		precondition: sharedWhenClause.terminalAvailable,
+  664 > 		run: (xterm) => xterm.scrollUpLine()
+  665   	});
+  666   
+
+### O callback is a property/method of an object literal argument (type from the parameter type of the function it is passed to) | ServiceRegistration.defineInstance  <- src/vs/workbench/test/browser/componentFixtures/chat/renderChatInput.ts:100
+   96   		additionalServices: (reg) => {
+   97   			registerChatFixtureServices(reg, { artifactGroups: artifactsObs, todos });
+   98   			if (models.length > 0) {
+   99   				const modelsById = new Map(models.map(model => [model.identifier, model]));
+  100 > 				reg.defineInstance(ILanguageModelsService, new class extends mock<ILanguageModelsService>() {
+  101   					override onDidChangeLanguageModels = Event.None;
+  102   					override onDidChangeModelVisibility = Event.None;
+
+### P Promise.then (value type of the awaited receiver) | IDisposable.dispose  <- extensions/copilot/src/util/vs/base/common/lifecycle.ts:964
+  960    */
+  961   export function thenRegisterOrDispose<T extends IDisposable>(promise: Promise<T>, store: DisposableStore): Promise<T> {
+  962   	return promise.then(disposable => {
+  963   		if (store.isDisposed) {
+  964 > 			disposable.dispose();
+  965   		} else {
+  966   			store.add(disposable);
+
+### P Promise.then (value type of the awaited receiver) | IEditor.setPosition  <- src/vs/editor/contrib/rename/browser/rename.ts:390
+  386   			return editorService.openCodeEditor({ resource: uri }, editorService.getActiveCodeEditor()).then(editor => {
+  387   				if (!editor) {
+  388   					return;
+  389   				}
+  390 > 				editor.setPosition(pos);
+  391   				editor.invokeWithinContext(accessor => {
+  392   					this.reportTelemetry(accessor, editor);
+
+### P Promise.then (value type of the awaited receiver) | SearchView.selectPreviousMatch  <- src/vs/workbench/contrib/search/browser/searchActionsNav.ts:471
+  467   		// cast as we cannot import SearchEditor as a value b/c cyclic dependency.
+  468   		return (editorService.activeEditorPane as SearchEditor).focusPreviousResult();
+  469   	}
+  470   
+  471 > 	return openSearchView(accessor.get(IViewsService)).then(searchView => searchView?.selectPreviousMatch());
+  472   }
+  473   

@@ -1,0 +1,11 @@
+772: helpers in interface: SSHTunnelFunctions & {literal}
+1271: helpers in type literal in IntersectionType: RequestHelperFunctions & BaseHelperFunctions & BinaryHelperFunctions & DeduplicationHelperFunctions & FileSystemHelperFunctions & SSHTunnelFunctions & DataTableProxyFunctions & CredentialCheckProxyFunctions & {literal}
+1314: helpers in interface: RequestHelperFunctions & BaseHelperFunctions & BinaryHelperFunctions & {literal}
+1374: helpers in interface: RequestHelperFunctions & SSHTunnelFunctions & DataTableProxyFunctions
+1406: helpers in interface: RequestHelperFunctions & BaseHelperFunctions & BinaryHelperFunctions & SchedulingFunctions
+1443: helpers in interface: RequestHelperFunctions & BaseHelperFunctions & BinaryHelperFunctions & SSHTunnelFunctions & SchedulingFunctions
+1555: helpers in interface: RequestHelperFunctions & BaseHelperFunctions & BinaryHelperFunctions
+2067: allowNewResource in interface: {literal} & <ParenthesizedType>
+
+annotations 8 | with a literal part 4 | literal not last 1 | a part that is no plain name 1 | a named part with no interface in the file 2 | member names two parts declare 0
+owner kinds: {"interface":7,"type literal in IntersectionType":1}

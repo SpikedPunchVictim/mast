@@ -1,0 +1,20 @@
+sampled 150 replayed 150 skipped 0
+shell recorded               total=   373169 median=   1675.5 mean=   2487.8
+mast_search (default)        total=  2626993 median=  14947.0 mean=  17513.3
+mast smaller than shell: 13 of 150 ; ratio of totals 7.04
+re-run (clone, raw) n= 52 total 135782 vs mast 961572 ; mast smaller in 1
+single-token calls with mast_callers n= 99
+  shell                      total=   223684 median=   1333.0 mean=   2259.4
+  mast_callers               total=   159695 median=    344.0 mean=   1613.1
+  callers smaller than shell: 65
+  oracle min(search,callers) vs shell total: 153305 223684
+  endparen calls: 3
+need test: determined 23 served 15 undetermined 127
+shell top-hit file in mast top-10 files: 29 of 52 ; any hit file in mast: 45
+zero-hit re-runs (shell result unreproduced at clone): 98
+calls: shell 1 per fire; mast 1 (search) per fire; follow-up after mast must still open files: unmeasured
+by shell size bucket (n, shell sum, mast sum, mast smaller):
+  [0,500) n=29 shell=5452 mast=425312 smaller=0
+  [500,1500) n=44 shell=39825 mast=685178 smaller=0
+  [1500,4000) n=43 shell=119250 mast=824160 smaller=9
+  [4000,1000000000) n=34 shell=208642 mast=692343 smaller=4

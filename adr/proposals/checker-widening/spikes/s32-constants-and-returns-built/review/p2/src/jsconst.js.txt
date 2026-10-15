@@ -1,0 +1,5 @@
+import { Tool } from './types.js';
+export const onlyOther = new Tool();
+/** @type {import('./types.js').Tool} */
+export const jsTyped = new Tool();
+export const jsMade = new Tool();

@@ -1,0 +1,8 @@
+import { makeOther } from './makers.js';
+export * from './constants.js';
+export const made = makeOther();
+export let typed = makeOther();
+export var holder = makeOther();
+export const { a1 } = { a1: makeOther() };
+export const [b1] = [makeOther()];
+export declare const deferred: any;

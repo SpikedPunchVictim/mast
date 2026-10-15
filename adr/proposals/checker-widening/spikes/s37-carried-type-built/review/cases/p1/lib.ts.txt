@@ -1,0 +1,7 @@
+export interface Ref<T> { type: T }
+export function make<T>(id: string): Ref<T> { return id as never; }
+export interface Acc { get<T>(id: Ref<T>): T }
+export interface A { read(): void }
+export interface B { read(): void }
+export const RA = make<A>('a');
+export const RB = make<B>('b');

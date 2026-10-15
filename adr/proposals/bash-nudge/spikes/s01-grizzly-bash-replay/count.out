@@ -1,0 +1,11 @@
+total Bash calls 110149 result chars 268335398 calls without a result 3
+   grizzly-exp [34872, 80720681]
+   grizzly-pl [33426, 85092150]
+   grizzly-platform [1416, 3264702]
+   grizzly-sv [21634, 61004473]
+   grizzly-wip [18801, 38253392]
+a_strict n=  3702 (3.36% calls) chars=    9248723 (3.45% chars) median_chars=1621.5 median_secs=1.407 p90_secs=5.275 n_secs=3702
+a_loose  n=  4980 (4.52% calls) chars=   12134230 (4.52% chars) median_chars=1547.0 median_secs=1.33 p90_secs=5.067 n_secs=4980
+b_all    n=  1705 (1.55% calls) chars=   14603396 (5.44% chars) median_chars=7931 median_secs=1.17 p90_secs=4.815 n_secs=1705
+b_ge6k   n=  1000 (0.91% calls) chars=   12794407 (4.77% chars) median_chars=11477.5 median_secs=1.0630000000000002 p90_secs=4.735 n_secs=1000
+all      n=110149 (100.00% calls) chars=  268335398 (100.00% chars) median_chars=984 median_secs=1.41 p90_secs=15.576 n_secs=110146

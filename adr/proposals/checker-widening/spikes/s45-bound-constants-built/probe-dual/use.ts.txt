@@ -1,0 +1,2 @@
+import { dual } from './lib';
+export function onAConstant(): void { dual.run(); }

@@ -1,0 +1,40 @@
+import type { Outside } from 'not-indexed';
+import { OutsideK } from 'not-indexed';
+import type { Third, Base, Extra } from './types.js';
+import { Foo, Mixed } from './x.js';
+interface B extends Outside {}
+interface A extends B, Third {}
+type TB = Outside;
+type TA = TB & Third;
+class KB extends OutsideK {}
+interface KA extends KB, Third {}
+namespace Fns { export type Get = { getNode(): string } }
+interface NB extends Fns.Get, Base {}
+interface NA extends NB, Third {}
+type NT = NB & Third;
+interface PB extends Pick<Base, 'getNode'> {}
+interface PA extends PB, Third {}
+export interface M extends Extra {}
+export interface M extends Base {}
+export interface M2 extends Outside {}
+export interface M2 extends Third {}
+export interface M3 extends Third {}
+export interface M3 extends Outside {}
+export class CI extends KB {}
+export interface CI extends Third {}
+export interface IC extends Third {}
+export class IC extends KB {}
+export function a(this: A): void { this.getNode(); }
+export function ta(this: TA): void { this.getNode(); }
+export function ka(this: KA): void { this.getNode(); }
+export function na(this: NA): void { this.getNode(); }
+export function nt(this: NT): void { this.getNode(); }
+export function pa(this: PA): void { this.getNode(); }
+export function m(v: M): void { v.shared(); }
+export function m2(v: M2): void { v.shared(); }
+export function m3(v: M3): void { v.shared(); }
+export function ci(v: CI): void { v.shared(); }
+export function ic(v: IC): void { v.shared(); }
+export function s1(): void { Foo.create(); Foo.run(); }
+export class C extends Mixed { f(): void { this.run(); super.run(); } }
+export function s2(): void { new C().run(); }

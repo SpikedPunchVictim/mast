@@ -1,0 +1,4 @@
+export class Reg { notify(): void {} }
+export class Registry { static as<T>(id: string): T { return null as never; } }
+export interface IReg { notify(): void }
+export class Thing { go(): void {} peer = new Reg(); }

@@ -1,0 +1,2 @@
+import type { Ctx } from './alias.js';
+export type Mine = Ctx;

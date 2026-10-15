@@ -1,0 +1,13 @@
+Indexed 2 files, 16 chunks in 85ms
+EXTENDS [] src/lib.ts:Store -> src/lib.ts:Base
+POTENTIAL_CALL [parameter_type] src/use.ts:byAny -> src/lib.ts:Container.withAny
+POTENTIAL_CALL [parameter_type] src/use.ts:byConstraint -> src/lib.ts:Container.withConstraint
+POTENTIAL_CALL [parameter_type] src/use.ts:byDefault -> src/lib.ts:Container.withDefault
+MADE src/lib.ts:STORE x1 by src/lib.ts:createToken for src/lib.ts:Store
+MT src/lib.ts:Container.withAny s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Token
+MT src/lib.ts:Container.withConstraint s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Token
+MT src/lib.ts:Container.withDefault s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Token
+MT src/lib.ts:createToken. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Token
+TSC src/use.ts:byDefault receiver=Fallback -> src/lib.ts:Fallback.read
+TSC src/use.ts:byConstraint receiver=Base -> src/lib.ts:Base.read
+TSC src/use.ts:byAny receiver=any -> none

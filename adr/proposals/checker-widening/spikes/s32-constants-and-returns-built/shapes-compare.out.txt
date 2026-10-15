@@ -1,0 +1,136 @@
+before: eval-suite/baselines/shapes.json
+after:  $T/s39/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                18        18        18         0         0         0         0
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                             146       146       146         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+edge: POTENTIAL_CALL                        249       208       207         1        41         0         0
+                                            +18       +16       +16         .        +2         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       3         3         3         0         0         0         0
+file: indexed                                70        70        70         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+import: named binding                        87        87        87         0         0         0         0
+                                             +7        +7        +7         .         .         .         .
+import: the file it resolves to              40        40        40         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol flag: is_exported                    402       402       402         0         0         0         0
+                                            +15       +15       +15         .         .         .         .
+symbol: class                                57        57        57         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                            159       159       159         0         0         0         0
+                                            +12       +12       +12         .         .         .         .
+symbol: interface                            26        26        26         0         0         0         0
+symbol: method                              143       143       143         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol: one key, more than one row            0         5         0         0         0         0         5
+symbol: type                                 20        20        20         0         0         0         0
+
+Keys that changed bucket:
+  edge: PARENT_OF: absent -> agree (1)
+    packages/returned-and-exported/src/types.ts:Tool > packages/returned-and-exported/src/types.ts:Tool.run
+  edge: POTENTIAL_CALL: absent -> agree (16)
+    packages/returned-and-exported/src/types.ts:Holder > packages/returned-and-exported/src/types.ts:Tool
+    packages/returned-and-exported/src/types.ts:holder > packages/returned-and-exported/src/types.ts:Holder
+    packages/returned-and-exported/src/types.ts:inferred > packages/returned-and-exported/src/types.ts:Tool
+    packages/returned-and-exported/src/types.ts:later > packages/returned-and-exported/src/types.ts:Tool
+    packages/returned-and-exported/src/types.ts:make > packages/returned-and-exported/src/types.ts:Tool
+    packages/returned-and-exported/src/use.ts:aConstant > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:aConstant > packages/returned-and-exported/src/types.ts:make
+    packages/returned-and-exported/src/use.ts:annotated > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:awaited > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:awaited > packages/returned-and-exported/src/types.ts:later
+    packages/returned-and-exported/src/use.ts:constructed > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:direct > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:direct > packages/returned-and-exported/src/types.ts:make
+    packages/returned-and-exported/src/use.ts:notSaid > packages/returned-and-exported/src/types.ts:inferred
+    packages/returned-and-exported/src/use.ts:thenAField > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:thenAField > packages/returned-and-exported/src/types.ts:holder
+  edge: POTENTIAL_CALL: absent -> lacks (2)
+    packages/returned-and-exported/src/use.ts:notSaid > packages/returned-and-exported/src/types.ts:Tool.run
+    packages/returned-and-exported/src/use.ts:setFromACall > packages/returned-and-exported/src/types.ts:Tool.run
+  file: indexed: absent -> agree (2)
+    packages/returned-and-exported/src/types.ts
+    packages/returned-and-exported/src/use.ts
+  import: named binding: absent -> agree (7)
+    packages/returned-and-exported/src/use.ts { fromACall } from './types'
+    packages/returned-and-exported/src/use.ts { holder } from './types'
+    packages/returned-and-exported/src/use.ts { inferred } from './types'
+    packages/returned-and-exported/src/use.ts { later } from './types'
+    packages/returned-and-exported/src/use.ts { make } from './types'
+    packages/returned-and-exported/src/use.ts { shared } from './types'
+    packages/returned-and-exported/src/use.ts { typed } from './types'
+  import: the file it resolves to: absent -> agree (1)
+    packages/returned-and-exported/src/use.ts './types' => packages/returned-and-exported/src/types.ts
+  symbol flag: is_exported: absent -> agree (15)
+    packages/returned-and-exported/src/types.ts:Holder exported=true
+    packages/returned-and-exported/src/types.ts:Tool exported=true
+    packages/returned-and-exported/src/types.ts:Tool.run exported=true
+    packages/returned-and-exported/src/types.ts:holder exported=true
+    packages/returned-and-exported/src/types.ts:inferred exported=true
+    packages/returned-and-exported/src/types.ts:later exported=true
+    packages/returned-and-exported/src/types.ts:make exported=true
+    packages/returned-and-exported/src/use.ts:aConstant exported=true
+    packages/returned-and-exported/src/use.ts:annotated exported=true
+    packages/returned-and-exported/src/use.ts:awaited exported=true
+    packages/returned-and-exported/src/use.ts:constructed exported=true
+    packages/returned-and-exported/src/use.ts:direct exported=true
+    packages/returned-and-exported/src/use.ts:notSaid exported=true
+    packages/returned-and-exported/src/use.ts:setFromACall exported=true
+    packages/returned-and-exported/src/use.ts:thenAField exported=true
+  symbol: class: absent -> agree (2)
+    packages/returned-and-exported/src/types.ts:Holder
+    packages/returned-and-exported/src/types.ts:Tool
+  symbol: function: absent -> agree (12)
+    packages/returned-and-exported/src/types.ts:holder
+    packages/returned-and-exported/src/types.ts:inferred
+    packages/returned-and-exported/src/types.ts:later
+    packages/returned-and-exported/src/types.ts:make
+    packages/returned-and-exported/src/use.ts:aConstant
+    packages/returned-and-exported/src/use.ts:annotated
+    packages/returned-and-exported/src/use.ts:awaited
+    packages/returned-and-exported/src/use.ts:constructed
+    packages/returned-and-exported/src/use.ts:direct
+    packages/returned-and-exported/src/use.ts:notSaid
+    packages/returned-and-exported/src/use.ts:setFromACall
+    packages/returned-and-exported/src/use.ts:thenAField
+  symbol: method: absent -> agree (1)
+    packages/returned-and-exported/src/types.ts:Tool.run
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 44        44        44         0         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call edge, stored as field_type                   19        19        18         1         0         0         0
+call edge, stored as import                       34        34        34         0         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call edge, stored as new_expression                9         9         9         0         0         0         0
+call edge, stored as parameter_type               61        61        61         0         0         0         0
+call edge, stored as return_type                   4         4         4         0         0         0         0
+                                                  +4        +4        +4         .         .         .         .
+call edge, stored as same_file                     5         5         5         0         0         0         0
+call edge, stored as static_method                14        14        14         0         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as this_method                  18        18        18         0         0         0         0
+call written as expr.m(), other file              33        26        26         0         7         0         0
+                                                  +5        +4        +4         .        +1         .         .
+call written as expr.m(), same file                1         1         1         0         0         0         0
+call written as f(), other file                   27        27        27         0         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call written as f(), same file                     5         5         5         0         0         0         0
+call written as ident.m(), other file             51        45        45         0         6         0         0
+                                                  +3        +2        +2         .        +1         .         .
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file               26        24        24         0         2         0         0
+call written as new X(), same file                20        20        20         0         0         0         0
+                                                  +5        +5        +5         .         .         .         .
+call written as this.field.m(), other file        16        11        11         0         5         0         0
+call written as this.field.m(), same file          6         6         6         0         0         0         0
+call written as this.m(), other file              36        16        16         0        20         0         0
+call written as this.m(), same file               21        20        20         0         1         0         0

@@ -1,0 +1,3 @@
+import type { Holder, Maker } from './types.js';
+export function ct1(m: Maker): void { const t = m.make(); t.run(); }
+export function ct2({ tool }: Holder): void { tool.run(); }

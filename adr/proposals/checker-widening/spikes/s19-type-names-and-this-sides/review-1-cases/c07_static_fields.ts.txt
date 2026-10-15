@@ -1,0 +1,10 @@
+export class A { x(): void {} }
+export class B { x(): void {} }
+export class M {
+  repo: B = new B();
+  static repo: A = new A();
+  static s(): void { this.repo.x(); }
+  i(this: typeof M): void { this.repo.x(); }
+  static j(this: M): void { this.repo.x(); }
+  plain(): void { this.repo.x(); }
+}

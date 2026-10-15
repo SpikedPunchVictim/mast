@@ -1,0 +1,220 @@
+before: eval-suite/baselines/shapes.json
+after:  $T/s22b/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                14        14        14         0         0         0         0
+                                             +8        +8        +8         .         .         .         .
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                             112       112       112         0         0         0         0
+                                             +9        +9        +9         .         .         .         .
+edge: POTENTIAL_CALL                        163       137       136         1        26         0         0
+                                            +27       +15       +15         .       +12         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       3         3         3         0         0         0         0
+file: indexed                                60        60        60         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+import: named binding                        68        68        68         0         0         0         0
+                                            +19       +19       +19         .         .         .         .
+import: the file it resolves to              35        35        35         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol flag: is_exported                    293       293       293         0         0         0         0
+                                            +55       +55       +55         .         .         .         .
+symbol: class                                43        43        43         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                            108       108       108         0         0         0         0
+                                            +21       +21       +21         .         .         .         .
+symbol: interface                            20        20        20         0         0         0         0
+                                            +10       +10       +10         .         .         .         .
+symbol: method                              109       109       109         0         0         0         0
+                                             +9        +9        +9         .         .         .         .
+symbol: one key, more than one row            0         5         0         0         0         0         5
+symbol: type                                 16        16        16         0         0         0         0
+                                            +14       +14       +14         .         .         .         .
+
+Keys that changed bucket:
+  edge: EXTENDS: absent -> agree (8)
+    packages/alias-receiver/src/types.ts:DatedFirst > packages/alias-receiver/src/types.ts:Dated
+    packages/alias-receiver/src/types.ts:DatedFirst > packages/alias-receiver/src/types.ts:Timed
+    packages/alias-receiver/src/types.ts:OutsideFirst > packages/alias-receiver/src/types.ts:Base
+    packages/alias-receiver/src/types.ts:OverAlias > packages/alias-receiver/src/types.ts:Both
+    packages/alias-receiver/src/types.ts:Two > packages/alias-receiver/src/types.ts:Base
+    packages/alias-receiver/src/types.ts:Two > packages/alias-receiver/src/types.ts:Extra
+    packages/alias-receiver/src/types.ts:TwoSwapped > packages/alias-receiver/src/types.ts:Base
+    packages/alias-receiver/src/types.ts:TwoSwapped > packages/alias-receiver/src/types.ts:Extra
+  edge: PARENT_OF: absent -> agree (9)
+    packages/alias-receiver/src/types.ts:Base > packages/alias-receiver/src/types.ts:Base.own
+    packages/alias-receiver/src/types.ts:Base > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/types.ts:Extra > packages/alias-receiver/src/types.ts:Extra.more
+    packages/alias-receiver/src/types.ts:Extra > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/types.ts:OverAlias > packages/alias-receiver/src/types.ts:OverAlias.last
+    packages/alias-receiver/src/types.ts:Real > packages/alias-receiver/src/types.ts:Real.create
+    packages/alias-receiver/src/types.ts:Real > packages/alias-receiver/src/types.ts:Real.run
+    packages/alias-receiver/src/types.ts:Third > packages/alias-receiver/src/types.ts:Third.third
+    packages/alias-receiver/src/types.ts:Timed > packages/alias-receiver/src/types.ts:Timed.getTime
+  edge: POTENTIAL_CALL: absent -> agree (15)
+    packages/alias-receiver/src/types.ts:Real.create > packages/alias-receiver/src/types.ts:Real
+    packages/alias-receiver/src/use.ts:both > packages/alias-receiver/src/types.ts:Base.own
+    packages/alias-receiver/src/use.ts:both > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:both > packages/alias-receiver/src/types.ts:Extra.more
+    packages/alias-receiver/src/use.ts:chain > packages/alias-receiver/src/types.ts:Base.own
+    packages/alias-receiver/src/use.ts:namedTyped > packages/alias-receiver/src/types.ts:Real.run
+    packages/alias-receiver/src/use.ts:objectLast > packages/alias-receiver/src/types.ts:Third.third
+    packages/alias-receiver/src/use.ts:overAlias > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:overAlias > packages/alias-receiver/src/types.ts:Extra.more
+    packages/alias-receiver/src/use.ts:param > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:plain > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:swapped > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:two > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:twoSwapped > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:wrapped > packages/alias-receiver/src/types.ts:Base.shared
+  edge: POTENTIAL_CALL: absent -> lacks (12)
+    packages/alias-receiver/src/use.ts:both > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:dateAliasFirst > packages/alias-receiver/src/types.ts:Timed.getTime
+    packages/alias-receiver/src/use.ts:either > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:either > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:mapped > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:open > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:outsideFirst > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:overAlias > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:param > packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/use.ts:picked > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:swapped > packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/use.ts:withObject > packages/alias-receiver/src/types.ts:Base.shared
+  file: indexed: absent -> agree (2)
+    packages/alias-receiver/src/types.ts
+    packages/alias-receiver/src/use.ts
+  import: named binding: absent -> agree (19)
+    packages/alias-receiver/src/use.ts { Both } from './types'
+    packages/alias-receiver/src/use.ts { Chain } from './types'
+    packages/alias-receiver/src/use.ts { DateAliasFirst } from './types'
+    packages/alias-receiver/src/use.ts { DatedFirst } from './types'
+    packages/alias-receiver/src/use.ts { Either } from './types'
+    packages/alias-receiver/src/use.ts { Mapped } from './types'
+    packages/alias-receiver/src/use.ts { Named } from './types'
+    packages/alias-receiver/src/use.ts { ObjectLast } from './types'
+    packages/alias-receiver/src/use.ts { Open } from './types'
+    packages/alias-receiver/src/use.ts { OutsideFirst } from './types'
+    packages/alias-receiver/src/use.ts { OverAlias } from './types'
+    packages/alias-receiver/src/use.ts { Picked } from './types'
+    packages/alias-receiver/src/use.ts { Plain } from './types'
+    packages/alias-receiver/src/use.ts { Swapped } from './types'
+    packages/alias-receiver/src/use.ts { Third } from './types'
+    packages/alias-receiver/src/use.ts { Two } from './types'
+    packages/alias-receiver/src/use.ts { TwoSwapped } from './types'
+    packages/alias-receiver/src/use.ts { WithObject } from './types'
+    packages/alias-receiver/src/use.ts { Wrapped } from './types'
+  import: the file it resolves to: absent -> agree (1)
+    packages/alias-receiver/src/use.ts './types' => packages/alias-receiver/src/types.ts
+  symbol flag: is_exported: absent -> agree (55)
+    packages/alias-receiver/src/types.ts:Base exported=true
+    packages/alias-receiver/src/types.ts:Base.own exported=true
+    packages/alias-receiver/src/types.ts:Base.shared exported=true
+    packages/alias-receiver/src/types.ts:Both exported=true
+    packages/alias-receiver/src/types.ts:Chain exported=true
+    packages/alias-receiver/src/types.ts:DateAlias exported=true
+    packages/alias-receiver/src/types.ts:DateAliasFirst exported=true
+    packages/alias-receiver/src/types.ts:Dated exported=true
+    packages/alias-receiver/src/types.ts:DatedFirst exported=true
+    packages/alias-receiver/src/types.ts:Either exported=true
+    packages/alias-receiver/src/types.ts:Extra exported=true
+    packages/alias-receiver/src/types.ts:Extra.more exported=true
+    packages/alias-receiver/src/types.ts:Extra.shared exported=true
+    packages/alias-receiver/src/types.ts:Mapped exported=true
+    packages/alias-receiver/src/types.ts:Named exported=true
+    packages/alias-receiver/src/types.ts:ObjectLast exported=true
+    packages/alias-receiver/src/types.ts:Open exported=true
+    packages/alias-receiver/src/types.ts:OutsideFirst exported=true
+    packages/alias-receiver/src/types.ts:OverAlias exported=true
+    packages/alias-receiver/src/types.ts:OverAlias.last exported=true
+    ... 35 more, in the JSON
+  symbol: class: absent -> agree (1)
+    packages/alias-receiver/src/types.ts:Real
+  symbol: function: absent -> agree (21)
+    packages/alias-receiver/src/use.ts:both
+    packages/alias-receiver/src/use.ts:chain
+    packages/alias-receiver/src/use.ts:dateAliasFirst
+    packages/alias-receiver/src/use.ts:datedFirst
+    packages/alias-receiver/src/use.ts:either
+    packages/alias-receiver/src/use.ts:local
+    packages/alias-receiver/src/use.ts:mapped
+    packages/alias-receiver/src/use.ts:named
+    packages/alias-receiver/src/use.ts:namedTyped
+    packages/alias-receiver/src/use.ts:objectLast
+    packages/alias-receiver/src/use.ts:open
+    packages/alias-receiver/src/use.ts:outsideFirst
+    packages/alias-receiver/src/use.ts:overAlias
+    packages/alias-receiver/src/use.ts:param
+    packages/alias-receiver/src/use.ts:picked
+    packages/alias-receiver/src/use.ts:plain
+    packages/alias-receiver/src/use.ts:swapped
+    packages/alias-receiver/src/use.ts:two
+    packages/alias-receiver/src/use.ts:twoSwapped
+    packages/alias-receiver/src/use.ts:withObject
+    ... 1 more, in the JSON
+  symbol: interface: absent -> agree (10)
+    packages/alias-receiver/src/types.ts:Base
+    packages/alias-receiver/src/types.ts:Dated
+    packages/alias-receiver/src/types.ts:DatedFirst
+    packages/alias-receiver/src/types.ts:Extra
+    packages/alias-receiver/src/types.ts:OutsideFirst
+    packages/alias-receiver/src/types.ts:OverAlias
+    packages/alias-receiver/src/types.ts:Third
+    packages/alias-receiver/src/types.ts:Timed
+    packages/alias-receiver/src/types.ts:Two
+    packages/alias-receiver/src/types.ts:TwoSwapped
+  symbol: method: absent -> agree (9)
+    packages/alias-receiver/src/types.ts:Base.own
+    packages/alias-receiver/src/types.ts:Base.shared
+    packages/alias-receiver/src/types.ts:Extra.more
+    packages/alias-receiver/src/types.ts:Extra.shared
+    packages/alias-receiver/src/types.ts:OverAlias.last
+    packages/alias-receiver/src/types.ts:Real.create
+    packages/alias-receiver/src/types.ts:Real.run
+    packages/alias-receiver/src/types.ts:Third.third
+    packages/alias-receiver/src/types.ts:Timed.getTime
+  symbol: type: absent -> agree (14)
+    packages/alias-receiver/src/types.ts:Both
+    packages/alias-receiver/src/types.ts:Chain
+    packages/alias-receiver/src/types.ts:DateAlias
+    packages/alias-receiver/src/types.ts:DateAliasFirst
+    packages/alias-receiver/src/types.ts:Either
+    packages/alias-receiver/src/types.ts:Mapped
+    packages/alias-receiver/src/types.ts:Named
+    packages/alias-receiver/src/types.ts:ObjectLast
+    packages/alias-receiver/src/types.ts:Open
+    packages/alias-receiver/src/types.ts:Picked
+    packages/alias-receiver/src/types.ts:Plain
+    packages/alias-receiver/src/types.ts:Swapped
+    packages/alias-receiver/src/types.ts:WithObject
+    packages/alias-receiver/src/types.ts:Wrapped
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 27        27        27         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as field_type                   16        16        15         1         0         0         0
+call edge, stored as import                       27        27        27         0         0         0         0
+call edge, stored as new_expression                2         2         2         0         0         0         0
+call edge, stored as parameter_type               38        38        38         0         0         0         0
+                                                 +14       +14       +14         .         .         .         .
+call edge, stored as same_file                     5         5         5         0         0         0         0
+call edge, stored as static_method                 9         9         9         0         0         0         0
+call edge, stored as this_method                  13        13        13         0         0         0         0
+call written as expr.m(), other file               2         0         0         0         2         0         0
+call written as f(), other file                   22        22        22         0         0         0         0
+call written as f(), same file                     5         5         5         0         0         0         0
+call written as ident.m(), other file             32        27        27         0         5         0         0
+                                                  +3        +2        +2         .        +1         .         .
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file               20        18        18         0         2         0         0
+call written as new X(), same file                 9         9         9         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call written as this.field.m(), other file        15        10        10         0         5         0         0
+call written as this.field.m(), same file          5         5         5         0         0         0         0
+call written as this.m(), other file              25        14        14         0        11         0         0
+                                                 +23       +12       +12         .       +11         .         .
+call written as this.m(), same file               21        20        20         0         1         0         0

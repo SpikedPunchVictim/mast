@@ -1,0 +1,6 @@
+MAST-ONLY src/use.ts:10	src/makers.ts:plain@3	[POTENTIAL_CALL import from v005]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fnobj.ts:plain@3 , src/b-fnobj.ts:plain@3?sym
+   src: export function v005(): void { plain().run(); }
+MAST-ONLY src/use.ts:12	src/makers.ts:twice@5	[POTENTIAL_CALL import from v007]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-class-expr.ts:twice.{fntype}@3 , src/b-class-expr.ts:twice@3?sym
+   src: export function v007(): void { twice().run(); }

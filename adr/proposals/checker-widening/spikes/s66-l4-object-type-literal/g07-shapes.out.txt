@@ -1,0 +1,8 @@
+G07 records: 515  distinct pairs: 515  recovered pairs among them: 65
+   263     6 local declared by an initializer or pattern
+    87     5 name annotated with a named type
+    60     1 not found within 80 lines
+    55    19 this.<field>...
+    47    34 name annotated with a literal written here
+     3     0 receiver starts at a cast or call
+(columns: distinct pairs, of them recovered, shape of the call text's first name)

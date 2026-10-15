@@ -1,0 +1,10 @@
+class M { inst(): void {} }
+namespace M { export function build(): void {} }
+export function merged(): void { new M().build(); }
+function F(this: any): void {}
+namespace F { export function build(): void {} }
+export function fnMerged(): void { new F().build(); }
+const O = { build(): void {} };
+export function objSame(): void { new O().build(); }
+enum E { build }
+export function enumSame(): void { new E().build(); }

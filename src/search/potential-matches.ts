@@ -1,5 +1,5 @@
 import type { Db } from '../graph/db.js';
-import type { VerifiedCaller, PotentialMatch } from '../ast/types.js';
+import type { PotentialMatch } from '../ast/types.js';
 import { searchIdentifiers, countIdentifierMatches } from './fts.js';
 import { queryCheckerVerdicts } from '../graph/queries.js';
 
@@ -70,6 +70,33 @@ export interface PotentialMatchCandidate {
  */
 export const DEFAULT_RESULT_LIMIT = 50;
 
+/**
+ * A direct verified caller, as far as the collector reads it: the file, the
+ * line of the call, and the line the caller is declared on. A caller reached
+ * through another caller is not one: its chunk may mention the name without a
+ * verified call of it.
+ */
+export interface VerifiedCallSite {
+  readonly file_path: string;
+  readonly line: number;
+  readonly caller_line: number;
+  readonly caller_symbol: string;
+}
+
+/**
+ * Whether a verified call accounts for `chunk`: the chunk is where the caller
+ * is declared, or it is a piece of the caller and the call is on one of its
+ * lines. The first alone misses a call far down a caller long enough to be
+ * split. The call's line alone misses a decorator, which is written above the
+ * member it is a call from, and would take a class's chunk for a call made in
+ * one of its methods (D156).
+ */
+function isCoveredBy(chunk: CandidateChunkRecord, sites: readonly VerifiedCallSite[] | undefined): boolean {
+  return sites !== undefined && sites.some((site) =>
+    site.caller_line === chunk.start_line ||
+    (site.caller_symbol === chunk.symbol_name && site.line >= chunk.start_line && site.line <= chunk.end_line));
+}
+
 export interface PotentialMatchCandidatesResult {
   readonly candidates: readonly PotentialMatchCandidate[];
   /**
@@ -95,17 +122,21 @@ export async function collectPotentialMatchCandidates(
   db: Db,
   chunkSource: ChunkByIdSource,
   symbolName: string,
-  verified: readonly VerifiedCaller[],
+  verified: readonly VerifiedCallSite[],
   limit = DEFAULT_RESULT_LIMIT,
 ): Promise<PotentialMatchCandidatesResult> {
   const identRows = await searchIdentifiers(db, symbolName, limit);
   const chunks = await chunkSource.getChunksByIds(identRows.map((r) => r.chunk_id));
 
-  // Exclude chunk IDs already covered by the verified set.
-  const verifiedKeys = new Set(verified.map((c) => `${c.file_path}:${c.line}`));
+  const sitesByFile = new Map<string, VerifiedCallSite[]>();
+  for (const site of verified) {
+    const sites = sitesByFile.get(site.file_path) ?? [];
+    sites.push(site);
+    sitesByFile.set(site.file_path, sites);
+  }
   const candidates: PotentialMatchCandidate[] = [];
   for (const chunk of chunks) {
-    if (verifiedKeys.has(`${chunk.file_path}:${chunk.start_line}`)) continue;
+    if (isCoveredBy(chunk, sitesByFile.get(chunk.file_path))) continue;
     candidates.push({
       file_path: chunk.file_path,
       start_line: chunk.start_line,
@@ -124,6 +155,11 @@ export async function collectPotentialMatchCandidates(
   }
 
   return truncatedMatchCount !== undefined ? { candidates, truncatedMatchCount } : { candidates };
+}
+
+/** A direct caller whose call runs one of `one_of` declarations, the symbol asked about among them. */
+export interface OneOfCallSite extends VerifiedCallSite {
+  readonly one_of: number;
 }
 
 export interface PotentialMatchesResult {
@@ -157,8 +193,10 @@ export async function collectPotentialMatches(
   chunkSource: ChunkByIdSource,
   symbolId: number,
   symbolName: string,
-  verified: readonly VerifiedCaller[],
+  verified: readonly VerifiedCallSite[],
   limit = DEFAULT_RESULT_LIMIT,
+  // Calls that run the symbol or another declaration of the method: review sites, and said to be.
+  oneOf: readonly OneOfCallSite[] = [],
 ): Promise<PotentialMatchesResult> {
   const { candidates, truncatedMatchCount } = await collectPotentialMatchCandidates(db, chunkSource, symbolName, verified, limit);
   const verdicts = await queryCheckerVerdicts(db, symbolId);
@@ -166,10 +204,18 @@ export async function collectPotentialMatches(
   for (const v of verdicts) verdictByKey.set(`${v.file_path}:${v.call_site_line}`, v.verdict);
 
   const matches: PotentialMatch[] = [];
+  const listedOneOf = new Set<OneOfCallSite>();
   let checkerClassifiedNonCallSite = 0;
   let checkerClassifiedDifferentDeclaration = 0;
   for (const c of candidates) {
-    const verdict = verdictByKey.get(`${c.file_path}:${c.start_line}`);
+    const several = oneOf.find((site) =>
+      site.file_path === c.file_path &&
+      (site.caller_line === c.start_line || (site.caller_symbol === c.chunk_symbol_name && site.line >= c.start_line && site.line <= c.end_line)));
+    if (several !== undefined) listedOneOf.add(several);
+    // A stored one-of edge is looked at before the verdicts. The checker pass
+    // judges such a call `resolves_to_queried` and its edge does not replace
+    // the marked row, so the verdict is not a verified caller here (D197).
+    const verdict = several === undefined ? verdictByKey.get(`${c.file_path}:${c.start_line}`) : undefined;
     if (verdict === 'non_call_site') { checkerClassifiedNonCallSite++; continue; }
     if (verdict === 'resolves_to_different') { checkerClassifiedDifferentDeclaration++; continue; }
     if (verdict === 'resolves_to_queried') continue;
@@ -177,8 +223,15 @@ export async function collectPotentialMatches(
       file_path: c.file_path,
       line: c.start_line,
       context: c.chunk_symbol_name ?? '',
-      reason: 'identifier_match_no_resolved_edge',
+      ...(several === undefined ? { reason: 'identifier_match_no_resolved_edge' as const } : { reason: 'one_of_several_targets' as const, one_of: several.one_of }),
     });
+  }
+  // A stored one-of edge is a site to review whether or not identifier search
+  // found its chunk. A receiver typed with an alias of the union never writes
+  // the member's owner, so its chunk was never a candidate (D233).
+  for (const site of oneOf) {
+    if (listedOneOf.has(site)) continue;
+    matches.push({ file_path: site.file_path, line: site.caller_line, context: site.caller_symbol, reason: 'one_of_several_targets', one_of: site.one_of });
   }
   return truncatedMatchCount !== undefined
     ? { matches, checkerClassifiedNonCallSite, checkerClassifiedDifferentDeclaration, truncatedMatchCount }

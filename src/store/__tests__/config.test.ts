@@ -10,7 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { resolveConfig, writeStateConfig, type ResolvedConfig } from '../config.js';
+import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig, type ResolvedConfig } from '../config.js';
+import { UserError } from '../../user-error.js';
 
 describe('resolveConfig — declaration_exact_ranker (F18 kill-switch)', () => {
   let tmpDir: string | undefined;
@@ -85,6 +86,7 @@ function fixtureResolvedConfig(overrides: Partial<ResolvedConfig>): ResolvedConf
     project_root: '.',
     file_extensions: ['.ts'],
     exclude_patterns: [],
+    include_dot_dirs: [],
     rrf_k: 60,
     declaration_exact_ranker: true,
     chunk_split_threshold: 100,
@@ -218,5 +220,161 @@ describe('resolveConfig — never merges path keys from persisted state config (
     expect(config.resolved_project_root).toBe(tmpDir);
     expect(config.resolved_state_dir).not.toContain('nonexistent-container-mount');
     expect(config.resolved_project_root).not.toContain('nonexistent-container-mount');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// resolveConfig — include_dot_dirs (ADR 018)
+//
+// The key is validated on the way in because a malformed entry does not fail
+// by itself: fast-glob takes it as a pattern that matches nothing, and the
+// directory stays out of an index that reports itself fresh.
+// ---------------------------------------------------------------------------
+
+describe('resolveConfig — include_dot_dirs', () => {
+  let tmpDir: string | undefined;
+
+  afterEach(() => {
+    if (tmpDir !== undefined) rmSync(tmpDir, { recursive: true, force: true });
+    tmpDir = undefined;
+  });
+
+  function resolveWith(fileConfig: Record<string, unknown>): ResolvedConfig {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-config-dot-'));
+    writeFileSync(join(tmpDir, 'mast.config.json'), JSON.stringify(fileConfig));
+    return resolveConfig({ projectRoot: tmpDir });
+  }
+
+  it('defaults to no dot directories', () => {
+    expect(resolveWith({}).include_dot_dirs).toEqual([]);
+  });
+
+  it('returns the entries normalised', () => {
+    expect(resolveWith({ include_dot_dirs: ['./.agents/'] }).include_dot_dirs).toEqual(['.agents']);
+  });
+
+  it('rejects an entry that is not a directory inside the project', () => {
+    expect(() => resolveWith({ include_dot_dirs: ['../.agents'] })).toThrow(/leaves the project root/);
+  });
+
+  it('rejects a value that is not an array, naming the config file', () => {
+    expect(() => resolveWith({ include_dot_dirs: '.agents' })).toThrow(/mast\.config\.json: include_dot_dirs must be an array/);
+  });
+
+  it('names mast.config.json when the rejected entry came from it', () => {
+    expect(() => resolveWith({ include_dot_dirs: ['docs'] })).toThrow(/mast\.config\.json: include_dot_dirs: "docs"/);
+  });
+
+  /**
+   * The saved config supplies the key when the project file leaves it out, so a
+   * rejected entry can come from a file the user never edited. The message has
+   * to point there, or they search `mast.config.json` for an entry it lacks.
+   */
+  it('names the saved state config when the rejected entry came from it', () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-config-dot-'));
+    const first = resolveConfig({ projectRoot: tmpDir });
+    writeStateConfig(first.resolved_state_dir, { ...first, include_dot_dirs: ['docs'] });
+
+    expect(() => resolveConfig({ projectRoot: tmpDir })).toThrow(/\.mast\/config\.json: include_dot_dirs: "docs"/);
+  });
+
+  it('reads the key back from a persisted state config', () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-config-dot-'));
+    const first = resolveConfig({ projectRoot: tmpDir });
+    writeStateConfig(first.resolved_state_dir, { ...first, include_dot_dirs: ['.agents'] });
+
+    expect(resolveConfig({ projectRoot: tmpDir }).include_dot_dirs).toEqual(['.agents']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// UserError: what the user got wrong, as opposed to what mast got wrong.
+// The CLI prints these as one line; anything else keeps its stack trace.
+// ---------------------------------------------------------------------------
+
+describe('resolveConfig — errors the user can fix are UserErrors', () => {
+  let tmpDir: string | undefined;
+
+  afterEach(() => {
+    if (tmpDir !== undefined) rmSync(tmpDir, { recursive: true, force: true });
+    tmpDir = undefined;
+  });
+
+  function resolveWithRaw(raw: string): ResolvedConfig {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-config-error-'));
+    writeFileSync(join(tmpDir, 'mast.config.json'), raw);
+    return resolveConfig({ projectRoot: tmpDir });
+  }
+
+  it.each([
+    ['a rejected include_dot_dirs entry', '{"include_dot_dirs":[".agents/*"]}'],
+    ['an include_dot_dirs that is not an array', '{"include_dot_dirs":".agents"}'],
+    ['a mast.config.json that is not JSON', '{"include_dot_dirs": ['],
+  ])('throws a UserError for %s', (_label, raw) => {
+    expect(() => resolveWithRaw(raw)).toThrow(UserError);
+  });
+
+  it('names the file when mast.config.json is not JSON', () => {
+    expect(() => resolveWithRaw('{')).toThrow(/mast\.config\.json is not valid JSON/);
+  });
+
+  // D236: only include_dot_dirs was checked. A string exclude_patterns threw a
+  // TypeError in the walker, and \`mast index\` then indexed node_modules and
+  // exited 0; a string file_extensions threw a TypeError with a stack.
+  it.each([
+    ['file_extensions', '".ts"'],
+    ['exclude_patterns', '"**/docs/**"'],
+    ['state_dir', '7'],
+    ['rrf_k', '"60"'],
+    ['declaration_exact_ranker', '"yes"'],
+    ['chunk_split_threshold', 'null'],
+    ['context_lines', '[3]'],
+    ['markdown_heading_depth', '"2"'],
+  ])('throws a UserError naming %s when its value has the wrong type (D236)', (key, value) => {
+    expect(() => resolveWithRaw(`{"${key}":${value}}`)).toThrow(new RegExp(`mast\\.config\\.json: ${key} must be`));
+  });
+
+  // D264: a type check let 0 through, and \`mast index\` ran out of heap (exit 134).
+  it.each(['0', '-5', '2.5'])('throws a UserError naming chunk_split_threshold when it is %s (D264)', (value) => {
+    expect(() => resolveWithRaw(`{"chunk_split_threshold":${value}}`)).toThrow(/chunk_split_threshold must be a whole number of 1 or more/);
+  });
+
+  it('throws a UserError when mast.config.json is not an object (D236)', () => {
+    expect(() => resolveWithRaw('["*.ts"]')).toThrow(/mast\.config\.json must be a JSON object/);
+  });
+
+  it('keeps accepting a key it does not know, as a config written for an older mast has', () => {
+    expect(() => resolveWithRaw('{"embedding_model":"jina"}')).not.toThrow();
+  });
+});
+
+describe('assertProjectRootIsDirectory', () => {
+  let tmpDir: string | undefined;
+
+  afterEach(() => {
+    if (tmpDir !== undefined) rmSync(tmpDir, { recursive: true, force: true });
+    tmpDir = undefined;
+  });
+
+  it('accepts a directory', () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-root-'));
+    const config = resolveConfig({ projectRoot: tmpDir });
+
+    expect(() => assertProjectRootIsDirectory(config)).not.toThrow();
+  });
+
+  it('rejects a path that does not exist', () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-root-'));
+    const config = resolveConfig({ projectRoot: join(tmpDir, 'no-such-dir') });
+
+    expect(() => assertProjectRootIsDirectory(config)).toThrow(UserError);
+  });
+
+  it('rejects a path that is a file', () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-root-'));
+    writeFileSync(join(tmpDir, 'a-file'), '');
+    const config = resolveConfig({ projectRoot: join(tmpDir, 'a-file') });
+
+    expect(() => assertProjectRootIsDirectory(config)).toThrow(/a-file is not a directory/);
   });
 });

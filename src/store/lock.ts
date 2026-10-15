@@ -9,7 +9,11 @@ import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.j
 // string) so call sites' `type: LockType` parameters need no signature change.
 export type LockType = 'structure';
 
-const STALE_MS = 10_000;
+/**
+ * proper-lockfile's staleness window. Exported so the writer lease (ADR 021)
+ * judges staleness exactly as the `structure` lock does.
+ */
+export const STALE_MS = 10_000;
 
 /**
  * Thrown when the lock was taken away while this process still believed it
@@ -180,10 +184,33 @@ export async function acquireLock(
 const heldLockDirs = new Set<string>();
 let signalHandlerInstalled = false;
 
+// Set by an owner that ends the process itself after releasing its locks in
+// order (`mast serve`, via `deferSignalExitToOwner`).
+let signalExitDeferred = false;
+
+/**
+ * Hands SIGTERM/SIGINT shutdown to an owner that releases its locks in order
+ * and then ends the process. Call it before the owner's signal listener can
+ * fire; `mast serve` calls it when it registers its own.
+ *
+ * Why an explicit flag and not `process.listenerCount(signal)`: this module's
+ * handler is a `process.once`, so it removes itself before it runs. Whether
+ * or not an owner exists, the count it would see is then decided by the
+ * owner's listener alone, and nothing else in the process tells the two cases
+ * apart reliably.
+ */
+export function deferSignalExitToOwner(): void {
+  signalExitDeferred = true;
+}
+
 function installSignalHandlerOnce(): void {
   if (signalHandlerInstalled) return;
   signalHandlerInstalled = true;
-  const onSignal = (): never => {
+  const onSignal = (): void => {
+    // An owner is ending the process and will release these locks itself. A
+    // synchronous exit here would pre-empt it, and removing the directories
+    // would leave its run with no lock while it still writes.
+    if (signalExitDeferred) return;
     // release() is async and can't be awaited in a signal handler, so remove
     // every held lock directory synchronously as a best-effort fallback.
     for (const dir of heldLockDirs) {

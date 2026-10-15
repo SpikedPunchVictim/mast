@@ -1,0 +1,406 @@
+shape	query	target	same_name_decls	rank_ALL	rank_CODE	docs_in_ALL_top10	ALL_n	CODE_n	D_fired
+bare	TaskRunnerLifecycleEventMap	packages/cli/src/task-runners/task-runner-lifecycle-events.ts:6 TaskRunnerLifecycleEventMap	1	1	1	0	4	4	1
+sig	TaskRunnerLifecycleEventMap taskTypes RunnerIdentity	packages/cli/src/task-runners/task-runner-lifecycle-events.ts:6 TaskRunnerLifecycleEventMap	1	1	1	0	10	10	1
+nbr	TaskRunnerLifecycleEventMap RunnerIdentity	packages/cli/src/task-runners/task-runner-lifecycle-events.ts:6 TaskRunnerLifecycleEventMap	1	1	1	0	10	10	1
+bare	NodeDetailsViewPage.getAssignmentCollectionContainer	packages/testing/playwright/pages/NodeDetailsViewPage.ts:391 NodeDetailsViewPage.getAssignmentCollectionContainer	1	1	1	0	9	9	1
+nbr	NodeDetailsViewPage.getAssignmentCollectionContainer NodeDetailsViewPage.getInlineExpressionEditorInput NodeDetailsViewPage.getParameterInputField	packages/testing/playwright/pages/NodeDetailsViewPage.ts:391 NodeDetailsViewPage.getAssignmentCollectionContainer	1	1	1	0	10	10	1
+bare	removeConnection	packages/@n8n/ai-workflow-builder.ee/src/tools/utils/connection.utils.ts:189 removeConnection	2	2	2	0	10	10	1
+nbr	removeConnection inferConnectionType	packages/@n8n/ai-workflow-builder.ee/src/tools/utils/connection.utils.ts:189 removeConnection	2	3	3	0	10	10	1
+bare	ChatHubService.convertSessionEntityToDto	packages/cli/src/modules/chat-hub/chat-hub.service.ts:1298 ChatHubService.convertSessionEntityToDto	1	1	1	0	7	7	1
+nbr	ChatHubService.convertSessionEntityToDto ChatHubService.executeChatWorkflowWithCleanup	packages/cli/src/modules/chat-hub/chat-hub.service.ts:1298 ChatHubService.convertSessionEntityToDto	1	>50	>50	0	4	4	1
+bare	CredentialsPage.selectCredentialType	packages/testing/playwright/pages/CredentialsPage.ts:63 CredentialsPage.selectCredentialType	1	>50	>50	3	5	2	1
+sig	CredentialsPage.selectCredentialType credentialType	packages/testing/playwright/pages/CredentialsPage.ts:63 CredentialsPage.selectCredentialType	1	>50	>50	3	10	10	1
+nbr	CredentialsPage.selectCredentialType CredentialsPage.createCredentialButton CredentialsPage.emptyListCreateCredentialButton	packages/testing/playwright/pages/CredentialsPage.ts:63 CredentialsPage.selectCredentialType	1	>50	>50	3	8	5	1
+bare	LlmCallLimiter	packages/@n8n/ai-workflow-builder.ee/evaluations/harness/harness-types.ts:12 LlmCallLimiter	1	1	1	0	10	10	1
+sig	LlmCallLimiter import from	packages/@n8n/ai-workflow-builder.ee/evaluations/harness/harness-types.ts:12 LlmCallLimiter	1	1	1	0	10	10	1
+nbr	LlmCallLimiter Evaluator	packages/@n8n/ai-workflow-builder.ee/evaluations/harness/harness-types.ts:12 LlmCallLimiter	1	1	1	0	10	10	1
+bare	ResourceCards.getWorkflows	packages/testing/playwright/pages/components/ResourceCards.ts:14 ResourceCards.getWorkflows	7	>50	>50	0	10	10	1
+sig	ResourceCards.getWorkflows card getByTestId	packages/testing/playwright/pages/components/ResourceCards.ts:14 ResourceCards.getWorkflows	7	>50	>50	0	10	10	1
+nbr	ResourceCards.getWorkflows ResourceCards.getCredentials ResourceCards.openCardActions	packages/testing/playwright/pages/components/ResourceCards.ts:14 ResourceCards.getWorkflows	7	>50	>50	0	10	10	1
+bare	RuntimeSkillFileContent	packages/@n8n/agents/src/skills/types.ts:138 RuntimeSkillFileContent	1	1	1	0	4	4	1
+sig	RuntimeSkillFileContent RuntimeSkillLoader skillId	packages/@n8n/agents/src/skills/types.ts:138 RuntimeSkillFileContent	1	1	1	0	10	10	1
+nbr	RuntimeSkillFileContent RuntimeSkillDependenciesContract RuntimeSkillFileLoader	packages/@n8n/agents/src/skills/types.ts:138 RuntimeSkillFileContent	1	1	1	0	10	10	1
+bare	pullWorkfolder	packages/frontend/editor-ui/src/features/integrations/sourceControl.ee/sourceControl.api.ts:37 pullWorkfolder	3	1	1	0	10	10	1
+sig	pullWorkfolder push	packages/frontend/editor-ui/src/features/integrations/sourceControl.ee/sourceControl.api.ts:37 pullWorkfolder	3	1	1	0	10	10	1
+nbr	pullWorkfolder disconnect createPreferencesRequestFn	packages/frontend/editor-ui/src/features/integrations/sourceControl.ee/sourceControl.api.ts:37 pullWorkfolder	3	2	2	0	10	10	1
+bare	CredentialsController.deleteCredentials	packages/cli/src/credentials/credentials.controller.ts:438 CredentialsController.deleteCredentials	1	>50	>50	0	6	6	1
+sig	CredentialsController.deleteCredentials Delete	packages/cli/src/credentials/credentials.controller.ts:438 CredentialsController.deleteCredentials	1	>50	>50	0	10	10	1
+nbr	CredentialsController.deleteCredentials CredentialsController.generateUniqueName	packages/cli/src/credentials/credentials.controller.ts:438 CredentialsController.deleteCredentials	1	>50	>50	0	10	10	1
+bare	ApiHelpers.isHealthy	packages/testing/playwright/services/api-helper.ts:493 ApiHelpers.isHealthy	2	2	2	0	10	10	1
+sig	ApiHelpers.isHealthy probe	packages/testing/playwright/services/api-helper.ts:493 ApiHelpers.isHealthy	2	1	1	0	10	10	1
+nbr	ApiHelpers.isHealthy ApiHelpers.resetDatabase ApiHelpers.createSyslogDestination	packages/testing/playwright/services/api-helper.ts:493 ApiHelpers.isHealthy	2	>50	>50	0	10	10	1
+bare	PermissionType	packages/frontend/editor-ui/src/app/types/rbac.ts:25 PermissionType	1	1	1	0	10	10	1
+nbr	PermissionType PermissionTypeOptions	packages/frontend/editor-ui/src/app/types/rbac.ts:25 PermissionType	1	1	1	0	10	10	1
+bare	SlidingWindow.constructor	packages/cli/src/utils/sliding-window.ts:31 SlidingWindow.constructor	1967	>50	>50	0	10	10	1
+sig	SlidingWindow.constructor SlidingWindowOptions	packages/cli/src/utils/sliding-window.ts:31 SlidingWindow.constructor	1967	>50	>50	0	10	10	1
+nbr	SlidingWindow.constructor sliding-window SlidingWindow.addEvent	packages/cli/src/utils/sliding-window.ts:31 SlidingWindow.constructor	1967	>50	>50	0	10	10	1
+bare	getLastCompletedPhase	packages/@n8n/ai-workflow-builder.ee/src/utils/coordination-log.ts:25 getLastCompletedPhase	1	1	1	0	3	3	1
+sig	getLastCompletedPhase CoordinationLogEntry	packages/@n8n/ai-workflow-builder.ee/src/utils/coordination-log.ts:25 getLastCompletedPhase	1	1	1	0	10	10	1
+nbr	getLastCompletedPhase hasPhaseCompleted	packages/@n8n/ai-workflow-builder.ee/src/utils/coordination-log.ts:25 getLastCompletedPhase	1	1	1	0	4	4	1
+bare	aggregateGroupExecution	packages/frontend/editor-ui/src/features/workflows/canvas/composables/useCanvasMapping.groups.ts:186 aggregateGroupExecution	1	1	1	0	4	4	1
+nbr	aggregateGroupExecution classifyNodeForGroup	packages/frontend/editor-ui/src/features/workflows/canvas/composables/useCanvasMapping.groups.ts:186 aggregateGroupExecution	1	1	1	0	4	4	1
+bare	CircleCiApi	packages/nodes-base/credentials/CircleCiApi.credentials.ts:3 CircleCiApi	1	1	1	0	4	4	1
+sig	CircleCiApi ICredentialType	packages/nodes-base/credentials/CircleCiApi.credentials.ts:3 CircleCiApi	1	1	1	0	10	10	1
+nbr	CircleCiApi CircleCiApi.credentials	packages/nodes-base/credentials/CircleCiApi.credentials.ts:3 CircleCiApi	1	1	1	0	10	10	1
+bare	AffinityApi	packages/nodes-base/credentials/AffinityApi.credentials.ts:3 AffinityApi	1	1	1	0	5	5	1
+sig	AffinityApi ICredentialType	packages/nodes-base/credentials/AffinityApi.credentials.ts:3 AffinityApi	1	1	1	0	10	10	1
+nbr	AffinityApi AffinityApi.credentials	packages/nodes-base/credentials/AffinityApi.credentials.ts:3 AffinityApi	1	1	1	0	10	10	1
+bare	handleList	packages/@n8n/instance-ai/src/tools/executions.tool.ts:154 handleList	6	4	4	0	10	10	1
+sig	handleList list Input	packages/@n8n/instance-ai/src/tools/executions.tool.ts:154 handleList	6	4	4	0	10	10	1
+nbr	handleList handleDebug handleGetNodeOutput	packages/@n8n/instance-ai/src/tools/executions.tool.ts:154 handleList	6	6	6	0	10	10	1
+bare	buildReactionTarget	packages/cli/src/modules/agents/integrations/integration-action-executor.ts:436 buildReactionTarget	1	1	1	0	3	3	1
+nbr	buildReactionTarget ChatIntegrationActionExecutor.sendDirectMessage maybeSubscribeSlackSentThread	packages/cli/src/modules/agents/integrations/integration-action-executor.ts:436 buildReactionTarget	1	3	3	0	10	10	1
+bare	GetPathSegmentsWithUnions	packages/cli/src/config/types.ts:87 GetPathSegmentsWithUnions	1	1	1	0	4	4	1
+sig	GetPathSegmentsWithUnions infer	packages/cli/src/config/types.ts:87 GetPathSegmentsWithUnions	1	1	1	0	10	10	1
+nbr	GetPathSegmentsWithUnions NumericPath StringLiteralArrayPath	packages/cli/src/config/types.ts:87 GetPathSegmentsWithUnions	1	1	1	0	10	10	1
+bare	loadTypes	packages/frontend/editor-ui/src/features/shared/editors/plugins/codemirror/typescript/worker/npmTypesLoader.ts:29 loadTypes	1	1	1	0	6	6	1
+sig	loadTypes node_modules	packages/frontend/editor-ui/src/features/shared/editors/plugins/codemirror/typescript/worker/npmTypesLoader.ts:29 loadTypes	1	1	1	0	10	10	1
+nbr	loadTypes toLocalFilePath	packages/frontend/editor-ui/src/features/shared/editors/plugins/codemirror/typescript/worker/npmTypesLoader.ts:29 loadTypes	1	1	1	0	7	7	1
+bare	oAuth1CredentialAuthorize	packages/frontend/editor-ui/src/features/credentials/credentials.api.ts:127 oAuth1CredentialAuthorize	1	1	1	0	3	3	1
+nbr	oAuth1CredentialAuthorize oAuth2CredentialAuthorize deleteCredential	packages/frontend/editor-ui/src/features/credentials/credentials.api.ts:127 oAuth1CredentialAuthorize	1	1	1	0	10	10	1
+bare	IntersectionObserver.disconnect	packages/@n8n/vitest-config/setup/frontend.ts:147 IntersectionObserver.disconnect	43	>50	>50	0	10	10	1
+sig	IntersectionObserver.disconnect thresholds	packages/@n8n/vitest-config/setup/frontend.ts:147 IntersectionObserver.disconnect	43	>50	>50	0	10	10	1
+nbr	IntersectionObserver.disconnect JsonDomPointerEvent SpeechSynthesisUtterance.constructor	packages/@n8n/vitest-config/setup/frontend.ts:147 IntersectionObserver.disconnect	43	>50	>50	0	10	10	1
+bare	Contains	packages/nodes-base/nodes/TheHive/QueryFunctions.ts:60 Contains	1	1	1	0	10	10	1
+sig	Contains field	packages/nodes-base/nodes/TheHive/QueryFunctions.ts:60 Contains	1	1	1	1	10	10	1
+nbr	Contains Gte	packages/nodes-base/nodes/TheHive/QueryFunctions.ts:60 Contains	1	2	2	0	10	10	1
+bare	ResourceMappingMethod	packages/cli/src/services/dynamic-node-parameters.service.ts:54 ResourceMappingMethod	1	1	1	0	6	6	1
+sig	ResourceMappingMethod ILoadOptionsFunctions	packages/cli/src/services/dynamic-node-parameters.service.ts:54 ResourceMappingMethod	1	1	1	0	10	10	1
+nbr	ResourceMappingMethod DynamicNodeParametersService DynamicNodeParametersService.getNodeType	packages/cli/src/services/dynamic-node-parameters.service.ts:54 ResourceMappingMethod	1	1	1	0	10	10	1
+bare	ToolCancellationContext	packages/@n8n/agents/src/types/sdk/tool.ts:107 ToolCancellationContext	1	1	1	0	5	5	1
+sig	ToolCancellationContext ToolSuspendOptions	packages/@n8n/agents/src/types/sdk/tool.ts:107 ToolCancellationContext	1	1	1	0	10	10	1
+nbr	ToolCancellationContext tool ToolExecutionContext	packages/@n8n/agents/src/types/sdk/tool.ts:107 ToolCancellationContext	1	1	1	0	10	10	1
+bare	PostmarkTrigger.webhook	packages/nodes-base/nodes/Postmark/PostmarkTrigger.node.ts:251 PostmarkTrigger.webhook	90	>50	>50	0	10	10	1
+nbr	PostmarkTrigger.webhook PostmarkTrigger.node	packages/nodes-base/nodes/Postmark/PostmarkTrigger.node.ts:251 PostmarkTrigger.webhook	90	>50	>50	0	10	10	1
+bare	DefaultNamingStrategy.getTableName	packages/@n8n/typeorm/src/naming-strategy/DefaultNamingStrategy.ts:10 DefaultNamingStrategy.getTableName	7	1	1	0	10	10	1
+sig	DefaultNamingStrategy.getTableName NamingStrategyInterface	packages/@n8n/typeorm/src/naming-strategy/DefaultNamingStrategy.ts:10 DefaultNamingStrategy.getTableName	7	1	1	0	10	10	1
+nbr	DefaultNamingStrategy.getTableName DefaultNamingStrategy.columnName	packages/@n8n/typeorm/src/naming-strategy/DefaultNamingStrategy.ts:10 DefaultNamingStrategy.getTableName	7	>50	>50	0	10	10	1
+bare	CompositeLocalMcpServerToolMap	packages/cli/src/modules/instance-ai/browser/composite-local-mcp-server.ts:19 CompositeLocalMcpServerToolMap	1	1	1	0	3	3	1
+sig	CompositeLocalMcpServerToolMap CompositeLocalMcpServer	packages/cli/src/modules/instance-ai/browser/composite-local-mcp-server.ts:19 CompositeLocalMcpServerToolMap	1	1	1	0	3	3	1
+nbr	CompositeLocalMcpServerToolMap CompositeLocalMcpServer.unwrapTools	packages/cli/src/modules/instance-ai/browser/composite-local-mcp-server.ts:19 CompositeLocalMcpServerToolMap	1	2	2	0	8	8	1
+bare	GetStatusMessage	packages/@n8n/mcp-browser-extension/src/types.ts:45 GetStatusMessage	1	1	1	0	3	3	1
+sig	GetStatusMessage disconnect	packages/@n8n/mcp-browser-extension/src/types.ts:45 GetStatusMessage	1	1	1	0	10	10	1
+nbr	GetStatusMessage RelayUrlReadyMessage	packages/@n8n/mcp-browser-extension/src/types.ts:45 GetStatusMessage	1	1	1	0	6	6	1
+bare	ProviderConnectResult	packages/cli/src/modules/external-secrets.ee/provider-lifecycle.service.ts:14 ProviderConnectResult	1	1	1	0	8	8	1
+sig	ProviderConnectResult error	packages/cli/src/modules/external-secrets.ee/provider-lifecycle.service.ts:14 ProviderConnectResult	1	1	1	0	10	10	1
+nbr	ProviderConnectResult ProviderInitResult	packages/cli/src/modules/external-secrets.ee/provider-lifecycle.service.ts:14 ProviderConnectResult	1	2	2	0	8	8	1
+bare	createMultiAgentWorkflowWithSubgraphs	packages/@n8n/ai-workflow-builder.ee/src/multi-agent-workflow-subgraphs.ts:301 createMultiAgentWorkflowWithSubgraphs	4	2	2	0	5	5	1
+nbr	createMultiAgentWorkflowWithSubgraphs routeToNode createSubgraphNodeHandler	packages/@n8n/ai-workflow-builder.ee/src/multi-agent-workflow-subgraphs.ts:301 createMultiAgentWorkflowWithSubgraphs	4	7	7	0	7	7	1
+bare	createExecuteCommandTool	packages/@n8n/agents/src/workspace/tools/execute-command.ts:7 createExecuteCommandTool	1	1	1	0	2	2	1
+sig	createExecuteCommandTool import	packages/@n8n/agents/src/workspace/tools/execute-command.ts:7 createExecuteCommandTool	1	1	1	0	10	10	1
+nbr	createExecuteCommandTool execute-command	packages/@n8n/agents/src/workspace/tools/execute-command.ts:7 createExecuteCommandTool	1	1	1	0	10	10	1
+bare	validateJSON	packages/nodes-base/nodes/Zulip/GenericFunctions.ts:81 validateJSON	34	16	16	0	10	10	1
+nbr	validateJSON GenericFunctions	packages/nodes-base/nodes/Zulip/GenericFunctions.ts:81 validateJSON	34	17	17	0	10	10	1
+bare	AppCredentialCount	packages/frontend/editor-ui/src/features/workflows/templates/setupTemplate.store.ts:31 AppCredentialCount	1	1	1	0	2	2	1
+sig	AppCredentialCount credentialType	packages/frontend/editor-ui/src/features/workflows/templates/setupTemplate.store.ts:31 AppCredentialCount	1	1	1	0	10	10	1
+nbr	AppCredentialCount NodeAndType	packages/frontend/editor-ui/src/features/workflows/templates/setupTemplate.store.ts:31 AppCredentialCount	1	1	1	0	3	3	1
+bare	hasTextFields	packages/@n8n/workflow-sdk/src/prompts/node-guidance/parameter-guides/text-fields.ts:6 hasTextFields	1	1	1	0	2	2	1
+sig	hasTextFields nodeDefinition	packages/@n8n/workflow-sdk/src/prompts/node-guidance/parameter-guides/text-fields.ts:6 hasTextFields	1	1	1	0	10	10	1
+nbr	hasTextFields text-fields	packages/@n8n/workflow-sdk/src/prompts/node-guidance/parameter-guides/text-fields.ts:6 hasTextFields	1	1	1	0	10	10	1
+bare	getTypes	packages/frontend/@n8n/frontend-module-sdk/src/registries/pushHandlerRegistry.ts:39 getTypes	1	1	1	0	10	10	1
+sig	getTypes has	packages/frontend/@n8n/frontend-module-sdk/src/registries/pushHandlerRegistry.ts:39 getTypes	1	1	1	0	10	10	1
+nbr	getTypes pushHandlerRegistry	packages/frontend/@n8n/frontend-module-sdk/src/registries/pushHandlerRegistry.ts:39 getTypes	1	1	1	0	10	10	1
+bare	DataTableDDLService.dropColumnFromTable	packages/cli/src/modules/data-table/data-table-ddl.service.ts:91 DataTableDDLService.dropColumnFromTable	1	>50	>50	0	10	10	1
+nbr	DataTableDDLService.dropColumnFromTable DataTableDDLService.createTableWithColumns DataTableDDLService.renameColumn	packages/cli/src/modules/data-table/data-table-ddl.service.ts:91 DataTableDDLService.dropColumnFromTable	1	>50	>50	0	10	10	1
+bare	generateDiscriminatedUnionForEntry	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:3548 generateDiscriminatedUnionForEntry	2	1	1	0	4	4	1
+nbr	generateDiscriminatedUnionForEntry extractAIInputTypesFromBuilderHint	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:3548 generateDiscriminatedUnionForEntry	2	2	2	0	8	8	1
+bare	Workflow	packages/workflow/src/workflow.ts:58 Workflow	9	3	3	1	10	10	1
+nbr	Workflow Workflow.setNodes Workflow.getParentNodes	packages/workflow/src/workflow.ts:58 Workflow	9	>50	>50	0	10	10	1
+bare	StoredScenarioRun	packages/@n8n/instance-ai/evaluations/eval-results-artifact.ts:3 StoredScenarioRun	1	1	1	0	3	3	1
+sig	StoredScenarioRun node	packages/@n8n/instance-ai/evaluations/eval-results-artifact.ts:3 StoredScenarioRun	1	1	1	0	10	10	1
+nbr	StoredScenarioRun StoredScenarioResult findStoredTestCaseResult	packages/@n8n/instance-ai/evaluations/eval-results-artifact.ts:3 StoredScenarioRun	1	2	2	0	7	7	1
+bare	Entity	packages/@n8n/typeorm/src/decorator/entity/Entity.ts:22 Entity	2	1	1	0	10	10	1
+bare	findSchemaForOperation	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:875 findSchemaForOperation	1	1	1	0	4	4	1
+nbr	findSchemaForOperation generateVersionSpecificFiles mapNestedPropertyTypeInner	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:875 findSchemaForOperation	1	1	1	0	9	9	1
+bare	LoadedSharingGroups	packages/nodes-base/nodes/Misp/types.ts:19 LoadedSharingGroups	1	1	1	0	3	3	1
+sig	LoadedSharingGroups User	packages/nodes-base/nodes/Misp/types.ts:19 LoadedSharingGroups	1	1	1	0	10	10	1
+nbr	LoadedSharingGroups LoadedTags	packages/nodes-base/nodes/Misp/types.ts:19 LoadedSharingGroups	1	1	1	0	10	10	1
+bare	TemplatesComposer	packages/testing/playwright/composables/TemplatesComposer.ts:8 TemplatesComposer	1	1	1	0	2	2	1
+nbr	TemplatesComposer TemplatesComposer.constructor TemplatesComposer.importFirstTemplate	packages/testing/playwright/composables/TemplatesComposer.ts:8 TemplatesComposer	1	1	1	0	10	10	1
+bare	IdRemapper.extractIds	packages/@n8n/instance-ai/src/tracing/trace-replay.ts:162 IdRemapper.extractIds	1	>50	>50	1	10	10	1
+sig	IdRemapper.extractIds output	packages/@n8n/instance-ai/src/tracing/trace-replay.ts:162 IdRemapper.extractIds	1	>50	>50	2	10	10	1
+nbr	IdRemapper.extractIds IdRemapper.remapOutput	packages/@n8n/instance-ai/src/tracing/trace-replay.ts:162 IdRemapper.extractIds	1	>50	>50	1	10	10	1
+bare	assertExecutionTimeoutWithinMax	packages/cli/src/modules/mcp/tools/workflow-builder/update-workflow.tool.ts:574 assertExecutionTimeoutWithinMax	1	1	1	0	2	2	1
+nbr	assertExecutionTimeoutWithinMax collectTouchedNodes createUpdateWorkflowTool	packages/cli/src/modules/mcp/tools/workflow-builder/update-workflow.tool.ts:574 assertExecutionTimeoutWithinMax	1	2	2	0	9	9	1
+bare	isWeekend	packages/workflow/src/extensions/date-extensions.ts:195 isWeekend	2	1	1	0	10	10	1
+nbr	isWeekend isDateTime minus	packages/workflow/src/extensions/date-extensions.ts:195 isWeekend	2	2	2	0	10	10	1
+bare	BaseExecuteContext.onExecutionCancellation	packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:73 BaseExecuteContext.onExecutionCancellation	1	1	1	0	10	10	1
+sig	BaseExecuteContext.onExecutionCancellation abortSignal	packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:73 BaseExecuteContext.onExecutionCancellation	1	1	1	0	10	10	1
+nbr	BaseExecuteContext.onExecutionCancellation BaseExecuteContext.putExecutionToWait BaseExecuteContext.getExecutionContext	packages/core/src/execution-engine/node-execution-context/base-execute-context.ts:73 BaseExecuteContext.onExecutionCancellation	1	>50	>50	0	10	10	1
+bare	WorkflowPublicationOutboxRepository.claimWithSqliteTransaction	packages/@n8n/db/src/repositories/workflow-publication-outbox.repository.ts:367 WorkflowPublicationOutboxRepository.claimWithSqliteTransaction	1	1	1	0	10	10	1
+sig	WorkflowPublicationOutboxRepository.claimWithSqliteTransaction WorkflowPublicationOutbox	packages/@n8n/db/src/repositories/workflow-publication-outbox.repository.ts:367 WorkflowPublicationOutboxRepository.claimWithSqliteTransaction	1	1	1	0	10	10	1
+nbr	WorkflowPublicationOutboxRepository.claimWithSqliteTransaction WorkflowPublicationOutboxRepository.parseTimestamp WorkflowPublicationOutboxRepository.markCompleted	packages/@n8n/db/src/repositories/workflow-publication-outbox.repository.ts:367 WorkflowPublicationOutboxRepository.claimWithSqliteTransaction	1	3	3	0	10	10	1
+bare	CoordinatorState	packages/frontend/editor-ui/src/app/workers/coordinator/types.ts:25 CoordinatorState	1	1	1	0	10	10	1
+nbr	CoordinatorState WorkerMessageType	packages/frontend/editor-ui/src/app/workers/coordinator/types.ts:25 CoordinatorState	1	2	2	0	10	10	1
+bare	ModelConfig	packages/@n8n/node-cli/src/template/templates/programmatic/ai/model-ai-custom/template/nodes/ExampleChatModel/model.ts:10 ModelConfig	3	1	1	0	10	10	1
+sig	ModelConfig StreamChunk	packages/@n8n/node-cli/src/template/templates/programmatic/ai/model-ai-custom/template/nodes/ExampleChatModel/model.ts:10 ModelConfig	3	1	1	0	10	10	1
+nbr	ModelConfig model	packages/@n8n/node-cli/src/template/templates/programmatic/ai/model-ai-custom/template/nodes/ExampleChatModel/model.ts:10 ModelConfig	3	1	1	0	10	10	1
+bare	useAgentCapabilitiesActions	packages/frontend/editor-ui/src/features/agents/composables/useAgentCapabilitiesActions.ts:96 useAgentCapabilitiesActions	5	1	1	0	8	8	1
+sig	useAgentCapabilitiesActions deps	packages/frontend/editor-ui/src/features/agents/composables/useAgentCapabilitiesActions.ts:96 useAgentCapabilitiesActions	5	1	1	0	10	10	1
+nbr	useAgentCapabilitiesActions UseAgentCapabilitiesActionsDeps	packages/frontend/editor-ui/src/features/agents/composables/useAgentCapabilitiesActions.ts:96 useAgentCapabilitiesActions	5	2	2	0	8	8	1
+bare	updateSecretProviderConnection	packages/frontend/@n8n/rest-api-client/src/api/secretsProvider.ee.ts:43 updateSecretProviderConnection	1	1	1	0	4	4	1
+sig	updateSecretProviderConnection secret	packages/frontend/@n8n/rest-api-client/src/api/secretsProvider.ee.ts:43 updateSecretProviderConnection	1	1	1	0	10	10	1
+nbr	updateSecretProviderConnection reloadSecretProviderConnection testProjectSecretProviderConnection	packages/frontend/@n8n/rest-api-client/src/api/secretsProvider.ee.ts:43 updateSecretProviderConnection	1	3	3	0	10	10	1
+bare	PanelTemplate	packages/frontend/@n8n/design-system/src/components/N8nNodeCreatorNode/NodeCreatorNode.stories.ts:41 PanelTemplate	1	1	1	0	4	4	1
+sig	PanelTemplate eget amet	packages/frontend/@n8n/design-system/src/components/N8nNodeCreatorNode/NodeCreatorNode.stories.ts:41 PanelTemplate	1	1	1	0	10	10	1
+nbr	PanelTemplate NodeCreatorNode.stories	packages/frontend/@n8n/design-system/src/components/N8nNodeCreatorNode/NodeCreatorNode.stories.ts:41 PanelTemplate	1	1	1	1	10	10	1
+bare	SubAgentForegroundRunner.executeForeground	packages/cli/src/modules/agents/sub-agents/sub-agent-foreground-runner.ts:154 SubAgentForegroundRunner.executeForeground	1	>50	>50	0	5	5	1
+sig	SubAgentForegroundRunner.executeForeground childRunId	packages/cli/src/modules/agents/sub-agents/sub-agent-foreground-runner.ts:154 SubAgentForegroundRunner.executeForeground	1	>50	>50	0	10	10	1
+nbr	SubAgentForegroundRunner.executeForeground SubAgentForegroundRunner.resumeForeground SubAgentForegroundResult	packages/cli/src/modules/agents/sub-agents/sub-agent-foreground-runner.ts:154 SubAgentForegroundRunner.executeForeground	1	>50	>50	0	10	10	1
+bare	IWebhookFunctions.logHitlResponse	packages/workflow/src/interfaces.ts:1553 IWebhookFunctions.logHitlResponse	2	2	2	0	10	10	1
+sig	IWebhookFunctions.logHitlResponse approved payload	packages/workflow/src/interfaces.ts:1553 IWebhookFunctions.logHitlResponse	2	1	1	0	10	10	1
+nbr	IWebhookFunctions.logHitlResponse IWebhookDescription ExecutionError	packages/workflow/src/interfaces.ts:1553 IWebhookFunctions.logHitlResponse	2	2	2	0	10	10	1
+bare	Cipher.decryptWithInstanceKey	packages/core/src/encryption/cipher.ts:89 Cipher.decryptWithInstanceKey	1	>50	>50	0	10	10	1
+nbr	Cipher.decryptWithInstanceKey Cipher.encrypt	packages/core/src/encryption/cipher.ts:89 Cipher.decryptWithInstanceKey	1	>50	>50	0	10	10	1
+bare	agileCrmApiRequestUpdate	packages/nodes-base/nodes/AgileCrm/GenericFunctions.ts:95 agileCrmApiRequestUpdate	1	1	1	0	3	3	1
+sig	agileCrmApiRequestUpdate returnData	packages/nodes-base/nodes/AgileCrm/GenericFunctions.ts:95 agileCrmApiRequestUpdate	1	1	1	0	10	10	1
+nbr	agileCrmApiRequestUpdate GenericFunctions	packages/nodes-base/nodes/AgileCrm/GenericFunctions.ts:95 agileCrmApiRequestUpdate	1	1	1	0	10	10	1
+bare	AgentExecutionService.completeRecordedExecution	packages/cli/src/modules/agents/agent-execution.service.ts:328 AgentExecutionService.completeRecordedExecution	1	2	2	0	10	10	1
+sig	AgentExecutionService.completeRecordedExecution userMessage	packages/cli/src/modules/agents/agent-execution.service.ts:328 AgentExecutionService.completeRecordedExecution	1	1	1	0	10	10	1
+nbr	AgentExecutionService.completeRecordedExecution threadBelongsTo	packages/cli/src/modules/agents/agent-execution.service.ts:328 AgentExecutionService.completeRecordedExecution	1	>50	>50	0	10	10	1
+bare	PrometheusInstanceAiMetricsService.enabled	packages/cli/src/metrics/prometheus/instance-ai-metrics.service.ts:23 PrometheusInstanceAiMetricsService.enabled	24	>50	>50	0	10	10	1
+sig	PrometheusInstanceAiMetricsService.enabled runProbe	packages/cli/src/metrics/prometheus/instance-ai-metrics.service.ts:23 PrometheusInstanceAiMetricsService.enabled	24	>50	>50	0	10	10	1
+nbr	PrometheusInstanceAiMetricsService.enabled instance-ai-metrics.service	packages/cli/src/metrics/prometheus/instance-ai-metrics.service.ts:23 PrometheusInstanceAiMetricsService.enabled	24	>50	>50	0	10	10	1
+bare	CredentialConnectionStatusService	packages/cli/src/modules/dynamic-credentials.ee/services/credential-connection-status.service.ts:40 CredentialConnectionStatusService	1	1	1	0	4	4	1
+sig	CredentialConnectionStatusService ICredentialConnectionStatusProvider	packages/cli/src/modules/dynamic-credentials.ee/services/credential-connection-status.service.ts:40 CredentialConnectionStatusService	1	1	1	0	6	6	1
+nbr	CredentialConnectionStatusService CredentialConnectionStatusService.findConnectedCredentialIds	packages/cli/src/modules/dynamic-credentials.ee/services/credential-connection-status.service.ts:40 CredentialConnectionStatusService	1	1	1	0	10	10	1
+bare	AgentEvalRunRepository.findByDatasetId	packages/@n8n/db/src/repositories/agent-eval-run.repository.ee.ts:85 AgentEvalRunRepository.findByDatasetId	1	1	1	0	7	7	1
+sig	AgentEvalRunRepository.findByDatasetId cancelRequested	packages/@n8n/db/src/repositories/agent-eval-run.repository.ee.ts:85 AgentEvalRunRepository.findByDatasetId	1	1	1	0	10	10	1
+nbr	AgentEvalRunRepository.findByDatasetId AgentEvalRunRepository.constructor AgentEvalRunRepository.markAsCancelled	packages/@n8n/db/src/repositories/agent-eval-run.repository.ee.ts:85 AgentEvalRunRepository.findByDatasetId	1	>50	>50	0	10	10	1
+bare	VaultProvider	packages/cli/src/modules/external-secrets.ee/providers/vault.ts:105 VaultProvider	1	1	1	0	3	3	1
+sig	VaultProvider SecretsProvider	packages/cli/src/modules/external-secrets.ee/providers/vault.ts:105 VaultProvider	1	1	1	0	10	10	1
+nbr	VaultProvider VaultProvider.testSecretAccess	packages/cli/src/modules/external-secrets.ee/providers/vault.ts:105 VaultProvider	1	1	1	0	3	3	1
+bare	BambooHr	packages/nodes-base/nodes/BambooHr/BambooHr.node.ts:12 BambooHr	2	2	2	0	10	10	1
+sig	BambooHr INodeType	packages/nodes-base/nodes/BambooHr/BambooHr.node.ts:12 BambooHr	2	1	1	0	10	10	1
+nbr	BambooHr BambooHr.constructor BambooHr.execute	packages/nodes-base/nodes/BambooHr/BambooHr.node.ts:12 BambooHr	2	2	2	0	10	10	1
+bare	CanvasPage.getManualChatMessages	packages/testing/playwright/pages/CanvasPage.ts:776 CanvasPage.getManualChatMessages	2	1	1	0	10	10	1
+sig	CanvasPage.getManualChatMessages getInput	packages/testing/playwright/pages/CanvasPage.ts:776 CanvasPage.getManualChatMessages	2	1	1	0	10	10	1
+nbr	CanvasPage.getManualChatMessages CanvasPage.clickImportFromURL CanvasPage.addSupplementalNodeToParent	packages/testing/playwright/pages/CanvasPage.ts:776 CanvasPage.getManualChatMessages	2	2	2	0	10	10	1
+bare	GristColumns	packages/nodes-base/nodes/Grist/types.ts:10 GristColumns	1	1	1	0	3	3	1
+sig	GristColumns selfHostedUrl	packages/nodes-base/nodes/Grist/types.ts:10 GristColumns	1	1	1	0	5	5	1
+nbr	GristColumns GristGetAllOptions	packages/nodes-base/nodes/Grist/types.ts:10 GristColumns	1	1	1	0	5	5	1
+bare	UnlicensedProjectRoleError.constructor	packages/cli/src/services/project.service.ee.ts:46 UnlicensedProjectRoleError.constructor	1967	>50	>50	0	10	10	1
+nbr	UnlicensedProjectRoleError.constructor ProjectService.findProjectsByIdsForUser	packages/cli/src/services/project.service.ee.ts:46 UnlicensedProjectRoleError.constructor	1967	>50	>50	0	10	10	1
+bare	IUserAttribute	packages/nodes-base/nodes/Aws/Cognito/helpers/interfaces.ts:3 IUserAttribute	1	1	1	0	9	9	1
+sig	IUserAttribute IDataObject	packages/nodes-base/nodes/Aws/Cognito/helpers/interfaces.ts:3 IUserAttribute	1	1	1	0	10	10	1
+nbr	IUserAttribute IUserAttributeInput IListUsersResponse	packages/nodes-base/nodes/Aws/Cognito/helpers/interfaces.ts:3 IUserAttribute	1	3	3	0	10	10	1
+bare	runExternalHook	packages/frontend/editor-ui/src/app/composables/useExternalHooks.ts:38 runExternalHook	1	1	1	0	4	4	1
+nbr	runExternalHook useExternalHooks	packages/frontend/editor-ui/src/app/composables/useExternalHooks.ts:38 runExternalHook	1	1	1	0	10	10	1
+bare	ITagDto	packages/nodes-base/nodes/Clockify/CommonDtos.ts:30 ITagDto	1	1	1	0	2	2	1
+sig	ITagDto userId	packages/nodes-base/nodes/Clockify/CommonDtos.ts:30 ITagDto	1	1	1	0	10	10	1
+nbr	ITagDto ITaskDto ITimeIntervalDto	packages/nodes-base/nodes/Clockify/CommonDtos.ts:30 ITagDto	1	1	1	0	10	10	1
+bare	CorruptedExecutionDataError	packages/cli/src/executions/execution-data/corrupted-execution-data.error.ts:9 CorruptedExecutionDataError	1	1	1	0	6	6	1
+sig	CorruptedExecutionDataError UnexpectedError	packages/cli/src/executions/execution-data/corrupted-execution-data.error.ts:9 CorruptedExecutionDataError	1	1	1	0	10	10	1
+nbr	CorruptedExecutionDataError CorruptedExecutionDataError.constructor	packages/cli/src/executions/execution-data/corrupted-execution-data.error.ts:9 CorruptedExecutionDataError	1	1	1	0	10	10	1
+bare	TaskRunner	packages/cli/src/task-runners/task-broker/task-broker.service.ts:22 TaskRunner	2	1	1	0	10	10	1
+sig	TaskRunner unreachable	packages/cli/src/task-runners/task-broker/task-broker.service.ts:22 TaskRunner	2	1	1	0	10	10	1
+nbr	TaskRunner TaskBroker.sendTaskSettings	packages/cli/src/task-runners/task-broker/task-broker.service.ts:22 TaskRunner	2	3	3	0	10	10	1
+bare	LmChatAlibabaCloud.supplyData	packages/@n8n/nodes-langchain/nodes/llms/LmChatAlibabaCloud/LmChatAlibabaCloud.node.ts:217 LmChatAlibabaCloud.supplyData	83	>50	>50	0	10	10	1
+nbr	LmChatAlibabaCloud.supplyData LmChatAlibabaCloud.node	packages/@n8n/nodes-langchain/nodes/llms/LmChatAlibabaCloud/LmChatAlibabaCloud.node.ts:217 LmChatAlibabaCloud.supplyData	83	>50	>50	0	10	10	1
+bare	AwsCredentialsTypeBase	packages/nodes-base/credentials/common/aws/types.ts:3 AwsCredentialsTypeBase	1	1	1	0	5	5	1
+sig	AwsCredentialsTypeBase AWSRegion	packages/nodes-base/credentials/common/aws/types.ts:3 AwsCredentialsTypeBase	1	1	1	0	10	10	1
+nbr	AwsCredentialsTypeBase AwsAssumeRoleCredentialsType	packages/nodes-base/credentials/common/aws/types.ts:3 AwsCredentialsTypeBase	1	1	1	0	10	10	1
+bare	validateNodeExists	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/validation.ts:16 validateNodeExists	1	1	1	0	10	10	1
+sig	validateNodeExists nodeId	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/validation.ts:16 validateNodeExists	1	1	1	0	10	10	1
+nbr	validateNodeExists validation createNodeParameterTooLargeError	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/validation.ts:16 validateNodeExists	1	1	1	0	10	10	1
+bare	CredentialsService.enrichCredentials	packages/cli/src/credentials/credentials.service.ts:533 CredentialsService.enrichCredentials	1	2	2	0	10	10	1
+sig	CredentialsService.enrichCredentials listQueryOptions Options	packages/cli/src/credentials/credentials.service.ts:533 CredentialsService.enrichCredentials	1	>50	>50	0	10	10	1
+nbr	CredentialsService.enrichCredentials CredentialsService.populateConnectedByMe CredentialsService.prepareUpdateData	packages/cli/src/credentials/credentials.service.ts:533 CredentialsService.enrichCredentials	1	11	11	0	10	10	1
+bare	AgentEvalResultRepository.markAsRunning	packages/@n8n/db/src/repositories/agent-eval-result.repository.ee.ts:72 AgentEvalResultRepository.markAsRunning	4	>50	>50	0	10	10	1
+sig	AgentEvalResultRepository.markAsRunning counts	packages/@n8n/db/src/repositories/agent-eval-result.repository.ee.ts:72 AgentEvalResultRepository.markAsRunning	4	>50	>50	0	10	10	1
+nbr	AgentEvalResultRepository.markAsRunning AgentEvalResultRepository.findById AgentEvalResultRepository.markAsError	packages/@n8n/db/src/repositories/agent-eval-result.repository.ee.ts:72 AgentEvalResultRepository.markAsRunning	4	>50	>50	0	10	10	1
+bare	useCanvasOperations	packages/frontend/editor-ui/src/app/composables/useCanvasOperations.ts:499 useCanvasOperations	41	46	46	0	10	10	1
+nbr	useCanvasOperations AddNodeDataWithTypeVersion AddNodesOptions	packages/frontend/editor-ui/src/app/composables/useCanvasOperations.ts:499 useCanvasOperations	41	>50	>50	0	10	10	1
+bare	SelectQueryBuilder.addFrom	packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:306 SelectQueryBuilder.addFrom	1	1	1	0	10	10	1
+sig	SelectQueryBuilder.addFrom ObjectLiteral	packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:306 SelectQueryBuilder.addFrom	1	>50	>50	0	10	10	1
+nbr	SelectQueryBuilder.addFrom SelectQueryBuilder.findEntityColumnSelects SelectQueryBuilder.getExists	packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:306 SelectQueryBuilder.addFrom	1	1	1	0	10	10	1
+bare	isRouteLocationRaw	packages/frontend/editor-ui/src/app/utils/typeGuards.ts:102 isRouteLocationRaw	1	1	1	0	2	2	1
+sig	isRouteLocationRaw execution	packages/frontend/editor-ui/src/app/utils/typeGuards.ts:102 isRouteLocationRaw	1	1	1	0	10	10	1
+nbr	isRouteLocationRaw isNotNull	packages/frontend/editor-ui/src/app/utils/typeGuards.ts:102 isRouteLocationRaw	1	1	1	0	9	9	1
+bare	MemoryCalculator.estimateBatchSize	packages/@n8n/ai-utilities/src/utils/vector-store/MemoryManager/MemoryCalculator.ts:21 MemoryCalculator.estimateBatchSize	2	>50	>50	0	7	7	1
+sig	MemoryCalculator.estimateBatchSize Document	packages/@n8n/ai-utilities/src/utils/vector-store/MemoryManager/MemoryCalculator.ts:21 MemoryCalculator.estimateBatchSize	2	>50	>50	0	10	10	1
+nbr	MemoryCalculator.estimateBatchSize MemoryCalculator.calculateVectorStoreSize	packages/@n8n/ai-utilities/src/utils/vector-store/MemoryManager/MemoryCalculator.ts:21 MemoryCalculator.estimateBatchSize	2	>50	>50	0	8	8	1
+bare	externalServicesSkill	packages/cli/src/modules/agents/builder/skills/external-services.skill.ts:373 externalServicesSkill	5	6	6	0	7	7	1
+sig	externalServicesSkill sendAndWait	packages/cli/src/modules/agents/builder/skills/external-services.skill.ts:373 externalServicesSkill	5	5	5	0	10	10	1
+nbr	externalServicesSkill external-services.skill	packages/cli/src/modules/agents/builder/skills/external-services.skill.ts:373 externalServicesSkill	5	6	6	0	10	10	1
+bare	TagDecisionFailure	packages/cli/src/modules/n8n-packages/entities/tag/tag-import-decision.ts:11 TagDecisionFailure	1	1	1	0	4	4	1
+sig	TagDecisionFailure from import	packages/cli/src/modules/n8n-packages/entities/tag/tag-import-decision.ts:11 TagDecisionFailure	1	1	1	1	10	10	1
+nbr	TagDecisionFailure decideTagImportAction TagEffect	packages/cli/src/modules/n8n-packages/entities/tag/tag-import-decision.ts:11 TagDecisionFailure	1	2	2	0	9	9	1
+bare	DirectExecutionStrategy	packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/execution/DirectExecutionStrategy.ts:5 DirectExecutionStrategy	1	1	1	3	6	3	1
+sig	DirectExecutionStrategy ExecutionStrategy	packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/execution/DirectExecutionStrategy.ts:5 DirectExecutionStrategy	1	1	1	3	10	10	1
+nbr	DirectExecutionStrategy DirectExecutionStrategy.executeTool	packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/execution/DirectExecutionStrategy.ts:5 DirectExecutionStrategy	1	1	1	0	10	10	1
+bare	AgentBuilder.fileStore	packages/@n8n/agents/src/types/sdk/agent-builder.ts:30 AgentBuilder.fileStore	2	>50	>50	0	10	10	1
+sig	AgentBuilder.fileStore store	packages/@n8n/agents/src/types/sdk/agent-builder.ts:30 AgentBuilder.fileStore	2	2	2	0	10	10	1
+nbr	AgentBuilder.fileStore AgentBuilder.thinking AgentBuilder.toolCallConcurrency	packages/@n8n/agents/src/types/sdk/agent-builder.ts:30 AgentBuilder.fileStore	2	>50	>50	0	10	10	1
+bare	VariableConflict	packages/cli/src/modules/n8n-packages/entities/variable/variable.types.ts:50 VariableConflict	1	1	1	0	10	10	1
+sig	VariableConflict usedByWorkflows	packages/cli/src/modules/n8n-packages/entities/variable/variable.types.ts:50 VariableConflict	1	1	1	0	10	10	1
+nbr	VariableConflict createFailure VariableOverwrite	packages/cli/src/modules/n8n-packages/entities/variable/variable.types.ts:50 VariableConflict	1	1	1	0	10	10	1
+bare	SelectQueryBuilder.offset	packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:1346 SelectQueryBuilder.offset	1	>50	>50	0	10	10	1
+nbr	SelectQueryBuilder.offset SelectQueryBuilder.fromDummy SelectQueryBuilder.limit	packages/@n8n/typeorm/src/query-builder/SelectQueryBuilder.ts:1346 SelectQueryBuilder.offset	1	>50	>50	0	10	10	1
+bare	DropIndex.execute	packages/@n8n/db/src/migrations/dsl/indices.ts:68 DropIndex.execute	1064	>50	>50	0	10	10	1
+sig	DropIndex.execute columnNames customIndexName	packages/@n8n/db/src/migrations/dsl/indices.ts:68 DropIndex.execute	1064	>50	>50	0	10	10	1
+nbr	DropIndex.execute CreateIndex.execute DropIndex.constructor	packages/@n8n/db/src/migrations/dsl/indices.ts:68 DropIndex.execute	1064	>50	>50	0	10	10	1
+bare	OAuth2FlowService.begin	packages/cli/src/modules/oauth-server/oauth-flow.service.ts:40 OAuth2FlowService.begin	3	>50	>50	0	10	10	1
+sig	OAuth2FlowService.begin Record resourceUrl	packages/cli/src/modules/oauth-server/oauth-flow.service.ts:40 OAuth2FlowService.begin	3	>50	>50	0	10	10	1
+nbr	OAuth2FlowService.begin FlowState OAuth2FlowService.constructor	packages/cli/src/modules/oauth-server/oauth-flow.service.ts:40 OAuth2FlowService.begin	3	>50	>50	0	10	10	1
+bare	SettingsStore.getDefaults	packages/@n8n/computer-use/src/settings-store.ts:130 SettingsStore.getDefaults	1	>50	>50	0	10	10	1
+sig	SettingsStore.getDefaults GatewayConfig	packages/@n8n/computer-use/src/settings-store.ts:130 SettingsStore.getDefaults	1	>50	>50	1	10	10	1
+nbr	SettingsStore.getDefaults SettingsStore.ensureInitialized isValidPersistentSettings	packages/@n8n/computer-use/src/settings-store.ts:130 SettingsStore.getDefaults	1	>50	>50	0	10	10	1
+bare	WorkflowCompilerService.findReplacedUpstreamNode	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:125 WorkflowCompilerService.findReplacedUpstreamNode	1	1	1	0	7	7	1
+sig	WorkflowCompilerService.findReplacedUpstreamNode workflow nodes	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:125 WorkflowCompilerService.findReplacedUpstreamNode	1	1	1	0	10	10	1
+nbr	WorkflowCompilerService.findReplacedUpstreamNode WorkflowCompilerService.modelExpectsResourceLocator	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:125 WorkflowCompilerService.findReplacedUpstreamNode	1	>50	>50	0	5	5	1
+bare	ProductTelemetryLifetime.retain	packages/@n8n/instance-ai/src/tracing/langsmith-tracing.ts:106 ProductTelemetryLifetime.retain	1	>50	>50	0	10	10	1
+nbr	ProductTelemetryLifetime.retain getOrCreateProxyClient	packages/@n8n/instance-ai/src/tracing/langsmith-tracing.ts:106 ProductTelemetryLifetime.retain	1	>50	>50	0	10	10	1
+bare	HubspotV2.constructor	packages/nodes-base/nodes/Hubspot/V2/HubspotV2.node.ts:48 HubspotV2.constructor	1967	>50	>50	0	10	10	1
+sig	HubspotV2.constructor INodeType	packages/nodes-base/nodes/Hubspot/V2/HubspotV2.node.ts:48 HubspotV2.constructor	1967	3	3	0	10	10	1
+nbr	HubspotV2.constructor HubspotV2.node	packages/nodes-base/nodes/Hubspot/V2/HubspotV2.node.ts:48 HubspotV2.constructor	1967	>50	>50	0	10	10	1
+bare	buildAttachmentFileLocation	packages/cli/src/modules/agents/agent-chat-attachment.service.ts:44 buildAttachmentFileLocation	1	1	1	0	2	2	1
+sig	buildAttachmentFileLocation agentId	packages/cli/src/modules/agents/agent-chat-attachment.service.ts:44 buildAttachmentFileLocation	1	1	1	0	10	10	1
+nbr	buildAttachmentFileLocation agent-chat-attachment.service StoredAttachmentRef	packages/cli/src/modules/agents/agent-chat-attachment.service.ts:44 buildAttachmentFileLocation	1	1	1	0	10	10	1
+bare	createCancellation	packages/@n8n/agents/src/sdk/cancellation.ts:18 createCancellation	1	1	1	0	2	2	1
+sig	createCancellation message	packages/@n8n/agents/src/sdk/cancellation.ts:18 createCancellation	1	1	1	0	10	10	1
+nbr	createCancellation cancellation isCancellation	packages/@n8n/agents/src/sdk/cancellation.ts:18 createCancellation	1	1	1	0	10	10	1
+bare	createDomainAccessTracker	packages/@n8n/instance-ai/src/domain-access/domain-access-tracker.ts:60 createDomainAccessTracker	1	2	2	0	5	5	1
+sig	createDomainAccessTracker key	packages/@n8n/instance-ai/src/domain-access/domain-access-tracker.ts:60 createDomainAccessTracker	1	2	2	0	10	10	1
+nbr	createDomainAccessTracker DomainAccessTracker.approveWebSearch	packages/@n8n/instance-ai/src/domain-access/domain-access-tracker.ts:60 createDomainAccessTracker	1	3	3	1	10	10	1
+bare	AwsTextract.execute	packages/nodes-base/nodes/Aws/Textract/AwsTextract.node.ts:107 AwsTextract.execute	1064	>50	>50	0	10	10	1
+nbr	AwsTextract.execute AwsTextract.node	packages/nodes-base/nodes/Aws/Textract/AwsTextract.node.ts:107 AwsTextract.execute	1064	>50	>50	0	10	10	1
+bare	filterPropertiesForVersion	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:2001 filterPropertiesForVersion	1	1	1	0	6	6	1
+nbr	filterPropertiesForVersion findSchemaDirectory discoverSchemasForNode	packages/@n8n/workflow-sdk/src/generate-types/generate-types.ts:2001 filterPropertiesForVersion	1	1	1	0	9	9	1
+bare	N8nJsonLoader.constructor	packages/@n8n/ai-utilities/src/utils/n8n-json-loader.ts:15 N8nJsonLoader.constructor	1967	>50	>50	0	10	10	1
+sig	N8nJsonLoader.constructor import getMetadataFiltersValues	packages/@n8n/ai-utilities/src/utils/n8n-json-loader.ts:15 N8nJsonLoader.constructor	1967	>50	>50	0	10	10	1
+nbr	N8nJsonLoader.constructor N8nJsonLoader.processAll N8nJsonLoader.processItem	packages/@n8n/ai-utilities/src/utils/n8n-json-loader.ts:15 N8nJsonLoader.constructor	1967	>50	>50	0	10	10	1
+bare	buildRow	packages/cli/src/modules/instance-ai/workflow-verification-task-projector.ts:145 buildRow	1	1	1	0	6	6	1
+nbr	buildRow WorkflowVerificationTaskProjector.saveAndPublish WorkflowVerificationTaskProjector.syncFromWorkflowLoop	packages/cli/src/modules/instance-ai/workflow-verification-task-projector.ts:145 buildRow	1	2	2	0	10	10	1
+bare	ExecutionError	packages/nodes-base/nodes/Code/ExecutionError.ts:3 ExecutionError	4	3	3	0	10	10	1
+sig	ExecutionError UserError	packages/nodes-base/nodes/Code/ExecutionError.ts:3 ExecutionError	4	1	1	0	10	10	1
+nbr	ExecutionError ExecutionError.populateFromStack	packages/nodes-base/nodes/Code/ExecutionError.ts:3 ExecutionError	4	2	2	0	10	10	1
+bare	keapApiRequest	packages/nodes-base/nodes/Keap/GenericFunctions.ts:14 keapApiRequest	1	1	1	0	4	4	1
+sig	keapApiRequest from	packages/nodes-base/nodes/Keap/GenericFunctions.ts:14 keapApiRequest	1	1	1	0	10	10	1
+nbr	keapApiRequest keysToSnakeCase keapApiRequestAllItems	packages/nodes-base/nodes/Keap/GenericFunctions.ts:14 keapApiRequest	1	2	2	0	10	10	1
+bare	CanvasPage.getOpenPublishModalButton	packages/testing/playwright/pages/CanvasPage.ts:414 CanvasPage.getOpenPublishModalButton	1	1	1	0	10	10	1
+sig	CanvasPage.getOpenPublishModalButton test getVisibleDropdown	packages/testing/playwright/pages/CanvasPage.ts:414 CanvasPage.getOpenPublishModalButton	1	1	1	0	10	10	1
+nbr	CanvasPage.getOpenPublishModalButton CanvasPage.getTagPills	packages/testing/playwright/pages/CanvasPage.ts:414 CanvasPage.getOpenPublishModalButton	1	2	2	0	10	10	1
+bare	getWorkflowState	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/state.ts:15 getWorkflowState	1	1	1	0	10	10	1
+sig	getWorkflowState state	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/state.ts:15 getWorkflowState	1	1	1	0	10	10	1
+nbr	getWorkflowState updateWorkflowConnections	packages/@n8n/ai-workflow-builder.ee/src/tools/helpers/state.ts:15 getWorkflowState	1	1	1	0	10	10	1
+bare	trimWorkflowJsonWithThreshold	packages/@n8n/ai-workflow-builder.ee/src/utils/trim-workflow-context.ts:53 trimWorkflowJsonWithThreshold	1	1	1	0	2	2	1
+nbr	trimWorkflowJsonWithThreshold trimWorkflowJSON	packages/@n8n/ai-workflow-builder.ee/src/utils/trim-workflow-context.ts:53 trimWorkflowJsonWithThreshold	1	2	2	0	4	4	1
+bare	toInternalThreadId	packages/cli/src/modules/agents/integrations/types.ts:16 toInternalThreadId	1	1	1	0	5	5	1
+nbr	toInternalThreadId TextEndFn	packages/cli/src/modules/agents/integrations/types.ts:16 toInternalThreadId	1	1	1	0	10	10	1
+bare	TelemetryIdentifyOptions	packages/frontend/@n8n/composables/src/registries/telemetryRegistry.ts:7 TelemetryIdentifyOptions	1	1	1	0	6	6	1
+sig	TelemetryIdentifyOptions vue InjectionKey	packages/frontend/@n8n/composables/src/registries/telemetryRegistry.ts:7 TelemetryIdentifyOptions	1	1	1	0	10	10	1
+nbr	TelemetryIdentifyOptions Telemetry.flushPageEvents	packages/frontend/@n8n/composables/src/registries/telemetryRegistry.ts:7 TelemetryIdentifyOptions	1	2	2	0	10	10	1
+bare	ScopedMemoryTaskRunner.runTask	packages/@n8n/agents/src/runtime/memory/scoped-memory-task-runner.ts:135 ScopedMemoryTaskRunner.runTask	2	>50	>50	0	10	10	1
+sig	ScopedMemoryTaskRunner.runTask descriptor	packages/@n8n/agents/src/runtime/memory/scoped-memory-task-runner.ts:135 ScopedMemoryTaskRunner.runTask	2	>50	>50	0	10	10	1
+nbr	ScopedMemoryTaskRunner.runTask ScopedMemoryTaskHandle ScopedMemoryTaskRunner.getCapturedErrors	packages/@n8n/agents/src/runtime/memory/scoped-memory-task-runner.ts:135 ScopedMemoryTaskRunner.runTask	2	>50	>50	0	10	10	1
+bare	AddResource.folder	packages/testing/playwright/pages/components/AddResource.ts:35 AddResource.folder	2	>50	>50	0	10	10	1
+sig	AddResource.folder resource	packages/testing/playwright/pages/components/AddResource.ts:35 AddResource.folder	2	>50	>50	0	10	10	1
+nbr	AddResource.folder AddResource.getWorkflowButton	packages/testing/playwright/pages/components/AddResource.ts:35 AddResource.folder	2	>50	>50	0	10	10	1
+bare	extractToolErrorTextInner	packages/@n8n/instance-ai/src/stream/map-chunk.ts:67 extractToolErrorTextInner	1	1	1	0	4	4	1
+sig	extractToolErrorTextInner DEFAULT_TOOL_ERROR_MESSAGE	packages/@n8n/instance-ai/src/stream/map-chunk.ts:67 extractToolErrorTextInner	1	1	1	0	7	7	1
+nbr	extractToolErrorTextInner parseSchemaRecord	packages/@n8n/instance-ai/src/stream/map-chunk.ts:67 extractToolErrorTextInner	1	1	1	0	7	7	1
+bare	ConnectorType	packages/nodes-base/nodes/Elastic/ElasticSecurity/types.ts:8 ConnectorType	1	1	1	0	10	10	1
+sig	ConnectorType baseUrl	packages/nodes-base/nodes/Elastic/ElasticSecurity/types.ts:8 ConnectorType	1	1	1	0	10	10	1
+nbr	ConnectorType ServiceNowConnectorCreatePayload JiraConnectorCreatePayload	packages/nodes-base/nodes/Elastic/ElasticSecurity/types.ts:8 ConnectorType	1	3	3	0	10	10	1
+bare	AskUserQuestion	packages/@n8n/instance-ai/evaluations/types.ts:400 AskUserQuestion	1	1	1	0	7	7	1
+sig	AskUserQuestion description	packages/@n8n/instance-ai/evaluations/types.ts:400 AskUserQuestion	1	1	1	0	10	10	1
+nbr	AskUserQuestion WorkflowTestCase	packages/@n8n/instance-ai/evaluations/types.ts:400 AskUserQuestion	1	1	1	0	10	10	1
+bare	TelemetryEventRelay.ldapLoginSyncFailed	packages/cli/src/events/relays/telemetry.event-relay.ts:883 TelemetryEventRelay.ldapLoginSyncFailed	1	1	1	0	8	8	1
+nbr	TelemetryEventRelay.ldapLoginSyncFailed TelemetryEventRelay.workflowPostExecute	packages/cli/src/events/relays/telemetry.event-relay.ts:883 TelemetryEventRelay.ldapLoginSyncFailed	1	1	1	0	10	10	1
+bare	WorkerMissingEncryptionKey.constructor	packages/core/src/instance-settings/worker-missing-encryption-key.error.ts:4 WorkerMissingEncryptionKey.constructor	1967	>50	>50	0	10	10	1
+sig	WorkerMissingEncryptionKey.constructor import workflow	packages/core/src/instance-settings/worker-missing-encryption-key.error.ts:4 WorkerMissingEncryptionKey.constructor	1967	>50	>50	0	10	10	1
+nbr	WorkerMissingEncryptionKey.constructor worker-missing-encryption-key.error	packages/core/src/instance-settings/worker-missing-encryption-key.error.ts:4 WorkerMissingEncryptionKey.constructor	1967	>50	>50	1	10	10	1
+bare	IDataTableProjectService.clearRows	packages/workflow/src/data-table.types.ts:217 IDataTableProjectService.clearRows	3	>50	>50	0	10	10	1
+sig	IDataTableProjectService.clearRows deletedCount	packages/workflow/src/data-table.types.ts:217 IDataTableProjectService.clearRows	3	1	1	0	10	10	1
+nbr	IDataTableProjectService.clearRows DataTableRows	packages/workflow/src/data-table.types.ts:217 IDataTableProjectService.clearRows	3	>50	>50	0	10	10	1
+bare	isStringArray	packages/@n8n/db/src/utils/is-string-array.ts:1 isStringArray	6	2	2	0	10	10	1
+sig	isStringArray value	packages/@n8n/db/src/utils/is-string-array.ts:1 isStringArray	6	3	3	0	10	10	1
+nbr	isStringArray is-string-array	packages/@n8n/db/src/utils/is-string-array.ts:1 isStringArray	6	2	2	0	10	10	1
+bare	TextSplitterTokenSplitter	packages/@n8n/nodes-langchain/nodes/text_splitters/TextSplitterTokenSplitter/TextSplitterTokenSplitter.node.ts:13 TextSplitterTokenSplitter	1	1	1	0	1	1	1
+sig	TextSplitterTokenSplitter INodeType	packages/@n8n/nodes-langchain/nodes/text_splitters/TextSplitterTokenSplitter/TextSplitterTokenSplitter.node.ts:13 TextSplitterTokenSplitter	1	1	1	1	10	10	1
+nbr	TextSplitterTokenSplitter TextSplitterTokenSplitter.supplyData	packages/@n8n/nodes-langchain/nodes/text_splitters/TextSplitterTokenSplitter/TextSplitterTokenSplitter.node.ts:13 TextSplitterTokenSplitter	1	1	1	0	10	10	1
+bare	QueryResultCache.remove	packages/@n8n/typeorm/src/cache/QueryResultCache.ts:53 QueryResultCache.remove	27	>50	>50	0	10	10	1
+sig	QueryResultCache.remove identifiers queryRunner	packages/@n8n/typeorm/src/cache/QueryResultCache.ts:53 QueryResultCache.remove	27	>50	>50	0	10	10	1
+nbr	QueryResultCache.remove QueryResultCache.storeInCache QueryResultCache.synchronize	packages/@n8n/typeorm/src/cache/QueryResultCache.ts:53 QueryResultCache.remove	27	>50	>50	0	10	10	1
+bare	qsSetStatus	packages/nodes-base/nodes/HaloPSA/GenericFunctions.ts:203 qsSetStatus	1	1	1	0	3	3	1
+sig	qsSetStatus output	packages/nodes-base/nodes/HaloPSA/GenericFunctions.ts:203 qsSetStatus	1	1	1	0	10	10	1
+nbr	qsSetStatus haloPSAApiRequest GenericFunctions	packages/nodes-base/nodes/HaloPSA/GenericFunctions.ts:203 qsSetStatus	1	1	1	0	10	10	1
+bare	parseJsonFile	packages/testing/janitor/src/core/affected-packages-analyzer.ts:16 parseJsonFile	1	1	1	0	2	2	1
+sig	parseJsonFile global triggers	packages/testing/janitor/src/core/affected-packages-analyzer.ts:16 parseJsonFile	1	1	1	1	10	10	1
+nbr	parseJsonFile affectedPackages loadWorkspacePackages	packages/testing/janitor/src/core/affected-packages-analyzer.ts:16 parseJsonFile	1	3	3	0	10	10	1
+bare	DiscordGateway.drain	packages/cli/src/modules/agents/integrations/platforms/discord-gateway.ts:150 DiscordGateway.drain	1	>50	>50	0	10	10	1
+sig	DiscordGateway.drain DiscordGatewaySession	packages/cli/src/modules/agents/integrations/platforms/discord-gateway.ts:150 DiscordGateway.drain	1	>50	>50	0	10	10	1
+nbr	DiscordGateway.drain DiscordGatewayAdapter DiscordGatewayAdapter.startGatewayListener	packages/cli/src/modules/agents/integrations/platforms/discord-gateway.ts:150 DiscordGateway.drain	1	>50	>50	0	10	10	1
+bare	WorkflowCompilerService.rewireConnections	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:469 WorkflowCompilerService.rewireConnections	1	>50	>50	0	5	5	1
+sig	WorkflowCompilerService.rewireConnections name	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:469 WorkflowCompilerService.rewireConnections	1	>50	>50	0	10	10	1
+nbr	WorkflowCompilerService.rewireConnections WorkflowCompilerService.prepareExistingEvaluationNodes WorkflowCompilerService.resolveEntryNode	packages/cli/src/evaluation.ee/test-runner/workflow-compiler.service.ts:469 WorkflowCompilerService.rewireConnections	1	>50	>50	0	5	5	1
+bare	createTurndownService	packages/cli/src/modules/instance-ai/web-research/fetch-and-extract.ts:292 createTurndownService	1	1	1	0	3	3	1
+nbr	createTurndownService loadTurndown readLimitedBody	packages/cli/src/modules/instance-ai/web-research/fetch-and-extract.ts:292 createTurndownService	1	1	1	0	8	8	1
+bare	SecretsProviderSettingsPage.getProviderCardProjectBadge	packages/testing/playwright/pages/SecretsProviderSettingsPage.ts:44 SecretsProviderSettingsPage.getProviderCardProjectBadge	1	>50	>50	0	3	3	1
+nbr	SecretsProviderSettingsPage.getProviderCardProjectBadge SecretsProviderSettingsPage.getProviderNameCard SecretsProviderSettingsPage.getProviderCardGlobalBadge	packages/testing/playwright/pages/SecretsProviderSettingsPage.ts:44 SecretsProviderSettingsPage.getProviderCardProjectBadge	1	>50	>50	0	3	3	1
+bare	isApprovedBuildContext	packages/@n8n/instance-ai/src/tools/workflows/workflow-build-context.ts:10 isApprovedBuildContext	1	1	1	0	2	2	1
+sig	isApprovedBuildContext from	packages/@n8n/instance-ai/src/tools/workflows/workflow-build-context.ts:10 isApprovedBuildContext	1	1	1	0	10	10	1
+nbr	isApprovedBuildContext formatWarning	packages/@n8n/instance-ai/src/tools/workflows/workflow-build-context.ts:10 isApprovedBuildContext	1	2	2	0	10	10	1
+bare	resolveTargetNodeName	packages/@n8n/workflow-sdk/src/workflow-builder/connection-utils.ts:38 resolveTargetNodeName	4	4	4	0	10	10	1
+nbr	resolveTargetNodeName connection-utils	packages/@n8n/workflow-sdk/src/workflow-builder/connection-utils.ts:38 resolveTargetNodeName	4	4	4	0	10	10	1
+bare	modelConfigProvider	packages/@n8n/agents/src/sdk/agent.ts:1432 modelConfigProvider	1	1	1	0	3	3	1
+nbr	modelConfigProvider Agent.providerTool Agent.assertReservedSdkBuiltInToolName	packages/@n8n/agents/src/sdk/agent.ts:1432 modelConfigProvider	1	2	2	0	10	10	1
+bare	buildMetric	packages/frontend/editor-ui/src/features/ai/evaluation.ee/composables/buildEvaluationConfigDto.ts:173 buildMetric	2	1	1	0	10	10	1
+sig	buildMetric inputs	packages/frontend/editor-ui/src/features/ai/evaluation.ee/composables/buildEvaluationConfigDto.ts:173 buildMetric	2	1	1	0	10	10	1
+nbr	buildMetric BuildDtoInput	packages/frontend/editor-ui/src/features/ai/evaluation.ee/composables/buildEvaluationConfigDto.ts:173 buildMetric	2	3	3	0	10	10	1
+bare	WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification	packages/cli/src/modules/instance-ai/workflow-verification-obligation-service.ts:57 WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification	1	>50	>50	0	6	6	1
+sig	WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification options record	packages/cli/src/modules/instance-ai/workflow-verification-obligation-service.ts:57 WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification	1	>50	>50	0	10	10	1
+nbr	WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification parseWorkflowBuildOutcome	packages/cli/src/modules/instance-ai/workflow-verification-obligation-service.ts:57 WorkflowVerificationObligationService.findPendingPlannedWorkflowVerification	1	>50	>50	0	10	10	1
+bare	EntityMetadata.findColumnsWithPropertyPath	packages/@n8n/typeorm/src/metadata/EntityMetadata.ts:716 EntityMetadata.findColumnsWithPropertyPath	1	1	1	0	10	10	1
+sig	EntityMetadata.findColumnsWithPropertyPath propertyPath	packages/@n8n/typeorm/src/metadata/EntityMetadata.ts:716 EntityMetadata.findColumnsWithPropertyPath	1	1	1	0	10	10	1
+nbr	EntityMetadata.findColumnsWithPropertyPath EntityMetadata.difference	packages/@n8n/typeorm/src/metadata/EntityMetadata.ts:716 EntityMetadata.findColumnsWithPropertyPath	1	>50	>50	0	10	10	1
+bare	SizingMatrix	packages/testing/playwright/utils/benchmark/sizing-matrix.ts:95 SizingMatrix	1	1	1	0	6	6	1
+sig	SizingMatrix Record ShapeResult	packages/testing/playwright/utils/benchmark/sizing-matrix.ts:95 SizingMatrix	1	1	1	0	10	10	1
+nbr	SizingMatrix PercentileSummary	packages/testing/playwright/utils/benchmark/sizing-matrix.ts:95 SizingMatrix	1	2	2	0	10	10	1
+bare	AgentValidationService.collectToolIssues	packages/cli/src/modules/agents/agent-validation.service.ts:503 AgentValidationService.collectToolIssues	1	1	1	0	10	10	1
+nbr	AgentValidationService.collectToolIssues AgentValidationService.constructor	packages/cli/src/modules/agents/agent-validation.service.ts:503 AgentValidationService.collectToolIssues	1	1	1	0	10	10	1
+bare	LazyRuntimeWorkspaceResolver.current	packages/@n8n/instance-ai/src/workspace/lazy-runtime-workspace.ts:86 LazyRuntimeWorkspaceResolver.current	1	>50	>50	0	10	10	1
+sig	LazyRuntimeWorkspaceResolver.current RuntimeWorkspaceResolver	packages/@n8n/instance-ai/src/workspace/lazy-runtime-workspace.ts:86 LazyRuntimeWorkspaceResolver.current	1	>50	>50	0	10	10	1
+nbr	LazyRuntimeWorkspaceResolver.current LazyRuntimeSandbox LazyRuntimeFilesystem.readdir	packages/@n8n/instance-ai/src/workspace/lazy-runtime-workspace.ts:86 LazyRuntimeWorkspaceResolver.current	1	>50	>50	0	10	10	1
+bare	SuspendedToolResult	packages/@n8n/agents/src/runtime/tools/tool-adapter.ts:30 SuspendedToolResult	1	1	1	0	5	5	1
+sig	SuspendedToolResult Symbol	packages/@n8n/agents/src/runtime/tools/tool-adapter.ts:30 SuspendedToolResult	1	1	1	0	10	10	1
+nbr	SuspendedToolResult toAiSdkTools	packages/@n8n/agents/src/runtime/tools/tool-adapter.ts:30 SuspendedToolResult	1	1	1	0	8	8	1
+bare	InstanceAiThreadGrantRepository.findKeys	packages/cli/src/modules/instance-ai/repositories/instance-ai-thread-grant.repository.ts:25 InstanceAiThreadGrantRepository.findKeys	1	>50	>50	0	3	3	1
+nbr	InstanceAiThreadGrantRepository.findKeys InstanceAiThreadGrantRepository.constructor	packages/cli/src/modules/instance-ai/repositories/instance-ai-thread-grant.repository.ts:25 InstanceAiThreadGrantRepository.findKeys	1	>50	>50	0	10	10	1
+bare	getFormTriggerDetails	packages/cli/src/modules/mcp/tools/webhook-utils.ts:154 getFormTriggerDetails	1	1	1	0	3	3	1
+sig	getFormTriggerDetails header footer	packages/cli/src/modules/mcp/tools/webhook-utils.ts:154 getFormTriggerDetails	1	1	1	0	10	10	1
+nbr	getFormTriggerDetails getChatTriggerDetails formatCredentialRequirement	packages/cli/src/modules/mcp/tools/webhook-utils.ts:154 getFormTriggerDetails	1	1	1	0	6	6	1
+bare	SchemaRegistryOptions	packages/nodes-base/nodes/Kafka/utils.ts:114 SchemaRegistryOptions	1	1	1	0	4	4	1
+sig	SchemaRegistryOptions password	packages/nodes-base/nodes/Kafka/utils.ts:114 SchemaRegistryOptions	1	1	1	0	10	10	1
+nbr	SchemaRegistryOptions runWithHeartbeat	packages/nodes-base/nodes/Kafka/utils.ts:114 SchemaRegistryOptions	1	1	1	0	6	6	1
+bare	BuilderCreditsPushMessage	packages/@n8n/api-types/src/push/builder-credits.ts:1 BuilderCreditsPushMessage	1	1	1	0	3	3	1
+nbr	BuilderCreditsPushMessage builder-credits	packages/@n8n/api-types/src/push/builder-credits.ts:1 BuilderCreditsPushMessage	1	1	1	0	10	10	1
+bare	ScheduledTaskRepository.deletePendingByJobIds	packages/@n8n/db/src/repositories/scheduled-task.repository.ts:207 ScheduledTaskRepository.deletePendingByJobIds	1	1	1	1	10	10	1
+sig	ScheduledTaskRepository.deletePendingByJobIds jobIds manager	packages/@n8n/db/src/repositories/scheduled-task.repository.ts:207 ScheduledTaskRepository.deletePendingByJobIds	1	1	1	0	10	10	1
+nbr	ScheduledTaskRepository.deletePendingByJobIds ScheduledTaskRepository.completeExpired	packages/@n8n/db/src/repositories/scheduled-task.repository.ts:207 ScheduledTaskRepository.deletePendingByJobIds	1	1	1	0	10	10	1
+bare	SecretsProviderConnectionModal	packages/testing/playwright/pages/components/SecretsProviderConnectionModal.ts:13 SecretsProviderConnectionModal	1	1	1	0	2	2	1
+sig	SecretsProviderConnectionModal BaseModal	packages/testing/playwright/pages/components/SecretsProviderConnectionModal.ts:13 SecretsProviderConnectionModal	1	1	1	0	10	10	1
+nbr	SecretsProviderConnectionModal SecretsProviderConnectionModal.selectScope SecretsProviderConnectionModal.selectProviderType	packages/testing/playwright/pages/components/SecretsProviderConnectionModal.ts:13 SecretsProviderConnectionModal	1	1	1	0	7	7	1
+bare	BuildExpectationAggregation	packages/@n8n/instance-ai/evaluations/types.ts:448 BuildExpectationAggregation	1	1	1	0	7	7	1
+nbr	BuildExpectationAggregation EventOutcome	packages/@n8n/instance-ai/evaluations/types.ts:448 BuildExpectationAggregation	1	1	1	0	10	10	1
+bare	resolveNodeName	packages/@n8n/workflow-sdk/src/expression/index.ts:76 resolveNodeName	2	1	1	0	9	9	1
+sig	resolveNodeName z_$	packages/@n8n/workflow-sdk/src/expression/index.ts:76 resolveNodeName	2	1	1	0	9	9	1
+nbr	resolveNodeName formatPathSegment	packages/@n8n/workflow-sdk/src/expression/index.ts:76 resolveNodeName	2	2	2	0	10	10	1
+bare	getParentConnections	packages/@n8n/ai-workflow-builder.ee/src/tools/get-node-context.tool.ts:91 getParentConnections	2	2	2	0	10	10	1
+nbr	getParentConnections classifyNode GetNodeContextOutput	packages/@n8n/ai-workflow-builder.ee/src/tools/get-node-context.tool.ts:91 getParentConnections	2	4	4	0	10	10	1
+bare	N8nChatIntegration.executeAction	packages/cli/src/modules/agents/integrations/platforms/n8n-chat-integration.ts:75 N8nChatIntegration.executeAction	4	>50	>50	0	10	10	1
+sig	N8nChatIntegration.executeAction adapter	packages/cli/src/modules/agents/integrations/platforms/n8n-chat-integration.ts:75 N8nChatIntegration.executeAction	4	>50	>50	0	10	10	1
+nbr	N8nChatIntegration.executeAction n8n-chat-integration	packages/cli/src/modules/agents/integrations/platforms/n8n-chat-integration.ts:75 N8nChatIntegration.executeAction	4	>50	>50	0	10	10	1
+bare	parseMySqlError	packages/nodes-base/nodes/MySql/v2/helpers/utils.ts:196 parseMySqlError	1	1	1	0	4	4	1
+nbr	parseMySqlError prepareErrorItem	packages/nodes-base/nodes/MySql/v2/helpers/utils.ts:196 parseMySqlError	1	4	4	0	10	10	1
+bare	PublicApiHelper.getApiHeaders	packages/testing/playwright/services/public-api-helper.ts:90 PublicApiHelper.getApiHeaders	1	1	1	0	9	9	1
+sig	PublicApiHelper.getApiHeaders apiKey	packages/testing/playwright/services/public-api-helper.ts:90 PublicApiHelper.getApiHeaders	1	>50	>50	0	10	10	1
+nbr	PublicApiHelper.getApiHeaders ApiKey PublicApiHelper.getExecutionRaw	packages/testing/playwright/services/public-api-helper.ts:90 PublicApiHelper.getApiHeaders	1	>50	>50	0	10	10	1
+bare	License.hasFeatureInCert	packages/cli/src/license.ts:288 License.hasFeatureInCert	1	1	1	0	10	10	1
+sig	License.hasFeatureInCert false useLogger	packages/cli/src/license.ts:288 License.hasFeatureInCert	1	1	1	0	10	10	1
+nbr	License.hasFeatureInCert License.onExpirySoon License.getMainPlan	packages/cli/src/license.ts:288 License.hasFeatureInCert	1	>50	>50	0	10	10	1
+bare	AgentEvalsController	packages/cli/src/modules/agent-evals/agent-evals.controller.ts:57 AgentEvalsController	1	1	1	0	1	1	1
+nbr	AgentEvalsController AgentEvalsController.constructor AgentEvalsController.cancelRun	packages/cli/src/modules/agent-evals/agent-evals.controller.ts:57 AgentEvalsController	1	1	1	0	10	10	1
+bare	BaseQueryRunner.afterMigration	packages/@n8n/typeorm/src/query-runner/BaseQueryRunner.ts:131 BaseQueryRunner.afterMigration	4	4	4	0	10	10	1
+nbr	BaseQueryRunner.afterMigration BaseQueryRunner.getTable	packages/@n8n/typeorm/src/query-runner/BaseQueryRunner.ts:131 BaseQueryRunner.afterMigration	4	>50	>50	0	10	10	1

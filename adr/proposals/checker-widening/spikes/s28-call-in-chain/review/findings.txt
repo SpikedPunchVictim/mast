@@ -1,0 +1,91 @@
+s28 review: the adversarial review of the call-in-chain change, made before it was committed
+(2026-10-11), against a build of the working tree as it stood then. Each wrong edge below was
+run again by the author, on a project of their own (author/), before anything was changed.
+
+What is here
+  proj2/ proj3/ proj5/ proj6/   the review's scratch projects, stored as *.txt. proj2 is one
+                   function per call statement, since an edge is stored once per caller and
+                   target and a wrong site hides behind a right one in the same function.
+  author/          the author's project: one file per finding (a1 to a6), and probe.mjs, which
+                   prints the compiler's target of each call.
+  scripts/         run.sh (index with both builds, probe, compare), dump.sh, probe2.mjs,
+                   compare.mjs, split.mjs; scen2.mjs with scenarios3.mjs (34 edit sequences,
+                   each with the caller sorting before and after the file it reads, compared
+                   with a full index after every step); mutate2.mjs and mutbuild.mjs (38
+                   one-line mutations); pins.mjs (the author's: 15 mutations against the two
+                   chain test files after the fixes).
+                   Absolute paths are replaced with $T (the scratch root) and $R (the repo),
+                   so a script has to have them put back before it runs.
+  out/             <proj>.tsc.out.txt   the compiler's target of each call site (840, 156, 55
+                                        and 5 lines: 1,056)
+                   <proj>.new.cmp.txt   the build under review against it; MAST-ONLY lines are
+                                        edges the compiler does not have
+                   <proj>.head.cmp.txt  the same for the review's build of 7712ff8
+                   <proj>.fixed.cmp.txt the same for the build after the fixes
+                   scen3.out.txt, mutate2.out.txt, mutate2.wide.out.txt, pins.out.txt
+
+MAST-ONLY lines, per project: under review / 7712ff8 / after the fixes
+  proj2  24 / 8 / 5        proj3  22 / 3 / 5        proj5  3 / 0 / 0        proj6  2 / 2 / 2
+
+Wrong edges the review found (mast has an edge, the compiler another target or none)
+
+  A1  `await a.b<T>().m()`: the `await` was read as on the     run again: yes. Fixed before the
+      step `b`, the grammar reading `(await a.b)<T>()` (D103)   commit; no ledger row, the edge
+                                                                was never committed
+  A2  a method declared in two bodies of one name (an           run again: yes, for the quoted
+      interface twice, a class and an interface), or under a    overload; the two-body cases by
+      quoted or computed name beside a plain one, read from     the review's own projects after
+      the one declaration that stored a type                    the fix. Fixed before the commit
+  A3  a subclass that declares the method under a quoted or     run again: yes. D183, fixed. The
+      a computed name                                           first hop was wrong on 7712ff8
+  A4  a member typed `T & X` or `this & X`                      run again: yes. D184, fixed. The
+                                                                field form was wrong on 7712ff8
+  A5  an awaited step whose type has a `then`                   run again: yes. Fixed for a step
+                                                                of a chain. D185, open, for
+                                                                `(await x).m()` with no chain,
+                                                                wrong on 7712ff8
+  A2/A3 through a module augmentation in another file           run again: yes. D186, OPEN. The
+                                                                first hop was wrong on 7712ff8;
+                                                                this change adds the second
+
+What is left MAST-ONLY after the fixes (out/*.fixed.cmp.txt, 12 lines)
+  8  module augmentation (aug_1, v_6, h3, h8: two edges each)   D186
+  2  `(await x).run()` on a type with a `then` (proj6)          D185
+  1  `a.tag`x`.run()` (sx_16)                                   not wrong: the probe does not
+                                                                visit a tagged template
+  1  `o.g(1)` where `['g'](x: number)` and `g(x: string)`       the edge is to the row `NoRet.g`,
+     are overloads (o8)                                         and the compiler names the
+                                                                `['g']` signature, which has a
+                                                                row of its own name. Both are
+                                                                declarations of the one method
+                                                                (the author's reading of the
+                                                                line; not probed further); on
+                                                                7712ff8 too. Not changed
+
+Lost edges: none found (the repo's own src: 1,315 edge lines with each build, by the
+review's count).
+Not run again by the author; the corpus cards answer it on five corpora.
+
+Incremental against full: 68 scenarios, 240 states, none differ (out/scen3.out.txt). Made
+before the fixes and not run again after them; the fixes change what the extractor stores
+and one check in the walk, and no part of the repair.
+
+Mutations. Of the review's 38, 17 survived the tests as they were. After the fixes and the
+tests added with them, the author's 15 (out/pins.out.txt) are all killed: the five the review
+showed to be real (X04, X09, X10, X24, P06), eight on the fixes, and two on what was already
+pinned. Not pinned, by the review's own reading:
+  X03  `if (awaited || called) return null` was dead code. Removed.
+  X01  the `!awaited` in the D103 branch: the mutant only adds a right edge for a double await.
+  X15, X27  no observable difference on any project.
+  X05, X06, X11, X12  differ only on code that does not compile.
+  P08, P09, P12  `is_self`, `awaited` and `is_call` in the comparison of member types: no
+       scenario differs without them. They change only when the owner's file is written,
+       which already queues its readers. Kept; which of "redundant" and "case not
+       constructed" is not known.
+  P10  two stored types for one member, the first taken: reachable before the fix by an
+       interface declared twice; now no return type is stored for such an owner. Whether
+       a test still fails without the check was not run.
+
+What the review did not check: any real corpus, the scorecard and its fixture, `pnpm gate`,
+`.mjs` and `.cjs` files, classes inside a namespace or a function body (they have no rows),
+`declare global`, the watcher and `mast serve`, and the spec text beyond its diff.

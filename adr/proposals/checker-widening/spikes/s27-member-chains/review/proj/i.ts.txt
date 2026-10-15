@@ -1,0 +1,53 @@
+import { Tool, Other, Third, SubTool } from './lib/tool';
+import { Holder, Wrapper, getWrapper, getAny } from './lib/holder';
+import { Req } from './lib/req';
+
+const cfg = new Holder();
+let cfg2: Holder = new Holder();
+// a module-level value under a parameter or local of the same name
+export function q01(cfg: Wrapper): void { cfg.tool.run(); }
+export function q02(cfg: any): void { cfg.tool.run(); }
+export function q03({ cfg }: { cfg: Wrapper }): void { cfg.tool.run(); }
+export const q04 = (cfg: any): void => cfg.tool.run();
+export function q05(): void { cfg.tool.run(); }
+export function q06(): void { cfg2.tool.run(); }
+export function q07(): void { [getWrapper()].forEach((cfg) => cfg.tool.run()); }
+export function q08(): void { [getWrapper()].forEach(function (cfg) { cfg.tool.run(); }); }
+export function q09(...cfg: Wrapper[]): void { (cfg as any).tool.run(); }
+export function q10(cfg2 = getWrapper()): void { cfg2.tool.run(); }
+export function q11(): void { for (const cfg of [getWrapper()]) cfg.tool.run(); }
+export function q12(): void { for (const cfg in { a: 1 }) (cfg as any).tool.run(); }
+export function q13(): void { try { } catch (cfg: any) { cfg.tool.run(); } }
+export function q14(): void { const [cfg] = [getWrapper()]; cfg.tool.run(); }
+export function q15(): void { function cfg(): void {} (cfg as any).tool.run(); }
+// order and blocks
+export function q16(h: Wrapper): void { h.tool.run(); { const h = new Holder(); void h; } }
+export function q17(): void { const h = getWrapper(); { const h = new Holder(); void h; } h.tool.run(); }
+export function q18(): void { const h = new Holder(); { const h = getWrapper(); h.tool.run(); } }
+export function q19(x: boolean): void { let h = new Holder(); if (x) { h.tool.run(); } }
+export function q20(): void { for (let h = new Holder(); ;) { void h; break; } const h = getWrapper(); h.tool.run(); }
+export function q21(x: number): void { switch (x) { case 1: { const h = new Holder(); void h; break; } default: { const h = getWrapper(); h.tool.run(); } } }
+export function q22(): void { const h = new Holder(), g = getWrapper(); g.tool.run(); h.tool.run(); }
+export function q23(): void { if (Math.random()) { var h = new Holder(); } else { var h = new Holder(); } h.tool.run(); }
+export function q24(): void { const w = getWrapper(); const h = w; h.tool.run(); }
+export function q25(): void { const h = new Wrapper(); const fn = (): void => { const h = new Holder(); void h; }; fn(); h.tool.run(); }
+export function q26(): void { const h = new Holder(); const fn = (h: Wrapper): void => { h.tool.run(); }; fn(getWrapper()); }
+// a class expression and a function expression that name themselves
+export const q27 = class Holder { static shared = new Other(); m(): void { Holder.shared.run(); } };
+export const q28 = function Holder(): void { (Holder as any).shared.run(); };
+export const q29 = class Wrapper { holder = getWrapper(); m(w: Wrapper): void { w.holder.tool.run(); } };
+// an interface of another module, augmented in a file that imports a class of the same name
+declare module 'external-lib' { interface Req { user: Other } }
+export function q30(r: Req): void { r.user.run(); }
+declare global { interface Holder { tool: Other } }
+export function q31(h: Holder): void { h.tool.run(); }
+// object literal and its methods
+export function q32(h: Holder): unknown { return { h: getWrapper(), m(): void { h.tool.run(); }, n: (): void => h.tool.run() }; }
+// generators, async, getters
+export class Q33 { h: Holder = new Holder(); *g(): Generator<void> { yield this.h.tool.run(); } async a(): Promise<void> { await this.h.tool.run(); } get v(): void { return this.h.tool.run(); } set v(x: Wrapper) { x.tool.run(); } }
+// a labelled call in a template and as an argument
+export function q34(h: Holder, w: Wrapper): void { String(w.tool.run()); `${h.tool.run()}`; }
+// the same name read as a type and declared as a value in the function
+export function q35(h: Holder): void { const Holder = getWrapper(); h.tool.run(); Holder.tool.run(); }
+// a parameter declared with the name of a class and used as the class in a nested function
+export function q36(): void { const f = (): void => { Holder.shared.run(); }; const Holder = getWrapper(); f(); }

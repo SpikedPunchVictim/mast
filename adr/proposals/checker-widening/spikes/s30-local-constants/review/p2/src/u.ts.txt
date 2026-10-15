@@ -1,0 +1,74 @@
+import { Tool, Other, SubTool, Holder, FakeHolder, SubHolder, Maker, Fake, Res } from './types.js';
+import * as nsb from './nsb.js';
+export class UA { tool!: Tool; run(): void {} same(): Tool { return new Tool(); } }
+export class UB extends UA { }
+export class UC { tool!: Tool; run(): void {} }
+export class UD { tool!: Other; }
+export function u01({ tool }: UA | UB): void { tool.run(); }
+export function u02({ tool }: UA | UC): void { tool.run(); }
+export function u03({ tool }: UA | UD): void { tool.run(); }
+export function u04(x: UA | UB): void { const { tool } = x; tool.run(); }
+export function u05(x: UA | UB): void { const t = x.tool; t.run(); }
+export function u06(x: UA | UB): void { const s = x; s.run(); }
+export function u07(x: UA | UB): void { const s = x; s.tool.run(); }
+export function u08(x: UA | UB): void { const t = x.same(); t.run(); }
+export function u09({ tool }: UA | UB): void { const t = tool; t.run(); }
+export function u10({ tool }: UA | UB): void { tool.next().run(); }
+export function u11({ tool }: UA | null): void { tool.run(); }
+export function u12({ tool }: UA | undefined = new UA()): void { tool.run(); }
+export function u13({ tool }: Holder | SubHolder): void { tool.run(); }
+export function u14({ tool }: UB | UA): void { tool.run(); }
+export function u15(x: UA | UB): void { x.run(); }
+export function u16(x: UA | UB): void { x.tool.run(); }
+export function n01({ tool }: nsb.Holder): void { tool.run(); }
+export function n02(h: nsb.Holder): void { const { tool } = h; tool.run(); }
+export function n03(h: nsb.Holder): void { const t = h.tool; t.run(); }
+export function n04(h: nsb.Holder): void { h.tool.run(); }
+export function n05(m: nsb.Maker): void { const t = m.make(); t.run(); }
+export function n06(): void { const m = new nsb.Maker(); const t = m.make(); t.run(); }
+export function n07(): void { const t = new nsb.Maker().make(); t.run(); }
+export class G<Holder extends FakeHolder, Maker extends Fake> {
+  a({ tool }: Holder): void { tool.run(); }
+  b(m: Maker): void { const t = m.make(); t.run(); }
+  c(h: Holder): void { const { tool } = h; tool.run(); }
+  d(h: Holder): void { const t = h.tool; t.run(); }
+}
+export class SF {
+  tool!: Tool; static tool: Other;
+  static sarrow = (): void => { const { tool } = this; tool.run(); };
+  static sinit = ((): void => { const t = this.tool; t.run(); })();
+  iarrow = (): void => { const { tool } = this; tool.run(); };
+  iinit = ((): void => { const t = this.tool; t.run(); })();
+  static get sg(): number { const t = this.tool; t.run(); return 1; }
+  static set ss(v: number) { const { tool } = this; tool.run(); void v; }
+  m(x = ((): number => { const s = this; s.tool.run(); return 1; })()): void { void x; }
+  static sm(x = ((): number => { const s = this; s.tool.run(); return 1; })()): void { void x; }
+  static sn(): void { const f = (): void => { const s = this; s.tool.run(); }; void f; }
+  static so(): void { const s = this; const f = (): void => { s.tool.run(); }; void f; }
+}
+export const KE = class { tool!: Other; f(): void { const { tool } = this; tool.run(); } g(h: Holder): void { const t = h.tool; t.run(); } };
+export const lit = { tool: new Other(), f(h: Holder): void { const t = h.tool; t.run(); }, g: (h: Holder): void => { const { tool } = h; tool.run(); }, h({ tool }: Holder): void { tool.run(); } };
+export async function f3a(r: Res): Promise<void> { (await r).run(); }
+export async function f3b(h: Holder): Promise<void> { (await h.res).run(); }
+export async function f3c(h: Holder): Promise<void> { const r = h.res; (await r).run(); }
+export async function f3d({ res }: Holder): Promise<void> { (await res).run(); }
+export async function f3e(h: Holder): Promise<void> { const r = h.res; const t = await r; t.run(); }
+export async function f3f(r: Res): Promise<void> { const s = r; (await s).run(); }
+export function b34(m: Maker, k: Fake, c: boolean): void { if (c) { const t = m.make(); t.run(); } else { const m = k; const t = m.make(); void t; } }
+export function b35(m: Maker, k: Fake, c: boolean): void { if (c) { const t = m.make(); void t; } else { const m = k; const t = m.make(); t.run(); } }
+export function b36(m: Maker, k: Fake, c: boolean): void { const t = m.make(); if (c) { const m = k; void m; } else { t.run(); } }
+export function b37(m: Maker, k: Fake, c: boolean): void { const t = m.make(); if (c) { const m = k; void m; } t.run(); }
+export function b38(m: Maker, k: Fake): void { const t = m.make(); const g = (m: Fake): void => { void m; }; t.run(); void g; void k; }
+export function b39(m: Maker, k: Fake): void { const g = (m: Fake): Other => { const t = m.make(); return t; }; const t = m.make(); t.run(); void g; void k; }
+export function b40(m: Maker, k: Fake): void { const g = (): void => { const t = k.make(); void t; }; const t = m.make(); t.run(); void g; }
+export function b41(m: Maker, k: Fake): void { const g = (): void => { const t = k.make(); t.run(); }; const t = m.make(); void t; void g; }
+export function b42(m: Maker, k: Fake): void { for (const t of [k.make()]) { void t; } for (const t = m.make(); ;) { t.run(); break; } }
+export function b43(m: Maker, k: Fake): void { const t = m.make(); try { throw k; } catch (t) { (t as Other).run(); } void t; }
+export function b44(m: Maker, k: Fake): void { const { make: t } = { make: k }; t.make(); void m; }
+export function b45(m: Maker, k: Fake): void { const o = { m: k }; const t = o.m.make(); t.run(); void m; }
+export function b46(m: Maker, k: Fake): void { const o = { m }; const { m: t } = o; t.make(); void k; }
+export function forHead(k: Fake, j: Maker): void { for (const m = k, t = m.make(); ;) { const m = j; void m; t.run(); break; } }
+export function forHead2(k: Fake, j: Maker): void { for (const m = k; ;) { const t = m.make(); { const m = j; void m; t.run(); } break; } }
+export function parenWhole(m: Maker): void { const s = (m); s.make(); }
+export function bangWhole(m: Maker): void { const s = m!; s.make(); }
+export function thisWhole(this: Maker): void { const s = (this); s.make(); }

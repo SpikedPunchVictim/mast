@@ -1,0 +1,61 @@
+{
+ "spike": "checker-widening s40 identity-new",
+ "root": ".",
+ "tsconfig": "tsconfig.json",
+ "prefix": "",
+ "files_in_the_program_from_the_corpus": 1,
+ "method_calls_read": 9,
+ "sites_whose_receiver_is_set_from_a_call_returning_its_own_parameter": {
+  "this.field.m()": 4,
+  "ident.m()": 3,
+  "expr.m()": 1
+ },
+ "those_sites_by_how_the_argument_is_written": {
+  "new X(…)": 8
+ },
+ "new_X_sites_the_rule_refuses": {
+  "a type argument at the call": 1,
+  "the type parameter is read from something else as well": 1
+ },
+ "new_X_sites_with_no_edge": {
+  "no member m on X or a parent": 2
+ },
+ "new_X_sites_with_an_edge": {
+  "the compiler names another declaration": 2,
+  "the compiler names the same method": 2
+ },
+ "right_by_where_the_method_is_declared": {
+  "declared by X": 2
+ },
+ "right_by_receiver_form_and_callee": {
+  "expr.m() | keep": 1,
+  "this.field.m() | this.reg": 1
+ },
+ "wrong_sites": [
+  {
+   "file": "src/a.ts",
+   "line": 8,
+   "start_line": 8,
+   "predicted": "src/a.ts:A.m",
+   "form": "this.field.m()",
+   "callee": "this.reg",
+   "compiler": "src/a.ts:B.m",
+   "text": "this.b.m()"
+  },
+  {
+   "file": "src/a.ts",
+   "line": 12,
+   "start_line": 12,
+   "predicted": "src/a.ts:A.m",
+   "form": "ident.m()",
+   "callee": "keep",
+   "compiler": "src/a.ts:B.m",
+   "text": "b.m()"
+  }
+ ],
+ "lacking_pair_records_read": 0,
+ "lacking_pairs_whose_first_site_the_rule_places_on_the_pairs_target": 0,
+ "those_by_the_classifiers_verdict": {},
+ "those_by_the_classifiers_factory": {},
+ "all_records_by_factory_top": {}
+}

@@ -1,0 +1,6 @@
+MAST-ONLY src/js2.js:38	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from k7]
+   tsc: src/types.ts:Other.run@2
+   src: /** @type {Other} */ (h.tool).run();
+MAST-ONLY src/u.ts:51	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from f3a]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function f3a(r: Res): Promise<void> { (await r).run(); }

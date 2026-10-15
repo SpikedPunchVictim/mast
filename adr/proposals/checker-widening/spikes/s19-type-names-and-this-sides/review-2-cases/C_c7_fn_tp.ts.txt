@@ -1,0 +1,10 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export function wrap<Store extends Alt>(): unknown {
+  @Dec((s: Store) => s.c1())
+  class In<Q> { @Dec((s: Store) => s.c2()) m(): void {} }
+  return In;
+}
+@Dec((s: Store) => s.c3())
+export class Top { @Dec(function <Store extends Alt>(s: Store) { s.c4(); }) m(): void {} }

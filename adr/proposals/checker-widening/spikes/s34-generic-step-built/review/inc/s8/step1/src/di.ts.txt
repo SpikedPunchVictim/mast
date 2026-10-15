@@ -1,0 +1,2 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export function make<T>(name: string | Ctor<T>, type?: Ctor<T>): T { return name as never; }

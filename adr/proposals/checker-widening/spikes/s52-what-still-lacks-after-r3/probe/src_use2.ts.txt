@@ -1,0 +1,16 @@
+import { obsR, obsPlain, obsOne, plainKeys, StaticKeys, exprHolder, HasExprs, obs } from './lib.js';
+export class H2 {
+  private readonly _a = obsR(1);
+  private readonly _b = obsPlain();
+  private readonly _c = obsOne(1);
+  private readonly _d = obs(1);
+  ta() { return this._a.get(); }
+  tb() { this._b.set(1); return this._b.get(); }
+  tc() { return this._c.get(); }
+  td() { return this._d.get(); }
+}
+export function u1(s: string) { return plainKeys.one.bindTo(s); }
+export function u2(s: string) { return StaticKeys.one.bindTo(s); }
+export function u3() { return exprHolder.one.negate(); }
+export function u4(h: HasExprs) { return h.one.negate(); }
+export function u5() { const o = obs(1); return o.get(); }

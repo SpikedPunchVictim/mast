@@ -1,0 +1,3 @@
+import type { OmitFirst, Thenable } from './types.js';
+export function anOmitFirst(o: OmitFirst): void { o.helpers.getBinary('x'); }
+export async function awaitedWithAThen(t: Thenable): Promise<void> { (await t.helpers).request('x'); }

@@ -1,0 +1,3 @@
+import makeDefault, { make, A, B } from './lib';
+export const RTsx = make<A>('a');
+export const RDef = makeDefault<B>('b');

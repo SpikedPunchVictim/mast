@@ -1,0 +1,10 @@
+export class Model {
+  static s(): void {}
+  i(): void {}
+  static create<T extends typeof Model>(this: T): void { this.s(); }
+  me<T extends Model>(this: T): void { this.i(); }
+  static inst<T extends Model>(this: T): void { this.i(); }
+  static ctor<T extends Model>(this: new () => T): void { new this().i(); }
+  unconstrained<T>(this: T): void { (this as unknown as Model).i(); }
+  viaU<T extends U, U extends Model>(this: T): void { this.i(); }
+}

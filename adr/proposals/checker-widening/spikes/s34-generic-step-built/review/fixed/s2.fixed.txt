@@ -1,0 +1,8 @@
+step 0 (step0): same  [4 calls: src/impl.ts:A.run@1 src/impl.ts:A.run@1 ]
+step 1 (step1): same  [2 calls: ]
+step 2 (step2): same  [4 calls: src/impl.ts:A.run@1 src/impl.ts:A.run@1 ]
+step 3 (step3): same  [4 calls: src/impl.ts:B.run@1 src/impl.ts:B.run@1 ]
+step 4 (step4): same  [4 calls: src/impl.ts:B.run@1 src/impl.ts:B.run@1 ]
+step 5 (step5): same  [2 calls: ]
+step 6 (step6): same  [2 calls: ]
+step 7 (step7): same  [4 calls: src/impl.ts:B.run@1 src/impl.ts:B.run@1 ]

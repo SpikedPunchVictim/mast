@@ -1,0 +1,24 @@
+vscode 65f2c060, call pairs in no bucket in the card of d7fe019 and `wrong` or `unjudged` in the card of this build.
+
+wrong (12): the receiver is annotated `X | undefined` or `X | null` and narrowed by a guard before the call
+src/vs/workbench/api/browser/mainThreadEditor.ts:MainThreadTextEditor.insertSnippet > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/callHierarchy/browser/callHierarchy.contribution.ts:CallHierarchyController.constructor > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/comments/browser/commentsController.ts:CommentController.beginCompute > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/comments/browser/commentsController.ts:CommentController.beginComputeCommentingRanges > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/comments/browser/commentsController.ts:CommentController.onModelChanged > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/comments/browser/commentsInputContentProvider.ts:CommentsInputContentProvider.constructor > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/languageStatus/browser/languageStatus.ts:LanguageStatus._createViewModel > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/notebook/browser/contrib/find/notebookFind.ts:openFindWidget > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/notebook/browser/view/cellParts/cellContextKeys.ts:CellContextKeyManager.updateForEditState > src/vs/workbench/contrib/notebook/browser/notebookBrowser.ts:ICellViewModel.getEditState
+src/vs/workbench/contrib/output/browser/outputView.ts:FilterController.constructor > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/contrib/typeHierarchy/browser/typeHierarchy.contribution.ts:TypeHierarchyController.startTypeHierarchyFromEditor > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+src/vs/workbench/services/history/browser/historyService.ts:EditorNavigationStack.notifyNavigation > src/vs/workbench/common/editor.ts:IEditorPane.getSelection
+
+unjudged (7): caller and callee are classes declared in a namespace, which the reference does not read
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.allSourceFiles > ...:ImportedByState.addTraversed
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.allSourceFiles > ...:ImportedByState.isTraversed
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.allSourceFiles > ...:ImportedByState.markComplete
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.entries > ...:ImportedByState.getImportedBy
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.entries > ...:ImportedByState.imports
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.entries > ...:ImportedByState.isComplete
+extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.entries > ...:ImportedByState.isOutdated

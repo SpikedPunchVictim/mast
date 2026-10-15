@@ -1,0 +1,15 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+@Dec((s: Store) => s.c1())
+class Box<Store extends Alt> {
+  @Dec((s: Store) => s.c2())
+  m(@Dec((s: Store) => s.c3()) p: number): void {}
+  constructor(@Dec((s: Store) => s.c4()) private q: number) {}
+  @Dec((s: Store) => s.c5())
+  field = 1;
+  @Dec((s: Store) => s.c6())
+  static sm(): void {}
+  static sm2(@Dec((s: Store) => s.c7()) p: number): void {}
+}
+export const b = Box;

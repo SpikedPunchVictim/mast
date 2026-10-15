@@ -1,0 +1,3 @@
+export { Tool as Renamed, Other } from './tool.js';
+export * from './syntax.js';
+export { default as Def } from './deflt.js';

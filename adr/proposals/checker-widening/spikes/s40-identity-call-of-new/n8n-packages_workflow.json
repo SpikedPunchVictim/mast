@@ -1,0 +1,42 @@
+{
+ "spike": "checker-widening s40 identity-new",
+ "root": ".",
+ "tsconfig": "packages/workflow/tsconfig.json",
+ "prefix": "packages/workflow",
+ "files_in_the_program_from_the_corpus": 207,
+ "method_calls_read": 6994,
+ "sites_whose_receiver_is_set_from_a_call_returning_its_own_parameter": {
+  "ident.m()": 6
+ },
+ "those_sites_by_how_the_argument_is_written": {
+  "new X(…)": 6
+ },
+ "new_X_sites_the_rule_refuses": {
+  "a type argument at the call": 6,
+  "the callee has several declarations": 6,
+  "the type parameter is read from something else as well": 6
+ },
+ "new_X_sites_with_no_edge": {},
+ "new_X_sites_with_an_edge": {},
+ "right_by_where_the_method_is_declared": {},
+ "right_by_receiver_form_and_callee": {},
+ "wrong_sites": [],
+ "lacking_pair_records_read": 5080,
+ "lacking_pairs_whose_first_site_the_rule_places_on_the_pairs_target": 0,
+ "those_by_the_classifiers_verdict": {},
+ "those_by_the_classifiers_factory": {},
+ "all_records_by_factory_top": {
+  "(none)": 4697,
+  "useI18n": 124,
+  "this.obtainQueryRunner": 47,
+  "table.clone": 22,
+  "….get": 17,
+  "this.createPlannedTaskState": 16,
+  "trx.getRepository": 16,
+  "graph.clone": 7,
+  "….bind": 6,
+  "Promise.all": 5,
+  "….getImplementation": 5,
+  "….scoped": 5
+ }
+}

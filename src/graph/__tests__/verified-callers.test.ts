@@ -43,7 +43,7 @@ describe('verified_callers — end to end', () => {
     const [target] = await querySymbolByName(db, 'handleLogin', 'handler.ts');
     expect(target).toBeDefined();
 
-    const callers = await queryVerifiedCallers(db, target!.id, false);
+    const callers = await queryVerifiedCallers(db, [target!.id], false);
 
     expect(callers.length).toBeGreaterThan(0);
     const caller = callers.find((c) => c.caller_symbol === 'registerRoutes');
@@ -51,6 +51,55 @@ describe('verified_callers — end to end', () => {
     expect(caller!.file_path).toBe('routes.ts');
     expect(caller!.resolution).toBe('import');
     expect(caller!.context).toContain('handleLogin()');
+  });
+});
+
+describe('verified_callers — a decorator written as a call', () => {
+  let tmpDir: string;
+  let db: Db;
+
+  beforeAll(async () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-decorators-'));
+    writeFileSync(join(tmpDir, 'lib.ts'), [
+      'export function Service(): ClassDecorator { return () => undefined; }',
+      'export function Get(path: string): MethodDecorator { void path; return () => undefined; }',
+      '',
+    ].join('\n'));
+    writeFileSync(join(tmpDir, 'index.ts'), "export * from './lib';\n");
+    writeFileSync(join(tmpDir, 'users.ts'), [
+      "import { Service, Get } from './index';",
+      '@Service()',
+      'export class Users {',
+      "  @Get('/users')",
+      '  list(): void {}',
+      '}',
+      '@Service()',
+      'class Hidden {}',
+      'void Hidden;',
+      '',
+    ].join('\n'));
+    const config = resolveConfig({ projectRoot: tmpDir });
+    await runIndex(config, { incremental: false });
+    db = openDatabase(config.resolved_state_dir);
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const callersOf = async (name: string): Promise<string[]> => {
+    const [target] = await querySymbolByName(db, name, 'lib.ts');
+    const callers = await queryVerifiedCallers(db, [target!.id], false);
+    return callers.map((c) => `${c.caller_symbol} line ${String(c.line)}`).sort();
+  };
+
+  it('stores a class decorator as a call from the class, through a re-exporting index', async () => {
+    expect(await callersOf('Service')).toEqual(['Hidden line 7', 'Users line 2']);
+  });
+
+  it('stores a method decorator as a call from the method', async () => {
+    expect(await callersOf('Get')).toEqual(['Users.list line 4']);
   });
 });
 
@@ -130,8 +179,8 @@ export function registerRoutes(): void {
     expect(targetA).toBeDefined();
     expect(targetB).toBeDefined();
 
-    const callersOfA = await queryVerifiedCallers(db, targetA!.id, false);
-    const callersOfB = await queryVerifiedCallers(db, targetB!.id, false);
+    const callersOfA = await queryVerifiedCallers(db, [targetA!.id], false);
+    const callersOfB = await queryVerifiedCallers(db, [targetB!.id], false);
 
     // The import's own `resolved_path` (and, independently, the TypeScript
     // checker per the Q4b spike) both say moduleB — the edge must land there.
@@ -178,8 +227,8 @@ export function foo(): void {
     expect(decoyBar).toBeDefined();
     expect(callerBar).toBeDefined();
 
-    const callersOfCallerBar = await queryVerifiedCallers(db, callerBar!.id, false);
-    const callersOfDecoyBar = await queryVerifiedCallers(db, decoyBar!.id, false);
+    const callersOfCallerBar = await queryVerifiedCallers(db, [callerBar!.id], false);
+    const callersOfDecoyBar = await queryVerifiedCallers(db, [decoyBar!.id], false);
 
     expect(callersOfCallerBar.some((c) => c.caller_symbol === 'foo')).toBe(true);
     expect(callersOfDecoyBar.some((c) => c.caller_symbol === 'foo')).toBe(false);
@@ -236,8 +285,8 @@ export function registerRoutes(): void {
     expect(decoyTarget).toBeDefined();
     expect(realTarget).toBeDefined();
 
-    const callersOfReal = await queryVerifiedCallers(db, realTarget!.id, false);
-    const callersOfDecoy = await queryVerifiedCallers(db, decoyTarget!.id, false);
+    const callersOfReal = await queryVerifiedCallers(db, [realTarget!.id], false);
+    const callersOfDecoy = await queryVerifiedCallers(db, [decoyTarget!.id], false);
 
     expect(callersOfReal.some((c) => c.caller_symbol === 'registerRoutes')).toBe(true);
     expect(callersOfDecoy.some((c) => c.caller_symbol === 'registerRoutes')).toBe(false);
@@ -292,8 +341,8 @@ describe('verified_callers — named re-export sibling (Task 0 false-green regre
     expect(targetA).toBeDefined();
     expect(targetB).toBeDefined();
 
-    const barrelsOfA = await queryBarrelExports(db, targetA!.id, 'thing', targetA!.file_id);
-    const barrelsOfB = await queryBarrelExports(db, targetB!.id, 'thing', targetB!.file_id);
+    const barrelsOfA = await queryBarrelExports(db, [targetA!.id], 'thing', targetA!.file_id);
+    const barrelsOfB = await queryBarrelExports(db, [targetB!.id], 'thing', targetB!.file_id);
 
     // The re-export's own module specifier ('./moduleB/thing') says moduleB —
     // the edge must land there, not on the earlier-inserted decoy.
@@ -336,8 +385,54 @@ export function useExternal(): void {
     const [unrelatedTarget] = await querySymbolByName(db, 'externalHelper', 'unrelated.ts');
     expect(unrelatedTarget).toBeDefined();
 
-    const callers = await queryVerifiedCallers(db, unrelatedTarget!.id, false);
+    const callers = await queryVerifiedCallers(db, [unrelatedTarget!.id], false);
     expect(callers.some((c) => c.caller_symbol === 'useExternal')).toBe(false);
+  });
+});
+
+// D092: a `Type.method` call whose receiver type is neither imported by the
+// calling file nor declared in it used to be matched to the first symbol with
+// that name anywhere in the graph. Nothing stored tied the calling file to the
+// file it was matched in, so an incremental run could not put the edge back.
+// S9 (adr/proposals/incremental-graph-correctness/spikes/s9-call-fallback)
+// measured the match at 7 of 30,740 call edges on n8n, and it is gone.
+describe('verified_callers — a receiver type with no file evidence', () => {
+  let tmpDir: string;
+  let db: Db;
+
+  beforeAll(async () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'mast-no-evidence-'));
+    writeFileSync(join(tmpDir, 'widget.ts'), `export class Widget {\n  run(): void {}\n}\n`);
+    writeFileSync(
+      join(tmpDir, 'uses.ts'),
+      `export function byParameter(w: Widget): void {
+  w.run();
+}
+export function byConstruction(): void {
+  const w = new Widget();
+  w.run();
+}
+`,
+    );
+
+    db = openDatabase(tmpDir);
+    const widget = await populateFixture(db, tmpDir, 'widget.ts');
+    const uses = await populateFixture(db, tmpDir, 'uses.ts');
+    await insertEdges(db, 'widget.ts', widget.edges);
+    await insertEdges(db, 'uses.ts', uses.edges);
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('produces no verified edge, rather than linking to the one symbol that has the name', async () => {
+    const [run] = await querySymbolByName(db, 'Widget.run', 'widget.ts');
+    expect(run).toBeDefined();
+
+    const callers = await queryVerifiedCallers(db, [run!.id], false);
+    expect(callers.map((c) => c.caller_symbol)).toEqual([]);
   });
 });
 
@@ -400,7 +495,7 @@ describe('verified_callers — heuristic and checker edges coexist and dedupe', 
       .onConflict((oc) => oc.doNothing())
       .execute();
 
-    const callers = await queryVerifiedCallers(db, target!.id, false);
+    const callers = await queryVerifiedCallers(db, [target!.id], false);
     const heuristic = callers.find((c) => c.caller_symbol === 'viaImport');
     const checker = callers.find((c) => c.caller_symbol === 'viaChecker');
 
@@ -487,7 +582,7 @@ describe('verified_callers — this_method resolution scopes to the calling file
     const [target] = await querySymbolByName(db, 'Service.helper', 'service.ts');
     expect(target).toBeDefined();
 
-    const callers = await queryVerifiedCallers(db, target!.id, false);
+    const callers = await queryVerifiedCallers(db, [target!.id], false);
     const caller = callers.find((c) => c.caller_symbol === 'Service.caller');
     expect(caller).toBeDefined();
     expect(caller!.resolution).toBe('this_method');

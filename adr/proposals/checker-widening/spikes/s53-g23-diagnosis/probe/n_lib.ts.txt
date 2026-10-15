@@ -1,0 +1,13 @@
+export class Key<T> { bindTo(x: string): IKey<T> { return null as never; } isEqualTo(v: T): string { return ''; } }
+export interface IKey<T> { set(v: T): void }
+export namespace Ctx { export const flag = new Key<boolean>(); }
+export const flat = new Key<number>();
+export class Holder { static readonly one = new Key<number>(); }
+export interface IDisposable { dispose(): void }
+export interface Event<T> { (listener: (e: T) => unknown): IDisposable }
+export interface Token { readonly onCancel: Event<void>; onMeth(l: () => void): IDisposable; }
+export interface IProxyShape { $post(a: number): void }
+export class Registry { as<T>(id: string): T { return null as never; } }
+export const REG = new Registry();
+export interface IReg { register(x: string): void }
+export class Gen<M extends IDisposable> { readonly model!: M; }

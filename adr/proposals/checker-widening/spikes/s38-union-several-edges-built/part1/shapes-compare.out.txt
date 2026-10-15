@@ -1,0 +1,62 @@
+before: $T/s47/shapes.json
+after:  $T/s48/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                22        22        22         0         0         0         0
+edge: IMPLEMENTS                              1         1         1         0         0         0         0
+edge: PARENT_OF                             168       168       168         0         0         0         0
+edge: POTENTIAL_CALL                        313       258       254         4        55         0         0
+                                              .        +6        +6         .        -6         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       8         8         8         0         0         0         0
+file: indexed                                86        86        86         0         0         0         0
+import: named binding                       125       125       125         0         0         0         0
+import: the file it resolves to              58        58        58         0         0         0         0
+symbol flag: is_exported                    486       486       486         0         0         0         0
+symbol: class                                69        69        69         0         0         0         0
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                            198       198       198         0         0         0         0
+symbol: interface                            34        34        34         0         0         0         0
+symbol: method                              164       164       164         0         0         0         0
+symbol: one key, more than one row            0         6         0         0         0         0         6
+symbol: type                                 24        24        24         0         0         0         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: lacks -> agree (6)
+    packages/field-binding/src/box.ts:Box.viaEither > packages/field-binding/src/store.ts:Other.get
+    packages/field-binding/src/box.ts:Box.viaEither > packages/field-binding/src/store.ts:Store.get
+    packages/union-receiver/src/use.ts:another > packages/union-receiver/src/types.ts:Alone.getNode
+    packages/union-receiver/src/use.ts:another > packages/union-receiver/src/types.ts:Base.getNode
+    packages/union-receiver/src/use.ts:ownEach > packages/union-receiver/src/types.ts:Exec.own
+    packages/union-receiver/src/use.ts:ownEach > packages/union-receiver/src/types.ts:Load.own
+
+PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 48        48        48         0         0         0         0
+call edge, stored as field_type                   22        22        21         1         0         0         0
+                                                  +2        +2        +2         .         .         .         .
+call edge, stored as import                       38        38        38         0         0         0         0
+call edge, stored as new_expression                9         9         9         0         0         0         0
+call edge, stored as parameter_type               76        76        76         0         0         0         0
+                                                  +4        +4        +4         .         .         .         .
+call edge, stored as return_type                   7         7         6         1         0         0         0
+call edge, stored as same_file                     5         5         5         0         0         0         0
+call edge, stored as static_method                34        34        32         2         0         0         0
+call edge, stored as this_method                  19        19        19         0         0         0         0
+call written as expr.m(), other file              56        36        36         0        20         0         0
+call written as expr.m(), same file                1         1         1         0         0         0         0
+call written as f(), other file                   32        31        31         0         1         0         0
+call written as f(), same file                     5         5         5         0         0         0         0
+call written as ident.m(), other file             77        67        67         0        10         0         0
+call written as ident.m(), same file               6         6         6         0         0         0         0
+call written as new X(), other file               30        27        27         0         3         0         0
+call written as new X(), same file                21        21        21         0         0         0         0
+call written as this.field.m(), other file        18        14        14         0         4         0         0
+                                                   .        +2        +2         .        -2         .         .
+call written as this.field.m(), same file          6         6         6         0         0         0         0
+call written as this.m(), other file              36        20        20         0        16         0         0
+                                                   .        +4        +4         .        -4         .         .
+call written as this.m(), same file               21        20        20         0         1         0         0

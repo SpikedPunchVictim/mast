@@ -1,0 +1,21 @@
+MAST-ONLY src/use.ts:10	src/makers.ts:plain@3	[POTENTIAL_CALL import from v005]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fnobj.ts:plain@3 , src/b-fnobj.ts:plain@3?sym
+   src: export function v005(): void { plain().run(); }
+MAST-ONLY src/use.ts:10	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from v005]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-fnobj.ts:plain@3 , src/b-fnobj.ts:plain@3?sym
+   src: export function v005(): void { plain().run(); }
+MAST-ONLY src/use.ts:12	src/makers.ts:twice@5	[POTENTIAL_CALL import from v007]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-class-expr.ts:twice.{fntype}@3 , src/b-class-expr.ts:twice@3?sym
+   src: export function v007(): void { twice().run(); }
+MAST-ONLY src/use.ts:12	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from v007]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/b-class-expr.ts:twice.{fntype}@3 , src/b-class-expr.ts:twice@3?sym
+   src: export function v007(): void { twice().run(); }
+MAST-ONLY src/use.ts:6	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from v001]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/augment.ts:./makers.js.make@2 , src/makers.ts:make@2?sym , src/augment.ts:./makers.js.make@2?sym
+   src: export function v001(): void { make(1).run(); }
+MAST-ONLY src/use.ts:8	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from v003]
+   tsc: src/b-obj.ts:made.{obj}.run@2 , src/b-obj.ts:made.{obj}.run@2?sym
+   src: export function v003(): void { objInFront.run(); }
+MAST-ONLY src/use.ts:9	src/types.ts:Tool.run@1	[POTENTIAL_CALL static_method from v004]
+   tsc: src/b-ns.ts:made.run@2 , src/b-ns.ts:made.run@2?sym
+   src: export function v004(): void { nsInFront.run(); }

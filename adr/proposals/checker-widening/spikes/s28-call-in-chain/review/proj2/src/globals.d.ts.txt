@@ -1,0 +1,3 @@
+declare class GlobalTool { run(): void; }
+declare class GlobalHolder { make(): GlobalTool; static create(): GlobalHolder; later(): Promise<GlobalTool>; over(a: string): GlobalTool; over(a: number): GlobalHolder; run(): void; }
+interface GlobalMerged { get(a: string): GlobalTool }

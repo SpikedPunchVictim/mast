@@ -1,0 +1,17 @@
+export interface Base { getNode(): string; getMode?(): string }
+export interface BinH { getBinaryStream(id: string): string }
+export interface ReqH { request(u: string): string }
+export interface Both { request(u: string): string; other(): void }
+export namespace Fns { export type GetFn = { getParam(n: string): string } }
+type WithKeys<K extends keyof Base> = Base & { [P in K]: NonNullable<Base[P]> };
+export type Exec = Fns.GetFn & WithKeys<'getMode'> & { getInputData(): string[]; helpers: ReqH & BinH & { extra(): void } };
+export type Plain = Base & { helpers: BinH };
+export type One = { helpers: BinH };
+export interface Load extends Base { helpers: ReqH & BinH }
+export interface Single extends Base { helpers: ReqH & BinH & { extra(): void } }
+export interface Clash { helpers: ReqH & Both }
+export interface LitFirst { helpers: { request(u: string): number } & ReqH }
+export interface HasH { helpers: Both }
+export type Twice = HasH & { helpers: ReqH };
+export type TwiceLit = { helpers: ReqH } & HasH;
+export interface Trig extends Base { helpers: ReqH }

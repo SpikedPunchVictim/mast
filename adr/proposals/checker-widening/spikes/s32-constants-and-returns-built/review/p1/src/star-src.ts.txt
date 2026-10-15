@@ -1,0 +1,3 @@
+import { Other } from './types.js';
+export function starFn(): Other { return new Other(); }
+export function make(): Other { return new Other(); }

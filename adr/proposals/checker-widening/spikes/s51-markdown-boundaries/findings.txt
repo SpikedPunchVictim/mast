@@ -1,0 +1,62 @@
+s51: the markdown chunker's heading boundaries, before and after the fix for D215 (front
+matter), D216 (fence closing) and D217 (byte-order mark). 2026-10-14. Not part of the
+checker-widening decision; it is numbered here because this session's spikes are. It backs
+the three ledger rows.
+
+WHAT WAS RUN
+  diverge.mjs <root>...      every .md file (not node_modules, .git): the built chunker's
+                             heading chunks at depth 2 (chunks whose name has " > ") against a
+                             reference reading written apart from the chunker: front matter
+                             (`---` on line 1 to the next `---`) skipped, a fence closed only by
+                             a bare fence of its character at least as long. LENIENT=1 adds the
+                             chunker's one departure: an opener nothing below closes is text.
+  front-matter.mjs <root>... every file whose line 1 is `---`: is it closed, and does the region
+                             hold a `#` line or a line not shaped like a YAML key.
+  encodings.mjs <root>...    files with CRLF endings or a leading BOM, and backtick fence lines
+                             with a backtick in the info string.
+  old-scan.mjs <file>...     the pre-fix scan re-typed from HEAD (eb28276), depth-2 headings.
+  Roots: vscode-ref (65f2c060), n8n-ref (9d9e9bf9), nest-ref (c3bc75c97), directus-ref, mast
+  at this commit, and the user's architecture notes ($ARCH, read only). dist built from this
+  commit's source.
+
+MEASURED (out/)
+  After the fix, LENIENT reference: 0 of 4,488 files differ (342 + 583 + 44 + 97 + 1,893 +
+  1,529). Strict CommonMark: 2 differ, both in $ARCH, both where an opener has no closer:
+    01-libs-leases/PROPOSAL.md   four ```ts openers, no closer. Chunker 15 headings, strict 4,
+                                 pre-fix scan 10 (pairs 93-314, 362-554, losing ## 4 to ## 8).
+    24-api-key-limits/IMPLEMENTATION_PLAN.md  a stray ``` at 1869 shifts the pairing, leaving
+                                 the ``` at 2823 unclosed. Chunker 22, strict 21; the one more is
+                                 `## Updated Success Metrics`.
+  Read at both: each heading the departure keeps is one the author wrote as a heading.
+  Before the fix (same reference, strict; recorded in the D215 and D216 rows): 5 of the 2,959
+  files of the first five roots differed, 4 by front matter and 1 by fence length, and 3 of
+  the 1,529 in $ARCH.
+  Front matter: 1,469 files open with `---` (vscode 120, n8n 41, nest 0, directus 15, mast
+  123, $ARCH 1,170), and every one has a closer. The 19 regions flagged were all read as YAML:
+  vscode's 4 hold `#` comments (the D215 files), and directus's 15 changesets use quoted
+  `'@pkg': patch` keys, which front-matter.mjs's key pattern does not match.
+
+  Encodings (out/encodings.out.txt): 0 files with CRLF, 0 with a BOM, in all six roots. 5 hold
+  a backtick fence line with a backtick after the marker (vscode 2, directus 1, $ARCH 2); the
+  reference treats those as CommonMark does, and the counts above already include that rule.
+  Whether the rule changed any heading in those 5 was not isolated.
+
+WHAT THIS SAYS
+  The departure from CommonMark fires on 2 of 4,488 files, and in both it keeps a real heading
+  (measured on these roots). Where it would go wrong — an unclosed final fence holding `#`
+  lines, such as a shell block cut off at the end of a file — was not seen (unmeasured beyond
+  these roots).
+
+NOT MEASURED
+  - The CRLF and BOM fixes rest on the unit tests alone: no root has such a file.
+  - Setext headings, `+++` TOML front matter and `...` as a front-matter closer: not handled,
+    not counted.
+  - Search quality: nothing here scores retrieval; this measures chunk boundaries only.
+
+CORRECTION, 2026-10-14 (later the same day)
+  directus-ref's `readme.md` is a symbolic link to `directus/readme.md`, and `find` listed both,
+  so directus has 96 distinct .md files, not 97, and every total above that includes directus
+  counts that one file twice (2,959 is 2,958 distinct; 4,488 is 4,487). No verdict changes: the
+  file agrees with the reference under both of its paths. Found when eval-suite's
+  markdown-boundaries.mjs, which does not follow symbolic links (as mast's own walk does not,
+  D160), counted 96.

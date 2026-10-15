@@ -1,0 +1,6 @@
+import { Tool, Other } from './t.js';
+export class Par { make(): Tool { return new Tool(); } }
+export class C5 extends Par { override ['make'](): Other { return new Other(); } }
+export class C6 extends Par { override 'make'(): Other { return new Other(); } }
+export function a3computed(c: C5) { c.make().run(); }
+export function a3quoted(c: C6) { c.make().run(); }

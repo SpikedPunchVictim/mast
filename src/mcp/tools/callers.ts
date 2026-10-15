@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.js';
+import { assertIndexOfThisVersion } from '../../store/index-stamp.js';
 import type {
   CallersResponse,
   VerifiedCaller,
@@ -9,8 +10,8 @@ import type {
 } from '../../ast/types.js';
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
-import { querySymbolByName, queryVerifiedCallers } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty , unindexedFilesField} from './_helpers.js';
+import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
 
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -23,6 +24,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
       include_potential: z.boolean().optional().describe('Include identifier-FTS matches as potential_matches (default: true)'),
     },
     async (args) => {
+      assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
       const filePath = args.file_path ?? null;
 
@@ -50,6 +52,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
           ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
           ...indexEmptyField,
           ...unindexedFilesField(ctx, 'exhaustive-set', true),
+          ...(await pendingEdgeRepairsField(ctx)),
           summary: {
             verified_count: 0,
             potential_count: 0,
@@ -70,7 +73,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
       // Use the first symbol (querySymbolByName orders by exported-first, then path).
       const target = symbols[0]!;
 
-      const verifiedRows = await queryVerifiedCallers(ctx.db, target.id, args.transitive ?? false);
+      const verifiedRows = await queryVerifiedCallers(ctx.db, declarationsOf(symbols).map((s) => s.id), args.transitive ?? false);
       const verified_callers: VerifiedCaller[] = verifiedRows.map((r) => ({
         file_path: r.file_path,
         line: r.line,
@@ -84,7 +87,13 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
       let checkerClassifiedDifferentDeclaration = 0;
       let potentialTruncated: number | undefined;
       if (args.include_potential !== false) {
-        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, verified_callers);
+        // What accounts for a chunk is a direct call of the symbol in it. A
+        // caller reached through another may mention the name with no verified
+        // call of it, so the walk's rows are not used for this (D156).
+        const directRows = args.transitive === true
+          ? await queryVerifiedCallers(ctx.db, declarationsOf(symbols).map((s) => s.id), false)
+          : verifiedRows;
+        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, directRows, undefined, await queryOneOfCallers(ctx.db, declarationsOf(symbols).map((s) => s.id)));
         potential_matches = potentialResult.matches;
         checkerClassifiedNonCallSite = potentialResult.checkerClassifiedNonCallSite;
         checkerClassifiedDifferentDeclaration = potentialResult.checkerClassifiedDifferentDeclaration;
@@ -116,6 +125,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         // missing forty files reads exactly like a complete answer, and is the
         // one that gets acted on.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
+        ...(await pendingEdgeRepairsField(ctx)),
         summary: {
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,

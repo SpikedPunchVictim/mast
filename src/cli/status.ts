@@ -1,8 +1,11 @@
 import type { Command } from 'commander';
-import type { StaleBreakdown } from '../ast/types.js';
+import type { StaleBreakdown, StalePaths } from '../ast/types.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
-import { loadIndexMeta, freshnessCause } from '../indexer/index.js';
-import { measureFreshness, type IndexFreshness } from '../indexer/freshness.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { freshnessCause } from '../indexer/index.js';
+import { readIndexStamp, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
+import { measureFreshness, stalePathsSample, type IndexFreshness } from '../indexer/freshness.js';
 import { openDatabase } from '../graph/db.js';
 
 export interface StatusReport {
@@ -19,6 +22,8 @@ export interface StatusReport {
   /** False when nothing has ever been indexed at `state_dir`. */
   readonly initialised: boolean;
   readonly schema_version: string;
+  /** See `StatusResult.index_schema_version`. */
+  readonly index_schema_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number | null;
   readonly chunk_count: number | null;
@@ -29,8 +34,12 @@ export interface StatusReport {
    * condition, and for the same reason.
    */
   readonly stale_breakdown: StaleBreakdown | null;
+  /** The files `stale_breakdown` counts, capped per category. `null` with it. */
+  readonly stale_paths: StalePaths | null;
   readonly parse_errors: number | null;
   readonly write_errors: number | null;
+  /** See `StatusResult.pending_edge_repairs`. `null` when there is no index. */
+  readonly pending_edge_repairs: number | null;
   readonly index_fresh: boolean;
   readonly freshness_cause: string | null;
   readonly seed_commit?: string | undefined;
@@ -52,21 +61,30 @@ export async function buildStatus(
   options: { path?: string; stateDir?: string } = {},
 ): Promise<StatusReport> {
   const config = resolveConfig({ projectRoot: options.path, stateDirOverride: options.stateDir });
-  const meta = loadIndexMeta(config.resolved_state_dir);
+  const stamp = readIndexStamp(config.resolved_state_dir);
+  const meta = stamp.kind === 'absent' || stamp.kind === 'unreadable' ? null : stamp.meta;
+  // A stamp that cannot be read over a database is an index, and saying
+  // nothing was indexed there would be false. Without a database there is
+  // nothing to measure, and opening one would create it.
+  const hasUnreadableStamp =
+    stamp.kind === 'unreadable' && existsSync(join(config.resolved_state_dir, 'graph.db'));
 
-  if (meta === null) {
+  if (meta === null && !hasUnreadableStamp) {
     return {
       state_dir: config.resolved_state_dir,
       project_root: config.resolved_project_root,
       initialised: false,
       schema_version: CURRENT_SCHEMA_VERSION,
+      index_schema_version: null,
       last_indexed: null,
       indexed_files: null,
       chunk_count: null,
       stale_files: null,
       stale_breakdown: null,
+      stale_paths: null,
       parse_errors: null,
       write_errors: null,
+      pending_edge_repairs: null,
       index_fresh: false,
       freshness_cause: 'not_initialised',
     };
@@ -74,8 +92,8 @@ export async function buildStatus(
 
   // Freshness needs the `files` stamps as well as the manifest (see
   // `measureFreshness`), so this opens the graph db — safe here and nowhere
-  // above, because the `meta === null` branch has already returned for a state
-  // dir that was never indexed.
+  // above, because the branch above has already returned for a state dir that
+  // was never indexed.
   const db = openDatabase(config.resolved_state_dir);
   let freshness: IndexFreshness;
   try {
@@ -84,26 +102,31 @@ export async function buildStatus(
     await db.destroy();
   }
 
+  const stampCause = stampFreshnessCause(stamp);
   return {
     state_dir: config.resolved_state_dir,
     project_root: config.resolved_project_root,
     initialised: true,
     // From the binary, never from index.json — see StatusResult.schema_version.
     schema_version: CURRENT_SCHEMA_VERSION,
-    last_indexed: meta.last_indexed ?? null,
-    indexed_files: meta.file_count ?? 0,
-    chunk_count: meta.chunk_count ?? 0,
+    index_schema_version: stampedVersion(stamp),
+    last_indexed: meta?.last_indexed ?? null,
+    indexed_files: meta?.file_count ?? null,
+    chunk_count: meta?.chunk_count ?? null,
     stale_files: freshness.total,
     stale_breakdown: {
       changed: freshness.stale,
       unindexed: freshness.unindexed,
       deleted: freshness.deleted,
     },
-    parse_errors: meta.parse_errors ?? 0,
-    write_errors: meta.write_errors ?? 0,
-    index_fresh: freshness.total === 0,
-    freshness_cause: freshnessCause(freshness),
-    seed_commit: meta.seed_commit,
+    stale_paths: stalePathsSample(freshness),
+    parse_errors: meta?.parse_errors ?? null,
+    write_errors: meta?.write_errors ?? null,
+    pending_edge_repairs: freshness.pendingEdgeRepairs,
+    index_fresh: stampCause === null && freshness.total === 0 && freshness.pendingEdgeRepairs === 0,
+    // The stamp first — see the same line in `mcp/tools/status.ts`.
+    freshness_cause: stampCause ?? freshnessCause(freshness),
+    seed_commit: meta?.seed_commit,
   };
 }
 
@@ -156,15 +179,19 @@ export function registerStatusCommand(program: Command): void {
         `state_dir:      ${status.state_dir}`,
         `project_root:   ${status.project_root}`,
         `schema_version: ${status.schema_version}`,
+        `index_schema_version: ${status.index_schema_version ?? 'unknown (index.json could not be read)'}`,
         `last_indexed:   ${status.last_indexed ?? 'never'}${ago}`,
         `indexed_files:  ${String(status.indexed_files)}`,
         `chunk_count:    ${String(status.chunk_count)}`,
         `stale_files:    ${String(status.stale_files)}${split}`,
+        ...stalePathLines(status),
         `parse_errors:   ${String(status.parse_errors)}`,
         `write_errors:   ${String(status.write_errors)}`,
+        `pending_edge_repairs: ${String(status.pending_edge_repairs)}`,
         `index_fresh:    ${String(status.index_fresh)}`,
         `freshness_cause: ${status.freshness_cause ?? 'none'}`,
         ...(status.seed_commit != null ? [`seed_commit:    ${status.seed_commit}`] : []),
+        ...stampAdvice(status),
         ...(status.freshness_cause === 'root_mismatch' ? [
           '',
           `! This index does not describe the tree at ${status.project_root}.`,
@@ -176,6 +203,44 @@ export function registerStatusCommand(program: Command): void {
         ] : []),
       ].join('\n') + '\n');
     });
+}
+
+/** What to do about a stamp that is not this version's, or nothing. */
+export function stampAdvice(
+  status: Pick<StatusReport, 'freshness_cause' | 'schema_version' | 'index_schema_version'>,
+): string[] {
+  if (status.freshness_cause === 'stamp_unreadable') {
+    return ['', '! index.json could not be read, so the version that built this index is not known.',
+      '  Run `mast index` to rebuild it.'];
+  }
+  if (status.freshness_cause !== 'index_version') return [];
+  return [
+    '',
+    `! This index was built by schema ${String(status.index_schema_version)} and this mast reads ` +
+      `schema ${status.schema_version}.`,
+    '  `mast query` and `mast search` will not answer from it. Run `mast index` to rebuild',
+    '  an older index; an index a newer mast built needs that mast.',
+  ];
+}
+
+/**
+ * One indented line per stale path, under the `stale_files` line. A category
+ * cut at the cap ends with how many were left out, so a short list is never
+ * read as the whole of a long one.
+ */
+export function stalePathLines(
+  status: Pick<StatusReport, 'stale_paths' | 'stale_breakdown'>,
+): string[] {
+  const paths = status.stale_paths;
+  const counts = status.stale_breakdown;
+  if (paths === null || counts === null) return [];
+  const lines: string[] = [];
+  for (const kind of ['changed', 'unindexed', 'deleted'] as const) {
+    for (const path of paths[kind]) lines.push(`  ${kind.padEnd(10)}${path}`);
+    const omitted = counts[kind] - paths[kind].length;
+    if (omitted > 0) lines.push(`  ${kind.padEnd(10)}... and ${String(omitted)} more`);
+  }
+  return lines;
 }
 
 function formatAge(date: Date): string {

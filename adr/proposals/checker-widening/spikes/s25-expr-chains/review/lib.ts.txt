@@ -1,0 +1,26 @@
+export class Base { describe(): string { return ''; } }
+export class Tool extends Base {
+  constructor(readonly name: string = 'x') { super(); }
+  build(): Tool { return this; }
+  static make(): Tool { return new Tool('m'); }
+  field = (): void => {};
+  get acc(): () => void { return () => {}; }
+  both(): void {}
+  static both(): void {}
+}
+export class Sub extends Base { static describe(): string { return ''; } }
+export class Other { build(): void {} run(): void {} }
+export default class Def { go(): void {} }
+export function Fn(this: any): void {}
+export namespace Fn { export function build(): void {} }
+export const Obj = { build(): void {} };
+export class Ret { constructor() { return new Other() as any; } build(): void {} }
+export class Gen<T> { get(): T { return undefined as T; } }
+export namespace NS { export class Tool { build(): void {} } }
+export class Date { getTime(): number { return 0; } }
+export interface Shape { build(): void }
+export const Shape: new () => Shape = Other;
+export class Over { m(a: string): void; m(a: number): void; m(_a: unknown): void {} }
+export abstract class Abs { abstract build(): void; }
+export class Conc extends Abs { build(): void {} }
+export class Priv { #p(): void {} go(): void { new Priv().#p(); } }

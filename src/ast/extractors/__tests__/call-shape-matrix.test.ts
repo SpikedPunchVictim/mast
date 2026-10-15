@@ -120,7 +120,9 @@ const RECEIVER_CASES: readonly ReceiverCase[] = [
         }
       }
     `,
-    expectedTally: { edge_emitted: 1, unparseable_callee: 0, unresolved_receiver: 0, bare_call_unresolved: 0 },
+    // Two sites: the setup line's `new UserRepository()` is a construction
+    // edge of its own, beside the target call on the constructed value.
+    expectedTally: { edge_emitted: 2, unparseable_callee: 0, unresolved_receiver: 0, bare_call_unresolved: 0 },
     expectedEdge: { toName: 'UserRepository.m', resolution: 'new_expression' },
   },
   {
@@ -142,11 +144,11 @@ const RECEIVER_CASES: readonly ReceiverCase[] = [
     expectedEdge: null,
   },
   {
-    id: 'chained `getX()` — does NOT resolve (§10.3.1 "does NOT catch": chained calls without intermediate binding)',
+    id: 'chained `getX()` of a name the file neither imports nor declares: no receiver to read a return type from',
     expr: 'getX()',
     // `getX()` is itself a call_expression nested inside the outer call's
     // receiver position; collectCalls visits it too (bare_call_unresolved),
-    // alongside the outer call's own unparseable_callee outcome.
+    // alongside the outer call's own unresolved_receiver outcome.
     buildSource: (callExpr) => `
       class Klass {
         async method(): Promise<void> {
@@ -154,7 +156,7 @@ const RECEIVER_CASES: readonly ReceiverCase[] = [
         }
       }
     `,
-    expectedTally: { edge_emitted: 0, unparseable_callee: 1, unresolved_receiver: 0, bare_call_unresolved: 1 },
+    expectedTally: { edge_emitted: 0, unparseable_callee: 0, unresolved_receiver: 1, bare_call_unresolved: 1 },
     expectedEdge: null,
   },
 ];

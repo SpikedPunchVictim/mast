@@ -1,0 +1,29 @@
+export class KA { negate(): Expr { return this as unknown as Expr; } keys(): string[] { return []; } }
+export class KB { negate(): Expr { return this as unknown as Expr; } keys(): string[] { return []; } }
+export class KC { negate(): Expr { return this as unknown as Expr; } keys(): string[] { return []; } }
+// plain union alias
+export type Expr = KA | KB | KC;
+// parenthesized, multi-line union alias (the ContextKeyExpression form)
+export type PExpr = (
+	KA | KB
+	| KC
+);
+// union alias with undefined
+export type OExpr = Expr | undefined;
+export interface HasWhen { when?: Expr; pwhen?: PExpr; list: Expr[]; plist: PExpr[]; }
+export class Holder { when: Expr = new KA(); pwhen: PExpr = new KA(); items: Expr[] = []; get(): Expr { return this.when; } getP(): PExpr { return this.pwhen; } maybe(): Expr | undefined { return this.when; } }
+export class Ctx { static and(...e: Array<Expr | undefined>): Expr | undefined { return e[0]; } static pand(): PExpr | undefined { return undefined; } }
+export class Sa { shared(): void {} onlyA(): void {} }
+export class Sb extends Sa {}
+export class Sc extends Sa {}
+export type SU = Sb | Sc;
+// narrowing
+export class N1 { only1(): void {} }
+export class N2 { only1(): void {} }
+export type NU = N1 | N2;
+export interface IObs { get(): number }
+export class Obs implements IObs { get(): number { return 1; } }
+export type ObsOrObserver = IObs | Obs;
+export type P1L = (KA | KB | KC);
+export type P2L = ( KA | KB ) | KC;
+export type PAlias = PExpr;

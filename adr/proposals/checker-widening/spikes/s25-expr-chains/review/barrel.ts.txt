@@ -1,0 +1,3 @@
+export * from './lib.js';
+export { Other as Renamed } from './lib.js';
+export class Tool { build(): void {} }

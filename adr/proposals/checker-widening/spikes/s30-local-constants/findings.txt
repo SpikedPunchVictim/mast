@@ -1,0 +1,85 @@
+s30: a call on a local constant (stage 3a of the member types), built 2026-10-11.
+What the review found and what each finding became. The review's own report, as it was
+handed back, is review/findings-as-reported.txt; it was made against a build of the working
+tree that already had the check for an annotated constant, and before the three fixes below.
+
+Base: 20cc5c3. Compiler: the TypeScript compiler's target of each call site (review/scripts/
+probe2.mjs for the scratch projects, the scorecard for the corpora).
+
+FOUND BY THE AUTHOR, before the review reported
+  An annotated constant was read as its value: `const t: { run(): void } = m.make(); t.run()`
+  stored Tool.run. Seen as a failing test, fixed. Never committed. The first corpus run
+  (before-the-review-fixes/) was made without this fix and has it on n8n's card
+  (`const qb: QueryBuilder<any> = this.subQuery(); qb.select()`, opened by the author).
+  vscode's card had 21 newly wrong pairs then and 17 after all the fixes; the four that
+  went (GlyphHoverWidget.showsOrWillShow, INotebookEditor.getViewModel,
+  AsyncDataTreeNavigator.current and .next) were not opened, and which fix took each is
+  not known.
+
+FOUND BY THE REVIEW (review/repro/, 20 call sites on its projects)
+  F1  a JavaScript constant typed by a JSDoc `@type`, on the     run again: yes, as a failing
+      declaration or as a cast of the value, read as the value    test. Fixed, never committed.
+                                                                  The cast written in place in
+                                                                  a chain is older: D188, OPEN
+  F2  `(await t).m()` where t is a constant or a destructured     run again: yes, as a failing
+      parameter whose class has a `then`                          test. Fixed for those two,
+                                                                  never committed. The form
+                                                                  with a plain parameter is
+                                                                  D185, OPEN
+  F3  a destructured parameter annotated with an intersection     run again: yes, as a failing
+      whose later part types the member again                     test. Fixed, never committed.
+                                                                  `x.tool.run()` on a parameter
+                                                                  so annotated is older: D187,
+                                                                  OPEN
+  D187 and D188 were run by the author on author/proj with the review's build of 20cc5c3:
+    src/a.js:4  castInPlace            -> Tool.run   (compiler: Other.run)
+    src/b.ts:2  intersectionParameter  -> Tool.run   (compiler: Other.run)
+    src/b.ts:3  anyParameter           -> Tool.run   (compiler: no target)
+  The project compiles (tsc exit 0, checkJs). The compiler's targets are the review's probe
+  of the same three forms (review/out/repro.tsc.out.txt, review/out/p2.tsc.out.txt line
+  js2.js:38); the author did not probe author/proj.
+
+NOT FOUND, by the review's count (not run again by the author)
+  Lost edges: none on its four projects, on a copy of this repository's src (1,191
+  POTENTIAL_CALL edges with each build), or on a copy of another repository of the author's
+  (5,391 to 5,463 edges, 72 added, all 72 the compiler's target).
+  Incremental against full: 48 runs, 174 states, none differ (review/out/scen4.out.txt).
+  Made before the F1 to F3 fixes and not run again after them; the fixes are in the
+  extractor and change no part of the repair.
+  947 compiler call-site lines on the four projects; 262 edges added by the change, of
+  which the compiler disagrees with 26: the 20 above, 5 in code that does not compile, and
+  1 narrowed by `instanceof` (accepted, see below).
+
+MUTATIONS
+  The review applied 36 one-line mutations; 21 survived the tests as they were, and for 12
+  of those it had a project where the mutant behaves differently (review/out/mutate3.out.txt,
+  mutcmp.out.txt). After the fixes and the tests added with them, the author's 15
+  (author/pins.mjs, author/pins.out.txt) all fail a test: nine of the review's twelve
+  (M07, M08, M08b, M16b, M17b, M20, M31, M32, M33), the annotation check (M02), and one or
+  two on each fix (F1a, F1b, F2a, F2b, F3).
+  Not pinned: M23 and M24 (the depth not passed on, or not counted up: the same effect as
+  M07, which is pinned; whether the test that fails for M07 fails for them was not run),
+  M10 (differs only on a redeclaration that does not compile), and the nine with no
+  difference on any project (M04, M09, M16, M18, M21, M26, M27, M30, M36): redundant code or
+  a case nobody constructed, which one is not known.
+
+ON THE CORPORA, after the fixes (cards of this build against the cards of 20cc5c3)
+  n8n 80 projects   agree 58,966 -> 59,924 (+958), wrong 0 -> 1, lacks 7,767 -> 6,809
+  n8n core +17, cli +196, nest +34, none wrong, none lost
+  vscode +4,252, 17 newly wrong, none lost (wrong pairs on the card: 224 -> 241)
+  this repository +27 with 3 pairs gone: lines the change added and took out
+  Before the fixes: n8n +965 and 2 wrong, cli +197, vscode +4,269 and 21 wrong.
+
+  All 18 newly wrong pairs are one thing, each opened by the author
+  (vscode-newly-wrong-sites.out.txt; the n8n one is McpServer.handleDeleteRequest):
+  a constant narrowed between where it is set and the call, by `instanceof` (5) or by a
+  type guard such as `editor.hasModel()` or `hasReadWriteCapability(provider)` (13). mast
+  stores the method of the type the constant's source declares; the compiler names the
+  method of the type it was narrowed to. This is the edge MAST_SPEC 10.3.1 already accepts
+  for a parameter and a field ("the edge is to the method of the declared type"); a
+  constant now gets it too. Not changed.
+
+NOT CHECKED
+  `.mts` and `.cts` files (neither build indexes them), `using` declarations, the checker
+  pass, the MCP tools, the watcher, decorators, mixins, module augmentation of a member's
+  type (D186).

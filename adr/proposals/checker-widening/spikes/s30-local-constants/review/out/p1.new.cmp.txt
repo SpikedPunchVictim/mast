@@ -1,0 +1,36 @@
+MAST-ONLY src/jsfile.js:12	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from j10]
+   tsc: src/types.ts:Holder@5 , <none>
+   src: export function j10() { const h = new Holder(); /** @type {import('./types.js').FakeHolder} */ const a = /** @type {any} */ (h); a.tool.run(); }
+MAST-ONLY src/jsfile.js:13	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from j11]
+   tsc: src/types.ts:Holder@5 , <none>
+   src: export function j11() { const h = new Holder(); /** @type {{ tool: Other }} */ const { tool } = /** @type {any} */ (h); tool.run(); }
+MAST-ONLY src/jsfile.js:4	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from j3]
+   tsc: src/types.ts:Holder@5 , <none>
+   src: export function j3() { const h = new Holder(); /** @type {Other} */ const t = /** @type {any} */ (h.tool); t.run(); }
+MAST-ONLY src/params.ts:76	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from p40b]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function p40b({ res }: Holder): Promise<void> { (await res).run(); }
+MAST-ONLY src/params.ts:84	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from p48]
+   tsc: <none>
+   src: export function p48({ tool }: Holder | null): void { tool.run(); }
+MAST-ONLY src/shadow.ts:44	src/types.ts:Fake.make@32	[POTENTIAL_CALL parameter_type from s34]
+   tsc: src/types.ts:Maker.make@17 , src/types.ts:Tool.run@1 , <none>
+   src: export function s34(m: Maker, k: Fake): void { if (k) { const t = m.make(); t.run(); } else { const m = k; const t = m.make(); void t; } }
+MAST-ONLY src/shadow.ts:45	src/types.ts:Fake.make@32	[POTENTIAL_CALL parameter_type from s35]
+   tsc: src/types.ts:Maker.make@17 , <none> , <none>
+   src: export function s35(m: Maker, k: Fake): void { if (k) { const t = m.make(); void t; } else { const m = k; const t = m.make(); t.run(); } }
+MAST-ONLY src/shadow.ts:45	src/types.ts:Other.run@2	[POTENTIAL_CALL parameter_type from s35]
+   tsc: src/types.ts:Maker.make@17 , <none> , <none>
+   src: export function s35(m: Maker, k: Fake): void { if (k) { const t = m.make(); void t; } else { const m = k; const t = m.make(); t.run(); } }
+MAST-ONLY src/traps.ts:27	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from t05e]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function t05e(h: Holder): Promise<void> { const t = h.res; (await t).run(); }
+MAST-ONLY src/traps.ts:28	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from t05f]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function t05f(h: Holder): Promise<void> { const { res } = h; (await res).run(); }
+MAST-ONLY src/traps.ts:49	src/types.ts:Maker.tag@24	[POTENTIAL_CALL parameter_type from t09d]
+   tsc: src/types.ts:Tool.run@1
+   src: export function t09d(m: Maker): void { const t = m.tag`x`; t.run(); }
+MAST-ONLY src/traps.ts:84	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from t23]
+   tsc: src/types.ts:SubTool.run@3
+   src: export function t23(h: Holder, k: FakeHolder): void { if (h.inner instanceof SubHolder) { const t = h.inner; t.tool.run(); } void k; }

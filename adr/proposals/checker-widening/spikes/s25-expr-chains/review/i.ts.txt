@@ -1,0 +1,6 @@
+import { Tool, Renamed, Other as Tool3 } from './barrel.js';
+import * as lib from './lib.js';
+export function barrelOwn(): void { new Tool().build(); }
+export function barrelRenamed(): void { new Renamed().build(); }
+export function aliasedImport(): void { new Tool3().build(); }
+export function nsImport(): void { new lib.Tool().build(); }

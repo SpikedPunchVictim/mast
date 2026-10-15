@@ -1,0 +1,2 @@
+import type { Other } from './types.js';
+declare global { interface Array<T> { tool: Other } }

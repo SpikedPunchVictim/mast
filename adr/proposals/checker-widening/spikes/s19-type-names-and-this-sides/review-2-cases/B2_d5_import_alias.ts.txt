@@ -1,0 +1,7 @@
+namespace NS { export class Inner<T> { m(): void {} t!: T; } }
+import Readonly = NS.Inner;
+export class Model {
+  m(): void {}
+  f(this: Partial<Model>): void { this.m(); }
+  g(this: Readonly<Model>): void { this.m(); }
+}

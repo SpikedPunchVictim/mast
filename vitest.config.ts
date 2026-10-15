@@ -12,7 +12,7 @@ export default defineConfig({
     // same footing and for the same reason as eval's. The harness decides what the release
     // gate asserts, so its own file-set walk is worth pinning (D051). Like eval/, integration/
     // is outside tsconfig.json's include, so this does not affect typecheck.
-    include: ['src/**/*.test.ts', 'eval/**/*.test.mjs', 'integration/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'eval/**/*.test.mjs', 'eval-suite/**/*.test.mjs', 'integration/**/*.test.mjs'],
     // Stage 7.1 (vector-store deletion, IMPLEMENTATION_PLAN.md Stage 7 decision 1):
     // these five files test RETIRED Q1 instruments whose import chains reach modules
     // deleted at HEAD (dist/search/vector.js, dist/store/lance.js, the embedder).
@@ -37,6 +37,11 @@ export default defineConfig({
       'eval/__tests__/scale-rank-check.test.mjs',
     ],
     environment: 'node',
+    // The runner's default of 5 s is a speed nobody chose for any test here, and a test
+    // that runs the compiler or indexes a project many times passes it alone and fails it
+    // when the machine is busy: a different test in each of four gate runs (D200, D202).
+    // A test that hangs still fails, later.
+    testTimeout: 30_000,
     clearMocks: true,
     restoreMocks: true,
     // Run each test file in a forked child process rather than a worker thread.

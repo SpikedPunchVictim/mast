@@ -1,0 +1,8 @@
+import { Tool, Other } from './lib/tool';
+class J1 { /** @type {Other} */ b = new Tool(); }
+export function k01() { new J1().b.run(); }
+class J2 { a = new Tool(); }
+class J3 extends J2 { constructor() { super(); /** @type {Other} */ this.a = new Other(); } m() { this.a.run(); } }
+export function k02() { new J3().a.run(); }
+class J4 { constructor() { this.a = new Tool(); } }
+export function k03() { new J4().a.run(); }

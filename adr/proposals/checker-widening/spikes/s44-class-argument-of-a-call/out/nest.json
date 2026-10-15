@@ -1,0 +1,131 @@
+{
+ "spike": "checker-widening s44 class-argument",
+ "root": ".",
+ "tsconfig": "tsconfig.json",
+ "prefix": "",
+ "files_in_the_program_from_the_corpus": 1677,
+ "method_calls_read": 19668,
+ "sites_whose_receiver_is_set_from_a_call": 4947,
+ "sites_where_the_call_reached_is_given_a_class_by_its_bare_name": {
+  "sites": 40,
+  "direct": 40,
+  "through_a_call_returning_its_argument": 0,
+  "the_compiler_types_the_call_as_X": 10,
+  "same_method": 10,
+  "another_or_none": 0,
+  "lacking_pairs_placed": 0
+ },
+ "by_how_the_callee_is_declared": {
+  "packages/core/nest-application-context.ts NestApplicationContext.get<TInput = any, TResult = TInput>(typeOrToken: Type<TInput> | Function | string | symbol): TResult | declarations: 4 | the class is argument 0": {
+   "sites": 9,
+   "direct": 9,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 9,
+   "same_method": 9,
+   "another_or_none": 0,
+   "no_edge": {},
+   "lacking_pairs_placed": 0
+  },
+  "packages/common/interfaces/middleware/middleware-consumer.interface.ts MiddlewareConsumer.apply(...middleware: (Type<any> | Function)[]): MiddlewareConfigProxy | declarations: 1 | the class is argument 0": {
+   "sites": 6,
+   "direct": 6,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 6
+   },
+   "lacking_pairs_placed": 0
+  },
+  "(no declaration) | declarations: 0 | the class is argument 0": {
+   "sites": 6,
+   "direct": 6,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 6
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/testing/testing-module.builder.ts TestingModuleBuilder.overrideModule(moduleToOverride: ModuleDefinition): OverrideModule | declarations: 1 | the class is argument 0": {
+   "sites": 5,
+   "direct": 5,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 5
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/testing/interfaces/override-module.interface.ts useModule.(anonymous)(newModule: ModuleDefinition): TestingModuleBuilder | declarations: 1 | the class is argument 0": {
+   "sites": 5,
+   "direct": 5,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 5
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/common/interfaces/middleware/middleware-config-proxy.interface.ts MiddlewareConfigProxy.forRoutes(...routes: (string | Type<any> | RouteInfo)[]): MiddlewareConsumer | declarations: 1 | the class is argument 0": {
+   "sites": 3,
+   "direct": 3,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 3
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/testing/testing-module.builder.ts TestingModuleBuilder.overrideProvider<T = any>(typeOrToken: T): OverrideBy | declarations: 1 | the class is argument 0": {
+   "sites": 3,
+   "direct": 3,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 3
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/core/nest-factory.ts NestFactoryStatic.create<T extends INestApplication = INestApplication>(module: IEntryNestModule, httpAdapter: AbstractHttpAdapter, options?: NestApplicationOptions): Promise<T> | declarations: 3 | the class is argument 0": {
+   "sites": 2,
+   "direct": 2,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 0,
+   "same_method": 0,
+   "another_or_none": 0,
+   "no_edge": {
+    "no member m on X or a parent": 2
+   },
+   "lacking_pairs_placed": 0
+  },
+  "packages/common/interfaces/nest-application-context.interface.ts INestApplicationContext.get<TInput = any, TResult = TInput>(typeOrToken: Type<TInput> | Function | string | symbol): TResult | declarations: 4 | the class is argument 0": {
+   "sites": 1,
+   "direct": 1,
+   "through_a_call_returning_its_argument": 0,
+   "the_compiler_types_the_call_as_X": 1,
+   "same_method": 1,
+   "another_or_none": 0,
+   "no_edge": {},
+   "lacking_pairs_placed": 0
+  }
+ },
+ "read_through_and_the_call_reached_is_given_no_class": {},
+ "read_through_and_given_no_class_total": 0,
+ "sites_where_the_compiler_names_another_method_or_none": [],
+ "lacking_pair_records_read": 0,
+ "of_them_still_lacking_in_the_card": 0,
+ "of_those_placed_on_the_pairs_target_by_their_first_site": 0,
+ "placed_by_the_classifiers_factory": {}
+}

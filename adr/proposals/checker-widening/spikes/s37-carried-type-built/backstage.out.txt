@@ -1,0 +1,18 @@
+backstage 25463a867ce7
+-- functions stored as returning a generic type that carries their type parameter
+18
+-- members stored as returning what an argument carries
+2
+-- those members
+packages/core-plugin-api/src/plugin/Plugin.tsx:PluginImplprovide argument 0 as Extension at 0
+packages/frontend-plugin-api/src/apis/system/useApi.tsx:useApi argument 0 as ApiRef at 0
+-- made constants
+5
+-- made constants by the function that made them
+4|packages/frontend-plugin-api/src/components/createSwappableComponent.tsx:createSwappableComponent
+1|packages/backend-defaults/src/entrypoints/auth/external/helpers.ts:createExternalTokenHandler
+-- files whose walk read the row of a function that made a constant
+0
+-- call edges from those files to a method of a type a constant was made for (an upper bound: other rules reach such methods too)
+0
+-- twenty of them, every 50th by caller

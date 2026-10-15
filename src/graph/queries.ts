@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Db } from './db.js';
 import { EdgeType } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
+import { declarationBehindLocalAlias, resolveInFileOrReExportChain } from './populate.js';
 import type {
   DependencyEntry,
   ImplementorResult,
@@ -14,20 +15,31 @@ import type {
 
 export interface VerifiedCallerRow {
   file_path: string;
+  /** The line of the call, or of the caller's declaration for an edge with no call line. */
   line: number;
+  /** The line the caller is declared on, which is where its chunk starts. */
+  caller_line: number;
   caller_symbol: string;
   context: string;
   resolution: string;
 }
 
 /**
- * Returns direct or transitive verified callers of `symbolId` using a
+ * Returns direct or transitive verified callers of `symbolIds` using a
  * recursive CTE over `POTENTIAL_CALL` edges. Only the verified set; the
  * `potential_matches` (identifier_fts) set is computed in `search/fts.ts`.
+ *
+ * For a class, the callers of its constructor are callers of the class: a
+ * `new X()` edge is stored on `X.constructor` when X declares one (§10.3.1),
+ * and "who uses X" has to find it.
+ *
+ * An edge marked `one_of` is not here, and is not walked through: the call
+ * runs one of several declarations and which is not known
+ * ({@link queryOneOfCallers}).
  */
 export async function queryVerifiedCallers(
   db: Db,
-  symbolId: number,
+  symbolIds: readonly number[],
   transitive: boolean,
 ): Promise<VerifiedCallerRow[]> {
   // `line` is the call-site line where available, falling back to the caller
@@ -36,6 +48,11 @@ export async function queryVerifiedCallers(
   const lineExpr = sql<number>`COALESCE(e.call_line, s.line)`.as('line');
   const contextExpr = sql<string>`COALESCE(e.context, '')`.as('context');
   const resolutionExpr = sql<string>`COALESCE(e.resolution, 'same_file')`.as('resolution');
+
+  // Asked under the name a declaration is exported as (`export { a as b }`),
+  // the callers are the declaration's: that is the row they are stored on (D124).
+  const targetIds = await Promise.all(symbolIds.map((id) => declarationBehindLocalAlias(db, id)));
+  for (const id of [...targetIds]) targetIds.push(...(await constructorIdsOf(db, id)));
 
   // Direct callers: no CTE needed — simple edge join.
   if (!transitive) {
@@ -46,33 +63,65 @@ export async function queryVerifiedCallers(
       .select([
         'f.path as file_path',
         lineExpr,
+        's.line as caller_line',
         's.name as caller_symbol',
         contextExpr,
         resolutionExpr,
       ])
-      .where('e.to_id', '=', symbolId)
+      .where('e.to_id', 'in', targetIds)
       .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+      .where('e.one_of', 'is', null)
       .execute();
   }
 
   // Transitive callers: recursive CTE walking POTENTIAL_CALL edges. Each hop
   // carries its own call-site metadata so intermediate callers report the line
   // and context of the call they make.
+  //
+  // A row with `is_caller` 0 is a constructor the walk passes through and not a
+  // caller: when a class is reached, what constructs it is stored as a caller
+  // of its constructor (D122). It is a row of the walk rather than a second
+  // condition on the step so that each step stays one indexed join on `to_id`.
   return db
     .withRecursive('callers', (qb) =>
-      // Anchor: direct callers of `symbolId`.
+      // Anchor: direct callers of `symbolIds` and of their constructors.
       qb
         .selectFrom('edges')
-        .select(['from_id as id', 'call_line', 'context', 'resolution'])
-        .where('to_id', '=', symbolId)
+        .select(['from_id as id', 'call_line', 'context', 'resolution', sql<number>`1`.as('is_caller')])
+        .where('to_id', 'in', targetIds)
         .where('edge_type', '=', EdgeType.POTENTIAL_CALL)
+        .where('one_of', 'is', null)
         .union(
           // Recursive step: callers of callers.
           qb
             .selectFrom('edges as e')
             .innerJoin('callers', 'callers.id', 'e.to_id')
-            .select(['e.from_id as id', 'e.call_line', 'e.context', 'e.resolution'])
-            .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL),
+            .select([
+              'e.from_id as id',
+              'e.call_line',
+              'e.context',
+              'e.resolution',
+              sql<number>`1`.as('is_caller'),
+            ])
+            .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+            .where('e.one_of', 'is', null),
+        )
+        .union(
+          // Recursive step: the constructor of a class in the walk.
+          qb
+            .selectFrom('edges as p')
+            .innerJoin('callers', 'callers.id', 'p.from_id')
+            .innerJoin('symbols as owner', 'owner.id', 'p.from_id')
+            .innerJoin('symbols as member', 'member.id', 'p.to_id')
+            .select([
+              'member.id as id',
+              sql<number | null>`NULL`.as('call_line'),
+              sql<string | null>`NULL`.as('context'),
+              sql<string | null>`NULL`.as('resolution'),
+              sql<number>`0`.as('is_caller'),
+            ])
+            .where('p.edge_type', '=', EdgeType.PARENT_OF)
+            .where(IS_CONSTRUCTOR_OF_OWNER),
         ),
     )
     .selectFrom('symbols as s')
@@ -81,11 +130,64 @@ export async function queryVerifiedCallers(
     .select([
       'f.path as file_path',
       sql<number>`COALESCE(c.call_line, s.line)`.as('line'),
+      's.line as caller_line',
       's.name as caller_symbol',
       sql<string>`COALESCE(c.context, '')`.as('context'),
       sql<string>`COALESCE(c.resolution, 'same_file')`.as('resolution'),
     ])
+    .where('c.is_caller', '=', 1)
     .execute();
+}
+
+/** A call that runs one of `one_of` declarations, the one asked about among them. */
+export interface OneOfCallerRow {
+  file_path: string;
+  /** The line of the call. */
+  line: number;
+  /** The line the caller is declared on, which is where its chunk starts. */
+  caller_line: number;
+  caller_symbol: string;
+  one_of: number;
+}
+
+/**
+ * The direct callers of `symbolIds` whose call runs one of several
+ * declarations: the receiver is declared with a union, and its members
+ * declare the method separately. Not verified callers, and never in
+ * {@link queryVerifiedCallers}.
+ */
+export async function queryOneOfCallers(db: Db, symbolIds: readonly number[]): Promise<OneOfCallerRow[]> {
+  const targetIds = await Promise.all(symbolIds.map((id) => declarationBehindLocalAlias(db, id)));
+  const rows = await db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as s', 's.id', 'e.from_id')
+    .innerJoin('files as f', 'f.id', 's.file_id')
+    .select(['f.path as file_path', sql<number>`COALESCE(e.call_line, s.line)`.as('line'), 's.line as caller_line', 's.name as caller_symbol', 'e.one_of'])
+    .where('e.to_id', 'in', targetIds)
+    .where('e.edge_type', '=', EdgeType.POTENTIAL_CALL)
+    .where('e.one_of', 'is not', null)
+    .execute();
+  return rows.flatMap((row) => (row.one_of === null ? [] : [{ ...row, one_of: row.one_of }]));
+}
+
+/** `member` is the constructor of the class `owner`: the two are named `X.constructor` and `X`. */
+const IS_CONSTRUCTOR_OF_OWNER = sql<boolean>`member.name = owner.name || '.constructor'`;
+
+/**
+ * The `constructor` symbol of the class `classId`, by its PARENT_OF edge.
+ * Empty when `classId` is not a class or the class declares no constructor.
+ */
+export async function constructorIdsOf(db: Db, classId: number): Promise<readonly number[]> {
+  const rows = await db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as owner', 'owner.id', 'e.from_id')
+    .innerJoin('symbols as member', 'member.id', 'e.to_id')
+    .select('member.id')
+    .where('e.from_id', '=', classId)
+    .where('e.edge_type', '=', EdgeType.PARENT_OF)
+    .where(IS_CONSTRUCTOR_OF_OWNER)
+    .execute();
+  return rows.map((r) => r.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -138,6 +240,20 @@ export interface SymbolRow {
   file_path: string;
 }
 
+/**
+ * The rows a tool answers about when asked for a name: the first of `symbols`
+ * (`querySymbolByName`'s order) and every other row of the name in its file.
+ *
+ * A file can declare a name more than once (a class merged with an interface,
+ * a static and an instance method, a getter and a setter), and the question
+ * "who calls X" is about the name. Taking one row answered for whichever was
+ * declared first: nothing, for a class that follows its interface (D121).
+ */
+export function declarationsOf(symbols: readonly SymbolRow[]): readonly SymbolRow[] {
+  const first = symbols[0];
+  return first === undefined ? [] : symbols.filter((s) => s.file_id === first.file_id);
+}
+
 /** Find all symbols with the given name, optionally restricted to one file. */
 export async function querySymbolByName(
   db: Db,
@@ -185,8 +301,10 @@ export interface BarrelExportRow {
 }
 
 /**
- * Files that re-export `symbolId` and therefore need attention when it is
- * renamed (§9 mast_rename_impact):
+ * Files that re-export the name `symbolIds` are the rows of, and therefore
+ * need attention when it is renamed (§9 mast_rename_impact). More than one
+ * row when the file declares the name twice: a marker's edge is on one of them,
+ * the value's (D121).
  *
  * - **named** — RE_EXPORTS edges into the symbol; the barrel's export
  *   statement names the symbol and must be edited.
@@ -196,7 +314,7 @@ export interface BarrelExportRow {
  */
 export async function queryBarrelExports(
   db: Db,
-  symbolId: number,
+  symbolIds: readonly number[],
   symbolName: string,
   declaringFileId: number,
 ): Promise<BarrelExportRow[]> {
@@ -205,7 +323,7 @@ export async function queryBarrelExports(
     .innerJoin('symbols as s', 's.id', 'e.from_id')
     .innerJoin('files as f', 'f.id', 's.file_id')
     .select(['f.path as file_path', 's.line', 's.name'])
-    .where('e.to_id', '=', symbolId)
+    .where('e.to_id', 'in', symbolIds.length === 0 ? [-1] : [...symbolIds])
     .where('e.edge_type', '=', EdgeType.RE_EXPORTS)
     .execute();
 
@@ -369,32 +487,24 @@ export async function queryImplementors(
     .selectFrom('edges as e')
     .innerJoin('symbols as s', 's.id', 'e.from_id')
     .innerJoin('files as f', 'f.id', 's.file_id')
-    .select(['s.name as class_name', 'f.path as file_path', 's.line'])
+    .select(['s.id as class_id', 's.name as class_name', 'f.path as file_path', 's.line'])
     .where('e.to_id', 'in', ifaceIds)
     .where('e.edge_type', '=', EdgeType.IMPLEMENTS)
     .execute();
 
-  // For each implementing class, collect its methods via PARENT_OF edges.
+  // For each implementing class, collect its methods via PARENT_OF edges. The
+  // class is the edge's own source row. Looking it up again by name gave two
+  // classes that share a name the first one's methods (D088).
   const results: ImplementorResult[] = [];
   for (const row of rows) {
-    const classSymbol = await db
-      .selectFrom('symbols')
-      .select(['id'])
-      .where('name', '=', row.class_name)
-      .where('kind', '=', 'class')
-      .executeTakeFirst();
-
-    const methods: string[] = [];
-    if (classSymbol !== undefined) {
-      const methodRows = await db
-        .selectFrom('edges as e')
-        .innerJoin('symbols as s', 's.id', 'e.to_id')
-        .select(['s.name'])
-        .where('e.from_id', '=', classSymbol.id)
-        .where('e.edge_type', '=', EdgeType.PARENT_OF)
-        .execute();
-      methods.push(...methodRows.map((m) => m.name));
-    }
+    const methodRows = await db
+      .selectFrom('edges as e')
+      .innerJoin('symbols as s', 's.id', 'e.to_id')
+      .select(['s.name'])
+      .where('e.from_id', '=', row.class_id)
+      .where('e.edge_type', '=', EdgeType.PARENT_OF)
+      .execute();
+    const methods = methodRows.map((m) => m.name);
 
     results.push({
       class_name: row.class_name,
@@ -454,41 +564,51 @@ async function resolveOneType(
     .select(['s.name', 'f.path as file_path', 's.line'])
     .where('s.name', '=', typeName)
     .where('f.path', '=', containingFilePath)
+    // A marker is a name the file re-exports, not a declaration in it.
+    .where('s.kind', '!=', 'export')
+    // A name can be a value as well; a parameter's type means the type (D121).
+    .orderBy(sql<number>`CASE WHEN s.kind IN ('interface', 'type') THEN 0 ELSE 1 END`, 'asc')
+    .orderBy('s.line', 'asc')
     .executeTakeFirst();
 
   if (sameFile !== undefined) {
     return buildEntry(db, typeName, sameFile.file_path, sameFile.line, signatureLimit);
   }
 
-  // 2. Named imports — walk each internal import for the file and check if the
-  //    type is in the imported symbols list.
+  // 2. Named imports. A name an import binds is that import and nothing else:
+  //    when its declaration cannot be reached (a package, a module that matched
+  //    no file, a file that does not export it) the answer is nothing. Falling
+  //    through to step 3 would name an unrelated type that happens to share
+  //    the name, with no sign that it was a guess (D114).
   const imports = await db
     .selectFrom('imports as i')
     .innerJoin('files as f', 'f.id', 'i.file_id')
-    .select(['i.symbols', 'i.resolved_path'])
+    .select(['i.symbols', 'i.aliases', 'i.resolved_path'])
     .where('f.path', '=', containingFilePath)
-    .where('i.is_external', '=', 0)
     .execute();
 
   for (const imp of imports) {
-    if (imp.resolved_path === null) continue;
-    const importedSymbols = JSON.parse(imp.symbols) as string[];
-    if (!importedSymbols.includes(typeName)) continue;
+    const exportedName = exportedNameOf(typeName, imp);
+    if (exportedName === null) continue;
+    if (imp.resolved_path === null) return null;
 
-    // The resolved_path may lack an extension — use a prefix range to match
-    // `resolved/path.ts`, `resolved/path/index.ts`, etc.
-    const importedRow = await db
+    // The file the import resolves to is often a barrel, so the declaration is
+    // found the way the call resolver finds it: through named re-exports and
+    // `export *` rows.
+    const declarationId = await resolveInFileOrReExportChain(db, imp.resolved_path, exportedName, null, 'type');
+    if (declarationId === null) return null;
+    const declaration = await db
       .selectFrom('symbols as s')
       .innerJoin('files as f', 'f.id', 's.file_id')
       .select(['s.name', 'f.path as file_path', 's.line'])
-      .where('s.name', '=', typeName)
-      .where('f.path', '>=', imp.resolved_path)
-      .where('f.path', '<', pathPrefixUpperBound(imp.resolved_path))
+      .where('s.id', '=', declarationId)
       .executeTakeFirst();
+    if (declaration === undefined) return null;
 
-    if (importedRow !== undefined) {
-      return buildEntry(db, typeName, importedRow.file_path, importedRow.line, signatureLimit);
-    }
+    const entry = await buildEntry(db, declaration.name, declaration.file_path, declaration.line, signatureLimit);
+    // The entry answers for the name the signature uses; its text is the
+    // declaration, under the name it was declared with.
+    return { ...entry, name: typeName };
   }
 
   // 3. Global fallback — any exported interface, type alias, or class.
@@ -507,6 +627,24 @@ async function resolveOneType(
   }
 
   return null;
+}
+
+/**
+ * The name the module exports for what an import row binds as `localName`, or
+ * null when the row does not bind it. `import { Shape as Outline }` binds
+ * `Outline`, not `Shape`: `symbols` holds the exported name of every specifier,
+ * so an exported name counts only where a specifier leaves it unrenamed.
+ */
+function exportedNameOf(
+  localName: string,
+  row: { readonly symbols: string; readonly aliases: string | null },
+): string | null {
+  const exported = JSON.parse(row.symbols) as string[];
+  const aliases = row.aliases === null ? {} : (JSON.parse(row.aliases) as Record<string, string>);
+  if (Object.hasOwn(aliases, localName)) return aliases[localName] ?? null;
+  const written = exported.filter((name) => name === localName).length;
+  const renamed = Object.values(aliases).filter((name) => name === localName).length;
+  return written > renamed ? localName : null;
 }
 
 /**

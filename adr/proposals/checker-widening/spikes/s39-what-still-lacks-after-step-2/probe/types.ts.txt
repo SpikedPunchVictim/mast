@@ -1,0 +1,12 @@
+export interface Base { getNode(): string; getMode?(): string }
+export interface BinH { getBinaryStream(id: string): string }
+export interface ReqH { request(u: string): string }
+type WithKeys<K extends keyof Base> = Base & { [P in K]: NonNullable<Base[P]> };
+type BaseExec = WithKeys<'getMode'> & { continueOnFail(): boolean };
+export type Exec = BaseExec & { getInputData(): string[]; helpers: ReqH & BinH };
+export type Plain = Base & { helpers: BinH };
+export type One = { helpers: BinH };
+export interface Load extends Base { getCurrent(n: string): string; helpers: ReqH }
+export type Hook = Base & { getWebhook(): string };
+import * as ns from './nsbase.js';
+export interface Editor extends ns.IEd { focus(): void }

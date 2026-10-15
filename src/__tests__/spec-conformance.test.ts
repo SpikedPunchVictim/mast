@@ -124,6 +124,7 @@ const ConfigExampleSchema = z.object({
   project_root: z.string(),
   file_extensions: z.array(z.string()),
   exclude_patterns: z.array(z.string()),
+  include_dot_dirs: z.array(z.string()),
   rrf_k: z.number(),
   declaration_exact_ranker: z.boolean(),
   chunk_split_threshold: z.number(),
@@ -193,6 +194,10 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
     it('exclude_patterns matches', () => {
       expect(example.exclude_patterns).toEqual(defaults.exclude_patterns);
     });
+
+    it('include_dot_dirs matches', () => {
+      expect(example.include_dot_dirs).toEqual(defaults.include_dot_dirs);
+    });
   });
 
   it('§8 `mast init --state-dir` documented default ↔ store/config.ts DEFAULTS.state_dir', () => {
@@ -234,7 +239,7 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
     expect(example.schema_version).toBe(CURRENT_SCHEMA_VERSION);
   });
 
-  it("§7.4 Step 3's constant prose (\"currently `\\\"1.3.0\\\"`\") ↔ CURRENT_SCHEMA_VERSION", () => {
+  it("§7.4 Step 3's constant prose (\"currently `\\\"1.4.0\\\"`\") ↔ CURRENT_SCHEMA_VERSION", () => {
     const spec = readSpec();
     const window = windowAfter(spec, '`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently');
     const match = /currently `"([\d.]+)"`/.exec(window);
@@ -285,13 +290,13 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
       rmSync(tmpProjectRoot, { recursive: true, force: true });
     });
 
-    it('registers exactly 11 tools, matching the spec\'s "all 11 tools" claim', () => {
-      expect(registeredToolNames.length).toBe(11);
+    it('registers exactly 13 tools, matching the spec\'s "all 13 tools" claim', () => {
+      expect(registeredToolNames.length).toBe(13);
     });
 
     it('the registered tool names match the spec\'s enumerated list exactly', () => {
       const spec = readSpec();
-      const anchor = 'register all 11 tools (';
+      const anchor = 'register all 13 tools (';
       const anchorIdx = spec.indexOf(anchor);
       if (anchorIdx === -1) {
         throw new Error(`MAST_SPEC.md anchor not found: ${JSON.stringify(anchor)}`);
@@ -299,7 +304,7 @@ describe('spec conformance — MAST_SPEC.md ↔ src/', () => {
       const listStart = anchorIdx + anchor.length;
       const listEnd = spec.indexOf(')', listStart);
       if (listEnd === -1) {
-        throw new Error('MAST_SPEC.md: unterminated tool list after "register all 11 tools ("');
+        throw new Error('MAST_SPEC.md: unterminated tool list after "register all 13 tools ("');
       }
       // The list spans several lines of the startup-ladder box-drawing
       // diagram (each continuation line prefixed with "│    │  "); strip

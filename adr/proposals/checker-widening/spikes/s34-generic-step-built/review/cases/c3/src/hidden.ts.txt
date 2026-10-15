@@ -1,0 +1,4 @@
+class Tool { run(): void {} }
+class Impl { run(): void {} }
+export { Impl as Tool };
+export const keep = new Tool();

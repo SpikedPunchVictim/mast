@@ -1,0 +1,70 @@
+import { Tool, Other, Tagged } from './tool.js';
+export class Fl {
+  self(): this { return this; }
+  selfP(): Promise<this> { return Promise.resolve(this); }
+  field!: this;
+  get me(): this { return this; }
+  opt(): this | undefined { return this; }
+  arr(): this[] { return [this]; }
+  and(): this & Tagged { return null!; }
+  andField!: this & Tagged;
+  named(): Fl { return this; }
+  run(): Tool { return new Tool(); }
+  static make(): Fl { return new Fl(); }
+  static inst: Fl;
+  inside(): void {
+    this.self().run().run();
+    this.self().self().named().run().run();
+  }
+}
+export class FlSub extends Fl {
+  sub(): Tool { return new Tool(); }
+  override run(): Other { return new Other(); }
+  inside2(): void {
+    this.self().sub().run();
+    this.self().run().run();
+    this.named().run().run();
+    this.field.run().run();
+    this.me.run().run();
+  }
+}
+export class FlSub2 extends FlSub { override self(): this { return this; } }
+export class FlSub3 extends FlSub { override self(): any { return this; } }
+export interface Chain { and(): this; done(): Tool; then2(): Promise<this>; }
+export interface Chain2 extends Chain { done(): Other; extra(): Tool; }
+export abstract class AbsChain implements Chain { abstract and(): this; abstract done(): Tool; abstract then2(): Promise<this>; fin(): Other { return new Other(); } }
+type FlAlias = FlSub;
+type FlUnion = FlSub | FlSub2;
+type FlInter = Fl & Tagged;
+type FlPart = Pick<FlSub, 'self' | 'run'>;
+export function s_1(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.self().run().run(); }
+export function s_2(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { b.self().run().run(); }
+export function s_3(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { b.self().sub().run(); }
+export function s_4(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { c.self().run().run(); }
+export function s_5(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { d.self().run().run(); }
+export function s_6(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { e.and().done().run(); }
+export function s_7(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { f.and().done().run(); }
+export function s_8(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { f.and().and().extra().run(); }
+export function s_9(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { g.and().fin().run(); }
+export function s_10(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { g.and().done().run(); }
+export function s_11(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { h.self().run().run(); }
+export function s_12(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { i.self().run().run(); }
+export function s_13(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { j.self().run().run(); }
+export function s_14(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { j.self().tag(); }
+export function s_15(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { k.self().run().run(); }
+export function s_16(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.field.run().run(); }
+export function s_17(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { b.field.field.run().run(); }
+export function s_18(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { b.me.run().run(); }
+export function s_19(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.opt()!.run().run(); }
+export function s_20(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.arr()[0]!.run().run(); }
+export function s_21(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.and().run(); }
+export function s_22(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.and().tag(); }
+export function s_23(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { a.andField.run(); }
+export function s_24(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { Fl.make().self().run().run(); }
+export function s_25(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { Fl.inst.self().run().run(); }
+export function s_26(a: Fl, b: FlSub, c: FlSub2, d: FlSub3, e: Chain, f: Chain2, g: AbsChain, h: FlAlias, i: FlUnion, j: FlInter, k: FlPart) { new FlSub().self().run().run(); }
+export async function sa_1(a: Fl, b: FlSub, f: Chain2) { (await a.selfP()).run().run(); }
+export async function sa_2(a: Fl, b: FlSub, f: Chain2) { (await b.selfP()).run().run(); }
+export async function sa_3(a: Fl, b: FlSub, f: Chain2) { (await b.selfP()).sub().run(); }
+export async function sa_4(a: Fl, b: FlSub, f: Chain2) { (await f.then2()).done().run(); }
+export async function sa_5(a: Fl, b: FlSub, f: Chain2) { a.selfP().run(); }

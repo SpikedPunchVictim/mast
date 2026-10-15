@@ -1,0 +1,14 @@
+import { Tool, Other, Holder, Maker, FakeHolder, SubHolder } from './types.js';
+export function a01(m: Maker): void { const t: Other = m.make() as never; t.run(); }
+export function a02(s: SubHolder): void { const t: Tool = s.tool; t.run(); }
+export function a03(m: Maker): void { const t = <Other><unknown>m.make(); t.run(); }
+export function a04(h: Holder): void { const { tool }: FakeHolder = h as never; tool.run(); }
+export function a04b(h: Holder): void { const { tool }: FakeHolder = h as any; tool.run(); }
+export function a05(m: Maker): void { const t = m.make() as Tool; t.run(); }
+export function a06(h: Holder): void { const a: FakeHolder = h as never; const t = a.tool; t.run(); }
+export function a07(h: Holder): void { const a: FakeHolder = h as never; const { tool } = a; tool.run(); }
+export function a08(h: Holder): void { const a: any = h; const t = a.tool; t.run(); }
+export function a09(h: Holder): void { const a: Holder = h; a.tool.run(); }
+export function a10(h: Holder): void { const a: { tool: Other } = h as never; a.tool.run(); }
+export function a11(h: Holder): void { const a: FakeHolder = h as never, b = a.inner; b.tool.run(); }
+export function a12(h: Holder): void { const a = h as never as FakeHolder, b = a.inner; b.tool.run(); }

@@ -1,0 +1,9 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+class Box {
+  @Dec((s: Store) => s.c2())
+  m<Store extends Alt>(@Dec((s: Store) => s.c3()) p: number, q: Store): void { q.c8(); }
+  n<Store extends Alt>(p = (s: Store) => s.c4()): void {}
+}
+export const b = Box;

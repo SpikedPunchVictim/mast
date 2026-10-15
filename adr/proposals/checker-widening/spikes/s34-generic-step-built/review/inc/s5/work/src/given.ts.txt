@@ -1,0 +1,2 @@
+export * from './deep.js';
+export { default } from './deep.js';

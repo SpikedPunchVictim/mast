@@ -129,6 +129,65 @@ describe('MarkdownExtractor', () => {
     expect(first!.content).toContain('# not a heading');
   });
 
+  // D215: a YAML comment in front matter was read as a heading.
+  it('ignores # lines inside leading front matter', () => {
+    const chunks = extract('---\ntitle: x\n# a yaml comment\n---\n\n# Real\n\nbody\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md', 'doc.md > Real']);
+  });
+
+  it('a --- on line 1 with no closing --- is not front matter', () => {
+    const chunks = extract('---\n\n# Title\n\nbody\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md', 'doc.md > Title']);
+  });
+
+  // D216: fences closed on any marker of the same character, whatever its length or info string.
+  it('a fence is not closed by a shorter fence', () => {
+    const chunks = extract('# A\n\n````md\n```\n# inside\n```\n````\n\n# B\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
+  });
+
+  it('a fence line with an info string does not close a fence', () => {
+    const chunks = extract('# A\n\n```markdown\n```bash\n# inside\n```\n```\n\n# B\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
+  });
+
+  it('a fence is closed by a longer fence of the same character', () => {
+    const chunks = extract('# A\n\n```\n# inside\n`````\n\n# B\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
+  });
+
+  it('an opener with no closer below it is read as text, so later headings still count', () => {
+    const chunks = extract('# A\n\n```ts\nconst x = 1;\n\n# B\n\n```ts\nconst y = 2;\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
+  });
+
+  // CommonMark counts a tab as four columns, so a tab before ``` makes indented code, not a fence.
+  it('a fence line indented with a tab is not a fence', () => {
+    const chunks = extract('# A\n\n\t```\n# H\n```\n\n# B\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > H', 'doc.md > B']);
+  });
+
+  it('reads fences in a file with CRLF line endings', () => {
+    const chunks = extract('# A\r\n\r\n```bash\r\n# inside\r\n```\r\n\r\n# B\r\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B']);
+  });
+
+  it('a backtick line whose info string holds a backtick is not a fence', () => {
+    const chunks = extract('# A\n\n```inline```\n\n# B\n\n```\ncode\n```\n\n# C\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > B', 'doc.md > C']);
+  });
+
+  // D217: a byte-order mark hid front matter and a heading on line 1.
+  it('reads front matter after a byte-order mark', () => {
+    const chunks = extract('﻿---\ntitle: x\n# a yaml comment\n---\n\n# Real\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md', 'doc.md > Real']);
+  });
+
+  it('reads a heading on line 1 after a byte-order mark', () => {
+    const chunks = extract('﻿# Title\n\nx\n## Sub\n');
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > Title', 'doc.md > Title > Sub']);
+  });
+
   it('returns [] for empty or whitespace-only files', () => {
     expect(extract('')).toHaveLength(0);
     expect(extract('   \n\n  ')).toHaveLength(0);

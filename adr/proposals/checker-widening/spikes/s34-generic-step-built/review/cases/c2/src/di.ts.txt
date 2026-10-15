@@ -1,0 +1,11 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export class Typed<U> {
+  held!: U;
+  get<T>(this: Typed<T>, type: Ctor<T>): T { return new type(); }
+}
+export class Keyed<U> {
+  held!: () => U;
+  get<T>(this: Keyed<T>, type: Ctor<T>): T { return new type(); }
+}
+export interface Sig<U> { held: U; get<T>(this: Sig<T>, type: Ctor<T>): T }
+export function free<T>(this: { held: T }, type: Ctor<T>): T { return new type(); }

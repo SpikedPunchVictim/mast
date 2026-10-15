@@ -1,0 +1,194 @@
+{
+ "meta": {
+  "corpus": "mast",
+  "n_queries": 12,
+  "source": "$R/.mast/graph.db metrics, tool_name=mast_search",
+  "note": "no ground-truth target; used only for doc share and displacement, not recall"
+ },
+ "queries": [
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 1,
+   "query": "stale_files stale_breakdown changed unindexed deleted freshness_cause",
+   "recorded_args": {
+    "query": "stale_files stale_breakdown changed unindexed deleted freshness_cause",
+    "limit": 12
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 2,
+   "query": "reindex on read before query refresh stale file mtime",
+   "recorded_args": {
+    "query": "reindex on read before query refresh stale file mtime",
+    "limit": 12
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 3,
+   "query": "D072 stale incremental manifest files.mtime disagree",
+   "recorded_args": {
+    "query": "D072 stale incremental manifest files.mtime disagree",
+    "limit": 8
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 4,
+   "query": "isFileUnchanged",
+   "recorded_args": {
+    "query": "isFileUnchanged",
+    "limit": 2,
+    "file_pattern": "src/**"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 5,
+   "query": "startup reindex ladder runIndex incremental serve watcher debounce",
+   "recorded_args": {
+    "query": "startup reindex ladder runIndex incremental serve watcher debounce",
+    "limit": 5,
+    "file_pattern": "src/**",
+    "chunk_type": "function"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 7,
+   "query": "re_export_files insertInto edges pass 2 resolve call edges",
+   "recorded_args": {
+    "query": "re_export_files insertInto edges pass 2 resolve call edges",
+    "limit": 6,
+    "file_pattern": "src/**/*.ts"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 11,
+   "query": "test helper scratch project runIndex openGraph edges dump mkdtemp",
+   "recorded_args": {
+    "query": "test helper scratch project runIndex openGraph edges dump mkdtemp"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 12,
+   "query": "reindexStaleFile query-time re-parse stale file on read",
+   "recorded_args": {
+    "query": "reindexStaleFile query-time re-parse stale file on read",
+    "limit": 8
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 14,
+   "query": "legacyGlobalFirstMatch",
+   "recorded_args": {
+    "query": "legacyGlobalFirstMatch",
+    "limit": 5,
+    "file_pattern": "src/**/*.ts"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 15,
+   "query": "call graph edge accuracy reference compiler type checker ground truth wrong edges",
+   "recorded_args": {
+    "query": "call graph edge accuracy reference compiler type checker ground truth wrong edges",
+    "limit": 12,
+    "language": "markdown"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 16,
+   "query": "symbols row insert sub-chunk insertSymbol chunk_index",
+   "recorded_args": {
+    "query": "symbols row insert sub-chunk insertSymbol chunk_index",
+    "limit": 8
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  },
+  {
+   "corpus": "mast",
+   "shape": "real",
+   "metrics_id": 17,
+   "query": "verifiedCallers POTENTIAL_CALL to_id symbol name callers handler",
+   "recorded_args": {
+    "query": "verifiedCallers POTENTIAL_CALL to_id symbol name callers handler"
+   },
+   "target_chunk_id": null,
+   "target_file": null,
+   "target_line": null,
+   "target_symbol": null,
+   "same_name_declarations": null
+  }
+ ]
+}

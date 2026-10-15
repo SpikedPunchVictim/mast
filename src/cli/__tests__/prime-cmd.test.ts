@@ -15,13 +15,16 @@ const fresh: StatusReport = {
   project_root: '/work/proj',
   initialised: true,
   schema_version: '3',
+  index_schema_version: '3',
   last_indexed: '2026-10-04T11:55:00.000Z',
   indexed_files: 412,
   chunk_count: 9000,
   stale_files: 0,
   stale_breakdown: { changed: 0, unindexed: 0, deleted: 0 },
+  stale_paths: { changed: [], unindexed: [], deleted: [] },
   parse_errors: 0,
   write_errors: 0,
+  pending_edge_repairs: 0,
   index_fresh: true,
   freshness_cause: null,
 };
@@ -30,6 +33,11 @@ const stale: StatusReport = {
   ...fresh,
   stale_files: 8,
   stale_breakdown: { changed: 3, unindexed: 4, deleted: 1 },
+  stale_paths: {
+    changed: ['src/a.ts', 'src/b.ts', 'src/c.ts'],
+    unindexed: ['src/n1.ts', 'src/n2.ts', 'src/n3.ts', 'src/n4.ts'],
+    deleted: ['src/gone.ts'],
+  },
   index_fresh: false,
   freshness_cause: 'phase1_stale',
 };
@@ -46,13 +54,16 @@ const uninitialised: StatusReport = {
   project_root: '/work/proj',
   initialised: false,
   schema_version: '3',
+  index_schema_version: null,
   last_indexed: null,
   indexed_files: null,
   chunk_count: null,
   stale_files: null,
   stale_breakdown: null,
+  stale_paths: null,
   parse_errors: null,
   write_errors: null,
+  pending_edge_repairs: null,
   index_fresh: false,
   freshness_cause: 'not_initialised',
 };
@@ -71,10 +82,113 @@ describe('renderPrime', () => {
     const out = renderPrime(stale, RULES, NOW);
 
     expect(out).toContain(RULES);
-    expect(out).toMatch(/changed 3/);
-    expect(out).toMatch(/unindexed 4/);
-    expect(out).toMatch(/deleted 1/);
+    expect(out).toMatch(/Changed since indexing \(3\)/);
+    expect(out).toMatch(/Not indexed \(4\)/);
+    expect(out).toMatch(/gone from disk \(1\)/);
     expect(out).toContain('mast_reindex');
+  });
+
+  it('says the rest of a stale index is current, so a stale count is not read as "do not use mast"', () => {
+    // An agent that read "116 stale" at session start used grep for a whole
+    // stretch of work; none of the files it was editing were among the 116.
+    const out = renderPrime(stale, RULES, NOW);
+
+    expect(out).toMatch(/every other file.*current/i);
+  });
+
+  // D234: stale_files counts unindexed files, which indexed_files cannot, and
+  // "behind on 10 of 3 files" followed.
+  it('gives the stale count beside the indexed count, not as a share of it (D234)', () => {
+    const out = renderPrime({ ...stale, indexed_files: 3, stale_files: 10 }, RULES, NOW);
+
+    expect(out).toContain('The index (3 files) is behind on 10 files.');
+  });
+
+  it('says how many paths `mast status` lists, not that it lists them all (D234)', () => {
+    const out = renderPrime(stale, RULES, NOW);
+
+    expect(out).toContain('`mast status` lists up to 20 of each.');
+  });
+
+  it('names the affected files, at most three per category, and says how many it left out', () => {
+    const out = renderPrime(stale, RULES, NOW);
+
+    expect(out).toContain('src/a.ts, src/b.ts, src/c.ts');
+    expect(out).toContain('src/n1.ts, src/n2.ts, src/n3.ts and 1 more');
+    expect(out).not.toContain('src/n4.ts');
+  });
+
+  it('asks for no reindex when files only changed, because mast re-parses or flags those itself', () => {
+    const onlyChanged: StatusReport = {
+      ...stale,
+      stale_files: 3,
+      stale_breakdown: { changed: 3, unindexed: 0, deleted: 0 },
+      stale_paths: { changed: ['src/a.ts', 'src/b.ts', 'src/c.ts'], unindexed: [], deleted: [] },
+    };
+
+    const out = renderPrime(onlyChanged, RULES, NOW);
+
+    expect(out).not.toContain('Call mast_reindex');
+    expect(out).toMatch(/stale/);
+  });
+
+  // Every file is indexed and current here; what is behind is edges. "Behind
+  // on 0 of 412 files" would be the wrong sentence for it.
+  it('says which answers are affected and asks for a reindex when only edges are waiting', () => {
+    const waiting: StatusReport = { ...fresh, pending_edge_repairs: 5, index_fresh: false, freshness_cause: 'edge_repair_pending' };
+
+    const out = renderPrime(waiting, RULES, NOW);
+
+    expect(out).toContain('5 files');
+    expect(out).toContain('mast_callers, mast_implementors and mast_rename_impact');
+    expect(out).toContain('Call mast_reindex');
+    expect(out).not.toContain('behind on');
+  });
+
+  // D138: the read tools refuse such an index, so "keep using mast" over it
+  // would send the agent into a row of errors.
+  it('says the read tools will not answer over an index another schema version built, and how to rebuild it', () => {
+    const otherVersion: StatusReport = {
+      ...fresh, schema_version: '1.4.0', index_schema_version: '1.3.0', index_fresh: false, freshness_cause: 'index_version',
+    };
+
+    const out = renderPrime(otherVersion, RULES, NOW);
+
+    expect(out).toContain('schema 1.3.0');
+    expect(out).toContain('schema 1.4.0');
+    expect(out).toContain('Call mast_reindex');
+    expect(out).not.toContain('412 files, last indexed');
+  });
+
+  // D235: a newer mast's index is never rebuilt by this one, and its server
+  // stops before the handshake, so mast_reindex is no way out.
+  it('over an index a newer schema built, says to upgrade or use other tools, and not to reindex (D235)', () => {
+    const newer: StatusReport = {
+      ...fresh, schema_version: '1.4.0', index_schema_version: '1.10.0', index_fresh: false, freshness_cause: 'index_version',
+    };
+
+    const out = renderPrime(newer, RULES, NOW);
+
+    expect(out).toContain('A newer mast built it');
+    expect(out).not.toContain('mast_reindex');
+  });
+
+  it('asks for a reindex when index.json cannot be read', () => {
+    const unreadable: StatusReport = {
+      ...fresh, index_schema_version: null, indexed_files: null, index_fresh: false, freshness_cause: 'stamp_unreadable',
+    };
+
+    const out = renderPrime(unreadable, RULES, NOW);
+
+    expect(out).toContain('index.json could not be read');
+    expect(out).toContain('Call mast_reindex');
+  });
+
+  it('reports waiting edges beside stale files when both are present', () => {
+    const out = renderPrime({ ...stale, pending_edge_repairs: 5 }, RULES, NOW);
+
+    expect(out).toContain('The index (412 files) is behind on 8 files.');
+    expect(out).toContain('5 files');
   });
 
   it('withholds the rules and says the index describes a different tree on a root mismatch', () => {

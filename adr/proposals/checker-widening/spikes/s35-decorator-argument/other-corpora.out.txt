@@ -1,0 +1,12 @@
+Text counts over .ts and .tsx outside node_modules and dist, 2026-10-11. Not call pairs, and judged by no compiler.
+backstage: files with createDecorator< 0; useApi(name) 323; createApiRef< 128
+cdk8s: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+directus: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+langchainjs: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+n8n: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+nest: files with createDecorator< 7; useApi(name) 0; createApiRef< 0
+opentelemetry-js: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+pulumi: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+strapi: files with createDecorator< 0; useApi(name) 0; createApiRef< 0
+backstage, 'const v = useApi(name);' 301; 'useApi(name).m(' 6
+nest's createDecorator is Reflector.createDecorator, another thing.

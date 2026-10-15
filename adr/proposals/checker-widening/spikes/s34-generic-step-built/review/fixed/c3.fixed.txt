@@ -1,0 +1,26 @@
+## member_types ARG
+src/di.ts:ContainerClass(class).get() is ARG0 src/di.ts:ContainerClass (class)
+## mast call edges vs compiler (file src/use.ts)
+topConstVsNested  src/use2.ts:6 -> src/di.ts:ContainerClass.get@3  ok
+topConst  src/use2.ts:8 -> src/di.ts:ContainerClass.get@3  ok
+swappedA  src/use.ts:11 -> src/swapped.ts:B.run@2  ok
+swappedA  src/use.ts:11 -> src/di.ts:ContainerClass.get@3  ok
+swappedB  src/use.ts:12 -> src/swapped.ts:A.run@1  ok
+swappedB  src/use.ts:12 -> src/di.ts:ContainerClass.get@3  ok
+hidden  src/use.ts:13 -> src/hidden.ts:Impl.run@2  ok
+hidden  src/use.ts:13 -> src/di.ts:ContainerClass.get@3  ok
+dflt  src/use.ts:14 -> src/dflt.ts:Main.run@2  ok
+dflt  src/use.ts:14 -> src/di.ts:ContainerClass.get@3  ok
+dfltHidden  src/use.ts:15 -> src/dflt2.ts:Hidden.run@2  ok
+dfltHidden  src/use.ts:15 -> src/di.ts:ContainerClass.get@3  ok
+dfltAs  src/use.ts:16 -> src/dflt.ts:Main.run@2  ok
+dfltAs  src/use.ts:16 -> src/di.ts:ContainerClass.get@3  ok
+barrelExplicit  src/use.ts:17 -> src/types.ts:Different.run@3  ok
+barrelExplicit  src/use.ts:17 -> src/di.ts:ContainerClass.get@3  ok
+mixed  src/use.ts:18 -> src/merged.ts:Mixed.run@2  ok
+mixed  src/use.ts:18 -> src/di.ts:ContainerClass.get@3  ok
+generic  src/use.ts:19 -> src/merged.ts:Generic.run@3  ok
+generic  src/use.ts:19 -> src/di.ts:ContainerClass.get@3  ok
+importEquals  src/use.ts:20 -> src/di.ts:ContainerClass.get@3  ok
+Outer.m  src/use.ts:32 -> src/dflt.ts:Main.run@2  ok
+Outer.m  src/use.ts:32 -> src/di.ts:ContainerClass.get@3  ok

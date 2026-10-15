@@ -1,0 +1,85 @@
+import { Tool, Other, Holder, Maker, Fake, FakeHolder, SubTool, Box, BoxT, type IHolder, type H2, type Wrap } from './types.js';
+export function p01({ tool }: Holder = null as never): void { tool.run(); }
+export function p02({ tool }: Holder | FakeHolder): void { tool.run(); }
+export function p03a({ tool }: Partial<Holder>): void { tool!.run(); }
+export function p03b({ tool }: Partial<Holder>): void { tool?.run(); }
+export function p04({ tool }: Readonly<Holder>): void { tool.run(); }
+export function p05({ tool }: Holder & { extra: 1 }): void { tool.run(); }
+export function p05b({ tool }: FakeHolder & Holder): void { (tool as Other).run(); }
+export function p06({ tool }: { tool: Other }): void { tool.run(); }
+export function p07([tool]: [Other]): void { tool.run(); }
+export function p08({ tool }: Holder[]): void { tool.run(); }
+export function p08b(...{ tool }: Holder[]): void { tool.run(); }
+export function p08c({ tool }: Array<Holder>): void { tool.run(); }
+export function p08d({ tool }: readonly Holder[]): void { tool.run(); }
+export function p08e({ tool }: [Holder]): void { tool.run(); }
+export function p08f(hs: Holder[]): void { const { tool } = hs; tool.run(); }
+export function p08g(hs: Holder[]): void { const t = hs.tool; t.run(); }
+export function p08h(hs: Holder[]): void { hs.tool.run(); }
+export function p09({ tool }: H2): void { tool.run(); }
+export function p09b({ tool }: Wrap<Holder>): void { tool.run(); }
+export function p09c({ tool }: BoxT<Holder>): void { tool.run(); }
+export function p09d({ value }: BoxT<Other>): void { value.run(); }
+export function p09e({ value }: Box<Other>): void { value.run(); }
+export function p10({ tool }: IHolder): void { tool.run(); }
+export function p11({ tool }: typeof Holder): void { tool.run(); }
+export function p11b({ inst }: typeof Holder): void { inst.run(); }
+export function p11c({ inst }: Holder): void { inst.run(); }
+export function p12(this: Holder, { tool }: FakeHolder): void { tool.run(); }
+export class P14 { constructor(private readonly h: Holder, { tool }: FakeHolder) { tool.run(); } m(): void { const { tool } = this.h; tool.run(); } m2(): void { const t = this.h; t.tool.run(); } }
+export function p15({ tool }: Holder): void;
+export function p15({ tool }: FakeHolder): void;
+export function p15({ tool }: any): void { tool.run(); }
+export const p16 = ({ tool }: Holder): void => { tool.run(); };
+export const p16b = ({ tool }: FakeHolder): void => tool.run();
+export const p16c = function ({ tool }: FakeHolder): void { tool.run(); };
+export const p16d = async ({ tool }: FakeHolder): Promise<void> => { tool.run(); };
+export function p17a({ tool }: Holder, k: FakeHolder): void { { const tool = k.tool; tool.run(); } }
+export function p17b({ tool }: Holder, k: FakeHolder): void { { let tool = k.tool; tool.run(); } }
+export function p17c({ tool }: Holder): void { { class tool { static run(): void {} } tool.run(); } }
+export function p17d({ tool }: Holder, s: SubTool): void { tool = s; tool.run(); }
+export function p17e({ tool }: Holder, ks: FakeHolder[]): void { ks.forEach(({ tool }) => { tool.run(); }); }
+export function p17f({ tool }: Holder, ks: Other[]): void { ks.forEach((tool: Other) => { tool.run(); }); }
+export function p17g({ tool }: Holder, ks: Other[]): void { for (const tool of ks) { tool.run(); } }
+export function p17h({ tool }: Holder): void { try { void 0; } catch (tool) { tool.run(); } }
+export function p17i({ tool }: Holder, ks: Other[]): void { ks.forEach(function tool(x: Other) { void tool; x.run(); }); }
+export function p17j({ tool }: Holder, k: FakeHolder): void { { function tool2(): void {} void tool2; const { tool } = k; tool.run(); } }
+export function p17k({ tool }: Holder, k: FakeHolder): void { switch (1) { default: const tool = k.tool; tool.run(); } }
+export function p17l({ tool }: Holder, ks: FakeHolder[]): void { for (const { tool } of ks) tool.run(); }
+export class P18 { tool!: Other; a({ tool }: Holder): void { tool.run(); } b({ tool }: Holder): void { void tool; this.tool.run(); } }
+export class P19 { constructor({ tool }: Holder) { tool.run(); } set x({ tool }: FakeHolder) { tool.run(); } static st({ tool }: FakeHolder): void { tool.run(); } }
+export function p20a({ inner: { tool: deep }, maker: { spare } }: Holder): void { deep.run(); void spare; }
+export function p20b({ inner: { tool: deep }, maker: { spare } }: Holder): void { spare.run(); void deep; }
+export function p20c({ inner: { maker }, maker: { spare } }: Holder): void { maker.make(); void spare; }
+export function p21<Holder extends FakeHolder>({ tool }: Holder): void { tool.run(); }
+export function p23a({ tool }: Holder, { tool: t2 }: FakeHolder): void { t2.run(); void tool; }
+export function p23b({ tool }: Holder, { tool: t2 }: FakeHolder): void { tool.run(); void t2; }
+export function p24a({ opt }: Holder): void { opt?.run(); }
+export function p24b({ opt }: Holder): void { opt!.run(); }
+export function p25({ tool }: Holder, xs: number[]): void { xs.forEach(() => tool.run()); }
+export function p26({ tool }: Holder): void { const g = function (): void { tool.run(); }; void g; }
+export function p27({ tool: { next } }: Holder): void { next(); }
+export function p28({ tool }: Holder): void { tool.next().run(); }
+export function p29({ maker }: Holder): void { maker.make().run(); }
+export function p30({ maker }: Holder): void { const t = maker.make(); t.run(); }
+export function p31({ tool = null as never }: FakeHolder, h: Holder): void { tool.run(); void h; }
+export function p32({ inner: { tool } = null as never }: FakeHolder): void { tool.run(); }
+export function p33({ ...rest }: FakeHolder): void { rest.tool.run(); }
+export function p34({ ['tool']: t }: FakeHolder): void { t.run(); }
+export function p35({ tool }: Holder, f: Fake): void { const g = ({ tool }: FakeHolder): void => { tool.run(); }; void g; void f; void tool; }
+export function p36({ tool }: Holder): void { const g = (tool: Other): void => { tool.run(); }; void g; void tool; }
+export function p37({ tool }: Holder): void { const o = { tool: new Other(), f(): void { tool.run(); } }; void o; }
+export function p38({ un }: Holder): void { un.run(); }
+export function p39({ ready }: Holder): void { ready.then(() => {}); }
+export async function p39b({ ready }: Holder): Promise<void> { (await ready).run(); }
+export function p40({ res }: Holder): void { res.run(); }
+export async function p40b({ res }: Holder): Promise<void> { (await res).run(); }
+export function p41({ fn }: Holder): void { fn().run(); }
+export function p42({ got }: Holder): void { got.run(); }
+export function p43({ getTool }: Holder): void { getTool().run(); }
+export abstract class P44 { abstract m({ tool }: Holder): void; n({ tool }: Holder): void { tool.run(); } }
+export function p45({ tool }?: any): void { tool.run(); }
+export function p46({ tool }: Holder['inner']): void { tool.run(); }
+export function p47({ tool }: InstanceType<typeof FakeHolder>): void { tool.run(); }
+export function p48({ tool }: Holder | null): void { tool.run(); }
+export function p49({ tool }: Holder | undefined = new Holder()): void { tool.run(); }

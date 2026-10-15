@@ -1,0 +1,4 @@
+DIAG src/di.ts:20 TS2322 Type '<T>(type: Ctor<T>) => T' is not assignable to type '(type: unknown) => Different'.   Types of parameters 'type' and 'type' are incompa
+DIAG src/use.ts:19 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:28 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:29 TS2571 Object is of type 'unknown'.

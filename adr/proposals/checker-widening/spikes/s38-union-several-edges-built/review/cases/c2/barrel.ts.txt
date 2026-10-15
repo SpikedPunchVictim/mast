@@ -1,0 +1,3 @@
+export { Exec as E2 } from './a.js';
+export { Load } from './b.js';
+export * from './b.js';

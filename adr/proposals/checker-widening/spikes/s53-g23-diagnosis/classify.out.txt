@@ -1,0 +1,56 @@
+   56 A1 scorer: compiler counts a global function declared in another script file; mast stored the same-file one
+  133 A2 scorer: edge stored to the same method name on another row (interface/class/overload/repeated row)
+  204 B1 chain lost: callee class has a computed-name method (fields marker "[]")
+  484 B2 chain lost: starts at a name with no symbol row (namespace of constants)
+  271 B3 chain lost: this.<field>... , the field has no stored type
+  133 B4 chain lost: first step is a call of a member with no stored type (function-typed property, e.g. Event)
+  303 B5 chain lost: other (later step, inherited member, return type, ...)
+  224 C0 record at the site, no chain, not stored
+  508 E1 extractor: receiver is a let/var
+    1 E10 extractor: other root `this` parameter of A NESTED FUNCTION (class, namespace import, then a member, same package (.d.ts)); a member of the `this` type, field annotated
+    1 E10 extractor: other root `this` parameter of A NESTED FUNCTION: class, declared in the file, same file
+    1 E10 extractor: other root `this` parameter of A NESTED FUNCTION: type parameter
+  350 E10 extractor: other root a.b
+   16 E10 extractor: other root a.b.b
+    4 E10 extractor: other root a.b.b.b()
+    6 E10 extractor: other root a.b.b()
+   28 E10 extractor: other root a.b()
+    5 E10 extractor: other root a()
+    1 E10 extractor: other root callee written as a.b [reached by the signature of what the name holds]
+    2 E10 extractor: other root callee written as this.b [reached by the signature of what the name holds]
+    1 E10 extractor: other root class declared in the file (static call)
+   15 E10 extractor: other root destructured binding
+    5 E10 extractor: other root destructured binding [reached by the signature of what the name holds]
+    2 E10 extractor: other root function declared in the file
+    1 E10 extractor: other root method of an object literal, no `this` parameter; a member of the `this` type, PropertyAssignment
+   39 E10 extractor: other root parameter, annotated
+    8 E10 extractor: other root parameter, annotated [reached by the signature of what the name holds]
+    5 E10 extractor: other root parameter, un-annotated with a default
+    1 E10 extractor: other root parameter, un-annotated with a default [reached by the signature of what the name holds]
+    5 E10 extractor: other root super
+    1 E10 extractor: other root this.b.b()
+  386 E2 extractor: receiver is a for-of/for-in variable
+  312 E3 extractor: receiver is an element access
+   82 E4 extractor: receiver is an annotated constant
+   98 E5 extractor: const that = this
+    1 E7 extractor: this.field.m(), field-kind own constructor parameter property, decorated
+  111 E8 extractor: receiver is a cast / non-null / optional expression
+   15 E9 extractor: un-annotated local const, = … as class, declared in the 
+   78 E9 extractor: un-annotated local const, = … as class, named import (re
+    9 E9 extractor: un-annotated local const, = … as generic class, named im
+   12 E9 extractor: un-annotated local const, = … as interface, declared in 
+   25 E9 extractor: un-annotated local const, = … as interface, named import
+    2 E9 extractor: un-annotated local const, = another name
+    1 E9 extractor: un-annotated local const, = await …: another name
+    3 E9 extractor: un-annotated local const, = await …: call of a function 
+    1 E9 extractor: un-annotated local const, = await …: call of a method (s
+    1 E9 extractor: un-annotated local const, = await …: other.member
+    9 E9 extractor: un-annotated local const, = call of a function (same fil
+   28 E9 extractor: un-annotated local const, = call of a method (same packa
+   15 E9 extractor: un-annotated local const, = member of an expression
+    2 E9 extractor: un-annotated local const, = member of an expression; bou
+   18 E9 extractor: un-annotated local const, = new X()
+   17 E9 extractor: un-annotated local const, = other.member
+    2 E9 extractor: un-annotated local const, = other.member chain
+    3 E9 extractor: un-annotated local const, = other.member; bound by: no i
+ 4045 total

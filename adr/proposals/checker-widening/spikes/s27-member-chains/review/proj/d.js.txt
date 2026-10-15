@@ -1,0 +1,10 @@
+import { Tool, Other, SubTool } from './lib/tool';
+import { Holder } from './lib/holder';
+class J { a = new Tool(); /** @type {Other} */ b = /** @type {any} */ (new Tool()); /** @type {Other} */ c; }
+class K extends J { constructor() { super(); this.d = new Other(); } m() { this.a.run(); this.d.run(); } }
+export function j01(/** @type {J} */ j) { j.a.run(); }
+export function j02() { new J().b.run(); new J().c.run(); new K().a.run(); }
+export function j03() { const k = new K(); k.a.run(); k.d.run(); }
+/** @param {Holder} h */
+export function j04(h) { h.tool.run(); }
+export function j05() { const h = new Holder(); h.tool.run(); h.self.tool.run(); }

@@ -1,0 +1,4 @@
+export type * from './constants.js';
+import { makeOther } from './makers.js';
+const made = makeOther();
+export default made;

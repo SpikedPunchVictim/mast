@@ -1,0 +1,10 @@
+function Dec(f: unknown): any { return () => {}; }
+export class Store { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+export class Alt { c1(): void {} c2(): void {} c3(): void {} c4(): void {} c5(): void {} c6(): void {} c7(): void {} c8(): void {} }
+@Dec((s: Store) => s.c1())
+export abstract class Box<Store extends Alt> {
+  @Dec((s: Store) => s.c2())
+  abstract m(): void;
+  @Dec((s: Store) => s.c3())
+  n(): void {}
+}

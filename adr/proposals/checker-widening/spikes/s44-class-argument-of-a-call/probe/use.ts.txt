@@ -1,0 +1,26 @@
+import { AnyFirst, Box, Hint, Holder, Inst, Maybe, One, Other, Sub, Tool, Twice, Tricky } from './types';
+
+export function a1(inst: Inst) { inst.createInstance(Tool).run(); }
+export function a2(inst: Inst) { const t = inst.createInstance(Tool); t.run(); }
+export function a3(inst: Inst) { inst.createInstance(Sub).run(); }
+export function a4(one: One) { one.make(Tool).run(); }
+export function a5(inst: Inst) { inst.createInstance(Box).open(); }
+export class A6 extends Holder {
+  private readonly tool = this.register(this.inst.createInstance(Tool));
+  constructor(private readonly inst: Inst) { super(); }
+  go() { this.tool.run(); }
+  now() { this.register(this.inst.createInstance(Tool)).run(); }
+}
+export function a7(h: Holder, inst: Inst) { const t = h.register(inst.createInstance(Tool)); t.run(); }
+export function a8(m: Maybe) { m.find(Tool)?.run(); }
+export function a9(m: Maybe) { const t = m.find(Tool); if (t) t.run(); }
+
+export function k1(inst: Inst) { inst.createInstance(Tricky).run(); }
+export function k2(inst: Inst) { const s: Sub = inst.createInstance(Tool); s.extra(); }
+export function k3(inst: Inst) { inst.createInstance<typeof Tool, Sub>(Tool).extra(); }
+export function k4(any: AnyFirst) { any.make(Tool).run(); }
+export function k5(twice: Twice) { twice.make(Tool, Other).run(); }
+export function k6(hint: Hint, sub: Sub) { hint.make(Tool, sub).extra(); }
+const Alias = Tool;
+export function k7(inst: Inst) { inst.createInstance(Alias).run(); }
+export function k8(inst: Inst, d: { ctor: new () => Other }) { inst.createInstance(d).run(); }

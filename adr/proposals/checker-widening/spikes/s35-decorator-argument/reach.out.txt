@@ -1,0 +1,73 @@
+card: 200417 agree, 35683 lacks, 248 wrong; files with a caller: 7084; files parsed for decorators: 12128
+
+decorator constants, by the function that makes them:
+     634 createDecorator
+      17 refineServiceDecorator
+       3 isDecorator
+       2 findFirstIllegalDecorator
+     623 createDecorator<X>, constant of the same name
+       7 createDecorator<X>, constant of another name
+       4 createDecorator with no type argument
+       0 constant names declared with two different types somewhere in the corpus
+
+call sites `E.m()` where E is `x.get(IX)` and IX is a decorator constant: 3926
+     904 const v = x.get(IX); v.m(): the card has no caller of the name this script gives
+      39 const v = x.get(IX); v.m(): the compiler has no call pair for the method name
+    2207 const v = x.get(IX); v.m(): the compiler's target is X.m, and mast LACKS it
+      16 const v = x.get(IX); v.m(): the compiler's target is X.m, and mast has it already
+     369 const v = x.get(IX); v.m(): the compiler's target is on a type X extends, and mast LACKS it
+       4 const v = x.get(IX); v.m(): the compiler's targets of that name are on a type X does not extend
+     131 x.get(IX).m(): the card has no caller of the name this script gives
+     239 x.get(IX).m(): the compiler's target is X.m, and mast LACKS it
+       4 x.get(IX).m(): the compiler's target is X.m, and mast has it already
+      13 x.get(IX).m(): the compiler's target is on a type X extends, and mast LACKS it
+
+distinct lacking pairs the simulated rule reaches: 2212 of 35683
+
+what `get` is called on, the 15 most common:
+    3825 accessor
+      34 serviceAccessor
+      30 StandaloneServices
+       7 _accessor
+       7 acessor
+       6 instantiationService
+       5 editorAccessor
+       4 this.instantiationService
+       4 servicesAccessor
+       2 accessorClone
+       1 testAccessor
+       1 serviceCollection
+
+first 12 of "no pair":
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/experiments/defaultExpFilters.ts:28  accessor.get(IAuthenticationService).onDidCopilotTokenChange()
+  extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-chatContextActions.ts:295  accessor.get(IChatVariablesService).getVariables()
+  extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-chatContextActions.ts:310  accessor.get(IChatAgentService).getAgentCompletionItems()
+  extensions/copilot/src/extension/prompts/node/test/fixtures/tempo-chatContextActions.ts:329  accessor.get(ILanguageModelToolsService).getTools()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:848  accessor.get(IDialogService).confirm()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:855  accessor.get(ICommandService).executeCommand()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:904  accessor.get(ICommandService).executeCommand()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:934  accessor.get(IDialogService).confirm()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:944  accessor.get(IViewDescriptorService).getViewLocationById()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:949  accessor.get(IViewDescriptorService).getViewContainersByLocation()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:949  accessor.get(IViewDescriptorService).getViewContainerModel()
+  extensions/copilot/src/platform/parser/test/node/fixtures/chatSetup.ts:951  accessor.get(IWorkbenchLayoutService).setPartHidden()
+
+first 12 of "no caller":
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:98  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:150  accessorClone.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:199  accessorClone.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:288  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:399  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:454  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:464  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:478  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:490  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:521  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:539  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+  extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:690  accessor.get(IInstantiationService).createInstance()  as extensions/copilot/src/extension/completions-core/vscode-node/lib/src/prompt/completionsPromptFactory/test/completionsPromptFactory.test.tsx:null
+
+first 4 of "another owner":
+  extensions/copilot/test/simulation/inlineChatSimulator.ts:70  accessor.get(ILanguageFeaturesService).teardown()  X=ILanguageFeaturesService  compiler: SimulationLanguageFeaturesService (lacks)
+  src/vs/editor/standalone/browser/standaloneEditor.ts:171  StandaloneServices.get(IKeybindingService).addDynamicKeybindings()  X=IKeybindingService  compiler: StandaloneKeybindingService (lacks)
+  src/vs/editor/standalone/browser/standaloneEditor.ts:211  StandaloneServices.get(IKeybindingService).addDynamicKeybindings()  X=IKeybindingService  compiler: StandaloneKeybindingService (lacks)
+  src/vs/workbench/browser/web.main.ts:586  accessor.get(IStorageService).clear()  X=IStorageService  compiler: BrowserStorageService (lacks)

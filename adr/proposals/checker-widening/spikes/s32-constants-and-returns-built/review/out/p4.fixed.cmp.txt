@@ -1,0 +1,3 @@
+MAST-ONLY src/use.ts:6	src/types.ts:Tool.run@1	[POTENTIAL_CALL return_type from v001]
+   tsc: src/types.ts:Other.run@2 , src/types.ts:Other.run@2?sym , src/augment.ts:./makers.js.make@2 , src/makers.ts:make@2?sym , src/augment.ts:./makers.js.make@2?sym
+   src: export function v001(): void { make(1).run(); }

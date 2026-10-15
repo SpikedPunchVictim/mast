@@ -1,0 +1,21 @@
+shapes index exit 0
+shapes card exit 0
+shapes compare exit 0
+mast index exit 0
+mast card exit 0
+mast compare exit 0
+nest index exit 0
+nest card exit 0
+nest compare exit 0
+n8n index exit 0
+n8n-cli card exit 0
+n8n-cli compare exit 0
+n8n-core card exit 0
+n8n-core compare exit 0
+n8n-80 exit 0
+n8n member_types given|30
+vscode index exit 0
+vscode card exit 0
+vscode member_types given|81
+vscode analysis exit 0
+ALLDONE

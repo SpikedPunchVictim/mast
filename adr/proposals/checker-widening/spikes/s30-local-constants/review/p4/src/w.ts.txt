@@ -1,0 +1,37 @@
+import { Tool, Other, Holder, FakeHolder, Maker, Fake } from './types.js';
+import type { DExt } from './ext.js';
+import type { Stats } from 'node:fs';
+export class UA { tool!: Tool; run(): void {} }
+export type Ext = { tool: any };
+export interface IExt { tool: any }
+export function e01({ tool }: UA | Ext): void { tool.run(); }
+export function e02({ tool }: UA | IExt): void { tool.run(); }
+export function e03({ tool }: UA | DExt): void { tool.run(); }
+export function e04({ tool }: UA | any): void { tool.run(); }
+export function e05({ tool }: UA | { tool: any }): void { tool.run(); }
+export function e06({ tool }: UA | (Stats & { tool: any })): void { tool.run(); }
+export function e07({ tool }: Ext | UA): void { tool.run(); }
+export function e08({ tool }: UA | Record<string, any>): void { tool.run(); }
+export function e09({ tool }: UA | Missing): void { tool.run(); }
+export function e10(x: UA | Ext): void { x.tool.run(); }
+export function e11(x: UA | Ext): void { x.run(); }
+export function e12(x: UA | any): void { x.run(); }
+export function e13(x: UA | any): void { const t = x.tool; t.run(); }
+export function e14(x: UA | any): void { const s = x; s.run(); }
+export function e15({ tool }: UA & Ext): void { tool.run(); }
+export function e16({ tool }: Ext & UA): void { tool.run(); }
+export function e17({ tool }: UA | UA): void { tool.run(); }
+export function e18({ tool }: (UA)): void { tool.run(); }
+export function e19({ tool }: UA | never): void { tool.run(); }
+export function e20({ tool }: Readonly<UA> | Ext): void { tool.run(); }
+export function e21({ tool }: UA & { tool: Other }): void { tool.run(); }
+export function e22({ tool }: UA & FakeHolder): void { (tool as any).run(); }
+export function e23({ tool }: Omit<UA, 'tool'> & { tool: Other }): void { tool.run(); }
+export function e24({ tool }: Pick<FakeHolder, 'tool'>): void { tool.run(); }
+export function e25({ tool }: Required<FakeHolder>): void { tool.run(); }
+export function e26({ tool }: NonNullable<FakeHolder | null>): void { tool.run(); }
+export function e27({ tool }: Awaited<Promise<FakeHolder>>): void { tool.run(); }
+export function e28({ tool }: Omit<UA, 'tool'> & FakeHolder): void { tool.run(); }
+export function e29(x: Omit<UA, 'tool'> & { tool: Other }): void { x.tool.run(); }
+export function e30(x: UA & { tool: Other }): void { x.tool.run(); }
+export function e31(x: UA & { tool: Other }): void { const { tool } = x; tool.run(); }

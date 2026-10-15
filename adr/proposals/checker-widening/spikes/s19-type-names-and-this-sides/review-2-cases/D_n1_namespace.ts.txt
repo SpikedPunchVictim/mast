@@ -1,0 +1,12 @@
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} e(): void {} f(): void {} g(): void {} }
+export function helper(): void {}
+export namespace N {
+  export class Local { a(): void {} }
+  export function f(r: Repo, l: Local): void { r.a(); l.a(); helper(); }
+  export class K { m(r: Repo): void { r.b(); } }
+  export const g = (r: Repo): void => { r.c(); };
+  helper();
+}
+namespace A.B { export function deep(r: Repo): void { r.d(); } }
+module Old { export function old(r: Repo): void { r.e(); } }
+export function top(r: Repo): void { r.f(); }

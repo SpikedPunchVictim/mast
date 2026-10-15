@@ -1,0 +1,9 @@
+`mast index` of the n8n copy (9d9e9bf9) with --phase-timing, 2026-10-12, milliseconds, run one after the other in this order
+with nothing else of the session running. "base" is the source of 92d9a16 (the same src/ as 13071ca) built in a scratch copy;
+"this" is the final build. The last two figures are POTENTIAL_CALL rows and made_constants rows of the index.
+ 1:20  up 16 days, 13:29, 2 users, load averages: 8.42 8.29 9.52
+base {"walk":331,"parse":48126,"write":35186,"edges":22498,"finalise":87} 61677 calls,  made
+this {"walk":236,"parse":48695,"write":36020,"edges":21320,"finalise":64} 61677 calls, 14 made
+base {"walk":215,"parse":47446,"write":35087,"edges":20441,"finalise":70} 61677 calls,  made
+this {"walk":196,"parse":47781,"write":34594,"edges":20817,"finalise":74} 61677 calls, 14 made
+ 1:27  up 16 days, 13:37, 2 users, load averages: 6.73 7.00 8.32

@@ -49,7 +49,232 @@ export interface Chunk {
    * signatures (no method bodies), per §10.1. Transient — see `declaration_hash`.
    */
   readonly body_hash?: string;
+  /**
+   * True on the second and later sub-chunks of a split declaration. The split
+   * is for search; the graph has one symbol per declaration (§10.3), so
+   * `symbolsFromChunks` skips these (D097). Transient — see `declaration_hash`.
+   */
+  readonly continues_declaration?: true;
+  /**
+   * On a `class_shell`: the members the class declares that get no chunk and
+   * no symbol. Absent when there are none. Transient — see `declaration_hash`.
+   */
+  readonly class_fields?: ClassFieldNames;
+  /** On a `method`: declared `static`. Transient — see `declaration_hash`. */
+  readonly is_static?: true;
 }
+
+/**
+ * The names a class declares as a field, a `declare`d property or a
+ * constructor parameter property. None of these has a symbol row, and a class
+ * that has one of the name still declares the name: a call of it does not run
+ * the method a class above declares (D115). Static and instance members are
+ * two namespaces.
+ */
+export interface ClassFieldNames {
+  readonly instance: readonly string[];
+  readonly static: readonly string[];
+  /**
+   * The instance names declared with `?`, which a value of the type may not
+   * have. Absent when there is none.
+   */
+  readonly optional?: readonly string[];
+}
+
+/**
+ * Listed among the instance names of a type alias that has a part the
+ * extractor could not read (a mapped type, a union, `Pick<…>`): after the
+ * types it names, it has members nobody listed. No member is called `*`.
+ */
+export const UNLISTED_MEMBERS = '*';
+
+/**
+ * Listed among the field names of a class that has a member the extractor
+ * cannot name: a field with a computed name (`[key] = …`), or, on the static
+ * side, whatever a namespace of the class's name exports. A walk that asks the
+ * class for any member stops there. No member is called `[]`.
+ */
+export const UNNAMED_MEMBERS = '[]';
+
+/**
+ * The name of a parent record for a parent with no one name (`extends ns.T`,
+ * `extends mixin(Base)`). No row has it, so the record is never placed, and a
+ * parent that is not placed is where a walk for a member stops.
+ */
+export const UNNAMED_PARENT = '?';
+
+/**
+ * Between the names of a union a receiver is declared with (`A|B`), where one
+ * name would be. No type name has it. A call record is written for each name,
+ * with the whole in `oneOf`.
+ */
+export const UNION_SEPARATOR = '|';
+
+/**
+ * The `edgeType` of a record that says what a member of a class or an
+ * interface is declared to be. It makes no row of `edges`: it is stored in
+ * `member_types`, which has the member's name in its key.
+ */
+export const TYPED_AS = 'TYPED_AS';
+
+/** The member a `TYPED_AS` record is about, and how its type was written. */
+export interface TypedMember {
+  readonly name: string;
+  readonly isStatic: boolean;
+  /** The type is what calling the member returns, not what reading it gives. */
+  readonly isCall: boolean;
+  /** The type was written inside `Promise<…>`: it is what awaiting the value gives. */
+  readonly awaited: boolean;
+  /** Read off `= new X()` and not off an annotation, so the name is a value's. */
+  readonly constructed?: true;
+  /**
+   * Which part of an intersection the record's type is, counted from 0 in the
+   * order written (`A & B`: `B` is 1). Left out for the first part and for a
+   * type that is no intersection.
+   */
+  readonly part?: number;
+  /**
+   * The type is written `this`: whatever the member was read on, which is the
+   * owner or a type below it. The record names the owner.
+   */
+  readonly self?: true;
+  /**
+   * The record is about a name the file exports that has no row, and about
+   * no member: `name` is that name, and there is no owner. Stored in
+   * `constant_types`. The record's `toName` is the type of a constant that
+   * says one, and `UNTYPED` for any other: the file exports the name, which is
+   * then nothing an `export *` of the file brings in under it.
+   */
+  readonly constant?: true;
+  /**
+   * The type is whatever the class written as this argument of the call
+   * constructs (`get<T>(type: new () => T): T`), counted from 0. The record
+   * names the owner, and the caller's file says which class. With `self`,
+   * the type is the value given there as it is (`add<T>(o: T): T`), which
+   * the caller's file says where it writes `new X(…)`.
+   */
+  readonly argument?: number;
+  /**
+   * With `argument`, on a member declared several ways: the record names, in
+   * place of the owner, the type another signature takes at that position,
+   * and the position holds only if no class is a value of that type, which
+   * the type's own file says (`refusesAClass` in the store).
+   */
+  readonly unlessGiven?: true;
+  /**
+   * The type named is generic and written with the declaration's own type
+   * parameter as this one of its type arguments, counted from 0, and with
+   * that parameter nowhere else in them. Without `argument`, the record is
+   * about what a function returns (`make<T>(…): Ref<T>`), which then carries
+   * whatever type argument a call of it writes. With `argument`, the record
+   * names the type of the parameter at that position and not what the call
+   * returns: the call returns the type the value given there carries
+   * (`use<T>(ref: Ref<T>): T`).
+   */
+  readonly typeArgument?: number;
+  /**
+   * The record is about a constant of the file set to a call of a function
+   * with one type argument written (`const ref = make<X>(…)`), and about no
+   * member: `name` is the constant, there is no owner, and the record's
+   * `toName` is `X`. Stored in `made_constants`.
+   */
+  readonly madeBy?: MadeBy;
+  /**
+   * The record is about a constant of the file set to a method bound to the
+   * value it was read from (`const run = tool.run.bind(tool)`), and about no
+   * member: `name` is the constant, there is no owner, and the record's
+   * `toName` is the type `tool` is declared with. Stored in `bound_constants`.
+   */
+  readonly boundTo?: BoundTo;
+  /**
+   * The record is about a name a `declare module '<specifier>' { … }` block of
+   * the file declares (a class, an interface, a function), and about no member:
+   * `name` is the declared name, there is no owner, and the record's `toName`
+   * is the specifier, which `toResolvedPath` places as an import is. Stored in
+   * `module_augmentations`. A name so declared has members and overloads that
+   * the file declaring it does not list (D186, D192).
+   */
+  readonly augments?: true;
+}
+
+/** The method a constant was bound from. */
+export interface BoundTo {
+  readonly member: string;
+  /** The constant is declared in an `export` statement. */
+  readonly isExported: boolean;
+}
+
+/** The function a constant was set to a call of, placed as a record's own name is. */
+export interface MadeBy {
+  readonly name: string;
+  /** As `EdgeRecord.importModule`. */
+  readonly importModule?: string | null;
+  /** The constant is declared in an `export` statement. */
+  readonly isExported: boolean;
+}
+
+/**
+ * The `member` of a chain step that is no member: the call of the function
+ * the chain starts at (`f().m()`), and of the `TYPED_AS` record that says what
+ * calling a function returns. No member has this name.
+ */
+export const RETURNED = '';
+
+/** The `toName` of a record about an exported name (`TypedMember.constant`) that says no one type. */
+export const UNTYPED = '';
+
+/** One member read on the way to the method a chained call ends with. */
+export interface ChainStep {
+  /** The member's name, or `RETURNED` for the call of the function the chain starts at. */
+  readonly member: string;
+  /** The member is called (`a.b().m()`), and the next step is on what it returns. */
+  readonly called?: true;
+  /** The value is awaited before the next step. */
+  readonly awaited?: true;
+  /**
+   * On a called step: what is written at each position of the call, for the
+   * positions that are a bare name the file imports or may declare, such a
+   * name constructed (`new X(…)`), or a call the file's own rules place the
+   * receiver of, and null for any other. Absent when no
+   * position is one of the two, when one of them is a spread, and when the
+   * call writes its type arguments out.
+   */
+  readonly args?: readonly (StepArgument | null)[];
+}
+
+/** A name written as an argument of a call in a chain, placed as a record's own name is. */
+export interface StepArgument {
+  readonly name: string;
+  /** The argument is written `new X(…)` and `name` is `X`: a value of the class, not the class. */
+  readonly constructed?: true;
+  /**
+   * As `EdgeRecord.importModule`: the module the file imports the name from,
+   * and null when it imports no such name. Every record the extractor returns
+   * says one of the two.
+   */
+  readonly importModule?: string | null;
+  /**
+   * The argument is a call (`a.make()` in `s.add(a.make())`) and the value is
+   * what it returns: `name` is the class its chain starts at, as the part
+   * before the dot of an edge's `toName` is, read by `resolution`, and
+   * `through` is the members read from there, the last of them the call.
+   * `inStaticMethod` as on an edge.
+   */
+  readonly called?: CalledArgument;
+}
+
+/** The call a `StepArgument` is, as the chain an edge would carry to a method called on it. */
+export interface CalledArgument {
+  readonly resolution: CallerResolution;
+  readonly through: readonly ChainStep[];
+  readonly inStaticMethod?: true;
+}
+
+/**
+ * What a namespace import's local name stands for in an import record's
+ * `aliases`: every export of the module. No export can have this name.
+ */
+export const WHOLE_MODULE = '*';
 
 /** Stability hashes stored per chunk for incremental reindex optimisation. */
 export interface ChunkHashes {
@@ -74,11 +299,31 @@ export interface SymbolRecord {
   readonly declarationHash: string | null;
   /** sha256 of body text; for class_shell, over sorted member signatures. */
   readonly bodyHash: string | null;
+  /** On a method: declared `static`. */
+  readonly isStatic?: true;
+  /** On a declaration that is the file's default export (D148). */
+  readonly isDefaultExport?: true;
+  /** On a class: its fields, which have no row of their own. Absent when it has none. */
+  readonly fields?: ClassFieldNames;
 }
 
 export interface ImportRecord {
   readonly module: string;
   readonly symbols: readonly string[];
+  /**
+   * Local name to exported name, for each specifier written `{ a as b }`.
+   * `symbols` holds the exported name, which is what a change to the module is
+   * matched on; this is what the importing file calls it. A namespace import's
+   * local name is here too, under `WHOLE_MODULE`. Absent when there is neither.
+   */
+  readonly aliases?: Readonly<Record<string, string>>;
+  /**
+   * The names under which the file exports all of this module: `ns` for
+   * `export * as ns from`, and for `import * as ns from` followed by
+   * `export { ns }`. It is the only record that a name a file exports is a
+   * namespace, and of which module. Absent when there is none.
+   */
+  readonly exportedAs?: readonly string[];
   readonly isExternal: boolean;
   /** Resolved relative path for intra-monorepo imports; null for external. */
   readonly resolvedPath: string | null;
@@ -86,10 +331,83 @@ export interface ImportRecord {
 
 export interface EdgeRecord {
   readonly fromName: string;
+  /**
+   * The line of the declaration the record comes from, as its symbol has it.
+   * Two declarations in a file can have one name (a static and an instance
+   * member, a getter and a setter, an interface merged with a class), and the
+   * line says which of them holds the edge (D121). Absent on a `RE_EXPORTS`
+   * record, whose source is the marker of the name.
+   */
+  readonly fromLine?: number;
   readonly toName: string;
+  /** `PARENT_OF` only: the line of the member, which says which row of the name it is (D121). */
+  readonly toLine?: number;
   readonly edgeType: string;
   /** How a POTENTIAL_CALL receiver was statically linked (§10.3.1). */
   readonly resolution?: CallerResolution;
+  /**
+   * Where the first name of `toName` comes from, for a call, `extends` or
+   * `implements` record: the specifier of the import that binds it, or `null`
+   * when the file does not import it. `toName` then carries the name the module
+   * exports, not a local alias. Absent on a record built without this
+   * knowledge, which is placed by name.
+   */
+  readonly importModule?: string | null;
+  /**
+   * On a call whose receiver is declared with a union: the union, as the names
+   * written joined by `UNION_SEPARATOR`. One record is written for each name,
+   * and the call has an edge only when every one of them is placed. On one
+   * row, the members inherit the method from one declaration and the edge is
+   * like any other. On several, each record has an edge marked as one of that
+   * many, unless `receiverTested`.
+   */
+  readonly oneOf?: string;
+  /**
+   * On a call whose receiver has a declared type: the receiver, or something
+   * read from it, is tested or assigned to before the call in the function
+   * the call is written in. The compiler may then know the receiver to be
+   * fewer of a union's members than it was declared with, so a call that
+   * leads to several declarations has no edge.
+   */
+  readonly receiverTested?: true;
+  /**
+   * On a call written on `(await x)`: what the call is on is what awaiting the
+   * receiver gives, which is the receiver's own type only when neither it nor a
+   * type above it has a `then` (D185). The extractor reads the `await` away
+   * before any type is known, so the type is asked for when the edge is stored:
+   * no edge when it has a `then`, or a parent with no row that may declare one.
+   */
+  readonly receiverAwaited?: true;
+  /**
+   * As `receiverTested`, wider: a method was called on the receiver earlier in
+   * the function and its result decides something (a condition, an argument),
+   * as `if (e.hasModel())` and `assertType(e.hasModel())` do. The compiler
+   * narrows the receiver by such a call when the method is a type predicate.
+   */
+  readonly receiverQueried?: true;
+  /**
+   * On an `EXTENDS` or `IMPLEMENTS` record whose parent is written through a
+   * namespace import (`extends ns.X`). The edge stored for it says so
+   * (`NAMESPACE_PARENT`), because a call that reaches a method through it, on a
+   * receiver tested before the call, has no edge (see `populate.ts`).
+   */
+  readonly viaNamespace?: true;
+  /**
+   * On a call whose receiver is a chain (`a.b.c.m()`): the members read, in
+   * order, between the receiver `toName` begins with and the method it ends
+   * with (`b` and `c`). The receiver is placed as the rule places it, and each
+   * member by the type stored for it on the row reached so far. No edge when a
+   * member on the way has no stored type.
+   */
+  readonly through?: readonly ChainStep[];
+  /** On a `TYPED_AS` record: the member of `fromName` that `toName` is the type of. */
+  readonly member?: TypedMember;
+  /**
+   * On a `this_method` or `super_method` call written in a static method,
+   * where `this` is the class and `super` the class above it, so the member
+   * called is a static one (D118).
+   */
+  readonly inStaticMethod?: true;
   /** 1-indexed source line of the call site (POTENTIAL_CALL only). */
   readonly callLine?: number;
   /** Trimmed source text of the call-site line (POTENTIAL_CALL only). */
@@ -105,6 +423,13 @@ export interface EdgeRecord {
    * every other edge type.
    */
   readonly toResolvedPath?: string | null;
+  /**
+   * Set on a `RE_EXPORTS` record for `export { a as b }` with no `from`, where
+   * `a` is a declaration of this file. The record makes no edge: `b` has a row
+   * of its own, of `a`'s kind (§10.1). It is written to `reexport_aliases`, by
+   * which an import of `b` is placed on `a` (D124).
+   */
+  readonly localAlias?: true;
 }
 
 // ---------------------------------------------------------------------------
@@ -116,6 +441,13 @@ export interface MastConfig {
   readonly project_root: string;
   readonly file_extensions: readonly string[];
   readonly exclude_patterns: readonly string[];
+  /**
+   * Dot directories to walk, as paths relative to the project root (ADR 018).
+   * Default empty: a dot-leading directory is skipped unless it is named here,
+   * and one nested inside a named directory needs its own entry.
+   * `exclude_patterns` still applies inside them.
+   */
+  readonly include_dot_dirs: readonly string[];
   /** Reciprocal Rank Fusion constant k (default 60). */
   readonly rrf_k: number;
   /**
@@ -370,6 +702,51 @@ export interface ExportsResponse {
   readonly _stats: ToolStats;
 }
 
+// --- mast_outline / mast_section ---
+
+/** One path `mast_outline` could not answer, and why. */
+export interface OutlineError {
+  readonly path: string;
+  readonly error: string;
+}
+
+export interface OutlineResponse {
+  /**
+   * Plain text, not objects: a file's outline (header, front matter, one line
+   * per heading with its line range and size), or one line per Markdown file
+   * for a directory. Formats in `ast/markdown-outline.ts`. Empty when no path
+   * could be answered.
+   */
+  readonly outline: string;
+  /** Present only when some path failed; the others are still answered. */
+  readonly errors?: readonly OutlineError[];
+  /**
+   * The real number of directory lines when the response was capped to `limit`.
+   * Omitted when nothing was left out (D043's convention).
+   */
+  readonly files_truncated?: number;
+  readonly _stats: ToolStats;
+}
+
+/** One requested part `mast_section` could not return, echoing the request. */
+export interface SectionError {
+  readonly file_path: string;
+  readonly heading?: string;
+  readonly start_line?: number;
+  readonly end_line?: number;
+  readonly error: string;
+  /** For an ambiguous heading: each match as `<start>-<end> <heading path>`. */
+  readonly candidates?: readonly string[];
+}
+
+export interface SectionResponse {
+  /** Each part in request order: a `<path>:<start>-<end> <chars>c  <heading path>` line, then its text. */
+  readonly sections: string;
+  /** Present only when some part failed; the others are still returned. */
+  readonly errors?: readonly SectionError[];
+  readonly _stats: ToolStats;
+}
+
 // --- mast_signature ---
 
 export interface SignatureInput {
@@ -458,6 +835,25 @@ export type CallerResolution =
   | 'field_type'
   | 'parameter_type'
   | 'new_expression'
+  /**
+   * `new X()`: the call site constructs the class. The edge's target is the
+   * class's `constructor` when it declares one and the class otherwise.
+   * Distinct from `new_expression`, which is a method call on a value bound
+   * by `const x = new X()`.
+   */
+  | 'construction'
+  /**
+   * `X.make()` where `X` is a name the file imports or declares: a static
+   * method of the class `X`. The extractor cannot tell a class from an object,
+   * so the edge exists only when the file declaring `X` has a symbol `X.make`,
+   * or exports a constant `X` whose declared type has a method `make`.
+   */
+  | 'static_method'
+  /**
+   * `f().m()` where `f` is a function the file imports or declares: `m` of the
+   * type `f` declares it returns, with any members read on the way.
+   */
+  | 'return_type'
   | 'same_file'
   /**
    * Additive (Stage 1.2, `mast index --checker`): the tree-sitter heuristic
@@ -498,7 +894,15 @@ export interface PotentialMatch {
   readonly file_path: string;
   readonly line: number;
   readonly context: string;
-  readonly reason: 'identifier_match_no_resolved_edge';
+  /**
+   * `identifier_match_no_resolved_edge`: the name is written there and no
+   * edge accounts for it. `one_of_several_targets`: a call there runs the
+   * symbol asked about or another declaration of the method, because its
+   * receiver is declared with a union of types that each declare it.
+   */
+  readonly reason: 'identifier_match_no_resolved_edge' | 'one_of_several_targets';
+  /** With `one_of_several_targets`: how many declarations the call may run. */
+  readonly one_of?: number;
 }
 
 export interface CallersResponse {
@@ -530,6 +934,14 @@ export interface CallersResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero: indexed files whose edges are waiting to be
+   * resolved again after another file changed. This answer is drawn from edges,
+   * so it may be missing or misplacing one from those files.
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly summary: {
     readonly verified_count: number;
     readonly potential_count: number;
@@ -618,6 +1030,14 @@ export interface RenameImpactResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero: indexed files whose edges are waiting to be
+   * resolved again after another file changed. This answer is drawn from edges,
+   * so it may be missing or misplacing one from those files.
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly summary: {
     readonly declaration_count: number;
     readonly verified_count: number;
@@ -730,6 +1150,14 @@ export interface ImplementorsResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero: indexed files whose edges are waiting to be
+   * resolved again after another file changed. This answer is drawn from edges,
+   * so it may be missing or misplacing one from those files.
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
 }
 
@@ -740,6 +1168,8 @@ export interface ReindexInput {
 }
 
 export interface ReindexResult {
+  /** Files still waiting to have their edges resolved again; see `StatusResult.pending_edge_repairs`. */
+  readonly pending_edge_repairs: number;
   readonly files_indexed: number;
   readonly files_skipped: number;
   readonly chunks_added: number;
@@ -760,6 +1190,14 @@ export interface ReindexResult {
    * the wire; `mast index` prints the offending files.
    */
   readonly miscased_imports: number;
+  /**
+   * Edges and verdicts of `mast index --checker` this run removed. A run that
+   * writes or deletes any file removes all of them (§10.3.2), so a fall in
+   * verified callers beside a nonzero count here is the pass's results going,
+   * not the code changing. Zero when the pass never ran.
+   */
+  readonly checker_edges_removed: number;
+  readonly checker_verdicts_removed: number;
   readonly duration_ms: number;
 }
 
@@ -787,12 +1225,21 @@ export interface ReindexResult {
  *   by JIT re-parse on read (§9.0) or by reindexing.
  * - `unindexed_files`— files on disk this index has never seen.
  * - `deleted_files`  — files the index still lists that are gone from disk.
+ * - `index_version`  — `index.json` names another schema version than this
+ *   binary's. Decided before the counts and whatever they say: the rows may be
+ *   wrong for this code. `mast index` rebuilds an older index; a newer one
+ *   needs a newer mast.
+ * - `stamp_unreadable` — `index.json` is there and is not a stamp, so the
+ *   version that built the index is not known. `mast index` rebuilds it.
  */
 export type FreshnessCause =
   | 'root_mismatch'
   | 'phase1_stale'
   | 'unindexed_files'
   | 'deleted_files'
+  | 'edge_repair_pending'
+  | 'index_version'
+  | 'stamp_unreadable'
   | null;
 
 /**
@@ -813,20 +1260,39 @@ export interface StaleBreakdown {
   readonly deleted: number;
 }
 
+/**
+ * The paths behind each `StaleBreakdown` count, sorted, at most
+ * `STALE_PATHS_CAP` (`indexer/freshness.ts`) per category.
+ *
+ * A count says the index is behind; only a name says where. A category whose
+ * count exceeds the length of its list here was cut at the cap.
+ */
+export interface StalePaths {
+  readonly changed: readonly string[];
+  readonly unindexed: readonly string[];
+  readonly deleted: readonly string[];
+}
+
 export interface StatusResult {
   readonly state_dir: string;
   /**
    * `CURRENT_SCHEMA_VERSION` as compiled into the **running binary** — not the
    * value stored in `index.json`.
    *
-   * After a normal startup the two are equal, because §7.4 Step 2's guard wipes
-   * derived state on a mismatch. They diverge in exactly the case worth
-   * detecting (D8): a long-lived process still executing an older build while
-   * the state directory it holds open has since been migrated by a newer one.
-   * Sourcing this from disk would report the migrated value and hide that
-   * divergence, so it is deliberately read from the binary's own constant.
+   * After a normal startup the two are equal, because §7.4 Step 2 rebuilds an
+   * index of an older version. They differ when a long-lived process still
+   * executes one build while another mast has restamped the state directory
+   * it holds open (D8). Sourcing this from disk would report the other mast's
+   * value, so it is read from the binary's own constant, and the stamp's
+   * value is `index_schema_version` below.
    */
   readonly schema_version: string;
+  /**
+   * The schema version `index.json` says built the index, or null when there
+   * is no stamp or it cannot be read. Printed beside `schema_version` because
+   * a divergence can only be seen with both in the response (D138).
+   */
+  readonly index_schema_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number;
   readonly chunk_count: number;
@@ -842,11 +1308,40 @@ export interface StatusResult {
   readonly stale_files: number;
   /** `stale_files` split into the three categories it sums. */
   readonly stale_breakdown: StaleBreakdown;
+  /** The files `stale_breakdown` counts, capped per category. */
+  readonly stale_paths: StalePaths;
   readonly parse_errors: number;
   readonly write_errors: number;
+  /**
+   * Indexed files whose edges are waiting to be resolved again after another
+   * file changed. Not counted in `stale_files`. While it is above zero,
+   * `mast_callers`, `mast_implementors` and `mast_rename_impact` may miss or
+   * misplace an edge from one of these files; `mast_reindex` finishes them.
+   */
+  readonly pending_edge_repairs: number;
   readonly index_fresh: boolean;
   readonly freshness_cause: FreshnessCause;
   readonly seed_commit?: string;
+  /**
+   * The writer recorded in `<state dir>/writer.json` (ADR 021), or null when
+   * none is recorded or the file cannot be read as a record. Only the holder of
+   * the writer lease writes background index runs, so this names the server
+   * doing that work. `pid` is that server's process id.
+   */
+  readonly writer: {
+    readonly pid: number;
+    /** ISO-8601 time the holder took the lease. */
+    readonly started_at: string;
+    /** The package version the holder runs. */
+    readonly mast_version: string;
+    /** `CURRENT_SCHEMA_VERSION` the holder runs. */
+    readonly schema_version: string;
+    /**
+     * True when the server answering this call is the writer. A user looking
+     * for a stray server checks this, and `pid`, to find which process it is.
+     */
+    readonly is_this_server: boolean;
+  } | null;
 }
 
 // --- mast_efficiency ---

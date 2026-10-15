@@ -1,0 +1,55 @@
+import { Tool, Other } from './tool.js';
+export class NoRet {
+  a(x: string);
+  a(x: number): Tool;
+  a(x: any): any { return new Tool(); }
+  b(x: string): Tool;
+  b(x: number);
+  b(x: any): any { return new Tool(); }
+  c(x: string): Tool;
+  c(x: number): Promise<Tool>;
+  c(x: any): any { return new Tool(); }
+  d(x: string): Tool;
+  d<T>(x: T): T;
+  d(x: any): any { return new Tool(); }
+  e?(x: string): Tool;
+  f(x: string): Tool
+  f(x: number): Tool | undefined
+  f(x: any): any { return new Tool(); }
+  ['g'](x: number): Other;
+  g(x: string): Tool;
+  g(x: any): any { return new Tool(); }
+}
+export function o1(n: NoRet) { n.a('a').run(); }
+export function o2(n: NoRet) { n.b(1).run(); }
+export async function o3(n: NoRet) { (await n.c(1)).run(); }
+export function o4(n: NoRet) { n.c('a').run(); }
+export function o5(n: NoRet, o: Other) { n.d(o).run(); }
+export function o6(n: NoRet) { n.e!('a').run(); }
+export function o7(n: NoRet) { n.f(1)!.run(); }
+export function o8(n: NoRet) { n.g(1).run(); }
+export interface I1 { m(a: string): Tool; }
+export interface I2 extends I1 { }
+export interface I2 { m(a: number): { run(): void }; }
+export function o9(i: I2) { i.m(1).run(); }
+export function o10(i: I2) { i.m('a').run(); }
+export interface J1 { m(a: string): Tool; n: Tool; }
+export interface J1 { m: any; }
+export interface K1 { m(a: number): any; }
+export interface K1 { m(a: string): Tool; }
+export function o11(i: K1) { i.m(1).run(); }
+export class L1 { m(a: string): Tool { return new Tool(); } }
+export namespace L1 { export const x = 1; }
+export function o12(i: L1) { i.m('a').run(); }
+export interface M1 { m(a: string): Tool; }
+export interface M1 { 'm'(a: number): Other; }
+export function o13(i: M1) { i.m(1).run(); }
+export interface N1 { m(a: string): Tool; }
+export interface N1 { m<T>(a: T): T; }
+export function o14(i: N1, o: Other) { i.m(o).run(); }
+export interface P1 { m(a: string): Promise<Tool>; }
+export interface P1 { m(a: number): PromiseLike<Other>; }
+export async function o15(i: P1) { (await i.m(1)).run(); }
+export interface Q1 { m(a: string): this; run(): Tool; }
+export interface Q1 { m(a: number): Other; }
+export function o16(i: Q1) { i.m(1).run(); }

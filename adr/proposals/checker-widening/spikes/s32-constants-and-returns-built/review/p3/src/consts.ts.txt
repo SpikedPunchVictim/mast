@@ -1,0 +1,7 @@
+import { Tool, Other, Holder, Both, Ctr, Deferred } from './types.js';
+export const made = new Tool();
+export const holder = new Holder();
+export const both = new Both();
+export const viaCtr = new Ctr();
+export const deferred = new Deferred();
+export const tool = new Other();

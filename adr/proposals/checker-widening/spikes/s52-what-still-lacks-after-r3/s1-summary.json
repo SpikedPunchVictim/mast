@@ -1,0 +1,81 @@
+{
+ "spike": "checker-widening s39 one-card-summary",
+ "card": {
+  "root": "vscode-ref",
+  "tsconfig": "src/tsconfig.json",
+  "prefix": "",
+  "corpus_hash": "bb7a264fadb1d877bd29c47fcd025403514dba0e08e24c102124a46acf7efb11"
+ },
+ "workspace_src": false,
+ "call_pairs_union": {
+  "agree": 210574,
+  "wrong": 249,
+  "lacks": 25526,
+  "extra": 0,
+  "unjudged": 5636
+ },
+ "lacks_and_agree_by_how_the_call_is_written": {
+  "call written as expr.m(), other file": {
+   "agree": 7188,
+   "lacks": 6007
+  },
+  "call written as expr.m(), same file": {
+   "agree": 372,
+   "lacks": 585
+  },
+  "call written as f(), other file": {
+   "agree": 30395,
+   "lacks": 3112
+  },
+  "call written as f(), same file": {
+   "agree": 14049,
+   "lacks": 97
+  },
+  "call written as ident.m(), other file": {
+   "agree": 33202,
+   "lacks": 10623
+  },
+  "call written as ident.m(), same file": {
+   "agree": 3589,
+   "lacks": 2017
+  },
+  "call written as new X(), other file": {
+   "agree": 13857,
+   "lacks": 63
+  },
+  "call written as new X(), same file": {
+   "agree": 4379,
+   "lacks": 10
+  },
+  "call written as super.m(), other file": {
+   "agree": 1586,
+   "lacks": 28
+  },
+  "call written as super.m(), same file": {
+   "agree": 246,
+   "lacks": 5
+  },
+  "call written as this.field.m(), other file": {
+   "agree": 47997,
+   "lacks": 2833
+  },
+  "call written as this.field.m(), same file": {
+   "agree": 3282,
+   "lacks": 72
+  },
+  "call written as this.m(), other file": {
+   "agree": 6449,
+   "lacks": 59
+  },
+  "call written as this.m(), same file": {
+   "agree": 43983,
+   "lacks": 15
+  }
+ },
+ "projects": [
+  {
+   "project": "",
+   "exit": 0
+  }
+ ]
+}

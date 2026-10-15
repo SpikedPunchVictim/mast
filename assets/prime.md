@@ -7,6 +7,8 @@ mast indexes this repository's TypeScript, JavaScript and Markdown at the AST le
 - Put code tokens in the query: function, type and column names. An exact symbol name
   anchors its declaration to the top. If a query returns nothing, change the vocabulary.
 - `mast_search`: discover code by name or token.
+  Markdown sections rank with code. `language: 'typescript'` leaves docs out (and .js/.jsx);
+  `language: 'markdown'` returns docs only.
 - `mast_signature`: a symbol's declaration and resolved parameter types.
 - `mast_callers`: who calls a function. Run it before any refactor.
 - `mast_exports`: a module's public API, without reading the file.

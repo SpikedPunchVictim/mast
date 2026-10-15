@@ -1,0 +1,6 @@
+export class Tool { run(): void {} }
+export class Other { run(): void {} }
+export class SubTool extends Tool { override run(): void {} }
+export class Res { run(): void {} then(cb: (t: Tool) => void): void { cb(new Tool()); } }
+export class Holder { tool!: Tool; res!: Res; }
+export class SubHolder { tool!: SubTool; }

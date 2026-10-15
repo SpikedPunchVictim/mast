@@ -120,6 +120,24 @@ beforeAll(async () => {
   writeFileSync(join(tmpDir, 'barrel.ts'), `export { Circle as Round } from './models';\n`);
   writeFileSync(join(tmpDir, 'star.ts'), `export * from './models';\n`);
   writeFileSync(join(tmpDir, 'large.ts'), LARGE_SRC);
+  // D149: type names that are not capital-first letters and digits, and words
+  // in a type that are no type name at all.
+  writeFileSync(join(tmpDir, 'names.ts'), [
+    'export type userId = string;',
+    'export interface My_Shape { a: number }',
+    'export interface $Box { a: number }',
+    'export interface Plain { a: number }',
+    'export interface Key { a: number }',
+    'export function spelled(a: userId, b: My_Shape, c: $Box): Plain | undefined { void a; void b; void c; return undefined; }',
+    "export function worded(a: { Key: Plain }, b: 'Key'): void { void a; void b; }",
+    'export enum Color { Red, Green }',
+    'export class Tool { static depth = 1; }',
+    'export function dotted(a: Color.Red, b: typeof Tool.depth): void { void a; void b; }',
+    // A type parameter with the name of a type the file declares is not that type.
+    'export function scoped<Plain extends { a: number }, U>(a: Plain, b: U, c: Key): U { void a; void c; return b; }',
+    'export class Held<Plain> { take(a: Plain, b: Key): void { void a; void b; } }',
+    '',
+  ].join('\n'));
 
   const config = resolveConfig({ projectRoot: tmpDir });
   await runIndex(config, { incremental: false });
@@ -433,12 +451,44 @@ describe('mast_signature', () => {
     expect(result.signature).toContain('add');
   });
 
+  it('returns the signature of a method of an interface', async () => {
+    const res = await call('mast_signature', { symbol: 'Shape.area' }) as { results: Array<{ signature: string; return_type: string | null }> };
+
+    expect(res.results.map((r) => [r.signature, r.return_type])).toEqual([['area(): number', 'number']]);
+  });
+
   it('file_path narrows to one result', async () => {
     const res = await call('mast_signature', { symbol: 'add', file_path: 'math.ts' }) as { results: Array<{ file_path: string }> };
     expect(res.results.every((r) => r.file_path === 'math.ts')).toBe(true);
   });
 
-  it('returns empty results for unknown symbol', async () => {
+  it('resolves the type names of a signature however they are spelled', async () => {
+const res = await call('mast_signature', { symbol: 'spelled' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+
+expect(res.results[0]?.type_context.map((entry) => entry.name)).toEqual(['userId', 'My_Shape', '$Box', 'Plain']);
+});
+
+it('resolves the first name of a dotted type and of a `typeof`', async () => {
+const res = await call('mast_signature', { symbol: 'dotted' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+
+expect(res.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Color', 'Tool']);
+});
+
+it('does not take a type parameter of the function or of its class for the type of that name', async () => {
+const ofFunction = await call('mast_signature', { symbol: 'scoped' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+const ofMethod = await call('mast_signature', { symbol: 'Held.take' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+
+expect(ofFunction.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Key']);
+expect(ofMethod.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Key']);
+});
+
+it('does not take a property key or a string in a type for a type name', async () => {
+const res = await call('mast_signature', { symbol: 'worded' }) as { results: Array<{ type_context: Array<{ name: string }> }> };
+
+expect(res.results[0]?.type_context.map((entry) => entry.name)).toEqual(['Plain']);
+});
+
+it('returns empty results for unknown symbol', async () => {
     const res = await call('mast_signature', { symbol: 'doesNotExist' }) as { results: Array<{ symbol: string }> };
     expect(res.results).toHaveLength(0);
   });
@@ -514,7 +564,7 @@ describe('mast_callers', () => {
     };
     expect(res.summary).toEqual({
       verified_count: 1,
-      potential_count: 2,
+      potential_count: 1,
       transitive: false,
       checker_classified_non_call_site: 0,
       checker_classified_different_declaration: 0,
@@ -522,9 +572,9 @@ describe('mast_callers', () => {
     expect(res.verified_callers).toEqual([
       { file_path: 'calc.ts', line: 4, caller_symbol: 'double', context: 'return add(n, n);', resolution: 'import' },
     ]);
+    // `double` in calc.ts is the verified caller and is not listed again (D156).
     expect(res.potential_matches).toEqual([
       { file_path: 'math.ts', line: 1, context: 'add', reason: 'identifier_match_no_resolved_edge' },
-      { file_path: 'calc.ts', line: 3, context: 'double', reason: 'identifier_match_no_resolved_edge' },
     ]);
   });
 
@@ -799,12 +849,12 @@ describe('mast_rename_impact', () => {
     const res = await call('mast_rename_impact', { symbol: 'add' }) as RenameImpactResult;
     // The declaration chunk itself mentions `add` without a resolved edge —
     // on a rename it genuinely needs editing, so it belongs in the checklist.
-    // Same two matches mast_callers finds for `add` (see the "returns summary
+    // The same match mast_callers finds for `add` (see the "returns summary
     // with verified and potential counts" test above) — both tools share
-    // `collectPotentialMatches`.
+    // `collectPotentialMatches`. `double` in calc.ts is a verified caller and
+    // is not listed a second time (D156).
     expect(res.potential_matches).toEqual([
       { file_path: 'math.ts', line: 1, context: 'add', reason: 'identifier_match_no_resolved_edge' },
-      { file_path: 'calc.ts', line: 3, context: 'double', reason: 'identifier_match_no_resolved_edge' },
     ]);
     expect(res.summary.potential_count).toBe(res.potential_matches.length);
   });
@@ -858,12 +908,12 @@ describe('mast_status', () => {
       stale_files: number;
       index_fresh: boolean;
     };
-    // Fixed fixture (6 files: math.ts, models.ts, calc.ts, barrel.ts, star.ts,
-    // large.ts) — both counts are deterministic outputs of the chunker, not
+    // Fixed fixture (7 files: math.ts, models.ts, calc.ts, barrel.ts, star.ts,
+    // large.ts, names.ts) — both counts are deterministic outputs of the chunker, not
     // wall-clock or environment-dependent, so they are pinned exactly rather
     // than merely bounded.
-    expect(res.indexed_files).toBe(6);
-    expect(res.chunk_count).toBe(70);
+    expect(res.indexed_files).toBe(7);
+    expect(res.chunk_count).toBe(85);
     expect(res.stale_files).toBe(0);
     expect(res.index_fresh).toBe(true);
   });
@@ -876,14 +926,13 @@ describe('mast_status', () => {
   });
 
   // D8 (IMPLEMENTATION_PLAN.md "D8 result"): the running server had no way to
-  // report which code is serving, so a process executing a stale build against
-  // a since-migrated state dir was undetectable from any tool response. The
-  // value MUST come from the binary's own CURRENT_SCHEMA_VERSION constant, not
-  // from index.json — the two are equal after a normal startup (the §7.4 Step 2
-  // guard wipes on mismatch), and they diverge in exactly the case worth
-  // detecting: a long-lived process holding an old image open while the state
-  // dir has moved on. Reading it off disk would report the migrated value and
-  // hide the divergence.
+  // report which code is serving. The value MUST come from the binary's own
+  // CURRENT_SCHEMA_VERSION constant, not from index.json: the two differ when
+  // a long-lived process holds an old image open while the state dir has
+  // moved on, and reading it off disk would report the other mast's value.
+  // With this value alone that difference could not be seen (D138); the
+  // stamp's version travels beside it as `index_schema_version`, pinned for
+  // the case where they differ in `index-version.test.ts`.
   it('reports the running binary\'s schema_version', async () => {
     const res = await call('mast_status') as { schema_version: string };
     expect(res.schema_version).toBe(CURRENT_SCHEMA_VERSION);
@@ -1003,6 +1052,47 @@ describe('mast_efficiency', () => {
 // above): forcing staleness mutates on-disk mtimes and DB rows, which would
 // leak into the other describe blocks' line-number assertions.
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// D156 — a caller reached through another caller covers nothing. Its chunk may
+// mention the name without a verified call of it, and that mention is still a
+// site to review.
+// ---------------------------------------------------------------------------
+
+describe('mast_callers — a transitive caller that mentions the name (D156)', () => {
+  let dir: string;
+  let db: ReturnType<typeof openDatabase>;
+  let callTool: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'mast-transitive-mention-'));
+    writeFileSync(join(dir, 'leaf.ts'), `export function leaf(): number { return 1; }\n`);
+    writeFileSync(join(dir, 'mid.ts'), `import { leaf } from './leaf';\nexport function mid(): number {\n  return leaf();\n}\n`);
+    // `outer` calls `mid` and holds `leaf` as a value: a caller of `leaf` only through `mid`.
+    writeFileSync(join(dir, 'outer.ts'), `import { leaf } from './leaf';\nimport { mid } from './mid';\nexport function outer(): unknown {\n  return [mid(), leaf];\n}\n`);
+    const config = resolveConfig({ projectRoot: dir });
+    await runIndex(config, { incremental: false });
+    db = openDatabase(config.resolved_state_dir);
+    const mock = createMockServer();
+    registerCallersTool(mock.server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: 'transitive-mention' });
+    callTool = mock.call;
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps it as a potential match when callers are followed', async () => {
+    const res = await callTool('mast_callers', { symbol: 'leaf', transitive: true }) as {
+      verified_callers: { caller_symbol: string }[];
+      potential_matches: { file_path: string; context: string }[];
+    };
+
+    expect(res.verified_callers.map((c) => c.caller_symbol).sort()).toEqual(['mid', 'outer']);
+    expect(res.potential_matches.filter((m) => m.file_path === 'outer.ts').map((m) => m.context)).toEqual(['outer']);
+  });
+});
 
 describe('F2 — file_busy_returning_stale_cache', () => {
   let busyTmpDir: string;

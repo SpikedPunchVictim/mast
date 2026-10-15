@@ -1,0 +1,187 @@
+=== corpus mast ===
+--- ALL SHAPES  (queries n=392, target files 52)
+  recall@10   ALL  90.1% [80.3%, 96.5%] n=392 clusters=52
+              CODE 90.1% [80.3%, 96.5%] n=392 clusters=52
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=392 clusters=52
+  MRR@10      ALL  0.761 [0.668, 0.822] n=392 clusters=52
+              CODE 0.761 [0.668, 0.822] n=392 clusters=52
+  target at rank 1   ALL 65.6% (257/392)   CODE 65.6% (257/392)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 353   CODE only 0   ALL only 0   neither 39   (of 392)
+  target rank worse in ALL than CODE: 2/392  (a doc sits above it in ALL's window: 2; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 1/392   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/392; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 2 worse-in-ALL queries: 31.500 places (censored at 51)
+  doc share of ALL top-10 slots: 14.0% (414/2956 slots, pooled)   per-query mean 12.8% [9.7%, 17.1%] n=392 clusters=52
+  queries with >=1 doc in ALL top-10: 178/392   CODE window docs (must be 0): 0   queries where CODE returned <10: 208   ALL returned <10: 184
+  ranker D fired (ALL arm): 389/392
+--- shape=bare  (queries n=150, target files 52)
+  recall@10   ALL  90.0% [80.4%, 96.4%] n=150 clusters=52
+              CODE 90.0% [80.4%, 96.4%] n=150 clusters=52
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=150 clusters=52
+  MRR@10      ALL  0.882 [0.784, 0.948] n=150 clusters=52
+              CODE 0.882 [0.784, 0.948] n=150 clusters=52
+  target at rank 1   ALL 86.7% (130/150)   CODE 86.7% (130/150)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 135   CODE only 0   ALL only 0   neither 15   (of 150)
+  target rank worse in ALL than CODE: 1/150  (a doc sits above it in ALL's window: 1; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/150   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/150; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 1 worse-in-ALL queries: 36.000 places (censored at 51)
+  doc share of ALL top-10 slots: 17.4% (139/800 slots, pooled)   per-query mean 13.6% [10.0%, 18.1%] n=150 clusters=52
+  queries with >=1 doc in ALL top-10: 57/150   CODE window docs (must be 0): 0   queries where CODE returned <10: 124   ALL returned <10: 120
+  ranker D fired (ALL arm): 148/150
+--- shape=sig  (queries n=92, target files 40)
+  recall@10   ALL  90.2% [79.6%, 97.8%] n=92 clusters=40
+              CODE 90.2% [79.6%, 97.8%] n=92 clusters=40
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=92 clusters=40
+  MRR@10      ALL  0.861 [0.758, 0.939] n=92 clusters=40
+              CODE 0.861 [0.758, 0.939] n=92 clusters=40
+  target at rank 1   ALL 82.6% (76/92)   CODE 82.6% (76/92)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 83   CODE only 0   ALL only 0   neither 9   (of 92)
+  target rank worse in ALL than CODE: 0/92  (a doc sits above it in ALL's window: 0; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/92   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/92; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 0 worse-in-ALL queries: n/a places (censored at 51)
+  doc share of ALL top-10 slots: 14.0% (118/845 slots, pooled)   per-query mean 13.6% [10.1%, 18.6%] n=92 clusters=40
+  queries with >=1 doc in ALL top-10: 48/92   CODE window docs (must be 0): 0   queries where CODE returned <10: 19   ALL returned <10: 15
+  ranker D fired (ALL arm): 91/92
+--- shape=nbr  (queries n=150, target files 52)
+  recall@10   ALL  90.0% [80.4%, 96.4%] n=150 clusters=52
+              CODE 90.0% [80.4%, 96.4%] n=150 clusters=52
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=150 clusters=52
+  MRR@10      ALL  0.578 [0.495, 0.643] n=150 clusters=52
+              CODE 0.577 [0.493, 0.642] n=150 clusters=52
+  target at rank 1   ALL 34.0% (51/150)   CODE 34.0% (51/150)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 2  CODE 2
+  target in top 10: both 135   CODE only 0   ALL only 0   neither 15   (of 150)
+  target rank worse in ALL than CODE: 1/150  (a doc sits above it in ALL's window: 1; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 1/150   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/150; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 1 worse-in-ALL queries: 27.000 places (censored at 51)
+  doc share of ALL top-10 slots: 12.0% (157/1311 slots, pooled)   per-query mean 11.6% [8.2%, 16.3%] n=150 clusters=52
+  queries with >=1 doc in ALL top-10: 73/150   CODE window docs (must be 0): 0   queries where CODE returned <10: 65   ALL returned <10: 49
+  ranker D fired (ALL arm): 150/150
+--- strata: query has a D-eligible term  (queries n=389, target files 52)
+  recall@10   ALL  90.2% [80.4%, 96.7%] n=389 clusters=52
+              CODE 90.2% [80.4%, 96.7%] n=389 clusters=52
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=389 clusters=52
+  MRR@10      ALL  0.762 [0.670, 0.823] n=389 clusters=52
+              CODE 0.761 [0.670, 0.822] n=389 clusters=52
+  target at rank 1   ALL 65.6% (255/389)   CODE 65.6% (255/389)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 351   CODE only 0   ALL only 0   neither 38   (of 389)
+  target rank worse in ALL than CODE: 1/389  (a doc sits above it in ALL's window: 1; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 1/389   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/389; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 1 worse-in-ALL queries: 27.000 places (censored at 51)
+  doc share of ALL top-10 slots: 13.8% (404/2932 slots, pooled)   per-query mean 12.6% [9.5%, 16.9%] n=389 clusters=52
+  queries with >=1 doc in ALL top-10: 175/389   CODE window docs (must be 0): 0   queries where CODE returned <10: 207   ALL returned <10: 183
+  ranker D fired (ALL arm): 389/389
+--- strata: NO D-eligible term (D silent by construction)  (queries n=3, target files 2)
+  recall@10   ALL  66.7% [0.0%, 100.0%] n=3 clusters=2
+              CODE 66.7% [0.0%, 100.0%] n=3 clusters=2
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=3 clusters=2
+  MRR@10      ALL  0.667 [0.000, 1.000] n=3 clusters=2
+              CODE 0.667 [0.000, 1.000] n=3 clusters=2
+  target at rank 1   ALL 66.7% (2/3)   CODE 66.7% (2/3)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 2   CODE only 0   ALL only 0   neither 1   (of 3)
+  target rank worse in ALL than CODE: 1/3  (a doc sits above it in ALL's window: 1; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/3   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/3; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 1 worse-in-ALL queries: 36.000 places (censored at 51)
+  doc share of ALL top-10 slots: 41.7% (10/24 slots, pooled)   per-query mean 38.3% [27.5%, 60.0%] n=3 clusters=2
+  queries with >=1 doc in ALL top-10: 3/3   CODE window docs (must be 0): 0   queries where CODE returned <10: 1   ALL returned <10: 1
+  ranker D fired (ALL arm): 0/3
+--- strata: target name unique among declarations  (queries n=349, target files 50)
+  recall@10   ALL  95.1% [89.1%, 99.1%] n=349 clusters=50
+              CODE 95.1% [89.1%, 99.1%] n=349 clusters=50
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=349 clusters=50
+  MRR@10      ALL  0.818 [0.763, 0.856] n=349 clusters=50
+              CODE 0.818 [0.763, 0.855] n=349 clusters=50
+  target at rank 1   ALL 71.6% (250/349)   CODE 71.6% (250/349)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 332   CODE only 0   ALL only 0   neither 17   (of 349)
+  target rank worse in ALL than CODE: 0/349  (a doc sits above it in ALL's window: 0; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 1/349   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/349; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 0 worse-in-ALL queries: n/a places (censored at 51)
+  doc share of ALL top-10 slots: 13.4% (345/2568 slots, pooled)   per-query mean 12.4% [9.2%, 16.8%] n=349 clusters=50
+  queries with >=1 doc in ALL top-10: 153/349   CODE window docs (must be 0): 0   queries where CODE returned <10: 196   ALL returned <10: 174
+  ranker D fired (ALL arm): 347/349
+--- strata: target name shared with >=1 other declaration  (queries n=43, target files 9)
+  recall@10   ALL  48.8% [17.5%, 87.2%] n=43 clusters=9
+              CODE 48.8% [17.5%, 87.2%] n=43 clusters=9
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=43 clusters=9
+  MRR@10      ALL  0.297 [0.102, 0.546] n=43 clusters=9
+              CODE 0.297 [0.102, 0.546] n=43 clusters=9
+  target at rank 1   ALL 16.3% (7/43)   CODE 16.3% (7/43)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 42  CODE 15
+  target in top 10: both 21   CODE only 0   ALL only 0   neither 22   (of 43)
+  target rank worse in ALL than CODE: 2/43  (a doc sits above it in ALL's window: 2; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/43   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/43; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 2 worse-in-ALL queries: 31.500 places (censored at 51)
+  doc share of ALL top-10 slots: 17.8% (69/388 slots, pooled)   per-query mean 16.2% [7.6%, 23.4%] n=43 clusters=9
+  queries with >=1 doc in ALL top-10: 25/43   CODE window docs (must be 0): 0   queries where CODE returned <10: 12   ALL returned <10: 10
+  ranker D fired (ALL arm): 42/43
+--- strata: ALL window is full (10 results), so a doc can displace something  (queries n=208, target files 48)
+  recall@10   ALL  83.2% [68.5%, 94.4%] n=208 clusters=48
+              CODE 83.2% [68.5%, 94.4%] n=208 clusters=48
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=208 clusters=48
+  MRR@10      ALL  0.645 [0.526, 0.741] n=208 clusters=48
+              CODE 0.645 [0.526, 0.741] n=208 clusters=48
+  target at rank 1   ALL 51.0% (106/208)   CODE 51.0% (106/208)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 173   CODE only 0   ALL only 0   neither 35   (of 208)
+  target rank worse in ALL than CODE: 2/208  (a doc sits above it in ALL's window: 2; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/208   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/208; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 2 worse-in-ALL queries: 31.500 places (censored at 51)
+  doc share of ALL top-10 slots: 13.8% (288/2080 slots, pooled)   per-query mean 13.8% [10.0%, 18.6%] n=208 clusters=48
+  queries with >=1 doc in ALL top-10: 111/208   CODE window docs (must be 0): 0   queries where CODE returned <10: 24   ALL returned <10: 0
+  ranker D fired (ALL arm): 206/208
+--- strata: ALL window holds >=1 doc  (queries n=178, target files 39)
+  recall@10   ALL  85.4% [71.1%, 95.7%] n=178 clusters=39
+              CODE 85.4% [71.1%, 95.7%] n=178 clusters=39
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=178 clusters=39
+  MRR@10      ALL  0.728 [0.587, 0.832] n=178 clusters=39
+              CODE 0.728 [0.587, 0.832] n=178 clusters=39
+  target at rank 1   ALL 62.9% (112/178)   CODE 62.9% (112/178)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 1  CODE 1
+  target in top 10: both 152   CODE only 0   ALL only 0   neither 26   (of 178)
+  target rank worse in ALL than CODE: 2/178  (a doc sits above it in ALL's window: 2; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 1/178   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/178; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 2 worse-in-ALL queries: 31.500 places (censored at 51)
+  doc share of ALL top-10 slots: 27.5% (414/1506 slots, pooled)   per-query mean 28.3% [25.4%, 31.6%] n=178 clusters=39
+  queries with >=1 doc in ALL top-10: 178/178   CODE window docs (must be 0): 0   queries where CODE returned <10: 91   ALL returned <10: 67
+  ranker D fired (ALL arm): 175/178
+--- displaced code results, all shapes: 218 results in CODE's top 10 absent from ALL's top 10, across 93 of 392 queries
+    150  68.8%  declaration of another symbol, no mention of the name
+     51  23.4%  call site / body mention (declaration of another symbol)
+     15  6.9%  block chunk, no mention
+      2  0.9%  block chunk mentioning the name
+  by chunk_type: function 142, interface 43, block 17, type 10, method 4, class_shell 2
+  CODE-window rank of the displaced results: median 9; at rank >=6: 213/218; at rank 1-3: 0/218
+  (ALL windows held 414 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- displaced code results, queries whose ALL window holds >=1 doc: 218 results in CODE's top 10 absent from ALL's top 10, across 93 of 178 queries
+    150  68.8%  declaration of another symbol, no mention of the name
+     51  23.4%  call site / body mention (declaration of another symbol)
+     15  6.9%  block chunk, no mention
+      2  0.9%  block chunk mentioning the name
+  by chunk_type: function 142, interface 43, block 17, type 10, method 4, class_shell 2
+  CODE-window rank of the displaced results: median 9; at rank >=6: 213/218; at rank 1-3: 0/218
+  (ALL windows held 414 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- displaced code results, shape=bare: 47 results in CODE's top 10 absent from ALL's top 10, across 17 of 150 queries
+     24  51.1%  declaration of another symbol, no mention of the name
+     21  44.7%  call site / body mention (declaration of another symbol)
+      2  4.3%  block chunk, no mention
+  by chunk_type: function 30, interface 11, method 2, type 2, block 2
+  CODE-window rank of the displaced results: median 9; at rank >=6: 46/47; at rank 1-3: 0/47
+  (ALL windows held 139 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- examples: target ranked worse in ALL (up to 12, in file order)
+  [bare] "serve"  target src/mcp/server.ts:194  rank ALL 51 vs CODE 15  docs above it in ALL: README.md; adr/proposals/schema-rebuild/spikes/RESULTS.md; adr/proposals/schema-rebuild/spikes/RESULTS.md; adr/proposals/watcher-descriptors/EVAL.md; adr/proposals/graph-reference/spikes/RESULTS.md; eval/GITNEXUS_COMPARISON.md
+  [nbr] "serve isNeverIndexed server"  target src/mcp/server.ts:194  rank ALL 42 vs CODE 15  docs above it in ALL: adr/proposals/schema-rebuild/spikes/RESULTS.md; adr/proposals/schema-rebuild/spikes/RESULTS.md; adr/proposals/schema-rebuild/PROPOSAL.md; adr/proposals/schema-rebuild/spikes/RESULTS.md; adr/019-2026-10-08-schema-rebuild.md

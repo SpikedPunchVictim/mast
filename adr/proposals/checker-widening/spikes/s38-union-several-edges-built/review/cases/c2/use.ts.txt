@@ -1,0 +1,50 @@
+import Def, { Exec, Same, Merged, Color } from './a.js';
+import { Load, Sub, Sub2, Same as SameB } from './b.js';
+import type { Gen } from './b.js';
+import { E2, Load as BL } from './barrel.js';
+type Alias1 = Exec | Load;
+type Alias2 = Alias1;
+type Alias3 = Alias2 | Sub2;
+type Inter = (Exec & { extra(): void }) | Load;
+type WithNull = Exec | Load | null | undefined;
+type Rec = Exec | Rec2; type Rec2 = Load | Rec;
+export function withNull(c: Exec | Load | null): void { if (c) c.own(); }
+export function withNullAlias(c: WithNull): void { if (c !== null && c !== undefined) c.own(); }
+export function optional(c?: Exec | Load): void { c?.own(); }
+export function withPrim(c: Exec | Load | string): void { if (c) { /* presence only */ } (c as Exec).own(); }
+export function withArr(c: Exec | Load | Exec[]): void { (c as any).own(); }
+export function objLit(c: Exec | { own(): void }): void { c.own(); }
+export function aliasOfAlias(c: Alias2): void { c.own(); }
+export function alias3(c: Alias3): void { c.own(); }
+export function inter(c: Inter): void { c.own(); }
+export function rec(c: Rec): void { c.own(); }
+export function sub(c: Exec | Sub): void { c.own(); }
+export function subBoth(c: Sub | Load): void { c.own(); }
+export function sub2(c: Sub2 | Load): void { c.own(); }
+export function def(c: Def | Exec): void { c.own(); }
+export function sameNames(c: Same | SameB): void { c.own(); }
+export function merged(c: Merged | Exec): void { c.own(); }
+export function barrel(c: E2 | BL): void { c.own(); }
+export function generic<T extends Exec | Load>(c: T): void { c.own(); }
+export function genMember(c: Gen<number> | Exec): void { c.own(); }
+export function statics(c: typeof Exec | typeof Load): void { c.make(); }
+export function getter(c: Exec | Load): void { c.g(); }
+export function propFn(c: Exec | Load): void { c.prop(); }
+export function overloads(c: Exec | Load): void { c.over('x'); }
+export function enumMember(c: Exec | Color): void { (c as Exec).own(); }
+export function arr(cs: (Exec | Load)[]): void { for (const c of cs) c.own(); cs[0]!.own(); }
+export function twoCalls(c: Exec | Load, d: Exec | Load): void { c.own(); if (d instanceof Exec) { d.own(); } }
+export function shadow(c: Exec | Load): void { { const c = new Exec(); if (c instanceof Exec) {} } c.own(); }
+export function loop(c: Exec | Load, n: number): void { for (let i = 0; i < n; i++) { c.own(); if (c instanceof Exec) continue; } }
+export const arrowTop = (c: Exec | Load): void => { c.own(); };
+export const arrowTop2 = (c: Exec | Load): void => { if (c instanceof Exec) c.own(); };
+export class K {
+  f: Exec | Load = new Exec();
+  static s: Exec | Load = new Exec();
+  m1(): void { if (this.f instanceof Exec) { /* narrowing does not cross methods */ } }
+  m2(): void { this.f.own(); }
+  m3(): void { K.s.own(); }
+  m4(other: K): void { if (other.f instanceof Exec) return; this.f.own(); }
+  m5 = (): void => { if (this.f instanceof Exec) this.f.own(); };
+  m6(): void { const f = this.f; if (f instanceof Exec) { f.own(); this.f.own(); } }
+}

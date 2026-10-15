@@ -1,0 +1,5 @@
+export class Given { run(): void {} }
+class Main { run(): void {} }
+class Second { run(): void {} }
+export default Second;
+void Main;

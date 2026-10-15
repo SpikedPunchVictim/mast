@@ -1,0 +1,50 @@
+import { make, holder, both, boxed, ab, ba, partial, inst, nn, aw, excl, extr, rt, deferred as dfn } from './makers.js';
+import { both as cboth, viaCtr, deferred } from './consts.js';
+import { made as unionInFront } from './b-union.js';
+import { made as castInFront } from './b-cast.js';
+import { make as fnInFront } from './b-fn.js';
+import { holder as starNs } from './b-starns.js';
+import { made as importEq } from './b-importeq.js';
+import { onlyOther as made } from './other.js';
+import { made as objInFront } from './b-obj.js';
+import { made as enumInFront, holder as nsInFront } from './b-enum.js';
+import { made as classInFront } from './b-class.js';
+import { default as made2, made as dfltList } from './b-default.js';
+import { Tool, Other, Deferred } from './types.js';
+export function u001(): void { both().run(); }
+export function u002(): void { cboth.run(); }
+export function u003(): void { boxed().run(); }
+export function u004(): void { boxed().value.run(); }
+export function u005(): void { ab().run(); }
+export function u006(): void { ba().run(); }
+export function u007(): void { partial().run!(); }
+export function u008(): void { inst().run(); }
+export function u009(): void { nn().run(); }
+export function u010(): void { aw().run(); }
+export function u011(): void { excl().run(); }
+export function u012(): void { extr().run(); }
+export function u013(): void { rt().run(); }
+export function u014(): void { holder(1).run(); }
+export function u015(): void { holder('a').tool.run(); }
+export function u016(): void { viaCtr.run(); }
+export function u017(): void { unionInFront.run(); }
+export function u018(): void { castInFront.run(); }
+export function u019(): void { fnInFront().run(); }
+export function u020(): void { starNs.tool.run(); }
+export function u021(): void { importEq.run(); }
+export function u022(): void { made.run(); }
+export function u023(): void { objInFront.run(); }
+export function u024(): void { (enumInFront as any).run(); }
+export function u025(): void { nsInFront.tool.run(); }
+export function u026(): void { classInFront.run(); }
+export function u027(): void { made2.run(); }
+export function u028(): void { dfltList.run(); }
+export async function u029(): Promise<void> { const t = new Deferred(); (await t).run(); }
+export async function u030(d: Deferred): Promise<void> { (await d).run(); }
+export async function u031(): Promise<void> { const t = deferred; (await t).run(); }
+export async function u032(): Promise<void> { const t = await deferred; t.run(); }
+export async function u033(): Promise<void> { const t = await dfn(); t.run(); }
+export async function u034(h: { d: Deferred }): Promise<void> { (await h.d).run(); }
+export function u035(): void { using Tool = { stat(): void {}, [Symbol.dispose](): void {} }; (Tool as any).stat(); }
+export function u036(): void { using make = Object.assign((): Other => new Other(), { [Symbol.dispose](): void {} }); make().run(); }
+export async function u037(): Promise<void> { await using deferred = { run(): void {}, async [Symbol.asyncDispose](): Promise<void> {} }; deferred.run(); }

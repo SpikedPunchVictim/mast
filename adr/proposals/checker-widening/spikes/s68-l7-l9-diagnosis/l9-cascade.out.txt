@@ -1,0 +1,25 @@
+  178 A  near miss: the caller already has an edge of this bare method name (agree)
+   12 A  near miss: the caller already has an edge of this bare method name (wrong)
+  253 B2~ chain starts at a namespace of constants
+  364 B3~ this.<field>... chain
+  106 B3a~ this.<field>... chain with an awaited step
+  392 B4~ chain whose first step is a call of a member
+    3 B5~ other chain (new_expression)
+   10 B5~ other chain (parameter_type)
+   90 B5~ other chain (static_method)
+   19 C0 record at the site, no chain, not stored (field_type)
+    1 C0 record at the site, no chain, not stored (import)
+    3 C0 record at the site, no chain, not stored (new_expression)
+    4 C0 record at the site, no chain, not stored (parameter_type)
+  189 C0 record at the site, no chain, not stored (static_method)
+   38 D0 records of the name exist, none at the first site
+  492 E1 receiver is a let/var
+  478 E10 other root
+  383 E2 receiver is a for-of/for-in variable
+  311 E3 receiver is an element access
+   82 E4 receiver is an annotated constant
+   98 E5 const that = this
+    1 E7 this.field.m()
+  110 E8 cast / non-null / optional
+  240 E9 un-annotated local const
+ 3857 total

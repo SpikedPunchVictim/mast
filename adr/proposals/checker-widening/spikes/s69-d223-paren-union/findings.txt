@@ -1,0 +1,18 @@
+s69 - D223 on vscode: a union alias written in parentheses, 2026-10-14.
+
+RUN
+  Build: d3aae7e's source (the fix) in a worktree, which is HEAD before L2 (bff3df0).
+  vscode-ref indexed (10,180 files, exit 0) and scored with eval-suite/graph-scorecard.mjs run; card $T/d223/vscode.json.
+  compare.out.txt: against $T/s65l4/vscode.json. That card is L1 + L4 built in the L4 agent's worktree, WITHOUT L3,
+    so its +1,357 agree is L3 + D223 together and is not D223's figure.
+  attrib.mjs <d223 card> <s64 card (L3)> <s65l4 card (L4)>: pairs agreeing now that agree in neither earlier card.
+
+RESULT (measured)
+  POTENTIAL_CALL agree 213,093, wrong 249 (0 new against both earlier cards), compare verdict PASS.
+  128 pairs agree that agree in neither the L3 nor the L4 card: D223's gain. Every one is a ContextKey*Expr method
+  (evaluate and the other members of the 16-member ContextKeyExpression union). s68 estimated 141.
+  Pairs the L3 card agreed on that do not agree now: 0.
+
+NOT CHECKED
+  The 13 between s68's 141 and 128 were not traced.
+  Attribution assumes L3 and L4 move disjoint pairs from D223; a pair needing both D223 and L3/L4 counts as D223's.

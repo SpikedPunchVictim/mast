@@ -1,0 +1,12 @@
+MAST-ONLY src/w.ts:21	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from e15]
+   tsc: <none>
+   src: export function e15({ tool }: UA & Ext): void { tool.run(); }
+MAST-ONLY src/w.ts:29	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from e23]
+   tsc: src/types.ts:Other.run@2
+   src: export function e23({ tool }: Omit<UA, 'tool'> & { tool: Other }): void { tool.run(); }
+MAST-ONLY src/w.ts:34	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from e28]
+   tsc: src/types.ts:Other.run@2
+   src: export function e28({ tool }: Omit<UA, 'tool'> & FakeHolder): void { tool.run(); }
+MAST-ONLY src/w.ts:35	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from e29]
+   tsc: src/types.ts:Other.run@2
+   src: export function e29(x: Omit<UA, 'tool'> & { tool: Other }): void { x.tool.run(); }

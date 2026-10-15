@@ -1,0 +1,8 @@
+`mast index` of the n8n copy (9d9e9bf9) with --phase-timing, 2026-10-11, milliseconds, run one after the other in this order
+with nothing else of the session running (load average of the machine about 8).
+4970b03   {"walk":206,"parse":47195,"write":34005,"edges":18841,"finalise":62}
+this      {"walk":191,"parse":45539,"write":32448,"edges":18796,"finalise":61}
+4970b03   {"walk":212,"parse":45528,"write":31918,"edges":18353,"finalise":58}
+this      {"walk":192,"parse":44499,"write":30769,"edges":18496,"finalise":62}
+Rows of member_types with a position, in the n8n index of this build: 1 (ContainerClass.get).
+POTENTIAL_CALL rows: 60,888 in the index of 6177448, 61,677 in this one.

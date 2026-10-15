@@ -1,0 +1,37 @@
+{
+ "spike": "s46-new-of-an-interface-name",
+ "root": ".",
+ "tsconfig": "src/tsconfig.json",
+ "prefix": "",
+ "typescript": "5.9.3",
+ "files": 12060,
+ "new_of_one_identifier": 80892,
+ "bound_to_a_class": 59947,
+ "bound_to_nothing_declared": 1063,
+ "bound_to_an_interface_or_alias_of_the_corpus_and_no_class": {
+  "makes_that_interface": {
+   "sites": 0,
+   "names": []
+  },
+  "makes_another_type": {
+   "sites": 3,
+   "names": [
+    {
+     "name": "XtermTerminal (src/vs/platform/agentHost/node/agentHostHeadlessTerminal.ts) makes any",
+     "sites": 1,
+     "first": "src/vs/platform/agentHost/node/agentHostHeadlessTerminal.ts:49"
+    },
+    {
+     "name": "XtermTerminal (src/vs/platform/agentHost/test/node/agentHostHeadlessTerminal.test.ts) makes any",
+     "sites": 1,
+     "first": "src/vs/platform/agentHost/test/node/agentHostHeadlessTerminal.test.ts:136"
+    },
+    {
+     "name": "XtermTerminal (src/vs/platform/terminal/node/ptyService.ts) makes any",
+     "sites": 1,
+     "first": "src/vs/platform/terminal/node/ptyService.ts:1047"
+    }
+   ]
+  }
+ }
+}

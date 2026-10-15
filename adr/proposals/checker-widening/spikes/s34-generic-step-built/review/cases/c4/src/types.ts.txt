@@ -1,0 +1,5 @@
+export class Tool { run(): void {} }
+export class Other extends Tool { override run(): void {} }
+export class Different { run(): void {} }
+export class Special { run(): void {} at(i: number): number { return i; } }
+export class Thenable { run(): void {} then(done: (value: Different) => void): void { done(new Different()); } }

@@ -1,0 +1,4 @@
+main stderr: [mast] watch: watching for changes|
+wt   stderr: [mast] watch: off in a git worktree; call mast_reindex after creating or renaming files|
+wt index: $T/m7live/wt/.mast/graph.db
+wt writer: {"pid":62146,"started_at":"2026-10-15T04:31:48.471Z","mast_version":"0.4.1","schema_version":"1.4.0"}

@@ -1,0 +1,724 @@
+## edges
+src/a.ts:	src/a.ts:C03.a@15	PARENT_OF  from C03
+src/a.ts:	src/a.ts:C06.constructor@24	PARENT_OF  from C06
+src/a.ts:	src/a.ts:C13.i@47	PARENT_OF  from C13
+src/a.ts:	src/a.ts:C13.s@47	PARENT_OF  from C13
+src/a.ts:	src/a.ts:C14.i@53	PARENT_OF  from C14
+src/a.ts:	src/a.ts:C15.s@57	PARENT_OF  from C15
+src/a.ts:	src/a.ts:C16.i@60	PARENT_OF  from C16
+src/a.ts:	src/a.ts:C16@60	EXTENDS  from D16
+src/a.ts:	src/a.ts:C20.a@82	PARENT_OF  from C20
+src/a.ts:	src/a.ts:C21.a@84	PARENT_OF  from C21
+src/a.ts:	src/a.ts:C22.a@87	PARENT_OF  from C22
+src/a.ts:	src/a.ts:C23.a@91	PARENT_OF  from C23
+src/a.ts:	src/a.ts:C23@91	UNPLACED_PARENT  from C23
+src/a.ts:	src/a.ts:C24.run@98	PARENT_OF  from C24
+src/a.ts:	src/a.ts:C25.i@125	PARENT_OF  from C25
+src/a.ts:	src/a.ts:C26.i@128	PARENT_OF  from C26
+src/a.ts:	src/a.ts:C29@138	UNPLACED_PARENT  from C29
+src/a.ts:	src/a.ts:C33.i@151	PARENT_OF  from C33
+src/a.ts:	src/a.ts:C34.constructor@152	PARENT_OF  from C34
+src/a.ts:	src/a.ts:C34.i@152	PARENT_OF  from C34
+src/a.ts:	src/a.ts:C35.i@153	PARENT_OF  from C35
+src/a.ts:	src/a.ts:C36.i@154	PARENT_OF  from C36
+src/a.ts:	src/a.ts:C37.a@155	PARENT_OF  from C37
+src/a.ts:	src/a.ts:C37.i@155	PARENT_OF  from C37
+src/a.ts:	src/a.ts:C38.i@157	PARENT_OF  from C38
+src/a.ts:	src/a.ts:D16.j@62	PARENT_OF  from D16
+src/a.ts:	src/a.ts:G25@123	EXTENDS  from P25
+src/a.ts:	src/a.ts:I08@30	EXTENDS  from J08
+src/a.ts:	src/a.ts:I08@30	EXTENDS  from J09
+src/a.ts:	src/a.ts:I08@30	EXTENDS  from J10
+src/a.ts:	src/a.ts:I08@30	EXTENDS  from J11
+src/a.ts:	src/a.ts:I08@30	EXTENDS  from J31
+src/a.ts:	src/a.ts:I08@30	IMPLEMENTS  from C40
+src/a.ts:	src/a.ts:J10.a@37	PARENT_OF  from J10
+src/a.ts:	src/a.ts:L39@160	EXTENDS  from J39
+src/a.ts:	src/a.ts:O28.run@133	PARENT_OF  from O28
+src/a.ts:	src/a.ts:P14@52	EXTENDS  from C14
+src/a.ts:	src/a.ts:P15@56	EXTENDS  from C15
+src/a.ts:	src/a.ts:P25@124	EXTENDS  from C25
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C01
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C02
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C04
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C05
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C06
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C07
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C22
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C30
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C32
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C33
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C34
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C35
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C36
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C38
+src/a.ts:	src/a.ts:P@5	EXTENDS  from C40
+src/a.ts:	src/a.ts:PG.a@6	PARENT_OF  from PG
+src/a.ts:	src/a.ts:PG@6	EXTENDS  from C03
+src/a.ts:	src/a.ts:PG@6	EXTENDS  from C37
+src/a.ts:	src/a.ts:R39@160	EXTENDS  from J39
+src/a.ts:10	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL parameter_type from w01
+src/a.ts:100	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24a
+src/a.ts:101	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24b
+src/a.ts:102	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24c
+src/a.ts:103	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24d
+src/a.ts:104	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24e
+src/a.ts:107	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24h
+src/a.ts:109	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24j
+src/a.ts:110	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24k
+src/a.ts:111	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24l
+src/a.ts:112	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24m
+src/a.ts:118	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from w24s
+src/a.ts:119	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w24t
+src/a.ts:12	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C02
+src/a.ts:121	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from w24v
+src/a.ts:123	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from G25
+src/a.ts:128	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from C26
+src/a.ts:128	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL field_type from C26.i
+src/a.ts:128	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C26
+src/a.ts:131	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w27a
+src/a.ts:132	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL static_method from w27b
+src/a.ts:134	src/a.ts:O28@133	POTENTIAL_CALL construction from C28
+src/a.ts:135	src/a.ts:O28.run@133	POTENTIAL_CALL parameter_type from w28
+src/a.ts:142	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C30
+src/a.ts:143	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w30
+src/a.ts:146	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w31
+src/a.ts:148	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C32
+src/a.ts:15	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C03.a
+src/a.ts:151	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C33
+src/a.ts:152	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C34.constructor
+src/a.ts:153	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from C35.i
+src/a.ts:153	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C35
+src/a.ts:154	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL field_type from C36.i
+src/a.ts:155	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C37.a
+src/a.ts:157	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL field_type from C38.i
+src/a.ts:157	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C38
+src/a.ts:158	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL parameter_type from w38
+src/a.ts:162	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w39
+src/a.ts:165	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w40
+src/a.ts:168	src/lib/tool.ts:Base.run@1	POTENTIAL_CALL parameter_type from w42
+src/a.ts:168	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from w42
+src/a.ts:168	src/lib/tool.ts:makeOther@18	POTENTIAL_CALL import from w42
+src/a.ts:18	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from C04
+src/a.ts:19	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w04
+src/a.ts:21	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C05
+src/a.ts:22	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w05
+src/a.ts:24	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from C06.constructor
+src/a.ts:28	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL parameter_type from w07
+src/a.ts:43	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C12
+src/a.ts:45	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from w12
+src/a.ts:45	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w12
+src/a.ts:47	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL field_type from C13.i
+src/a.ts:47	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from C13
+src/a.ts:47	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL field_type from C13.s
+src/a.ts:47	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C13
+src/a.ts:48	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL static_method from w13a
+src/a.ts:49	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from w13b
+src/a.ts:5	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from P
+src/a.ts:50	src/a.ts:C13@47	POTENTIAL_CALL construction from w13c
+src/a.ts:50	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL new_expression from w13c
+src/a.ts:52	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from P14
+src/a.ts:53	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL this_method from C14.i
+src/a.ts:53	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C14
+src/a.ts:54	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from w14
+src/a.ts:56	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from P15
+src/a.ts:57	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL this_method from C15.s
+src/a.ts:57	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C15
+src/a.ts:58	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL static_method from w15
+src/a.ts:6	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from PG.a
+src/a.ts:60	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL field_type from C16.i
+src/a.ts:66	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w17b
+src/a.ts:74	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from w19c
+src/a.ts:75	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w19d
+src/a.ts:77	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w19f
+src/a.ts:78	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w19g
+src/a.ts:79	src/lib/tool.ts:ITool.run@8	POTENTIAL_CALL parameter_type from w19h
+src/a.ts:80	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from w19i
+src/a.ts:82	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C20.a
+src/a.ts:83	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w20
+src/a.ts:84	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C21.a
+src/a.ts:85	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from w21
+src/a.ts:90	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from P23
+src/a.ts:91	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from C23.a
+src/b.ts:12	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x01
+src/b.ts:13	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x02
+src/b.ts:14	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x03
+src/b.ts:15	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x04
+src/b.ts:25	src/lib/holder.ts:Holder.getTool@7	POTENTIAL_CALL parameter_type from x14
+src/b.ts:26	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x15
+src/b.ts:28	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x17
+src/b.ts:29	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x18
+src/b.ts:31	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x20
+src/b.ts:32	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x21
+src/b.ts:33	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from x22
+src/b.ts:36	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from y01
+src/b.ts:37	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y02
+src/b.ts:38	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from y03
+src/b.ts:39	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y04
+src/b.ts:40	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y05
+src/b.ts:41	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y06
+src/b.ts:42	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y07
+src/b.ts:45	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL static_method from y10
+src/b.ts:46	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL static_method from y11
+src/b.ts:49	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL static_method from y14
+src/b.ts:51	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL static_method from y16
+src/b.ts:52	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from y17
+src/b.ts:52	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from y17
+src/b.ts:53	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from y18
+src/b.ts:54	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from y19
+src/b.ts:54	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from y19
+src/b.ts:55	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y20
+src/b.ts:56	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from y21
+src/b.ts:58	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from z01
+src/b.ts:59	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from z02
+src/b.ts:66	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from z09
+src/b.ts:68	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from z11
+src/b.ts:68	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from z11
+src/b.ts:71	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from z14
+src/b.ts:71	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from z14
+src/b.ts:72	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from z15
+src/b.ts:72	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from z15
+src/b.ts:72	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from z15
+src/b.ts:73	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from z16
+src/b.ts:81	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from z24
+src/b.ts:82	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from z25
+src/b.ts:82	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from z25
+src/b.ts:83	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from z26
+src/b.ts:84	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from z27
+src/b.ts:86	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from z29
+src/b.ts:87	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from z30
+src/b.ts:87	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from z30
+src/b.ts:87	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from z30
+src/b.ts:9	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from H2
+src/b.ts:9	src/lib/holder.ts:Wrapper@9	POTENTIAL_CALL construction from H2
+src/c.ts:	src/c.ts:C33.constructor@60	PARENT_OF  from C33
+src/c.ts:	src/c.ts:K01.g2@21	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m10@25	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m11@26	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m12@27	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m13@29	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m14@30	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m1@8	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m2@9	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m3@10	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m4@11	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m5@12	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m6@13	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m7@20	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m8@22	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.m9@23	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.s1@14	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.s2@24	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K01.s3@28	PARENT_OF  from K01
+src/c.ts:	src/c.ts:K02.g@35	PARENT_OF  from K02
+src/c.ts:	src/c.ts:K02.m1@36	PARENT_OF  from K02
+src/c.ts:	src/c.ts:K02.s1@37	PARENT_OF  from K02
+src/c.ts:	src/c.ts:PH.g@4	PARENT_OF  from PH
+src/c.ts:	src/c.ts:PH@4	EXTENDS  from K01
+src/c.ts:	src/c.ts:PM@55	EXTENDS  from M29
+src/c.ts:	src/c.ts:PS.g@33	PARENT_OF  from PS
+src/c.ts:	src/c.ts:PS.sg@33	PARENT_OF  from PS
+src/c.ts:	src/c.ts:PS@33	EXTENDS  from K02
+src/c.ts:10	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from K01.m3
+src/c.ts:11	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from K01.m4
+src/c.ts:11	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from K01.m4
+src/c.ts:14	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL this_method from K01.s1
+src/c.ts:16	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01
+src/c.ts:17	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL this_method from K01
+src/c.ts:20	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.m7
+src/c.ts:21	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.g2
+src/c.ts:22	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.m8
+src/c.ts:23	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from K01.m9
+src/c.ts:23	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from K01.m9
+src/c.ts:24	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from K01.s2
+src/c.ts:25	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.m10
+src/c.ts:26	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from K01.m11
+src/c.ts:30	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from K01.m14
+src/c.ts:33	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from PS.g
+src/c.ts:33	src/lib/holder.ts:Wrapper@9	POTENTIAL_CALL construction from PS.sg
+src/c.ts:35	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from K02.g
+src/c.ts:4	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from PH
+src/c.ts:4	src/lib/holder.ts:Wrapper@9	POTENTIAL_CALL construction from PH
+src/c.ts:4	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from PH
+src/c.ts:41	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from P27
+src/c.ts:55	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from PM
+src/c.ts:58	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL static_method from e31
+src/c.ts:60	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from C33
+src/c.ts:61	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from e33
+src/c.ts:63	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from e34
+src/c.ts:70	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from e37
+src/c.ts:71	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from e38
+src/c.ts:76	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from e40
+src/c.ts:76	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from e40
+src/c.ts:78	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from e41
+src/c.ts:8	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.m1
+src/c.ts:9	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K01.m2
+src/d.js:	src/d.js:J@3	EXTENDS  from K
+src/d.js:	src/d.js:K.constructor@4	PARENT_OF  from K
+src/d.js:	src/d.js:K.m@4	PARENT_OF  from K
+src/d.js:10	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from j05
+src/d.js:10	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from j05
+src/d.js:3	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from J
+src/d.js:4	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from K.constructor
+src/d.js:4	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from K.m
+src/d.js:6	src/d.js:J@3	POTENTIAL_CALL construction from j02
+src/d.js:6	src/d.js:K.constructor@4	POTENTIAL_CALL construction from j02
+src/d.js:6	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from j02
+src/d.js:7	src/d.js:K.constructor@4	POTENTIAL_CALL construction from j03
+src/d.js:7	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from j03
+src/e.tsx:2	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from T1
+src/e.tsx:3	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from t01
+src/e.tsx:5	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from t03
+src/f.ts:	src/f.ts:IA.a@10	PARENT_OF  from IA
+src/f.ts:	src/f.ts:IA@10	EXTENDS  from IC
+src/f.ts:	src/f.ts:IB.a@10	PARENT_OF  from IB
+src/f.ts:	src/f.ts:IB.b@10	PARENT_OF  from IB
+src/f.ts:	src/f.ts:IB@10	EXTENDS  from IC
+src/f.ts:	src/f.ts:IC@10	MADE_OF  from X2
+src/f.ts:	src/f.ts:Q1.own@7	PARENT_OF  from Q1
+src/f.ts:	src/f.ts:Q1.s@7	PARENT_OF  from Q1
+src/f.ts:	src/f.ts:Q2.own@8	PARENT_OF  from Q2
+src/f.ts:	src/f.ts:Q2@8	UNPLACED_PARENT  from Q2
+src/f.ts:	src/f.ts:Q3.own@9	PARENT_OF  from Q3
+src/f.ts:	src/lib/tool.ts:Other@5	MADE_OF  from X1
+src/f.ts:	src/lib/tool.ts:SubTool2@4	ONE_OF  from U1
+src/f.ts:	src/lib/tool.ts:SubTool@3	EXTENDS  from Q1
+src/f.ts:	src/lib/tool.ts:SubTool@3	ONE_OF  from U1
+src/f.ts:	src/lib/tool.ts:Tool@2	EXTENDS  from Q3
+src/f.ts:	src/lib/tool.ts:Tool@2	MADE_OF  from X1
+src/f.ts:12	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p01
+src/f.ts:12	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL parameter_type from p01
+src/f.ts:12	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p01
+src/f.ts:14	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p03
+src/f.ts:15	src/f.ts:IA.a@10	POTENTIAL_CALL parameter_type from p04
+src/f.ts:15	src/f.ts:IB.b@10	POTENTIAL_CALL parameter_type from p04
+src/f.ts:16	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p05
+src/f.ts:16	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p05
+src/f.ts:17	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p06
+src/f.ts:17	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p06
+src/f.ts:17	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from p06
+src/f.ts:18	src/f.ts:IA.a@10	POTENTIAL_CALL parameter_type from p07
+src/f.ts:19	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p08
+src/f.ts:19	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p08
+src/f.ts:20	src/f.ts:Q1@7	POTENTIAL_CALL construction from p09
+src/f.ts:20	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL new_expression from p09
+src/f.ts:20	src/lib/tool.ts:SubTool2@4	POTENTIAL_CALL construction from p09
+src/f.ts:20	src/lib/tool.ts:Tool.make@2	POTENTIAL_CALL static_method from p09
+src/f.ts:20	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL new_expression from p09
+src/f.ts:21	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p10
+src/f.ts:21	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from p10
+src/f.ts:22	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p11
+src/f.ts:23	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL parameter_type from p12
+src/f.ts:23	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL parameter_type from p12
+src/f.ts:7	src/lib/tool.ts:Base.inherited@1	POTENTIAL_CALL this_method from Q1.own
+src/f.ts:7	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL this_method from Q1.own
+src/f.ts:7	src/lib/tool.ts:Tool.make@2	POTENTIAL_CALL this_method from Q1.s
+src/f.ts:7	src/lib/tool.ts:Tool.only@2	POTENTIAL_CALL this_method from Q1.own
+src/g.ts:	src/g.ts:GC.i@55	PARENT_OF  from GC
+src/g.ts:	src/g.ts:GP@54	EXTENDS  from GC
+src/g.ts:	src/g.ts:M01.i@7	PARENT_OF  from M01
+src/g.ts:	src/g.ts:M02.i@9	PARENT_OF  from M02
+src/g.ts:	src/g.ts:M03.i@10	PARENT_OF  from M03
+src/g.ts:	src/g.ts:M04.i@12	PARENT_OF  from M04
+src/g.ts:	src/g.ts:M05.constructor@13	PARENT_OF  from M05
+src/g.ts:	src/g.ts:M05.i@13	PARENT_OF  from M05
+src/g.ts:	src/g.ts:M06.constructor@15	PARENT_OF  from M06
+src/g.ts:	src/g.ts:M08.i@18	PARENT_OF  from M08
+src/g.ts:	src/g.ts:M26@61	EXTENDS  from M27
+src/g.ts:	src/g.ts:M27.i@62	PARENT_OF  from M27
+src/g.ts:	src/g.ts:M29.tool@72	PARENT_OF  from M29
+src/g.ts:	src/g.ts:M30.tool@73	PARENT_OF  from M30
+src/g.ts:	src/g.ts:M32.i@78	PARENT_OF  from M32
+src/g.ts:	src/g.ts:M32@78	EXTENDS  from M33
+src/g.ts:	src/g.ts:M33.j@79	PARENT_OF  from M33
+src/g.ts:	src/g.ts:OH2@26	UNPLACED_PARENT  from OH2
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M01
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M02
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M03
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M04
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M05
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M06
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M07
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M08
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M09
+src/g.ts:	src/g.ts:P@4	EXTENDS  from M25
+src/g.ts:	src/g.ts:Thing.run@49	PARENT_OF  from Thing
+src/g.ts:	src/g.ts:Tool9.run@42	PARENT_OF  from Tool9
+src/g.ts:	src/lib/holder.ts:Holder@2	EXTENDS  from M29
+src/g.ts:	src/lib/holder.ts:Holder@2	EXTENDS  from M30
+src/g.ts:	src/lib/holder.ts:Holder@2	EXTENDS  from SubHolder
+src/g.ts:	src/lib/holder.ts:Holder@2	MADE_OF  from HW2
+src/g.ts:	src/lib/holder.ts:Holder@2	MADE_OF  from WH2
+src/g.ts:	src/lib/holder.ts:Holder@2	ONE_OF  from HW
+src/g.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from HW2
+src/g.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from WH2
+src/g.ts:	src/lib/holder.ts:Wrapper@9	ONE_OF  from HW
+src/g.ts:10	src/g.ts:dec@5	POTENTIAL_CALL same_file from M03
+src/g.ts:10	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from M03
+src/g.ts:13	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from M05.constructor
+src/g.ts:15	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from M06.constructor
+src/g.ts:18	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from M08
+src/g.ts:18	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from M08.i
+src/g.ts:20	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m09
+src/g.ts:27	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from m12
+src/g.ts:30	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m14
+src/g.ts:31	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from m14b
+src/g.ts:34	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from M15
+src/g.ts:35	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m15
+src/g.ts:36	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m16
+src/g.ts:37	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m17
+src/g.ts:4	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from P
+src/g.ts:46	src/g.ts:Tool9@42	POTENTIAL_CALL construction from TopH9
+src/g.ts:47	src/g.ts:Tool9.run@42	POTENTIAL_CALL parameter_type from m21
+src/g.ts:51	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m22
+src/g.ts:55	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from GC.i
+src/g.ts:56	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m24
+src/g.ts:59	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m25
+src/g.ts:61	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from M26
+src/g.ts:62	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from M27.i
+src/g.ts:63	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from m27
+src/g.ts:7	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from M01
+src/g.ts:73	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from M30.tool
+src/g.ts:74	src/g.ts:M29@72	POTENTIAL_CALL construction from M31
+src/g.ts:74	src/g.ts:M30@73	POTENTIAL_CALL construction from M31
+src/g.ts:76	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL parameter_type from m31b
+src/g.ts:78	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from M32
+src/g.ts:9	src/lib/tool.ts:makeSub@17	POTENTIAL_CALL import from M02
+src/h.js:	src/h.js:J2@4	EXTENDS  from J3
+src/h.js:	src/h.js:J3.constructor@5	PARENT_OF  from J3
+src/h.js:	src/h.js:J3.m@5	PARENT_OF  from J3
+src/h.js:	src/h.js:J4.constructor@7	PARENT_OF  from J4
+src/h.js:2	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from J1
+src/h.js:3	src/h.js:J1@2	POTENTIAL_CALL construction from k01
+src/h.js:3	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from k01
+src/h.js:4	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from J2
+src/h.js:5	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from J3.constructor
+src/h.js:5	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from J3.m
+src/h.js:6	src/h.js:J3.constructor@5	POTENTIAL_CALL construction from k02
+src/h.js:6	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from k02
+src/h.js:7	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from J4.constructor
+src/h.js:8	src/h.js:J4.constructor@7	POTENTIAL_CALL construction from k03
+src/i.ts:	src/i.ts:Q33.a@47	PARENT_OF  from Q33
+src/i.ts:	src/i.ts:Q33.g@47	PARENT_OF  from Q33
+src/i.ts:	src/i.ts:Q33.v@47	PARENT_OF  from Q33
+src/i.ts:14	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q07
+src/i.ts:15	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q08
+src/i.ts:17	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q10
+src/i.ts:18	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q11
+src/i.ts:21	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q14
+src/i.ts:24	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q16
+src/i.ts:24	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from q16
+src/i.ts:25	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q17
+src/i.ts:25	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q17
+src/i.ts:26	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q18
+src/i.ts:26	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q18
+src/i.ts:27	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q19
+src/i.ts:27	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from q19
+src/i.ts:28	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q20
+src/i.ts:28	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q20
+src/i.ts:29	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q21
+src/i.ts:29	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q21
+src/i.ts:30	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q22
+src/i.ts:30	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q22
+src/i.ts:30	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from q22
+src/i.ts:31	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q23
+src/i.ts:31	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from q23
+src/i.ts:32	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q24
+src/i.ts:33	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q25
+src/i.ts:33	src/lib/holder.ts:Wrapper@9	POTENTIAL_CALL construction from q25
+src/i.ts:33	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL new_expression from q25
+src/i.ts:34	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from q26
+src/i.ts:34	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q26
+src/i.ts:34	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from q26
+src/i.ts:41	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from q30
+src/i.ts:43	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from q31
+src/i.ts:45	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q32
+src/i.ts:45	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from q32
+src/i.ts:47	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from Q33
+src/i.ts:47	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from Q33.v
+src/i.ts:47	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from Q33.a
+src/i.ts:47	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from Q33.g
+src/i.ts:47	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from Q33.v
+src/i.ts:49	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from q34
+src/i.ts:49	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from q34
+src/i.ts:51	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q35
+src/i.ts:51	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from q35
+src/i.ts:53	src/lib/holder.ts:getWrapper@17	POTENTIAL_CALL import from q36
+src/i.ts:8	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from q01
+src/j.ts:	src/j.ts:A03@7	UNPLACED_PARENT  from A03
+src/j.ts:	src/j.ts:A04@8	UNPLACED_PARENT  from A04
+src/j.ts:	src/j.ts:A05@9	UNPLACED_PARENT  from A05
+src/j.ts:	src/j.ts:A09@13	UNPLACED_PARENT  from A09
+src/j.ts:	src/j.ts:A15@19	UNPLACED_PARENT  from A15
+src/j.ts:	src/j.ts:A17@21	UNPLACED_PARENT  from A17
+src/j.ts:	src/j.ts:A19@23	UNPLACED_PARENT  from A19
+src/j.ts:	src/j.ts:Builder.build@92	PARENT_OF  from Builder
+src/j.ts:	src/lib/holder.ts:Holder@2	MADE_OF  from A28
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A14
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A16
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A22
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A23
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A27
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A28
+src/j.ts:	src/lib/holder.ts:Wrapper@9	MADE_OF  from A35
+src/j.ts:	src/lib/tool.ts:Box@15	MADE_OF  from A10
+src/j.ts:108	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from u10
+src/j.ts:117	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from u19
+src/j.ts:54	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s14
+src/j.ts:54	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r14
+src/j.ts:56	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s16
+src/j.ts:56	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r16
+src/j.ts:62	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s22
+src/j.ts:62	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r22
+src/j.ts:63	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s23
+src/j.ts:63	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r23
+src/j.ts:67	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s27
+src/j.ts:68	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s28
+src/j.ts:68	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r28
+src/j.ts:74	src/lib/holder.ts:Wrapper.ping@13	POTENTIAL_CALL parameter_type from s35
+src/j.ts:74	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from r35
+src/j.ts:92	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from Builder.build
+src/j.ts:92	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from Builder
+src/j.ts:94	src/j.ts:Builder.build@92	POTENTIAL_CALL new_expression from NN
+src/j.ts:94	src/j.ts:Builder@92	POTENTIAL_CALL construction from NN
+src/j.ts:94	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from NN
+src/j.ts:95	src/lib/holder.ts:Wrapper@9	POTENTIAL_CALL construction from NN
+src/j.ts:95	src/lib/tool.ts:Box@15	POTENTIAL_CALL construction from NN
+src/j.ts:96	src/lib/holder.ts:getAny@18	POTENTIAL_CALL import from NN
+src/j.ts:96	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from NN
+src/k.js:	src/k.js:J2@7	EXTENDS  from J5
+src/k.js:	src/k.js:J2@7	EXTENDS  from J6
+src/k.js:	src/k.js:J5.constructor@9	PARENT_OF  from J5
+src/k.js:	src/k.js:J5.m@10	PARENT_OF  from J5
+src/k.js:	src/k.js:J6.m@16	PARENT_OF  from J6
+src/k.js:10	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL this_method from J5.m
+src/k.js:12	src/k.js:J5.constructor@9	POTENTIAL_CALL construction from k12
+src/k.js:12	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL new_expression from k12
+src/k.js:18	src/k.js:J6@13	POTENTIAL_CALL construction from k13
+src/k.js:4	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from J1
+src/k.js:6	src/k.js:J1@2	POTENTIAL_CALL construction from k11
+src/k.js:6	src/lib/tool.ts:SubTool.run@3	POTENTIAL_CALL new_expression from k11
+src/k.js:7	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from J2
+src/k.js:9	src/lib/tool.ts:SubTool@3	POTENTIAL_CALL construction from J5.constructor
+src/l.ts:10	src/lib/tool.ts:Tool.run@2	POTENTIAL_CALL parameter_type from l3
+src/l.ts:8	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from l1
+src/l.ts:9	src/lib/tool.ts:Other.run@5	POTENTIAL_CALL parameter_type from l2
+src/lib/barrel.ts:	src/lib/tool.ts:Def@16	RE_EXPORTS  from DefB
+src/lib/barrel.ts:	src/lib/tool.ts:Other@5	RE_EXPORTS  from Tool
+src/lib/barrel.ts:	src/lib/tool.ts:Tool@2	RE_EXPORTS  from Swap
+src/lib/holder.ts:	src/lib/holder.ts:Holder.getTool@7	PARENT_OF  from Holder
+src/lib/holder.ts:	src/lib/holder.ts:Holder.ping@7	PARENT_OF  from Holder
+src/lib/holder.ts:	src/lib/holder.ts:Wrapper.ping@13	PARENT_OF  from Wrapper
+src/lib/holder.ts:10	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from Wrapper
+src/lib/holder.ts:12	src/lib/tool.ts:Third@6	POTENTIAL_CALL construction from Wrapper
+src/lib/holder.ts:13	src/lib/holder.ts:Holder@2	POTENTIAL_CALL construction from Wrapper
+src/lib/holder.ts:3	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from Holder
+src/lib/holder.ts:5	src/lib/tool.ts:Third@6	POTENTIAL_CALL construction from Holder
+src/lib/req.ts:2	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from Req
+src/lib/tool.ts:	src/lib/tool.ts:Base.inherited@1	PARENT_OF  from Base
+src/lib/tool.ts:	src/lib/tool.ts:Base.run@1	PARENT_OF  from Base
+src/lib/tool.ts:	src/lib/tool.ts:Base@1	EXTENDS  from Tool
+src/lib/tool.ts:	src/lib/tool.ts:Box.run@15	PARENT_OF  from Box
+src/lib/tool.ts:	src/lib/tool.ts:Def.run@16	PARENT_OF  from Def
+src/lib/tool.ts:	src/lib/tool.ts:ITool.run@8	PARENT_OF  from ITool
+src/lib/tool.ts:	src/lib/tool.ts:Other.only@5	PARENT_OF  from Other
+src/lib/tool.ts:	src/lib/tool.ts:Other.run@5	PARENT_OF  from Other
+src/lib/tool.ts:	src/lib/tool.ts:Other@5	MADE_OF  from Both
+src/lib/tool.ts:	src/lib/tool.ts:Other@5	ONE_OF  from Either
+src/lib/tool.ts:	src/lib/tool.ts:SubTool.run@3	PARENT_OF  from SubTool
+src/lib/tool.ts:	src/lib/tool.ts:SubTool2.run@4	PARENT_OF  from SubTool2
+src/lib/tool.ts:	src/lib/tool.ts:SubTool2@4	ONE_OF  from Subs
+src/lib/tool.ts:	src/lib/tool.ts:SubTool@3	ONE_OF  from Subs
+src/lib/tool.ts:	src/lib/tool.ts:Third.run@6	PARENT_OF  from Third
+src/lib/tool.ts:	src/lib/tool.ts:Tool.make@2	PARENT_OF  from Tool
+src/lib/tool.ts:	src/lib/tool.ts:Tool.only@2	PARENT_OF  from Tool
+src/lib/tool.ts:	src/lib/tool.ts:Tool.run@2	PARENT_OF  from Tool
+src/lib/tool.ts:	src/lib/tool.ts:Tool2.run@7	PARENT_OF  from Tool2
+src/lib/tool.ts:	src/lib/tool.ts:Tool@2	EXTENDS  from SubTool
+src/lib/tool.ts:	src/lib/tool.ts:Tool@2	EXTENDS  from SubTool2
+src/lib/tool.ts:	src/lib/tool.ts:Tool@2	MADE_OF  from Both
+src/lib/tool.ts:	src/lib/tool.ts:Tool@2	MADE_OF  from ToolAlias
+src/lib/tool.ts:	src/lib/tool.ts:Tool@2	ONE_OF  from Either
+src/lib/tool.ts:	src/lib/tool.ts:ToolAlias@9	MADE_OF  from AliasAlias
+src/lib/tool.ts:16	src/lib/tool.ts:Other@5	POTENTIAL_CALL construction from Def
+src/lib/tool.ts:2	src/lib/tool.ts:Tool@2	POTENTIAL_CALL construction from Tool.make
+## member_types
+src/a.ts:C01@9.a is src/lib/tool.ts:SubTool@3 (class)
+src/a.ts:C07@27.a is src/lib/tool.ts:SubTool@3 (class)
+src/a.ts:C12@43.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C12@44.b is src/lib/tool.ts:Other@5 (class)
+src/a.ts:C13@47.a is src/lib/tool.ts:Other@5 (class)
+src/a.ts:C15@57.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C17@64.box is src/lib/tool.ts:Box@15 (class)
+src/a.ts:C19@71.b is src/lib/tool.ts:Both@13 (type)
+src/a.ts:C19@71.e is src/lib/tool.ts:Either@11 (type)
+src/a.ts:C19@71.i is src/lib/tool.ts:ITool@8 (interface)
+src/a.ts:C19@71.l is src/lib/tool.ts:Lit@14 (type)
+src/a.ts:C19@71.s is src/lib/tool.ts:Subs@12 (type)
+src/a.ts:C19@71.t is src/lib/tool.ts:ToolAlias@9 (type)
+src/a.ts:C19@71.tt is src/lib/tool.ts:AliasAlias@10 (type)
+src/a.ts:C20@82.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C21@84.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.inter is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.it is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.n is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.nn is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.o is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.om is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.p is src/lib/holder.ts:Holder@2 (class)
+src/a.ts:C24@94.paren is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.pk is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.r is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C24@94.req is src/lib/holder.ts:Wrapper@9 (class)
+src/a.ts:C24@94.u is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C26@128.#a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:C26@128.#h is src/lib/holder.ts:Holder@2 (class)
+src/a.ts:C28@134.o is src/a.ts:O28@133 (class)
+src/a.ts:C36@154.a is src/lib/tool.ts:SubTool@3 (class)
+src/a.ts:C38@157.a is src/lib/tool.ts:SubTool@3 (class)
+src/a.ts:D27@130.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:G25@123.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:I08@30.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:J09@34.a is src/lib/tool.ts:Subs@12 (type)
+src/a.ts:J31@145.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:L39@160.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:P14@52.a is src/lib/tool.ts:Other@5 (class)
+src/a.ts:P23@90.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:P@5.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:PG@6.a is src/lib/tool.ts:Tool@2 (class)
+src/a.ts:R39@160.a is src/lib/tool.ts:SubTool@3 (class)
+src/b.ts:H2@9.alias is src/lib/tool.ts:Other@5 (class)
+src/b.ts:H2@9.bh is src/lib/holder.ts:Holder@2 (class)
+src/b.ts:H2@9.bt is src/lib/tool.ts:Other@5 (class)
+src/b.ts:H2@9.d is src/lib/tool.ts:Def@16 (class)
+src/b.ts:H2@9.db is src/lib/tool.ts:Def@16 (class)
+src/b.ts:H2@9.h is src/lib/holder.ts:Holder@2 (class)
+src/b.ts:H2@9.ren is src/lib/tool.ts:Tool@2 (class)
+src/b.ts:H2@9.sw is src/lib/tool.ts:Tool@2 (class)
+src/b.ts:H2@9.w is src/lib/holder.ts:Wrapper@9 (class)
+src/c.ts:C33@60.prototype is src/lib/tool.ts:Tool@2 (class)
+src/c.ts:C33@60.toString2 is src/lib/tool.ts:Tool@2 (class)
+src/c.ts:K02@34.g is src/lib/holder.ts:Holder@2 (class)
+src/c.ts:P27@41.a is src/lib/tool.ts:Other@5 (class)
+src/c.ts:PH@4.a is src/lib/tool.ts:Tool@2 (class)
+src/c.ts:PH@4.g is src/lib/holder.ts:Holder@2 (class)
+src/c.ts:PH@4.h is src/lib/holder.ts:Holder@2 (class)
+src/c.ts:PS@33.g is src/lib/holder.ts:Holder@2 (class)
+src/d.js:J@3.a is src/lib/tool.ts:Tool@2 (class)
+src/e.tsx:T1@2.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:GP@54.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:M11@24.oh is src/g.ts:OH@22 (type)
+src/g.ts:M15@34.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:M26@61.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:M27@62.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:M28@66.p is src/g.ts:Partial2@65 (type)
+src/g.ts:M30@73.tool is src/lib/tool.ts:SubTool@3 (class)
+src/g.ts:M31@74.a is src/g.ts:M29@72 (class)
+src/g.ts:M31@74.b is src/g.ts:M30@73 (class)
+src/g.ts:M32@78.h is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:OH2@26.tool is src/lib/tool.ts:Other@5 (class)
+src/g.ts:P@4.a is src/lib/tool.ts:Tool@2 (class)
+src/g.ts:SubHolder@33.tool is src/lib/tool.ts:SubTool@3 (class)
+src/g.ts:Thing@49.next is src/lib/holder.ts:Holder@2 (class)
+src/g.ts:TopH9@46.a is src/g.ts:Tool9@42 (class)
+src/h.js:J1@2.b is src/lib/tool.ts:Tool@2 (class)
+src/h.js:J2@4.a is src/lib/tool.ts:Tool@2 (class)
+src/i.ts:Q33@47.h is src/lib/holder.ts:Holder@2 (class)
+src/j.ts:Builder@92.tool is src/lib/tool.ts:Tool@2 (class)
+src/j.ts:NN@93.n10 is src/lib/tool.ts:Box@15 (class)
+src/j.ts:NN@93.n19 is src/lib/tool.ts:Other@5 (class)
+src/j.ts:ZZ@76.a01 is src/j.ts:A01@5 (type)
+src/j.ts:ZZ@76.a07 is src/j.ts:A07@11 (type)
+src/j.ts:ZZ@76.a08 is src/j.ts:A08@12 (type)
+src/j.ts:ZZ@76.a09 is src/j.ts:A09@13 (type)
+src/j.ts:ZZ@76.a10 is src/j.ts:A10@14 (type)
+src/j.ts:ZZ@76.a11 is src/j.ts:A11@15 (type)
+src/j.ts:ZZ@76.a12 is src/j.ts:A12@16 (type)
+src/j.ts:ZZ@76.a19 is src/j.ts:A19@23 (type)
+src/j.ts:ZZ@76.a20 is src/j.ts:A20@24 (type)
+src/j.ts:ZZ@76.a21 is src/j.ts:A21@25 (type)
+src/j.ts:ZZ@76.a26 is src/j.ts:A26@30 (type)
+src/j.ts:ZZ@76.a27 is src/j.ts:A27@31 (type)
+src/j.ts:ZZ@76.a29 is src/j.ts:A29@33 (type)
+src/j.ts:ZZ@76.a35 is src/j.ts:A35@39 (type)
+src/k.js:J1@2.b is src/lib/tool.ts:SubTool@3 (class)
+src/k.js:J2@7.a is src/lib/tool.ts:Tool@2 (class)
+src/l.ts:L1@3.a is src/lib/holder.ts:Wrapper@9 (class)
+src/l.ts:L1@3.b is src/lib/holder.ts:Wrapper@9 (class)
+src/l.ts:L1@3.c is src/lib/holder.ts:Holder@2 (class)
+src/lib/holder.ts:Holder@2.self is src/lib/holder.ts:Holder@2 (class)
+src/lib/holder.ts:Holder@2.tool is src/lib/tool.ts:Tool@2 (class)
+src/lib/holder.ts:Shape@15.nested is src/lib/holder.ts:Holder@2 (class)
+src/lib/holder.ts:Shape@15.tool is src/lib/tool.ts:Tool@2 (class)
+src/lib/holder.ts:Wrapper@9.holder is src/lib/holder.ts:Holder@2 (class)
+src/lib/holder.ts:Wrapper@9.shared is src/lib/tool.ts:Other@5 (class)
+src/lib/holder.ts:Wrapper@9.tool is src/lib/tool.ts:Other@5 (class)
+src/lib/req.ts:Req@2.user is src/lib/tool.ts:Tool@2 (class)
+src/lib/tool.ts:Box@15.inner is src/lib/tool.ts:Tool@2 (class)
+src/lib/tool.ts:Def@16.tool is src/lib/tool.ts:Tool@2 (class)
+static src/a.ts:C13@47.a is src/lib/tool.ts:Tool@2 (class)
+static src/a.ts:C14@53.a is src/lib/tool.ts:Tool@2 (class)
+static src/a.ts:D27@130.s is src/lib/tool.ts:Other@5 (class)
+static src/a.ts:P15@56.a is src/lib/tool.ts:Other@5 (class)
+static src/b.ts:H2@9.sh is src/lib/holder.ts:Holder@2 (class)
+static src/c.ts:PH@4.h is src/lib/holder.ts:Wrapper@9 (class)
+static src/c.ts:PM@55.b is src/lib/tool.ts:Tool@2 (class)
+static src/c.ts:PS@33.sg is src/lib/holder.ts:Wrapper@9 (class)
+static src/lib/holder.ts:Holder@2.shared is src/lib/tool.ts:Tool@2 (class)
+static src/lib/holder.ts:Holder@2.tool is src/lib/tool.ts:Third@6 (class)
+static src/lib/holder.ts:Wrapper@9.shared is src/lib/tool.ts:Third@6 (class)
+static src/lib/tool.ts:Def@16.sfield is src/lib/tool.ts:Other@5 (class)
+## chain_reads
+src/a.ts read src/lib/holder.ts:Holder@2
+src/a.ts read src/lib/holder.ts:Wrapper@9
+src/a.ts read src/lib/tool.ts:AliasAlias@10
+src/a.ts read src/lib/tool.ts:Base@1
+src/a.ts read src/lib/tool.ts:Both@13
+src/a.ts read src/lib/tool.ts:Box@15
+src/a.ts read src/lib/tool.ts:Either@11
+src/a.ts read src/lib/tool.ts:ITool@8
+src/a.ts read src/lib/tool.ts:Lit@14
+src/a.ts read src/lib/tool.ts:Other@5
+src/a.ts read src/lib/tool.ts:SubTool2@4
+src/a.ts read src/lib/tool.ts:SubTool@3
+src/a.ts read src/lib/tool.ts:Subs@12
+src/a.ts read src/lib/tool.ts:Tool@2
+src/a.ts read src/lib/tool.ts:ToolAlias@9
+src/b.ts read src/lib/holder.ts:Holder@2
+src/b.ts read src/lib/holder.ts:Shape@15
+src/b.ts read src/lib/holder.ts:Wrapper@9
+src/b.ts read src/lib/tool.ts:Def@16
+src/b.ts read src/lib/tool.ts:Other@5
+src/b.ts read src/lib/tool.ts:Tool@2
+src/c.ts read src/lib/holder.ts:Holder@2
+src/c.ts read src/lib/holder.ts:Wrapper@9
+src/c.ts read src/lib/tool.ts:Other@5
+src/c.ts read src/lib/tool.ts:Tool@2
+src/d.js read src/lib/holder.ts:Holder@2
+src/d.js read src/lib/tool.ts:Tool@2
+src/e.tsx read src/lib/holder.ts:Holder@2
+src/e.tsx read src/lib/tool.ts:Tool@2
+src/g.ts read src/lib/holder.ts:Holder@2
+src/g.ts read src/lib/holder.ts:Wrapper@9
+src/g.ts read src/lib/tool.ts:Other@5
+src/g.ts read src/lib/tool.ts:SubTool@3
+src/g.ts read src/lib/tool.ts:Tool@2
+src/h.js read src/lib/tool.ts:Tool@2
+src/i.ts read src/lib/holder.ts:Holder@2
+src/i.ts read src/lib/holder.ts:Wrapper@9
+src/i.ts read src/lib/req.ts:Req@2
+src/i.ts read src/lib/tool.ts:Other@5
+src/i.ts read src/lib/tool.ts:Tool@2
+src/j.ts read src/lib/holder.ts:Wrapper@9
+src/j.ts read src/lib/tool.ts:Box@15
+src/j.ts read src/lib/tool.ts:Other@5
+src/j.ts read src/lib/tool.ts:Tool@2
+src/k.js read src/lib/tool.ts:SubTool@3
+src/k.js read src/lib/tool.ts:Tool@2
+src/l.ts read src/lib/holder.ts:Holder@2
+src/l.ts read src/lib/holder.ts:Wrapper@9
+src/l.ts read src/lib/tool.ts:Other@5
+src/l.ts read src/lib/tool.ts:Tool@2
+## orphans
+orphan member_types|0
+orphan chain_reads|0

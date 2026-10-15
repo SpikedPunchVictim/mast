@@ -1,0 +1,2 @@
+export class Exec { own(): void {} }
+export class Load { own(): void {} }

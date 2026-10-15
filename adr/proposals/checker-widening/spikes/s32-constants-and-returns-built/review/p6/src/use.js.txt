@@ -1,0 +1,8 @@
+import { made, make } from './k.js';
+export function y001() { var made = { run() {} }; made.run(); }
+export function y002(made) { made.run(); }
+export function y003() { made.run(); var made; }
+export function y004(make) { make().run(); }
+export function y005() { for (var made of [{ run() {} }]) made.run(); }
+export function y006() { made.run(); }
+export function y007() { make().run(); function make() { return { run() {} }; } }

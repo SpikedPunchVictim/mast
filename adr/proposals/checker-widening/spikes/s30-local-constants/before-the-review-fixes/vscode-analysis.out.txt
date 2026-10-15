@@ -1,0 +1,26 @@
+call pairs that changed bucket:
+      21 absent -> wrong
+    4269 lacks -> agree
+
+absent -> agree, by how the call is written:
+
+absent -> lacks, by how the call is written:
+
+absent -> agree, by the rule that stored the edge:
+
+absent -> wrong: 21; with no lacking pair of the same caller and method name: 0
+       6 stored ICodeEditor.getModel, the compiler has IActiveCodeEditor.getModel
+       2 stored INotebookEditor.cellAt, the compiler has IActiveNotebookEditor.cellAt
+       1 stored GlyphHoverWidget.showsOrWillShow, the compiler has IHoverWidget.showsOrWillShow
+       1 stored IFileSystemProvider.cloneFile, the compiler has IFileSystemProviderWithFileCloneCapability.cloneFile
+       1 stored IFileSystemProvider.copy, the compiler has IFileSystemProviderWithFileFolderCopyCapability.copy
+       1 stored EditorInput.toUntyped, the compiler has DiffEditorInput.toUntyped
+       1 stored ITreeSorter.compare, the compiler has AgentSessionsSorter.compare
+       1 stored IChatEditingSession.hasEditsInRequest, the compiler has AgentHostSnapshotController.hasEditsInRequest
+       1 stored ICodeEditor._getViewModel, the compiler has IActiveCodeEditor._getViewModel
+       1 stored IFileSystemProvider.readFile, the compiler has IFileSystemProviderWithFileReadWriteCapability.readFile
+       1 stored ICellViewModel.updateEditState, the compiler has BaseCellViewModel.updateEditState
+       1 stored INotebookEditor.getFocus, the compiler has IActiveNotebookEditor.getFocus
+       1 stored INotebookEditor.getViewModel, the compiler has IActiveNotebookEditor.getViewModel
+       1 stored AsyncDataTreeNavigator.current, the compiler has ITreeNavigator.current
+       1 stored AsyncDataTreeNavigator.next, the compiler has ITreeNavigator.next

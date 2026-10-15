@@ -1,0 +1,188 @@
+Indexed 2 files, 164 chunks in 181ms
+EXTENDS [] src/lib.ts:A -> src/lib.ts:Base
+EXTENDS [] src/lib.ts:B -> src/lib.ts:Base
+POTENTIAL_CALL [import] src/use.ts:u_Cls -> src/lib.ts:get_Cls
+POTENTIAL_CALL [import] src/use.ts:u_Empty -> src/lib.ts:get_Empty
+POTENTIAL_CALL [import] src/use.ts:u_anyAlias -> src/lib.ts:get_anyAlias
+POTENTIAL_CALL [import] src/use.ts:u_arr -> src/lib.ts:get_arr
+POTENTIAL_CALL [import] src/use.ts:u_brand -> src/lib.ts:get_brand
+POTENTIAL_CALL [import] src/use.ts:u_brandT -> src/lib.ts:get_brandT
+POTENTIAL_CALL [import] src/use.ts:u_cond -> src/lib.ts:get_cond
+POTENTIAL_CALL [import] src/use.ts:u_condUse -> src/lib.ts:get_condUse
+POTENTIAL_CALL [import] src/use.ts:u_ctor -> src/lib.ts:get_ctor
+POTENTIAL_CALL [import] src/use.ts:u_fn -> src/lib.ts:get_fn
+POTENTIAL_CALL [import] src/use.ts:u_fnT -> src/lib.ts:get_fnT
+POTENTIAL_CALL [import] src/use.ts:u_ident -> src/lib.ts:get_ident
+POTENTIAL_CALL [import] src/use.ts:u_indexed -> src/lib.ts:get_indexed
+POTENTIAL_CALL [import] src/use.ts:u_keyofT -> src/lib.ts:get_keyofT
+POTENTIAL_CALL [import] src/use.ts:u_mapped -> src/lib.ts:get_mapped
+POTENTIAL_CALL [import] src/use.ts:u_named -> src/lib.ts:get_named
+POTENTIAL_CALL [import] src/use.ts:u_namedGeneric -> src/lib.ts:get_namedGeneric
+POTENTIAL_CALL [import] src/use.ts:u_objLit -> src/lib.ts:get_objLit
+POTENTIAL_CALL [import] src/use.ts:u_orUndef -> src/lib.ts:get_orUndef
+POTENTIAL_CALL [import] src/use.ts:u_otherInst -> src/lib.ts:get_otherInst
+POTENTIAL_CALL [import] src/use.ts:u_prim -> src/lib.ts:get_prim
+POTENTIAL_CALL [import] src/use.ts:u_recordT -> src/lib.ts:get_recordT
+POTENTIAL_CALL [import] src/use.ts:u_refArr -> src/lib.ts:get_refArr
+POTENTIAL_CALL [import] src/use.ts:u_refRef -> src/lib.ts:get_refRef
+POTENTIAL_CALL [import] src/use.ts:u_tuple -> src/lib.ts:get_tuple
+POTENTIAL_CALL [import] src/use.ts:u_unionObj -> src/lib.ts:get_unionObj
+POTENTIAL_CALL [import] src/use.ts:u_unionPrim -> src/lib.ts:get_unionPrim
+POTENTIAL_CALL [import] src/use.ts:u_unionWithOther -> src/lib.ts:get_unionWithOther
+POTENTIAL_CALL [import] src/use.ts:u_unknownAlias -> src/lib.ts:get_unknownAlias
+POTENTIAL_CALL [import] src/use.ts:u_viaRef -> src/lib.ts:get_viaRef
+POTENTIAL_CALL [import] src/use.ts:u_wrapA -> src/lib.ts:get_wrapA
+POTENTIAL_CALL [return_type] src/use.ts:u_Cls -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_Empty -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_anyAlias -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_arr -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_brand -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_brandT -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_cond -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_condUse -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_fn -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_fnT -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_ident -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_indexed -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_keyofT -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_mapped -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_named -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_namedGeneric -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_objLit -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_orUndef -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_otherInst -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_prim -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_recordT -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_refArr -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_refRef -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_tuple -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_unionObj -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_unionPrim -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_unionWithOther -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_unknownAlias -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_viaRef -> src/lib.ts:A.read
+POTENTIAL_CALL [return_type] src/use.ts:u_wrapA -> src/lib.ts:A.read
+MADE src/lib.ts:C_Cls x1 by src/lib.ts:make_Cls for src/lib.ts:A
+MADE src/lib.ts:C_Empty x1 by src/lib.ts:make_Empty for src/lib.ts:A
+MADE src/lib.ts:C_anyAlias x1 by src/lib.ts:make_anyAlias for src/lib.ts:A
+MADE src/lib.ts:C_arr x1 by src/lib.ts:make_arr for src/lib.ts:A
+MADE src/lib.ts:C_brand x1 by src/lib.ts:make_brand for src/lib.ts:A
+MADE src/lib.ts:C_brandT x1 by src/lib.ts:make_brandT for src/lib.ts:A
+MADE src/lib.ts:C_cond x1 by src/lib.ts:make_cond for src/lib.ts:A
+MADE src/lib.ts:C_condUse x1 by src/lib.ts:make_condUse for src/lib.ts:A
+MADE src/lib.ts:C_ctor x1 by src/lib.ts:make_ctor for src/lib.ts:A
+MADE src/lib.ts:C_fn x1 by src/lib.ts:make_fn for src/lib.ts:A
+MADE src/lib.ts:C_fnT x1 by src/lib.ts:make_fnT for src/lib.ts:A
+MADE src/lib.ts:C_ident x1 by src/lib.ts:make_ident for src/lib.ts:A
+MADE src/lib.ts:C_indexed x1 by src/lib.ts:make_indexed for src/lib.ts:A
+MADE src/lib.ts:C_keyofT x1 by src/lib.ts:make_keyofT for src/lib.ts:A
+MADE src/lib.ts:C_mapped x1 by src/lib.ts:make_mapped for src/lib.ts:A
+MADE src/lib.ts:C_named x1 by src/lib.ts:make_named for src/lib.ts:A
+MADE src/lib.ts:C_namedGeneric x1 by src/lib.ts:make_namedGeneric for src/lib.ts:A
+MADE src/lib.ts:C_objLit x1 by src/lib.ts:make_objLit for src/lib.ts:A
+MADE src/lib.ts:C_orUndef x1 by src/lib.ts:make_orUndef for src/lib.ts:A
+MADE src/lib.ts:C_otherInst x1 by src/lib.ts:make_otherInst for src/lib.ts:A
+MADE src/lib.ts:C_prim x1 by src/lib.ts:make_prim for src/lib.ts:A
+MADE src/lib.ts:C_recordT x1 by src/lib.ts:make_recordT for src/lib.ts:A
+MADE src/lib.ts:C_refArr x1 by src/lib.ts:make_refArr for src/lib.ts:A
+MADE src/lib.ts:C_refRef x1 by src/lib.ts:make_refRef for src/lib.ts:A
+MADE src/lib.ts:C_tuple x1 by src/lib.ts:make_tuple for src/lib.ts:A
+MADE src/lib.ts:C_unionObj x1 by src/lib.ts:make_unionObj for src/lib.ts:A
+MADE src/lib.ts:C_unionPrim x1 by src/lib.ts:make_unionPrim for src/lib.ts:A
+MADE src/lib.ts:C_unionWithOther x1 by src/lib.ts:make_unionWithOther for src/lib.ts:A
+MADE src/lib.ts:C_unknownAlias x1 by src/lib.ts:make_unknownAlias for src/lib.ts:A
+MADE src/lib.ts:C_viaRef x1 by src/lib.ts:make_viaRef for src/lib.ts:A
+MADE src/lib.ts:C_wrapA x1 by src/lib.ts:make_wrapA for src/lib.ts:A
+MT src/lib.ts:get_Cls. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Cls
+MT src/lib.ts:get_Empty. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Empty
+MT src/lib.ts:get_anyAlias. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_anyAlias
+MT src/lib.ts:get_arr. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_arr
+MT src/lib.ts:get_brand. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_brand
+MT src/lib.ts:get_brandT. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_brandT
+MT src/lib.ts:get_cond. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_cond
+MT src/lib.ts:get_condUse. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_condUse
+MT src/lib.ts:get_ctor. s0 c1 a0 self0 arg=0 targ=- -> src/lib.ts:get_ctor
+MT src/lib.ts:get_fn. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_fn
+MT src/lib.ts:get_fnT. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_fnT
+MT src/lib.ts:get_ident. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_ident
+MT src/lib.ts:get_indexed. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_indexed
+MT src/lib.ts:get_keyofT. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_keyofT
+MT src/lib.ts:get_mapped. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_mapped
+MT src/lib.ts:get_named. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_named
+MT src/lib.ts:get_namedGeneric. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_namedGeneric
+MT src/lib.ts:get_objLit. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_objLit
+MT src/lib.ts:get_orUndef. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_orUndef
+MT src/lib.ts:get_otherInst. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_otherInst
+MT src/lib.ts:get_prim. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_prim
+MT src/lib.ts:get_recordT. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_recordT
+MT src/lib.ts:get_refArr. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_refArr
+MT src/lib.ts:get_refRef. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_refRef
+MT src/lib.ts:get_tuple. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_tuple
+MT src/lib.ts:get_unionObj. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_unionObj
+MT src/lib.ts:get_unionPrim. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_unionPrim
+MT src/lib.ts:get_unionWithOther. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_unionWithOther
+MT src/lib.ts:get_unknownAlias. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_unknownAlias
+MT src/lib.ts:get_viaRef. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_viaRef
+MT src/lib.ts:get_wrapA. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:T_wrapA
+MT src/lib.ts:make_Cls. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Cls
+MT src/lib.ts:make_Empty. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Empty
+MT src/lib.ts:make_anyAlias. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_anyAlias
+MT src/lib.ts:make_arr. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_arr
+MT src/lib.ts:make_brand. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_brand
+MT src/lib.ts:make_brandT. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_brandT
+MT src/lib.ts:make_cond. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_cond
+MT src/lib.ts:make_condUse. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_condUse
+MT src/lib.ts:make_ctor. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_ctor
+MT src/lib.ts:make_fn. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_fn
+MT src/lib.ts:make_fnT. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_fnT
+MT src/lib.ts:make_ident. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_ident
+MT src/lib.ts:make_indexed. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_indexed
+MT src/lib.ts:make_keyofT. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_keyofT
+MT src/lib.ts:make_mapped. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_mapped
+MT src/lib.ts:make_named. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_named
+MT src/lib.ts:make_namedGeneric. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_namedGeneric
+MT src/lib.ts:make_objLit. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_objLit
+MT src/lib.ts:make_orUndef. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_orUndef
+MT src/lib.ts:make_otherInst. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_otherInst
+MT src/lib.ts:make_prim. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_prim
+MT src/lib.ts:make_recordT. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_recordT
+MT src/lib.ts:make_refArr. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_refArr
+MT src/lib.ts:make_refRef. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_refRef
+MT src/lib.ts:make_tuple. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_tuple
+MT src/lib.ts:make_unionObj. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_unionObj
+MT src/lib.ts:make_unionPrim. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_unionPrim
+MT src/lib.ts:make_unionWithOther. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_unionWithOther
+MT src/lib.ts:make_unknownAlias. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_unknownAlias
+MT src/lib.ts:make_viaRef. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_viaRef
+MT src/lib.ts:make_wrapA. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:T_wrapA
+TSC src/use.ts:u_prim receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u_unionPrim receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u_brand receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_brandT receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_named receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u_namedGeneric receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_otherInst receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_objLit receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_unionObj receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_tuple receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_arr receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_fn receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_fnT receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_cond receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_condUse receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_ident receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_orUndef receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_refArr receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_refRef receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_viaRef receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_mapped receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_keyofT receiver={ a: any; read: any; } -> none
+TSC src/use.ts:u_ctor receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_recordT receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_unionWithOther receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_indexed receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_wrapA receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_unknownAlias receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u_anyAlias receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:u_Empty receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:u_Cls receiver=A -> src/lib.ts:A.read

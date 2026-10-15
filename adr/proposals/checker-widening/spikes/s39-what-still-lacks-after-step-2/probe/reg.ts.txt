@@ -1,0 +1,13 @@
+export class Emitter { fire(): void {} }
+export class Store { add<T extends object>(o: T): T { return o; } }
+export class Disposable {
+  protected readonly _store = new Store();
+  protected _register<T extends object>(o: T): T { return this._store.add(o); }
+}
+export class Widget extends Disposable {
+  private readonly _onDid = this._register(new Emitter());
+  private readonly _plain = new Emitter();
+  h1() { this._onDid.fire(); }
+  h2() { this._plain.fire(); }
+  h3() { const e = this._store.add(new Emitter()); e.fire(); }
+}

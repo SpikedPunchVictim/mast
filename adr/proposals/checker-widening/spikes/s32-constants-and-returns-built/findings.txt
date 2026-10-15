@@ -1,0 +1,72 @@
+s32: a call on what a function returns, and on a constant another file exports (stage 3b of
+the member types), built 2026-10-11.
+What the review found and what each finding became. The review's own report, as it was
+handed back, is review/findings-as-reported.txt; it was made against the build whose
+corpus outputs are in before-the-review-fixes/.
+
+Base: 2a026d4. Compiler: the TypeScript compiler's target of each call site
+(review/scripts/probe.mjs for the scratch projects, the scorecard for the corpora).
+$S in the kept files is the review's scratch directory, $T the session's, $R the repository.
+
+FOUND BY THE REVIEW (review/p1 to p6: 777 call sites, 30 edges the compiler does not have
+on the build it was given, 6 on 2a026d4)
+
+  F1  a name the barrel exports itself in a form with no      run again: yes, as 11 failing
+      row, in front of an `export *`: the star was followed    tests. Fixed: D189. The fix
+                                                               also takes the wrong `import`
+                                                               edge that 2a026d4 already
+                                                               stored for a function there
+  C   a constant read through an `export *` not placed         run again: yes, as 10 failing
+      again when the stars change or a file behind them is     tests (of 12 steps). Fixed:
+      deleted                                                  D190
+  F3  `using x = …` not read as a local                        run again: yes, as a failing
+                                                               test. Fixed: D191
+  F2  an overload added to a function by a module              seen again on review/p4 with
+      augmentation in another file                             the fixed build. OPEN: D192
+  F4  `(await X).m()` on a constant whose class has a `then`   seen again on review/p2 with
+                                                               the fixed build. OPEN, and
+                                                               the same as D185, which is
+                                                               open for a receiver with no
+                                                               chain
+  F5  `new C()` where C is an interface beside a `declare      seen again on review/p3 with
+      const C` whose constructor gives another type            the fixed build. OPEN: D193
+
+  The review's projects indexed again with the fixed build (review/out/p?.fixed.cmp.txt):
+  7 edges the compiler does not have. p2: c103 (narrowed by `instanceof`, the accepted
+  kind), c032 (F4), c095 (a namespace inside a function, which does not compile). p3: u016
+  (F5), u029 and u030 (D185, stored by 2a026d4 as well). p4: v001 (F2).
+  Stored edges, 2a026d4 / build reviewed / fixed build: p1 138/187/187, p2 37/94/86,
+  p3 32/52/41, p4 11/17/11, p5 10/13/13, p6 16/19/19. The 2a026d4 and reviewed-build
+  figures are the review's; the fixed-build ones were run by the author.
+
+THE REVIEW'S INCREMENTAL SUITES, RUN AGAIN BY THE AUTHOR AFTER THE FIXES
+  review/scripts/zz-review-*.test.ts.txt copied into src/indexer/__tests__/, run and
+  removed (author/review-suites-after-the-fixes/). Steps where the incremental index
+  differs from a full one, in the review's outputs and after the fixes:
+    scenarios          180 steps    6 -> 0
+    min, a constant     52 steps   22 -> 0
+    min, a class        52 steps    0 -> 0
+    x                   36 steps    0 -> 0
+
+MUTANTS
+  The review ran 66 one-line mutants against five test files: 29 killed, 37 survived, 20
+  of the survivors with an input that tells them apart (review/out/mut.out.txt,
+  mutbuild.out.txt). Tests were added for those that change an edge (the forms of a
+  function, a constant that is a type too, JavaScript, nested stars, a class of the same
+  name in another file).
+  The author's run after the fixes (author/mutants.py, author/mutants.out.txt): 31 mutants
+  of the final code against returned-and-constant-edges.test.ts, 27 killed, 4 survived.
+  The four, each read and thought to change no edge:
+    M01b  return types read in JavaScript: a JavaScript function has no return type written
+    M12   statements that are not exports: only an export statement has a declaration
+          as a child, so nothing more is recorded
+    N09   `export { x } from` recorded: the name has a marker row, and a name with a row
+          is not stored
+    N18   the filter in withRowlessNames: without it a file is resolved again when it need
+          not be
+  The review's 15 survivors with no differing input found were not looked at again.
+
+NOT CHECKED
+  - No second review of the fixes.
+  - The watcher path and `--checker` mode, as in the review's own list.
+  - Whether a corpus has any of F2, F4 or F5: not counted.

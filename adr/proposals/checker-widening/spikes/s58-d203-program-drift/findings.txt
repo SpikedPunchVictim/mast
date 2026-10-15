@@ -1,0 +1,44 @@
+s58: D203 cause found and fixed; compare now refuses a changed program.  Measured on the nest copy c3bc75c97, 2026-10-14.
+
+CAUSE   [measured: reproduced to the file count, 1451 and 1337, then removed]
+  `run` builds its program with ts.createProgram({rootNames, options: {...parsed.options, noEmit: true}}).  `parsed` comes from
+  ts.parseJsonConfigFileContent(<object>), which does not set options.configFilePath.  With no configFilePath the compiler finds
+  the default typeRoots (every node_modules/@types above a directory) from the process's CURRENT DIRECTORY, not from the tsconfig.
+  The nest copy has no node_modules.  Started from a directory that has one (a mast checkout), the program also holds that
+  directory's @types/node (66 files), the undici-types it imports (~40), buffer, @types/retry, proper-lockfile, better-sqlite3:
+  112 files outside the corpus and outside typescript/lib (58).  Started from a directory without one: 1337 files.
+  Not load, not a race, not a timeout.
+  Evidence:
+    15 runs from the mast worktree, 3 idle and 12 under 40 `yes` loops (load average 36 -> 76 on 12 cores, wall 10-13 s against 3-6 s):
+      all 15: program_source_files 1451, program_files_hash 811ee245.   (runs.txt)
+    the same index, run from $T/d203 and from /tmp (no node_modules in either): 1337, hash 63672ee1, both.   (runs.txt)
+    1451 - 1337 = 114.  probe.mjs lists the program's files outside the root by package: typescript/lib 58, @types/node 66,
+    undici-types 40-odd, buffer 1, 3 more @types.  [The 114 is the whole outside-the-corpus set that a cwd's node_modules adds;
+    I did not count the 114 file by file against the 1337 program.]
+  The original card (load average ~38) was most likely run from a different directory than the other three, not under load.
+  [inferred: its cwd was not recorded.]  The load hypothesis is refuted by the 12 loaded runs.
+  The three pairs the 1337 card lacked: `NodeJS.WritableStream & WriteHeaders` needs @types/node's WritableStream.
+  [inferred, not probed.]  Compare of the two cards, run with the fix: compare-1451-vs-1337.txt  (FAIL: not comparable).
+
+THE FIX   [measured: red, green, gate]
+  1. eval-suite/scorecard-lib.mjs compareScorecards: refuses two cards with the same meta.corpus_hash whose program differs.
+     meta.program_files_hash (new; sha256 of the sorted program file list: root-relative inside the root, cut at the last
+     `node_modules/` outside it) is compared when both cards have it; a card without it is compared by program_source_files; a card
+     with neither is not checked.  Refusal, not FAIL: the reference changed under the measurement, so no move is a verdict
+     (a why-comment says so).  Not checked when corpus_hash differs: the program is expected to change with the files.
+     Tests (scorecard-lib.test.mjs, "the program the reference was built from (D203)", 7): 4 RED before [measured: refused
+     expected [] ; verdict line lacked 'FAIL: not comparable'], green after; 3 are guards that pass before and after (corpus
+     changed -> not refused; same program -> pass; old card vs current with equal counts -> pass).
+  2. eval-suite/program-options.mjs programOptions sets configFilePath; graph-scorecard.mjs uses it.
+     Tests (program-options.test.mjs, 3): "builds the same program whatever directory the process runs in" and "takes @types from
+     beside the tsconfig" RED against a stub that only sets noEmit [measured], green after; "does not emit" red against the stub in
+     its first form, green.
+  After the fix: the nest copy gives 1337 from the mast worktree and from $T/d203 (same hash).  shapes.json baseline: 264 files,
+  PASS against a fresh card.
+  pnpm gate: exit 0 per its last lines: 173 test files, 2931 tests passed (was 171 files, 2912 in s54; +2 files, +19 tests).
+
+CONSEQUENCE
+  A nest card made before the fix (1451, hash 811ee245) is not comparable with one made after (1337); compare says so.  Regenerate
+  the nest card.  Baselines of mast, n8n-core, n8n-cli have a node_modules at their tsconfig, so their program should not change;
+  [not run: n8n needs its checkout; mast.json not re-run here].  Committed baselines carry no program_files_hash and are compared by
+  count until they are regenerated.

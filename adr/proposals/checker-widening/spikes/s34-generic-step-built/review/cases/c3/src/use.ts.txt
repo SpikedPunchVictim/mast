@@ -1,0 +1,32 @@
+import { Container } from './di.js';
+import { A, B } from './swapped.js';
+import { Tool as HiddenTool } from './hidden.js';
+import Tool from './dflt.js';
+import Named from './dflt2.js';
+import { default as Dflt } from './dflt.js';
+import { Tool as BarrelTool } from './barrel.js';
+import { Mixed, Generic, Space } from './merged.js';
+import * as types from './types.js';
+import Req = types.Other;
+export function swappedA(): void { Container.get(A).run(); }
+export function swappedB(): void { Container.get(B).run(); }
+export function hidden(): void { Container.get(HiddenTool).run(); }
+export function dflt(): void { Container.get(Tool).run(); }
+export function dfltHidden(): void { Container.get(Named).run(); }
+export function dfltAs(): void { Container.get(Dflt).run(); }
+export function barrelExplicit(): void { Container.get(BarrelTool).run(); }
+export function mixed(): void { Container.get(Mixed).run(); }
+export function generic(): void { Container.get(Generic).run(); }
+export function importEquals(): void { Container.get(Req).run(); }
+export namespace N {
+  const Tool = types.Other;
+  export function inNamespace(): void { Container.get(Tool).run(); }
+  export class K { m(): void { Container.get(Tool).run(); } }
+}
+{
+  const Tool = types.Other;
+  const inBlock = (): void => { Container.get(Tool).run(); };
+  inBlock();
+}
+export const Expr = class Tool { run(): void {} m(): void { Container.get(Tool).run(); } };
+export class Outer { static Tool = types.Other; m(): void { Container.get(Tool).run(); } }

@@ -1,0 +1,16 @@
+src/use.ts:4 order23 -> src/t.ts:A.own one_of=2
+src/use.ts:4 order23 -> src/t.ts:B.own one_of=2
+src/use.ts:5 order23 -> src/t.ts:C.own one_of=3
+src/use.ts:8 order32 -> src/t.ts:C.own one_of=3
+src/use.ts:9 order32 -> src/t.ts:A.own one_of=2
+src/use.ts:9 order32 -> src/t.ts:B.own one_of=2
+src/use.ts:12 plainFirst -> src/t.ts:A.own one_of=-
+src/use.ts:13 plainFirst -> src/t.ts:B.own one_of=2
+src/use.ts:16 plainSecond -> src/t.ts:B.own one_of=2
+src/use.ts:17 plainSecond -> src/t.ts:A.own one_of=-
+src/use.ts:21 testedThenNot -> src/t.ts:A.own one_of=2
+src/use.ts:21 testedThenNot -> src/t.ts:B.own one_of=2
+src/use.ts:24 beforeAndAfter -> src/t.ts:A.own one_of=2
+src/use.ts:24 beforeAndAfter -> src/t.ts:B.own one_of=2
+src/use.ts:30 twoMethods -> src/t.ts:A.own one_of=2
+src/use.ts:30 twoMethods -> src/t.ts:B.own one_of=2

@@ -1,0 +1,5 @@
+import { Tool } from './t.js';
+export class Thenable { then(cb: (t: Tool) => void): void {} run(): void {} }
+export class A { thenable(): Thenable { return new Thenable(); } }
+export async function a5(a: A) { (await a.thenable()).run(); }
+export async function a5direct(x: Thenable) { (await x).run(); }

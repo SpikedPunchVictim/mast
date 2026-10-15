@@ -1,0 +1,12 @@
+Indexed 2 files, 13 chunks in 47ms
+POTENTIAL_CALL [parameter_type] src/use.ts:plain -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:plain -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:shadowLocal -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:shadowParam -> src/lib.ts:Acc.get
+MADE src/lib.ts:RA x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RB x1 by src/lib.ts:make for src/lib.ts:B
+MT src/lib.ts:Acc.get s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:make. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+TSC src/use.ts:plain receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:shadowParam receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:shadowLocal receiver=B -> src/lib.ts:B.read

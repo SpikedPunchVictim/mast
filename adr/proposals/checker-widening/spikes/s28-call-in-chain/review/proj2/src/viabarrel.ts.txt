@@ -1,0 +1,23 @@
+import { Renamed, Mk, Def, type Other } from './barrel.js';
+import * as ns from './barrel.js';
+import type * as tns from './tool.js';
+import { Tool as T2 } from './tool.js';
+export class Vb {
+  r(): Renamed { return new Renamed(); }
+  m(): Mk { return new Mk(); }
+  d(): Def { return new Def(); }
+  q(): ns.Mk { return new Mk(); }
+  t(): tns.Tool { return null!; }
+  t2(): T2 { return new T2(); }
+  o(): Other { return null!; }
+}
+export function vb_1(a: Vb) { a.r().run(); }
+export function vb_2(a: Vb) { a.m().make().run(); }
+export function vb_3(a: Vb) { a.d().make().run(); }
+export function vb_4(a: Vb) { a.q().make().run(); }
+export function vb_5(a: Vb) { a.t().run(); }
+export function vb_6(a: Vb) { a.t2().run(); }
+export function vb_7(a: Vb) { a.o().run(); }
+export function vb_8(a: Vb) { Def.create().make().run(); }
+export function vb_9(a: Vb) { ns.Mk.create().make().run(); }
+export function vb_10(a: Vb) { ns.Def.create().make().run(); }

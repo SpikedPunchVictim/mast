@@ -1,0 +1,4 @@
+import { Base5, IBase5 } from './base5.js';
+export class Sub5 extends Base5 {}
+export interface ISub5 extends IBase5 {}
+export class Sub5b extends Sub5 {}

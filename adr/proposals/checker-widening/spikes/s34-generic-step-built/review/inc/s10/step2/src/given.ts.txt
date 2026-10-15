@@ -1,0 +1,2 @@
+import { Tool } from './types.js';
+export class Given extends Tool {}

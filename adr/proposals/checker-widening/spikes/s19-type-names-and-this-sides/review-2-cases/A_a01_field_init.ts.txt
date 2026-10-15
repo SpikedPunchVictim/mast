@@ -1,0 +1,15 @@
+export class Repo { a(): number { return 1; } b(): number { return 1; } c(): number { return 1; } d(): number { return 1; } e(): number { return 1; } f(): number { return 1; } }
+export class M {
+  static repo: Repo = new Repo();
+  inst: Repo = new Repo();
+  static x = this.repo.a();
+  static h = () => this.repo.b();
+  i = this.inst.c();
+  ih = () => this.inst.d();
+  static make(): number { return 1; }
+  make2(): number { return 1; }
+  static viaThis = this.make();
+  viaThis2 = this.make2();
+  static wrong = (): number => this.inst.e();
+  wrong2 = (): number => this.repo.f();
+}

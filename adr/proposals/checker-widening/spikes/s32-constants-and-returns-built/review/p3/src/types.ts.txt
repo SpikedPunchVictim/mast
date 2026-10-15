@@ -1,0 +1,13 @@
+export class Tool { run(): void {} }
+export class Other extends Tool { override run(): void {} }
+export class Holder { tool!: Tool; }
+export class Both {
+  static run(): void {}
+  run(): void {}
+}
+export class Deferred { then(res: (v: Other) => void): void { res(new Other()); } run(): void {} }
+export interface Ctr { run(): void }
+export declare const Ctr: { new(): Other };
+export class Box<X> { value!: X; run(): void {} }
+export interface A { run(): void }
+export interface B { run(): void }

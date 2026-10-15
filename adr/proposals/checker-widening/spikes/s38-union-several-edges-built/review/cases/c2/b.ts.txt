@@ -1,0 +1,5 @@
+export class Load { kind = 'load' as const; own(): string { return ''; } static make(): Load { return new Load(); } prop = (): void => {}; over(x: string): void {} get g(): () => void { return () => {}; } }
+export class Same { own(): void {} }
+export class Sub extends Load { }
+export class Sub2 extends Load { override own(): string { return 'x'; } }
+export interface Gen<T> { own(): T }

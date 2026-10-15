@@ -1,0 +1,53 @@
+s59 - L2 (G09): calls whose declared-type walk goes through `ns.T` / `extends ns.X`
+
+CHANGE
+  A type written `ns.T` (ns = `import * as ns from '...'`) in a parameter, field or variable
+  annotation, or in `extends` / `implements`, is carried as `ns::T`, split in placedByImport into T
+  plus importModule (the D167 mechanism), and placed through the re-export chain. Not pinned to one
+  declaration (export * as ns, named-import head, unindexed module, shadowing namespace) -> no edge.
+  Structural edges placed through a namespace carry edges.resolution = 'namespace' (free text; no
+  schema bump). A call reached only through such a parent, on a receiver that is tested
+  (x.hasModel() type predicate) or queried (result of an earlier x.m() decides something), is dropped,
+  because compiler narrowing can make the edge wrong.
+
+PINS
+  src/indexer/__tests__/namespace-type-edges.test.ts (10 tests). The narrowing cases were seen red
+  with isReceiverQueried disabled (asserted, assertedField) and before return_type handling (fromACall).
+  bound-constant-edges.test.ts updated: two cases pinned the old no-edge behaviour and now expect
+  the correct edge.
+
+RUN
+  1st measurement (base f82615b): before $T/d218/vscode.json, after the first build; compare-d218.out.txt,
+    g09-moved-d218.out.txt. POTENTIAL_CALL agree +715, wrong +3, lacks -715, agree lost 0.
+  Rebased onto 85ca86d (L1, D187, D188, D186/D192, D185, L3 landed): baseline $T/s64/vscode.json (HEAD minus
+    D185; D185 moved 0 pairs); after $T/l2/vscode-rebased.json; compare.out.txt; g09-moved.mjs, g09-moved.out.txt.
+  Conflicts: populate.ts call loop (D186/D192 reads/passed maps and D185 receiverAwaited kept; the chain's own
+    `reads` now feeds the namespace-crossing check; resolveInheritedMember/memberAbove/firstAbove take both
+    reads and crossing), typescript.ts (valueBindings kept, namespaceModules added), types.ts (both fields).
+  One test moved: field-from-call-edges 'viaNamespace' (a function returning `t.Tool`) pinned no edge; the
+    edge to Tool.run is the right one, so it is now in the positive test.
+
+RESULT (measured, vscode, vs $T/s64/vscode.json)
+  POTENTIAL_CALL agree 212,899 -> 213,617 (+718), wrong 249 -> 252 (+3), lacks 23,201 -> 22,483 (-718), extra 0.
+  EXTENDS lacks->agree +24; IMPLEMENTS +37. Agree lost: 0.
+  G09: 808 pairs, 446 lacks->agree, 362 still lack (same against s64 and d218 as the before card).
+  Newly wrong (3), the same three as in the first measurement:
+    PromptFileRewriter.openAndRewriteName / openAndRewriteTools > ICodeEditor.getModel
+    BreakpointEditorContribution.setDecorations > IEditor.changeDecorations
+  These are the hasModel() narrowing class the baseline already has (142 of its 249 wrong are
+  ICodeEditor.getModel pairs). The coordinator accepted them as an override.
+
+ALL-RECEIVERS VARIANT (measured, throwaway, $T/patches/l2-allqueried.diff, not in the patch)
+  The drop applied to every receiverTested/receiverQueried call, not only those reached through a namespace
+  parent. Card $T/l2/vscode-allqueried.json vs vscode-rebased.json (aq.mjs, allqueried.out.txt):
+  wrong 252 -> 25 (227 leave, 0 new); 143 of the 227 are ICodeEditor.getModel. Agree lost: 13,565, all to lacks
+  (top: URI.toString 442, ICodeEditor.hasModel 225, IConfigurationService.getValue 199). The drop is far
+  too wide to ship: it costs 60 agreeing pairs for each wrong pair it removes.
+
+INFERRED
+  The 3 are narrowing hazards the receiver flags do not see (an alias local, a chain through an awaited value).
+
+NOT MEASURED
+  Only vscode. D210 readability. Local `const e: ns.T` annotations are unsupported (as for named imports).
+  Incremental staleness when a file switches `import {Base}` to `import * as ns`: the equivalence tests
+  pass, no targeted test.

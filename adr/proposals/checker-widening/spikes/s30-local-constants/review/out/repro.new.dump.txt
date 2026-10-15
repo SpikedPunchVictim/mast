@@ -1,0 +1,35 @@
+## edges
+src/a.js:11	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from jsCast
+src/a.js:14	src/types.ts:Holder@5	POTENTIAL_CALL construction from jsCastDestructured
+src/a.js:17	src/types.ts:Tool.run@1	POTENTIAL_CALL new_expression from jsCastDestructured
+src/a.js:3	src/types.ts:SubHolder@6	POTENTIAL_CALL construction from jsAnnotated
+src/a.js:6	src/types.ts:SubTool.run@3	POTENTIAL_CALL new_expression from jsAnnotated
+src/a.js:9	src/types.ts:Holder@5	POTENTIAL_CALL construction from jsCast
+src/b.ts:2	src/types.ts:Res.run@4	POTENTIAL_CALL parameter_type from thenableConst
+src/b.ts:3	src/types.ts:Res.run@4	POTENTIAL_CALL parameter_type from thenableParam
+src/b.ts:4	src/types.ts:Res.run@4	POTENTIAL_CALL parameter_type from thenableBase
+src/b.ts:5	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from omitted
+src/b.ts:6	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from omittedBase
+src/b.ts:7	src/types.ts:Tool.run@1	POTENTIAL_CALL parameter_type from anyMember
+src/types.ts:	src/types.ts:Other.run@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Res.run@4	PARENT_OF  from Res
+src/types.ts:	src/types.ts:Res.then@4	PARENT_OF  from Res
+src/types.ts:	src/types.ts:SubTool.run@3	PARENT_OF  from SubTool
+src/types.ts:	src/types.ts:Tool.run@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@1	EXTENDS  from SubTool
+src/types.ts:4	src/types.ts:Tool@1	POTENTIAL_CALL construction from Res.then
+## member_types
+src/types.ts:Holder@5.res is src/types.ts:Res@4 (class)
+src/types.ts:Holder@5.tool is src/types.ts:Tool@1 (class)
+src/types.ts:SubHolder@6.tool is src/types.ts:SubTool@3 (class)
+## chain_reads
+src/a.js read src/types.ts:Holder@5
+src/a.js read src/types.ts:SubHolder@6
+src/a.js read src/types.ts:SubTool@3
+src/a.js read src/types.ts:Tool@1
+src/b.ts read src/types.ts:Holder@5
+src/b.ts read src/types.ts:Res@4
+src/b.ts read src/types.ts:Tool@1
+## orphans
+orphan member_types|0
+orphan chain_reads|0

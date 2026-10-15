@@ -1,0 +1,24 @@
+   94 initialiser is a call 
+        e.g. workspaceFileIndex.ts: private readonly _tree = TernarySearchTree.forUris<T>();
+        e.g. workspaceFileIndex.ts: private readonly _tree = TernarySearchTree.forUris<T>();
+   83 annotation is a qualified name ns.T 
+        e.g. codelensProvider.ts: private tracker: interfaces.IDocumentMergeConflictTracker;
+        e.g. commandHandler.ts: private tracker: interfaces.IDocumentMergeConflictTracker;
+   71 annotation is a plain name/generic 
+        e.g. storedFileWorkingCopy.ts: readonly model: M;
+        e.g. storedFileWorkingCopy.ts: readonly model: M;
+    9 annotation is a union 
+        e.g. types.ts: public readonly provider: languages.CodeActionProvider | undefined,
+        e.g. extensionHostManager.ts: private _proxy: Promise<IExtensionHostProxy | null> | null;
+    5 declaration not found 
+        e.g. baseCellViewModel.ts: 
+        e.g. baseCellViewModel.ts: 
+    3 ctor parameter property, qualified type ns.T 
+        e.g. referencesWidget.ts: @peekView.IPeekViewService private readonly _peekViewService: peekView.IPeekViewService,
+        e.g. callHierarchyPeek.ts: @peekView.IPeekViewService private readonly _peekViewService: peekView.IPeekViewService,
+    2 initialiser new X() 
+        e.g. simulationWorkspaceServices.ts: private _variablesMap = new ResourceMap<VariablesResult[]>()
+        e.g. simulationWorkspaceServices.ts: private _variablesMap = new ResourceMap<VariablesResult[]>()
+    2 initialiser other 
+        e.g. backupMainService.ts: private readonly backupUriComparer = extUriBiasedIgnorePathCase;
+        e.g. backupMainService.ts: private readonly backupUriComparer = extUriBiasedIgnorePathCase;

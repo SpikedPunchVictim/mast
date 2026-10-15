@@ -1,0 +1,4 @@
+import { Acc, RA, RB } from './lib';
+export function plain(a: Acc): void { a.get(RA).read(); }
+export function shadowParam(a: Acc, RA: import('./lib').Ref<import('./lib').B>): void { a.get(RA).read(); }
+export function shadowLocal(a: Acc): void { const RA = RB; a.get(RA).read(); }

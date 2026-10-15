@@ -1,0 +1,54 @@
+{
+ "before (097ddc0)": {
+  "call_pairs_union": {
+   "agree": 61635,
+   "wrong": 1,
+   "lacks": 5098,
+   "extra": 0,
+   "unjudged": 0
+  },
+  "wrong_keys": [
+   "packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpServer.ts:McpServer.handleDeleteRequest > packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/transport/Transport.ts:McpTransport.handleRequest"
+  ],
+  "projects_scored": 80
+ },
+ "part 1": {
+  "call_pairs_union": {
+   "agree": 61647,
+   "wrong": 1,
+   "lacks": 5086,
+   "extra": 0,
+   "unjudged": 0
+  },
+  "wrong_keys": [
+   "packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpServer.ts:McpServer.handleDeleteRequest > packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/transport/Transport.ts:McpTransport.handleRequest"
+  ],
+  "projects_scored": 80
+ },
+ "part 2 (the build the review was given)": {
+  "call_pairs_union": {
+   "agree": 61650,
+   "wrong": 1,
+   "lacks": 5083,
+   "extra": 0,
+   "unjudged": 0
+  },
+  "wrong_keys": [
+   "packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpServer.ts:McpServer.handleDeleteRequest > packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/transport/Transport.ts:McpTransport.handleRequest"
+  ],
+  "projects_scored": 80
+ },
+ "final": {
+  "call_pairs_union": {
+   "agree": 61653,
+   "wrong": 1,
+   "lacks": 5080,
+   "extra": 0,
+   "unjudged": 0
+  },
+  "wrong_keys": [
+   "packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/McpServer.ts:McpServer.handleDeleteRequest > packages/@n8n/nodes-langchain/nodes/mcp/McpTrigger/transport/Transport.ts:McpTransport.handleRequest"
+  ],
+  "projects_scored": 80
+ }
+}

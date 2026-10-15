@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.js';
+import { assertIndexOfThisVersion } from '../../store/index-stamp.js';
 import type {
   RenameImpactResponse,
   DeclarationSite,
@@ -11,8 +12,8 @@ import type {
 } from '../../ast/types.js';
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
-import { querySymbolByName, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty , unindexedFilesField} from './_helpers.js';
+import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
 
 /**
  * Compose the "N verified sites, M review-required sites, K barrel exports"
@@ -36,6 +37,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       file_path: z.string().nullable().optional().describe('File that declares the symbol (disambiguates duplicate names)'),
     },
     async (args) => {
+      assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
       const filePath = args.file_path ?? null;
 
@@ -74,7 +76,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       if (target !== undefined) {
         // Direct callers only — a rename edits call sites, and every call site
         // is a direct caller; transitive callers need no edit (deliberate v1 scope).
-        const verifiedRows = await queryVerifiedCallers(ctx.db, target.id, false);
+        const verifiedRows = await queryVerifiedCallers(ctx.db, declarationsOf(symbols).map((s) => s.id), false);
         verified_callers = verifiedRows.map((r) => ({
           file_path: r.file_path,
           line: r.line,
@@ -83,13 +85,13 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
           resolution: r.resolution as CallerResolution,
         }));
 
-        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, verified_callers);
+        const potentialResult = await collectPotentialMatches(ctx.db, ctx.chunkStore, target.id, args.symbol, verifiedRows, undefined, await queryOneOfCallers(ctx.db, declarationsOf(symbols).map((s) => s.id)));
         potential_matches = potentialResult.matches;
         checkerClassifiedNonCallSite = potentialResult.checkerClassifiedNonCallSite;
         checkerClassifiedDifferentDeclaration = potentialResult.checkerClassifiedDifferentDeclaration;
         potentialTruncated = potentialResult.truncatedMatchCount;
 
-        const barrelRows = await queryBarrelExports(ctx.db, target.id, args.symbol, target.file_id);
+        const barrelRows = await queryBarrelExports(ctx.db, declarationsOf(symbols).map((s) => s.id), args.symbol, target.file_id);
         barrel_exports = barrelRows.map((b) => ({
           file_path: b.file_path,
           line: b.line,
@@ -129,6 +131,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
         // Always, not only when empty: a rename checklist that is missing the
         // files nobody indexed is the exact input that produces a broken rename.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
+        ...(await pendingEdgeRepairsField(ctx)),
         summary: {
           declaration_count: declaration_sites.length,
           verified_count: verified_callers.length,

@@ -1,0 +1,8 @@
+export class Store { get(k: string): string { return k; } }
+function dec(cb: unknown): ClassDecorator { void cb; return () => {}; }
+@dec((s: Store) => s.get('a'))
+class Box<Store extends { get(k: string): number }> { held!: Store; }
+void Box;
+export namespace NS { export function f(): void { helper(); } }
+export function helper(): void {}
+export class InMethod { m(): void { class Store { get(k: string): number { return k.length; } } const f = (s: Store): void => { s.get('a'); }; void f; } }

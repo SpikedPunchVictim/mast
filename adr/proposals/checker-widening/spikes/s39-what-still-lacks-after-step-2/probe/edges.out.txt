@@ -1,0 +1,12 @@
+src/reg.ts|Disposable|4||construction|Store
+src/reg.ts|Disposable._register|5||field_type|Store.add
+src/reg.ts|Widget|8||this_method|Disposable._register
+src/reg.ts|Widget|8||construction|Emitter
+src/reg.ts|Widget.h2|11||field_type|Emitter.fire
+src/reg.ts|Widget.h3|12||this_method|Store.add
+src/reg.ts|Widget.h3|12||construction|Emitter
+src/use.ts|a4|5||parameter_type|ReqH.request
+src/use.ts|a5|6||parameter_type|Base.getNode
+src/use.ts|c1|11||parameter_type|Base.getNode
+src/use.ts|c2|12||parameter_type|Base.getNode
+src/use.ts|d1|13||parameter_type|ReqH.request

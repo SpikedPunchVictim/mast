@@ -17,8 +17,9 @@ import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
  * containers.
  *
  * What the package manager *cannot* do is the reason this command exists at all:
- * upgrading across a schema-version change makes `bootstrapState` discard the index and
- * reindex from scratch (`mcp/startup.ts`). On a 150k-chunk monorepo that is minutes of
+ * upgrading across a schema-version change makes `runIndex` empty the index and reindex
+ * from scratch (`indexer/index.ts`; a server's writer does it at startup, D243), and until
+ * it has run every read refuses the old index (ADR 019). On a 150k-chunk monorepo that is minutes of
  * silence on the next `serve`, and `pnpm up` will never mention it. Telling the user
  * before they upgrade is this command's whole job.
  */
@@ -96,12 +97,21 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
   }
 
   // The half npm cannot tell them. Only warn when there is an index to lose.
-  if (f.indexedSchema !== null && f.indexedSchema !== f.currentSchema) {
+  // An index a newer mast built is never emptied by this one: index and serve
+  // stop over it (D129), so it is not a rebuild to budget for (D235).
+  if (f.indexedSchema !== null && compareVersions(f.indexedSchema, f.currentSchema) > 0) {
+    out.push(
+      `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}, so a newer mast built it.`,
+      // D263: not every `mast query` tool stops; the ones that read no stored rows answer.
+      'This build leaves it as it is: `mast index`, `mast serve`, `mast search` and the `mast query` tools that read stored rows stop with an error naming both versions; `mast_status` and `mast_outline` still answer.',
+      'Use the newer mast, or delete the state directory to let this one index from scratch.', '');
+  } else if (f.indexedSchema !== null && f.indexedSchema !== f.currentSchema) {
     const size = f.chunkCount === null ? 'your whole project' : `${f.chunkCount.toLocaleString('en-US')} chunks`;
     out.push(
       `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}.`,
-      `The next \`mast serve\` or \`mast index\` will discard it and reindex ${size} from scratch.`,
-      'Nothing is lost that cannot be rebuilt — the index is derived state — but budget the time.', '');
+      `The next \`mast serve\` or \`mast index\` will empty it and reindex ${size} from scratch.`,
+      'Until one of them has run, `mast search` and the `mast query` tools that read stored rows stop with an error naming both versions; `mast_status` and `mast_outline` still answer.',
+      'Nothing is lost that cannot be rebuilt (the index is derived state, and usage metrics are kept), but budget the time.', '');
   }
   out.push(...afterUpgradingLines(f.installed));
   return out.join('\n').trimEnd();

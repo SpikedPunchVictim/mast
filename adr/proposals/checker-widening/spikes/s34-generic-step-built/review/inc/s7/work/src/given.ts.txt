@@ -1,0 +1,2 @@
+import { Parent } from './parent.js';
+export class Given extends Parent {}

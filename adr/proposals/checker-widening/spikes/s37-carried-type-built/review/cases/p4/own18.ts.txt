@@ -1,0 +1,4 @@
+import { make, A } from './lib';
+const RA = make<A>('a');
+void RA;
+export { RB as RA } from './b';

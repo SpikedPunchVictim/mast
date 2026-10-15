@@ -1,0 +1,258 @@
+# Adversarial review of stage 3b (working tree vs 2a026d4)
+
+The change stores wrong edges in two families and its incremental repair diverges from a full index for constants read through `export *`. No edge was lost, and the function-return path held up against 306 call sites with zero compiler disagreements.
+
+Builds: "new" is a build of a snapshot of the working tree (`diff -rq` against the repo's `dist/` differs only by a stale `dist/store/config-error.*` in the repo); "base" is a build of `git archive 2a026d4`. Nothing inside the repo was touched.
+
+Scratch root, called `$S` below: `$S`
+
+## A. Wrong edges (measured)
+
+Six scratch projects, one call per function, each stored `POTENTIAL_CALL` edge compared with `getResolvedSignature` / `getSymbolAtLocation`.
+
+| Project | Distinct call/new expressions probed | Edges base → new | Lost | Edges the compiler does not have (base / new) |
+|---|---|---|---|---|
+| p1 function returns | 306 | 138 → 187 | 0 | 0 / 0 |
+| p2 constants | 261 | 37 → 94 | 0 | 0 / 10 |
+| p3 follow-ups | 81 | 32 → 52 | 0 | 4 / 13 |
+| p4 augmentation, barrels | 22 | 11 → 17 | 0 | 2 / 7 |
+| p5 mutant targets | 48 | 10 → 13 | 0 | 0 / 0 |
+| p6 more shadowing | 59 | 16 → 19 | 0 | 0 / 0 |
+
+Of the 30 new-build disagreements: 1 is the accepted `instanceof` narrowing (p2 c103), 1 is on non-compiling code (p2 c095, a namespace inside a function, TS1235), and 6 are also in the baseline. The rest are below.
+
+### F1. A declaration in the barrel that has no row is invisible, so the star behind it is followed
+
+`constantTypeOf` treats "the module's own file has no symbol row and no `constant_types` row of that name" as "it does not export the name". Several export forms produce neither.
+
+Minimal reproduction (p4 `v003`):
+```
+src/types.ts   export class Tool { run(): void {} }
+               export class Other extends Tool { override run(): void {} }
+src/consts.ts  import { Tool } from './types.js';
+               export const made = new Tool();
+src/b-obj.ts   export * from './consts.js';
+               export const made = { run(): void {} };
+src/use.ts     import { made as objInFront } from './b-obj.js';
+               export function v003(): void { objInFront.run(); }
+```
+```
+node $R/dist/cli/index.js index $S/p4 --state-dir $S/st-p4-new
+$S/scripts/run.sh p4      # indexes with both builds, dumps, probes, compares
+```
+- **mast stores:** `use.ts:v003 -> types.ts:Tool.run [static_method]`
+- **compiler says:** `b-obj.ts: made.{obj}.run`
+- **baseline:** no edge
+
+Forms in the barrel's own file that trigger it; every row is a new edge the baseline does not have:
+
+| Form in front of the star | Site | mast | Compiler |
+|---|---|---|---|
+| `export const made = makeOther()` | p2 d008 | `Tool.run` | `Other.run` |
+| `export let typed = makeOther()` | p2 d009 | `Tool.run` | `Other.run` |
+| `export const { a1 } = {…}` | p2 d011 | `Tool.run` | `Other.run` |
+| `export declare const deferred: any` | p2 d013 | `Deferred.run` | none |
+| `const x = …; export { x as made }` | p2 d014 | `Tool.run` | `Other.run` |
+| same, one star deeper (`nested-top` → `nested-mid`) | p2 d017 | `Tool.run` | `Other.run` |
+| `export const made = new Other() as Other` | p3 u018 | `Tool.run` | `Other.run` |
+| `export * as holder from './consts.js'` beside `export *` | p3 u020 | `Tool.run` | `Other.run` |
+| `export import made = c.made` | p3 u021 | `Tool.run` | `Other.run` |
+| `export const made = { run() {} }` | p3 u023, p4 v003 | `Tool.run` | the object's `run` |
+| `export namespace holder {…}` / `export namespace made {…}` | p3 u025, p4 v004 | `Tool.run` | the namespace's member |
+
+- The same hole with a target that happens to agree: p2 d012 (`export const [b1] = …`) and p3 u017 (a union annotation).
+- **Function side:** `export const make = wrap(…)` in front of `export * from './makers.js'` now also gets a `return_type` edge to `Tool.run` (p3 u019, p4 v005, v007). The `import` edge to the wrong `makers.ts` function is already in the baseline, so the hole itself predates this change in import resolution. The change adds a second wrong edge per site and carries the hole into `constantTypeOf`.
+- **Comment that is false for these forms:** the doc on `constantTypeOf` says it returns null "when the module's file exports something else under it (a declaration, …)".
+
+Confidence: high.
+
+### F2. An overload added by module augmentation is not seen (p4 v001)
+
+```
+src/makers.ts   export function make(a?: unknown): Tool { return new Tool(); }
+src/augment.ts  import { Other } from './types.js';
+                declare module './makers.js' { function make(a: number): Other; }
+                export {};
+src/use.ts      export function v001(): void { make(1).run(); }
+```
+- **mast stores:** `v001 -> Tool.run [return_type]`
+- **compiler says:** `Other.run` (it compiles with no diagnostics)
+- **baseline:** no edge
+
+Confidence: high; the pattern is rare.
+
+### F3. `using` and `await using` are not read as local declarations
+
+- **p2 c117:** `using made = { run() {}, [Symbol.dispose]() {} }; made.run();` stores `Tool.run`; the compiler says the local object's `run`. Baseline: none.
+- **p3 u037:** the same with `await using deferred = …` stores `Deferred.run`.
+- **p3 u036:** `using make = …; make().run()` stores a new `return_type` edge to `Tool.run`; the compiler says `Other.run`. The wrong `import` edge to `makers.ts:make` is in the baseline too.
+
+This is an older gap in the scope reader that the new paths now reach. Every other shadow I tried came out right (parameters, destructured, rest and default parameters, catch, for-of, for-await, `var` hoisting, hoisted function declarations, class and function expression names, static blocks, nested closures, JS files).
+
+Confidence: high.
+
+### F4. `(await X).m()` on a constant whose class has a `then` (p2 c032)
+
+`export const deferred = new Deferred()` where `Deferred` has `then(res: (v: Other) => void)`.
+- **mast stores:** `Deferred.run`
+- **compiler says:** `Other.run`
+- **baseline:** no edge here, but it has the same shape for `const t = new Deferred(); (await t).run()` and for a parameter (p3 u029, u030).
+
+The function path is right: `(await deferred()).run()` stores nothing (p1 f010). Low frequency.
+
+### F5. `export const X = new C()` where `C` is an interface plus a `declare const C: { new(): Other }` (p3 u016)
+
+- **mast stores:** `Ctr.run` (the interface)
+- **compiler says:** `Other.run`
+- **baseline:** no edge
+
+This is only wrong when the constructor returns something other than the interface, which the usual form of this pattern does not. Low.
+
+### Tried and found right or conservatively absent
+
+- **Function returns:** a type parameter shadowing a class name (`<Tool extends …>(x: Tool): Tool`, and a class named `T`), `asserts`, generators, an implementation differing from its signatures, disagreeing overloads and overloads differing only in `Promise`, `.d.ts` and `declare` forms, function merged with a namespace or an interface, default export, alias imports, barrels, `f?.()`, `f()!`, `(f())`, `f<T>()`, casts, `f.call`, `f.bind`, tagged templates, `new f()`, element access, static-only members, and a class with both a static and an instance `run` (the instance row is chosen).
+- **Constants:** default import of a module that also exports the name, namespace import, `import =`, named re-exports, two stars, a star cycle, `export * as ns`, `as`, angle-bracket casts, `satisfies`, `let` and `var`, `Promise<T>`, arrays, `typeof`, qualified names, JS and JSDoc constants.
+
+## B. Edges lost (measured)
+
+None. Zero baseline edges are missing from the new build on p1–p6 and on mast's own tree.
+- The self-index covered 215 files, 103 of them under `src/`; edges went 1225 → 1228.
+- The 3 added edges are `ImportResolver.resolve`, `ImportResolver.drainMiscased` and `FreshnessProbe.refresh`. I read all three call sites and each is right.
+- One `constant_types` row is stored on the tree (`NO_INSTALLED_ARTIFACTS`).
+
+## C. Incremental against full (measured)
+
+**Finding: a constant read through `export *` is not re-resolved when the star topology changes or a file behind the star is deleted.** Readers are only found when a written file's own constant changes. The same scenarios with a class and a static method in place of the constant all pass (34 of 34), so this belongs to the new path.
+
+I first wrote these fixtures with a class beside the constant and they all passed; the class's row was triggering the existing repair and hiding the gap.
+
+CLI reproduction with the repo's `dist/` (`$S/repro/G`):
+```
+src/types.ts      Tool, Other extends Tool (both with run)
+src/constants.ts  import { Tool } from './types.js';   export const made = new Tool();
+src/other.ts      import { Other } from './types.js';  export const made = new Other();
+src/barrel.ts     export * from './other.js';
+src/use.ts        import { made } from './barrel.js';
+                  export function viaConst(): void { made.run(); }
+```
+```
+node dist/cli/index.js index $S/repro/G --state-dir $S/repro/st-G           # use -> Other.run
+printf "export * from './constants.js';\n" > src/barrel.ts; touch -A 05 src/barrel.ts
+node dist/cli/index.js index $S/repro/G --state-dir $S/repro/st-G --incremental
+node dist/cli/index.js index $S/repro/G --state-dir $S/repro/st-G-full
+```
+- **incremental:** `use -> Other.run` (stale; the compiler now says `Tool.run`)
+- **full:** `use -> Tool.run`
+
+Second reproduction (`$S/repro/H`): the barrel is `export * from './constants.js'` and the reader imports from the barrel. `rm src/constants.ts`, then `index --incremental`, keeps `use -> Tool.run` (it reports `re_resolved: 1`); a full index stores no edge.
+
+One-step sequences that diverge, each from a fresh full index and with the reader sorting both before and after (`a-use.ts`, `z-use.ts`):
+
+| Scenario | Step | Result |
+|---|---|---|
+| R1 | delete the second star's file, which exported the same name | edge missing |
+| R2 | barrel drops its star | stale edge |
+| R2b | barrel gains a star | edge missing |
+| R2c | barrel switches star target | edge to the wrong type |
+| R2d | barrel gains a second star with the same name | stale edge |
+| R2e | barrel drops that second star | edge missing |
+| R3 | middle file of a nested star deleted | stale edge |
+| R3b | middle file drops its star | stale edge |
+| R3c | middle file switches its star | wrong, then stale |
+| R4 | the constant's file deleted, reader behind a star | stale edge |
+
+These passed:
+- editing the second star's file to lose or gain the name;
+- creating it;
+- deleting the barrel;
+- the barrel gaining an own typed constant;
+- the barrel gaining a named re-export;
+- the barrel gaining a row-less own constant (both runs agree there, and both are wrong per F1).
+
+Two things this contradicts:
+- The comment in `rememberBeforeRemoval` ("its readers are found by what the file stores before and after") holds for direct importers only.
+- The new test "places the call again when the constant, or the type it names, changes" reads through a star but only ever edits the constant's file.
+
+The wider suite (9 scenario families × 2 reader orderings, 90 steps per ordering) found no other divergence, with or without a full index before each step. It covered return type changing, disappearing and gaining overloads; function ↔ const ↔ class; constant ↔ function ↔ class ↔ `let` ↔ list export; the type's file rewritten, renamed or deleted; `.ts` ↔ `.tsx` ↔ `.js` ↔ `dir/index.ts` moves; an alias file re-pointed; caller deleted; late-arriving files. Five extra families (same-named type in another file, type file deleted, interface twin of a constant) also agree.
+
+## D. Mutants
+
+66 one-line mutants, run against the five test paths you named (261 tests): 29 killed, 37 survived. Two survivors are equivalent controls I planted (M43, M53). Each survivor was then built and run on p1–p5, and the repair ones on my scenario suites.
+
+**Survivors with an input where behaviour differs (20; real gaps in the tests):**
+
+| Mutant | What it removes | Input that tells it apart |
+|---|---|---|
+| M01 | `!isJavaScript` before `emitReturnTypes` | JS constants get rows and edges (p2 d028, d029) |
+| M08 | `generator_function_declaration` | p5 w001 edge lost |
+| M10 | `variable_declaration` (`var f = () => …`) | p5 w002 edge lost |
+| M11 | the "no annotation on a function constant" check | p1 f039 gains an edge |
+| M12 | "exported" for `emitConstantTypes` | p3 u028 flips to the wrong `Other.run` |
+| M16 | `type.name === null` for a `this` return | on non-compiling input only; the mutant drops every edge and stored type of the file and exits 0 |
+| M18 | overloads agreeing on `awaited` | wrong edges at p1 f033, f034 |
+| M22 | `row = first non-signature` → `declared[0]` | p5 w004 lost (overloads plus a same-named interface) |
+| M24 | `isFunctionValue` in `emitConstantTypes` | extra `constant_types` row only |
+| M25 | name-is-identifier check | junk row named `{ tool }` only |
+| M28 | `constructed` flag | picks the interface row of a class+interface merge; rows and `chain_reads` only |
+| M37 | `through.length === 0` | extra `chain_reads` row only |
+| M38, M39 | the `startsAtACall` / function check | extra `chain_reads` row only |
+| M45 | `is_exported = 1` half of the own-file filter | p2 c048 |
+| M46 | marking own declarations as null | p2 c048, and a wrong edge at d015 |
+| M47 | the `!found.has` check | p2 c048 |
+| M48 | `own.size > 0` | wrong edge at p2 d015 |
+| M50 | recursion through nested stars | p2 d017, d018, d019; no test has a nested star |
+| M56 | `typePath` in the constant's stored text | a constant re-pointed to a same-named class in another file is not re-resolved (scenario X1) |
+
+**Survivors where I could not construct a differing input (15; possibly redundant):**
+- M03: the `nestedParams` check in `resolveReturned`; 20 nested-parameter shadows tried.
+- M06: the `identifier` check in `parseChain`.
+- M13: `t === 'lexical_declaration'` before `emitConstantTypes`.
+- M28b: the `isStatic` / `isCall` / `awaited` flags on a constant record, which are never stored.
+- M32, M34: the two `static_method` gates cover for each other.
+- M35, M35b, M41, M42: `VALUE_KINDS`. `exportersOf` already returns null for any exported row, and a non-exported twin still gets `is_exported = 1`.
+- M40: half of the function-kind check.
+- M44, M45b: variants of the own-file filter.
+- M54: the `\0constant` key suffix.
+- M64: `ON DELETE CASCADE` on `constant_types.type_id`; deleting the type's file with and without a reader did not fail.
+
+## E. Shapes and comments
+
+- **S-07, absence read as evidence:** F1 is this shape. "No row and no stored type" means "we did not look", not "not exported".
+- **S-05, two producers of one value:** "which file exports name X through this module" now has three producers: the existing row resolution, `constantTypeOf`'s own star walk, and `findImportersOfNames` for repair. Section C is the walk and the repair lookup disagreeing.
+- **S-09, inputs no user would produce:** the new fixtures have one barrel with one star, no nested star, no deletion, and nothing declared in front of a star except a function, which has a row and so never reaches `exportersOf` (hence M46 and M48 surviving).
+- **S-04, comments about other code:**
+  - False: `importer-repair.ts`, "A constant shares its name with no row that has members, so the keys do not meet." An interface twin with typed members is legal (scenario X4 stores both). The keys still do not meet, but because of the suffix, not for the stated reason.
+  - False for row-less forms: the `constantTypeOf` doc quoted in F1.
+  - True for direct importers only: the `rememberBeforeRemoval` comment quoted in C.
+  - Confirmed: "A constant set to a function is that function, which has a row" (even an annotated one); "A call with no chain comes here only for a constant"; "`declare function` is the function itself"; "A constant has no symbol row".
+
+## Judgment, not fact
+
+- F1 and section C are worth fixing before commit. F1 needs only a barrel that declares its own value of the name, and object-literal and call-valued constants are ordinary. Section C leaves stale wrong edges after a barrel edit.
+- An exported constant that shares its name with any type in its file gets no edge (p2 c048, p5 w007, w008), because the twin row is marked exported. That is conservative, not wrong, but it covers the common `const Foo` / `type Foo` pattern, so the feature's reach is smaller than the tests suggest.
+- F2, F4 and F5 are rare. F3 is an older scope-reader gap, cheap to close.
+
+## What I did not check
+
+- `pnpm gate`, lint and typecheck: not run, as instructed.
+- No real corpus beyond mast's own 215 indexed files.
+- `--checker` mode, MCP handlers, the watcher and `mast serve`.
+- `declare global`, script (non-module) files, `export =`, tsconfig `paths`, package `exports`, `.mts`/`.cts` resolution. My one `import = require` case does not compile under ESNext.
+- Incremental sequences for the F1 forms beyond one; both runs are wrong the same way there, so equality says nothing.
+- Incremental runs through the watcher path, and concurrent runs.
+- `compare.mjs` matches per source line and by name suffix. I kept one call per function and read the added-edge lists for p1 and p2 by eye, but did not hand-verify every added edge in p3–p6 beyond the comparator.
+- The M16 behaviour (a null `toName` record silently dropping a file's edges with exit 0) was seen once under a mutant and not investigated.
+- Whether any "could not construct" survivor is truly dead: 15 untested conditions, not 15 proofs.
+- I did not search the ledger for whether F1's baseline half or F3 already has a D-number.
+
+## Files (all under `$S`)
+
+- **Projects:** `p1/` … `p6/`
+- **Per project:** `pN.{base,new}.dump`, `pN.tsc.out`, `pN.tsc.err`, `pN.{base,new}.cmp`, and state dirs `st-pN-{base,new}/`
+- **CLI reproductions:** `repro/G`, `repro/H`
+- **Scripts:** `scripts/run.sh`, `scripts/dump.sh`, `scripts/probe.mjs`, `scripts/compare.mjs`, `scripts/mutate.py`, `scripts/mutbuild.py`
+- **Scenario suites:** `scripts/zz-review-scenarios.test.ts`, `scripts/zz-review-min.test.ts` (`KIND=const|class`), `scripts/zz-review-x.test.ts`. Copy into `src/indexer/__tests__/` of a repo copy and run with `REVIEW_OUT=<file>`; `FRESH_EACH=1` runs a full index before each step.
+- **Scenario output:** `scen.out`, `scen-fresh.out`, `min-const.out`, `min-class.out`, `x.out`
+- **Mutation output:** `mut.out`, `mutbuild.out`, `mutst/`
+- **Self-index:** `self.{base,new}.dump`
+- **Builds and copies:** `base/` (2a026d4), `new/` (working-tree snapshot), `wt/` and `mutwt/` (repo copies, sources restored after each mutant)

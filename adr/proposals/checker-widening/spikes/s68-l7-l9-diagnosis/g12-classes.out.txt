@@ -1,0 +1,20 @@
+  1455 A array-style method map/forEach/filter/find... (element type of the receiver; lib generic)
+   116 D outer callee declares a concrete callback parameter type (function)
+   323 D outer callee declares a concrete callback parameter type (method)
+   492 E Event<X> property listener (type argument of an Event-typed property)
+   209 G outer callee declares a callback parameter type that is a type parameter (needs inference from other arguments / receiver)
+   161 M declarations of that name: some generic some concrete
+     8 N new X(cb), constructor declares a concrete callback parameter type
+    77 N2 new X(cb), generic or not found
+   218 O callback is a property/method of an object literal argument (type from the parameter type of the function it is passed to)
+   145 P Promise.then (value type of the awaited receiver)
+    29 U outer callee declaration not found in the source (lib or external)
+     4 U2 declarations found but no function-typed parameter
+   348 V receiver is a local variable with no annotation (initializer, not a callback parameter itself)
+     1 X other (assign)
+     8 X other (other(cb))
+    15 X other (other)
+     6 X other (var)
+     4 Z unresolved site (decl-not-found)
+     1 Z unresolved site (site-not-found)
+  3620 total

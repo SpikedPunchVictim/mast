@@ -1,0 +1,25 @@
+pairs 2513; distinct (first site, caller) 866; distinct first sites 866
+families by pair count (key = owner#method set of the pairs reaching the same first site and caller):
+   304    19 ContextKeyAndExpr#negate,ContextKeyDefinedExpr#negate,ContextKeyEqualsExpr#negate,ContextKeyFalseExpr#negate,C (16)
+   288    18 ContextKeyAndExpr#keys,ContextKeyDefinedExpr#keys,ContextKeyEqualsExpr#keys,ContextKeyFalseExpr#keys,ContextKe (16)
+   256    16 ContextKeyAndExpr#serialize,ContextKeyDefinedExpr#serialize,ContextKeyEqualsExpr#serialize,ContextKeyFalseExpr (16)
+   195    13 ContextKeyAndExpr#negate,ContextKeyEqualsExpr#negate,ContextKeyFalseExpr#negate,ContextKeyGreaterEqualsExpr#ne (15)
+   128     8 ContextKeyAndExpr#evaluate,ContextKeyDefinedExpr#evaluate,ContextKeyEqualsExpr#evaluate,ContextKeyFalseExpr#ev (16)
+    96     6 ContextKeyAndExpr#equals,ContextKeyDefinedExpr#equals,ContextKeyEqualsExpr#equals,ContextKeyFalseExpr#equals,C (16)
+    69    69 URI#toString
+    64     4 ContextKeyAndExpr#substituteConstants,ContextKeyDefinedExpr#substituteConstants,ContextKeyEqualsExpr#substitut (16)
+    36    18 ResultError#isError,ResultOk#isError
+    32     2 ContextKeyAndExpr#cmp,ContextKeyDefinedExpr#cmp,ContextKeyEqualsExpr#cmp,ContextKeyFalseExpr#cmp,ContextKeyGre (16)
+    30    30 IObservableWithChange#get
+    28    14 ResultError#isOk,ResultOk#isOk
+    20    20 IObservableWithChange#read
+    20     4 AbstractTree#getHTMLElement,AsyncDataTree#getHTMLElement,List#getHTMLElement,PagedList#getHTMLElement,Table#ge
+    18     6 ContributedTask#getMapKey,CustomTask#getMapKey,InMemoryTask#getMapKey
+    16     1 ContextKeyAndExpr#map,ContextKeyDefinedExpr#map,ContextKeyEqualsExpr#map,ContextKeyFalseExpr#map,ContextKeyGre (16)
+    16     1 ContentSizeChangedEvent#attemptToMerge,CursorStateChangedEvent#attemptToMerge,FocusChangedEvent#attemptToMerge (16)
+    15     1 ContextKeyAndExpr#keys,ContextKeyEqualsExpr#keys,ContextKeyFalseExpr#keys,ContextKeyGreaterEqualsExpr#keys,Con (15)
+    13     1 ContextKeyDefinedExpr#equals,ContextKeyEqualsExpr#equals,ContextKeyGreaterEqualsExpr#equals,ContextKeyGreaterE (13)
+    12     6 NotebookDocumentSnapshot#getText,TextDocumentSnapshot#getText
+    10     2 AbstractTree#getFocus,AsyncDataTree#getFocus,List#getFocus,PagedList#getFocus,Table#getFocus
+    10     2 AbstractTree#setSelection,AsyncDataTree#setSelection,List#setSelection,PagedList#setSelection,Table#setSelecti
+pairs by number of pairs the same (site, caller) has: 1:570 2:306 3:72 4:40 5:80 7:14 8:8 13:13 15:210 16:1200

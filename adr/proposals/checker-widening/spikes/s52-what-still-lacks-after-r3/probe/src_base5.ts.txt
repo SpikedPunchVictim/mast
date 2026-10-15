@@ -1,0 +1,2 @@
+export class Base5 { fire(): void {} }
+export interface IBase5 { ping(): void }

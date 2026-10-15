@@ -1,0 +1,84 @@
+s55: how often the markdown chunker's three unsupported syntaxes occur (setext headings, TOML
+front matter, YAML front matter closed by `...`). 2026-10-14. Census only; nothing here changes
+the chunker or scores retrieval. Rules unsupported: MAST_SPEC.md section 10.1, "Setext headings".
+
+WHAT WAS RUN
+  census.mjs [--hits]   walks *.md in six roots (not node_modules, .git; symbolic links not
+                        followed), reads every file once, writes nothing. census.out.txt is its
+                        output with --hits, paths shown as $T, $R, $ARCH.
+  Roots: vscode-ref, n8n-ref, nest-ref, directus-ref ($T = the job's tmp), the mast repo ($R) and
+  the architecture notes ($ARCH, read only).
+  Rules (the census's own, not the chunker's):
+    leading front matter: line 1 `---` closed by the first `---` or `...` below it; line 1 `+++`
+      closed by the next `+++`; an unclosed opener skips nothing.
+    fences: eval-suite/markdown-boundaries-lib.mjs's fenceOf/closes, re-typed (they are not
+      exported), with its lenient rule (an opener nothing below closes is text).
+    setext underline: `=+` or `-+`, up to 3 spaces of indent, trailing whitespace allowed, outside
+      fences and front matter, directly under a non-blank line. Rejected when the block above
+      begins with or contains a list item, blockquote, table row (any line holding `|`), HTML
+      line, indented code, an ATX heading or a thematic break directly above it.
+    (b) counted if line 1 is `+++` and a later line is `+++`; "with #" = a block line starting `#`.
+    (c) counted if line 1 is `---` and a `...` line comes before any later `---` line.
+
+MEASURED
+  files walked: 4,488 = vscode 342, n8n 583, nest 44, directus 96, mast 1,894, $ARCH 1,529.
+  This is the agreed 4,487 plus CHANGELOG.md, added to mast in 45fca94 after s51 counted 1,893.
+
+  root      files | (a) files  L1 (===)  L2 (---) | (b) +++ files  with # | (c) ... files  with #
+  vscode      342 |         2         1         8 |             0       0 |             0       0
+  n8n         583 |         0         0         0 |             0       0 |             0       0
+  nest         44 |         0         0         0 |             0       0 |             0       0
+  directus     96 |         0         0         0 |             0       0 |             0       0
+  mast      1,894 |         0         0         0 |             0       0 |             0       0
+  $ARCH     1,529 |         2         0         2 |             0       0 |             0       0
+  TOTAL     4,488 |         4         1        10 |             0       0 |             0       0
+
+  (a) 11 underlines in 4 files = 0.09% of files. 9 are in 2 vscode files; 7 of the 10 level-2
+  ones are `--` (two dashes), not `---`. Examples, up to 5 per root (full list in census.out.txt):
+    vscode  extensions/vscode-colorize-tests/test/colorize-fixtures/test.md:9 (L1), :11 (L2)
+            src/vs/editor/contrib/snippet/browser/snippet.md:3, :8, :13 (L2; also :18 :63 :88 :109)
+    $ARCH   reviews/2026-09-02-13-libs-policy-review-opus.md:13
+            spikes/s12-2026-08-31-instruction-topicality-classifier-heads/GATE.md:274
+    n8n, nest, directus, mast: none.
+  Candidate underlines the rule rejected, all roots: 3,434 after a blank line, 112 inside a
+  fence, 3 under a table row, 1 under a thematic break, 1 under a list item. So every underline
+  line in the 4,488 files is accounted for: 11 hits + 3,551 rejected.
+
+  Spot-read: all 11 hits read (more than the 10 asked), with 4 lines of context each.
+    9 are real headings by the author's intent: test.md:9 and :11 (a colorizer fixture headed
+    "Alternate heading styles"), and snippet.md:3 :8 :13 :18 :63 :88 :109 (a one-word title
+    line, `--`, then prose).
+    2 are valid CommonMark setext headings the author did not intend, i.e. false positives of
+    intent:
+      review-opus.md:13  the file opens with a blockquote; a `---` YAML block follows later
+                         (lines 7-13), so CommonMark reads the keys as one paragraph under an H2.
+      GATE.md:274        a paragraph followed by `---` with no blank line; meant as a rule.
+    Neither is a table, list or YAML-looking line the rule mis-took by shape; both pass the
+    CommonMark test and fail only on intent. The 5 rejected non-blank cases (3 table, 1
+    thematic, 1 list) were not read.
+  (b) 0 files in 4,488. Independent check: `sed -n 1p` of every file, trailing space stripped,
+      grep -x '+++': 0.
+  (c) 0 files in 4,488. Two $ARCH files hold a `...` line mid-file (s57 PREREGISTRATION.md:48,
+      review 05:113); both open with a `#` heading, so neither is front matter.
+  Because (b) and (c) are 0, "with #" is 0 and the D215-style failure from them does not occur
+  on these roots.
+
+WHAT THIS SAYS
+  Measured on these roots: setext headings occur, in 4 of 4,488 files, and 9 of the 11 are
+  headings the author meant, all in vscode (a test fixture and one doc). In the four code
+  repositories' 1,065 files plus mast's 1,894 the count is 9 in 2 files, none in mast, n8n,
+  nest or directus. TOML front matter and `...` closers do not occur at all.
+  Inferred, not measured: a corpus of Hugo/Jekyll sites would hold `+++` and `...` files; these
+  roots are TypeScript projects and one author's notes. The 2 intent false positives show that
+  supporting setext would also add 2 wrong heading chunks per 9 right ones here.
+
+NOT MEASURED
+  - What the chunker does today on the 11 hits (no chunk was compared; the claim of the task
+    that it treats them as text is the spec's, not re-run here).
+  - Any root beyond these six; nothing on Hugo/Jekyll-style content.
+  - Level-2 underlines of one dash after text (`-`) were included by rule; 0 were rejected as
+    list markers, none were seen.
+  - Setext inside blockquotes or list items (lines starting `>` or indented lists) is rejected
+    by the rule, not counted; how many exist was not enumerated.
+  - Tabs as indentation of an underline, and HTML blocks containing underlines: not isolated.
+  - Retrieval quality: this counts syntax, it does not score search.

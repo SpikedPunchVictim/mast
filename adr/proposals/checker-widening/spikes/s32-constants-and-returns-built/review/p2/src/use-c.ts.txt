@@ -1,0 +1,121 @@
+import dfltConst, { made, typed, holder, fromACall, either, cast, angle, sat, parened, nonNull, later, reassigned, varred, shown, a1, b1, d1, d2, e1, viaAlias, qualifiedNew, qualifiedAnn, nsAnn, tyof, arr, ro, aliasAnn, eitherAlias, objAnn, shapeAnn, deferred, fielded, both, statOnly, merged, noParens, generic, ofLocalExpr, ofLocal, ofFn, optional, inter, fnValue, objLit, Tool2, withType, usesHidden, subclass, anyTyped, declared, madeOther, orElse, awaitedNew } from './constants.js';
+import { made as renamed } from './constants.js';
+import * as CNS from './constants.js';
+import { Tool, Other } from './types.js';
+export function c001(): void { made.run(); }
+export function c002(): void { typed.run(); }
+export function c003(): void { holder.tool.run(); }
+export function c004(): void { fromACall.run(); }
+export function c005(): void { either.run(); }
+export function c006(): void { cast.run(); }
+export function c007(): void { angle.run(); }
+export function c008(): void { sat.run(); }
+export function c009(): void { parened.run(); }
+export function c010(): void { nonNull.run(); }
+export function c011(): void { (later as any).run(); }
+export function c012(): void { reassigned.run(); }
+export function c013(): void { varred.run(); }
+export function c014(): void { shown.run(); }
+export function c015(): void { a1.run(); }
+export function c016(): void { b1.run(); }
+export function c017(): void { d1.run(); }
+export function c018(): void { d2.run(); }
+export function c019(): void { e1.run(); }
+export function c020(): void { viaAlias.run(); }
+export function c021(): void { qualifiedNew.run(); }
+export function c022(): void { qualifiedAnn.run(); }
+export function c023(): void { nsAnn.run(); }
+export function c024(): void { tyof.stat(); }
+export function c025(): void { (arr as any).run(); }
+export function c026(): void { ro.run(); }
+export function c027(): void { aliasAnn.run(); }
+export function c028(): void { eitherAlias.run(); }
+export function c029(): void { objAnn.run(); }
+export function c030(): void { shapeAnn.run(); }
+export function c031(): void { deferred.run(); }
+export async function c032(): Promise<void> { (await deferred).run(); }
+export function c033(): void { fielded.run(); }
+export function c034(): void { both.run(); }
+export function c035(): void { (statOnly as any).only(); }
+export function c036(): void { merged.run(); }
+export function c037(): void { merged.added(); }
+export function c038(): void { noParens.run(); }
+export function c039(): void { generic.get('a'); }
+export function c040(): void { ofLocalExpr.run(); }
+export function c041(): void { ofLocal.run(); }
+export function c042(): void { ofFn.run(); }
+export function c043(): void { optional?.run(); }
+export function c044(): void { inter.run(); }
+export function c045(): void { fnValue().run(); }
+export function c046(): void { objLit.run(); }
+export function c047(): void { Tool2.run(); }
+export function c048(): void { withType.run(); }
+export function c049(): void { usesHidden.extra(); }
+export function c050(): void { subclass.run(); }
+export function c051(): void { anyTyped.run(); }
+export function c052(): void { declared.run(); }
+export function c053(): void { madeOther.run(); }
+export function c054(): void { orElse.run(); }
+export function c055(): void { awaitedNew.run(); }
+export function c056(): void { dfltConst.run(); }
+export function c057(): void { renamed.run(); }
+export function c058(): void { CNS.made.run(); }
+export function c059(): void { CNS.holder.tool.run(); }
+export function c060(): void { made?.run(); }
+export function c061(): void { made!.run(); }
+export function c062(): void { (made).run(); }
+export function c063(): void { (made as Other).run(); }
+export function c064(): void { (<Other>made).run(); }
+export function c065(): void { (made satisfies Tool).run(); }
+export function c066(): void { [1].forEach(made.run); }
+export function c067(): void { made.run.call(made); }
+export function c068(): void { made.run.bind(made)(); }
+export function c069(): void { made['run'](); }
+export function c070(): void { made.base(); }
+export function c071(): void { made.self().run(); }
+export function c072(): void { (made as any).stat(); }
+export function c073(): void { holder.inner.inner.other.run(); }
+export function c074(): void { holder.get().run(); }
+export function c075(): void { const { tool } = holder; tool.run(); }
+export function c076(): void { const y = made; y.run(); }
+export function c077(): void { let y = made; y.run(); }
+export function c078(): void { const { inner: { other } } = holder; other.run(); }
+export function c079(): void { const y = holder.inner; y.other.run(); }
+export function c080(made: Other): void { made.run(); }
+export function c081(): void { const made = new Other(); made.run(); }
+export function c082(): void { class made { static run(): void {} } made.run(); }
+export function c083(): void { function made(): void {} made.run = (): void => {}; made.run(); }
+export function c084(): void { try { throw 0; } catch (made: any) { made.run(); } }
+export function c085(xs: Other[]): void { for (const made of xs) made.run(); }
+export function c086({ made }: { made: Other }): void { made.run(); }
+export function c087(): void { var made = new Other(); made.run(); }
+export function c088(made: Other): void { const inner = (): void => { made.run(); }; void inner; }
+export function c089(): void { const inner = (made: Other): void => { made.run(); }; void inner; }
+export function c090(): void { enum made { A } (made as any).run(); }
+export function c091(): void { made.run(); var made: Other; }
+export function c092(): void { { made.run(); } const made = new Other(); }
+export function c093(...made: Other[]): void { (made as any).run(); }
+export function c094(made = new Other()): void { made.run(); }
+export function c095(): void { namespace made { export function run(): void {} } made.run(); }
+export class C096 { made = new Other(); m(): void { made.run(); } }
+export class C097 { made = new Other(); m(): void { this.made.run(); } }
+export function c098(xs: Other[]): void { xs.forEach(function (made) { made.run(); }); }
+export function c099(xs: Other[]): void { for (const made in xs) (made as any).run(); }
+export function c100(): void { const [made] = [new Other()]; made.run(); }
+export function c101(): void { const { x: made } = { x: new Other() }; made.run(); }
+export function c102(): void { let made: Other; made = new Other(); made.run(); }
+export function c103(): void { if (made instanceof Other) made.run(); }
+export function c104(): void { new (made.run as any)(); }
+export function c105(): void { typed.extra(); }
+export function c106(): void { (typed as Other).extra(); }
+export function c107(o: { made: Other }): void { o.made.run(); }
+export function c108(): void { import('./other.js').then(({ made }) => made.run()); }
+export async function c109(): Promise<void> { const { made } = await import('./other.js'); made.run(); }
+export function c110(): void { const o = { made: new Other(), go(): void { made.run(); } }; void o; }
+export function c111<made extends Other>(x: made): void { made.run(); void x; }
+export const c112 = function made(): void { (made as any).run(); };
+export const c113 = class made { static run(): void {} m(): void { made.run(); } };
+export function c114(): void { label: { const made = new Other(); made.run(); break label; } }
+export function c115(): void { for (let made = new Other(); ;) { made.run(); break; } }
+export function c116(): void { switch (1) { case 1: let made = new Other(); made.run(); } }
+export function c117(): void { using made = { run(): void {}, [Symbol.dispose](): void {} }; made.run(); }

@@ -1,0 +1,4 @@
+import { Other } from './types.js';
+export * from './consts.js';
+const made = new Other();
+export { made as default };

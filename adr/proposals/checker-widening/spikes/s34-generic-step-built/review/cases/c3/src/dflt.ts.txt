@@ -1,0 +1,2 @@
+export class Tool { run(): void {} }
+export default class Main { run(): void {} }

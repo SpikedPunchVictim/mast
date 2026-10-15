@@ -120,8 +120,9 @@ And an empty answer distinguishes the two reasons it can be empty:
 
 ```
 $ mast search "kept_symbol"
-no matches (mast indexes TypeScript, JavaScript, and Markdown only —
-a symbol in any other language is invisible to it, not absent from the repo)
+no matches (mast indexes TypeScript, JavaScript, and Markdown only, and skips dot
+directories unless include_dot_dirs names them — a symbol anywhere else is
+invisible to it, not absent from the repo)
 
 $ mast search "anything"          # in a directory with no index
 nothing is indexed at this path — this is not evidence the symbol is absent.
@@ -180,6 +181,27 @@ Add `--scope project` to write `.mcp.json` into the repository so your team pick
 from the checkout.
 
 To prime the agent at session start and remind it before a search: `mast setup claude`.
+
+### Git worktrees
+
+A committed `.mcp.json` is used in every worktree of the repository, so it should start a
+`mast` that every worktree can find. **Install mast globally** and use `"command": "mast"`.
+A path into `node_modules` (`node node_modules/@spikedpunch/mast/dist/cli/index.js serve`)
+fails in a new worktree until its dependencies are installed, and that session gets no mast
+tools. Keep `--state-dir` relative (or leave it out), so each worktree gets its own index.
+In a worktree the server builds that index but does not watch for changes; call
+`mast_reindex` after creating or renaming files there.
+
+```json
+{
+  "mcpServers": {
+    "mast": { "type": "stdio", "command": "mast", "args": ["serve"] }
+  }
+}
+```
+
+A subagent that Claude Code runs in a worktree still talks to its parent session's server,
+which indexes the parent's checkout.
 
 ### Claude Desktop
 
@@ -328,10 +350,13 @@ it does not upgrade in place, because a CLI cannot reliably tell a global instal
 dev dependency, and guessing wrong runs the wrong command in your repository.
 
 More importantly, it tells you the one thing your package manager cannot: whether the
-upgrade changes the **index schema**. When it does, MAST discards the index and rebuilds
-it on the next `serve` or `index`. Nothing is lost that cannot be rebuilt — the index is
-derived state — but on a large monorepo it is minutes, and it is better known in advance
-than discovered as an unexplained stall.
+upgrade changes the **index schema**. When it does, MAST empties the index and rebuilds
+it on the next `serve` or `index`, and says so in one line. Until then `mast search` and
+`mast query` stop with an error naming both versions, so an answer is never drawn from rows
+another version wrote. Usage metrics are kept. An index built by a *newer* MAST is never
+emptied: the older one stops and says to upgrade. Nothing is lost that cannot be rebuilt,
+but on a large monorepo the rebuild is minutes, and it is better known in advance than
+discovered as an unexplained stall.
 
 If mast's hooks, rules files or skill blocks are installed in the project (or hook files
 under your home directory), the report ends with an "After upgrading" block listing the
@@ -354,6 +379,21 @@ tool rather than one index per package.
 get — `file_extensions` / `exclude_patterns` in `mast.config.json` at the project root.
 Editing `.mast/config.json` also works and is read back, but that file is gitignored and
 per-machine, so the change will not travel; `mast.config.json` outranks it.
+
+**Dot directories are skipped unless you name them.** A directory whose name starts with
+a dot (`.agents`, `.github`, `.storybook`) is not walked, and neither is a dot-leading
+file, even inside a directory you list. To index a dot directory, list it in `mast.config.json`:
+
+```json
+{ "include_dot_dirs": [".agents", "packages/app/.storybook"] }
+```
+
+Each entry is a directory path relative to the project root, not a glob. The directory is
+walked recursively; a dot directory nested inside it needs its own entry, and
+`exclude_patterns` still applies. It is opt-in because a dot directory is as likely to
+hold editor history or a second checkout of your source (`.history`, `.claude/worktrees`)
+as anything worth searching, and duplicates of real symbols make caller lists wrong. Run
+`mast walk` to see what the config walks before you index, then `mast index`.
 
 **Other languages are not indexed, and this matters.** MAST parses TypeScript and
 JavaScript only. A symbol defined in Python, Go, Java, or Rust is absent from the index,
@@ -458,7 +498,8 @@ Options:
   --show-progress      Print indexing progress to stderr
   --checker            Opt-in TypeScript-checker pass: upgrades heuristic potential_matches
                         into verified caller edges (or drops non-call-site noise). Can take
-                        tens of seconds on a large monorepo — not part of the default path.
+                        minutes on a large monorepo — not part of the default path. Its
+                        results last until the next index run that writes a file.
 ```
 
 **Why incremental:** The incremental path diffs the current file manifest against stored mtimes. Only stale, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
@@ -483,6 +524,10 @@ so without a watcher a file created during a session stays invisible to every re
 until something reindexes — and nothing does. A watcher failure (EMFILE, permissions) logs
 a warning and the server keeps serving, so the default cannot stop `serve` from starting.
 
+In a git worktree (`git worktree add`) the watcher is off, even with `--watch`: each
+worktree gets its own index, but a repository runs one watcher, not one per worktree.
+Call `mast_reindex` after creating or renaming files in a worktree.
+
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
 ---
@@ -497,7 +542,57 @@ Options:
   --json               Output as JSON
 ```
 
-Reports `last_indexed`, `indexed_files`, `chunk_count`, `stale_files`, `parse_errors`, `write_errors`, `index_fresh`, and `freshness_cause`. Use this to diagnose why search results look outdated.
+Reports `last_indexed`, `indexed_files`, `chunk_count`, `stale_files`, `parse_errors`, `write_errors`, `index_fresh`, and `freshness_cause`. When `stale_files` is non-zero it also names the stale files, up to 20 per category (changed, unindexed, deleted). Use this to diagnose why search results look outdated. It also prints `schema_version` (this binary's) and `index_schema_version` (the version that built the index); when they differ, `mast search` and `mast query` stop with an error until `mast index` has rebuilt it.
+
+---
+
+### `mast walk [path]`
+
+Show which directories and files the config makes mast walk. It reads no index and writes
+nothing.
+
+```
+Options:
+  --depth <n>          Roll directories up to this many path segments
+  --files              List every walked file instead of the directories
+  --state-dir <dir>    State directory
+  --json               Output as JSON
+```
+
+```
+$ mast walk --depth 1
+project_root:      /path/to/project
+config:            /path/to/project/mast.config.json
+saved config:      /path/to/project/.mast/config.json (supplies any key mast.config.json does not set)
+file_extensions:   .ts .tsx .js .jsx .md
+exclude_patterns:  **/node_modules/** **/dist/** ...
+include_dot_dirs:  .agents .agnets
+! .agnets: no directory of exactly this name under the project root. Check the spelling in include_dot_dirs, including upper and lower case.
+
+158 files in 6 directories
+
+   10  .
+    2  .agents
+  ...
+```
+
+Each line is a directory and the number of walked files in it (with `--depth`, in it and
+below it). An `include_dot_dirs` entry that contributed no files is flagged, and the flag
+says why: no directory of exactly that name (case counts, even on a filesystem where it
+otherwise would not), a symbolic link (mast does not follow them), a file, or a real
+directory with nothing walked below it.
+
+The `saved config` line appears when `mast init` or `mast serve` has saved a config in the
+state directory. That file supplies every key `mast.config.json` does not set, so an entry
+you delete from `mast.config.json` keeps applying until you set the key explicitly (`[]`
+for none). This is true of `exclude_patterns` and `file_extensions` as well.
+
+**Why:** it is how you test a config change before paying for an index run. It calls the
+same walk `mast index` and `mast status` use, so its answer is what would be indexed. A
+config that mast rejects (a glob or an absolute path in `include_dot_dirs`, say), or a
+path that is not a directory, is printed as one line on stderr with exit 1. Every other
+command prints a rejected config the same way, as `mast: <message>`, and `mast index` and
+`mast init` refuse a path that is not a directory instead of creating it.
 
 ---
 
@@ -702,7 +797,7 @@ mast's hooks, rules files or skill blocks are installed, it lists the `mast setu
 
 ## MCP Tool Reference
 
-MAST registers 11 tools with the MCP server. Every read tool includes a `_stats` block:
+MAST registers 13 tools with the MCP server. Every read tool includes a `_stats` block:
 
 ```typescript
 {
@@ -728,7 +823,8 @@ in the ordinary case, so read it, don't test for it.
 | `stale` | per result of `mast_search`, `mast_implementors` | this result's file changed on disk since it was indexed. The content and line numbers shown may be out of date; no re-parse was attempted (see [JIT Staleness Checks](#jit-staleness-checks)) |
 | `file_busy_returning_stale_cache` | `mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact` | a re-parse *was* attempted and lost to a concurrent writer, so the previous chunk was returned. Contended, not wrong by design — retry shortly |
 | `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched |
-| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found |
+| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found. The count is re-measured in the background when a call finds it older than 30 seconds, and no call waits for it, so it lags by 30 seconds or more: a file created moments ago is not in it yet, and an absent field means "none measured", not "none". After creating files, call `mast_reindex` |
+| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget). The answer may miss an entry from one of those files. Run `mast_reindex`, then ask again |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
@@ -756,6 +852,8 @@ Lexical BM25 + declaration-exact search over the indexed codebase.
   only_exported?: boolean
 }
 ```
+
+**Docs and code share one ranking.** A query that names a declaration is not displaced by Markdown chunks, but a bare word on a docs-heavy repo can be (s01: 60.5% of the top 10 for 12 real queries on mast itself were docs). `language: "typescript"` excludes docs (it also excludes `.js`/`.jsx`, which are `"javascript"`); `language: "markdown"` returns docs only. `language` and `file_pattern` filter inside both rankers before the pool is capped; `chunk_type` and `only_exported` filter after ranking, so `chunk_type: "doc"` can return fewer than `limit` results.
 
 **Returns:** `{ results[], suggestions?, index_empty?, unindexed_files?, _stats }`. Each result includes `file_path`, `start_line`, `end_line`, `content`, `chunk_type`, `symbol_name`, `parent_symbol`, `is_exported`, `match_score` (BM25 score, negative; `null` when the hit came only from ranker D), `rank`, `match_snippet`, an optional `stale` flag, and an optional `related` hint when a method and its class shell both matched (only the higher-ranked one is returned). `suggestions` is present, possibly empty, only when `results` is empty — a zero-result "did you mean" assist. See [The signals](#the-signals) for `stale`, `index_empty`, and `unindexed_files`.
 
@@ -840,6 +938,8 @@ Who calls a given symbol, split into verified callers (from the symbol graph) an
 
 **Why:** Impact analysis before a refactor requires knowing who depends on a symbol. Verified callers are graph-resolved (definitive, no false positives from name collisions). Potential matches are identifier-FTS hits where the call wasn't statically resolvable — they may be false positives but are worth reviewing. Separating the two lets the assistant reason about confidence: if `verified_count` is 3 and `potential_count` is 0, the refactor scope is well-understood. If `potential_count` is 15, there's more uncertainty. Running `mast index --checker` upgrades some potential matches to verified edges (or drops non-call-site noise) — the `checker_classified_*` counts report how many, and are 0 when the checker pass has never run.
 
+**A method called through an interface.** A call on a receiver typed as an interface (`store.get()` with `store: Store`) is a caller of `Store.get`, the method of the interface, and not of the `get` of a class that implements it: the call does not say which class runs. Before changing `MemoryStore.get`, ask for the callers of `Store.get` as well; `mast_implementors Store` gives the classes in the other direction.
+
 ---
 
 ### `mast_dependencies`
@@ -891,6 +991,42 @@ Composed refactor checklist for renaming a symbol: declaration sites, verified c
 
 ---
 
+### `mast_outline`
+
+The headings of a Markdown file with each one's line range and size, or one line per `.md` file under a directory (title and status fields), without the text.
+
+```typescript
+{
+  paths:  string[],                   // .md files or directories, 1-20
+  limit?: number                      // directory lines (default 50)
+}
+```
+
+**Returns:** `{ outline, errors?, files_truncated?, _stats }`, where `outline` is plain text: `1-9 75c # Guide` per heading, at every level. A directory lists only the `.md` files the index walks; one with none under it (including one the walk leaves out, such as `node_modules` or a dot directory not in `include_dot_dirs`) is reported in `errors`, and its files can still be named one by one.
+
+**Why:** On a large Markdown file an agent usually needs one part. Replaying grizzly's recorded whole-file reads (spike s03), outline + one section was no larger in 66 of 73 reads of files of 6,000 characters or more, and larger in 10 of 16 under 3,000 — so the tool description tells agents to use it only above about 6,000. The replay assumes one section was needed after the outline.
+
+---
+
+### `mast_section`
+
+Parts of Markdown files, several per call, by heading (`"Install"` or `"Guide > Install"`, subsections included) or by exact line range.
+
+```typescript
+{
+  sections: Array<{
+    file_path:   string,
+    heading?:    string,              // or both line fields
+    start_line?: number,
+    end_line?:   number
+  }>                                  // 1-20
+}
+```
+
+**Returns:** `{ sections, errors?, _stats }`. A heading that names more than one section is not guessed at: its `errors` entry lists the candidates.
+
+---
+
 ### `mast_reindex`
 
 Trigger a synchronous reindex from within an MCP session.
@@ -915,9 +1051,21 @@ Health snapshot of the index.
 // no inputs
 ```
 
-**Returns:** `{ state_dir, last_indexed, indexed_files, chunk_count, stale_files, parse_errors, write_errors, index_fresh, freshness_cause, seed_commit? }`.
+**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors` and `mast_rename_impact` may miss an edge from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
 
-`index_fresh` is `true` only when `stale_files = 0` and the index has been run at least once. `freshness_cause` is `"phase1_stale"` when stale files remain, `null` when fresh. `stale_files` counts changed files, files on disk that are not in the index at all, and indexed files that are gone from disk — the same number `mast status` reports, from the same producer.
+`index_fresh` is `true` only when the index has been run at least once, `index_schema_version` (the version that built the index) equals `schema_version` (this binary's), `stale_files = 0` and `pending_edge_repairs = 0`. `freshness_cause` is `null` when fresh, and otherwise one of:
+
+| `freshness_cause` | Meaning |
+| --- | --- |
+| `"index_version"` | `index.json` names another schema version. Decided before any count. |
+| `"stamp_unreadable"` | `index.json` is there and cannot be read, so the version that built the index is not known. |
+| `"root_mismatch"` | Most files on disk are not in the index and most indexed files are not on disk: the index was built for another project root. |
+| `"phase1_stale"` | Indexed files changed since they were indexed. |
+| `"unindexed_files"` | Files on disk that the index has never seen. |
+| `"deleted_files"` | Files the index still lists that are gone from disk. |
+| `"edge_repair_pending"` | Every file is current, and only `pending_edge_repairs` is above zero. |
+
+When several apply, the first in this order is given; `stale_breakdown` carries the exact split. The tools that read the index return an error over an index of another version; `mast_reindex` rebuilds an older one. `stale_files` counts changed files, files on disk that are not in the index at all, and indexed files that are gone from disk — the same number `mast status` reports, from the same producer.
 
 **Why:** Before a long agentic workflow that depends on accurate code navigation, an assistant can call `mast_status` to confirm the index is fresh, or surface the number of stale files to the user if not.
 
@@ -944,13 +1092,14 @@ The `counterfactual` field is a human-readable sentence: *"Would have cost ~14,2
 
 ## Configuration
 
-MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. Priority order (highest to lowest): CLI flag → `MAST_STATE_DIR` env var → `mast.config.json` → built-in defaults.
+MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)).
 
 | Key                       | Default                                                                     | Description                                                                 |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------|
 | `state_dir`                | `.mast`                                                                     | Directory for all index state (relative to project root)                   |
 | `file_extensions`          | `.ts,.tsx,.js,.jsx,.md`                                                     | Source file extensions to index                                            |
-| `exclude_patterns`         | `node_modules/**`, `dist/**`, `coverage/**`, `.kluster/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip                                     |
+| `exclude_patterns`         | `**/node_modules/**`, `**/dist/**`, `**/build/**`, `**/coverage/**`, `**/.next/**`, `**/.turbo/**`, `.mast/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip. A list you set replaces this one, so copy the entries you still want into it. |
+| `include_dot_dirs`         | `[]`                                                                        | Dot directories to walk, as paths relative to the project root. Dot directories are skipped unless named here; see [Using MAST in a monorepo](#using-mast-in-a-monorepo). |
 | `rrf_k`                    | `60`                                                                        | Reciprocal Rank Fusion constant (higher = flatter ranking)                 |
 | `declaration_exact_ranker` | `true`                                                                      | Fuse ranker D (declaration-exact match) into `mast_search`. Set `false` to restore BM25-only ranking without a code change. |
 | `chunk_split_threshold`    | `100`                                                                       | Lines above which a declaration is split into overlapping sub-chunks       |
@@ -962,7 +1111,7 @@ MAST reads configuration from `mast.config.json` in the project root, environmen
 ```json
 {
   "state_dir": ".mast",
-  "exclude_patterns": ["node_modules/**", "dist/**", "**/*.test.ts"],
+  "exclude_patterns": ["**/node_modules/**", "**/dist/**", "**/build/**", ".mast/**", "**/*.test.ts", "**/fixtures/**"],
   "declaration_exact_ranker": true,
   "context_lines": 5
 }

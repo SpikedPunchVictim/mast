@@ -1,0 +1,127 @@
+Indexed 2 files, 96 chunks in 120ms
+EXTENDS [] src/lib.ts:Derived -> src/lib.ts:Base
+EXTENDS [] src/lib.ts:SubAcc -> src/lib.ts:BaseAcc
+EXTENDS [] src/lib.ts:SubAcc2 -> src/lib.ts:BaseAcc
+POTENTIAL_CALL [field_type] src/use.ts:K.m -> src/lib.ts:Acc.get
+POTENTIAL_CALL [import] src/use.ts:aliasOfNamed -> src/lib.ts:getH
+POTENTIAL_CALL [import] src/use.ts:phantomConstraint -> src/lib.ts:getCon
+POTENTIAL_CALL [import] src/use.ts:phantomDefault -> src/lib.ts:getDef
+POTENTIAL_CALL [parameter_type] src/use.ts:alias -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:alias -> src/lib.ts:B.read
+POTENTIAL_CALL [parameter_type] src/use.ts:angle -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:arr -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:arrayDestr -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:arrowShadow -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:asCast -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:box -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:box -> src/lib.ts:Box.read
+POTENTIAL_CALL [parameter_type] src/use.ts:caught -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:closure -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:closure2 -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:defaultParam -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:destructured -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:explicitTypeArg -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:forOf -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:hoistedVar -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:innerLater -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:innerLater -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:inter -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:inter -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:labelFor -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:merged -> src/lib.ts:Merged.get
+POTENTIAL_CALL [parameter_type] src/use.ts:multi -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:multi -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:multi -> src/lib.ts:B.read
+POTENTIAL_CALL [parameter_type] src/use.ts:nestedFnParam -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:nonNull -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:ns -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:opt -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:opt -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:overridden -> src/lib.ts:SubAcc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:overridden2 -> src/lib.ts:SubAcc2.get
+POTENTIAL_CALL [parameter_type] src/use.ts:paren -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:parenT -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:parenT -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:prom -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:readonlyT -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:readonlyT -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:renamed -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:renamed -> src/lib.ts:B.read
+POTENTIAL_CALL [parameter_type] src/use.ts:restParam -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:satisfied -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:spreadBefore -> src/lib.ts:Acc.second
+POTENTIAL_CALL [parameter_type] src/use.ts:spreadBefore2 -> src/lib.ts:Acc.second
+POTENTIAL_CALL [parameter_type] src/use.ts:switchCase -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:undef -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:undef -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:withIn -> src/lib.ts:Acc.get
+MADE src/lib.ts:HA x1 by src/lib.ts:makeH for src/lib.ts:A
+MADE src/lib.ts:PA x1 by src/lib.ts:makeP for src/lib.ts:A
+MADE src/lib.ts:PD x1 by src/lib.ts:makeP for src/lib.ts:Derived
+MADE src/lib.ts:RA x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RAlias x1 by src/lib.ts:make for src/lib.ts:AliasB
+MADE src/lib.ts:RB x1 by src/lib.ts:make for src/lib.ts:B
+MADE src/lib.ts:RBox x1 by src/lib.ts:make for src/lib.ts:Box
+MADE src/lib.ts:RD x1 by src/lib.ts:make for src/lib.ts:Derived
+MADE src/lib.ts:RInter x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:ROpt x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RParen x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RRead x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RUndef x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:one x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:two x1 by src/lib.ts:make for src/lib.ts:B
+MT src/lib.ts:Acc.get s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:Acc.second s0 c1 a0 self0 arg=1 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:BaseAcc.get s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:getCon. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:PRef
+MT src/lib.ts:getDef. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:PRef
+MT src/lib.ts:getH. s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:HRef
+MT src/lib.ts:make. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:makeH. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:HRef
+MT src/lib.ts:makeP. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:PRef
+MT src/use.ts:K.a s0 c0 a0 self0 arg=- targ=- -> src/lib.ts:Acc
+DIAG src/use.ts:31 Object is of type 'unknown'.
+DIAG src/use.ts:32 Variable 'RA' is used before being assigned.
+TSC src/use.ts:phantomDefault receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:phantomConstraint receiver=Base -> src/lib.ts:Base.read
+TSC src/use.ts:aliasOfNamed receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:explicitTypeArg receiver=Base -> src/lib.ts:Base.read
+TSC src/use.ts:spreadBefore receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:spreadBefore2 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:overridden receiver=any -> none
+TSC src/use.ts:overridden2 receiver=A & B -> src/lib.ts:A.read
+TSC src/use.ts:merged receiver={ read(): void; } -> src/lib.ts:?.read
+TSC src/use.ts:renamed receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:asCast receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:nonNull receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:paren receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:satisfied receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:angle receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:ns receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:alias receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:box receiver=Box<A> -> src/lib.ts:Box.read
+TSC src/use.ts:inter receiver=A & B -> src/lib.ts:A.read
+TSC src/use.ts:undef receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:parenT receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:readonlyT receiver=Readonly<A> -> src/lib.ts:A.read
+TSC src/use.ts:multi receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:multi receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:opt receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:destructured receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:forOf receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:caught receiver=unknown -> none
+TSC src/use.ts:hoistedVar receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:closure receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:closure2 receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:arrayDestr receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:innerLater receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:inNs receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:m receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:<top> receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:arrowShadow receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:withIn receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:switchCase receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:labelFor receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:g receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:defaultParam receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:restParam receiver=B -> src/lib.ts:B.read

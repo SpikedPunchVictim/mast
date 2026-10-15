@@ -1,0 +1,73 @@
+s46: `new X()` where the name `X` is an interface and no class (D206, and D193 before it),
+sized with the compiler, then fixed with D207, and every corpus scored. 2026-10-13.
+
+CHECKED FIRST
+  FINDINGS.md searched for "declare const", "merged", "interface and a constant": no line.
+  D193 (2026-10-11, open) is the same defect on an exported constant; it was found again as
+  D206 on a field, a local and the expression itself, and not recognised as D193 until the
+  fixture's pair moved.
+
+QUESTION
+  The resolver read `new X()` as the interface `X` when the name has no class row. Requiring
+  a class removes the wrong edges of D206. What right edges does it cost: how often does
+  `new X()` of such a name make that interface (`interface Foo` beside
+  `declare const Foo: { new (): Foo }`)?
+
+MEASURED (count.mjs, one program per corpus, out/*.json; every `new X(…)` whose callee is one
+identifier; "such a name" = bound to an interface or type alias declared in the corpus and
+to no class)
+                      files   new X()   X a class   such a name:  makes that   makes another
+                                                                  interface    type
+  vscode             12,060    80,892      59,947                      0            3
+  nest                1,677     2,592       1,953                      0            0
+  n8n packages/cli    3,039    11,326       4,929                      0            0
+  n8n packages/core     255     1,071         719                      0            0
+  mast (src/)           240       614         126                      0            0
+  The 3 of vscode are `new XtermTerminal(…)` in three files, typed `any`.
+  The probe of D206 (s45, probe-dual/) gives 0 and 3, as it should.
+  A name declared only outside the corpus (`Map`, `Error`) has no row and is not counted.
+  So the strict rule costs no right edge in 96,495 sites, and the form it protects against
+  is as rare: this is a correctness fix, not a gain.
+
+WHAT WAS BUILT
+  D206  A receiver made with `new X()` is placed as a value and has to be a class row:
+        the call rule (`constructsAClass`), the types stored for members and constants
+        (`CONSTRUCTED_KINDS`), and a field with no annotation, now read as the `new` it is
+        (`new_expression`) and not as a declared type. Given up: `const d: I = new I()` on
+        such a name (a local is read by its `new` even when annotated).
+  D207  The names of every file's constants are stored, with no type, before the stage that
+        places types (`insertConstantNames`), so a barrel's constant hides the class behind
+        its star whichever file is stored first.
+  Tests: src/indexer/__tests__/constructed-interface-name.test.ts (2), and
+  `reads no class behind a star of %s.ts …` in bound-constant-edges.test.ts (2 runs).
+  `pnpm gate`: exit 0, 168 files, 2,856 tests.
+
+MEASURED, the corpora (run-corpora.sh; before = the cards of c0cae0a, s45's run)
+  POTENTIAL_CALL, distinct pairs        agree               wrong        lacks
+  vscode                               209,577 -> 209,577   249 -> 249   26,523 -> 26,523
+  n8n, 80 projects (out/n8n-80.json)    62,548 ->  62,548   1 -> 1        4,185 ->  4,185
+  n8n packages/cli                      23,114 ->  23,114   0 -> 0        1,096 ->  1,096
+  n8n packages/core                      1,150 ->   1,150   0 -> 0           54 ->     54
+  nest                                   4,084 ->   4,084   0 -> 0          319 ->    319
+  shapes fixture                           260 ->     260   4 -> 3           51 ->     51
+  mast                                   1,387 ->   1,394   0 -> 0           42 ->     42
+  vscode: no pair changed bucket (out/vscode-analysis.txt).
+  shapes: `interfaceConstructor > Ctr.run` from wrong to absent. That is D193.
+  mast: 7 new pairs, the code of the fixes; not read one by one.
+  Edges of a field with no annotation set from `new X()` are now stored as `new_expression`
+  where they were `field_type`: 120 on nest, 49 on n8n cli, 2 on shapes change label and
+  nothing else (the compare files' breakdown).
+
+MUTANTS (mutants.py, out/mutants.out.txt): 9, 8 killed.
+  M3 survives: which of two records of one constant's name says its type (the first, as
+  before the change, when a conflict kept the first row). No case of two records was found
+  to pin it with.
+  Two pieces the first run showed nothing needed were removed: a `chain_reads` record for
+  the row that is no class (the `new X()` is in the calling file and its own edge leads
+  back), and a pass for a name with no row.
+
+NOT DONE
+  - No independent review pass of these two fixes.
+  - directus not run. JavaScript not read.
+  - A value and an interface of one name that are two symbols (imported apart) are not in
+    the count.

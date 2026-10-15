@@ -63,7 +63,7 @@ be known before its own persisted config can be loaded from inside it):
 2. `state_dir` key in `mast.config.json` in the project root
 3. Default: `<project_root>/.mast`
 
-Every other config key (`file_extensions`, `exclude_patterns`, `rrf_k`,
+Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `rrf_k`,
 `declaration_exact_ranker`, `chunk_split_threshold`, `context_lines`,
 `markdown_heading_depth`) is then resolved in this priority order, highest first:
 
@@ -102,6 +102,7 @@ path keys always come from the current resolution.
     "**/*.test.ts",
     "**/*.spec.ts"
   ],
+  "include_dot_dirs": [],
   "rrf_k": 60,
   "declaration_exact_ranker": true,
   "chunk_split_threshold": 100,
@@ -135,6 +136,16 @@ This gives agents surrounding context (e.g., the `const` binding before a functi
 expression, or the closing brace of an enclosing block) without requiring a full file
 read. The `start_line` and `end_line` fields in the chunk record always reflect the
 AST declaration boundaries, not the expanded content boundaries.
+
+`include_dot_dirs` lists the dot directories to walk (ADR 018). A directory whose name
+starts with a dot is skipped unless it is on this list. A dot-leading file is always
+skipped, inside a listed directory too. Each entry is a directory path relative to the project root (`.agents`,
+`packages/app/.storybook`), not a glob; it is walked recursively, a dot directory nested
+inside it needs its own entry, and `exclude_patterns` still applies. Entries are
+normalised on resolution (a leading `./` and trailing slashes are dropped) and resolution
+throws for one that is empty, absolute, padded with whitespace, has a `..` segment, contains
+a glob character, a pipe or a backslash, or has no dot-leading segment. Symbolic links are not followed,
+so an entry that is one, or sits behind one, walks nothing. The default is empty.
 
 `markdown_heading_depth` is the maximum ATX heading level that starts a new `doc`
 chunk when indexing markdown files (§10.1). Headings deeper than this fold into
@@ -184,7 +195,8 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 `index.json` example:
 ```json
 {
-  "schema_version": "1.3.0",
+  "schema_version": "1.4.0",
+  "index_schema_version": "1.4.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
   "chunk_count": 1840
@@ -251,7 +263,11 @@ CREATE TABLE IF NOT EXISTS symbols (
   line             INTEGER NOT NULL,
   is_exported      INTEGER NOT NULL DEFAULT 0,  -- boolean
   declaration_hash TEXT,            -- sha256 of signature text only (excludes body)
-  body_hash        TEXT             -- sha256 of body text only (excludes signature)
+  body_hash        TEXT,            -- sha256 of body text only (excludes signature)
+  fields           TEXT,            -- on a class: the names of its fields, which have no row,
+                                    -- as {"instance":[...],"static":[...]}; NULL otherwise
+  is_static        INTEGER,         -- 1 on a method declared `static`, 0 otherwise
+  is_default_export INTEGER         -- 1 on a declaration that is its file's default export
   -- If both declaration_hash and body_hash are unchanged on incremental reindex:
   -- skip the KG rebuild for this symbol (§7.1's file-level stability-hash skip).
 );
@@ -262,16 +278,24 @@ CREATE TABLE IF NOT EXISTS edges (
   edge_type  TEXT NOT NULL,
   resolution TEXT,    -- POTENTIAL_CALL only: which §10.3.1 rule matched
                       -- (import | field_type | parameter_type | new_expression | same_file
-                      -- | this_method | super_method)
+                      -- | this_method | super_method | construction | static_method)
                       -- or 'checker' (§10.3.2) — the opt-in `mast index --checker`
                       -- pass upgraded a heuristic-unresolved potential match via
                       -- the real TypeScript checker. 'this_method'/'super_method' (F4,
                       -- Stage 3) are additive values for `this.foo()`/`super.foo()`
-                      -- call sites — see §10.3.1's "Method calls on super and this".
+                      -- call sites — see §10.3.1, cases 7 and 8.
+                      -- 'construction' is `new X()`: the edge goes to X's
+                      -- `constructor` symbol when the class declares one and to
+                      -- the class otherwise. 'static_method' is `X.make()` on a
+                      -- class the file imports or declares.
                       -- Additive values, no schema change.
   call_line  INTEGER, -- POTENTIAL_CALL only: 1-indexed source line of the call site
   context    TEXT,    -- POTENTIAL_CALL only: trimmed source text of the call-site line
-  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | RE_EXPORTS | PARENT_OF
+  one_of     INTEGER, -- POTENTIAL_CALL only, and null on most: the call runs this
+                      -- declaration or another of `one_of` in all, because its receiver
+                      -- is declared with a union whose members declare the method
+                      -- separately (§10.3.1). Such an edge is not a verified caller.
+  -- POTENTIAL_CALL | IMPLEMENTS | EXTENDS | MADE_OF | ONE_OF | RE_EXPORTS | PARENT_OF
   -- POTENTIAL_CALL: name-resolved reference. The local heuristic resolver (see §10.3)
   --                 produces these edges when it can statically link the receiver of a
   --                 method call to a known symbol. Coverage is partial by design — see
@@ -282,6 +306,15 @@ CREATE TABLE IF NOT EXISTS edges (
   -- PARENT_OF:      class symbol → method symbol. Emitted once per method during
   --                 class_body decomposition (see §10.1). Enables "list all methods of X"
   --                 queries via a single indexed lookup.
+  -- MADE_OF:        type alias → a type it names (`type A = B & C` is made of B and C).
+  --                 Read only to find the member a call on an alias-typed receiver goes
+  --                 to (§10.3.1). No tool lists it, and it is not an `extends`.
+  -- ONE_OF:         type alias → a member of the union it is (`type A = B | C`). Read
+  --                 like MADE_OF, with the rule for a union (§10.3.1). No tool lists it.
+  -- UNPLACED_PARENT: a row → itself, where a parent it names (by `extends`, or as a
+  --                 part of an alias) has no row. Stored in that parent's place among
+  --                 the row's EXTENDS / MADE_OF edges, once, for the first such parent.
+  --                 A walk for a member stops at it (§10.3.1). No tool lists it.
   PRIMARY KEY (from_id, to_id, edge_type)
 );
 
@@ -292,12 +325,121 @@ CREATE TABLE IF NOT EXISTS re_export_files (
   PRIMARY KEY (from_file_id, to_file_id)
 );
 
+CREATE TABLE IF NOT EXISTS member_types (
+  -- What a member of a class or an interface is declared to be: the row of the one type
+  -- its annotation names (§10.3.1, "A call through a chain of members"). A field has no
+  -- row in `symbols` (D115), so the member is here by name. Not rows of `edges`: that
+  -- table's key has no room for the member, and no tool lists these.
+  owner_id   INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member     TEXT NOT NULL,     -- '' on a function's row: what calling the function returns
+  is_static  INTEGER NOT NULL,
+  is_call    INTEGER NOT NULL,  -- 1: what calling the member returns; 0: what reading it gives
+  awaited    INTEGER NOT NULL,  -- 1: the type is written inside Promise<…>
+  is_self    INTEGER NOT NULL,  -- 1: the type is written `this`; type_id is then the owner
+                                -- With `argument` and no `type_argument`, 1: the call returns
+                                -- the value given as that argument, as it is
+  type_id    INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  argument   INTEGER,           -- set: the type is what the class written as this argument of
+                                -- the call constructs, from 0; type_id is then the owner
+  type_argument INTEGER,        -- set: type_id is a generic type written with the declaration's
+                                -- own type parameter as this one of its type arguments, from 0.
+                                -- With no `argument`, what a function returns. With `argument`,
+                                -- the type of the parameter there: the call returns what the
+                                -- value given carries
+  part       INTEGER NOT NULL DEFAULT 0,  -- which part of an intersection type_id is, from 0 in
+                                -- the order written; 0 for a type that is no intersection
+  PRIMARY KEY (owner_id, member, is_static, is_call, part)
+);
+
+CREATE TABLE IF NOT EXISTS made_constants (
+  -- A constant at the top level of a file set to a call of a function with one type
+  -- argument written (`const ref = make<X>(…)`), by its file and name: the function's
+  -- row and the row of `X` (§10.3.1, "A call that returns what the constant it is given
+  -- was made for").
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,  -- 1: declared in an `export` statement
+  maker_id     INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (file_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS bound_constants (
+  -- A constant at the top level of a file set to a method bound to the value it was
+  -- read from (`const run = tool.run.bind(tool)`), by its file and name: the row of
+  -- the type `tool` is declared with, and the method's name (§10.3.1, "A call of a
+  -- constant bound to a method").
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  is_exported  INTEGER NOT NULL,  -- 1: declared in an `export` statement
+  type_id      INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  member       TEXT NOT NULL,
+  PRIMARY KEY (file_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS constant_types (
+  -- A name a file exports that has no row in `symbols`, by its file and name: a
+  -- constant, a variable, a namespace, a local exported in a list. For a constant
+  -- that says the one type it is, `type_id` is the row of the type its annotation
+  -- names, or of the class it is constructed from; null for any other (§10.3.1, "A
+  -- call on what a function returns, and on a constant another file exports").
+  file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name     TEXT NOT NULL,
+  type_id  INTEGER REFERENCES symbols(id) ON DELETE SET NULL,
+  PRIMARY KEY (file_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS chain_reads (
+  -- A row that a chained call in the file was placed by reading, whether or not the call
+  -- got an edge. It is how the file is found again when that row's file changes.
+  from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  to_id         INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+  PRIMARY KEY (from_file_id, to_id)
+);
+
+CREATE TABLE IF NOT EXISTS edge_repair_pending (
+  -- Files whose edges wait to be resolved again after another file changed (§10.3.1).
+  -- Re-writing or deleting the file removes its entry by cascade.
+  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS star_reexport_unresolved (
+  -- A relative `export * from` whose module matched no indexed file (§10.3.1).
+  -- Read when a file is added, to find the barrels that may name it.
+  file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module   TEXT NOT NULL,
+  PRIMARY KEY (file_id, module)
+);
+
+CREATE TABLE IF NOT EXISTS reexport_aliases (
+  -- One `export { source_name as exported_name }` of a file (§10.3.1). The marker
+  -- symbol holds the exported name only; this ties it to the name it re-exports,
+  -- whether or not that name resolves. Read when another file changes.
+  file_id        INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  exported_name  TEXT NOT NULL,
+  source_name    TEXT NOT NULL,
+  PRIMARY KEY (file_id, exported_name)
+);
+
 CREATE TABLE IF NOT EXISTS imports (
   file_id       INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   module        TEXT NOT NULL,
   symbols       TEXT NOT NULL,   -- JSON array of imported symbol names
   is_external   INTEGER NOT NULL DEFAULT 0,
-  resolved_path TEXT             -- NULL for external modules; populated by path resolver
+  resolved_path TEXT,            -- NULL for external modules; populated by path resolver
+  aliases       TEXT             -- JSON object, local name -> exported name, for `{ a as b }`,
+                                 -- `import b from` (-> `default`) and `const { a: b } = await
+                                 -- import()`, and the local name of `import * as b` (-> `*`,
+                                 -- every export of the module); NULL when there is none. `symbols` keeps
+                                 -- the exported name (since 1.4.0). A name written as a string
+                                 -- (`{ "a b" as c }`) is stored without its quotes, here and in
+                                 -- `symbols.name` and `reexport_aliases` (D139)
+  exported_as   TEXT             -- JSON array of the names under which the file exports all of
+                                 -- the module: `ns` for `export * as ns from` (which gets a row
+                                 -- here though it binds nothing in the file) and for `import *
+                                 -- as ns` then `export { ns }`; NULL when there is none. The
+                                 -- only record that a name a file exports is a namespace
+                                 -- (since 1.4.0)
 );
 
 -- FTS5 with built-in content: stores content directly alongside the index structures.
@@ -381,6 +523,13 @@ the **verified** set. `mast_callers` MUST also run an `identifier_fts` query for
 the symbol name and present those hits as a separate **potential** set — see §9
 `mast_callers`.
 
+The walk as built has one more step (2026-10-09, D122). A call in a field
+initializer is stored from the class, and `new X()` on `X.constructor` when X
+declares one, so a class reached by the walk is followed to its constructor and
+the walk goes on from the constructor's callers. The constructor is passed
+through and is not itself reported unless it makes a call in the walk. The same
+rule already held for the symbol asked about (`queryVerifiedCallers`).
+
 **Recursive CTE example — barrel file / transitive re-export resolution:**
 
 Used by `mast_signature` when the direct symbol lookup returns no result, indicating
@@ -421,6 +570,10 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
 1. Acquire `structure.lock` — see §7.6. Exit with error if lock cannot be
    acquired within the configured timeout.
 2. Walk project files matching `file_extensions`, respecting `exclude_patterns`.
+   Dot directories are entered only where `include_dot_dirs` names them (§4.1).
+   The state directory is never walked when it is below the project root, whatever it
+   is called. A directory the walk may not read stops it with a message naming the
+   directory; it is not skipped.
    Collect `{ path, mtime }` for every file found.
 3. **Deleted file cleanup:** load `file_manifest.json` (previous scan's path set).
    Any path present in the manifest but absent from the current walk has been deleted.
@@ -548,7 +701,7 @@ position is all that RRF uses.
 ### 7.4 Startup Reindex (Primary Pipeline Hook)
 
 When `mast serve` starts, the goal is **time-to-first-query in single-digit
-seconds**. All 11 tools are registered and ready to serve as soon as Step 3
+seconds**. All 13 tools are registered and ready to serve as soon as Step 3
 completes — there is no reduced-capability window and no discriminator on tool
 responses to track. Cold-start dead time is the single biggest UX risk to MAST
 adoption — see Failure 4 in the design review — so this ladder is structured to
@@ -568,19 +721,23 @@ startup
   │       install — logged, never fatal, runs on every startup
   │
   ├─ STEP 2 (sync, < 2s): schema version + open database
-  │    ├─ if index.json.schema_version != CURRENT_SCHEMA_VERSION:
-  │    │    wipe all derived state (graph.db, file_manifest.json, and any
-  │    │    remaining orphaned state)
-  │    │    set needs_full_reindex = true
-  │    │    write new index.json with updated schema_version
+  │    ├─ if index.json names a NEWER schema_version: refuse to start,
+  │    │    naming both versions; the index is left as it is
+  │    ├─ if index.json names an OLDER schema_version, or cannot be read:
+  │    │    set needs_full_reindex = true and leave the index as it is.
+  │    │    Only the writer empties it, in its Step 4 run (`runIndex`,
+  │    │    below); until then every read refuses its rows. This step runs
+  │    │    in every server before the writer is known, and a reader that
+  │    │    emptied the index here did so under the writer rebuilding it
+  │    │    (D243)
   │    ├─ open graph.db (better-sqlite3, WAL mode)
   │    └─ verify chunk_fts and identifier_fts tables exist (created on first init)
   │
   ├─ STEP 3 (sync, < 1s): open MCP transport — SERVER READY
-  │    ├─ register all 11 tools (mast_search, mast_project_skeleton,
+  │    ├─ register all 13 tools (mast_search, mast_project_skeleton,
   │    │  mast_exports, mast_signature, mast_callers, mast_dependencies,
   │    │  mast_implementors, mast_reindex, mast_status, mast_efficiency,
-  │    │  mast_rename_impact)
+  │    │  mast_rename_impact, mast_outline, mast_section)
   │    └─ accept incoming MCP connections
   │
   └─ STEP 4 (async): background incremental reindex
@@ -616,7 +773,7 @@ only that unrecoverable case, `mast serve` calls `assertServableIndex`
 (`mcp/server.ts`) after Step 1 and before Step 2 opens `graph.db`: if
 `--no-startup-reindex` was passed AND the state dir is never-indexed
 (`graph.db` absent, or `index.json` reports `chunk_count: 0` with
-`last_indexed` null/absent), the process exits with an error naming the state
+`last_indexed` null/absent) or holds an index an older schema built (D243), the process exits with an error naming the state
 dir and suggesting `mast init`/`mast index` or dropping the flag. A state dir
 indexed over a genuinely empty file set (`last_indexed` set, `chunk_count: 0`)
 is NOT refused — see §9.0's "Empty-index signal" for how that legitimate
@@ -624,7 +781,39 @@ empty-index case is surfaced to callers instead. With the startup reindex
 enabled (the default), this check is a no-op and Step 3 opens the transport
 exactly as described above.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.3.0"`). A
+The same check is made by every index run, not only at server startup: `runIndex`
+reads `index.json` first, and when it names another version empties the index
+under the structure lock and runs as a full index, whether or not `--incremental`
+was asked for (D113). The index is emptied inside `graph.db`, not by deleting the
+file: a process that has the file open then reads the rebuilt index (D125), and
+the metrics tables in it are kept (D126). A run that cannot take the lock fails
+with the old index untouched (D127). Without it the first `mast index --incremental` from a git hook after an
+upgrade kept the old graph and wrote the new version over it.
+
+What a run does with each stamp:
+
+| `index.json` | The run |
+|---|---|
+| this version | as asked |
+| an older version | prints one line on stderr naming both versions, empties the index, reads every file |
+| a newer version | stops with exit 1, naming both versions and the two ways out: upgrade mast, or delete the state directory (D129) |
+| unreadable (empty, cut short, or a version that is not three numbers) | as for an older version; the line says the stamp could not be read (D128) |
+| absent | reads every file. The stamp is the last thing a run writes, so its absence means no run finished here, and the files a killed run did write would otherwise be skipped as unchanged before their edges were written (D137). When the database already has file rows the run prints one line saying so |
+
+An index a newer mast built is never emptied by an older one: that mast would
+find its index gone and rebuild it, and the two would undo each other's work on
+every run.
+
+**The version on each file row.** `index.json` is one value for the whole index. A
+running `mast serve` of another version writes one file at a time: it refreshes an
+edited file on a read, in the shape it knows, and leaves the stamp alone (D142).
+So every `files` row carries the schema version that wrote it, in `written_by`,
+a nullable column added by `ALTER TABLE` that an older mast does not fill. A row
+whose mark is not this version's is treated as changed: an incremental run
+queues it and does not skip it as unchanged, and `measureFreshness` counts it
+under `changed`. The refresh on a read does not look at the mark.
+
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.4.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -636,6 +825,12 @@ migration guard, not a display string.
 COLUMN` — do NOT require a bump, since `openDatabase` migrates them in place.) On
 schema bump the seed index in `/opt/mast-seed` is also invalidated and a full
 reindex runs in the background.
+
+A bump is also required when the rows written for an unchanged file change and a
+reader relies on the new ones. An old index stays readable in that case and is
+still wrong: a file is re-written only when it changes, so the rest keep what the
+old version stored. 1.4.0 is such a bump (repair relies on `reexport_aliases`
+rows, D112; `mast_signature` on `imports.aliases`).
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -754,7 +949,9 @@ bare names to leading-dot form (`py` and `.py` are both accepted). They take pri
 over `mast.config.json` and any previously-persisted `<state_dir>/config.json` — see §4
 for the full priority chain.
 
-Creates `<state_dir>/`, writes `config.json`, runs a full index. On every subsequent
+Creates `<state_dir>/`, writes `config.json`, runs a full index. A `path` that is not a
+directory is refused before anything is written (`mast index` does the same), and a
+config mast rejects is printed by every command as one line, `mast: <message>`, exit 1. On every subsequent
 `mast init`/`mast index`/`mast serve`/`mast status`/`mast query`/`mast metrics` call
 against the same state directory, the customisation keys in `config.json` are read back
 and applied unless a higher-priority source (CLI flags, `mast.config.json`) overrides
@@ -774,9 +971,10 @@ Options:
   --checker            Opt-in TypeScript-checker enrichment pass (§10.3.2) —
                         upgrades potential_matches into verified 'checker'
                         edges or drops non-call-site/wrong-declaration noise.
-                        Holds one ts.Program at a time; can take tens of
-                        seconds on a large monorepo — not part of the default
-                        index path.
+                        Holds one ts.Program at a time; can take minutes
+                        on a large monorepo — not part of the default
+                        index path. Its results last until the next index
+                        run that writes a file, which removes them.
 ```
 
 ---
@@ -806,10 +1004,56 @@ state dir (including one indexed over a genuinely empty file set).
 
 Watching is **on by default** as of 2026-09-03 (§11.4); `--no-watch` opts out and
 is what the SDD container passes (§3). `--watch` is still accepted and selects
-the default, so existing MCP client configurations keep working unchanged. The
-watcher is closed on stdin close, SIGTERM, and SIGINT; a watcher startup failure
+the default, so existing MCP client configurations keep working unchanged. On
+stdin close, SIGTERM or SIGINT the watcher's work stops and the server exits once
+an index run in flight has finished, saying so on stderr; the OS watches are not
+closed, as closing them cost 22 to 25 s on nest (D161). A second SIGTERM or SIGINT
+leaves at once with exit code 1, cutting the run off (D259). A watcher startup failure
 logs a warning and the server continues without watch — which is what makes the
 default safe: it cannot prevent the server from starting.
+
+**In a git worktree the watcher is off** (M7), with or without `--watch`. A checkout made
+by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `commondir`
+file (a submodule's does not). Such a server still builds and serves an index of its own,
+in its own state directory, and takes that directory's writer lease for its startup
+reindex only, waiting for it if another server holds it, then gives it back (ADR 021,
+decision 8, and D258); only the watcher is left out, so a repository with several worktrees runs one watcher, not one per
+worktree. A file created in a worktree is invisible until `mast_reindex` runs. `mast_search`
+counts it in `unindexed_files` once the freshness probe has measured it, and not before:
+the probe re-measures in the background, at most once per 30 s TTL, and a search returns the
+last measurement without waiting for the next one. A search made soon after the file was
+created can therefore omit the field, and an omitted field is not evidence that nothing is
+unindexed (D239). After creating files, call `mast_reindex` rather than waiting for the signal.
+
+---
+
+### `mast walk [path] [options]`
+
+Report what an index run would walk for the resolved config. Reads no index, writes
+nothing.
+
+```
+Options:
+  --depth <n>          Roll directories up to this many path segments
+  --files              List every walked file instead of the directories
+  --state-dir <dir>    State directory
+  --json               Output as JSON
+```
+
+The text output is the resolved `project_root`, the `mast.config.json` read (or that
+there is none), the `<state_dir>/config.json` read if one exists (it supplies any key
+`mast.config.json` does not set, §4), `file_extensions`, `exclude_patterns` and `include_dot_dirs`, then one
+line per directory holding a walked file, with its file count. `--json` emits
+`{ project_root, config_file, saved_config_file, file_extensions, exclude_patterns, include_dot_dirs:
+[{ directory, status, files }], total_files, directories: [{ directory, files }], files }`.
+An `include_dot_dirs` entry with `files: 0` is flagged in the text output, and `status`
+says why: `empty` (a real directory with nothing walked below it), `missing` (no entry
+of exactly that name, compared case-sensitively as the walk compares it), `symlink`, or
+`not_a_directory`. An entry that contributed files is `walked`.
+
+Exit 0 when the walk ran. Exit 1, with one line on stderr, when the config is rejected or
+the project path is not a directory.
+Exit 2 for a `--depth` that is not a whole number of 1 or more.
 
 ---
 
@@ -827,13 +1071,15 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.3.0
+schema_version: 1.4.0
+index_schema_version: 1.4.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
 chunk_count:    1840
 stale_files:    0
 parse_errors:   0
 write_errors:   0
+pending_edge_repairs: 0
 index_fresh:    true
 freshness_cause: none
 ```
@@ -841,6 +1087,9 @@ freshness_cause: none
 `stale_files` prints its split inline when non-zero — `stale_files: 47  (changed
 0, unindexed 27, deleted 20)` — because the field names one of the three things
 it counts (§9, `mast_status`).
+Each stale file is then named on its own indented line, prefixed with its category
+(`  changed   src/a.ts`), at most 20 per category; a category cut at that cap ends with
+`... and N more`. `--json` carries the same lists as `stale_paths`.
 
 `project_root` names the tree the report was measured against. It is reported
 because `state_dir` alone does not identify it and the two are set
@@ -854,6 +1103,14 @@ it prints `none` in human output when the JSON value would be `null`. When it is
 that was measured and saying that reindexing will not move the numbers. On a
 never-indexed project the state directory is not created as a side effect of
 running `status`.
+
+`index_schema_version` is the version `index.json` says built the index, printed
+under the binary's own `schema_version`. When the two differ, `index_fresh` is
+`false`, `freshness_cause` is `index_version`, and the table is followed by two
+lines naming both versions and the command that rebuilds. When `index.json` is
+there and cannot be read, the line reads `unknown (index.json could not be read)`
+and the cause is `stamp_unreadable`; that state is an index, and is not reported
+as "not initialised" (D138).
 
 ---
 
@@ -942,6 +1199,22 @@ All tools are exposed on the `mast` MCP server. Tool names follow the convention
 
 ### 9.0 Staleness Handling (All Read Tools)
 
+**An index of another schema version is refused.** Before it answers, each of the
+eight tools that read stored rows (`mast_search`, `mast_project_skeleton`,
+`mast_exports`, `mast_signature`, `mast_callers`, `mast_dependencies`,
+`mast_implementors`, `mast_rename_impact`) reads `index.json`. When it names
+another schema version than the binary's, the tool returns an error naming both
+versions: over an older index it says to run `mast index` or call `mast_reindex`,
+over a newer one to upgrade mast. The rows may be wrong for this code, and a
+warning beside a wrong answer is still a wrong answer (D138, decided 2026-10-08).
+Three states pass: no stamp, a stamp that cannot be read, and the stamp a rebuild
+leaves while it runs (the old version's name over an emptied index), so a server
+rebuilding at startup answers with `index_empty`. `mast_status`, `mast_reindex` and
+`mast_efficiency` do not refuse. `mast query` and `mast search` run the same
+handlers and so the same check; `mast search --reindex` rebuilds an older index
+first and then answers. The check is one small file read per call: 26 to 47 µs
+measured over five runs of 10,000 on one machine.
+
 Every read tool that returns line coordinates (`mast_search`, `mast_signature`,
 `mast_exports`, `mast_callers`, `mast_dependencies`, `mast_implementors`,
 `mast_rename_impact`) performs a **mandatory server-side staleness check**
@@ -991,6 +1264,9 @@ how many files a single call's results can span:
    only** (one tree-sitter parse, one `BEGIN IMMEDIATE` transactional
    delete-and-replace against the `chunks` table, `graph.db`, `chunk_fts`,
    `identifier_fts` — see §7.6; no `structure.lock` acquisition on this path).
+   The edges into and out of the file are then resolved again, within a
+   250 ms budget (§10.3.1); files not reached are reported as
+   `pending_edge_repairs`.
    Re-resolve the tool's result against the refreshed chunks. A single-file
    re-parse typically completes in 10–50ms; the transactional write itself is
    bounded by a dedicated 200ms `busy_timeout` (§7.6), not the connection's
@@ -1092,12 +1368,13 @@ across all MCP tools, and what to do with each one:
 
 | Field | Carried by | Meaning | Agent action |
 |---|---|---|---|
-| `resolution` | `VerifiedCaller` entries (`mast_callers`, `mast_rename_impact`) | How this call site was statically resolved to the queried declaration — one of eight values (`import`, `field_type`, `parameter_type`, `new_expression`, `same_file`, `checker`, `this_method`, `super_method` — the last two added by F4, Stage 3, for `this.foo()`/`super.foo()` call sites). | High confidence. Safe to act on directly (e.g. as a rename/refactor site) without further verification. |
+| `resolution` | `VerifiedCaller` entries (`mast_callers`, `mast_rename_impact`) | How this call site was statically resolved to the queried declaration — one of ten values (`import`, `field_type`, `parameter_type`, `new_expression`, `same_file`, `checker`, `this_method`, `super_method`, `construction`, `static_method` — `this_method`/`super_method` added by F4, Stage 3, for `this.foo()`/`super.foo()` call sites; `construction` is `new X()`, listed as a caller of X's constructor when the class declares one and of the class otherwise; `static_method` is `X.make()` on a class). | High confidence. Safe to act on directly (e.g. as a rename/refactor site) without further verification. |
 | `reason` | `PotentialMatch` entries (`mast_callers`, `mast_rename_impact`) | Why this call site could **not** be statically resolved — currently always `identifier_match_no_resolved_edge`. | Mandatory review. This is a name-match, not a verified edge; confirm it is a real call site before acting on it. |
 | `file_busy_returning_stale_cache` | JIT-refresh tools' results/envelopes (`mast_signature`, `mast_exports`, `mast_callers`, `mast_dependencies`, `mast_rename_impact`) | A refresh **was attempted** (this file's JIT re-parse) and lost to genuine write contention (`populateFile`'s `BEGIN IMMEDIATE` exhausted its `busy_timeout`), so the previous, possibly-stale chunk was returned instead. | Contended, not wrong-by-design. Retry shortly — the contention is expected to clear (§7.6). |
 | `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd newer-on-disk than its indexed mtime, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
 | `index_empty` | Every primary-result read tool's envelope (M6) | Nothing is indexed at all — the empty result set is not "no match", it is "no index (yet)". | Run `mast init`/`mast index`, or — if a startup reindex is in progress — wait and retry. |
 | `unindexed_files` | Every primary-result read tool's envelope (D054). The five whose answer claims to be an exhaustive *set* — `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` — carry it whether or not they found anything, because a short list drawn from an incomplete corpus reads exactly like a complete one and is the form that gets acted on. The three that answer about one *named* thing — `mast_signature`, `mast_exports`, `mast_dependencies` — carry it only on an empty answer, where "absent" and "never indexed" are indistinguishable; a hit is correct however much else is missing. | This many files exist on disk and are **not in the index** — measured by the serve process and TTL-cached; the request never awaits a measurement, though it may schedule one (amortised, not free — `mcp/freshness-probe.ts` documents the residual). Where `index_empty` says "nothing is indexed", this says "the index is populated but behind": these results were ranked over a corpus missing N files. Advisory — it does not claim any of the N would have matched. Absent means either nothing is unindexed or no measurement has landed yet; the two are deliberately not distinguished on the wire, because both mean "no warning to give". | Do not conclude a symbol is absent. Call `mast_reindex`, then re-query. |
+| `pending_edge_repairs` / `pending_edge_repairs_hint` | `mast_callers`, `mast_implementors`, `mast_rename_impact` envelopes | That many indexed files have not had their edges resolved again after another file changed; a background run stopped at its time budget (§10.3.1). These three tools answer from edges, so the answer may be missing an entry from one of those files, or hold one that is out of date. Present only when the count is above zero. | Run `mast_reindex`, then ask again. |
 | `truncated` | `TypeContextEntry` (`mast_signature`'s `type_context`) | This referenced type's declaration was clipped at the 50-line cap. | Re-read the file directly (or call `mast_exports`/a narrower `mast_signature` query) for the full declaration if the clipped portion matters. |
 | `potential_truncated` | `CallersResponse.summary` / `RenameImpactResponse.summary` (`mast_callers`, `mast_rename_impact`) | The `identifier_fts` fetch behind `potential_matches` is capped at 50 entries; this carries the real, uncapped match count when the cap is hit (F10, Stage 3). Reports RAW fetch truncation only — `potential_matches` may still be smaller than the cap even when this field is present, because verified-overlap exclusion and checker-verdict filtering run AFTER the capped fetch (already visible via `checker_classified_*`). | The potential set is incomplete — narrow the query, or run `mast index --checker` to classify candidates away. |
 | `results_truncated` / `exports_truncated` | `SignatureResponse` / `ImplementorsResponse` / `ExportsResponse` envelopes (`mast_signature`, `mast_implementors`, `mast_exports`) | The result list is capped at `limit` (default 50, the same constant `potential_matches` uses); this carries the real, uncapped total when the cap is hit (D043). Unlike `potential_truncated` there is no post-cap filtering, so the returned page is always exactly `limit` long when this field is present. | A first page, not the answer. Pass a larger `limit` (max 500), or narrow with `file_path`. Before D043 these tools were unbounded: `mast_signature{symbol:'execute'}` over a 14k-file monorepo returned 580 declarations / 331k tokens in 78 s, which over MCP exceeded the client timeout and returned nothing. |
@@ -1383,17 +1660,28 @@ internal modules three levels deep. The recursive CTE for this lookup mirrors th
 callers pattern already in §6.3.
 
 **`type_context` resolution rules:**
-1. Extract all named types from `params` and `return_type`.
+1. Extract all named types from `params` and `return_type`, off the syntax tree: every
+   type reference, the first name of a dotted type (`Color` of `Color.Red`) and the
+   first name after `typeof`. Built-in names are dropped. A word in a comment, a string
+   or a property key is not a name, and a name need not begin with a capital (D149).
+   Nor is a type parameter of the function, of its class, or of a function type
+   inside the annotation, whatever type shares its name (D173).
 2. For each type name, resolve the declaration using this priority order:
-   a. **Same file first:** query `symbols` where `file_id = <containing file's id>` and
-      `name = <type name>`. This handles types defined alongside the function.
-   b. **Imports:** query `imports` for the containing file; find the row where `symbols`
-      contains the type name. Resolve `resolved_path` using the path resolver (see
-      §13.7) for tsconfig aliases and workspace packages.
-   c. **RE_EXPORTS chain:** if not found via imports, walk the `re_export_files` chain
-      recursively (same CTE as §6.3 barrel resolution) to find a file that defines the
-      type. This handles barrel files that re-export types without explicit `import`.
-   d. **Not found:** treat as external; omit from `type_context` (do not error).
+   a. **Same file first:** a `symbols` row of the containing file with that name that
+      is not a re-export marker. This handles types defined alongside the function.
+   b. **Imports:** the `imports` row of the containing file that binds the name. A
+      specifier written `{ a as b }` binds `b` and not `a` (`imports.aliases`, schema
+      1.4.0). `import b from` binds `b` to the name `default` in the same way
+      (2026-10-09, D130). The declaration is then looked for from `resolved_path` under the
+      exported name, through named re-exports and `export *` rows, by the walk the
+      call resolver uses (§10.3.1). The entry carries the name the signature uses and
+      the text of the declaration.
+   c. **Bound and not reached:** when an import binds the name and no declaration is
+      reached (a package, a module that matched no file, a file that does not export
+      it), omit the type. No other file is tried (D114).
+   d. **Not bound in the file:** any exported interface, type alias or class of that
+      name in the project, first by path. This is a guess, kept for global types and
+      for files mast did not get an import row from; omit when there is none.
 3. If found in the monorepo: extract the declaration from `graph.db` `symbols` table —
    signature only, no body. Do not re-parse the file with tree-sitter.
 4. Include as a `type_context` entry.
@@ -1490,14 +1778,17 @@ signal: the potential set is known-incomplete, not merely large.
 differently:
 
 - **`verified_callers`** — a call site the graph statically linked to the queried
-  symbol. The `resolution` field names how: five values come from the local heuristic
-  resolver (§10.3) — `import` (top-level named import), `field_type` (`this.x` where
-  `x` is a class field with a known type annotation), `parameter_type` (parameter
-  property or annotated parameter), `new_expression` (`new Foo()`-style construction),
-  `same_file` (call site and definition in the same file) — and one, `checker`, comes
+  symbol. The `resolution` field names how: nine values come from the local heuristic
+  resolver (§10.3) — `import` (a call of a top-level named import), `same_file` (call
+  site and definition in the same file), `field_type` (`this.x.m()` where `x` is a
+  class field with a type annotation, or one set from `new Foo()`), `parameter_type` (a method call on a parameter
+  property or annotated parameter), `new_expression` (a method call on a local bound
+  by `const x = new Foo()`), `this_method` (`this.m()`, on the class or the class it
+  extends), `super_method` (`super.m()`), `construction` (`new Foo()` itself) and
+  `static_method` (`Foo.make()` on a class) — and one, `checker`, comes
   from the opt-in `mast index --checker` pass (§10.3.2): a call site the heuristic left
   as `potential` that `ts.TypeChecker.getSymbolAtLocation` resolved to the queried
-  declaration. All six are high confidence; safe to act on.
+  declaration. All ten are high confidence; safe to act on.
 
 - **`potential_matches`** — `identifier_fts` matched the symbol name exactly inside a
   chunk, but neither the heuristic resolver nor (if it has run) the checker pass could
@@ -1512,7 +1803,10 @@ differently:
   receiver type but whose edge was later dropped by file-scoped resolution (e.g. an
   unresolvable import) — before F5 this set was confidently empty for essentially
   every method query (58% of symbols in the eval corpus), independent of whether a
-  real caller existed.
+  real caller existed. **A chunk a direct verified caller is in is not listed** (D156):
+  the chunk that starts on the caller's declaration line, and a later piece of the same
+  symbol that holds the call line. The chunk of a class is listed when the call is in
+  one of its methods, and a transitive caller leaves nothing out.
 
 **`summary.checker_classified_non_call_site` / `checker_classified_different_declaration`**
 count candidates the checker pass classified away — not a real call site (comment,
@@ -1702,6 +1996,93 @@ rename (the checklist should come back empty for the old name).
 
 ---
 
+### `mast_outline`
+
+The headings of a Markdown file, or the Markdown files of a directory, without
+their text (M4, narrowed after spike s03 — `adr/proposals/doc-search-quality/`).
+
+**Input:**
+```json
+{ "paths": ["docs/guide.md", "docs/tasks"], "limit": 50 }
+```
+
+**Output:** `{ outline, errors?, files_truncated?, _stats }`. `outline` is plain
+text, not objects, because s03's saving depends on an outline staying small
+(median 509 characters on grizzly's files):
+
+```
+docs/guide.md | 9 lines | 75 chars
+fm: title=Guide status=active
+1-9 75c # Guide
+3-6 35c   ## Install
+5-6 16c     ### macOS
+```
+
+- A file gives a header with its line and character counts, its front matter as
+  flat `key=value` (a list as `[a,b]`, a value over 60 characters cut and marked
+  `…`), and every ATX heading at every level as `<start>-<end> <chars>c`, where the
+  range and size cover the heading's subsections.
+- A directory gives one line per `.md` file under it, in path order:
+  `<path> | <title> | status=… epic=… depends_on=…` (title from front matter, else
+  the first `#` heading). The files are those `walkProject` returns, so a directory
+  outline leaves out exactly what the index leaves out. `limit` caps the lines
+  (default 50); `files_truncated` then carries the real count. A directory with no
+  walked `.md` file under it, whether it holds none or the walk leaves it out, is
+  reported in `errors` rather than as an empty outline (D241); its files are still
+  outlined when named one by one.
+- Headings are found by the scan the doc chunker uses (`scanMarkdown`, §10.1):
+  fences, front matter, a byte-order mark and CRLF are handled identically.
+- The file is read from disk on each call, so the answer is current whatever the
+  index state; the tool does not consult the index and is not refused over another
+  schema version. That holds for a server. Through the CLI, `mast query mast_outline`
+  opens the state directory first and stops with `no index found` when there is none
+  (D241).
+- A path outside the project root (by `..` or through a symlink), a missing path,
+  or a file that is not `.md` is reported in `errors` with the path it named; the
+  other paths are still answered.
+
+**When used:** before reading a Markdown file of about 6,000 characters or more
+whole. Replaying grizzly's single whole-file reads (s03), outline + one section
+was no larger in 66 of 73 reads of files that size, and larger in 10 of 16 reads
+of files under 3,000 characters, which is why the description names the
+threshold. The replay assumes one median section was needed after the outline;
+which parts sessions actually used was not observable.
+
+---
+
+### `mast_section`
+
+The text of parts of Markdown files, several per call.
+
+**Input:**
+```json
+{ "sections": [
+  { "file_path": "docs/guide.md", "heading": "Notes > macOS" },
+  { "file_path": "docs/guide.md", "start_line": 3, "end_line": 4 }
+] }
+```
+
+**Output:** `{ sections, errors?, _stats }`. Each part, in request order, is a
+`<path>:<start>-<end> <chars>c  <file > ancestors > heading>` line followed by its
+lines verbatim.
+
+- `heading` names a heading by its own text, optionally preceded by its nearest
+  ancestors (`>`-separated; leading `#`s ignored). The part is the heading with its
+  subsections. When the name matches more than one heading the part is not
+  returned: `errors` carries the candidates as `<start>-<end> <heading path>`.
+- `start_line` and `end_line` return exactly those lines (an `end_line` past the
+  file stops at its end), labelled with the section the first line is in. s03
+  found that only 89 of 655 recorded range reads lined up with a section, so a
+  heading-only tool would have returned 1.7x what sessions read (median).
+- A part gives either `heading` or both line fields; anything else, a missing
+  heading, `end_line` before `start_line`, or `start_line` past the end is
+  reported in `errors` with the request echoed, and the other parts are returned.
+- A heading whose own text contains `>` cannot be named, since `>` separates the
+  path; ask for it by line range from the outline.
+- Same path rules and the same read-from-disk behaviour as `mast_outline`.
+
+---
+
 ### `mast_reindex`
 
 Synchronous incremental reindex. Does not return until the index reflects the current
@@ -1725,9 +2106,16 @@ state of the filesystem.
   "chunks_removed": 18,
   "parse_errors": 0,
   "write_errors": 0,
+  "checker_edges_removed": 0,
+  "checker_verdicts_removed": 0,
   "duration_ms": 380
 }
 ```
+
+`checker_edges_removed` and `checker_verdicts_removed` are what `mast index --checker` had
+stored and this run removed: a run that writes or deletes any file removes all of them
+(§10.3.2). Both are `0` when the pass never ran. A nonzero count beside fewer verified
+callers means the pass's results are gone, not that the code stopped calling.
 
 `parse_errors > 0` means one or more files were skipped due to tree-sitter parse failures. `write_errors > 0` means a file parsed successfully but its chunk/graph/FTS write failed — a distinct failure mode from a parse error (a chunk-store write failure must never be conflated with an unparseable file). The agent should call `mast_status` for details, or check the mast server log for the specific file paths.
 
@@ -1746,32 +2134,44 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.3.0",
+  "schema_version": "1.4.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,
   "stale_files": 0,
   "stale_breakdown": { "changed": 0, "unindexed": 0, "deleted": 0 },
+  "stale_paths": { "changed": [], "unindexed": [], "deleted": [] },
   "parse_errors": 0,
   "write_errors": 0,
+  "pending_edge_repairs": 0,
   "index_fresh": true,
   "freshness_cause": null,
-  "seed_commit": "abc1234"
+  "seed_commit": "abc1234",
+  "writer": null
 }
 ```
 
+`writer` names the server that writes the index in the background, from
+`<state dir>/writer.json` (ADR 021): `pid`, `started_at`, `mast_version`,
+`schema_version`, and `is_this_server`, which is true when the answering server is
+that process. It is `null` when no server holds the writer lease, whatever
+`writer.json` says: a writer that is killed leaves the file behind. Only one server per state
+directory holds the writer lease; every other server answers reads and waits for it. A
+server that does not watch (`--no-watch`, a worktree) holds it only for its startup reindex,
+and after that neither holds it nor waits for it, so its own `writer` is usually `null`.
+`writer` is absent from `mast status` (the CLI), which reports the index only.
+
 `schema_version` is `CURRENT_SCHEMA_VERSION` **as compiled into the running
-binary**, not the value stored in `index.json`. After a normal startup the two are
-identical, because §7.4 Step 2's guard wipes derived state on a mismatch; they
-diverge in exactly the situation this field exists to expose — a long-lived process
-still executing an older build while the state directory it holds open has since
-been migrated by a newer one. That case is invisible to every other field (the index
-looks healthy, because it *is* healthy — it is the server that is stale), and the
-startup guard cannot catch it because the guard only runs at startup. Reading the
-value off disk would report the migrated version and hide the divergence, so it is
-deliberately sourced from the binary's own constant. See
-`adr/proposals/measurement-harness/PLAN-EXCERPT.md` § "D8 result" for the incident that
-motivated it, and `adr/009-2026-08-10-measurement-harness.md` for the decision it produced.
+binary**, not the value stored in `index.json`. `index_schema_version` is the value
+stored in `index.json`, or `null` when there is no stamp or it cannot be read.
+After a normal startup the two are identical, because §7.4 Step 2 rebuilds an index
+of an older version and refuses a newer one. They differ when another mast has
+restamped the state directory a running server holds open: an older mast's
+`mast index` or `mast_reindex`, or a newer one's. The startup step cannot catch
+that, because it only runs at startup. Until 2026-10-08 only the binary's value was
+reported, so the difference could not be seen from the response (D138). See
+`adr/proposals/measurement-harness/PLAN-EXCERPT.md` § "D8 result" for the incident
+that motivated the first field.
 
 `parse_errors` is the count of files skipped during the last index run due to tree-sitter
 parse failures; `write_errors` is the count skipped due to a chunk/graph/FTS write
@@ -1782,8 +2182,14 @@ Docker-baked seed (§13.8) and reports the git revision the seed was built from.
 
 **Freshness diagnostics.** `freshness_cause` names which of `stale_files`'
 categories the count is actually made of, and `null` when the index is fully
-fresh. `index_fresh` is `true` only when `stale_files === 0` and the index has
-been run at least once.
+fresh. `index_fresh` is `true` only when `stale_files === 0`,
+`pending_edge_repairs === 0`, the index has been run at least once, and
+`index.json` names this binary's schema version.
+
+`pending_edge_repairs` counts indexed files whose edges are waiting to be
+resolved again after another file changed (§10.3.1, "An incremental run
+resolves importers again"). It is not part of `stale_files`: those files'
+content is indexed and current, and only answers drawn from edges are affected.
 
 | value | meaning |
 |---|---|
@@ -1791,6 +2197,9 @@ been run at least once.
 | `"phase1_stale"` | Indexed files whose content changed since — chunk line coordinates lag disk, corrected by JIT re-parse on read by the five re-parsing tools (§9.0), flagged `stale` by the other two, or fixed for all of them by `mast_reindex`. |
 | `"unindexed_files"` | Files on disk this index has never seen. |
 | `"deleted_files"` | Files the index still lists that are gone from disk. |
+| `"edge_repair_pending"` | `stale_files` is 0 and `pending_edge_repairs` is not: a background run stopped at its time budget. `mast_reindex` or `mast index --incremental` finishes the work. |
+| `"index_version"` | `index_schema_version` is not `schema_version`. Decided before the counts and whatever they say. The read tools refuse such an index (§9.0). `mast_reindex` or `mast index` rebuilds an older one; a newer one needs a newer mast. |
+| `"stamp_unreadable"` | `index.json` is there and is not a stamp, so the version that built the index is not known. The read tools still answer. `mast_reindex` or `mast index` rebuilds it. |
 
 The `"unindexed_files"` **cause** here and `mast_search`'s `unindexed_files`
 **count** (§9.0) name the same population — files on disk this index has never
@@ -1800,7 +2209,8 @@ during that call, while `mast_search` reports an integer from the serve
 process's TTL-cached probe, which may be up to one TTL old. When the two
 disagree, `mast_status` is the newer measurement.
 
-`root_mismatch` is tested first and is the only compound condition; the other
+`index_version` and `stamp_unreadable` are decided from the stamp, before any
+count. Of the rest, `root_mismatch` is tested first and is the only compound condition; the other
 three are ordered by what the caller should do about them, `phase1_stale` first
 because it is the one JIT re-parse corrects silently on read. The exact split
 always travels beside the cause in `stale_breakdown`, so a caller never has to
@@ -1811,7 +2221,7 @@ including counts containing no changed file at all (`docs/defects/LEDGER.md`
 D049); it is now decided from counted categories rather than from the total.
 
 `stale_files` counts three things, not one: files whose content changed since they
-were indexed, files on disk that are **not in the index at all**, and files the index
+were indexed (or whose row another schema version wrote, §7.4), files on disk that are **not in the index at all**, and files the index
 still lists that are gone from disk. `stale_breakdown` reports that split as
 `{changed, unindexed, deleted}` — the total alone was documented as a union here
 and published as a scalar by both surfaces, so a caller who had read this
@@ -1826,6 +2236,18 @@ manifest is stamped from a finalise-time re-stat; the row carries the pre-parse 
 run retries it, and an incremental run's work set includes any walked file with no
 `files` row — otherwise a hole left by an older build would be reported stale forever
 with no run willing to fix it.
+
+`stale_paths` names the files behind each `stale_breakdown` count: project-relative
+paths, sorted, at most 20 per category. A category whose count is larger than its list
+was cut at that cap. Both surfaces publish it from the same measurement as the counts.
+
+**An incremental run acts on every file these surfaces count as changed.** Its work set
+is the manifest diff, plus any walked file with no `files` row, plus any walked file
+whose `files` row is stamped older than the file on disk. And when the §7.1 stability
+skip passes over a re-parsed file whose content is identical, it still advances that
+row's stamp. Until 2026-10-06 neither held: the skip left the row at its old stamp while
+the manifest took the new one, so status reported the file changed and no incremental
+run would queue it (`docs/defects/LEDGER.md` D072).
 
 **When used:** diagnostic — agent checks this when search returns unexpected
 results, or before a long agentic workflow to confirm the index is current.
@@ -1910,11 +2332,17 @@ declaration. Line-based splitting is a fallback, not the primary strategy.
 |---|---|---|---|---|
 | `function_declaration` | `function` | function name | `null` | has `export` modifier |
 | `arrow_function` → `const` | `function` | variable name | `null` | has `export` modifier |
+| `function_expression`, `generator_function` → `const` (D144) | `function` | variable name | `null` | has `export` modifier |
 | `class_declaration` | `class_shell` (synthesized) | class name | `null` | has `export` modifier |
 | `method_definition` (inside class) | `method` | `ClassName.methodName` | class name | inherits from class **and** non-`private` |
+| `abstract_method_signature`, `method_signature` (inside class) | `method` | `ClassName.methodName` | class name | as above. A method with no body: `abstract m(): T;` or `m?(): T;`. An overload beside its implementation is not a symbol of its own (D107) |
 | `interface_declaration` | `interface` | interface name | `null` | has `export` modifier |
+| `method_signature` (inside a top-level interface) | `method` | `InterfaceName.methodName` | interface name | inherits from the interface. Overloads are one symbol, and so are a getter and a setter (`get size(): number;`). Not stored when a class of the interface's name in the file has a method of the name (static or not, a getter, a setter), or an earlier declaration of the interface has it. A property with a function type (`put: () => void`) is a field, not a method |
 | `type_alias_declaration` | `type` | type name | `null` | has `export` modifier |
 | `export_statement` wrapping any above | inherits inner | inherits inner | inherits inner | `true` |
+| `ambient_declaration` wrapping any above (`declare class`, `declare interface`, `declare type`, `declare const`), with or without `export` | inherits inner | inherits inner | inherits inner | as the inner declaration would be without `declare` (D109) |
+| `function_signature` under `ambient_declaration` (`declare function f(): T;`) | `function` | function name | `null` | has `export` modifier. The first signature of a name is the symbol; a later overload is a `block`. Without `declare`, a `function_signature` is an overload of a function with a body and is a `block` |
+| `ambient_declaration` wrapping `declare module`, `declare global` or `declare namespace` | `block` | `null` | `null` | `false`. What the block declares gets no symbol |
 | Everything else at top level | `block` | `null` | `null` | `false` |
 
 **Class decomposition: shell + methods.** A `class_declaration` node does NOT
@@ -1952,8 +2380,21 @@ lines). For class-heavy codebases the token savings move from "marginal" to
 "material." Chunk count for a class-heavy 5K-file repo grows from ~6K to ~20–30K;
 SQLite (chunks table + FTS5) handles this fine at sub-100MB index size.
 
-**Interfaces and type aliases are NOT decomposed.** Their members are signatures
-already (no bodies to split), so the interface or type alias remains a single chunk.
+**An interface stays one chunk, and each of its methods is a chunk as well.** The
+`interface` chunk holds the whole declaration, as before. Each `method_signature` of
+a top-level interface is also a `method` chunk of that one member, named
+`InterfaceName.methodName`, so that a call on a receiver typed as the interface has a
+row to point at (§10.3.1). The interface is the parent of its methods (`PARENT_OF`),
+and the row of each declaration of it lists that declaration's properties in
+`symbols.fields`, as a class's row does. A method's chunk is the member and the
+comment above it, with no `context_lines` around it: the lines around a member are
+other members. In `mast_search`, a method that ranks below its interface is folded
+into the interface's hit (`methods_matched`), as a class's method is into the
+shell's. The interface is never dropped for a method that ranks above it, as a
+shell is: its chunk is the only one with its properties. An interface nested in a
+namespace or a function has no chunk of its own, and its methods have none either.
+**Type aliases are NOT decomposed**: `type T = { m(): void }` is one chunk and `m`
+has no row.
 
 **Anonymous default exports** (`export default function () {}`, `export default {}`):
 `symbol_name` is set to the filename without extension (e.g., `handler` for
@@ -1961,16 +2402,33 @@ already (no bodies to split), so the interface or type alias remains a single ch
 on the filename. A future v2 may resolve the alias from importers, but v1 keeps it
 simple.
 
+**Named default exports** (2026-10-09, D148). `export default function main`,
+`export default class K` and `export default name;` flag the row of the
+declaration (`symbols.is_default_export`); `is_exported` is unchanged by the
+last form. The name `default`, in `export { default as x } from` and
+`import { default as x }`, is looked up by that flag and not by name. An
+`export *` does not pass a default export on. A default export that is an
+expression has no flagged row and gets no edge. `import x from` is stored as
+`import { default as x }` and placed the same way (D130).
+
 **Re-export aliases** (`export { foo as bar } from './x'`): the extractor
 records `bar` as an exported **marker symbol** (kind `export`, no hashes) in
 the barrel's `symbols` rows plus a `RE_EXPORTS` edge from the marker to `foo`'s
 declaration; `export * from './x'` becomes a `re_export_files` row instead
-(file-level — stars name no symbols). Marker rows exist to anchor the edge for
+(file-level — stars name no symbols). `export * as ns from './x'` becomes
+nothing: it exports the one name `ns`, a namespace, and no name behind it
+(D096), so a call written `ns.fn()` gets no edge. Marker rows exist to anchor the edge for
 `mast_rename_impact`'s barrel checklist and are **excluded from symbol lookups**
 (`querySymbolByName` filters kind `export`), so `mast_signature`/`mast_callers`
 keep resolving to the real declaration rather than the barrel. Import
 specifiers are resolved with the same §13.7 resolver used for `import`
 statements.
+
+**A named import that is then exported (2026-10-07, D108).**
+`import { Foo as F } from './x'; export { F as Bar };` is recorded as
+`export { Foo as Bar } from './x'` is: a marker `Bar` and a `RE_EXPORTS` edge to
+`Foo`'s declaration, placed by the import's module. A default or namespace
+import that is then exported is not followed.
 
 **Implementation note — local aliases.** For a *local* alias
 (`export { foo as bar }`, no `from`), the chunker does not use the
@@ -1980,6 +2438,14 @@ mirrors `foo`'s declaration (own `chunk_id`, marked exported), and
 discoverable (`mast_exports`/`mast_search`) and resolvable (`mast_signature`)
 without a chain walk — same observable result, simpler mechanism. The aliased
 local name (`foo`) is NOT itself marked exported, since the export name is `bar`.
+
+The row `bar` is a name and not a second declaration (2026-10-09, D124). The
+alias is recorded in `reexport_aliases`, and an import of `bar` is placed on
+`foo`: the lookup of an imported name goes from the row `bar` to the row of the
+recorded name on the same line (`declarationBehindLocalAlias`), whether `bar`
+was found in the file itself, behind a marker or behind an `export *`. No edge
+is stored to or from the row `bar`. `mast_callers bar` answers with `foo`'s
+callers.
 
 **Two-pass walk for `is_exported`:**
 
@@ -2032,8 +2498,28 @@ Rules:
   `symbol_name` is the file name alone. A file with no headings is one
   preamble chunk.
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
-  headings (`===`/`---` underlines) are not recognised — this repo's docs use
-  ATX exclusively.
+  headings (`===`/`---` underlines) are not recognised. Spike s55 of
+  `adr/proposals/checker-widening/` counted 11 underlines in 4 of 4,488 files
+  across six roots, 2 of them not meant as headings, so supporting them would
+  trade 9 headings for 2 wrong ones.
+- A fence is 3+ backticks or tildes after at most three spaces; a backtick
+  fence whose info string holds a backtick is not one (` ```inline``` ` is code
+  text). It closes as CommonMark has it: on a fence of the same character, at
+  least as long as the opener, with nothing after it (D216). One departure:
+  an opener with no such closer anywhere below it is read as plain text, where
+  CommonMark runs it to the end of the document and every later heading is
+  lost. The departure is narrow — a single bare closer further down still
+  closes it, as in CommonMark.
+- Leading front matter — `---` on line 1 through the next `---` — holds no
+  headings (D215). It stays in the preamble chunk's content. With no closing
+  `---`, line 1 is an ordinary line. A document that opens with a `---` rule
+  and has another later loses the headings between them, as Jekyll reads it
+  too; no such document was found among 1,469 that open with `---` (spike s51
+  of `adr/proposals/checker-widening/`). `...` does not close front matter,
+  and `+++` TOML front matter is not recognised; s55 found neither in 4,488
+  files.
+- A leading byte-order mark is dropped (D217), and CRLF line endings read the
+  same as LF.
 - `is_exported` is always `false` — `only_exported: true` searches exclude
   docs by construction. `parent_symbol` is always `null`; `language` is
   `markdown`.
@@ -2052,7 +2538,8 @@ For `mast_signature` and the signature field in `mast_exports`:
 1. Locate the declaration node by symbol name via tree-sitter query.
 2. Extract node text up to (not including) the `statement_block` child (`{ ... }` body).
 3. For interfaces and type aliases: the full declaration is the signature — no body
-   exists to strip.
+   exists to strip. For a method of an interface (`Store.get`): the member without its
+   closing `;` or `,`; of overloads, the first.
 4. Walk backwards from the declaration's start byte to find the immediately preceding
    `comment` node. Accept `/** ... */` (TSDoc) or `// ...` (line comment). Include
    as `doc`.
@@ -2077,6 +2564,9 @@ After Phase 1 chunking, mast populates `graph.db` for each indexed file:
   edges).
 - **`IMPLEMENTS` / `EXTENDS` edges**: from `class_declaration` nodes with
   `implements_clause` or `extends_clause`, resolve the named type and insert the edge.
+  An interface gets one `EXTENDS` edge for each interface it extends, in the order written.
+- **`MADE_OF` edges**: from a `type_alias_declaration`, one for each type it names, in the
+  order written (see "A receiver typed as a type alias" in §10.3.1).
 - **`identifier_fts` rows**: extract every identifier token in the chunk (function
   names, method names, type names, variable references) via tree-sitter `identifier`
   node enumeration. Deduplicate per chunk. Insert one row per chunk with
@@ -2121,22 +2611,159 @@ the indexer.
    block (or until shadowed) and resolves the chained call.
 6. **Same-file function calls.** A function calling another function in the same file
    resolves directly via the local `symbols` table.
+7. **`this.m()`.** To `m` on the enclosing class, and, when the class does not declare
+   `m`, to `m` on the nearest class above it that does, however many `extends` steps up
+   (see "A member the receiver's class does not declare" below for where the walk stops).
+8. **`super.m()`.** To `m` on the class named in the `extends` clause, or the nearest
+   class above that one that declares it.
+9. **Construction.** `new UserRepository()` → the class's `constructor` when it declares
+   one, the class otherwise.
+10. **Static calls.** `UserRepository.create()` where `UserRepository` is a name the file
+    imports or declares → the symbol `UserRepository.create`, if the declaring file has it.
+11. **Calls through a namespace import.** `import * as dom from './dom'; dom.append()` →
+    `append` as `./dom` exports it, as `import { append } from './dom'; append()` is
+    (stored with `resolution` `import`), and `new dom.Widget()` as `new Widget()` is
+    (`construction`). A local or a parameter called `dom` is not the namespace, and there
+    is then no edge by this rule.
+12. **Calls through a namespace another file exports.** `import { dom } from './index';
+    dom.append()`, where `index` has `export * as dom from './dom'` or `import * as dom
+    from './dom'; export { dom }` (under that name or another) → `append` as `./dom`
+    exports it. Read from the import row of `index` that records the export
+    (`imports.exported_as`) and from nothing else, and only when the import names the
+    file that holds that row. Stored with `resolution` `static_method`: the calling file
+    reads the same as a call of a static method on an imported class.
+
+
+In every case the callee's file is found from the calling file's own evidence: a named or
+namespace import, followed through re-exporting index files to the declaration, or a
+declaration in the same file. A call is read wherever it sits in the declaration: nested functions,
+object-literal methods, parameter defaults and class field initializers included.
+
+A decorator written as a call is a call. `@Service()` on a class is a call from the class
+to `Service`, placed by the rules above like any bare call, and so is `@Column()` on a
+field, which has no symbol of its own. On a method or an accessor, or on one of its
+parameters, it is a call from that member: `@Get('/users') list()` is `Users.list >
+Get`, and `constructor(@Inject(TOKEN) db)` is `Users.constructor > Inject`. A call in the
+decorator's arguments has the same caller. `this` there is not the instance, so
+`@Check(() => this.m())` gives no edge to the class's `m`. Only top-level classes are
+read, as for every other call.
+
+A class declared inside a body (`function f() { class Impl { m() { helper(); } } }`), or a
+class expression there, has no symbol of its own: a call in it is a call from the declaration
+around it, as one in a nested function is, and the compiler gives it that caller. Inside it
+`this` and `super` are the class's own, so a call on either gives no edge, nor does one on a
+constant set from them. Two such classes of one name in a file do not meet: neither is stored,
+and a name the class declares hides the import or symbol of that name (`mast_search` and
+`mast_exports` list neither the class nor its members).
+
+A name declared inside the declaration is that declaration and not the import or
+top-level symbol of the same name: a parameter, a `const`, `let` or `var` (destructured or
+not), a loop variable, a caught value, a function or class declared inside (D101, D104).
+A call of it, a `new` of it, or a static-looking call on it stores no edge, unless the
+scope gives it a type the rules above read (`const r = new Repo()`, `r: Repo`).
+
+Which declaration a receiver is read by is decided per block, as the language decides it:
+`r.find()` is read by the declaration of `r` in the smallest block, loop, `catch` or
+nested function around the call (a `var` counts for the whole function that declares it).
+When that is `const r = new Repo()` the call is `Repo.find`; when it is anything else,
+there is no edge, whatever a parameter or another block of the function calls `r` (D116).
+A bare name is read the same way (D117): `run()` is the import or top-level symbol `run`
+unless a declaration of `run` is in sight of the call, so a call written outside the block
+that declares the name keeps its edge. The class in `const r = new Repo()` is `Repo` as
+that `new` reads it: when a local or a parameter in sight has the name, `r` has no class
+(D123). The order of statements inside one block is not looked at.
 
 **What the resolver does NOT catch (will NOT produce a `POTENTIAL_CALL` edge — but
 the identifier match still lands in `identifier_fts` and surfaces as
 `potential_matches`):**
 
+- **A decorator with no parentheses.** `@Injectable` is applied but is not written as a
+  call, and no edge is stored for it. Nor is one stored for a decorator that is a constant
+  holding a function (`export const Get = RouteFactory('get')`): a top-level constant
+  that is not a function has no symbol. When a type of the same name is declared beside
+  the constant, the edge goes to the type's row, as for any call of such a name (see
+  "A lookup by name" below). `@(expr)` is not read either. `@orm.Entity()` through
+  `import * as orm` is read, by rule 11.
+- **Through a namespace, anything but a call or `new` of one of its names.**
+  `dom.Widget.create()` (a member of something the namespace holds), a parameter
+  annotated `w: dom.Widget` followed by `w.render()`, and `new dom.Widget()` when
+  `dom` is a namespace another file exports. Such a namespace is read by rule 12 only
+  where the import names the file that exports it: one that reaches the importer through
+  a further `export *` or `export { dom } from` is not followed, and nor is one exported
+  as `export default`, `export =` or `export import`. Nor is an `export * as ns from`
+  followed by import attributes (`with { ... }`), which the grammar does not parse, or
+  `export { type as ns }` where the namespace import is itself called `type`
+  (adr/proposals/checker-widening, "A namespace another file exports").
 - **Factory return types without annotation.** `const repo = makeRepository(); repo.findById(id)`
-  — `repo`'s type is inferred and the resolver does not run inference.
+  where `makeRepository` declares no return type — `repo`'s type is inferred and the
+  resolver does not run inference. A constant set from a chain of members that each
+  declare a type, or from a call of a function that declares what it returns, is caught
+  (see "A call on a local constant" and "A call on what a function returns" below).
 - **DI container lookups.** `container.get(UserRepository).findById(id)` — the
   generic erases at the resolver level.
-- **Chained calls without intermediate binding.** `getUserService().findById(id)`.
+- **Chained calls on a function with no declared return type.**
+  `getUserService().findById(id)` where `getUserService` does not say what it returns.
+- **A call of a property or a parameter whose annotation is a function type.**
+  `this.toUri(x).toString()` with `toUri: (x: string) => URI`, as a field, a constructor
+  parameter property or a property of an interface. The same call through a method declared
+  `toUri(x: string): URI` is caught. On vscode this shape covers 11 of the 663 lacking
+  `URI.toString` / `URI.with` pairs (s67).
 - **Dynamic dispatch.** `repos[name].findById(id)`.
 - **Re-exported types not yet resolved through the `re_export_files` chain at edge
   time.** Resolution can be deferred: edges are inserted on a second pass after all
   symbols are populated (see "Two-pass edge insertion" below).
 - **Generic type parameters.** `class Repo<T> { find(id: ID): T }` — the resolver
   treats `T` as opaque.
+- **An inherited member whose chain of classes is not all stored.** A call of a member
+  the receiver's class inherits is caught by following stored `EXTENDS` edges (see "A
+  member the receiver's class does not declare" below). It is not caught when a class on
+  the way extends one outside the index, one named by a namespace import, or an
+  expression (`extends mixin(Base)`). `new Sub()`
+  where `Sub` inherits its constructor goes to `Sub`, not to the constructor inherited.
+- **A receiver annotated with a union whose members declare the method each for
+  itself, tested before the call.** `function f(repo: UserRepository | AdminRepository)
+  { if (repo.kind === 'admin') return; repo.find() }` where each class has its own `find`:
+  the compiler may know which one runs, and nothing here does. With no test before the
+  call there is an edge to each, marked as one of that many, and a union whose members
+  inherit the method from one declaration has an edge like any other (see "A receiver
+  declared with a union" below). `UserRepository | undefined` is read as `UserRepository`.
+- **A member of a type alias that a part with no row declares, or that comes after a part
+  that was not read.** `type Ctx = { log(): void } & Base` has no row for `log`, and
+  `type Ctx = Pick<A, 'x'> & Base` is not looked through (see "A receiver typed as a type
+  alias" below).
+- **An element of a typed value, and a chain with an untyped member in it.**
+  `repos[0].find()`, and `this.makeRepo().find()` where `makeRepo` declares no return
+  type. A chain of fields and calls each declared with one type is caught (see "A call
+  through a chain of members" below).
+- **Namespace imports.** `import * as lib from './lib'; lib.Repo.create()`. A default
+  import is tracked since 2026-10-09 (D130): `import Repo from './repo'` is stored as an
+  import of `default` under the name `Repo`, and is placed on the declaration `./repo`
+  exports as its default when that is a named function, class or interface. A default
+  export that is an expression, an unnamed function or class, or itself an import, gives
+  no edge.
+  A type written `ns.T`, with `ns` from `import * as ns`, is read since 0.5.0 (L2, s59) in
+  the annotation of a parameter, a field or a variable, and in `extends` and `implements`:
+  it is placed as `T` imported from the namespace's module, through re-exports as a name
+  imported by name is. Not read: `ns` from `export * as ns`, a namespace whose module is not
+  indexed or is shadowed, and a local `const e: ns.T`. A call reached only through a parent
+  placed this way stores no edge when its receiver is tested (`x.hasModel()`) or queried
+  before the call, because the compiler may have narrowed it; the same receiver reached
+  through a parent imported by name keeps its edge, which is the known narrowing class.
+- **A dynamic import that is not destructured where it is awaited.** `const { Agent } =
+  await import('./agents'); new Agent()` is caught: in sight of that declaration `Agent` is the
+  name `./agents` exports, whatever the file imports statically under the same name, and
+  the file has an import row for `./agents`. Not caught: `const lib = await
+  import('./agents'); new lib.Agent()`, `import('./agents').then(...)`, a specifier that
+  is not a string literal. The destructured name is a declaration of its block like any
+  other, so it is read from a nested function and beside another block that declares the
+  name (D117). n8n `packages/cli` had lost 19 right edges to such locals (7 when locals
+  began to hide, 12 with D106); binding them per function stored 61 edges there, and
+  reading them per block 17 more, all agreeing with the compiler.
+
+The union, element and default-or-namespace cases were each run on a scratch
+project on 2026-10-07 and stored no edge. What
+the list covers, and what it misses, is measured against the TypeScript checker in
+`adr/proposals/graph-reference/spikes/RESULTS.md`.
 
 **F5 honesty note on "still lands in `identifier_fts`" above.** That claim was
 historically true only for BARE identifier tokens (e.g. `findById`), which
@@ -2159,9 +2786,12 @@ edges use) succeeded, not whether the edge survived to `graph.db`:
     fix's; F5 deliberately does not attempt to guess a qualified name for an
     unresolvable receiver.
 
-**Coverage characterisation.** In a Fastify + DI service codebase, the resolver
-catches roughly the field/parameter/import cases — typically 60–80% of real call
-sites depending on how heavily the codebase uses factories and containers. The
+**Coverage characterisation.** Measured against the TypeScript checker on 2026-10-07,
+counting pairs of caller and callee where both are declarations mast indexes: 751 of 769
+on this repository and 907 of 1,057 on n8n `packages/core`, with no edge on a
+declaration other than the checker's in either (`RESULTS.md`, as above). Two corpora;
+a codebase built on a DI container or on factories without annotations will be lower,
+and by how much is not measured. The
 intentional design choice is: when in doubt, do NOT produce a `POTENTIAL_CALL` edge,
 and rely on `identifier_fts` + the `mast_callers` `potential_matches` set to catch
 the rest. False negatives in the verified set are acceptable; false positives would
@@ -2177,7 +2807,8 @@ file references resolve correctly.
 
 **Method calls on `super` and `this` without receiver.** `this.foo()` resolves to
 the enclosing class's `foo` method via the qualified `symbols` row. `super.foo()`
-resolves to the parent class via the `EXTENDS` edge. Implemented as ordinary
+resolves to `foo` on the class named in the `extends` clause, found through the
+file's imports or declarations as any receiver type is. Implemented as ordinary
 receiver bindings (F4, Stage 3): `emitClassEdges` seeds `this` → the enclosing
 class name and, only when an `extends` clause names a parent, `super` → that
 parent's name, riding the same `LocalTypeEnvironment` receiver-binding path
@@ -2189,6 +2820,695 @@ no `extends` clause never produces a `super_method` edge — an unresolvable
 of guessing. `this.foo()` inside a nested non-arrow function/method/generator
 body is NOT the class instance and is excluded before it ever reaches the
 resolver — arrow functions inherit the enclosing `this` and are not excluded.
+
+**A member the receiver's class does not declare.** When a call is written on a
+class (`this.foo()`, `super.foo()`, `repo.foo()` with `repo` typed by a field,
+a parameter or `new`, and the static `X.foo()`) and that class has no `foo`,
+the stored `EXTENDS` edges are followed upward from it and the edge goes to
+`foo` on the nearest class that declares it. The `resolution` is the one the
+call would have had (`this_method`, `parameter_type`, and so on). The walk
+ends with no edge at a class that has no stored `EXTENDS` edge and at a class
+it has already passed. Where a row has several parents they are taken in the
+order they are written, each with everything above it before the next, and the
+first that declares the member has the edge. A parent with no row ends the
+walk for good, wherever above the receiver it is: a class that extends one
+from a package, one named by a namespace import or an expression
+(`extends mixin(Base)`), since the member may be declared there. Such a parent
+is stored as an `UNPLACED_PARENT` edge from the row to itself, in the parent's
+place among the row's parent edges. `EXTENDS` edges are therefore written before
+any call is resolved (`insertGraphEdges`), so the result does not depend on
+the order files were walked in.
+
+**A receiver typed as an interface.** The same rules apply, with the interface in
+the class's place. `store.get()` with `store: Store` goes to `Store.get`, the method
+of the interface, because that is what the call is written against; which class
+runs is not known from the call, and `mast_implementors Store` lists the candidates.
+A call on a receiver typed as the class goes to the class's method, as before, so
+`mast_callers MemoryStore.get` does not list the calls made through `Store`: ask for
+`Store.get` as well. When the interface does not declare the method, its `EXTENDS`
+edges are followed as a class's is. An interface that extends two
+(`interface File extends Readable, Closable`) is read parent by parent in the order
+written, which is the declaration the compiler names when both declare the member.
+The walk stops with no edge at an interface that declares the name as a property, in
+any of its declarations in the file (D168), and at a parent written after one that
+has no row: `interface File extends Outside, Closable` with `Outside` from a package
+gets no edge for `file.close()`, since `Outside` may declare `close` first. Before
+2026-10-10 the walk went on to `Closable` as if `Outside` were not written (D174).
+
+**A receiver typed as a type alias.** `type Ctx = Base & Extra` stores a `MADE_OF`
+edge from `Ctx` to `Base` and to `Extra`, in that order, and the walk above follows
+them as it follows `EXTENDS`: `this.shared()` with `this: Ctx` goes to `Base.shared`
+when `Base` declares it and to `Extra.shared` when only `Extra` does. For an
+intersection the compiler has the call at every part that declares the member, so
+where two do, the second pair is lacking. An alias is read only for a receiver
+declared with it (a field, a parameter, a `this` parameter) or reached from an
+interface or another alias. `X.m()`, `super.m()` and a class's `extends X` name the
+value `X`, which a file may declare beside `type X`, so none of them is read through
+an alias. The parts of an alias are read like this:
+
+- a type name is a part; an alias of an alias is followed row by row;
+- an intersection is its members in order, and parentheses are read through;
+- `Readonly<X>`, `Required<X>`, `Partial<X>` and the other wrappers that keep a
+  type's members are read as `X`;
+- an object type (`{ log(): void }`) declares the names of its property and method
+  signatures. They are kept on the alias's row as its fields, so a call of one gets
+  no edge and is not looked for in a later part; an index signature declares nothing.
+  What a property signature says the member is, is stored on the alias's row as an
+  interface's is (`type Ctx = Base & { helpers: A & B }`: `ctx.helpers.m()` is read
+  through `Ctx.helpers`), for an object type that is the alias, or a part of its
+  intersection, in parentheses or not. The alias is asked before its parts, so a
+  property it writes out is read as written there when a part declares it too; the
+  compiler has the property as both types, and resolves a method both declare to the
+  part written first, so the edge is to a declaration the compiler lists and not
+  always to the one it resolves. A name two object types of the alias declare stores
+  nothing. What a method signature returns is not stored: a part written before may
+  declare the method too, and a call is then that part's. An object type inside a
+  union stores nothing, and neither does one reached through `ns.T`;
+- the library's `Record<K, V>` declares nothing;
+- `ns.T` is read when `ns` is a namespace declared in the same file and `T` is an
+  object type there.
+
+Anything else is a part that was not read: a union inside an intersection, a mapped type, a
+conditional type, `Pick` and `Omit` (which leave members out), a type parameter of
+the alias, a function type, and a name with no row. The parts written before it are
+kept, and a member none of them declares gets no edge: the alias's row lists `*`
+among its fields to say a part is unread, and a part with no row is an
+`UNPLACED_PARENT` edge as above. A local alias in a function body is not read (the name is not the
+file's).
+
+**A receiver declared with a union.** `this: Exec | Load`, a parameter or a field
+annotated so, and `type Ctx = Exec | Load` behind any of them. A value of the union is
+any one of its members, so the call has an edge like any other only when every member
+leads to the same declaration of the method: `this.getNode()` goes to `Base.getNode` when
+`Exec` and `Load` both inherit it from `Base`. When one of them has no such method, or
+cannot be placed (a type from a package, an object type, a type parameter), there is no
+edge. On n8n 791 of the 805 union receivers whose members all declare the method are of
+the first kind; on vscode 65 of 423 (adr/proposals/checker-widening, s23), so this rule is
+most of the answer on one and little of it on the other.
+
+**Several declarations.** When the members lead to N > 1 declarations (two that declare
+the method each for itself), the call runs one of them and which is not known. It has an
+edge to each, and each of those rows has `one_of = N`. Such an edge is not a verified
+caller: `mast_callers` and `mast_rename_impact` leave it out of `verified_callers`, do
+not walk through it for `transitive`, and list the call in `potential_matches` with
+`reason: "one_of_several_targets"` and `one_of`. When the same function also calls the
+same declaration by a rule that names it alone, the row is that call's and `one_of` is
+null, in whichever order the two are written; of two calls that each run one of several,
+the row carries the smaller count. The checker pass does not change a row that has
+`one_of`, and the tools go on listing the call as one of several after it (D197).
+
+There is no edge at all when the receiver is tested or assigned to before the call,
+because the compiler may then know it to be fewer of the members, and an edge to one it
+has ruled out would be wrong. What counts is read from the syntax, and only in what is
+written before the call: in the function the call is written in, in each function
+around that one, and in the file outside any function. A test in a function written
+beside the call's, or inside one that the call is not in, is not read. With `R` the
+receiver as written (`x`, `this`, `this.f`, `x.f`):
+
+- `R instanceof …`, `typeof R`, `… in R`, each also for something read from `R`
+  (`R.p`, `R[0]`, `R!`, `R.p()`);
+- `R`, something read from it, or a call that is given either, in the condition of an
+  `if`, `while`, `do`, `for`, `switch`, `case` or `?:`, or on the left of `&&`, `||`
+  or `??`;
+- `R` or something read from it on either side of `===`, `!==`, `==` or `!=`, wherever
+  the comparison is written (`const isExec = R.kind === 'exec'`);
+- a constant set to something read from `R` (`const k = R.kind`), or taken out of `R`
+  by a pattern (`const { kind } = R`);
+- a call that is given `R` itself (`assertExec(R)`, `const ok = isExec(R)`): the
+  function may assert the type, and the extractor does not read its declaration;
+- an assignment to `R`, compound ones included.
+
+A test that only asks whether `R` is there is not one: `if (R)`, `!R`, `R && …`,
+`R === undefined`, `R == null`. That cannot tell one object member of a union from
+another. Neither is calling a method of `R` as a statement, setting a constant to what
+a method of `R` returns, or giving a property of `R` to a call.
+
+The rule errs towards calling a receiver tested: it does not ask whether the call is
+inside the branch the test guards. It began as rule C2 of
+adr/proposals/checker-widening s23, which caught each of the 59 call sites on vscode
+where the compiler names fewer declarations than the union gives, and was widened after
+a review of the first build stored eleven wrong edges with forms C2 does not read (D198).
+A method of `R` that asserts `this is X`, called as a statement (`R.assertExec();
+R.own()`), is not read as a test, and the compiler does not narrow a union receiver by
+it either (run on TypeScript 5.9.3). No form is known that the rule misses; it is a list
+of forms and not a proof. The measured results are in
+`adr/proposals/checker-widening/PROPOSAL.md`, "Step 2, several edges for one call: built".
+
+A union behind a name is opened only for a call written on the receiver: the alias's
+members are each walked as below, one that is itself such a union is opened in turn, and
+an alias of one name (`type Mine = Ctx`, `type C = Ctx & { extra(): void }` for a method
+the object type does not name) is read through to it. A union reached in the middle of a
+chain (`a.b.m()` where `b` is declared with one), a union of class sides
+(`typeof A | typeof B`) and an alias of an intersection of two names still end with no
+edge unless every member leads to one declaration.
+
+For a union written in the annotation the extractor writes one call record for each
+name, each carrying the union in `oneOf`, and the writer stores the edge when all of
+them are placed on one row. A union behind an alias is stored as `ONE_OF` edges from
+the alias to each member, when every member is one name; `null` and `undefined` are
+left out, and `type M = X | undefined` is made of `X`. The walk for a member takes the
+members of a `ONE_OF` row together and ends with no edge unless all agree (the rule
+above for several declarations is the writer's, applied after this walk has found
+nothing). Where every member leads to one declaration, a guard
+that narrows the receiver to some of the members does not change the answer. A guard that narrows it to a subclass which is not
+in the union and declares the method again does (`if (x instanceof Sub) x.m()`), and the
+edge is then to the declared type's method, as it is for a receiver declared with one
+class. In an annotation that is an intersection, a union among the members is passed
+over like a member that names no class: `(Exec | Load) & Extra` is read as `Extra`.
+
+**A call through a chain of members.** `a.b.m()`, `this.ctx.repo.find()`,
+`new Holder().tool.run()`, `Registry.shared.get()`, `this.makeRepo().find()`,
+`(await this.connect()).query()`. What the chain starts at (a name,
+`this`, a `new X()`) is placed by the rule that reads it with no chain. Each member
+after it is read by what its declaration says it is, which is stored when the
+declaring file is indexed (`member_types`): a field or an interface's property
+annotated with one type, a field with no annotation set from `new X()`, a constructor
+parameter property, a getter by its return type, and a method by its return type,
+stored as what calling it gives and apart from what reading it gives. `X | undefined`
+is `X`, as for a receiver. A type written inside the library's `Promise<…>` is stored
+as that type and marked: it is what the member gives once awaited. A type written
+`this` is stored as such, and is the type the member was read on, which may be below
+the one that declares it; a static member stores none. A method declared more than
+once (overloads, in a class or an interface) is read by its signatures and stores a
+type only when all of them say the same one; `m`, `'m'` and `['m']` are one method.
+No method of a body stores a return type when the file declares another class or
+interface of the owner's name, which may declare the method again, or when the body
+has a method under a computed name that is not a string written out. An intersection
+is read for a member's type only when its first part names a class: `T & X` and
+`this & X` store nothing (D184). Each part after the first that is one type with a row
+is stored too, in the order written (`helpers: A & B & C` stores three rows), up to the
+first part that is not: an object type, a union, a type parameter, a name with no row,
+and the library's `Pick<…>` and `Omit<…>`, which leave members out. An intersection in
+parentheses is its parts (`A & (B & C)` is three). One whose first part is `Pick<…>` or
+`Omit<…>` stores nothing: a member it leaves out is another part's (D204).
+A value read from such a member is every part stored: the next member of the chain, or
+the method called, is the first part's that declares it, each part asked with the rows
+above it before the next, and a part that declares it as a field ends the walk with no
+edge. The compiler has the call at every part that declares the method, so where two
+do, the pair of the later one is lacking. A method only a part that was not stored
+declares gets no edge. An awaited value of several parts is asked for a `then` on
+every part stored (D205). The parts of a type inside `Promise<…>` are not stored: it is
+read by its first part, as before 2026-10-12. A member whose type is a union of two,
+an array, a type parameter (its constraint is what it is inside the declaration, not
+outside it), a type predicate, or a name with no row stores nothing. A class in a JavaScript file stores nothing either: what a
+member is there can be said by an assignment to `this.a` or by a JSDoc tag, and
+neither is read (D181). `this.f.m()` where the class has no annotation of its own
+for `f` is read the same way: `f` is a member of what `this` is, inherited or declared
+by the type a `this` parameter names.
+
+The writer starts at the row of the receiver's type and, for each member in turn,
+takes the type stored for it on that row, or on the nearest row above that declares
+it, by the walk an inherited method is found by. A row that declares the member with
+no stored type ends the walk with no edge: it is the nearest declaration, and a type
+stored further up is not what the member is. A row declares a member under a quoted
+name (`'a'`) as under a plain one (D179). A field with a computed name, and a
+namespace of a class's name for its static side (D180), are members nobody can name:
+a row that has one ends every walk that reaches it, a walk for a method included. A
+method under a quoted or a computed name is listed with the fields in the same way,
+its row being named as it is written and not found by the name (D183). In
+a JavaScript file a name assigned as `this.a = …` in a class body is a field of the
+class. The method is then looked for on the last
+row as on any receiver's type. `a?.b`, `a!.b` and `(a.b)` are read as `a.b`.
+
+A step that is a call (`a.b().m()`) takes the type stored for calling the member, and
+a step that is not takes the type stored for reading it: a field that is called and a
+method that is read end the walk. A type marked as inside a promise is taken only
+when the step is awaited (`(await a.b()).m()`, `(await a.ready).m()`); `a.b().m()` on
+such a member has no edge. An awaited step whose type is not inside a promise is
+read as if it were not awaited, unless the type or a type above it declares a `then`
+or has a parent with no row: awaiting such a value gives what its `then` says, and
+the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>().m()`
+(D103), is an `await` of the whole expression and of no step; in
+`(await a.b<T>().c()).m()` it is on a step the grammar does not say, and the chain is
+not read. A computed member (`a[k]`), a call of anything but a
+member or a function named where it is called (`a.b()().m()`, `(x ? f : g)().m()`),
+an `await` of what the chain starts at, a chain
+that starts at a namespace import, and a receiver declared with a union are not read.
+
+Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
+edge. An incremental run resolves the file again when the file of one of those rows is
+written or deleted, when the member types an owner stores change because its own file
+was resolved again, and when a row's parents change. As with a receiver declared with
+one class, the edge is to the method of the declared type: a field declared `Base`
+that holds a `Sub` at the call has the edge to `Base`'s method.
+
+**A call on a local constant.** `const repo = this.ctx.repo; repo.find()` and
+`const { repo } = this.ctx; repo.find()`. A `const` of a function body with no
+annotation is what it was set from wherever it is read, so a call on it is read as a
+call on that expression, by the rules above: `const t = m.make(); t.run()` as
+`m.make().run()`, `const t = await m.later(); t.run()` as `(await m.later()).run()`.
+A name an object pattern takes out is the member of that name, read as a field:
+`const { a: { b } } = x; b.m()` as `x.a.b.m()`. The expression may be a name, `this`,
+a chain as above, `(x)` and `x!`, or another such constant,
+four deep at most. A name destructured in the parameter list of the function itself,
+from a parameter annotated with one type (`function f({ repo }: Ctx)`), is read the
+same way from that type. The extractor writes the call out with the chain it stands
+for; nothing more is stored, and the walk is the one above.
+
+No edge is stored through a `let` or a `var`, which may hold something else at the
+call; through a constant that is annotated, which has the type the annotation says
+(`const q: Base = this.sub()`), or that has a JSDoc `@type` before its declaration
+or before its value (D188); through a name with a default, a rest, an element of an
+array pattern, or a name under a computed or a quoted key; through a value of another
+form (a conditional, `a ?? b`, a cast, a call of a function); through a destructured
+parameter annotated with an intersection (D187); or for `(await t).m()` on such a
+name (D185). The name the expression starts at has to be the same declaration where
+the call is as where the constant is: the expression is read where the call is, and a
+block or a callback between the two that declares the name again ends it with no
+edge, though the constant holds what it held. A constant narrowed before the call
+(`if (t instanceof Sub) t.m()`, `if (editor.hasModel()) editor.getModel()`) has the
+edge to the declared type's method, as a parameter does. A constant at the top level
+of a file, and one imported, are not read this way.
+
+**A call on what a function returns, and on a constant another file exports.**
+`makeRepo().find()`, `(await connect()).query()`, `const repo = makeRepo();
+repo.find()`, and `Container.get(X)` where another file has `export const Container =
+new ContainerClass()`.
+
+A function at the top level of a file stores the one type its return type names, as a
+method does and by the same reading (`member_types`, on the function's row, under the
+empty member name): a declaration, a `declare function`, and a constant set to an
+arrow function or a function expression when the constant has no annotation of its
+own. A function with overloads is read by its signatures and stores a type only when
+all say the same one. A call of a function the file imports or declares, written
+where a chain starts, is then the first step of the chain (resolution `return_type`):
+the name is read as a bare call of it is, so a local, a parameter and a nested
+function of that name are not the function. A return type inside `Promise<…>` is
+taken only when the call is awaited. Nothing is stored for a function in a JavaScript
+file, for a function with no return type written, or for one whose return type is a
+union of two, an array, a type parameter, a type predicate or `this`.
+
+An exported `const` stores the one type it is declared with, in `constant_types`
+under its file and name, since a constant has no row: the type its annotation names,
+or the class of the `new X()` it is set to when it has no annotation. The names
+of every file's constants are stored before any type is placed, since a constant a
+barrel exports hides a class of the name behind its `export *`, whichever of the
+files is stored first (D207). No type is
+stored for a `let` or a `var`, for a constant set to anything else (a call, a cast,
+an object), for one annotated with a union of two, an array or a promise, for one
+exported in a list (`export { x }`), or in a JavaScript file. Each of those is
+stored with no type, as is every other name a file exports that has no row (a
+destructured name, a namespace, `export * as name`, `export import`): the file
+exports the name, and an `export *` does not supply a name the file exports itself.
+So no lookup of a name, for a call, an import or a type, goes behind the stars of a
+file that has the name here, and none finds it behind stars that reach such a file.
+A name the file also exports a declaration under (`export const X` beside `export
+type X`) is not stored: the declaration's row is what an importer finds, and a call
+on the constant gets no edge. A call written `X.m()`
+or `X.a.m()`, where `X` is a name the file imports and the module has no class or
+function of that name, is read as a call on the constant: on the instance side of
+its type, and from there as any chain. The constant is the one the module's own file
+exports; when that file exports nothing of the name, the one behind its `export *`
+rows, and only when a single file behind them exports anything of the name. A file
+that passes the name on with `export { X } from` is not followed. A constant of the
+calling file itself is read where it is declared, by the rules for a local.
+
+**A call that returns what the class it is given constructs.** `Container.get(Repo).find()`
+and `const repo = Container.get(Repo); repo.find()`, where the method is declared
+`get<T>(type: Constructable<T>): T`.
+
+A method or a top-level function stores the position of one parameter in place of a
+type (`member_types.argument`) when all of this is written in its own file: its
+return type is one of its own type parameters `T`; that parameter's annotation is a
+constructor of `T` and of nothing else, which is `new (…) => T`, the same with
+`abstract`, a union of those, or a type alias declared at the top level of the same
+file, with one type parameter, that is one of those, applied to `T` (aliases are
+read four deep); and `T` is written nowhere else in the parameter list, which is
+another parameter's annotation or default value, a `this` parameter, and what the
+constructor takes. It is declared one way: a method or function with two signatures
+stores no position, and is read by its return type as any other (one form, below, is
+read beside other signatures). A `this` parameter
+takes no position. No position is stored where the return type is `T[]` or
+`Promise<T>`, where `T` is the class's parameter and not the method's, or where the
+alias is imported.
+
+A call in a chain carries the bare names written as its arguments, by position:
+a name the file imports, by its import (one a function takes from `await import()`
+among them), and any other name that is no local and no parameter where it is
+written, as one the file may declare. A call that writes
+its type arguments (`get<Base>(Repo)`) carries none, since they say what it
+returns, and neither does one with a spread among its arguments. When the walk
+reaches a member stored with a position, it places the name at that position as a
+value in the calling file, and goes on from the instance side of that row when it
+is a class. A function, an interface, and a constant, which has no row, give no
+edge. The class is kept in `chain_reads` like any other row the walk
+passes.
+
+The same position is stored for one more declared form, the one vscode's
+`createInstance` has: `f<C extends new (…) => unknown, R extends InstanceType<C>>(ctor:
+C, …): R`. The return type is a type parameter `R` that no parameter names and that has
+no default; its constraint is `InstanceType<C>`, with `InstanceType` not a name the
+file declares or imports; `C` is another type parameter whose constraint is a
+constructor type (`abstract` or not); exactly one parameter is annotated `C` and
+nothing else, and `C` is written in no other parameter except inside the library's
+`ConstructorParameters<…>`, which says what the rest of the call is given.
+
+This form alone is read where the method or function is declared several ways. Every
+signature that has the form takes the class at the same position. Every other
+signature, before or after, has no parameter at that position and no rest parameter;
+or, one of them at most, has a parameter there annotated with one named type, written
+bare or with type arguments (`Desc<T>`), or through a namespace the file imports
+(`descriptors.SyncDescriptor0<T>`, as vscode's `createInstance` has it). A type written
+around the name (`Omit<Desc, 'a'>`, `Partial<Desc>`, `Desc | undefined`, `Desc & X`),
+a type parameter, and anything else stores no position (D209, D211).
+
+The named type is then asked, in its own file, whether a class can be given as it. The
+record names that type in place of the owner (`TypedMember.unlessGiven`), it is placed
+as any type the file names, and the position is stored only when the row is a class or
+an interface with a field that a value of it must have and a class does not have of
+itself: one not declared with `?`, and not `name`, `length`, `prototype` or another
+member of every function. An interface declared more than once in its file needs what
+any of the declarations does. An alias is not asked, nor a type with no row, and
+methods are not counted. Which instance fields are optional is kept with the field
+names (`symbols.fields.optional`) and is part of what a file exports, so the members
+of the files that import the type are stored again when a field comes to be optional.
+
+One case is knowingly read wrong: a class that has, or inherits, a static member of
+the needed field's name fits the other signature, and the call is still followed to
+the class (s44: 0 of 2,987 calls in vscode).
+
+**A call that returns the value it is given.** `this.register(new Emitter()).fire()`
+and `const e = this.register(new Emitter()); e.fire()`, where the method is declared
+`register<T>(o: T): T`.
+
+A method or a top-level function stores the position of one parameter, marked as
+returned as it is (`member_types.argument` with `is_self`), under the conditions of a
+parameter that takes a constructor, with the parameter's annotation being `T` and
+nothing else: not `T | undefined`, not `T[]`, not a constraint's name. `T` is written
+in no other parameter and in no `this` parameter, and the function is declared one
+way.
+
+A call in a chain carries, beside the bare names, each argument written `new X(…)`
+with `X` a bare name, as the name `X` marked as constructed, read where it is
+written as a bare name is. `new ns.X()` is carried as nothing. When the walk reaches
+a member stored this way, it places the name at that position as a value in the
+calling file and goes on from the instance side of that row when it is a class and
+the argument is marked as constructed. A bare name there gives no edge: nothing the
+caller's file writes says what the value is. The two kinds of argument are kept
+apart both ways: `new X()` given to a parameter that takes a constructor, or one
+that takes a constant made for a type, gives no edge either.
+
+An argument written as a call (`this.register(this.inst.createInstance(Tool)).run()`,
+`s.add(m.make()).run()`) is carried as the chain a method called on it would be placed
+through: the class its receiver is placed at by the file's own rules, the members read
+from there, and the call itself as the last of them, with its own arguments read the
+same way. When the walk reaches a member that returns that position as it is, it walks
+the argument's chain and goes on from the value that leads to; where that chain has a
+member with no stored type, there is no edge. The rows read on the way are read by the
+calling file, so a change of what the inner call returns places the outer call again.
+Every name in it is held to the place the chain is read from, as a constant's are:
+it is carried as nothing when a name it reaches is another declaration's there than
+where it is written (a constant read from a nested function with a parameter of the
+name, D213), when it is awaited, parenthesized or cast, and when it stands in a
+field's initializer and starts at anything but `this` (the initializer is in the
+class's scope and the call that reads the field is in a method's). A call site reads
+at most 64 calls given as arguments, one inside or set from another included; past
+that an argument is carried as nothing (D214). A call given where a class or a
+constant made for a type is read gives no edge.
+
+**A call that returns what the constant it is given was made for.**
+`accessor.get(IStore).read()` and `const store = accessor.get(IStore); store.read()`,
+where the method is declared `get<T>(id: ServiceIdentifier<T>): T` and the constant
+`const IStore = createDecorator<IStore>('store')`, with
+`createDecorator<T>(id: string): ServiceIdentifier<T>`. Three things are stored, each
+by the file that writes it, and the walk puts them together.
+
+- *The function that makes the value.* A top-level function with one type parameter
+  `T` whose return type is a generic type written with `T` as one whole type argument,
+  and with `T` nowhere else in them (`Ref<T>`, `Pair<string, T>`; not `Ref<T[]>`, not
+  `Pair<T, T>`), stores the place of that type argument beside its return type
+  (`member_types.type_argument`). It is declared one way: with two signatures it stores
+  the return type alone.
+- *The constant.* A `const` at the top level set to a call of a function by its bare
+  name, with one type argument written that is one named type, and with no annotation,
+  stores the function's row and the type's (`made_constants`), each placed by the
+  constant's own file. A constant with an annotation is what the annotation says and is
+  not stored; neither is one set to `ns.make<X>()`, to `await …`, or declared with `let`.
+- *The function the value is given to.* A method or a top-level function stores the
+  position of one parameter, the generic type it is annotated with and the place of
+  `T` among that type's arguments, under the conditions of a parameter that takes a
+  constructor: the return type is one of its own type parameters `T`, `T` is written
+  in no other parameter, and it is declared one way.
+
+When the walk reaches a member stored this way, it reads the bare name at that
+position of the call as a constant: one of the calling file when the file does not
+import the name, and otherwise the one the module's file exports, or the one of the
+single file behind its `export *` rows that exports anything of the name. A module
+whose file exports something else under the name (a value with a row, a re-export by
+name, a constant not made this way) gives none, and neither do two files behind the
+stars. An interface of the constant's own name in its file is not something else:
+the name is then both, and a call is given the value. The walk goes on from the type
+the constant was made for when the function that made it is stored as returning the
+same generic type, by its row, with its type argument at the same place, and that
+type is an interface or a class. Through those the compiler infers `T` from the type
+argument whatever the type holds, and whether or not `T` has a default or a
+constraint. Through an alias it infers from what the alias stands for, and no alias
+is read: `type Token<T> = string | symbol` gives it nothing, so the call returns the
+default of `T`, its constraint, or `unknown`; `type Keys<T> = keyof T` gives a type
+no row has; and `type Tag<T> = { readonly tag: string }`, through which it does infer
+the type argument, is given up with them (D195).
+
+Not read: a constant re-exported by name (`export { ref } from`), or exported in a
+list after it is declared; a constant made by a function with two type parameters;
+a value given as anything but a bare name; and a parameter that takes the value in
+a callback with no annotation (`run((accessor) => accessor.get(IStore).read())`),
+whose type is the caller's to say.
+
+An incremental run finds the files to resolve again as for any stored type. The
+constant's file is one that holds a reference into the function's file and the
+type's (`findFilesWithEdgesInto`); the function's row is among those the walk read
+(`chain_reads`); and a constant whose stored function or type changes, appears or
+goes has its importers resolved again by its name, as a constant with a stored type
+has.
+
+**A call of a constant bound to a method.** `export const isEqual =
+extUri.isEqual.bind(extUri)`, called as `isEqual(a, b)` or, through a namespace
+import, `resources.isEqual(a, b)`.
+
+A `const` at the top level of a TypeScript file, with no annotation, set to
+`X.m.bind(X)` stores the type of `X` and the name `m` (`bound_constants`), exported
+or not. `X` is one `const` at the top level of the same file that says the one
+type it is as an exported constant does: by its annotation, or by `new C()` with
+`C` a bare name when it has none. The type is placed by the constant's own file and
+has to be a class, an interface or a type alias when an annotation names it, and a
+class when `new C()` does: an interface of the name says nothing of what a value
+`C` constructs, which may be a constant set to another class (D206).
+
+A call of a bare name that no function, class or other row answers is then read as
+a call of the constant: the file's own when the file does not import the name, and
+otherwise the one the module's file exports, or the one of the single file behind
+its `export *` rows that exports anything of the name, as a made constant is found.
+The edge goes to the method `m` of the stored type or of the nearest type above it
+that declares it, as for a call on any value of the type, and a field of the name
+on the way gives none. The type's row and each row asked above it are kept in
+`chain_reads`.
+
+Not read: `.bind(X, 1)`, which is another function; `.bind(Y)` and `.bind()`;
+`X` declared with `let`, imported, a parameter, annotated with a union of two
+types (`C | undefined` and `C | null` are read as `C`) or with an intersection,
+whatever its parts, or set from `new ns.C()`; `X.a.m.bind(X.a)`; `C.m.bind(C)` on
+a class;
+`X?.m`, `X['m']`; a constant with an annotation, declared with `let`, set to
+`await …`, or exported in a list after it is declared; a name taken out of the
+call (`const f = run; f()`); and a JavaScript file. An accessor has a method's row
+and is not told apart: `const got = tool.got.bind(tool)` where `got` is a getter
+stores an edge from a caller of `got()` to the getter, which ran where the constant
+was bound and not at the call. A method declared with a `this` parameter gets its
+edge too; the compiler gives the bound constant a signature with no declaration
+there, and the scorecard leaves the pair unjudged.
+
+An incremental run finds the files to resolve again as for a made constant: the
+constant's file holds a reference into the type's file, the type's row is among
+those the caller's walk read, and a constant whose stored type or method changes,
+appears or goes has its importers resolved again by its name.
+
+An incremental run resolves the importers of a constant's name again when the type
+stored for it changes, appears or goes, whether its file was written or only resolved
+again. The names stored here are part of what a file exports, for the repair of an
+incremental index, as its declarations are, so their importers are also found when a name appears or
+goes, and when a barrel's `export *` rows change which file a name comes from.
+
+Some edges this writes differ from the compiler's. One kind is kept. When the receiver is narrowed to
+a subtype that declares the method again (`if (editor.hasModel()) editor.getModel()`
+with `hasModel(): this is ActiveEditor`), the compiler's target is the subtype's
+method and the edge goes to the method of the declared type. The declared type's
+method is the one the subtype's overrides, and the edge is kept
+(adr/proposals/checker-widening, "A row for each method of an interface, built").
+The others are defects, open. A member that a module augmentation in another file
+declares (`declare module './x' { interface X { make(): Other } }`) is not seen, so a
+call of it and a chain through it are read by the declarations in `X`'s own file
+(D186). `(await x).m()` with no chain is read as `x.m()` even where the type of
+`x` has a `then` (D185). And an interface that shares its name with a constant holding a class expression
+(`interface E { on(): void }` beside `const E = class { on() {} }`) takes the calls
+on an instance of that class, which are the class expression's to the compiler; the
+two differ only when the class's instances are not of the interface's type.
+
+**A `this` parameter.** A function may say what its `this` is:
+`function run(this: Context)`, or `execute(this: Context)` as a method. `this.m()` in
+it, and in an arrow inside it, is then a call on a receiver of that type, with the
+`resolution` of any other annotated parameter (`parameter_type`). A parameter that is
+only defaulted to `this` (`self = this`) is not one. A member of a member of the
+parameter's type (`this.helpers.request()`) is not read.
+
+What the type is, is read from its shape and not from its words (D171). `X` and
+`X<…>` are an instance of `X`; `Readonly<X>`, `Required<X>`, `Partial<X>`,
+`NonNullable<X>`, `Pick<X, …>` and `Omit<X, …>` are what `X` is; `typeof X` is the
+class `X` itself, and a call on it is stored as one written on the class
+(`static_method`); `InstanceType<typeof X>` is an instance again; a type parameter is
+what it is constrained to, and nothing when it has no constraint; the `this` type is
+the class the method is written in; `X | undefined` and `X | null` are `X`; an
+intersection is read by its first member that names a class, which is where the
+compiler reads a method two members declare (`Record<…>` names none). A method only
+a later member declares then has no edge. An object type that names a member, written
+before that class (`{ run(): void } & X`), is where the compiler reads it, and has no
+row: the intersection is then no class (D182). `{ new (): T } & typeof X` names no
+member and is read as `typeof X`. A union of two types, an object type, a
+constructor type and `typeof a.B` are no one class, and `this.m()` then has no edge.
+The names are read where they are written: a wrapper is the file's and not the
+library's when the file imports the name or declares a type of it at top level, and the name after
+`typeof` is not the class when a parameter of the function has the name.
+
+In a method, `this` is left as it is in any other method of the class only when the
+type names that class on the method's own side: an instance in an instance method
+(`this: Foo`, `Readonly<this>`, `Foo & { x: number }`), the class in a static one
+(`{ new (): T } & typeof BaseEntity`, `<T extends typeof Foo>(this: T)`). Any other
+type takes the class's place (D170): `execute(this: Context)` calls `Context`'s
+methods, `static of(this: Model)` the instance methods of `Model`,
+`run(this: typeof Model)` its statics, `static wrapped(this: Holder<typeof Model>)`
+the methods of `Holder`, and `mixed(this: Mixin & Model)` those of `Mixin`.
+
+A field (`this.field.m()`) is read while `this` is the class the method is written
+in, and on the side `this` is: a static field in a static method, in a static
+field's initializer or under `this: typeof C`, an instance field otherwise (D172). A
+constructor's parameter property is an instance field.
+
+**What a field or a parameter holds.** The annotation of a field, a parameter
+property, a parameter or a nested function's parameter is read as the type of a
+`this` parameter is, above, and binds the name when it is an instance of one class:
+`X`, `X | null`, `X | undefined`, `(X)`, `Readonly<X>`, a type parameter constrained
+to `X`. A union of two types, an object type and `typeof X` bind nothing (a binding
+has no side to say "the class itself"). A field with no annotation that is set from
+`new X()` is an `X`; one set from anything else binds nothing, and an annotation
+is read in place of the initializer when a field has both. A constructor parameter
+is a field when it is marked with an accessibility modifier, `readonly` or
+`override`, and is also a parameter of the constructor under its bare name.
+
+**A member of an object type written in the annotation** (L4). A parameter, a field or
+a parameter property annotated with an object type (`o: { a: Uri }`) binds no name, as
+above, but a chain on it is read from the type: `o.a.m()` is a call on a `Uri`, as the
+call on a parameter annotated `Uri` is (`parameter_type`; `field_type` for
+`this.state.a.m()`), and `o.a.b.m()` through `{ a: { b: Uri } }` is read the same way.
+A member is read when its annotation is read as above (`a: Uri`, `a?: Uri`,
+`readonly a: Uri`, `a: Uri | undefined`, `a: Box<Uri>` as the rules read it) or is
+another object type written out. The literal is read where it is written: a parameter
+of the declaration, a field or a parameter property of the class around the call (the
+side `this` is), and not a local, a nested function's parameter, a destructured name,
+or a literal reached through a declared type's member (`interface H { ctx: { a: Uri } }`).
+A name the type or the class body declares twice, a method signature, an index
+signature, a union or an intersection of literals (`{ a: Uri } | undefined`), a member
+typed by a union of two, an array, a type parameter or `Promise<…>`, and a step that
+is called or awaited have no edge. A member typed by a union alias is read as a
+parameter of that alias is, with the same exception for a receiver tested before the
+call. A literal in a type alias (`type T = { a: Uri }`) is read, as before, by the
+alias's members.
+
+A field with no annotation that is set from a call written on `this`
+(`private readonly onDone = this.register(new Emitter())`) is read, at
+`this.onDone.fire()`, as that call with the method after it: the chain
+`this.register(new Emitter()).fire()`, placed by the rules for a chain. This is done
+in the class that declares the field, on the side the field is on, and while `this`
+is the class: not in a subclass, where the field is a member of what `this` is and
+has no stored type; not under a `this` parameter that names another type; not in
+JavaScript; and not for an initializer that starts at any other name
+(`make(new X())`, `other.make(new X())`), which is read in the class's scope and not
+in the scope of the method the call is in. The one other start that is read is a call
+of a function by its bare name with no name written in its arguments
+(`private readonly count = obs(1)`): `this.count.get()` is then
+`obs(1).get()`, a method of what the function declares it returns, placed by the rules
+for a call of a function. A method that has a local or a parameter of the name, a
+nested function with a `this` of its own, and `(await this.count).get()` get no edge
+from it. The names written as the initializer's
+arguments are read with the parameters of the method the call is in: a method with a
+parameter named `Emitter` gets no edge from `this.onDone.fire()`, where the compiler
+reads the class. When the initializer is no chain the rules can read, the field is
+read as a member of what `this` is, as before.
+
+**A type name is read where it is written.** The type a parameter or a field is
+annotated with is not the file's declaration of that name when the name is a
+type parameter of a function, a method or a class around the annotation (it is then
+what the type parameter is constrained to, or nothing), or a
+class, an interface, a type alias or an enum declared in a block of a function
+around it, which names nothing and leaves the call with no edge (D169). A decorator is outside what it is on: the type parameters of a
+class are not in reach of the class's own decorators, nor those of a method in reach
+of its parameters' decorators, while a member's decorator is inside the class.
+
+The walk also stops with no edge at a class that has a field of the name, the
+receiver's own class included: `handle = () => {}`, `declare handle: …` and
+`constructor(public handle: …)` each declare `handle`, and the call runs what
+the field holds, not the method of a class above (D115). A field has no symbol
+row, so the class's row lists its field names (`symbols.fields`), static and
+instance apart: `X.m()` is stopped by a static field, every other call by an
+instance one.
+
+A file can declare one name more than once: a static and an instance method,
+a getter and a setter, an interface merged with a class or with another
+interface, a type beside a function. Each is a row of its own, and a row is
+told from another of its name by its line (D121). An edge starts at the row of
+the declaration its source line is in, and `PARENT_OF` reaches each member's
+own row. A lookup by name takes the row the use means first: a value (a class,
+a function, a method) for a call, `new` and a class's `extends`; a type (an
+interface, a type alias) for `implements`, an interface's `extends` and a
+parameter's type. It takes the other when the one meant has no row, as for a
+type beside a constant that is not a function. `mast_callers` and
+`mast_rename_impact` answer for every row of the name in the file of the first.
+
+A static and an instance member of one name are two members (D118). A call
+written on the class (`X.m()`), and `this.m()` or `super.m()` written in a
+static method, reach static methods only; every other call reaches instance
+methods only. A method of the other side neither takes the call nor ends the
+walk, so `k.save()` passes a `static save()` on `K` and goes to `save()` on
+the class above. The symbol row of a method says which it is
+(`symbols.is_static`). Measured against the TypeScript compiler on n8n
+`9d9e9bf9` (2026-10-08): 941 more call edges in `packages/cli` and 9 in
+`packages/core`, every one agreeing with the compiler and none wrong; 1,069
+more over the whole monorepo and none lost
+(`adr/proposals/inherited-call-edges/spikes/RESULTS.md`).
+
+**Construction.** `new X()` is a call of X's constructor and is stored with
+`resolution` `construction`. X is placed by the same file evidence as a bare
+call: a named import of this file, or a declaration in it. The edge's target is
+X's `constructor` symbol when the class declares one, and the class symbol
+otherwise; which exists is known only once X's file is indexed, so the choice is
+made when the edge is written (`resolveCallTarget`). `new a.B()` and any other
+non-identifier callee get no edge. This is separate from `new_expression`, which
+is a method call on a value made by `new X()`: a local `const x = new X()`, the
+expression itself, or a field with no annotation set from it.
+
+**What `new X()` makes is a class.** Wherever a value is typed by the `new X()` it
+is set to (a local, a field, an exported constant, the value a constant is bound
+from), `X` is placed as a value and has to be a class row. An interface or a type
+alias of the name gives no edge and stores no type: the value `X` is then
+something with no row, a constant set to another class or a declared variable,
+and the interface does not say what it constructs (D206). Measured with the
+compiler on vscode, nest, two packages of n8n and mast: no `new X()` of a name
+with an interface and no class makes that interface, and 3 make another type
+(`adr/proposals/checker-widening/spikes/s46-new-of-an-interface-name/`). A local
+is read by the `new` it is set to even when it is annotated, so
+`const d: I = new I()` with `I` such a name gets no edge either; an annotated
+field or constant is read by its annotation.
+
+**Static calls.** `X.make()`, where `X` is not a value bound in scope and is a
+name the file imports or declares, is stored with `resolution` `static_method`
+to the symbol `X.make` in the file that declares `X`. The extractor does not
+know that `X` is a class; an object, an enum or a function of that name has no
+symbol `X.make`, and there is then no edge. Nor is there one when `X.make` is
+an instance method. A static method the class inherits is found on the class
+that declares it, as above.
+
+`mast_callers` and `mast_rename_impact` asked about a class return the callers
+of its constructor with the callers of the class (`queryVerifiedCallers`
+follows the class's PARENT_OF edge to `X.constructor`). The callers of its
+other methods are not included; they are asked for by `X.method`.
 
 (Non-normative, D7/Stage 4) `extractEdges`/`emitCallEdges` also accept an optional
 `onCallSite` diagnostics callback, invoked once per visited call site with a closed
@@ -2204,10 +3524,17 @@ to the calling file itself; `import` is scoped to the import's own
 barrel when the resolved file doesn't declare the symbol directly, per §6.3);
 `field_type`/`parameter_type`/`new_expression` are scoped the same way via
 the receiver's type name, when that type name is itself traceable to an
-import or a same-file declaration. Only when a rule has no such evidence
-(e.g. a default/namespace import, which is not tracked as a named import) does
-resolution fall back to a global name match — a known, narrow coverage gap,
-not the general case. Prior to 2026-07-15 every rule fell back to the global
+import or a same-file declaration. For these, and for `construction`, the chain
+is followed for the type name and the member is then read from the file that
+declares the type: a member is not exported, so no re-export names it (D102).
+When a rule has no such evidence (e.g. a
+default/namespace import, which is not
+tracked as a named import; or a TypeScript lib type) there is no edge. Until
+2026-10-07 these three rules then took the first symbol with the name anywhere
+in the graph; that match was measured at 7 of 30,740 call edges on n8n and
+could not be kept correct by an incremental run, so it was removed (ledger
+D092; `adr/proposals/incremental-graph-correctness/spikes/s9-call-fallback`).
+Prior to 2026-07-15 every rule fell back to the global
 match unconditionally, so a same-named symbol in an earlier-indexed file could
 silently win a `verified_callers` edge that belonged to a different file
 (IMPLEMENTATION_PLAN_VEXP.md §P, "Shipped-resolver finding").
@@ -2221,6 +3548,118 @@ module (external, or a relative specifier that doesn't probe to a real file)
 produces no edge rather than a name-only guess. This closed the sibling of the
 same false-green class for `mast_rename_impact`'s `barrel_exports`
 (IMPLEMENTATION_PLAN_VEXP.md §P, "Sibling false-green").
+
+**Structural edges follow file evidence too, with no fallback (2026-10-06).**
+`PARENT_OF` resolves a member in its class's own file. `IMPLEMENTS`,
+`EXTENDS` and `MADE_OF` resolve the target through the file's own imports, then its own
+declarations. With neither — a built-in such as `Error` or `Record`, a default
+import — no edge is recorded. Before this, all three
+matched the name against the whole graph and took the first row, so the target
+depended on symbol ids (ledger D085).
+
+**A named import with an alias (2026-10-07, D106).** `import { Repo as R }` puts `R` in
+the file's scope, not `Repo`. `R.create()`, `new R()`, `r.find()` with `r: R`, and
+`extends R` / `implements R` reach the module's `Repo`. Anything else the file calls
+`Repo` (a declaration of its own, a global) is not the import. Each call, `extends` and
+`implements` record carries the specifier of the import that binds its first name, or says
+the file does not import it, and the resolver places it by that import alone; so two
+imports that bind one exported name from two modules each reach their own. The `imports`
+row still holds the exported name, which is what repair and `mast_rename_impact` look
+importers up by. `mast_signature` reads a parameter typed with an alias through the same
+row's `aliases` column, and answers with the declaration the import names (D114).
+
+**A name is found through any mix of star and named re-exports.** A lookup in
+a file tries a declaration there, then a named re-export there, then the files
+its `export *` rows reach, where it accepts a declaration or a named re-export
+(ledger D086). A name the file re-exports by name is not also looked for
+behind a star in the same file. A declaration counts only when its file exports
+it: a private one of the name, in the imported file or behind a star, is passed
+over, and a name nothing exports gets no edge (ledger D120).
+
+**Pass 2 is staged, so the graph does not depend on walk order.**
+`insertGraphEdges` writes every file's star rows, then `RE_EXPORTS` edges
+repeated until a round adds none, then `EXTENDS`, `MADE_OF`, `IMPLEMENTS` and `PARENT_OF`
+edges, then calls. Written file by file, a caller that sorted before its barrel
+got no edge (ledger D083), and a call of an inherited member is resolved along
+the `EXTENDS` edges, which have to be there first.
+
+**An incremental run resolves importers again.** Re-writing a file replaces its
+rows, and what other files' edges resolve to can change with it. So an
+incremental run also resolves again, without re-writing them:
+
+- every file that held an edge or a star row into a file it re-wrote or deleted
+  (ledger D081);
+- every file that imports, or re-exports by name, a name that a re-written,
+  added or deleted file gained, lost, changed the kind of, began or stopped
+  exporting, or re-exports. The
+  importer is found through its `imports` row: it names the changed file, a file
+  that reaches it through `export *` rows, or a file holding a named re-export
+  of that name. An importer of a module that resolved to no file is included
+  when a file was added (ledger D084).
+
+Each such file is parsed again, its `imports` rows are replaced, so that a
+specifier is resolved against the files that exist now, and its edges are
+cleared and inserted by the staged pass above. Checker edges are kept.
+
+A run may be given a time budget for this (`IndexOptions.edgeRepairBudgetMs`).
+The watcher and the startup run pass 2,000 ms; `mast index` and `mast_reindex`
+pass none. Files that re-export are always resolved, because other files resolve
+through them. The importing files not reached within the budget are recorded in
+the `edge_repair_pending` table and resolved by the next incremental run. While
+any are recorded, `mast_status` reports `pending_edge_repairs` and the three
+edge tools carry the count (§9.0).
+
+A read tool's query-time re-parse (§9.0) re-writes a file too, and resolves
+again in the same way, with a budget of 250 ms (ledger D080). That path takes no
+`structure.lock`, so two things differ. The re-written file and the files that
+held edges into it are recorded in `edge_repair_pending` inside the transaction
+that re-writes the file, so the write cannot commit without the record. And each
+write that follows waits at most 200 ms for another writer, as the re-write
+itself does (§7.6); if one loses that wait the work stops, the tool still
+answers, and the files stay recorded.
+
+Two more cases apply when a file is added. A relative `export *` that matched no
+indexed file is recorded in `star_reexport_unresolved`, and the barrels recorded
+there are read again, so a barrel written before the file it names gets its star
+row (ledger D090). And the files the new one stands in front of when a specifier
+is resolved (the same name with another extension, or an `index` file in a
+directory of that name) have the files holding edges into them resolved again
+(ledger D091). The same is done for the files a deleted file stood in front of
+(ledger D095).
+
+An import row says which file a specifier points at, and that depends on which
+files exist, not on any name. So every file with an import resolved to a deleted
+or shadowed file is resolved again, and when a file is added, every file with an
+in-project import that matched nothing (ledger D093).
+
+A call of an inherited member depends on every class above its receiver's, and
+the file holding it neither imports those classes nor holds an edge into them.
+So the `EXTENDS` and `MADE_OF` edges are read before the first file is re-written and again
+after each group of files is resolved. A class counts as changed when its file
+gained or lost a declaration of it or of one of its members, or when what it
+extends differs between two readings. For each changed class and every class
+that extends it, directly or not, the file declaring the class and the files
+importing its name are resolved again, including a file the run itself wrote.
+This repeats until a reading shows no change; under a budget, the files not
+reached stay recorded like any other.
+
+When a name is declared in more than one file behind a barrel's `export *`
+lines, the file with the lowest path is taken (ledger D094). The same holds
+when one file re-exports a name by name from two files (ledger D111). This is a
+fixed choice, not TypeScript's: TypeScript exports neither in the first case
+and rejects the second.
+
+A name re-exported under another (`export { a as b }`, with or without `from`)
+is recorded in `reexport_aliases`, and the importers of `b` are resolved again
+when `a` changes, through as many such re-exports as there are (ledger D112).
+
+An import under a local name (`import { a as b }`) needs nothing more: its
+import row holds `a`.
+
+Not followed, because nothing stored identifies the importer: an `export *`
+through a path alias of a file added later. A full index corrects it. (A call
+resolved without file evidence was another such case, ledger D092; no such
+edge is made any more.)
 
 ### 10.3.2 TypeScript-Checker Enrichment Pass (`mast index --checker`)
 
@@ -2238,6 +3677,12 @@ the `--checker` flag.
 - Holds exactly **one** `ts.Program` at a time, disposed before the next
   tsconfig project loads (the spike's cautionary tale: holding all programs
   alive made a "warm" re-check *slower* than cold, via GC pressure).
+- A file named by two projects is given to the one whose `tsconfig.json` is
+  deeper, and each program is
+  built from the files its project was given. A root `tsconfig.json` that names
+  every package's files again is given the few that no package names; a file it
+  names without owning is still loaded when an owned file imports it. One
+  program is not otherwise bounded in size (D153).
 - Every candidate is one of the shipped `potential_matches` pool
   (`collectPotentialMatchCandidates`, shared with `mast_callers` — never a
   second definition of "what counts as a potential match").
@@ -2252,6 +3697,27 @@ the `--checker` flag.
   resolves to a DIFFERENT declaration and is classified `resolves_to_different`
   — never written as a `checker` edge. A wrong "verified" edge is worse than no
   edge (adversarial fixtures: `src/graph/__tests__/checker-resolver.test.ts`).
+- **The caller is the declaration the call is written in.** A candidate is a
+  chunk the name occurs in or near, and a chunk's stored text runs
+  `context_lines` past its declaration. A call is looked for on the
+  declaration's own lines only, and the edge is written from the innermost
+  declaration around the call: a call in a method is the method's, and the
+  class, whose chunk spans the method, writes none (D154). A decorator on a
+  method, an accessor, a constructor or one of their parameters is that
+  member's call, as in §10.3.1. Written above a method it is on the class's
+  lines and outside the method's, so the class is the candidate that finds it,
+  and the edge is written from the class's member that starts on the line
+  below the decorator: found by its line, since a getter and a setter, or a
+  static and an instance method, share a name. When the class has no member
+  there (the decorator is in a class nested in it) no edge is written (D157).
+  The pass finds such a decorator only when the class is a potential match
+  for the name for another reason, as when a member has the decorator's name
+  in another case (`@BeforeInsert() beforeInsert()`); it reads one call per
+  candidate, the first. A decorator written before `export` is above the
+  class's own lines and is not found. The resolver (§10.3.1) is what reads
+  decorators; the pass only has to not misplace the ones it meets.
+- **`new X()` is stored as rule 9 of §10.3.1 stores it:** on `X.constructor`
+  when the class declares one, on the class otherwise (D155).
 
 **What it does to each candidate:**
 
@@ -2281,6 +3747,28 @@ the `--checker` flag.
   package's compiled `.d.ts` output (not the `.ts` source `mast` indexed) fail
   the `(file, line)` match safely — classified `resolves_to_different`, not a
   false positive, just a missed upgrade.
+
+**How long the results last.** The compiler resolves a call against the whole
+program, so what a call resolves to can change when a file that is neither end
+of the edge changes: an index file that re-exports the callee from somewhere
+else, the declaration a receiver's type comes from. The pass's edges and
+verdicts are therefore a snapshot of one tree. **Any write that changes a
+file's rows removes all of them** (`removeCheckerResults`): a `mast index` or
+`mast_reindex` that writes or deletes a file, the watcher's run, and the
+re-parse of a stale file on read (§9.0). The callers they verified are
+potential matches again until `mast index --checker` runs again. A run that
+changes nothing keeps them. `mast index` and `mast_reindex` say what they
+removed: `checker_edges_removed` and `checker_verdicts_removed` on the summary
+line and in the response, and `mast index` adds a line on stderr naming the
+command that computes them again. The watcher and the re-parse on read remove
+them without a report. A full `mast index` writes every file, so it always
+removes them (D150, D151).
+
+A `--checker` run starts by removing what the run before it stored, so an edge
+it no longer finds does not stay. It classifies without holding the write lock;
+if any file's row has changed by the time it comes to store a project's
+results, it stores nothing, removes what it had stored, prints that on stderr
+and exits 1.
 
 **Verdict staleness — the severity-zero invariant.** A verdict must not
 outlive the file content it was computed against: a stale verdict silently
@@ -2320,7 +3808,7 @@ candidates out of `potential_matches` and report honest counts in
 
 Defined in full in §7.4. Summary: a four-step ladder that brings the whole index
 (graph + FTS) online in 2–4 seconds via a Docker-baked seed index (§13.8), with all
-11 tools registered and ready to serve as soon as Step 3 completes — no tool is
+13 tools registered and ready to serve as soon as Step 3 completes — no tool is
 unavailable or degraded during startup. One *signal* does warm up: `mast_search`'s
 `unindexed_files` is served from a cached probe, and until the first measurement
 lands the count is unknown and the field is omitted (ADR 016). Step 4 then catches
@@ -2393,7 +3881,16 @@ Behaviour:
   A tool or operator that must not miss a change waits for this line.
 - A chokidar watcher covers `file_extensions` under the project root,
   respecting `exclude_patterns` **and the state directory itself** — watching
-  the state dir would self-trigger on every index write.
+  the state dir would self-trigger on every index write. A dot directory that
+  `include_dot_dirs` does not name is not watched, matching the walk. A file
+  of any other extension is not watched at all: chokidar holds one open file
+  for every file it watches, for as long as the server runs, so the server's
+  cost in open files is the number of files it indexes and not the number
+  under the root. A symbolic link below the root is not watched either,
+  whatever it points at, because the walk follows none (D160); the root
+  itself may be a link. Until D158 only the
+  events were filtered, and every file under a watched directory was held
+  open (1,026 for this repository's 219 indexed files).
 - Events are debounced (~500ms) and coalesced: rapid saves of one file collapse
   to a single entry; distinct files within the window share one batch.
 - Each batch runs the existing **incremental indexer** (§7.1) (acquiring
@@ -2409,7 +3906,9 @@ Behaviour:
 - **Degradation:** watcher construction failure (EMFILE, permissions) or
   runtime watcher errors log a warning and the server keeps serving without
   watch. `--watch` can never take down MCP serving.
-- Shutdown: the watcher closes on stdin close, SIGTERM, and SIGINT.
+- Shutdown: on stdin close, SIGTERM or SIGINT the watcher's work stops and the server
+  exits once an index run in flight has finished; the OS watches are left open (D161). A
+  second signal exits 1 at once (D259).
 
 ---
 
@@ -2606,15 +4105,20 @@ TypeScript source first and only falls back to the literal file, matching tsc's
 
 | Specifier ext | Lookup order                        |
 | ------------- | ----------------------------------- |
-| `.js`         | `.ts`, then `.tsx`, then `.js`      |
-| `.jsx`        | `.tsx`, then `.jsx`                 |
-| `.mjs`        | `.mts`, then `.mjs`                 |
-| `.cjs`        | `.cts`, then `.cjs`                 |
+| `.js`         | `.ts`, then `.tsx`, then `.js`, then `.d.ts`   |
+| `.jsx`        | `.tsx`, then `.jsx`, then `.d.ts`              |
+| `.mjs`        | `.mts`, then `.mjs`, then `.d.mts`             |
+| `.cjs`        | `.cts`, then `.cjs`, then `.d.cts`             |
 
 The source-first precedence means that when both `x.ts` and a real `x.js` exist,
 `./x.js` resolves to `x.ts` (the `.js` names the *output*). A genuine `.js` file with
-no TypeScript source still resolves to itself. Declaration files (`.d.ts`) are out of
-scope — MAST indexes implementation files. Without this rule, ESM `.js` specifiers left
+no TypeScript source still resolves to itself. A declaration file is the last
+candidate (D131): `./x` and `./x.js` name `x.d.ts` when no `x.ts`, `x.tsx`, `x.js` or
+`x.jsx` exists, ahead of a directory `x/`, and a directory names its `index.d.ts` when it
+has no other index. The same holds behind a tsconfig alias. The compiler reads `x.d.ts`
+ahead of `x.js`; mast does not, so that a JavaScript file a declaration file describes
+keeps its importers and its edges, and a type declared only in that `x.d.ts` gets no type
+context through the import. Without the substitution rule, ESM `.js` specifiers left
 `resolved_path` NULL and star re-export barrels written with `.js` produced no
 `re_export_files` rows. See the TypeScript Modules Reference, "File extension
 substitution".
@@ -2638,18 +4142,50 @@ file-first, which is what tsc does.
 
 **1. tsconfig `paths` aliases** (e.g. `@api/types` → `./src/types/index.ts`)
 
-Read the nearest `tsconfig.json` at `mast init` time using `tsconfig-paths`. Build a
-resolver function `resolveAlias(alias: string, fromFile: string): string | null` that
-is passed into Phase 1 and used wherever `resolved_path` is written to the `imports`
-table.
+Aliases are read with `tsconfig-paths` and chosen per importing file: the nearest
+`tsconfig.json` at or above the file's directory that declares `paths`, up to the
+project root. A monorepo's root `tsconfig.json` often holds only `references` while
+each package maps the same alias (`@/*`) to its own sources, so one matcher for the
+whole project resolves none of them (`docs/defects/LEDGER.md` D087). The result is
+used wherever `resolved_path` is written to the `imports` table.
+
+This is nearer to the compiler's rule, not the same:
+
+- The compiler asks which tsconfig *includes* the file. mast asks which is nearest.
+- A `tsconfig.json` with no `paths` (after `extends`) is passed over for the next one
+  up. The compiler would stop there.
+- Only files named `tsconfig.json` are read, not `tsconfig.build.json` or others.
+- Matchers are built once per process, so `mast serve` does not see an edited
+  `tsconfig.json` until it restarts.
 
 **2. pnpm workspace package names** (e.g. `@kluster-kinetic-01/shared`)
 
-Walk the workspace root `pnpm-workspace.yaml` (or `workspaces` field in root
-`package.json`) at startup. For each matched package directory, read its
-`package.json` `name` field. Build a map `{ packageName → packageDir }`. When an
-import module matches a package name, resolve to `<packageDir>/src/index.ts` (or the
-`main`/`exports` field in that package's `package.json`).
+Walk the workspace root `pnpm-workspace.yaml` at startup. For each matched package
+directory, read its `package.json`. Build a map from package name to the package's
+directory and entry points.
+
+A package's entry points (`exports`, `module`, `main`, `types`) name what its build
+writes; the index holds what the build reads. So an import resolves to the *source*
+behind the entry, whether or not the package has been built
+(`docs/defects/LEDGER.md` D100):
+
+1. Each entry in turn (`exports["."]`, `module`, `main`, `types`; for `pkg/sub`, the
+   targets of `exports["./sub"]`, then `sub` itself). If it is a TypeScript source
+   file, that file. Otherwise its first directory is replaced by `src` and leading
+   directories are dropped until a file is found: `dist/index.js`, `dist/index.d.ts`
+   and `dist/cjs/index.js` all give `src/index.ts`. For a subpath, more than the first
+   directory is dropped only when what is dropped is the directory of one of the
+   package's root entries (`dist/cjs` where `main` is `dist/cjs/index.js`): a directory
+   that names the module is kept, so `dist/testing/index.js` with no `src/testing/` has
+   no source here and does not become `src/index.ts` (D119).
+2. If no entry has a source: `main` as written, then `<packageDir>/src/index`, then
+   `<packageDir>/index`; for a subpath, `<packageDir>/<sub>` then
+   `<packageDir>/src/<sub>`.
+
+Not done: the `workspaces` field of a root `package.json` (npm and yarn workspaces);
+`outDir` and `rootDir`, so a package whose sources are not under `src/` still resolves
+to its build output once built; `exports` patterns (`"./*"`); choosing between
+`exports` conditions, since all are builds of one source.
 
 **pnpm symlink handling:** pnpm links workspace packages into `node_modules` as
 symlinks. A naive resolver may return a path under `node_modules/@pkg/shared` (the
@@ -2729,8 +4265,9 @@ This makes "why does the index look stale?" debuggable without opening
 
 **Schema-bump invalidation.** On startup (§7.4 Step 2), if
 `index.json.schema_version != CURRENT_SCHEMA_VERSION`, both the runtime state
-AND the seed are considered invalid. The state is wiped and a full reindex runs
-in the background (Step 4). The seed in `/opt/mast-seed` is not re-built —
+AND the seed are considered invalid. The writer's background reindex (Step 4)
+empties the index and runs in full. A seed of a newer version than the binary is refused
+like any other newer index. The seed in `/opt/mast-seed` is not re-built —
 that's the next image build's job — but it is ignored on this run.
 
 ### 13.10 What to Keep from mcp-vector-search (as reference only)

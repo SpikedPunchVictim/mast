@@ -1,0 +1,130 @@
+######## probe-l7: every POTENTIAL_CALL edge stored (caller > callee [resolution] one_of); indexed with dist/ of the main checkout, 18e13db working tree
+types.ts:Box.constructor > Foo [construction]
+types.ts:Runner.run > Foo [construction]
+types.ts:loadFoo > Foo [construction]
+types.ts:register > Foo [construction]
+types.ts:registerAction > Foo [construction]
+types.ts:registerAction > IAction.run [parameter_type]
+types.ts:withFoo > Foo [construction]
+use.ts:a10 > getFoos [import]
+use.ts:a8 > Foo [construction]
+use.ts:a9 > getFoos [import]
+use.ts:d1 > Runner.run [parameter_type]
+use.ts:d2 > withFoo [import]
+use.ts:d3 > Box.constructor [construction]
+use.ts:g1 > Foo [construction]
+use.ts:g1 > useG [import]
+use.ts:g2 > Foo [construction]
+use.ts:g2 > Runner.runG [parameter_type]
+use.ts:l1 > Foo.m [parameter_type]
+use.ts:l2 > Foo.m [parameter_type]
+use.ts:l3 > Foo.m [parameter_type]
+use.ts:o1 > register [import]
+use.ts:o2 > register [import]
+use.ts:o3 > registerAction [import]
+use.ts:p1 > loadFoo [import]
+use.ts:p3 > Foo.m [return_type]
+use.ts:p3 > loadFoo [import]
+use.ts:v1 > invoke [import]
+use.ts:v2 > invoke [import]
+
+######## probe-l8: every POTENTIAL_CALL edge stored (caller > callee [resolution] one_of); indexed with dist/ of the main checkout, 18e13db working tree
+types.ts:Holder > KA [construction]
+use.ts:C1 > KA [construction]
+use.ts:C1.go > KA.negate [field_type] one_of=3
+use.ts:C1.go > KB.negate [field_type] one_of=3
+use.ts:C1.go > KC.negate [field_type] one_of=3
+use.ts:C2.go > KA.negate [field_type] one_of=3
+use.ts:C2.go > KB.negate [field_type] one_of=3
+use.ts:C2.go > KC.negate [field_type] one_of=3
+use.ts:n2 > N1.only1 [parameter_type] one_of=2
+use.ts:n2 > N2.only1 [parameter_type] one_of=2
+use.ts:p1 > KA.negate [parameter_type] one_of=3
+use.ts:p1 > KB.negate [parameter_type] one_of=3
+use.ts:p1 > KC.negate [parameter_type] one_of=3
+use.ts:p3 > KA.negate [parameter_type] one_of=3
+use.ts:p3 > KB.negate [parameter_type] one_of=3
+use.ts:p3 > KC.negate [parameter_type] one_of=3
+use.ts:p4 > KA.negate [parameter_type] one_of=3
+use.ts:p4 > KB.negate [parameter_type] one_of=3
+use.ts:p4 > KC.negate [parameter_type] one_of=3
+use.ts:p5 > KA.negate [parameter_type]
+use.ts:q5 > Holder.get [parameter_type]
+use.ts:q6 > Holder.maybe [parameter_type]
+use.ts:q7 > Ctx.and [static_method]
+use.ts:q8 > Holder.get [parameter_type]
+use.ts:s1 > Sa.shared [parameter_type]
+use.ts:s2 > Sa.onlyA [parameter_type]
+use.ts:t1 > KA [construction]
+use.ts:t1 > KA.negate [new_expression]
+use2.ts:w4 > KA.negate [parameter_type]
+use2.ts:w6 > KA.negate [parameter_type] one_of=3
+use2.ts:w6 > KB.negate [parameter_type] one_of=3
+use2.ts:w6 > KC.negate [parameter_type] one_of=3
+use3.ts:U1.go > GB.getFocus [field_type] one_of=2
+use3.ts:U1.go > GBase.getFocus [field_type] one_of=2
+use3.ts:u2 > GB.getFocus [parameter_type] one_of=2
+use3.ts:u2 > GBase.getFocus [parameter_type] one_of=2
+use3.ts:u3 > GB.getFocus [parameter_type] one_of=2
+use3.ts:u3 > GBase.getFocus [parameter_type] one_of=2
+use3.ts:u4 > GBase.getFocus [parameter_type]
+use3.ts:u5 > GB.getFocus [parameter_type] one_of=2
+use3.ts:u5 > GBase.getFocus [parameter_type] one_of=2
+
+######## probe-l9: every POTENTIAL_CALL edge stored (caller > callee [resolution] one_of); indexed with dist/ of the main checkout, 18e13db working tree
+lib.ts:Box > Cls2 [construction]
+lib.ts:Box.getCls > Cls [construction]
+lib.ts:Cls > Cls2 [construction]
+lib.ts:Svc > Cls [construction]
+lib.ts:Svc.getBox > Box [construction]
+lib.ts:Svc.make > Cls2 [construction]
+lib.ts:getObj > Cls [construction]
+use.ts:C8.go > Cls2.q [this_method]
+use.ts:C8.go > Svc.make [field_type]
+use.ts:C9 > Box [construction]
+use.ts:C9.go > Box.getCls [new_expression]
+use.ts:C9.go > Cls.m [this_method]
+use.ts:N3 > Cls [construction]
+use.ts:Sub.go > Parent.base [super_method]
+use.ts:T1.go > Cls.m [this_method]
+use.ts:T2.go > Cls.m [this_method]
+use.ts:T2.go > Svc.make [field_type]
+use.ts:c1 > getAny [import]
+use.ts:c2 > getAny [import]
+use.ts:c3 > getAny [import]
+use.ts:c4 > Cls [construction]
+use.ts:c5 > Cls.m [parameter_type]
+use.ts:c6 > Cls2.q [parameter_type]
+use.ts:c6 > Svc.make [parameter_type]
+use.ts:c7 > Cls2.q [parameter_type]
+use.ts:c7 > Svc.getBox [parameter_type]
+use.ts:d1 > Cls.m [parameter_type]
+use.ts:d2 > Cls [construction]
+use.ts:e1 > mkTok [import]
+use.ts:e2 > IDisposable.dispose [return_type]
+use.ts:e2 > Tok.onMeth [return_type]
+use.ts:e2 > mkTok [import]
+use.ts:k1 > Cls2.q [parameter_type]
+use.ts:k2 > Cls2.q [parameter_type]
+use.ts:k3 > getObj [import]
+use.ts:k4 > Cls2.q [parameter_type]
+use2.ts:H.t1 > H.helper [this_method]
+use2.ts:H.t1 > Svc.make [this_method]
+use2.ts:H.t2 > H.helper [this_method]
+use2.ts:H.t3 > Svc.make [this_method]
+use2.ts:H.t7 > Svc.make [this_method]
+use2.ts:H.t9 > Svc [construction]
+use2.ts:H.t9 > Svc.getBox [new_expression]
+use3.ts:getC > Cls [construction]
+use3.ts:r1 > Cls.m [return_type]
+use3.ts:r1 > getA [same_file]
+use3.ts:r2 > Cls.m [return_type]
+use3.ts:r2 > getB [same_file]
+use3.ts:r3 > Cls.m [return_type]
+use3.ts:r3 > getC [same_file]
+use3.ts:r4 > Cls.m [return_type]
+use3.ts:r4 > getD [same_file]
+use3.ts:r5 > Cls.m [return_type]
+use3.ts:r5 > getA [same_file]
+use3.ts:r7 > Cls2.q [parameter_type]
+

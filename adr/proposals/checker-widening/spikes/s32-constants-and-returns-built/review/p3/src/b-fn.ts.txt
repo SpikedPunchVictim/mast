@@ -1,0 +1,4 @@
+import { Other } from './types.js';
+export * from './makers.js';
+const wrap = <F,>(f: F): F => f;
+export const make = wrap((): Other => new Other());

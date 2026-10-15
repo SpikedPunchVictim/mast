@@ -1,0 +1,393 @@
+shape	query	target	same_name_decls	rank_ALL	rank_CODE	docs_in_ALL_top10	ALL_n	CODE_n	D_fired
+bare	rebuildNotice	src/store/index-stamp.ts:126 rebuildNotice	1	1	1	0	2	2	1
+sig	rebuildNotice stamp	src/store/index-stamp.ts:126 rebuildNotice	1	1	1	2	10	10	1
+nbr	rebuildNotice stampedVersion index-stamp	src/store/index-stamp.ts:126 rebuildNotice	1	2	2	2	10	10	1
+bare	ChunkStore.getChunksByIds	src/store/sqliteChunkStore.ts:57 ChunkStore.getChunksByIds	3	>50	>50	2	10	10	1
+sig	ChunkStore.getChunksByIds ChunkRecord	src/store/sqliteChunkStore.ts:57 ChunkStore.getChunksByIds	3	>50	>50	1	10	10	1
+nbr	ChunkStore.getChunksByIds SqliteChunkStore chunkToRow	src/store/sqliteChunkStore.ts:57 ChunkStore.getChunksByIds	3	>50	>50	3	10	10	1
+bare	ConstantTypesTable	src/graph/db.ts:207 ConstantTypesTable	1	1	1	0	2	2	1
+nbr	ConstantTypesTable EdgeRepairPendingTable ChunksTable	src/graph/db.ts:207 ConstantTypesTable	1	3	3	1	5	4	1
+bare	ownParamNames	src/ast/extractors/typescript.ts:2770 ownParamNames	1	1	1	0	3	3	1
+nbr	ownParamNames collectClassFieldBindings	src/ast/extractors/typescript.ts:2770 ownParamNames	1	1	1	1	7	6	1
+bare	findStaleFiles	src/mcp/staleness.ts:118 findStaleFiles	1	1	1	7	10	3	1
+nbr	findStaleFiles isRetryableBusySnapshot	src/mcp/staleness.ts:118 findStaleFiles	1	2	2	4	10	6	1
+bare	registerPrimeCommand	src/cli/prime-cmd.ts:131 registerPrimeCommand	1	1	1	0	3	3	1
+sig	registerPrimeCommand Math	src/cli/prime-cmd.ts:131 registerPrimeCommand	1	1	1	0	10	10	1
+nbr	registerPrimeCommand describeDrift	src/cli/prime-cmd.ts:131 registerPrimeCommand	1	1	1	0	5	5	1
+bare	resolveInheritedMember	src/graph/populate.ts:1651 resolveInheritedMember	1	1	1	2	5	3	1
+nbr	resolveInheritedMember insertEdges FtsTable	src/graph/populate.ts:1651 resolveInheritedMember	1	3	3	0	10	10	1
+bare	DeclexSearchOptions	src/search/declex.ts:203 DeclexSearchOptions	1	1	1	1	4	3	1
+sig	DeclexSearchOptions primary_eligible_terms	src/search/declex.ts:203 DeclexSearchOptions	1	1	1	1	4	3	1
+nbr	DeclexSearchOptions matchToken isEligiblePrimaryTerm	src/search/declex.ts:203 DeclexSearchOptions	1	2	3	3	9	6	1
+bare	computeDurationPercentiles	src/telemetry/metrics.ts:168 computeDurationPercentiles	1	1	1	2	5	3	1
+sig	computeDurationPercentiles DurationPercentiles	src/telemetry/metrics.ts:168 computeDurationPercentiles	1	1	1	2	6	4	1
+nbr	computeDurationPercentiles buildResultsJson	src/telemetry/metrics.ts:168 computeDurationPercentiles	1	2	2	2	10	9	1
+bare	namesWrittenIn	src/ast/extractors/typescript.ts:3460 namesWrittenIn	1	1	1	0	2	2	1
+sig	namesWrittenIn SyntaxNode	src/ast/extractors/typescript.ts:3460 namesWrittenIn	1	1	1	0	10	10	1
+nbr	namesWrittenIn nodeChildren	src/ast/extractors/typescript.ts:3460 namesWrittenIn	1	1	1	0	10	10	1
+bare	ImportIndexLoader	src/graph/populate.ts:2526 ImportIndexLoader	1	1	1	0	8	8	1
+sig	ImportIndexLoader FileImportIndex	src/graph/populate.ts:2526 ImportIndexLoader	1	1	1	0	10	10	1
+nbr	ImportIndexLoader FileEdgeData buildFileImportIndex	src/graph/populate.ts:2526 ImportIndexLoader	1	3	3	0	10	10	1
+bare	ImportResolver	src/indexer/import-resolver.ts:89 ImportResolver	1	1	1	0	9	9	1
+sig	ImportResolver isExternal	src/indexer/import-resolver.ts:89 ImportResolver	1	1	1	0	10	10	1
+nbr	ImportResolver sourceOf	src/indexer/import-resolver.ts:89 ImportResolver	1	1	1	1	10	10	1
+bare	Harness	src/cli/hook.ts:9 Harness	1	1	1	0	10	10	1
+sig	Harness resolve node	src/cli/hook.ts:9 Harness	1	1	1	4	10	10	1
+nbr	Harness HookEvent	src/cli/hook.ts:9 Harness	1	1	1	0	10	10	1
+bare	SqliteChunkStore.getChunksByFilePath	src/store/sqliteChunkStore.ts:116 SqliteChunkStore.getChunksByFilePath	2	>50	>50	4	10	10	1
+nbr	SqliteChunkStore.getChunksByFilePath SqliteChunkStore.getChunksByIds	src/store/sqliteChunkStore.ts:116 SqliteChunkStore.getChunksByFilePath	2	>50	>50	4	10	10	1
+bare	StalenessCheckResult	src/mcp/staleness.ts:149 StalenessCheckResult	1	1	1	0	3	3	1
+nbr	StalenessCheckResult hasSqliteCode findStaleFiles	src/mcp/staleness.ts:149 StalenessCheckResult	1	2	2	2	10	9	1
+bare	unwrapAwaitedReceiver	src/ast/extractors/typescript.ts:3690 unwrapAwaitedReceiver	1	1	1	3	6	3	1
+sig	unwrapAwaitedReceiver node	src/ast/extractors/typescript.ts:3690 unwrapAwaitedReceiver	1	1	1	3	10	10	1
+nbr	unwrapAwaitedReceiver getLeadingComment	src/ast/extractors/typescript.ts:3690 unwrapAwaitedReceiver	1	1	1	0	10	10	1
+bare	EdgeBatchRunner	src/graph/populate.ts:1433 EdgeBatchRunner	1	1	1	0	3	3	1
+sig	EdgeBatchRunner work	src/graph/populate.ts:1433 EdgeBatchRunner	1	1	1	4	10	10	1
+nbr	EdgeBatchRunner populate memberSideOf	src/graph/populate.ts:1433 EdgeBatchRunner	1	1	1	3	10	10	1
+bare	synthesiseClassShell	src/ast/extractors/typescript.ts:608 synthesiseClassShell	1	1	1	0	2	2	1
+nbr	synthesiseClassShell isOnAnAwaited	src/ast/extractors/typescript.ts:608 synthesiseClassShell	1	2	2	0	5	5	1
+bare	resolveOneType	src/graph/queries.ts:554 resolveOneType	1	1	1	1	3	2	1
+sig	resolveOneType results	src/graph/queries.ts:554 resolveOneType	1	1	1	6	10	10	1
+nbr	resolveOneType SkeletonRow	src/graph/queries.ts:554 resolveOneType	1	2	2	1	5	4	1
+bare	WatchHandle	src/indexer/watcher.ts:311 WatchHandle	1	1	1	2	6	4	1
+sig	WatchHandle root FsWatcher	src/indexer/watcher.ts:311 WatchHandle	1	1	1	0	10	10	1
+nbr	WatchHandle UnwatchedEntries	src/indexer/watcher.ts:311 WatchHandle	1	2	2	3	10	7	1
+bare	methodOfConstructed	src/ast/extractors/typescript.ts:3411 methodOfConstructed	1	1	1	1	3	2	1
+sig	methodOfConstructed method ResolvedCall	src/ast/extractors/typescript.ts:3411 methodOfConstructed	1	1	1	0	10	10	1
+nbr	methodOfConstructed ParsedCallee	src/ast/extractors/typescript.ts:3411 methodOfConstructed	1	1	1	1	10	10	1
+bare	hasMastHook	src/cli/installed-artifacts.ts:43 hasMastHook	1	1	1	0	2	2	1
+sig	hasMastHook Harness	src/cli/installed-artifacts.ts:43 hasMastHook	1	1	1	0	10	10	1
+nbr	hasMastHook InstalledArtifacts	src/cli/installed-artifacts.ts:43 hasMastHook	1	2	2	0	7	7	1
+bare	emitBoundConstants	src/ast/extractors/typescript.ts:4339 emitBoundConstants	1	1	1	0	2	2	1
+sig	emitBoundConstants edges topLevel	src/ast/extractors/typescript.ts:4339 emitBoundConstants	1	1	1	0	10	10	1
+nbr	emitBoundConstants getWrappedDeclaration extractSignatures	src/ast/extractors/typescript.ts:4339 emitBoundConstants	1	2	2	0	10	10	1
+bare	resolveThroughChain	src/graph/populate.ts:1973 resolveThroughChain	1	1	1	0	2	2	1
+nbr	resolveThroughChain resolveQualifiedNameScoped populate	src/graph/populate.ts:1973 resolveThroughChain	1	1	1	1	10	10	1
+bare	resolveInFileOrReExportChain	src/graph/populate.ts:2680 resolveInFileOrReExportChain	2	3	3	4	10	6	1
+sig	resolveInFileOrReExportChain asc	src/graph/populate.ts:2680 resolveInFileOrReExportChain	2	2	2	2	10	10	1
+nbr	resolveInFileOrReExportChain rowOfMeaning FileImportIndex	src/graph/populate.ts:2680 resolveInFileOrReExportChain	2	4	4	0	10	10	1
+bare	detectInstallKind	src/cli/upgrade-cmd.ts:67 detectInstallKind	1	1	1	0	3	3	1
+sig	detectInstallKind projectRoot moduleDir	src/cli/upgrade-cmd.ts:67 detectInstallKind	1	1	1	0	10	10	1
+nbr	detectInstallKind LatestVersionLookup	src/cli/upgrade-cmd.ts:67 detectInstallKind	1	2	2	0	6	6	1
+bare	isEligiblePrimaryTerm	src/search/declex.ts:61 isEligiblePrimaryTerm	1	1	1	2	5	3	1
+sig	isEligiblePrimaryTerm term	src/search/declex.ts:61 isEligiblePrimaryTerm	1	1	1	3	10	10	1
+nbr	isEligiblePrimaryTerm escapeLikeToken DeclexSearchOptions	src/search/declex.ts:61 isEligiblePrimaryTerm	1	2	2	3	10	7	1
+bare	FusedSearchConfig	src/search/fused.ts:24 FusedSearchConfig	1	1	1	0	3	3	1
+sig	FusedSearchConfig rank	src/search/fused.ts:24 FusedSearchConfig	1	1	1	5	10	10	1
+nbr	FusedSearchConfig rrfScore gatherSuggestions	src/search/fused.ts:24 FusedSearchConfig	1	1	1	5	10	5	1
+bare	isStringArray	src/store/config.ts:123 isStringArray	1	1	1	0	4	4	1
+sig	isStringArray markdown_heading_depth	src/store/config.ts:123 isStringArray	1	1	1	2	10	10	1
+nbr	isStringArray assertProjectRootIsDirectory	src/store/config.ts:123 isStringArray	1	1	1	1	9	8	1
+bare	withoutBlock	src/cli/setup-rules.ts:56 withoutBlock	1	1	1	0	3	3	1
+sig	withoutBlock begin	src/cli/setup-rules.ts:56 withoutBlock	1	1	1	1	10	10	1
+nbr	withoutBlock setup-rules	src/cli/setup-rules.ts:56 withoutBlock	1	1	1	2	10	10	1
+bare	findChainReaders	src/graph/importer-repair.ts:531 findChainReaders	1	1	1	0	3	3	1
+nbr	findChainReaders changedExports listFilesWithUnresolvedStars	src/graph/importer-repair.ts:531 findChainReaders	1	1	1	1	7	6	1
+bare	ReResolveRecords	src/indexer/edge-repair.ts:128 ReResolveRecords	1	1	1	0	6	6	1
+nbr	ReResolveRecords edge-repair newEdgeRepairMemo	src/indexer/edge-repair.ts:128 ReResolveRecords	1	2	2	0	10	10	1
+bare	hookFilePath	src/cli/setup-command.ts:26 hookFilePath	1	1	1	0	4	4	1
+sig	hookFilePath problem	src/cli/setup-command.ts:26 hookFilePath	1	1	1	0	10	10	1
+nbr	hookFilePath HookCommandResult	src/cli/setup-command.ts:26 hookFilePath	1	2	2	0	6	6	1
+bare	isFunctionValue	src/ast/extractors/typescript.ts:792 isFunctionValue	1	1	1	2	8	6	1
+sig	isFunctionValue value	src/ast/extractors/typescript.ts:792 isFunctionValue	1	1	1	1	10	10	1
+nbr	isFunctionValue typeParameterAround	src/ast/extractors/typescript.ts:792 isFunctionValue	1	1	1	1	10	10	1
+bare	ReceiverBinding	src/ast/extractors/typescript.ts:2426 ReceiverBinding	1	1	1	0	7	7	1
+sig	ReceiverBinding found	src/ast/extractors/typescript.ts:2426 ReceiverBinding	1	1	1	2	10	10	1
+nbr	ReceiverBinding unionPartsOf chunkTypeToKind	src/ast/extractors/typescript.ts:2426 ReceiverBinding	1	2	2	0	10	10	1
+bare	ExtractedSignature	src/ast/extractors/typescript.ts:661 ExtractedSignature	1	1	1	0	7	7	1
+nbr	ExtractedSignature namedUpToTheFirstUnread dynamicImportSpecifier	src/ast/extractors/typescript.ts:661 ExtractedSignature	1	3	3	0	10	10	1
+bare	isFileUnchanged	src/indexer/index.ts:841 isFileUnchanged	1	1	1	7	10	3	1
+nbr	isFileUnchanged isIndexRunInFlight	src/indexer/index.ts:841 isFileUnchanged	1	2	2	5	10	6	1
+bare	constructsAClass	src/graph/populate.ts:2117 constructsAClass	1	1	1	1	3	2	1
+sig	constructsAClass fromFileId	src/graph/populate.ts:2117 constructsAClass	1	1	1	0	10	10	1
+nbr	constructsAClass chainKey resolveEveryMember	src/graph/populate.ts:2117 constructsAClass	1	3	3	1	7	6	1
+bare	Hierarchy	src/graph/importer-repair.ts:347 Hierarchy	1	1	1	0	10	10	1
+sig	Hierarchy parents ClassRef	src/graph/importer-repair.ts:347 Hierarchy	1	1	1	0	10	10	1
+nbr	Hierarchy readHierarchy changedExports	src/graph/importer-repair.ts:347 Hierarchy	1	3	3	0	10	10	1
+bare	resolveScopedPaths	src/search/scope.ts:82 resolveScopedPaths	1	1	1	0	3	3	1
+sig	resolveScopedPaths scope	src/search/scope.ts:82 resolveScopedPaths	1	1	1	0	10	10	1
+nbr	resolveScopedPaths compileScopeMatcher	src/search/scope.ts:82 resolveScopedPaths	1	1	1	0	5	5	1
+bare	buildResolver	src/indexer/import-resolver.ts:126 buildResolver	2	1	1	0	4	4	1
+sig	buildResolver fromFileRel	src/indexer/import-resolver.ts:126 buildResolver	2	1	1	0	7	7	1
+nbr	buildResolver resolveWorkspace	src/indexer/import-resolver.ts:126 buildResolver	2	2	2	1	6	5	1
+bare	collectClassFieldBindings	src/ast/extractors/typescript.ts:2435 collectClassFieldBindings	1	1	1	1	4	3	1
+nbr	collectClassFieldBindings ArgumentOfSignatures TypeScriptExtractor.bodyHash	src/ast/extractors/typescript.ts:2435 collectClassFieldBindings	1	4	4	0	10	10	1
+bare	PopulateFileResult	src/graph/populate.ts:43 PopulateFileResult	1	1	1	0	3	3	1
+nbr	PopulateFileResult FileIndexData	src/graph/populate.ts:43 PopulateFileResult	1	1	1	0	4	4	1
+bare	listDirectoryOnDisk	src/indexer/watcher.ts:275 listDirectoryOnDisk	1	1	1	0	3	3	1
+sig	listDirectoryOnDisk failures	src/indexer/watcher.ts:275 listDirectoryOnDisk	1	1	1	2	10	10	1
+nbr	listDirectoryOnDisk watcher findUnwatchedEntries	src/indexer/watcher.ts:275 listDirectoryOnDisk	1	2	2	1	10	10	1
+bare	LocalTypeEnvironment.recordSameFileSymbol	src/graph/local-type-env.ts:42 LocalTypeEnvironment.recordSameFileSymbol	1	>50	>50	1	10	10	1
+nbr	LocalTypeEnvironment.recordSameFileSymbol LocalTypeEnvironment.recordNamespaceImport LocalTypeEnvironment.resolveCall	src/graph/local-type-env.ts:42 LocalTypeEnvironment.recordSameFileSymbol	1	>50	>50	0	10	10	1
+bare	namespaceExportName	src/ast/extractors/typescript.ts:1700 namespaceExportName	1	1	1	0	2	2	1
+sig	namespaceExportName exportStatement	src/ast/extractors/typescript.ts:1700 namespaceExportName	1	1	1	0	3	3	1
+nbr	namespaceExportName resolveReceiver	src/ast/extractors/typescript.ts:1700 namespaceExportName	1	1	1	0	5	5	1
+bare	FileMeta	src/graph/checker-resolver.ts:537 FileMeta	1	1	1	1	4	3	1
+nbr	FileMeta Candidate RealTsProjectHandle.dispose	src/graph/checker-resolver.ts:537 FileMeta	1	2	2	1	10	10	1
+bare	walkPatterns	src/indexer/scope.ts:73 walkPatterns	1	1	1	0	3	3	1
+sig	walkPatterns dotDirs	src/indexer/scope.ts:73 walkPatterns	1	1	1	0	10	10	1
+nbr	walkPatterns InvalidDotDirError	src/indexer/scope.ts:73 walkPatterns	1	2	2	0	5	5	1
+bare	namesExportedAs	src/graph/exported-as.ts:2 namesExportedAs	1	1	1	0	4	4	1
+sig	namesExportedAs exportedAsJson	src/graph/exported-as.ts:2 namesExportedAs	1	1	1	0	4	4	1
+nbr	namesExportedAs exported-as	src/graph/exported-as.ts:2 namesExportedAs	1	1	1	0	10	10	1
+bare	isRecord	src/indexer/import-resolver.ts:579 isRecord	2	2	2	0	9	9	1
+nbr	isRecord MiscasedImport	src/indexer/import-resolver.ts:579 isRecord	2	3	3	0	10	10	1
+bare	ChunkStore.replaceChunksForFile	src/store/sqliteChunkStore.ts:52 ChunkStore.replaceChunksForFile	2	>50	>50	4	10	10	1
+sig	ChunkStore.replaceChunksForFile filePath Chunk	src/store/sqliteChunkStore.ts:52 ChunkStore.replaceChunksForFile	2	>50	>50	2	10	10	1
+nbr	ChunkStore.replaceChunksForFile SqliteChunkStore.getChunksByIds SqliteChunkStore.deleteChunksForFiles	src/store/sqliteChunkStore.ts:52 ChunkStore.replaceChunksForFile	2	>50	>50	4	10	10	1
+bare	upgradeCommandFor	src/cli/upgrade-cmd.ts:73 upgradeCommandFor	1	1	1	0	3	3	1
+sig	upgradeCommandFor startsWith rel	src/cli/upgrade-cmd.ts:73 upgradeCommandFor	1	1	1	0	10	10	1
+nbr	upgradeCommandFor buildUpgradeReport	src/cli/upgrade-cmd.ts:73 upgradeCommandFor	1	2	2	0	4	4	1
+bare	querySymbolsBySimilarity	src/graph/queries.ts:412 querySymbolsBySimilarity	1	1	1	0	2	2	1
+nbr	querySymbolsBySimilarity CheckerVerdictRow	src/graph/queries.ts:412 querySymbolsBySimilarity	1	2	2	0	4	4	1
+bare	symmetricDifference	src/graph/importer-repair.ts:96 symmetricDifference	1	1	1	0	3	3	1
+sig	symmetricDifference declared	src/graph/importer-repair.ts:96 symmetricDifference	1	1	1	0	10	10	1
+nbr	symmetricDifference classKey	src/graph/importer-repair.ts:96 symmetricDifference	1	1	1	0	10	10	1
+bare	listPendingEdgeRepairs	src/graph/importer-repair.ts:698 listPendingEdgeRepairs	1	1	1	0	3	3	1
+nbr	listPendingEdgeRepairs listFilesWithUnresolvedImports	src/graph/importer-repair.ts:698 listPendingEdgeRepairs	1	1	1	1	5	4	1
+bare	LockMetricsSink.record	src/store/lockMetrics.ts:70 LockMetricsSink.record	1	>50	>50	2	10	10	1
+sig	LockMetricsSink.record LockEvent	src/store/lockMetrics.ts:70 LockMetricsSink.record	1	>50	>50	2	10	10	1
+nbr	LockMetricsSink.record createFileLockMetricsSink LockEvent	src/store/lockMetrics.ts:70 LockMetricsSink.record	1	>50	>50	2	10	10	1
+bare	HookIo.cwd	src/cli/hook.ts:18 HookIo.cwd	1	>50	>50	5	10	10	1
+nbr	HookIo.cwd HookIo.write	src/cli/hook.ts:18 HookIo.cwd	1	>50	>50	6	10	10	1
+bare	LatestVersionLookup	src/cli/upgrade-cmd.ts:135 LatestVersionLookup	1	1	1	0	4	4	1
+nbr	LatestVersionLookup detectPackageManager UpgradeFacts	src/cli/upgrade-cmd.ts:135 LatestVersionLookup	1	2	2	0	10	10	1
+bare	serve	src/mcp/server.ts:194 serve	2	>50	15	6	10	10	0
+sig	serve ServeOptions	src/mcp/server.ts:194 serve	2	4	4	3	10	10	1
+nbr	serve isNeverIndexed server	src/mcp/server.ts:194 serve	2	42	15	5	10	10	1
+bare	escapeForDoubleQuotes	src/cli/setup-command.ts:62 escapeForDoubleQuotes	1	1	1	0	3	3	1
+sig	escapeForDoubleQuotes SHELL_SAFE	src/cli/setup-command.ts:62 escapeForDoubleQuotes	1	1	1	0	3	3	1
+nbr	escapeForDoubleQuotes SetupScope buildHookCommand	src/cli/setup-command.ts:62 escapeForDoubleQuotes	1	1	1	0	10	10	1
+bare	registerHookCommand	src/cli/hook-cmd.ts:4 registerHookCommand	1	1	1	0	2	2	1
+sig	registerHookCommand import	src/cli/hook-cmd.ts:4 registerHookCommand	1	1	1	1	10	10	1
+nbr	registerHookCommand hook-cmd	src/cli/hook-cmd.ts:4 registerHookCommand	1	1	1	3	10	10	1
+bare	LanguageExtractor.extract	src/ast/extractor.ts:92 LanguageExtractor.extract	3	>50	>50	2	10	10	1
+sig	LanguageExtractor.extract filePath src	src/ast/extractor.ts:92 LanguageExtractor.extract	3	>50	>50	2	10	10	1
+nbr	LanguageExtractor.extract FileExtraction ExtractorOptions	src/ast/extractor.ts:92 LanguageExtractor.extract	3	>50	>50	1	10	10	1
+bare	planFor	src/cli/setup-plan.ts:261 planFor	1	1	1	0	4	4	1
+sig	planFor PlanResult cursor	src/cli/setup-plan.ts:261 planFor	1	1	1	0	10	10	1
+nbr	planFor readTyped HookDef	src/cli/setup-plan.ts:261 planFor	1	3	3	0	10	10	1
+bare	pendingEdgeRepairsField	src/mcp/tools/_helpers.ts:136 pendingEdgeRepairsField	1	1	1	0	5	5	1
+nbr	pendingEdgeRepairsField extractDoc jitRefreshFile	src/mcp/tools/_helpers.ts:136 pendingEdgeRepairsField	1	2	2	1	10	10	1
+bare	Probe	src/graph/populate.ts:1767 Probe	1	1	1	2	10	10	1
+sig	Probe WalkRow row	src/graph/populate.ts:1767 Probe	1	1	1	0	10	10	1
+nbr	Probe reserveFtsBlock	src/graph/populate.ts:1767 Probe	1	2	2	2	10	10	1
+bare	registerStatusCommand	src/cli/status.ts:133 registerStatusCommand	1	1	1	0	3	3	1
+nbr	registerStatusCommand stampAdvice	src/cli/status.ts:133 registerStatusCommand	1	1	1	0	4	4	1
+bare	applyScope	src/search/declex.ts:168 applyScope	1	1	1	0	2	2	1
+nbr	applyScope deriveEligiblePrimaryTerms DeclexDiagnostics	src/search/declex.ts:168 applyScope	1	2	2	1	10	10	1
+bare	longestBareFenceBelow	src/ast/extractors/markdown.ts:196 longestBareFenceBelow	1	1	1	0	2	2	1
+sig	longestBareFenceBelow Fence fences	src/ast/extractors/markdown.ts:196 longestBareFenceBelow	1	1	1	3	10	8	1
+nbr	longestBareFenceBelow MarkdownExtractor.extractChunks frontMatterEnd	src/ast/extractors/markdown.ts:196 longestBareFenceBelow	1	3	3	2	10	8	1
+bare	clearDerivedState	src/store/derived-state.ts:27 clearDerivedState	1	1	1	0	4	4	1
+sig	clearDerivedState stateDir	src/store/derived-state.ts:27 clearDerivedState	1	1	1	0	10	10	1
+nbr	clearDerivedState derived-state	src/store/derived-state.ts:27 clearDerivedState	1	1	1	4	10	10	1
+bare	StatusReport	src/cli/status.ts:11 StatusReport	1	1	1	2	8	6	1
+sig	StatusReport indexer import	src/cli/status.ts:11 StatusReport	1	1	1	2	10	10	1
+nbr	StatusReport buildStatus status	src/cli/status.ts:11 StatusReport	1	2	2	2	10	10	1
+bare	EdgesTable	src/graph/db.ts:108 EdgesTable	1	1	1	0	2	2	1
+nbr	EdgesTable ReexportAliasesTable openDatabase	src/graph/db.ts:108 EdgesTable	1	1	1	0	10	10	1
+bare	buildChecklist	src/mcp/tools/rename-impact.ts:23 buildChecklist	1	1	1	0	2	2	1
+sig	buildChecklist verified	src/mcp/tools/rename-impact.ts:23 buildChecklist	1	1	1	2	10	10	1
+nbr	buildChecklist registerRenameImpactTool	src/mcp/tools/rename-impact.ts:23 buildChecklist	1	1	1	0	4	4	1
+bare	runCli	src/cli/program.ts:66 runCli	1	1	1	1	3	2	1
+nbr	runCli registeredCommandNames buildProgram	src/cli/program.ts:66 runCli	1	3	3	5	9	4	1
+bare	deriveEligiblePrimaryTerms	src/search/declex.ts:71 deriveEligiblePrimaryTerms	1	1	1	3	5	2	1
+nbr	deriveEligiblePrimaryTerms applyScope	src/search/declex.ts:71 deriveEligiblePrimaryTerms	1	1	1	3	7	4	1
+bare	ChunkRecord	src/store/sqliteChunkStore.ts:31 ChunkRecord	1	1	1	0	10	10	1
+nbr	ChunkRecord sqliteChunkStore SqliteChunkStore.getChunksByIds	src/store/sqliteChunkStore.ts:31 ChunkRecord	1	4	4	3	10	10	1
+bare	listFilesWithUnresolvedImports	src/graph/importer-repair.ts:583 listFilesWithUnresolvedImports	1	1	1	1	3	2	1
+nbr	listFilesWithUnresolvedImports findChainReaders listPendingEdgeRepairs	src/graph/importer-repair.ts:583 listFilesWithUnresolvedImports	1	2	2	1	8	7	1
+bare	CandidateChunkRecord	src/search/potential-matches.ts:17 CandidateChunkRecord	1	1	1	0	7	7	1
+nbr	CandidateChunkRecord potential-matches PotentialMatchCandidate	src/search/potential-matches.ts:17 CandidateChunkRecord	1	2	2	1	10	10	1
+bare	WalkedDirectory	src/cli/walk-cmd.ts:8 WalkedDirectory	1	1	1	0	2	2	1
+sig	WalkedDirectory import	src/cli/walk-cmd.ts:8 WalkedDirectory	1	1	1	1	10	10	1
+nbr	WalkedDirectory statusOfUnwalked	src/cli/walk-cmd.ts:8 WalkedDirectory	1	1	1	0	5	5	1
+bare	paramsOf	src/ast/extractors/typescript.ts:816 paramsOf	1	1	1	0	3	3	1
+nbr	paramsOf localDeclarations	src/ast/extractors/typescript.ts:816 paramsOf	1	1	1	3	8	5	1
+bare	ImportsTable	src/graph/db.ts:257 ImportsTable	1	1	1	0	3	3	1
+sig	ImportsTable source_name	src/graph/db.ts:257 ImportsTable	1	1	1	1	10	9	1
+nbr	ImportsTable SymbolKind readPragmaValue	src/graph/db.ts:257 ImportsTable	1	3	3	0	8	8	1
+bare	ResolvedImport	src/indexer/import-resolver.ts:82 ResolvedImport	1	1	1	1	7	6	1
+sig	ResolvedImport MISCASED_SAMPLE_LIMIT	src/indexer/import-resolver.ts:82 ResolvedImport	1	1	1	1	9	8	1
+nbr	ResolvedImport WorkspacePackage readWorkspaceGlobs	src/indexer/import-resolver.ts:82 ResolvedImport	1	1	1	0	10	10	1
+bare	initLockMarkers	src/store/lock.ts:62 initLockMarkers	1	1	1	0	4	4	1
+sig	initLockMarkers stateDir	src/store/lock.ts:62 initLockMarkers	1	1	1	0	10	10	1
+nbr	initLockMarkers LockCompromisedError LockType	src/store/lock.ts:62 initLockMarkers	1	3	3	0	10	10	1
+bare	stringField	src/cli/hook.ts:87 stringField	1	1	1	0	5	5	1
+sig	stringField single	src/cli/hook.ts:87 stringField	1	1	1	2	10	10	1
+nbr	stringField HookIo.readStdin	src/cli/hook.ts:87 stringField	1	2	2	0	10	10	1
+bare	LocalTypeEnvironment.namespaceModule	src/graph/local-type-env.ts:32 LocalTypeEnvironment.namespaceModule	1	>50	>50	0	10	10	1
+nbr	LocalTypeEnvironment.namespaceModule LocalTypeEnvironment.recordSameFileSymbol	src/graph/local-type-env.ts:32 LocalTypeEnvironment.namespaceModule	1	>50	>50	0	10	10	1
+bare	registerSkillCommand	src/cli/docs-cmd.ts:77 registerSkillCommand	1	1	1	0	3	3	1
+nbr	registerSkillCommand registerDocsCommand	src/cli/docs-cmd.ts:77 registerSkillCommand	1	2	2	0	4	4	1
+bare	registerRenameImpactTool	src/mcp/tools/rename-impact.ts:31 registerRenameImpactTool	2	1	1	0	4	4	1
+sig	registerRenameImpactTool join	src/mcp/tools/rename-impact.ts:31 registerRenameImpactTool	2	1	1	0	10	10	1
+nbr	registerRenameImpactTool buildChecklist	src/mcp/tools/rename-impact.ts:31 registerRenameImpactTool	2	2	2	0	4	4	1
+bare	ImportResolver.drainMiscased	src/indexer/import-resolver.ts:98 ImportResolver.drainMiscased	1	>50	>50	0	10	10	1
+sig	ImportResolver.drainMiscased MiscasedImportReport	src/indexer/import-resolver.ts:98 ImportResolver.drainMiscased	1	>50	>50	0	10	10	1
+nbr	ImportResolver.drainMiscased buildTsconfigMatchers	src/indexer/import-resolver.ts:98 ImportResolver.drainMiscased	1	>50	>50	0	10	10	1
+bare	runOwnedFile	src/cli/setup-static.ts:51 runOwnedFile	1	1	1	0	5	5	1
+nbr	runOwnedFile runWindsurf runZed	src/cli/setup-static.ts:51 runOwnedFile	1	2	2	0	6	6	1
+bare	interfaceMethodsOf	src/ast/extractors/typescript.ts:937 interfaceMethodsOf	1	1	1	0	4	4	1
+sig	interfaceMethodsOf interfaceNode	src/ast/extractors/typescript.ts:937 interfaceMethodsOf	1	1	1	0	5	5	1
+nbr	interfaceMethodsOf objectTypesOf hasPrivateModifier	src/ast/extractors/typescript.ts:937 interfaceMethodsOf	1	3	3	0	8	8	1
+bare	namespaceImportModules	src/ast/extractors/typescript.ts:1377 namespaceImportModules	1	1	1	0	3	3	1
+sig	namespaceImportModules Map	src/ast/extractors/typescript.ts:1377 namespaceImportModules	1	1	1	1	10	10	1
+nbr	namespaceImportModules withoutSpace instanceNameOf	src/ast/extractors/typescript.ts:1377 namespaceImportModules	1	2	2	0	10	10	1
+bare	ChunkStore.getAllChunks	src/store/sqliteChunkStore.ts:58 ChunkStore.getAllChunks	2	>50	>50	1	10	10	1
+sig	ChunkStore.getAllChunks ChunkRecord	src/store/sqliteChunkStore.ts:58 ChunkStore.getAllChunks	2	>50	>50	1	10	10	1
+nbr	ChunkStore.getAllChunks ChunkRecord SqliteChunkStore	src/store/sqliteChunkStore.ts:58 ChunkStore.getAllChunks	2	>50	>50	3	10	10	1
+bare	TypedMember	src/ast/types.ts:121 TypedMember	1	1	1	0	10	10	1
+sig	TypedMember TYPED_AS	src/ast/types.ts:121 TypedMember	1	2	2	0	10	10	1
+nbr	TypedMember CalledArgument SignatureResponse	src/ast/types.ts:121 TypedMember	1	4	4	0	10	10	1
+bare	queryMetricsSummaryWithPercentiles	src/telemetry/metrics.ts:198 queryMetricsSummaryWithPercentiles	1	1	1	1	3	2	1
+nbr	queryMetricsSummaryWithPercentiles metrics	src/telemetry/metrics.ts:198 queryMetricsSummaryWithPercentiles	1	1	1	1	10	10	1
+bare	ChainRoot	src/graph/populate.ts:1993 ChainRoot	1	1	1	0	4	4	1
+nbr	ChainRoot FileEdgeData returnsCarrying	src/graph/populate.ts:1993 ChainRoot	1	1	1	0	10	10	1
+bare	exportedNameOf	src/graph/queries.ts:638 exportedNameOf	1	1	1	0	2	2	1
+nbr	exportedNameOf SkeletonRow querySymbolByName	src/graph/queries.ts:638 exportedNameOf	1	1	1	1	10	10	1
+bare	EdgeType	src/graph/db.ts:920 EdgeType	1	2	2	0	10	10	1
+sig	EdgeType PARENT_OF	src/graph/db.ts:920 EdgeType	1	2	2	0	10	10	1
+nbr	EdgeType ChainReadsTable	src/graph/db.ts:920 EdgeType	1	3	3	0	10	10	1
+bare	StatusResult	src/ast/types.ts:1200 StatusResult	1	1	1	2	9	7	1
+sig	StatusResult deleted	src/ast/types.ts:1200 StatusResult	1	1	1	1	10	10	1
+nbr	StatusResult RenameImpactInput ProjectSkeletonInput	src/ast/types.ts:1200 StatusResult	1	3	3	1	10	9	1
+bare	bindsWholeModule	src/graph/importer-repair.ts:204 bindsWholeModule	1	1	1	0	2	2	1
+sig	bindsWholeModule aliasesJson	src/graph/importer-repair.ts:204 bindsWholeModule	1	1	1	0	2	2	1
+nbr	bindsWholeModule findImportersOfFiles changedExports	src/graph/importer-repair.ts:204 bindsWholeModule	1	1	1	2	7	5	1
+bare	emitAliasMemberTypes	src/ast/extractors/typescript.ts:2202 emitAliasMemberTypes	1	1	1	0	2	2	1
+sig	emitAliasMemberTypes aliasLine	src/ast/extractors/typescript.ts:2202 emitAliasMemberTypes	1	1	1	0	2	2	1
+nbr	emitAliasMemberTypes aliasPartsOf	src/ast/extractors/typescript.ts:2202 emitAliasMemberTypes	1	2	2	1	6	5	1
+bare	plural	src/cli/walk-cmd.ts:144 plural	1	1	1	1	4	3	0
+sig	plural not	src/cli/walk-cmd.ts:144 plural	1	1	1	3	10	10	0
+nbr	plural buildWalkReport	src/cli/walk-cmd.ts:144 plural	1	2	2	1	6	5	1
+bare	VerifiedCaller	src/ast/types.ts:808 VerifiedCaller	1	1	1	2	10	10	1
+sig	VerifiedCaller super_method	src/ast/types.ts:808 VerifiedCaller	1	1	1	2	10	10	1
+nbr	VerifiedCaller DependenciesResponse	src/ast/types.ts:808 VerifiedCaller	1	2	2	1	10	10	1
+bare	collectParamBindings	src/ast/extractors/typescript.ts:2645 collectParamBindings	1	1	1	2	5	3	1
+nbr	collectParamBindings parseReceiver hasFromClause	src/ast/extractors/typescript.ts:2645 collectParamBindings	1	3	3	0	10	10	1
+bare	DurationPercentiles	src/telemetry/metrics.ts:151 DurationPercentiles	1	1	1	2	6	4	1
+nbr	DurationPercentiles vacuumMetrics	src/telemetry/metrics.ts:151 DurationPercentiles	1	2	2	2	8	6	1
+bare	DeclarationSite	src/ast/types.ts:913 DeclarationSite	1	1	1	0	4	4	1
+sig	DeclarationSite file_path	src/ast/types.ts:913 DeclarationSite	1	1	1	0	10	10	1
+nbr	DeclarationSite MadeBy SearchResult	src/ast/types.ts:913 DeclarationSite	1	1	1	0	10	10	1
+bare	classSideOf	src/ast/extractors/typescript.ts:2511 classSideOf	1	1	1	2	6	4	1
+sig	classSideOf readsConstraint SyntaxNode	src/ast/extractors/typescript.ts:2511 classSideOf	1	1	1	0	10	10	1
+nbr	classSideOf isFunctionValue	src/ast/extractors/typescript.ts:2511 classSideOf	1	1	1	2	10	10	1
+bare	closingParenthesisIn	src/ast/extractors/typescript.ts:3674 closingParenthesisIn	1	1	1	0	2	2	1
+nbr	closingParenthesisIn carriedIn	src/ast/extractors/typescript.ts:3674 closingParenthesisIn	1	1	1	0	5	5	1
+bare	ExtractorOptions	src/ast/extractor.ts:59 ExtractorOptions	1	1	1	1	7	6	1
+nbr	ExtractorOptions LanguageExtractor.extract StarReExportRecord	src/ast/extractor.ts:59 ExtractorOptions	1	3	3	0	10	10	1
+bare	RealTsProjectHandle.classify	src/graph/checker-resolver.ts:304 RealTsProjectHandle.classify	2	>50	>50	3	10	9	1
+sig	RealTsProjectHandle.classify program	src/graph/checker-resolver.ts:304 RealTsProjectHandle.classify	2	>50	>50	3	10	10	1
+nbr	RealTsProjectHandle.classify indexedTreeStamp discoverTsConfigProjects	src/graph/checker-resolver.ts:304 RealTsProjectHandle.classify	2	>50	>50	1	10	10	1
+bare	parseExcludeFlag	src/cli/init.ts:37 parseExcludeFlag	1	1	1	1	3	2	1
+sig	parseExcludeFlag raw	src/cli/init.ts:37 parseExcludeFlag	1	1	1	4	10	10	1
+nbr	parseExcludeFlag normalizeExtension registerInitCommand	src/cli/init.ts:37 parseExcludeFlag	1	1	1	2	7	5	1
+bare	buildCommands	src/cli/setup-cmd.ts:72 buildCommands	1	1	1	0	3	3	1
+nbr	buildCommands SetupIo.removeFile	src/cli/setup-cmd.ts:72 buildCommands	1	2	2	0	10	10	1
+bare	ImportResolver.resolve	src/indexer/import-resolver.ts:90 ImportResolver.resolve	1	>50	>50	0	10	10	1
+sig	ImportResolver.resolve moduleSpecifier fromFileRel	src/indexer/import-resolver.ts:90 ImportResolver.resolve	1	>50	>50	0	10	10	1
+nbr	ImportResolver.resolve readPackageJson	src/indexer/import-resolver.ts:90 ImportResolver.resolve	1	>50	>50	0	10	10	1
+bare	findImportersOfNames	src/graph/importer-repair.ts:229 findImportersOfNames	1	1	1	4	7	3	1
+sig	findImportersOfNames ImporterQuery	src/graph/importer-repair.ts:229 findImportersOfNames	1	2	2	4	9	5	1
+nbr	findImportersOfNames ExportSurface countPendingEdgeRepairs	src/graph/importer-repair.ts:229 findImportersOfNames	1	3	3	0	10	10	1
+bare	rrfScore	src/search/fused.ts:20 rrfScore	1	1	1	3	5	2	1
+sig	rrfScore rank	src/search/fused.ts:20 rrfScore	1	1	1	7	10	10	1
+nbr	rrfScore dedupShellMethodCollisions	src/search/fused.ts:20 rrfScore	1	1	1	6	10	4	1
+bare	populateFile	src/graph/populate.ts:351 populateFile	1	1	1	3	10	10	1
+nbr	populateFile ImportPlacer firstAbove	src/graph/populate.ts:351 populateFile	1	3	3	0	10	10	1
+bare	UserError	src/user-error.ts:10 UserError	2	2	2	0	10	10	1
+sig	UserError Error	src/user-error.ts:10 UserError	2	2	2	0	10	10	1
+nbr	UserError user-error	src/user-error.ts:10 UserError	2	2	2	0	10	10	1
+bare	createCaptureServer	src/cli/query.ts:52 createCaptureServer	1	1	1	3	6	3	1
+sig	createCaptureServer ReadonlyMap	src/cli/query.ts:52 createCaptureServer	1	1	1	0	10	10	1
+nbr	createCaptureServer listRegisteredToolNames CapturedTool	src/cli/query.ts:52 createCaptureServer	1	1	1	3	9	6	1
+bare	extractSignatureText	src/ast/extractors/typescript.ts:646 extractSignatureText	1	1	1	0	6	6	1
+sig	extractSignatureText src node	src/ast/extractors/typescript.ts:646 extractSignatureText	1	1	1	0	10	10	1
+nbr	extractSignatureText calledArgument getDeclName	src/ast/extractors/typescript.ts:646 extractSignatureText	1	2	2	0	10	10	1
+bare	QueryError	src/cli/query.ts:26 QueryError	1	1	1	3	6	3	1
+sig	QueryError Error	src/cli/query.ts:26 QueryError	1	1	1	3	10	10	1
+nbr	QueryError RunQueryOptions	src/cli/query.ts:26 QueryError	1	1	1	3	8	5	1
+bare	Group	src/cli/setup-plan.ts:69 Group	1	1	1	4	10	10	1
+sig	Group command flatEntryShape	src/cli/setup-plan.ts:69 Group	1	2	2	0	10	10	1
+nbr	Group PlanItem FlatEntry	src/cli/setup-plan.ts:69 Group	1	2	2	0	10	10	1
+bare	FieldSource	src/ast/extractors/typescript.ts:2710 FieldSource	1	1	1	0	8	8	1
+nbr	FieldSource StarReExport	src/ast/extractors/typescript.ts:2710 FieldSource	1	1	1	0	10	10	1
+bare	FileImportIndex	src/graph/populate.ts:2490 FileImportIndex	1	1	1	0	7	7	1
+nbr	FileImportIndex orderOf	src/graph/populate.ts:2490 FileImportIndex	1	2	2	0	10	10	1
+bare	extractFile	src/ast/extract.ts:44 extractFile	1	1	1	2	10	10	1
+nbr	extractFile extractFileSignatures supportsExtension	src/ast/extract.ts:44 extractFile	1	3	3	1	10	10	1
+bare	valueThroughChain	src/graph/populate.ts:2090 valueThroughChain	2	1	1	0	3	3	1
+sig	valueThroughChain reads imports	src/graph/populate.ts:2090 valueThroughChain	2	1	1	2	10	10	1
+nbr	valueThroughChain stepsKey resolveEveryMember	src/graph/populate.ts:2090 valueThroughChain	2	3	3	0	7	7	1
+bare	findUnwatchedEntries	src/indexer/watcher.ts:224 findUnwatchedEntries	1	1	1	1	3	2	1
+sig	findUnwatchedEntries FindUnwatchedInput	src/indexer/watcher.ts:224 findUnwatchedEntries	1	1	1	1	5	4	1
+nbr	findUnwatchedEntries UnwatchedEntries	src/indexer/watcher.ts:224 findUnwatchedEntries	1	1	1	1	5	4	1
+bare	RealTsProjectResolver.loadProgram	src/graph/checker-resolver.ts:368 RealTsProjectResolver.loadProgram	2	>50	>50	0	7	7	1
+sig	RealTsProjectResolver.loadProgram projectRoot	src/graph/checker-resolver.ts:368 RealTsProjectResolver.loadProgram	2	>50	>50	0	10	10	1
+nbr	RealTsProjectResolver.loadProgram RealTsProjectHandle TsProjectResolver	src/graph/checker-resolver.ts:368 RealTsProjectResolver.loadProgram	2	>50	>50	0	7	7	1
+bare	parseChain	src/ast/extractors/typescript.ts:3619 parseChain	1	1	1	0	2	2	1
+sig	parseChain method	src/ast/extractors/typescript.ts:3619 parseChain	1	1	1	1	10	10	1
+nbr	parseChain methodNamesDeclaredElsewhere namespaceTypeOf	src/ast/extractors/typescript.ts:3619 parseChain	1	3	3	0	6	6	1
+bare	statMtimeSecondsOrFallback	src/indexer/index.ts:231 statMtimeSecondsOrFallback	1	1	1	0	3	3	1
+sig	statMtimeSecondsOrFallback fallbackSeconds	src/indexer/index.ts:231 statMtimeSecondsOrFallback	1	1	1	0	3	3	1
+nbr	statMtimeSecondsOrFallback freshnessCause	src/indexer/index.ts:231 statMtimeSecondsOrFallback	1	1	1	1	10	9	1
+bare	querySessionSummary	src/telemetry/metrics.ts:232 querySessionSummary	1	1	1	2	4	2	1
+nbr	querySessionSummary vacuumMetrics buildToolStats	src/telemetry/metrics.ts:232 querySessionSummary	1	2	2	0	10	10	1
+bare	formatSearchResults	src/cli/search-cmd.ts:69 formatSearchResults	1	1	1	2	4	2	1
+sig	formatSearchResults responseText	src/cli/search-cmd.ts:69 formatSearchResults	1	1	1	2	4	2	1
+nbr	formatSearchResults SearchHit SearchSuggestion	src/cli/search-cmd.ts:69 formatSearchResults	1	1	1	1	10	9	1
+bare	MarkdownExtractor	src/ast/extractors/markdown.ts:73 MarkdownExtractor	1	1	1	3	7	4	1
+sig	MarkdownExtractor LanguageExtractor	src/ast/extractors/markdown.ts:73 MarkdownExtractor	1	1	1	4	10	6	1
+nbr	MarkdownExtractor PushSectionOpts frontMatterEnd	src/ast/extractors/markdown.ts:73 MarkdownExtractor	1	3	3	3	10	7	1
+bare	Language	src/ast/types.ts:18 Language	2	2	2	0	10	10	1
+sig	Language doc	src/ast/types.ts:18 Language	2	1	1	5	10	10	1
+nbr	Language SearchSuggestion	src/ast/types.ts:18 Language	2	4	4	0	10	10	1
+bare	typeRefName	src/ast/extractors/typescript.ts:3719 typeRefName	1	1	1	0	4	4	1
+nbr	typeRefName emitMemberTypes collectCallSites	src/ast/extractors/typescript.ts:3719 typeRefName	1	1	1	0	10	10	1
+bare	declaredReturnOf	src/ast/extractors/typescript.ts:4124 declaredReturnOf	1	1	1	0	4	4	1
+nbr	declaredReturnOf TypeScriptExtractor.extractChunks unwrapAmbient	src/ast/extractors/typescript.ts:4124 declaredReturnOf	1	2	2	0	10	10	1
+bare	DeclexDiagnostics	src/search/declex.ts:193 DeclexDiagnostics	1	1	1	1	7	6	1
+sig	DeclexDiagnostics segment	src/search/declex.ts:193 DeclexDiagnostics	1	1	1	0	10	10	1
+nbr	DeclexDiagnostics applyScope DeclexRow	src/search/declex.ts:193 DeclexDiagnostics	1	3	3	0	10	10	1
+bare	CallSiteClassification	src/graph/checker-resolver.ts:163 CallSiteClassification	1	1	1	0	5	5	1
+sig	CallSiteClassification queriedLine	src/graph/checker-resolver.ts:163 CallSiteClassification	1	1	1	0	9	9	1
+nbr	CallSiteClassification ClassifyInput bareName	src/graph/checker-resolver.ts:163 CallSiteClassification	1	3	3	0	7	7	1
+bare	WatchPathFilter	src/indexer/watcher.ts:121 WatchPathFilter	1	1	1	0	4	4	1
+nbr	WatchPathFilter WatchScheduler.armTimer WatchScheduler.notify	src/indexer/watcher.ts:121 WatchPathFilter	1	2	2	3	10	7	1
+bare	IdentifierRow	src/ast/extractor.ts:13 IdentifierRow	1	1	1	1	10	10	1
+nbr	IdentifierRow FileExtraction LanguageExtractor.extract	src/ast/extractor.ts:13 IdentifierRow	1	3	3	1	10	10	1
+bare	loadIndexMeta	src/indexer/index.ts:1055 loadIndexMeta	1	1	1	7	9	2	1
+sig	loadIndexMeta stateDir	src/indexer/index.ts:1055 loadIndexMeta	1	1	1	1	10	10	1
+nbr	loadIndexMeta symbolSignature markIndexCleared	src/indexer/index.ts:1055 loadIndexMeta	1	3	3	1	10	9	1
+bare	objectTypesOf	src/ast/extractors/typescript.ts:2226 objectTypesOf	1	1	1	0	2	2	1
+sig	objectTypesOf SyntaxNode	src/ast/extractors/typescript.ts:2226 objectTypesOf	1	1	1	0	10	10	1
+nbr	objectTypesOf isStaticMember topLevelConstants	src/ast/extractors/typescript.ts:2226 objectTypesOf	1	1	1	0	10	10	1
+bare	membersOf	src/ast/extractors/typescript.ts:2480 membersOf	1	1	1	0	8	8	1
+nbr	membersOf namedTypeAt	src/ast/extractors/typescript.ts:2480 membersOf	1	1	1	0	10	10	1
+bare	planClaude	src/cli/setup-plan.ts:106 planClaude	1	1	1	0	3	3	1
+sig	planClaude mode	src/cli/setup-plan.ts:106 planClaude	1	1	1	5	10	10	1
+nbr	planClaude planFlat	src/cli/setup-plan.ts:106 planClaude	1	1	1	1	6	5	1
+bare	CheckerVerdictsTable	src/graph/db.ts:332 CheckerVerdictsTable	1	1	1	0	2	2	1
+nbr	CheckerVerdictsTable MastDatabase	src/graph/db.ts:332 CheckerVerdictsTable	1	2	2	0	4	4	1
+bare	recordToolCall	src/telemetry/metrics.ts:32 recordToolCall	1	1	1	4	10	10	1
+nbr	recordToolCall queryMetricsSummaryWithPercentiles	src/telemetry/metrics.ts:32 recordToolCall	1	2	2	3	10	10	1
+bare	searchIdentifierNearMiss	src/search/fts.ts:172 searchIdentifierNearMiss	1	1	1	4	6	2	1
+nbr	searchIdentifierNearMiss toFtsMatch FtsSearchRow	src/search/fts.ts:172 searchIdentifierNearMiss	1	3	3	4	10	6	1
+bare	paramsIn	src/ast/extractors/typescript.ts:3185 paramsIn	1	1	1	0	4	4	1
+nbr	paramsIn ArgumentOfSignatures	src/ast/extractors/typescript.ts:3185 paramsIn	1	3	3	0	10	10	1
+bare	FileSkeleton	src/ast/types.ts:595 FileSkeleton	1	1	1	1	4	3	1
+sig	FileSkeleton file_pattern	src/ast/types.ts:595 FileSkeleton	1	1	1	4	10	9	1
+nbr	FileSkeleton ProjectSkeletonResponse	src/ast/types.ts:595 FileSkeleton	1	2	2	1	5	4	1
+bare	ShutdownDeps.isIndexing	src/mcp/shutdown.ts:6 ShutdownDeps.isIndexing	1	>50	>50	0	4	4	1
+nbr	ShutdownDeps.isIndexing leaveWhenWorkIsDone shutdown	src/mcp/shutdown.ts:6 ShutdownDeps.isIndexing	1	>50	>50	2	7	5	1
+bare	ProjectSkeletonResponse	src/ast/types.ts:600 ProjectSkeletonResponse	1	1	1	0	3	3	1
+sig	ProjectSkeletonResponse exports	src/ast/types.ts:600 ProjectSkeletonResponse	1	1	1	1	10	10	1
+nbr	ProjectSkeletonResponse ParamEntry RelatedHint	src/ast/types.ts:600 ProjectSkeletonResponse	1	3	3	0	10	10	1
+bare	readTyped	src/cli/setup-plan.ts:78 readTyped	1	1	1	0	6	6	1
+sig	readTyped problem false	src/cli/setup-plan.ts:78 readTyped	1	1	1	0	10	10	1
+nbr	readTyped Group	src/cli/setup-plan.ts:78 readTyped	1	1	1	0	10	10	1
+bare	makerPlacedByImport	src/ast/extractors/typescript.ts:1863 makerPlacedByImport	1	1	1	0	2	2	1
+nbr	makerPlacedByImport CallSite	src/ast/extractors/typescript.ts:1863 makerPlacedByImport	1	1	1	0	10	10	1

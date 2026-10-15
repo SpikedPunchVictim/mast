@@ -1,0 +1,168 @@
+import { Tool, SubTool, SubTool2, Other, Third, Base, Box, makeSub, makeOther } from './lib/tool';
+import type { Either, Subs, Both, Lit, ToolAlias, AliasAlias, ITool } from './lib/tool';
+import { Holder, Wrapper } from './lib/holder';
+
+class P { a: Tool = new Tool(); }
+class PG { get a(): Tool { return new Tool(); } }
+
+// 1 subclass narrows with annotation
+class C01 extends P { declare a: SubTool; }
+export function w01(c: C01): void { c.a.run(); }
+// 2 subclass re-declares with no annotation
+class C02 extends P { a = makeSub(); }
+export function w02(c: C02): void { c.a.run(); }
+// 3 subclass getter, no return type
+class C03 extends PG { get a() { return new SubTool(); } }
+export function w03(c: C03): void { c.a.run(); }
+// 4 quoted name, annotation
+class C04 extends P { 'a': SubTool = new SubTool(); }
+export function w04(c: C04): void { c.a.run(); }
+// 5 quoted name, no annotation
+class C05 extends P { 'a' = makeSub(); }
+export function w05(c: C05): void { c.a.run(); }
+// 6 parameter property with a default and no annotation
+class C06 extends P { constructor(public a = makeSub()) { super(); } }
+export function w06(c: C06): void { c.a.run(); }
+// 7 abstract field
+abstract class C07 extends P { abstract a: SubTool; }
+export function w07(c: C07): void { c.a.run(); }
+// 8 interface narrows to a union
+interface I08 { a: Tool }
+interface J08 extends I08 { a: SubTool | SubTool2 }
+export function w08(j: J08): void { j.a.run(); }
+// 9 interface narrows with an alias of a union
+interface J09 extends I08 { a: Subs }
+export function w09(j: J09): void { j.a.run(); }
+// 10 interface narrows with a getter signature
+interface J10 extends I08 { get a(): SubTool }
+export function w10(j: J10): void { j.a.run(); }
+// 11 interface narrows by a type parameter
+interface J11<T extends Tool> extends I08 { a: T }
+export function w11(j: J11<SubTool>): void { j.a.run(); }
+// 12 class merged with an interface
+class C12 { a: Tool = new Tool(); }
+interface C12 { b: Other }
+export function w12(c: C12): void { c.b.run(); c.a.run(); }
+// 13 static and instance of one name
+class C13 { static a: Tool = new Tool(); a: Other = new Other(); static s(): void { this.a.run(); } i(): void { this.a.run(); } }
+export function w13a(): void { C13.a.run(); }
+export function w13b(c: C13): void { c.a.run(); }
+export function w13c(): void { new C13().a.run(); }
+// 14 static only below, instance above
+class P14 { a: Other = new Other(); }
+class C14 extends P14 { static a: Tool = new Tool(); i(): void { this.a.run(); } }
+export function w14(c: C14): void { c.a.run(); }
+// 15 instance only below, static above
+class P15 { static a: Other = new Other(); }
+class C15 extends P15 { a: Tool = new Tool(); static s(): void { this.a.run(); } }
+export function w15(): void { C15.a.run(); }
+// 16 type parameter with a constraint
+class C16<T extends Tool> { a!: T; i(): void { this.a.run(); } }
+export function w16(c: C16<SubTool>): void { c.a.run(); }
+class D16 extends C16<SubTool> { j(): void { this.a.run(); } }
+// 17 Box<T>
+class C17 { box!: Box<SubTool>; }
+export function w17a(c: C17): void { c.box.value.run(); }
+export function w17b(c: C17): void { c.box.inner.run(); }
+// 18 a class type parameter with the name of an import
+class C18<Tool> { a!: Tool; }
+export function w18(c: C18<Other>): void { c.a.run(); }
+// 19 alias of a union, of an intersection, of an object type, of an alias
+class C19 { e!: Either; s!: Subs; b!: Both; l!: Lit; t!: ToolAlias; tt!: AliasAlias; i!: ITool; }
+export function w19a(c: C19): void { c.e.run(); }
+export function w19b(c: C19): void { c.s.run(); }
+export function w19c(c: C19): void { c.s.inherited(); }
+export function w19d(c: C19): void { c.b.run(); }
+export function w19e(c: C19): void { c.l.run(); }
+export function w19f(c: C19): void { c.t.run(); }
+export function w19g(c: C19): void { c.tt.run(); }
+export function w19h(c: C19): void { c.i.run(); }
+export function w19i(c: C19): void { c.tt.inherited(); }
+// 20 getter and setter
+class C20 { get a(): Tool { return new Tool(); } set a(v: Tool | Other) {} }
+export function w20(c: C20): void { c.a.run(); }
+class C21 { set a(v: Other) {} get a(): Tool { return new Tool(); } }
+export function w21(c: C21): void { c.a.run(); }
+// 22 setter only below
+class C22 extends P { set a(v: SubTool) {} }
+export function w22(c: C22): void { c.a.run(); }
+// 23 method of the name below
+class P23 { a: Tool = new Tool(); }
+class C23 extends (P23 as any) { a(): Other { return new Other(); } }
+export function w23(c: C23): void { c.a.run(); }
+// 24 type forms
+class C24 {
+  u!: Tool | undefined; o?: Tool; n!: Tool | null; r!: Readonly<Tool>; p!: Partial<Holder>; arr!: Tool[]; ty!: typeof Tool;
+  it!: InstanceType<typeof Tool>; pr!: Promise<Tool>; om!: Omit<Tool, 'run'>; pk!: Pick<Tool, 'only'>; inter!: Tool & Other; paren!: (Tool);
+  gen!: Array<Tool>; th!: this; tup!: [Tool]; fn!: () => Tool; ro!: readonly Tool[]; un!: Tool | Other; req!: Required<Wrapper>; nn!: NonNullable<Tool>;
+  run(): void {}
+}
+export function w24a(c: C24): void { c.u.run(); }
+export function w24b(c: C24): void { c.o.run(); }
+export function w24c(c: C24): void { c.n.run(); }
+export function w24d(c: C24): void { c.r.run(); }
+export function w24e(c: C24): void { c.p.tool.run(); }
+export function w24f(c: C24): void { c.arr.run(); }
+export function w24g(c: C24): void { c.ty.run(); }
+export function w24h(c: C24): void { c.it.run(); }
+export function w24i(c: C24): void { c.pr.run(); }
+export function w24j(c: C24): void { c.om.run(); }
+export function w24k(c: C24): void { c.pk.run(); }
+export function w24l(c: C24): void { c.inter.run(); }
+export function w24m(c: C24): void { c.paren.run(); }
+export function w24n(c: C24): void { c.gen.run(); }
+export function w24o(c: C24): void { c.th.run(); }
+export function w24p(c: C24): void { c.tup.run(); }
+export function w24q(c: C24): void { c.fn.run(); }
+export function w24r(c: C24): void { c.un.run(); }
+export function w24s(c: C24): void { c.req.tool.run(); }
+export function w24t(c: C24): void { c.nn.run(); }
+export function w24u(c: C24): void { c.ty.make(); }
+export function w24v(c: C24): void { c.om.only(); }
+// 25 a parent that declares with a union, above one that says a type
+class G25 { a: Tool = new Tool(); }
+class P25 extends G25 { declare a: SubTool | SubTool2; }
+class C25 extends P25 { i(): void { this.a.run(); } }
+export function w25(c: C25): void { c.a.run(); }
+// 26 #fields
+class C26 { #a = new Tool(); #h: Holder = new Holder(); i(): void { this.#a.run(); this.#h.tool.run(); } }
+// 27 declare class, abstract class, overloads
+declare class D27 { a: Tool; static s: Other; }
+export function w27a(d: D27): void { d.a.run(); }
+export function w27b(): void { D27.s.run(); }
+class O28 { run(): void; run(x: number): void; run(x?: number): void {} }
+class C28 { o: O28 = new O28(); }
+export function w28(c: C28): void { c.o.run(1); }
+// 29 mixin parent
+declare function mixin<T>(t: T): T;
+class C29 extends mixin(P) { }
+export function w29(c: C29): void { c.a.run(); }
+// 30 index signature, computed name
+const key = 'a';
+class C30 extends P { [key]: SubTool = new SubTool(); }
+export function w30(c: C30): void { c.a.run(); }
+// 31 optional method and property of the name in an interface below
+interface J31 extends I08 { a: Tool & { extra(): void } }
+export function w31(j: J31): void { j.a.run(); }
+// 32 field with a function-typed initializer, arrow field
+class C32 extends P { a = ((): SubTool => new SubTool())(); }
+export function w32(c: C32): void { c.a.run(); }
+// 33 a getter above and a field with no annotation below, on `this`
+class C33 extends P { a = makeSub(); i(): void { this.a.run(); } }
+class C34 extends P { constructor(public a = makeSub()) { super(); } i(): void { this.a.run(); } }
+class C35 extends P { 'a' = makeSub(); i(): void { this.a.run(); } }
+abstract class C36 extends P { abstract a: SubTool; i(): void { this.a.run(); } }
+class C37 extends PG { get a() { return new SubTool(); } i(): void { this.a.run(); } }
+// 38 accessor keyword
+class C38 extends P { accessor a: SubTool = new SubTool(); i(): void { this.a.run(); } }
+export function w38(c: C38): void { c.a.run(); }
+// 39 an interface extending two
+interface L39 { a: Tool } interface R39 { a: SubTool }
+interface J39 extends L39, R39 { }
+export function w39(j: J39): void { j.a.run(); }
+// 40 class implements, declares nothing itself above
+class C40 extends P implements I08 { }
+export function w40(c: C40): void { c.a.run(); }
+// 41 base, third
+export function w41(c: { a: Third }): void { c.a.run(); }
+export function w42(b: Base, o: Other): void { b.run(); o.run(); makeOther().run(); }

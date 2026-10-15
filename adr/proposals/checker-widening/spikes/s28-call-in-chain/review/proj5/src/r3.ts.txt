@@ -1,0 +1,43 @@
+import { Tool, Other, Thenable } from './tool.js';
+type P = Promise<Tool>;
+type PT = Promise<Thenable>;
+export class As {
+  async make(): P { return new Tool(); }
+  nested(): Promise<Thenable> { return null!; }
+  obj(): { run(): void } & Tool { return null!; }
+  lit(): Tool & { run(): void } { return null!; }
+  tool!: Thenable;
+  ptool!: Promise<Thenable>;
+  0(): Tool { return new Tool(); }
+  optSelf?(): this;
+  run(): Other { return new Other(); }
+}
+export async function a1(a: As) { (await a.make()).run(); }
+export async function a2(a: As) { (await a.nested()).run(); }
+export function a3(a: As) { a.obj().run(); }
+export function a4(a: As) { a.lit().run(); }
+export async function a5(a: As) { (await a.tool).run(); }
+export async function a6(a: As) { (await a.ptool).run(); }
+export function a7(a: As) { a.optSelf!().run().run(); }
+export function a8(a: Partial<As>) { a.optSelf!().run().run(); }
+export function a9(a: Readonly<As>) { a.optSelf!().run().run(); }
+export class Wrap<T> { inner(): T { return null!; } self(): this { return this; } run(): Tool { return new Tool(); } }
+export class Sub extends Wrap<Other> { run(): Tool { return new Tool(); } }
+export function b1(a: Sub) { a.self().inner().run(); }
+export function b2(a: Sub) { a.self().run().run(); }
+export interface HasThis { clone(): this; }
+export class Impl implements HasThis { clone(): this { return this; } go(): Tool { return new Tool(); } }
+export class ImplSub extends Impl { go(): Tool { return new Tool(); } }
+export function b3(a: ImplSub) { a.clone().go().run(); }
+export function b4(a: HasThis & Impl) { a.clone().go().run(); }
+export function b5(a: HasThis | Impl) { a.clone(); }
+export function b6(a: Impl | ImplSub) { a.clone().go().run(); }
+export abstract class Abs { abstract self(): this; static of(): Abs { return null!; } go(): Tool { return new Tool(); } }
+export class Conc extends Abs { self(): this { return this; } go(): Tool { return new Tool(); } }
+export function b7() { Abs.of().self().go().run(); }
+export function b8(a: Conc) { a.self().go().run(); }
+export namespace N {
+  export class Promise<T> { constructor(public v: T) {} run(): void {} }
+  export class Np { later(): Promise<Tool> { return null!; } }
+  export async function f(a: Np) { (await a.later()).run(); }
+}

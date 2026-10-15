@@ -1,0 +1,32 @@
+import { made, holder, make } from './k.js';
+import { Other } from './types.js';
+export function x001(xs: Other[]): void { xs.forEach(made => made.run()); }
+export async function x002(xs: AsyncIterable<Other>): Promise<void> { for await (const made of xs) made.run(); }
+export function x003(): void { const o = { go(made: Other): void { made.run(); } }; void o; }
+export function x004(): void { const o = { set v(made: Other) { made.run(); } }; void o; }
+export class X005 { go(made: Other): void { made.run(); } }
+export class X006 { constructor(private made: Other) { made.run(); } }
+export function x007(): void { declare const made: Other; made.run(); }
+export function x008(): void { try { throw 0; } catch ({ made }: any) { made.run(); } }
+export class X009 { static { const made = new Other(); made.run(); } }
+export function* x010(made: Other): Generator<void> { made.run(); }
+export function x011(): void { const { a: { made } } = { a: { made: new Other() } }; made.run(); }
+export function x012(): void { const [, made = new Other()] = [1]; (made as Other).run(); }
+export function x013(xs: Other[]): void { xs.map((made, i) => { made.run(); return i; }); }
+export function x014(): void { const f = async (made: Other): Promise<void> => { made.run(); }; void f; }
+export function x015(): void { let made!: Other; made.run(); }
+export function x016(h: { tool: Other }): void { const holder = h; holder.tool.run(); }
+export function x017({ holder }: { holder: { tool: Other } }): void { holder.tool.run(); }
+export function x018(holder: { tool: Other }): void { const { tool } = holder; tool.run(); }
+export function x019(holder: { tool: Other }): void { const t = holder.tool; t.run(); }
+export function x020(made: Other): void { const y = made; y.run(); }
+export function x021(xs: (() => Other)[]): void { xs.forEach(make => make().run()); }
+export function x022(make: () => Other): void { const t = make(); t.run(); }
+export function x023(xs: (() => Other)[]): void { for (const make of xs) { const t = make(); t.run(); } }
+export function x024(): void { if (Math.random()) { var made = new Other(); } made!.run(); }
+export function x025(): void { const g = function made2(made: Other): void { made.run(); }; void g; }
+export class X026 { made = new Other(); go = (): void => { made.run(); }; }
+export class X027 { go(): void { const made = new Other(); const f = (): void => made.run(); f(); } }
+export function x028(): void { { const made = new Other(); void made; } made.run(); }
+export function x029(holder: { tool: Other }): void { [1].forEach(() => holder.tool.run()); }
+export function x030(): void { const made = { run(): void {} }; const f = (): void => { made.run(); }; f(); }

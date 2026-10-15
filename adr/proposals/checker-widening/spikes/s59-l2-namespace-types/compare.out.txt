@@ -1,0 +1,138 @@
+before: $T/s64/vscode.json
+after:  $T/l2/vscode-rebased.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                              8153      8150      8148         2         3         0         0
+                                              .       +24       +24         .       -24         .         .
+edge: IMPLEMENTS                           4907      4889      4889         0        18         0         0
+                                              .       +37       +37         .       -37         .         .
+edge: PARENT_OF                           94337     94342     94323         0        14        19         0
+edge: POTENTIAL_CALL                     236352    219505    213617       252     22483         0      5636
+                                             +3      +721      +718        +3      -718         .         .
+edge: RE_EXPORTS (to the declaration)      1415      1415      1405        10         0         0         0
+export * (file to file)                      86        86        86         0         0         0         0
+file: indexed                              8056      6483      6483         0      1573         0         0
+import: named binding                    152201    152201    152201         0         0         0         0
+import: the file it resolves to           90098     91380     90098         0         0         0      1282
+symbol flag: is_exported                 139330    139330    139251        79         0         0         0
+symbol: class                             12406     12407     12405         0         1         2         0
+symbol: export                             1730      1730      1730         0         0         0         0
+symbol: function                          16623     18193     16621         0         2      1572         0
+symbol: interface                         12223     12229     12223         0         0         6         0
+symbol: method                            93532     93551     93532         0         0        19         0
+symbol: one key, more than one row            0       116         0         0         0         0       116
+symbol: type                               4551      4555      4551         0         0         4         0
+
+Keys that changed bucket:
+  edge: EXTENDS: lacks -> agree (24)
+    extensions/copilot/src/extension/xtab/node/xtabProvider.ts:ModelConfig > extensions/copilot/src/platform/inlineEdits/common/dataTypes/xtabPromptOptions.ts:PromptOptions
+    extensions/copilot/src/util/vs/base/common/buffer.ts:VSBufferReadable > extensions/copilot/src/util/vs/base/common/stream.ts:Readable
+    extensions/copilot/src/util/vs/base/common/buffer.ts:VSBufferReadableBufferedStream > extensions/copilot/src/util/vs/base/common/stream.ts:ReadableBufferedStream
+    extensions/copilot/src/util/vs/base/common/buffer.ts:VSBufferReadableStream > extensions/copilot/src/util/vs/base/common/stream.ts:ReadableStream
+    extensions/copilot/src/util/vs/base/common/buffer.ts:VSBufferWriteableStream > extensions/copilot/src/util/vs/base/common/stream.ts:WriteableStream
+    src/vs/base/browser/dom.ts:ModifierKeyEmitter > src/vs/base/common/event.ts:Emitter
+    src/vs/base/common/buffer.ts:VSBufferReadable > src/vs/base/common/stream.ts:Readable
+    src/vs/base/common/buffer.ts:VSBufferReadableBufferedStream > src/vs/base/common/stream.ts:ReadableBufferedStream
+    src/vs/base/common/buffer.ts:VSBufferReadableStream > src/vs/base/common/stream.ts:ReadableStream
+    src/vs/base/common/buffer.ts:VSBufferWriteableStream > src/vs/base/common/stream.ts:WriteableStream
+    src/vs/editor/browser/editorBrowser.ts:ICodeEditor > src/vs/editor/common/editorCommon.ts:IEditor
+    src/vs/editor/browser/editorBrowser.ts:IDiffEditor > src/vs/editor/common/editorCommon.ts:IEditor
+    src/vs/editor/contrib/gotoSymbol/browser/peek/referencesWidget.ts:ReferenceWidget > src/vs/editor/contrib/peekView/browser/peekView.ts:PeekViewWidget
+    src/vs/editor/test/browser/testCodeEditor.ts:TestCodeEditorCreationOptions > src/vs/editor/common/config/editorOptions.ts:IEditorOptions
+    src/vs/workbench/api/common/extHost.protocol.ts:HoverWithId > src/vs/editor/common/languages.ts:Hover
+    src/vs/workbench/api/common/extHost.protocol.ts:IdentifiableInlineCompletion > src/vs/editor/common/languages.ts:InlineCompletion
+    src/vs/workbench/api/common/extHost.protocol.ts:IdentifiableInlineCompletions > src/vs/editor/common/languages.ts:InlineCompletions
+    src/vs/workbench/api/common/extHost.protocol.ts:TransferQuickInputButton > src/vs/platform/quickinput/common/quickInput.ts:IQuickInputButton
+    src/vs/workbench/api/common/extHostLanguageFeatures.ts:CustomCodeAction > src/vs/workbench/api/common/extHost.protocol.ts:ICodeActionDto
+    src/vs/workbench/contrib/callHierarchy/browser/callHierarchyPeek.ts:CallHierarchyTreePeekWidget > src/vs/editor/contrib/peekView/browser/peekView.ts:PeekViewWidget
+    ... 4 more, in the JSON
+  edge: IMPLEMENTS: lacks -> agree (37)
+    extensions/merge-conflict/src/documentMergeConflict.ts:DocumentMergeConflict > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflict
+    extensions/merge-conflict/src/documentTracker.ts:DocumentMergeConflictTracker > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTrackerService
+    extensions/merge-conflict/src/documentTracker.ts:OriginDocumentMergeConflictTracker > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker
+    src/vs/editor/browser/services/editorWorkerService.ts:WordBasedCompletionItemProvider > src/vs/editor/common/languages.ts:CompletionItemProvider
+    src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts:CodeEditorWidget > src/vs/editor/browser/editorBrowser.ts:ICodeEditor
+    src/vs/editor/browser/widget/codeEditor/codeEditorWidget.ts:EditorDecorationsCollection > src/vs/editor/common/editorCommon.ts:IEditorDecorationsCollection
+    src/vs/editor/common/model/textModel.ts:DecorationOptions > src/vs/editor/common/model.ts:IDecorationOptions
+    src/vs/editor/common/model/textModel.ts:ModelDecorationInjectedTextOptions > src/vs/editor/common/model.ts:InjectedTextOptions
+    src/vs/editor/common/model/textModel.ts:ModelDecorationOptions > src/vs/editor/common/model.ts:IModelDecorationOptions
+    src/vs/editor/common/model/textModel.ts:TextModel > src/vs/editor/common/model.ts:ITextModel
+    src/vs/editor/common/model/textModel.ts:TextModelSnapshot > src/vs/editor/common/model.ts:ITextSnapshot
+    src/vs/editor/standalone/browser/standaloneLanguages.ts:EncodedTokenizationSupportAdapter > src/vs/editor/common/languages.ts:ITokenizationSupport
+    src/vs/editor/standalone/browser/standaloneLanguages.ts:TokenizationSupportAdapter > src/vs/editor/common/languages.ts:ITokenizationSupport
+    src/vs/editor/standalone/common/monarch/monarchCompile.ts:Rule > src/vs/editor/standalone/common/monarch/monarchCommon.ts:IRule
+    src/vs/editor/standalone/common/monarch/monarchLexer.ts:MonarchLineState > src/vs/editor/common/languages.ts:IState
+    src/vs/editor/standalone/common/monarch/monarchLexer.ts:MonarchTokenizer > src/vs/editor/common/languages.ts:ITokenizationSupport
+    src/vs/workbench/api/browser/mainThreadComments.ts:MainThreadCommentThread > src/vs/editor/common/languages.ts:CommentThread
+    src/vs/workbench/api/browser/mainThreadCustomEditors.ts:MainThreadCustomEditors > src/vs/workbench/api/common/extHost.protocol.ts:MainThreadCustomEditorsShape
+    src/vs/workbench/api/browser/mainThreadLanguageFeatures.ts:ExtensionBackedInlineCompletionsProvider > src/vs/editor/common/languages.ts:InlineCompletionsProvider
+    src/vs/workbench/api/browser/mainThreadLanguageFeatures.ts:MainThreadDocumentOnDropEditProvider > src/vs/editor/common/languages.ts:DocumentDropEditProvider
+    ... 17 more, in the JSON
+  edge: POTENTIAL_CALL: absent -> wrong (3)
+    src/vs/workbench/contrib/chat/browser/promptSyntax/promptFileRewriter.ts:PromptFileRewriter.openAndRewriteName > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+    src/vs/workbench/contrib/chat/browser/promptSyntax/promptFileRewriter.ts:PromptFileRewriter.openAndRewriteTools > src/vs/editor/browser/editorBrowser.ts:ICodeEditor.getModel
+    src/vs/workbench/contrib/debug/browser/breakpointEditorContribution.ts:BreakpointEditorContribution.setDecorations > src/vs/editor/common/editorCommon.ts:IEditor.changeDecorations
+  edge: POTENTIAL_CALL: lacks -> agree (718)
+    extensions/copilot/src/extension/extension/vscode/extension.ts:createInstantiationService > extensions/copilot/src/util/vs/platform/instantiation/common/instantiation.ts:IInstantiationService.invokeFunction
+    extensions/merge-conflict/src/codelensProvider.ts:MergeConflictCodeLensProvider.constructor > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTrackerService.createTracker
+    extensions/merge-conflict/src/codelensProvider.ts:MergeConflictCodeLensProvider.provideCodeLenses > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.accept > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.forget
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptAll > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.forget
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptAll > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptAllResources > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.forget
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptAllResources > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptSelection > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflict.commitEdit
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.acceptSelection > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.forget
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.compare > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.constructor > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTrackerService.createTracker
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.findConflictContainingSelection > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/commandHandler.ts:CommandHandler.findConflictForNavigation > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/mergeDecorator.ts:MergeDecorator.applyDecorations > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTracker.getConflicts
+    extensions/merge-conflict/src/mergeDecorator.ts:MergeDecorator.constructor > extensions/merge-conflict/src/interfaces.ts:IDocumentMergeConflictTrackerService.createTracker
+    src/vs/base/browser/dom.ts:ModifierKeyEmitter.dispose > src/vs/base/common/event.ts:Emitter.dispose
+    src/vs/base/browser/dom.ts:ModifierKeyEmitter.registerListeners > src/vs/base/common/event.ts:Emitter.fire
+    src/vs/base/browser/dom.ts:ModifierKeyEmitter.resetKeyStatus > src/vs/base/common/event.ts:Emitter.fire
+    src/vs/base/browser/ui/scrollbar/scrollbarArrow.ts:ScrollbarArrow._arrowPointerDown > src/vs/base/browser/dom.ts:WindowIntervalTimer.cancelAndSet
+    ... 698 more, in the JSON
+
+FAIL: 0 that agreed no longer do, 3 newly wrong, 0 newly unjudged or extra.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction              18304     18305     18296         8         0         0         1
+call edge, stored as field_type                41885     41892     41769       116         0         0         7
+                                                +409      +409      +408        +1         .         .         .
+call edge, stored as import                    34988     34988     34987         1         0         0         0
+call edge, stored as new_expression             7781      7781      7776         5         0         0         0
+                                                  +4        +4        +4         .         .         .         .
+call edge, stored as parameter_type            17978     17988     17889        89         0         0        10
+                                                +143      +143      +143         .         .         .         .
+call edge, stored as return_type                2056      2056      2049         7         0         0         0
+                                                 +18       +18       +18         .         .         .         .
+call edge, stored as same_file                 14098     19712     14098         0         0         0      5614
+call edge, stored as static_method             10503     10503     10503         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call edge, stored as super_method               1854      1854      1854         0         0         0         0
+                                                 +12       +12       +12         .         .         .         .
+call edge, stored as this_method               64422     64426     64396        26         0         0         4
+                                                +134      +134      +132        +2         .         .         .
+call written as expr.m(), other file           13195      7427      7427         0      5768         0         0
+                                                   .       +50       +50         .       -50         .         .
+call written as expr.m(), same file              957       377       377         0       580         0         0
+call written as f(), other file                33507     30775     30775         0      2732         0         0
+call written as f(), same file                 14146     14098     14098         0        48         0         0
+call written as ident.m(), other file          43825     34151     34151         0      9674         0         0
+                                                   .      +202      +202         .      -202         .         .
+call written as ident.m(), same file            5606      3603      3603         0      2003         0         0
+call written as new X(), other file            13920     13910     13910         0        10         0         0
+call written as new X(), same file              4389      4386      4386         0         3         0         0
+call written as super.m(), other file           1614      1598      1598         0        16         0         0
+                                                   .       +12       +12         .       -12         .         .
+call written as super.m(), same file             251       246       246         0         5         0         0
+call written as this.field.m(), other file     50830     49307     49307         0      1523         0         0
+                                                   .      +435      +435         .      -435         .         .
+call written as this.field.m(), same file       3354      3288      3288         0        66         0         0
+call written as this.m(), other file            6508      6468      6468         0        40         0         0
+                                                   .       +19       +19         .       -19         .         .
+call written as this.m(), same file            43998     43983     43983         0        15         0         0

@@ -1,0 +1,87 @@
+import { Tool, Other, Third, SubTool, makeSub } from './lib/tool';
+import { Holder, Wrapper, getWrapper, getAny, holderInstance } from './lib/holder';
+import type { Shape } from './lib/holder';
+import * as ns from './lib/holder';
+import Def from './lib/tool';
+import { Other as Tool2, Tool as Renamed } from './lib/tool';
+import { Tool as BT, Swap, DefB, nsb, Holder as BH } from './lib/barrel';
+
+class H2 { h: Holder = new Holder(); w: Wrapper = new Wrapper(); p!: Promise<Holder>; list!: Holder[]; alias!: Tool2; ren!: Renamed; bt!: BT; sw!: Swap; d!: Def; db!: DefB; bh!: BH; nst!: ns.Holder; nsbt!: nsb.Tool; static sh: Holder = new Holder(); }
+
+// expression forms
+export function x01(c: H2): void { c.h?.tool.run(); }
+export function x02(c: H2): void { c?.h.tool.run(); }
+export function x03(c: H2): void { c.h!.tool.run(); }
+export function x04(c: H2): void { (c.h).tool.run(); }
+export function x05(c: H2): void { (c.h as unknown as Wrapper).tool.run(); }
+export function x06(c: H2): void { (c.h satisfies Holder).tool.run(); }
+export async function x07(c: H2): Promise<void> { (await c.p).tool.run(); }
+export function x08(c: H2): void { c['h'].tool.run(); }
+export function x09(c: H2): void { c.h['tool'].run(); }
+export function x10(c: H2): void { c.list[0].tool.run(); }
+export function x11(c: H2): void { (<Wrapper><unknown>c.h).tool.run(); }
+export function x12(c: H2): void { (c as unknown as Wrapper).tool.run(); }
+export function x13(c: H2, d: Wrapper): void { (c, d).tool.run(); }
+export function x14(c: H2): void { c.h.getTool().run(); }
+export function x15(c: H2): void { c.h.self.self.tool.run(); }
+export function x16(c: H2): void { c.h.tool.run.call(c.h.tool); }
+export function x17(c: H2): void { c.h.tool!.run(); }
+export function x18(c: H2): void { ((c.h).tool)!.run(); }
+export async function x19(c: H2): Promise<void> { (await c.h).tool.run(); }
+export async function x20(c: H2): Promise<void> { await c.h.tool.run(); }
+export function x21(c: H2): void { c.h.tool.run?.(); }
+export function x22(c: H2): void { c.h.tool?.run(); }
+export function x23(c: H2): void { void c.h.tool.run; new c.h.tool.run(); }
+// import forms
+export function y01(c: H2): void { c.alias.run(); }
+export function y02(c: H2): void { c.ren.run(); }
+export function y03(c: H2): void { c.bt.run(); }
+export function y04(c: H2): void { c.sw.run(); }
+export function y05(c: H2): void { c.d.tool.run(); }
+export function y06(c: H2): void { c.db.tool.run(); }
+export function y07(c: H2): void { c.bh.tool.run(); }
+export function y08(c: H2): void { c.nst.tool.run(); }
+export function y09(c: H2): void { c.nsbt.run(); }
+export function y10(): void { Def.sfield.run(); }
+export function y11(): void { DefB.sfield.run(); }
+export function y12(): void { ns.Holder.shared.run(); }
+export function y13(): void { ns.holderInstance.tool.run(); }
+export function y14(): void { BH.shared.run(); }
+export function y15(): void { holderInstance.tool.run(); }
+export function y16(): void { H2.sh.tool.run(); }
+export function y17(): void { new BH().tool.run(); }
+export function y18(): void { new ns.Holder().tool.run(); }
+export function y19(): void { (new Holder()).self.tool.run(); }
+export function y20(d: Def, e: DefB): void { d.tool.run(); e.tool.run(); }
+export function y21(s: Shape): void { s.nested.tool.run(); s.tool.run(); }
+// shadowing of the first name
+export function z01(Holder: Wrapper): void { Holder.shared.run(); }
+export function z02(): void { const Holder = getWrapper(); Holder.shared.run(); }
+export function z03({ Holder }: { Holder: Wrapper }): void { Holder.shared.run(); }
+export function z04(list: Wrapper[]): void { for (const Holder of list) Holder.shared.run(); }
+export function z05(list: Wrapper[]): void { list.forEach((Holder) => Holder.shared.run()); }
+export function z06(): void { try { } catch (Holder) { Holder.shared.run(); } }
+export function z07(): void { class Holder { static shared = new Other(); } Holder.shared.run(); }
+export function z08(h: Holder): (h: Wrapper) => void { return (h) => h.tool.run(); }
+export function z09(h: Holder): void { { const h = getWrapper(); h.tool.run(); } }
+export function z10(h: Holder): unknown { return (h: any) => h.tool.run(); }
+export function z11(h: Holder): void { const f = function (h: Wrapper): void { h.tool.run(); }; f(getWrapper()); }
+export function z12(h: Holder, list: Wrapper[]): void { for (const h of list) { h.tool.run(); } }
+export function z13(h: Holder): void { let g = h; g.tool.run(); }
+export function z14(): void { const h = new Holder(); h.tool.run(); }
+export function z15(): void { let h = new Holder(); h = getAny(); h.tool.run(); }
+export function z16(): void { const h: Wrapper = getAny(); h.tool.run(); }
+export function z17(Holder: typeof Wrapper): void { new Holder().tool.run(); }
+export function z18(): void { const Holder = Wrapper; new Holder().tool.run(); }
+export function z19(Tool: new () => Other): void { class L { a = new Tool(); b!: Tool; } const l = new L(); l.a.run(); }
+export function z20(): void { class Tool { run(): void {} } class L { a = new Tool(); b!: Tool; } const l = new L(); l.a.run(); l.b.run(); }
+export function z21(x: unknown): void { interface Tool { run(): void } class L { b!: Tool; } const l: L = x as L; l.b.run(); }
+export function z22<Tool extends Other>(x: unknown): void { class L { b!: Tool; } const l: L = x as L; l.b.run(); }
+export function z23(h: Holder | Wrapper): void { h.tool.run(); }
+export function z24(h: Holder): void { if (Math.random()) { var h2: Wrapper = getAny(); h2.tool.run(); } }
+export function z25(this: Wrapper): void { this.tool.run(); this.holder.tool.run(); }
+export function z26(this: Shape, Wrapper: Holder): void { this.nested.tool.run(); Wrapper.tool.run(); }
+export function z27(h: Holder): void { function h3(): void {} const k = { h: getWrapper() }; k.h.tool.run(); }
+export function z28(): void { enum Holder { shared } Holder.shared.toString(); }
+export function z29(h = new Holder()): void { h.tool.run(); }
+export function z30(h: Holder = getAny(), w = getWrapper()): void { h.tool.run(); w.tool.run(); }

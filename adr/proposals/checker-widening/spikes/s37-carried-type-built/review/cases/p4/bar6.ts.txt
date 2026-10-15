@@ -1,0 +1,3 @@
+export * from './a';
+import type { Ref, B } from './lib';
+export declare const RA: Ref<B>;

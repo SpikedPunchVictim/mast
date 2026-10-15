@@ -1,0 +1,2 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export const make = <T>(type: Ctor<T>): T => new type();

@@ -1,0 +1,8 @@
+export function holder(): void { class Q { run(): void {} } void Q; }
+declare const Q: new () => { run(): void };
+export function useQ(): void { new Q().run(); }
+export function useQConst(): void { const c = new Q(); c.run(); }
+namespace Hid { export class W { run(): void {} } }
+declare const W: new () => { run(): void };
+export function useW(): void { new W().run(); void Hid; }
+export function useWConst(): void { const c = new W(); c.run(); }

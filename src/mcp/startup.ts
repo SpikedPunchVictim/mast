@@ -2,37 +2,15 @@ import { existsSync, rmSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ResolvedConfig } from '../store/config.js';
-import { CURRENT_SCHEMA_VERSION, writeStateConfig } from '../store/config.js';
+import { writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
-import { loadIndexMeta, writeIndexMeta } from '../indexer/index.js';
+import { NewerIndexError, readIndexStamp } from '../store/index-stamp.js';
+import { clearDerivedState } from '../store/derived-state.js';
+
+export { clearDerivedState };
 
 /** Default location of the Docker-baked seed index (§13.8). */
 const DEFAULT_SEED_PATH = '/opt/mast-seed';
-
-/**
- * All index-derived state under the state directory. Everything here is rebuilt
- * from source by a reindex; `config.json` and the lock marker files are NOT in
- * this set and are preserved.
- */
-const DERIVED_STATE_ENTRIES = [
-  'lance',              // chunks + vectors tables
-  'graph.db',           // knowledge graph + FTS
-  'graph.db-wal',       // SQLite WAL sidecar
-  'graph.db-shm',       // SQLite shared-memory sidecar
-  'file_manifest.json', // mtime snapshot
-  'embed_cache',        // per-content-hash embedding cache
-] as const;
-
-/**
- * Remove all index-derived state from `stateDir`, keeping `config.json` and the
- * advisory lock markers. Used on a schema-version change (§7.4 Step 2) so a
- * stale on-disk shape can never be read by code expecting the new schema.
- */
-export function wipeDerivedState(stateDir: string): void {
-  for (const entry of DERIVED_STATE_ENTRIES) {
-    rmSync(join(stateDir, entry), { recursive: true, force: true });
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Orphaned vector-store state (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store
@@ -54,7 +32,7 @@ const ORPHANED_VECTOR_STATE_ENTRIES = ['lance', 'embed_cache', 'vectors.lock'] a
  * Stage 7 (decision 3) deliberately did NOT bump `CURRENT_SCHEMA_VERSION` —
  * nothing the new code READS changed shape, so `bootstrapState`'s schema
  * guard never fires for a pre-Stage-7 state dir and never runs
- * {@link wipeDerivedState} on its behalf. Without this, `lance/`/`embed_cache/`/
+ * {@link clearDerivedState} on its behalf. Without this, `lance/`/`embed_cache/`/
  * `vectors.lock` would sit on disk forever after an upgrade. Runs
  * unconditionally on every startup (not gated on the schema check), and never
  * throws: a permission error or a race with another process must not block
@@ -90,8 +68,12 @@ export interface BootstrapResult {
  *   config, and best-effort remove orphaned pre-Stage-7 vector-store state
  *   (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion", decision 3).
  * Step 2 — enforce the schema-version guard: if the on-disk `index.json` was
- *   written by a different `schema_version` (including a seed baked against an
- *   old schema, §13.8.2), wipe ALL derived state and request a full rebuild.
+ *   written by an older `schema_version` (including a seed baked against an
+ *   old schema, §13.8.2) or cannot be read, request a full rebuild. The index
+ *   is left as it is: the writer's rebuild empties it (D243).
+ *
+ * @throws NewerIndexError when `index.json` names a newer schema version; the
+ * index is left as it is.
  *
  * `seedPath` is injectable so tests can point at a fixture or a path that does
  * not exist (the common test case).
@@ -112,18 +94,15 @@ export async function bootstrapState(
   // the only thing that ever clears these orphans.
   cleanupOrphanedVectorState(config.resolved_state_dir);
 
-  // Step 2.
-  const meta = loadIndexMeta(config.resolved_state_dir);
-  if (meta !== null && meta.schema_version !== CURRENT_SCHEMA_VERSION) {
-    wipeDerivedState(config.resolved_state_dir);
-    writeIndexMeta(config.resolved_state_dir, {
-      schema_version: CURRENT_SCHEMA_VERSION,
-      last_indexed: null,
-      file_count: 0,
-      chunk_count: 0,
-    });
-    return { needsFullReindex: true };
-  }
+  // Step 2. Only the writer may empty the index, and startup runs in every
+  // server before the role is decided: a reader that emptied it here did so
+  // under a writer rebuilding it (D243). The writer's startup run, which a
+  // full reindex request makes, empties it under the structure lock itself
+  // (`runIndex`), and until then every read refuses the rows
+  // (`assertIndexOfThisVersion`).
+  const stamp = readIndexStamp(config.resolved_state_dir);
+  if (stamp.kind === 'newer') throw new NewerIndexError(config.resolved_state_dir, stamp.meta.schema_version);
+  if (stamp.kind === 'older' || stamp.kind === 'unreadable') return { needsFullReindex: true };
 
   return { needsFullReindex: false };
 }

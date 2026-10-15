@@ -1,0 +1,3 @@
+src/arrows.ts:4 second :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/arrows.ts:5 K.run :: this.c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own
+src/decls.ts:4 second :: c.own() recv=A | B -> src/t.ts:A.own , src/t.ts:B.own

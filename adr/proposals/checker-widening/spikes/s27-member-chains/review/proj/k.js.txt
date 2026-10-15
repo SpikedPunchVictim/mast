@@ -1,0 +1,18 @@
+import { Tool, Other, SubTool, Base } from './lib/tool';
+class J1 {
+  /** @type {Base} */
+  b = new SubTool();
+}
+export function k11() { new J1().b.run(); }
+class J2 { a = new Tool(); }
+class J5 extends J2 {
+  constructor() { super(); this.a = new SubTool(); }
+  m() { this.a.run(); }
+}
+export function k12() { new J5().a.run(); }
+class J6 extends J2 {
+  /** @type {SubTool} */
+  a;
+  m() { this.a.run(); }
+}
+export function k13() { new J6().a.run(); }

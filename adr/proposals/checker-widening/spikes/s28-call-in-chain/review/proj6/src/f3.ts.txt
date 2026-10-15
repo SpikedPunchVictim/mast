@@ -1,0 +1,4 @@
+import { Tool, Thenable } from './tool.js';
+export async function t1(x: Thenable) { (await x).run(); }
+export async function t2(x: Promise<Tool>) { (await x).run(); }
+export class H { th!: Thenable; async go() { (await this.th).run(); } }

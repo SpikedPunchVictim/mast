@@ -1,0 +1,10 @@
+import { Js } from './jsclass.js';
+import { Par } from './kinds.js';
+import { Other } from './tool.js';
+export class TsOverJs extends Js { extra(): Other { return new Other(); } }
+export async function uj_1(a: Js, b: TsOverJs) { a.make().run(); }
+export async function uj_2(a: Js, b: TsOverJs) { (await a.later()).run(); }
+export async function uj_3(a: Js, b: TsOverJs) { a.self().make().run(); }
+export async function uj_4(a: Js, b: TsOverJs) { b.make().run(); }
+export async function uj_5(a: Js, b: TsOverJs) { b.self().extra().run(); }
+export async function uj_6(a: Js, b: TsOverJs) { Js.create().make().run(); }

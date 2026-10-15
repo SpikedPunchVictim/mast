@@ -1,8 +1,10 @@
+import { lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 import { watch as chokidarWatch } from 'chokidar';
 import type { ResolvedConfig } from '../store/config.js';
 import { globToRegex } from './walker.js';
+import { isDirectoryInDotScope, isFileInDotScope, stateDirBelowRoot } from './scope.js';
 
 // ---------------------------------------------------------------------------
 // Debounced single-flight batch scheduler (chokidar-free — unit-testable)
@@ -42,6 +44,7 @@ export class WatchScheduler {
   private readonly pending = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private idleWaiters: Array<() => void> = [];
   private closed = false;
   private consecutiveFailures = 0;
   private readonly maxConsecutiveFailures: number;
@@ -64,6 +67,12 @@ export class WatchScheduler {
       clearTimeout(this.timer);
       this.timer = null;
     }
+  }
+
+  /** Resolves when no `onBatch` is running; at once if none is. */
+  whenIdle(): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => { this.idleWaiters.push(resolve); });
   }
 
   private armTimer(): void {
@@ -99,6 +108,7 @@ export class WatchScheduler {
       }
     } finally {
       this.running = false;
+      for (const resolve of this.idleWaiters.splice(0)) resolve();
       if (this.pending.size > 0 && !this.closed) this.armTimer();
     }
   }
@@ -117,6 +127,28 @@ export interface WatchPathFilter {
   readonly extensions: readonly string[];
   /** Compiled exclude_patterns, matched against project-relative paths. */
   readonly excludeRegexes: readonly RegExp[];
+  /** Normalised `include_dot_dirs`: the only dot directories in scope. */
+  readonly dotDirs: readonly string[];
+}
+
+/**
+ * True when `rel`, a `relative(projectRoot, path)` result, leaves the project.
+ * It leaves only through a leading `..` segment: a directory named `..scratch`
+ * also starts with two dots and is inside the root.
+ */
+function leavesRoot(rel: string): boolean {
+  return rel === '..' || rel.startsWith('../') || rel.startsWith('/');
+}
+
+/**
+ * True for the state directory and everything in it, when the state directory
+ * is below the project root. The walker applies the same rule
+ * (`stateDirBelowRoot`): a state directory that is the root or contains it
+ * holds every source file, and excluding it would stop watch mode silently.
+ */
+function isInStateDir(filter: WatchPathFilter, absPath: string): boolean {
+  if (stateDirBelowRoot(filter.projectRoot, filter.stateDir) === null) return false;
+  return absPath === filter.stateDir || absPath.startsWith(`${filter.stateDir}/`);
 }
 
 /**
@@ -125,10 +157,11 @@ export interface WatchPathFilter {
  * set of files a manual `mast index` run would.
  */
 export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boolean {
-  if (absPath === filter.stateDir || absPath.startsWith(`${filter.stateDir}/`)) return false;
+  if (isInStateDir(filter, absPath)) return false;
   if (!filter.extensions.includes(extname(absPath))) return false;
   const rel = relative(filter.projectRoot, absPath);
-  if (rel.startsWith('..')) return false;
+  if (leavesRoot(rel)) return false;
+  if (!isFileInDotScope(rel, filter.dotDirs)) return false;
   return !filter.excludeRegexes.some((rx) => rx.test(rel));
 }
 
@@ -140,6 +173,8 @@ export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boole
 export interface ListedEntry {
   readonly name: string;
   readonly isDirectory: boolean;
+  /** False for a directory and for a symbolic link, whatever the link points at. */
+  readonly isFile: boolean;
 }
 
 export interface UnwatchedEntries {
@@ -161,15 +196,19 @@ export interface FindUnwatchedInput {
   readonly watched: Readonly<Record<string, readonly string[]>>;
   readonly projectRoot: string;
   readonly listDirectory: (directory: string) => Promise<readonly ListedEntry[]>;
-  /** The same predicate the watcher was constructed with, applied to files and directories. */
-  readonly isIgnored: (absPath: string) => boolean;
+  /**
+   * The same rule the watcher was constructed with, applied to files and directories.
+   * `isFile` is the entry's own type, so a file can be out of scope by its extension
+   * while a directory or a link of the same name is not.
+   */
+  readonly isIgnored: (absPath: string, isFile: boolean) => boolean;
   /** Checked between directories, so a closed watcher stops walking a large tree. */
   readonly signal?: AbortSignal;
 }
 
 function isInsideRoot(projectRoot: string, directory: string): boolean {
   const rel = relative(projectRoot, directory);
-  return rel === '' || (!rel.startsWith('..') && !rel.startsWith('/'));
+  return rel === '' || !leavesRoot(rel);
 }
 
 /**
@@ -202,7 +241,7 @@ export async function findUnwatchedEntries(input: FindUnwatchedInput): Promise<U
     if (input.signal?.aborted === true) return;
     for (const entry of await list(directory)) {
       const abs = join(directory, entry.name);
-      if (input.isIgnored(abs)) continue;
+      if (input.isIgnored(abs, entry.isFile)) continue;
       if (entry.isDirectory) {
         directories.push(abs);
         await walkUnknown(abs);
@@ -219,7 +258,7 @@ export async function findUnwatchedEntries(input: FindUnwatchedInput): Promise<U
     for (const entry of await list(directory)) {
       if (known.has(entry.name)) continue;
       const abs = join(directory, entry.name);
-      if (input.isIgnored(abs)) continue;
+      if (input.isIgnored(abs, entry.isFile)) continue;
       roots.push(abs);
       if (entry.isDirectory) {
         directories.push(abs);
@@ -235,7 +274,7 @@ export async function findUnwatchedEntries(input: FindUnwatchedInput): Promise<U
 
 async function listDirectoryOnDisk(directory: string): Promise<readonly ListedEntry[]> {
   const entries = await readdir(directory, { withFileTypes: true });
-  return entries.map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
+  return entries.map((e) => ({ name: e.name, isDirectory: e.isDirectory(), isFile: e.isFile() }));
 }
 
 /** Resolves true after `ms`, or false at once if `signal` aborts first. */
@@ -260,13 +299,30 @@ export interface FsWatcher {
 
 export interface FsWatcherOptions {
   readonly ignoreInitial: true;
-  readonly ignored: (path: string) => boolean;
+  /**
+   * chokidar asks about a path before it has read its type and again after;
+   * `stats` is absent the first time.
+   */
+  readonly ignored: (path: string, stats?: { isFile(): boolean }) => boolean;
 }
 
 export type FsWatcherFactory = (root: string, options: FsWatcherOptions) => FsWatcher;
 
 export interface WatchHandle {
+  /** Stops the work and closes every OS watch. Slow on a large tree: see `stop`. */
   close(): Promise<void>;
+  /**
+   * Stops the work and leaves the OS watches open: no batch starts after it,
+   * readiness is not announced after it, and it resolves once the batch in
+   * flight, if any, has settled. Never rejects.
+   *
+   * For a process that is about to exit. Closing an `fs.watch` on a directory
+   * blocks for about 45 ms on macOS (Node v24.18.0). `close()` held a server
+   * watching nest for 22 to 25 s after its client had gone, and a process that
+   * exits with the watches open is gone in 0.1 s (D161). The
+   * process stays alive after `stop()` until something ends it.
+   */
+  stop(): Promise<void>;
 }
 
 export interface StartWatchModeOptions {
@@ -314,6 +370,21 @@ export interface StartWatchModeOptions {
   readonly settleMs?: number;
   /** Test seam; production uses chokidar. */
   readonly watcherFactory?: FsWatcherFactory;
+  /** Whether a path is itself a symbolic link. Production asks the disk. */
+  readonly isSymbolicLink?: (absPath: string) => boolean;
+}
+
+/**
+ * True when `absPath` is itself a symbolic link. A path that cannot be read is
+ * not one: chokidar asks about paths that have just been deleted, and the
+ * rules that follow this one still apply to them.
+ */
+function isSymbolicLinkOnDisk(absPath: string): boolean {
+  try {
+    return lstatSync(absPath).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 const defaultWatcherFactory: FsWatcherFactory = (root, opts) => {
@@ -340,6 +411,7 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     stateDir: config.resolved_state_dir,
     extensions: config.file_extensions,
     excludeRegexes: config.exclude_patterns.map(globToRegex),
+    dotDirs: config.include_dot_dirs,
   };
 
   const scheduler = new WatchScheduler({
@@ -349,25 +421,44 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
   });
 
   // Prune ignored subtrees at the directory level so chokidar never descends
-  // into node_modules/ or the state dir. Files are re-checked (with the
-  // extension allowlist) in shouldWatchPath; `rel + '/'` lets patterns like
+  // into node_modules/ or the state dir. `rel + '/'` lets patterns like
   // `**/node_modules/**` match the directory itself, not just its contents.
   // Shared with reconciliation so both agree on what is out of scope.
-  const isIgnored = (path: string): boolean => {
+  //
+  // A file that would never be indexed is out of scope too (D158): chokidar
+  // holds an open file for every file it watches, for as long as it runs, and
+  // a watch of this repository held 1,026 of them for 219 indexed files. Only
+  // a path known to be a file is judged by its extension, because a directory
+  // can be named `icons.png`.
+  const isSymbolicLink = options.isSymbolicLink ?? isSymbolicLinkOnDisk;
+  const isIgnored = (path: string, isFile: boolean): boolean => {
     const abs = resolve(path);
-    if (abs === filter.stateDir || abs.startsWith(`${filter.stateDir}/`)) return true;
     const rel = relative(filter.projectRoot, abs);
-    if (rel === '' || rel.startsWith('..')) return false;
+    const isBelowRoot = rel !== '' && !leavesRoot(rel);
+    // The walk follows no symbolic link, so nothing reached through one is
+    // indexed, and chokidar follows them all: the files of a linked directory
+    // were watched and held open for nothing (D160). The root itself may be a
+    // link and is still the project. chokidar's own `followSymlinks: false`
+    // is not the fix: a root that is a link is then watched as a link, and no
+    // change under it is seen.
+    if (isBelowRoot && isSymbolicLink(abs)) return true;
+    if (isFile) return !shouldWatchPath(filter, abs);
+    if (isInStateDir(filter, abs)) return true;
+    if (!isBelowRoot) return false;
+    // A dot directory nobody named is pruned like an excluded one. Before
+    // ADR 018 chokidar descended into all of them (`.git` included) and every
+    // event there started an index run that walked none of those files.
+    if (!isDirectoryInDotScope(rel, filter.dotDirs)) return true;
     return filter.excludeRegexes.some((rx) => rx.test(rel) || rx.test(`${rel}/`));
   };
 
   const watcher = (options.watcherFactory ?? defaultWatcherFactory)(config.resolved_project_root, {
     // The startup ladder already reindexed — only future changes matter.
     ignoreInitial: true,
-    ignored: isIgnored,
+    ignored: (path, stats) => isIgnored(path, stats?.isFile() === true),
   });
 
-  // Aborted by `close()`; cancels the settle wait and the reconciliation walk.
+  // Aborted by `close()` and `stop()`; cancels the settle wait and the reconciliation walk.
   const closing = new AbortController();
 
   const reconcile = async (): Promise<void> => {
@@ -430,11 +521,18 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     options.onWarn(`[mast] watch: watcher error (continuing without event): ${String(err)}`);
   });
 
+  const stop = async (): Promise<void> => {
+    closing.abort();
+    scheduler.close();
+    await scheduler.whenIdle();
+  };
+
   return {
     close: async () => {
       closing.abort();
       scheduler.close();
       await watcher.close();
     },
+    stop,
   };
 }

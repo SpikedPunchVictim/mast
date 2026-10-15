@@ -1,0 +1,92 @@
+{
+ "spike": "checker-widening s26-member-types, count",
+ "ran_at": "2026-10-11T08:12:06.194Z",
+ "files_the_database_lists": 13422,
+ "files_read": 13422,
+ "stored_today": {
+  "symbols": 56659,
+  "edges_by_type": {
+   "EXTENDS": 1308,
+   "IMPLEMENTS": 1824,
+   "MADE_OF": 541,
+   "ONE_OF": 531,
+   "PARENT_OF": 18945,
+   "POTENTIAL_CALL": 56604,
+   "RE_EXPORTS": 4472,
+   "UNPLACED_PARENT": 814
+  },
+  "edges": 85039
+ },
+ "members": 55221,
+ "members_naming_one_type_of_the_file": 11281,
+ "members_naming_a_promise_of_one_type_of_the_file": 1838,
+ "by_member_and_form": {
+  "a field": {
+   "a keyword, a literal or another form": 17559,
+   "ONE NAME the file imports or declares": 5985,
+   "an array `X[]`": 3131,
+   "no annotation": 3039,
+   "a name the file neither imports nor declares (a library type)": 1669,
+   "a function type": 726,
+   "a union of two or more": 724,
+   "an object type literal": 666,
+   "no annotation, `= new X()` of another name": 246,
+   "a qualified name `ns.X`": 139,
+   "a type parameter": 85,
+   "no annotation, `= new X()` of a name the file imports or declares": 72,
+   "Promise of: a keyword, a literal or another form": 57,
+   "Promise of: ONE NAME the file imports or declares": 49,
+   "Promise of: an array `X[]`": 40,
+   "an intersection": 31,
+   "Promise of: a type parameter": 2,
+   "Promise of: a name the file neither imports nor declares (a library type)": 1
+  },
+  "a method": {
+   "no annotation": 4787,
+   "Promise of: a keyword, a literal or another form": 3011,
+   "a keyword, a literal or another form": 2359,
+   "ONE NAME the file imports or declares": 1863,
+   "Promise of: ONE NAME the file imports or declares": 1789,
+   "Promise of: an array `X[]`": 1067,
+   "an array `X[]`": 524,
+   "`this`": 340,
+   "Promise of: an object type literal": 238,
+   "a name the file neither imports nor declares (a library type)": 235,
+   "Promise of: a name the file neither imports nor declares (a library type)": 194,
+   "Promise of: a type parameter": 143,
+   "a union of two or more": 125,
+   "Promise of: a union of two or more": 110,
+   "an object type literal": 104,
+   "a type parameter": 66,
+   "a qualified name `ns.X`": 24,
+   "Promise of: a qualified name `ns.X`": 14,
+   "a function type": 11,
+   "an intersection": 10,
+   "Promise of: `this`": 10,
+   "Promise of: an intersection": 6,
+   "Promise of: a function type": 1
+  },
+  "a getter": {
+   "a keyword, a literal or another form": 140,
+   "no annotation": 132,
+   "ONE NAME the file imports or declares": 58,
+   "an array `X[]`": 13,
+   "a name the file neither imports nor declares (a library type)": 7,
+   "a union of two or more": 5,
+   "a type parameter": 1
+  },
+  "a constructor parameter property": {
+   "ONE NAME the file imports or declares": 3303,
+   "a keyword, a literal or another form": 173,
+   "an array `X[]`": 33,
+   "a function type": 25,
+   "no annotation": 24,
+   "a name the file neither imports nor declares (a library type)": 22,
+   "an object type literal": 13,
+   "a union of two or more": 10,
+   "a type parameter": 5,
+   "a qualified name `ns.X`": 4,
+   "an intersection": 1
+  }
+ }
+}

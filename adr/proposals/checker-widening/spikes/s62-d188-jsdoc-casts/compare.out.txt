@@ -1,0 +1,58 @@
+before: $T/l1-baseline.json
+after:  $T/d188/vscode.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                              8153      8126      8124         2        27         0         0
+edge: IMPLEMENTS                           4907      4852      4852         0        55         0         0
+edge: PARENT_OF                           94337     94342     94323         0        14        19         0
+edge: POTENTIAL_CALL                     236349    217555    211670       249     24430         0      5636
+                                              .        -1        -1         .        +1         .         .
+edge: RE_EXPORTS (to the declaration)      1415      1415      1405        10         0         0         0
+export * (file to file)                      86        86        86         0         0         0         0
+file: indexed                              8056      6483      6483         0      1573         0         0
+import: named binding                    152201    152201    152201         0         0         0         0
+import: the file it resolves to           90098     91380     90098         0         0         0      1282
+symbol flag: is_exported                 139330    139330    139251        79         0         0         0
+symbol: class                             12406     12407     12405         0         1         2         0
+symbol: export                             1730      1730      1730         0         0         0         0
+symbol: function                          16623     18193     16621         0         2      1572         0
+symbol: interface                         12223     12229     12223         0         0         6         0
+symbol: method                            93532     93551     93532         0         0        19         0
+symbol: one key, more than one row            0       116         0         0         0         0       116
+symbol: type                               4551      4555      4551         0         0         4         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: agree -> lacks (1)
+    src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink > src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath
+
+FAIL: 1 that agreed no longer do, 0 newly wrong, 0 newly unjudged or extra.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction              18244     18245     18236         8         0         0         1
+call edge, stored as field_type                41477     41484     41362       115         0         0         7
+call edge, stored as import                    34576     34576     34575         1         0         0         0
+call edge, stored as new_expression             7754      7754      7749         5         0         0         0
+call edge, stored as parameter_type            17372     17382     17283        89         0         0        10
+                                                  -1        -1        -1         .         .         .         .
+call edge, stored as return_type                2021      2021      2014         7         0         0         0
+call edge, stored as same_file                 14049     19663     14049         0         0         0      5614
+call edge, stored as static_method             10296     10296     10296         0         0         0         0
+call edge, stored as super_method               1842      1842      1842         0         0         0         0
+call edge, stored as this_method               64288     64292     64264        24         0         0         4
+call written as expr.m(), other file           13195      7308      7308         0      5887         0         0
+                                                   .        -1        -1         .        +1         .         .
+call written as expr.m(), same file              957       372       372         0       585         0         0
+call written as f(), other file                33507     30395     30395         0      3112         0         0
+call written as f(), same file                 14146     14049     14049         0        97         0         0
+call written as ident.m(), other file          43825     33297     33297         0     10528         0         0
+call written as ident.m(), same file            5606      3589      3589         0      2017         0         0
+call written as new X(), other file            13920     13857     13857         0        63         0         0
+call written as new X(), same file              4389      4379      4379         0        10         0         0
+call written as super.m(), other file           1614      1586      1586         0        28         0         0
+call written as super.m(), same file             251       246       246         0         5         0         0
+call written as this.field.m(), other file     50830     48872     48872         0      1958         0         0
+call written as this.field.m(), same file       3354      3288      3288         0        66         0         0
+call written as this.m(), other file            6508      6449      6449         0        59         0         0
+call written as this.m(), same file            43998     43983     43983         0        15         0         0

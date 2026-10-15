@@ -1,0 +1,26 @@
+import { Exec, Load, assertExec, isExec } from './types.js';
+import type { Ctx } from './types.js';
+export function plainUnion(c: Exec | Load): void { c.own(); }
+export function assertsFn(c: Exec | Load): void { assertExec(c); c.own(); }
+export function copiedDiscriminant(c: Exec | Load): void { const k = c.kind; if (k === 'exec') { c.own(); } }
+export function destructured(c: Exec | Load): void { const { kind } = c; if (kind === 'exec') { c.own(); } }
+export function aliasedCondition(c: Exec | Load): void { const isE = c.kind === 'exec'; if (isE) { c.own(); } }
+export function switchTrue(c: Exec | Load): void { switch (true) { case c.kind === 'exec': c.own(); break; default: } }
+export function forCondition(c: Exec | Load): void { for (; c.kind === 'exec';) { c.own(); break; } }
+export function declInit(): void { const c: Exec | Load = new Exec(); c.own(); }
+export function letInit(): void { let c: Exec | Load = new Exec(); c.own(); c = new Load(); }
+export function nestedFnExpr(c: Exec | Load): void { if (c instanceof Exec) { const g = function (): void { c.own(); }; g(); } }
+export function nestedFnExprReturn(c: Exec | Load): (() => void) | undefined { if (c.kind !== 'exec') return undefined; return function inner(): void { c.own(); }; }
+export function nonNull(c: Exec | Load): void { if (c instanceof Exec) { c!.own(); } }
+export function paren(c: Exec | Load): void { if (c instanceof Exec) { (c).own(); } }
+export function predicate(c: Exec | Load): void { if (isExec(c)) { c.own(); } }
+export function aliasParam(c: Ctx): void { assertExec(c); c.own(); }
+export function destructAssign(o: { c: Exec }): void { let c: Exec | Load; ({ c } = o); c.own(); }
+export function forOf(list: Exec[]): void { let c: Exec | Load; for (c of list) { c.own(); } }
+export function returnEquality(c: Exec | Load): boolean { const r = [1].some(() => c.kind === 'exec'); c.own(); return r; }
+export class Holder {
+  constructor(private readonly ctx: Exec | Load, private f: Exec | Load) {}
+  viaField(): void { assertExec(this.ctx); this.ctx.own(); }
+  copied(): void { const k = this.ctx.kind; if (k === 'exec') { this.ctx.own(); } }
+  nested(): void { if (this.ctx instanceof Exec) { const self = this; const g = function (this: void): void { self.ctx.own(); }; g(); } }
+}

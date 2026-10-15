@@ -1,0 +1,13 @@
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} e(): void {} f(): void {} }
+export class Sub { a(): void {} b(): void {} c(): void {} d(): void {} }
+export class M {
+  static only: Repo = new Repo();
+  ionly: Repo = new Repo();
+  static both: Repo = new Repo();
+  both: Sub = new Sub();
+  im(): void { this.only.a(); this.ionly.b(); this.both.c(); }
+  static sm(): void { this.only.d(); this.ionly.e(); this.both.d(); }
+  im2(this: this): void { this.ionly.f(); }
+  im3(this: Readonly<M>): void { this.both.a(); }
+  static sm2(this: typeof M): void { this.both.b(); }
+}

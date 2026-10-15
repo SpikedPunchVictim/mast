@@ -1,0 +1,8 @@
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} e(): void {} }
+export class M {
+  constructor(private repo: Repo, public readonly r2: Repo) {}
+  inst(): void { this.repo.a(); this.r2.e(); }
+  static stat(): void { this.repo.b(); }
+  static withThis(this: M): void { this.repo.c(); }
+  viaTypeof(this: typeof M): void { this.repo.d(); }
+}

@@ -1,0 +1,11 @@
+const ts = require('$R/node_modules/typescript');
+const path = require('path');
+const root = __dirname;
+const program = ts.createProgram([path.join(root,'src/use.ts')], { strict: true, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, noEmit: true, target: ts.ScriptTarget.ES2022 });
+const checker = program.getTypeChecker();
+const sf = program.getSourceFile(path.join(root,'src/use.ts'));
+const owner = (d) => { let p = d.parent; while (p && !p.name && p.kind !== ts.SyntaxKind.SourceFile) p = p.parent; const n = p && p.name ? p.name.text : (ts.isTypeLiteralNode(d.parent)||ts.isObjectLiteralExpression(d.parent) ? '<literal>' : '?'); return `${path.basename(d.getSourceFile().fileName)}:${ts.isTypeLiteralNode(d.parent)?'<type literal>':ts.isObjectLiteralExpression(d.parent)?'<object literal>':n}.${d.name ? d.name.getText() : '?'}`; };
+const encl = (n) => { let p = n; const names=[]; while (p) { if ((ts.isFunctionDeclaration(p)||ts.isMethodDeclaration(p)||ts.isClassDeclaration(p)) && p.name) names.unshift(p.name.getText()); p = p.parent; } return names.join('.'); };
+const visit = (n) => { if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) { const s = checker.getSymbolAtLocation(n.expression.name); console.log(`${encl(n)}: ${n.expression.getText()} -> ${s && s.declarations ? s.declarations.map(owner).join(' | ') : 'NONE'}`); } ts.forEachChild(n, visit); };
+visit(sf);
+for (const d of ts.getPreEmitDiagnostics(program)) console.log('DIAG', d.file ? path.basename(d.file.fileName)+':'+(d.file.getLineAndCharacterOfPosition(d.start).line+1) : '', ts.flattenDiagnosticMessageText(d.messageText,' ').slice(0,160));

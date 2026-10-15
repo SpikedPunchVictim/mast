@@ -1,0 +1,7 @@
+import { Container } from './di.js';
+import { Given } from './given.js';
+import { Parent } from './parent.js';
+class Local extends Parent {}
+export function chained(): void { Container.get(Given).run(); }
+export function local(): void { Container.get(Local).run(); }
+export async function localAwaited(): Promise<void> { (await Container.get(Local)).run(); }

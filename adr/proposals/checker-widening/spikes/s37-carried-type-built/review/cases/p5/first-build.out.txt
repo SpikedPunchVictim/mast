@@ -1,0 +1,78 @@
+Indexed 3 files, 59 chunks in 85ms
+EXTENDS [] src/lib.ts:SubAny -> src/lib.ts:Acc
+EXTENDS [] src/lib.ts:SubSame -> src/lib.ts:Acc
+POTENTIAL_CALL [parameter_type] src/use.ts:P.constructor -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:accAlias -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:accAlias -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:ambient -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:ambient -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:arrHole -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:augmented -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:augmented -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:awaitedDirect -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:awaitedSync -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:deepClosure -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:dflt -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:dflt -> src/lib.ts:B.read
+POTENTIAL_CALL [parameter_type] src/use.ts:fnExprName -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:forAwait -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:forIn -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:gen -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:inLoopHead -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:innerClass -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:innerDeclare -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:innerFn -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:labeled -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:labeled -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:laterConst -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:nestedDestr -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:noParens -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:notAugmented -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:notAugmented -> src/lib.ts:B.read
+POTENTIAL_CALL [parameter_type] src/use.ts:subSame -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:subSame -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:tsx -> src/lib.ts:A.read
+POTENTIAL_CALL [parameter_type] src/use.ts:tsx -> src/lib.ts:Acc.get
+POTENTIAL_CALL [parameter_type] src/use.ts:typeParamNamed -> src/lib.ts:Acc.get
+MADE src/consts2.tsx:RDef x1 by src/lib.ts:makeDefault for src/lib.ts:B
+MADE src/consts2.tsx:RTsx x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RA x1 by src/lib.ts:make for src/lib.ts:A
+MADE src/lib.ts:RAmb x1 by src/lib.ts:makeAmbient for src/lib.ts:A
+MADE src/lib.ts:RB x1 by src/lib.ts:make for src/lib.ts:B
+MADE src/lib.ts:RN x1 by src/lib.ts:makeN for src/lib.ts:A
+MT src/lib.ts:Acc.get s0 c1 a0 self0 arg=0 targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:NRef.other s0 c0 a0 self0 arg=- targ=- -> src/lib.ts:B
+MT src/lib.ts:make. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:makeAmbient. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:makeAsync. s0 c1 a1 self0 arg=- targ=- -> src/lib.ts:Ref
+MT src/lib.ts:makeDefault. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:Ref
+MT src/lib.ts:makeN. s0 c1 a0 self0 arg=- targ=0 -> src/lib.ts:NRef
+MT src/use.ts:P.RA s0 c0 a0 self0 arg=- targ=- -> src/lib.ts:Ref
+TSC src/use.ts:subAny receiver=any -> none
+TSC src/use.ts:subSame receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:accAlias receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:augmented receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:notAugmented receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:awaitedDirect receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:awaitedSync receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:ambient receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:tsx receiver=A -> src/lib.ts:A.read
+TSC src/use.ts:dflt receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:nsClass receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:noParens receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:nestedDestr receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:arrHole receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:innerClass receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:innerDeclare receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:forIn receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:forAwait receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:gen receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:m receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:<top> receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:<top> receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:typeParamNamed receiver=RA -> src/lib.ts:B.read
+TSC src/use.ts:deepClosure receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:f receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:inLoopHead receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:g receiver=B -> src/lib.ts:B.read
+TSC src/use.ts:labeled receiver=A -> src/lib.ts:A.read

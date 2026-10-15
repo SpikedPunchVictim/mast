@@ -1,0 +1,2 @@
+export const Given = class { run(): void {} };
+export default function Main(): void {}

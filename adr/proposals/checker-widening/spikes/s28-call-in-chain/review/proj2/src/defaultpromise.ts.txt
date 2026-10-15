@@ -1,0 +1,4 @@
+import { Tool } from './tool.js';
+import Promise from './bluebird.js';
+export class Dp { later(): Promise<Tool> { return null!; } }
+export async function dp_1(a: Dp) { (await a.later()).run(); }

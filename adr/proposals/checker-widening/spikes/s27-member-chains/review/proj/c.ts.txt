@@ -1,0 +1,78 @@
+import { Tool, Other, Third, SubTool, makeSub } from './lib/tool';
+import { Holder, Wrapper, getWrapper, getAny } from './lib/holder';
+
+class PH { h: Holder = new Holder(); static h: Wrapper = new Wrapper(); a: Tool = new Tool(); get g(): Holder { return this.h; } }
+
+// `this` in every place it can be written
+export class K01 extends PH {
+  m1(): void { this.h.tool.run(); }
+  m2(): void { const f = (): void => { this.h.tool.run(); }; f(); }
+  m3(): void { function inner(this: Wrapper): void { this.holder.tool.run(); this.tool.run(); } inner.call(getWrapper()); }
+  m4(): void { const o = { h: getWrapper(), a: new Other(), f(): void { this.h.tool.run(); this.a.run(); } }; o.f(); }
+  m5(): void { class Inner { h: Wrapper = getWrapper(); f(): void { this.h.tool.run(); } } new Inner().f(); }
+  m6(): void { class Inner2 extends Wrapper { f(): void { this.holder.tool.run(); this.tool.run(); } } new Inner2().f(); }
+  static s1(): void { this.h.tool.run(); }
+  static { this.h.tool.run(); }
+  f1 = this.h.tool.run();
+  static f2 = this.h.tool.run();
+  f3 = (): void => this.h.tool.run();
+  static f4 = (): void => this.h.tool.run();
+  m7(x = this.h.tool.run()): void {}
+  get g2(): void { return this.h.tool.run(); }
+  m8(): void { this.g.tool.run(); this.a.run(); }
+  m9(this: Wrapper): void { this.tool.run(); this.holder.tool.run(); }
+  static s2(this: Wrapper): void { this.tool.run(); }
+  m10(): void { const o = { f: (): void => { this.h.tool.run(); } }; o.f(); }
+  m11(): void { const o = { get q(): void { return this.h.tool.run(); }, h: getWrapper() }; void o.q; }
+  m12(): void { const self = this; self.h.tool.run(); }
+  static s3(): void { new this().h.tool.run(); }
+  m13(): void { function inner(): void { /* @ts-ignore */ (this as any).h.tool.run(); } inner(); }
+  m14(): void { [1].forEach(function (this: Wrapper) { this.tool.run(); }, getWrapper()); }
+}
+// super
+class PS { get g(): Holder { return new Holder(); } static get sg(): Wrapper { return new Wrapper(); } }
+export class K02 extends PS {
+  get g(): Holder { return new Holder(); }
+  m1(): void { super.g.tool.run(); }
+  static s1(): void { super.sg.tool.run(); }
+}
+// two classes of one name in one file, in two scopes
+export namespace NA { export class L { a: Tool = new Tool(); } }
+class P27 { a: Other = new Other(); }
+export namespace NB { export class L extends P27 { g(): void { this.a.run(); } } export function useL(l: L): void { l.a.run(); } }
+// a namespace's own class with the name of an import
+export namespace N21 {
+  export class Tool { run(): void {} }
+  export class H { a: Tool = new Tool(); b = new Tool(); }
+  export function inner(h: H): void { h.a.run(); h.b.run(); }
+}
+export function n21(h: N21.H): void { h.a.run(); }
+// enum, namespace as the first name; a class merged with a namespace
+enum E29 { A }
+export function e29(): void { E29.A.toString(); }
+namespace NS29 { export const tool = new Tool(); export class K { static t: Tool = new Tool(); } }
+export function e30(): void { NS29.tool.run(); NS29.K.t.run(); }
+class PM { static b: Tool = new Tool(); }
+class M29 extends PM { }
+namespace M29 { export const b = new SubTool(); }
+export function e31(): void { M29.b.run(); }
+// members named like built-ins
+class C33 { constructor(public toString2: Tool) {} prototype: Tool = new Tool(); }
+export function e33(c: C33, h: Holder): void { c.prototype.run(); Holder.prototype.tool.run(); h.constructor.name.toString(); c.toString2.run(); }
+// a local with the name of an import, declared after
+export function e34(): void { const w = getWrapper(); w.holder.tool.run(); }
+// class expression
+const CE = class { h: Holder = new Holder(); m(): void { this.h.tool.run(); } };
+export function e35(): void { new CE().h.tool.run(); }
+// a function-local class extending an import, and one in a namespace
+export function e36(): void { class Loc extends Wrapper { } new Loc().holder.tool.run(); new Loc().tool.run(); }
+// generic method
+export function e37<T extends Holder>(t: T): void { t.tool.run(); }
+export function e38<Holder extends Wrapper>(t: Holder): void { t.tool.run(); }
+// object with a chain
+const obj = { h: new Holder(), w: getWrapper() };
+export function e39(): void { obj.h.tool.run(); obj.w.tool.run(); }
+// a let reassigned
+export function e40(c: Holder): void { c = getAny(); c.tool.run(); }
+// destructured
+export function e41(c: { h: Holder }): void { const { h } = c; h.tool.run(); const { h: w } = { h: getWrapper() }; w.tool.run(); }

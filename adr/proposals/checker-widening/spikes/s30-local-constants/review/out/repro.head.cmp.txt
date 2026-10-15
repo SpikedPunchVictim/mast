@@ -1,0 +1,6 @@
+MAST-ONLY src/b.ts:4	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from thenableBase]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function thenableBase(r: Res): Promise<void> { (await r).run(); }
+MAST-ONLY src/b.ts:6	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from omittedBase]
+   tsc: src/types.ts:Other.run@2
+   src: export function omittedBase(x: Omit<Holder, 'tool'> & { tool: Other }): void { x.tool.run(); }

@@ -1,0 +1,34 @@
+-- mast (chunks by language, chunk_type)
+javascript block 3
+markdown doc 1166
+typescript block 194
+typescript class_shell 30
+typescript function 673
+typescript interface 241
+typescript method 114
+typescript type 68
+total chunks|2489|doc chunks|1166|doc share|0.4685|markdown files|121|files|229
+-- nest (chunks by language, chunk_type)
+javascript block 23
+javascript class_shell 4
+javascript function 7
+javascript method 7
+markdown doc 262
+typescript block 443
+typescript class_shell 884
+typescript function 295
+typescript interface 314
+typescript method 2766
+typescript type 265
+total chunks|5270|doc chunks|262|doc share|0.0497|markdown files|43|files|1334
+-- n8n (chunks by language, chunk_type)
+javascript block 85
+javascript function 27
+markdown doc 3484
+typescript block 19022
+typescript class_shell 5632
+typescript function 17517
+typescript interface 4721
+typescript method 18945
+typescript type 5207
+total chunks|74640|doc chunks|3484|doc share|0.0467|markdown files|525|files|13985

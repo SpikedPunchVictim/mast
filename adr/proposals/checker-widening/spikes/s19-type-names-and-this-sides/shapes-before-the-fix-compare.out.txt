@@ -1,0 +1,137 @@
+before: eval-suite/baselines/shapes.json
+after:  $T/s19pre/shapes.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                                 6         6         6         0         0         0         0
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                              74        74        74         0         0         0         0
+                                            +12       +12       +12         .         .         .         .
+edge: POTENTIAL_CALL                        107        92        87         5        15         0         0
+                                            +11        +5        +1        +4        +6         .         .
+edge: RE_EXPORTS (to the declaration)         2         2         2         0         0         0         0
+export * (file to file)                       3         3         3         0         0         0         0
+file: indexed                                56        56        56         0         0         0         0
+                                             +2        +2        +2         .         .         .         .
+import: named binding                        47        47        47         0         0         0         0
+import: the file it resolves to              33        33        33         0         0         0         0
+symbol flag: is_exported                    199       199       199         0         0         0         0
+                                            +22       +22       +22         .         .         .         .
+symbol: class                                35        35        35         0         0         0         0
+                                             +4        +4        +4         .         .         .         .
+symbol: export                                2         2         2         0         0         0         0
+symbol: function                             85        85        85         0         0         0         0
+                                             +5        +5        +5         .         .         .         .
+symbol: interface                             9         9         9         0         0         0         0
+symbol: method                               71        71        71         0         0         0         0
+                                            +12       +12       +12         .         .         .         .
+symbol: one key, more than one row            0         5         0         0         0         0         5
+symbol: type                                  2         2         2         0         0         0         0
+                                             +1        +1        +1         .         .         .         .
+
+Keys that changed bucket:
+  edge: PARENT_OF: absent -> agree (12)
+    packages/this-parameter/src/sides.ts:Holder > packages/this-parameter/src/sides.ts:Holder.constructor
+    packages/this-parameter/src/sides.ts:Holder > packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaCtor
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaInstance
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.viaInstanceType
+    packages/this-parameter/src/sides.ts:Model > packages/this-parameter/src/sides.ts:Model.wrapped
+    packages/type-name-scope/src/shadow.ts:Box > packages/type-name-scope/src/shadow.ts:Box.constructor
+    packages/type-name-scope/src/shadow.ts:Box > packages/type-name-scope/src/shadow.ts:Box.given
+    packages/type-name-scope/src/shadow.ts:Box > packages/type-name-scope/src/shadow.ts:Box.read
+    packages/type-name-scope/src/shadow.ts:Store > packages/type-name-scope/src/shadow.ts:Store.get
+  edge: POTENTIAL_CALL: absent -> agree (1)
+    packages/type-name-scope/src/shadow.ts:plain > packages/type-name-scope/src/shadow.ts:Store.get
+  edge: POTENTIAL_CALL: absent -> lacks (6)
+    packages/this-parameter/src/sides.ts:Model.viaCtor > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model.viaInstance > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType > packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.wrapped > packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:onCtor > packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:onReadonly > packages/this-parameter/src/sides.ts:Model.onInstance
+  edge: POTENTIAL_CALL: absent -> wrong (4)
+    packages/type-name-scope/src/shadow.ts:Box.given > packages/type-name-scope/src/shadow.ts:Store.get
+    packages/type-name-scope/src/shadow.ts:Box.read > packages/type-name-scope/src/shadow.ts:Store.get
+    packages/type-name-scope/src/shadow.ts:generic > packages/type-name-scope/src/shadow.ts:Store.get
+    packages/type-name-scope/src/shadow.ts:nested > packages/type-name-scope/src/shadow.ts:Store.get
+  file: indexed: absent -> agree (2)
+    packages/this-parameter/src/sides.ts
+    packages/type-name-scope/src/shadow.ts
+  symbol flag: is_exported: absent -> agree (22)
+    packages/this-parameter/src/sides.ts:Holder exported=true
+    packages/this-parameter/src/sides.ts:Holder.constructor exported=true
+    packages/this-parameter/src/sides.ts:Holder.held exported=true
+    packages/this-parameter/src/sides.ts:Model exported=true
+    packages/this-parameter/src/sides.ts:Model.onClass exported=true
+    packages/this-parameter/src/sides.ts:Model.onInstance exported=true
+    packages/this-parameter/src/sides.ts:Model.viaCtor exported=true
+    packages/this-parameter/src/sides.ts:Model.viaInstance exported=true
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType exported=true
+    packages/this-parameter/src/sides.ts:Model.wrapped exported=true
+    packages/this-parameter/src/sides.ts:onCtor exported=true
+    packages/this-parameter/src/sides.ts:onReadonly exported=true
+    packages/type-name-scope/src/shadow.ts:Box exported=true
+    packages/type-name-scope/src/shadow.ts:Box.constructor exported=true
+    packages/type-name-scope/src/shadow.ts:Box.given exported=true
+    packages/type-name-scope/src/shadow.ts:Box.read exported=true
+    packages/type-name-scope/src/shadow.ts:Getter exported=false
+    packages/type-name-scope/src/shadow.ts:Store exported=true
+    packages/type-name-scope/src/shadow.ts:Store.get exported=true
+    packages/type-name-scope/src/shadow.ts:generic exported=true
+    ... 2 more, in the JSON
+  symbol: class: absent -> agree (4)
+    packages/this-parameter/src/sides.ts:Holder
+    packages/this-parameter/src/sides.ts:Model
+    packages/type-name-scope/src/shadow.ts:Box
+    packages/type-name-scope/src/shadow.ts:Store
+  symbol: function: absent -> agree (5)
+    packages/this-parameter/src/sides.ts:onCtor
+    packages/this-parameter/src/sides.ts:onReadonly
+    packages/type-name-scope/src/shadow.ts:generic
+    packages/type-name-scope/src/shadow.ts:nested
+    packages/type-name-scope/src/shadow.ts:plain
+  symbol: method: absent -> agree (12)
+    packages/this-parameter/src/sides.ts:Holder.constructor
+    packages/this-parameter/src/sides.ts:Holder.held
+    packages/this-parameter/src/sides.ts:Model.onClass
+    packages/this-parameter/src/sides.ts:Model.onInstance
+    packages/this-parameter/src/sides.ts:Model.viaCtor
+    packages/this-parameter/src/sides.ts:Model.viaInstance
+    packages/this-parameter/src/sides.ts:Model.viaInstanceType
+    packages/this-parameter/src/sides.ts:Model.wrapped
+    packages/type-name-scope/src/shadow.ts:Box.constructor
+    packages/type-name-scope/src/shadow.ts:Box.given
+    packages/type-name-scope/src/shadow.ts:Box.read
+    packages/type-name-scope/src/shadow.ts:Store.get
+  symbol: type: absent -> agree (1)
+    packages/type-name-scope/src/shadow.ts:Getter
+
+FAIL: 0 that agreed no longer do, 4 newly wrong, 0 newly unjudged or extra.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction                 21        21        21         0         0         0         0
+call edge, stored as field_type                    5         5         3         2         0         0         0
+                                                  +1        +1         .        +1         .         .         .
+call edge, stored as import                       27        27        27         0         0         0         0
+call edge, stored as new_expression                2         2         2         0         0         0         0
+call edge, stored as parameter_type               17        17        14         3         0         0         0
+                                                  +4        +4        +1        +3         .         .         .
+call edge, stored as same_file                     4         4         4         0         0         0         0
+call edge, stored as static_method                 7         7         7         0         0         0         0
+call edge, stored as this_method                   9         9         9         0         0         0         0
+call written as expr.m(), other file               2         0         0         0         2         0         0
+call written as f(), other file                   22        22        22         0         0         0         0
+call written as f(), same file                     4         4         4         0         0         0         0
+call written as ident.m(), other file             24        20        20         0         4         0         0
+call written as ident.m(), same file               6         6         6         0         0         0         0
+                                                  +1        +1        +1         .         .         .         .
+call written as new X(), other file               17        15        15         0         2         0         0
+call written as new X(), same file                 6         6         6         0         0         0         0
+call written as this.field.m(), other file         4         3         3         0         1         0         0
+call written as this.m(), other file               2         2         2         0         0         0         0
+call written as this.m(), same file               15         9         9         0         6         0         0
+                                                  +6         .         .         .        +6         .         .

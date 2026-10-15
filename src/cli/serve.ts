@@ -1,14 +1,18 @@
 import type { Command } from 'commander';
 import { resolveConfig } from '../store/config.js';
 import { serve, type ServeOptions } from '../mcp/server.js';
+import { isLinkedWorktree } from '../store/worktree.js';
 
 /**
  * @param runServe Injected so the flag semantics below can be tested without
  *   standing up a real stdio MCP server (§4.4). Production passes `serve`.
+ * @param inWorktree Injected for the same reason: whether the project root is
+ *   inside a linked worktree. Production reads it from the checkout's `.git`.
  */
 export function registerServeCommand(
   program: Command,
   runServe: (options: ServeOptions) => Promise<void> = serve,
+  inWorktree: (projectRoot: string) => boolean = isLinkedWorktree,
 ): void {
   program
     .command('serve')
@@ -28,10 +32,20 @@ export function registerServeCommand(
       watch: boolean;           // commander --no-watch sets to false
     }) => {
       const config = resolveConfig({ stateDirOverride: opts.stateDir });
+      // M7: a worktree gets its own index but no watcher, so a repository with
+      // several worktrees runs one watcher, not one each. `--watch` cannot turn
+      // it back on: it is documented as selecting the default, and an MCP config
+      // that passes it is committed, so shared by every worktree.
+      const isWorktree = inWorktree(config.resolved_project_root);
+      if (isWorktree && opts.watch) {
+        process.stderr.write(
+          '[mast] watch: off in a git worktree; call mast_reindex after creating or renaming files\n',
+        );
+      }
       await runServe({
         config,
         noStartupReindex: !opts.startupReindex,
-        watch: opts.watch,
+        watch: opts.watch && !isWorktree,
       });
     });
 }

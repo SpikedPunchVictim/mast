@@ -1,0 +1,13 @@
+call pairs that changed bucket:
+       2 absent -> wrong
+     608 lacks -> agree
+
+absent -> agree, by how the call is written:
+
+absent -> lacks, by how the call is written:
+
+absent -> agree, by the rule that stored the edge:
+
+absent -> wrong: 2; with no lacking pair of the same caller and method name: 1
+       1 stored ITreeElement.getId, the compiler has ExpressionContainer.getId
+   unexplained src/vs/editor/common/model/pieceTreeTextBuffer/pieceTreeTextBuffer.ts:PieceTreeTextBuffer.equals > src/vs/editor/common/model.ts:IReadonlyTextBuffer.getEOL

@@ -1,0 +1,94 @@
+before: $T/l1-baseline.json
+after:  $T/s64/vscode.json
+
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+edge: EXTENDS                              8153      8126      8124         2        27         0         0
+edge: IMPLEMENTS                           4907      4852      4852         0        55         0         0
+edge: PARENT_OF                           94337     94342     94323         0        14        19         0
+edge: POTENTIAL_CALL                     236349    218784    212899       249     23201         0      5636
+                                              .     +1228     +1228         .     -1228         .         .
+edge: RE_EXPORTS (to the declaration)      1415      1415      1405        10         0         0         0
+export * (file to file)                      86        86        86         0         0         0         0
+file: indexed                              8056      6483      6483         0      1573         0         0
+import: named binding                    152201    152201    152201         0         0         0         0
+import: the file it resolves to           90098     91380     90098         0         0         0      1282
+symbol flag: is_exported                 139330    139330    139251        79         0         0         0
+symbol: class                             12406     12407     12405         0         1         2         0
+symbol: export                             1730      1730      1730         0         0         0         0
+symbol: function                          16623     18193     16621         0         2      1572         0
+symbol: interface                         12223     12229     12223         0         0         6         0
+symbol: method                            93532     93551     93532         0         0        19         0
+symbol: one key, more than one row            0       116         0         0         0         0       116
+symbol: type                               4551      4555      4551         0         0         4         0
+
+Keys that changed bucket:
+  edge: POTENTIAL_CALL: agree -> lacks (1)
+    src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink > src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath
+  edge: POTENTIAL_CALL: lacks -> agree (1229)
+    extensions/copilot/src/extension/completions-core/vscode-node/completionsServiceBridges.ts:createContext > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/logging/util.ts:formatLogMessage
+    extensions/copilot/src/extension/completions-core/vscode-node/completionsServiceBridges.ts:createContext > extensions/copilot/src/platform/log/common/logService.ts:ILogger.debug
+    extensions/copilot/src/extension/completions-core/vscode-node/completionsServiceBridges.ts:createContext > extensions/copilot/src/platform/log/common/logService.ts:ILogger.error
+    extensions/copilot/src/extension/completions-core/vscode-node/completionsServiceBridges.ts:createContext > extensions/copilot/src/platform/log/common/logService.ts:ILogger.info
+    extensions/copilot/src/extension/completions-core/vscode-node/completionsServiceBridges.ts:createContext > extensions/copilot/src/platform/log/common/logService.ts:ILogger.warn
+    extensions/copilot/src/extension/conversation/vscode-node/languageModelAccess.ts:LanguageModelAccess._registerEmbeddings > extensions/copilot/src/util/common/telemetryCorrelationId.ts:TelemetryCorrelationId.constructor
+    extensions/copilot/src/extension/intents/node/toolCallingLoop.ts:ToolCallingLoop.runOne > extensions/copilot/src/extension/prompt/common/intents.ts:getSubAgentInvocationId
+    extensions/copilot/src/extension/intents/node/toolCallingLoop.ts:ToolCallingLoop.runOne > extensions/copilot/src/extension/prompt/node/responseProcessorContext.ts:ResponseProcessorContext.constructor
+    extensions/copilot/src/extension/linkify/test/node/util.ts:createMockFsService > extensions/copilot/src/util/vs/base/common/uri.ts:URI.toString
+    extensions/copilot/src/extension/prompt/vscode-node/requestLoggerImpl.ts:RequestLogger._ensureLinkProvider > extensions/copilot/src/platform/requestLogger/common/requestLogger.ts:ChatRequestScheme.findAllUris
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/config.ts:BuildInfo.getBuild
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/config.ts:BuildInfo.getBuildType
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/config.ts:BuildInfo.getVersion
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/config.ts:BuildInfo.isPreRelease
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/extension/completions-core/vscode-node/lib/src/config.ts:BuildInfo.isProduction
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/lib/node/chatLibMain.ts:ICompletionsStatusHandler.didChange
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/lib/node/chatLibMain.ts:ICompletionsTextDocumentManager.findNotebook
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/lib/node/chatLibMain.ts:ICompletionsTextDocumentManager.getTextDocumentsUnsafe
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/lib/node/chatLibMain.ts:ICompletionsTextDocumentManager.getWorkspaceFolders
+    extensions/copilot/src/lib/node/chatLibMain.ts:setupCompletionServices > extensions/copilot/src/lib/node/chatLibMain.ts:IInlineCompletionsCitationHandler.handleIPCodeCitation
+    ... 1209 more, in the JSON
+
+FAIL: 1 that agreed no longer do, 0 newly wrong, 0 newly unjudged or extra.
+
+Broken down (not part of the verdict; the same keys under mast's label or the shape of the call):
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged   (after, change)
+call edge, stored as construction              18304     18305     18296         8         0         0         1
+                                                 +60       +60       +60         .         .         .         .
+call edge, stored as field_type                41476     41483     41361       115         0         0         7
+                                                  -1        -1        -1         .         .         .         .
+call edge, stored as import                    34988     34988     34987         1         0         0         0
+                                                +412      +412      +412         .         .         .         .
+call edge, stored as new_expression             7777      7777      7772         5         0         0         0
+                                                 +23       +23       +23         .         .         .         .
+call edge, stored as parameter_type            17835     17845     17746        89         0         0        10
+                                                +462      +462      +462         .         .         .         .
+call edge, stored as return_type                2038      2038      2031         7         0         0         0
+                                                 +17       +17       +17         .         .         .         .
+call edge, stored as same_file                 14098     19712     14098         0         0         0      5614
+                                                 +49       +49       +49         .         .         .         .
+call edge, stored as static_method             10502     10502     10502         0         0         0         0
+                                                +206      +206      +206         .         .         .         .
+call edge, stored as super_method               1842      1842      1842         0         0         0         0
+call edge, stored as this_method               64288     64292     64264        24         0         0         4
+call written as expr.m(), other file           13195      7377      7377         0      5818         0         0
+                                                   .       +68       +68         .       -68         .         .
+call written as expr.m(), same file              957       377       377         0       580         0         0
+                                                   .        +5        +5         .        -5         .         .
+call written as f(), other file                33507     30775     30775         0      2732         0         0
+                                                   .      +380      +380         .      -380         .         .
+call written as f(), same file                 14146     14098     14098         0        48         0         0
+                                                   .       +49       +49         .       -49         .         .
+call written as ident.m(), other file          43825     33949     33949         0      9876         0         0
+                                                   .      +652      +652         .      -652         .         .
+call written as ident.m(), same file            5606      3603      3603         0      2003         0         0
+                                                   .       +14       +14         .       -14         .         .
+call written as new X(), other file            13920     13910     13910         0        10         0         0
+                                                   .       +53       +53         .       -53         .         .
+call written as new X(), same file              4389      4386      4386         0         3         0         0
+                                                   .        +7        +7         .        -7         .         .
+call written as super.m(), other file           1614      1586      1586         0        28         0         0
+call written as super.m(), same file             251       246       246         0         5         0         0
+call written as this.field.m(), other file     50830     48872     48872         0      1958         0         0
+call written as this.field.m(), same file       3354      3288      3288         0        66         0         0
+call written as this.m(), other file            6508      6449      6449         0        59         0         0
+call written as this.m(), same file            43998     43983     43983         0        15         0         0

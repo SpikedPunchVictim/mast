@@ -1,0 +1,12 @@
+export class Store { get(k: string): string { return k; } }
+export namespace NS {
+  class Store { get(k: string): number { return k.length; } }
+  export function f(s: Store): void { s.get('a'); }
+}
+function dec(cb: unknown): ClassDecorator { void cb; return () => {}; }
+@dec((s: Store) => s.get('a'))
+export class Box<Store extends { get(k: string): number }> { held!: Store; }
+export class Meth {
+  m<Store extends { get(k: string): number }>(@pdec((s: Store) => s.get('a')) p: number): void { void p; }
+}
+function pdec(cb: unknown): ParameterDecorator { void cb; return () => {}; }

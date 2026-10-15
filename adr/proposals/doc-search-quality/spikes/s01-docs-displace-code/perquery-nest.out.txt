@@ -1,0 +1,395 @@
+shape	query	target	same_name_decls	rank_ALL	rank_CODE	docs_in_ALL_top10	ALL_n	CODE_n	D_fired
+bare	Module.addCustomProvider	packages/core/injector/module.ts:305 Module.addCustomProvider	1	1	1	0	10	10	1
+nbr	Module.addCustomProvider Module.isEntryProvider Module.getMiddlewareById	packages/core/injector/module.ts:305 Module.addCustomProvider	1	>50	>50	0	10	10	1
+bare	applyDecorators	packages/common/decorators/core/apply-decorators.ts:10 applyDecorators	1	1	1	0	1	1	1
+nbr	applyDecorators apply-decorators	packages/common/decorators/core/apply-decorators.ts:10 applyDecorators	1	1	1	1	10	10	1
+bare	OnGatewayInit	packages/websockets/interfaces/hooks/on-gateway-init.interface.ts:4 OnGatewayInit	1	1	1	0	1	1	1
+nbr	OnGatewayInit OnGatewayInit.afterInit	packages/websockets/interfaces/hooks/on-gateway-init.interface.ts:4 OnGatewayInit	1	1	1	0	4	4	1
+bare	InstanceLinksHost.getInstanceNameByToken	packages/core/injector/instance-links-host.ts:91 InstanceLinksHost.getInstanceNameByToken	1	>50	>50	0	10	10	1
+nbr	InstanceLinksHost.getInstanceNameByToken HostCollection instance-links-host	packages/core/injector/instance-links-host.ts:91 InstanceLinksHost.getInstanceNameByToken	1	>50	>50	0	10	10	1
+bare	OrdersController.constructor	sample/30-event-emitter/src/orders/orders.controller.ts:7 OrdersController.constructor	381	>50	>50	0	10	10	1
+sig	OrdersController.constructor orders	sample/30-event-emitter/src/orders/orders.controller.ts:7 OrdersController.constructor	381	>50	>50	0	10	10	1
+nbr	OrdersController.constructor orders.controller	sample/30-event-emitter/src/orders/orders.controller.ts:7 OrdersController.constructor	381	>50	>50	0	10	10	1
+bare	WsAdapter.constructor	packages/platform-ws/adapters/ws-adapter.ts:53 WsAdapter.constructor	381	>50	>50	0	10	10	1
+sig	WsAdapter.constructor data	packages/platform-ws/adapters/ws-adapter.ts:53 WsAdapter.constructor	381	>50	>50	0	10	10	1
+nbr	WsAdapter.constructor WsMessageParser	packages/platform-ws/adapters/ws-adapter.ts:53 WsAdapter.constructor	381	>50	>50	0	10	10	1
+bare	isClassProvider	packages/core/injector/helpers/provider-classifier.ts:9 isClassProvider	1	1	1	0	2	2	1
+sig	isClassProvider nestjs	packages/core/injector/helpers/provider-classifier.ts:9 isClassProvider	1	1	1	8	10	10	1
+nbr	isClassProvider isValueProvider	packages/core/injector/helpers/provider-classifier.ts:9 isClassProvider	1	1	1	0	4	4	1
+bare	FastifyAdapter.delete	packages/platform-fastify/adapters/fastify-adapter.ts:364 FastifyAdapter.delete	7	>50	>50	0	10	10	1
+sig	FastifyAdapter.delete HEAD injectRouteOptions	packages/platform-fastify/adapters/fastify-adapter.ts:364 FastifyAdapter.delete	7	3	3	0	10	10	1
+nbr	FastifyAdapter.delete FastifyAdapter.patch FastifyAdapter.getRequestHostname	packages/platform-fastify/adapters/fastify-adapter.ts:364 FastifyAdapter.delete	7	>50	>50	0	10	10	1
+bare	Logger.flush	packages/common/services/logger.service.ts:284 Logger.flush	1	>50	>50	0	10	10	1
+nbr	Logger.flush Logger.localInstance Logger.debug	packages/common/services/logger.service.ts:284 Logger.flush	1	>50	>50	0	10	10	1
+bare	Server.unwrap	packages/microservices/server/server.ts:96 Server.unwrap	18	>50	>50	0	10	10	1
+nbr	Server.unwrap Server.setOnProcessingStartHook Server.close	packages/microservices/server/server.ts:96 Server.unwrap	18	>50	>50	0	10	10	1
+bare	Interceptor.intercept	integration/scopes/src/circular-transient/interceptors/logging.interceptor.ts:16 Interceptor.intercept	29	>50	>50	0	10	10	1
+sig	Interceptor.intercept constructor	integration/scopes/src/circular-transient/interceptors/logging.interceptor.ts:16 Interceptor.intercept	29	>50	>50	0	10	10	1
+nbr	Interceptor.intercept Interceptor.constructor	integration/scopes/src/circular-transient/interceptors/logging.interceptor.ts:16 Interceptor.intercept	29	>50	>50	0	10	10	1
+bare	GraphInspector.insertClassNodes	packages/core/inspector/graph-inspector.ts:229 GraphInspector.insertClassNodes	1	1	1	0	10	10	1
+nbr	GraphInspector.insertClassNodes GraphInspector.insertModuleNode GraphInspector.insertModuleToModuleEdges	packages/core/inspector/graph-inspector.ts:229 GraphInspector.insertClassNodes	1	>50	>50	0	10	10	1
+bare	FastifyAdapter.lock	packages/platform-fastify/adapters/fastify-adapter.ts:404 FastifyAdapter.lock	3	>50	>50	0	10	10	1
+sig	FastifyAdapter.lock MOVE	packages/platform-fastify/adapters/fastify-adapter.ts:404 FastifyAdapter.lock	3	5	5	0	10	10	1
+nbr	FastifyAdapter.lock FastifyAdapter.registerJsonContentParser FastifyAdapter.createMiddlewareFactory	packages/platform-fastify/adapters/fastify-adapter.ts:404 FastifyAdapter.lock	3	>50	>50	0	10	10	1
+bare	NestApplication.registerHttpServer	packages/core/nest-application.ts:115 NestApplication.registerHttpServer	1	1	1	0	10	10	1
+sig	NestApplication.registerHttpServer httpAdapter	packages/core/nest-application.ts:115 NestApplication.registerHttpServer	1	1	1	0	10	10	1
+nbr	NestApplication.registerHttpServer NestApplication.registerMiddleware	packages/core/nest-application.ts:115 NestApplication.registerHttpServer	1	>50	>50	0	10	10	1
+bare	FastifyAdapter.use	packages/platform-fastify/adapters/fastify-adapter.ts:738 FastifyAdapter.use	11	>50	>50	0	10	10	1
+sig	FastifyAdapter.use fastify	packages/platform-fastify/adapters/fastify-adapter.ts:738 FastifyAdapter.use	11	>50	>50	0	10	10	1
+nbr	FastifyAdapter.use FastifyAdapter.delete	packages/platform-fastify/adapters/fastify-adapter.ts:738 FastifyAdapter.use	11	>50	>50	0	10	10	1
+bare	AppModule	sample/04-grpc/src/app.module.ts:7 AppModule	60	27	27	0	10	10	1
+nbr	AppModule app.module	sample/04-grpc/src/app.module.ts:7 AppModule	60	32	31	0	10	10	1
+bare	ServerNats.waitForGracePeriod	packages/microservices/server/server-nats.ts:99 ServerNats.waitForGracePeriod	1	>50	>50	0	4	4	1
+nbr	ServerNats.waitForGracePeriod ServerNats.initializeSerializer NatsMsg	packages/microservices/server/server-nats.ts:99 ServerNats.waitForGracePeriod	1	>50	>50	0	10	10	1
+bare	PostsResolver.getPosts	sample/32-graphql-federation-schema-first/posts-application/src/posts/posts.resolver.ts:22 PostsResolver.getPosts	1	>50	>50	0	4	4	1
+nbr	PostsResolver.getPosts PostsResolver.findPost PostsResolver.user	sample/32-graphql-federation-schema-first/posts-application/src/posts/posts.resolver.ts:22 PostsResolver.getPosts	1	>50	>50	0	10	10	1
+bare	HeroModule	sample/04-grpc/src/hero/hero.module.ts:17 HeroModule	1	1	1	0	1	1	1
+nbr	HeroModule hero.module	sample/04-grpc/src/hero/hero.module.ts:17 HeroModule	1	1	1	0	10	10	1
+bare	RouterExecutionContext.create	packages/core/router/router-execution-context.ts:80 RouterExecutionContext.create	76	>50	>50	0	10	10	1
+sig	RouterExecutionContext.create applicationRef RouterResponseController	packages/core/router/router-execution-context.ts:80 RouterExecutionContext.create	76	>50	>50	0	10	10	1
+nbr	RouterExecutionContext.create ParamProperties	packages/core/router/router-execution-context.ts:80 RouterExecutionContext.create	76	>50	>50	0	10	10	1
+bare	LazyModuleLoader.createLazyModulesContainer	packages/core/injector/lazy-module-loader/lazy-module-loader.ts:63 LazyModuleLoader.createLazyModulesContainer	1	>50	>50	0	6	6	1
+nbr	LazyModuleLoader.createLazyModulesContainer LazyModuleLoader.registerLoggerConfiguration	packages/core/injector/lazy-module-loader/lazy-module-loader.ts:63 LazyModuleLoader.createLazyModulesContainer	1	>50	>50	0	10	10	1
+bare	RoutesResolver.registerNotFoundHandler	packages/core/router/routes-resolver.ts:146 RoutesResolver.registerNotFoundHandler	2	>50	>50	0	9	9	1
+nbr	RoutesResolver.registerNotFoundHandler RoutesResolver.resolve RoutesResolver.isHttpFastifyError	packages/core/router/routes-resolver.ts:146 RoutesResolver.registerNotFoundHandler	2	>50	>50	0	10	10	1
+bare	ParseDatePipe.transform	packages/common/pipes/parse-date.pipe.ts:61 ParseDatePipe.transform	27	>50	>50	0	10	10	1
+nbr	ParseDatePipe.transform ParseDatePipeOptions ParseDatePipe.constructor	packages/common/pipes/parse-date.pipe.ts:61 ParseDatePipe.transform	27	>50	>50	0	10	10	1
+bare	DurableService	integration/scopes/src/durable/durable.service.ts:11 DurableService	2	2	2	0	10	10	1
+nbr	DurableService durable.service	integration/scopes/src/durable/durable.service.ts:11 DurableService	2	2	2	0	10	10	1
+bare	ClientsModule.createAsyncProviders	packages/microservices/module/clients.module.ts:67 ClientsModule.createAsyncProviders	2	>50	>50	0	10	10	1
+nbr	ClientsModule.createAsyncProviders ClientsModule.registerAsync	packages/microservices/module/clients.module.ts:67 ClientsModule.createAsyncProviders	2	>50	>50	0	10	10	1
+bare	DeleteGroupsResult	packages/microservices/external/kafka.interface.ts:904 DeleteGroupsResult	1	1	1	0	4	4	1
+sig	DeleteGroupsResult protocolType	packages/microservices/external/kafka.interface.ts:904 DeleteGroupsResult	1	1	1	0	5	5	1
+nbr	DeleteGroupsResult DisconnectEvent PartitionOffset	packages/microservices/external/kafka.interface.ts:904 DeleteGroupsResult	1	1	1	0	10	10	1
+bare	UsersController.findOne	integration/repl/src/users/users.controller.ts:29 UsersController.findOne	32	>50	>50	0	10	10	1
+nbr	UsersController.findOne users.controller UsersController.create	integration/repl/src/users/users.controller.ts:29 UsersController.findOne	32	>50	>50	0	10	10	1
+bare	AppController.serializeError	integration/microservices/src/tcp-tls/app.controller.ts:95 AppController.serializeError	7	>50	>50	0	10	10	1
+sig	AppController.serializeError error	integration/microservices/src/tcp-tls/app.controller.ts:95 AppController.serializeError	7	16	16	0	10	10	1
+nbr	AppController.serializeError AppController.throwAnError AppController.constructor	integration/microservices/src/tcp-tls/app.controller.ts:95 AppController.serializeError	7	>50	>50	0	10	10	1
+bare	HelloModule.forRoot	integration/scopes/src/circular-hello/hello.module.ts:13 HelloModule.forRoot	9	>50	>50	0	10	10	1
+nbr	HelloModule.forRoot hello.module	integration/scopes/src/circular-hello/hello.module.ts:13 HelloModule.forRoot	9	>50	>50	0	10	10	1
+bare	UsersService.findOne	sample/05-sql-typeorm/src/users/users.service.ts:26 UsersService.findOne	32	>50	>50	0	10	10	1
+sig	UsersService.findOne usersRepository	sample/05-sql-typeorm/src/users/users.service.ts:26 UsersService.findOne	32	>50	>50	0	10	10	1
+nbr	UsersService.findOne users.service UsersService.create	sample/05-sql-typeorm/src/users/users.service.ts:26 UsersService.findOne	32	>50	>50	0	10	10	1
+bare	MulterField	packages/platform-express/multer/interfaces/multer-options.interface.ts:66 MulterField	1	1	1	0	2	2	1
+nbr	MulterField MulterOptions	packages/platform-express/multer/interfaces/multer-options.interface.ts:66 MulterField	1	1	1	0	10	10	1
+bare	OrdersModule	sample/30-event-emitter/src/orders/orders.module.ts:10 OrdersModule	1	1	1	0	1	1	1
+nbr	OrdersModule orders.module	sample/30-event-emitter/src/orders/orders.module.ts:10 OrdersModule	1	1	1	0	10	10	1
+bare	HelpReplFn.action	packages/core/repl/native-functions/help-repl-fn.ts:17 HelpReplFn.action	7	>50	>50	0	10	10	1
+sig	HelpReplFn.action clc	packages/core/repl/native-functions/help-repl-fn.ts:17 HelpReplFn.action	7	>50	>50	0	10	10	1
+nbr	HelpReplFn.action help-repl-fn	packages/core/repl/native-functions/help-repl-fn.ts:17 HelpReplFn.action	7	>50	>50	0	10	10	1
+bare	CoreService	integration/injector/src/inject/inject-same-name.module.ts:3 CoreService	4	1	1	0	10	10	1
+sig	CoreService Injectable	integration/injector/src/inject/inject-same-name.module.ts:3 CoreService	4	1	1	0	10	10	1
+nbr	CoreService inject-same-name.module	integration/injector/src/inject/inject-same-name.module.ts:3 CoreService	4	1	1	0	10	10	1
+bare	CatsController	integration/inspector/src/cats/cats.controller.ts:10 CatsController	9	4	4	0	10	9	1
+nbr	CatsController cats.controller CatsController.constructor	integration/inspector/src/cats/cats.controller.ts:10 CatsController	9	3	2	0	10	10	1
+bare	ClientsModule.registerAsync	packages/microservices/module/clients.module.ts:35 ClientsModule.registerAsync	2	>50	>50	0	10	10	1
+nbr	ClientsModule.registerAsync ClientsModule.createAsyncOptionsProvider ClientsModule.assignOnAppShutdownHook	packages/microservices/module/clients.module.ts:35 ClientsModule.registerAsync	2	>50	>50	0	10	10	1
+bare	ServerMqtt.registerErrorListener	packages/microservices/server/server-mqtt.ts:264 ServerMqtt.registerErrorListener	7	4	4	0	10	10	1
+sig	ServerMqtt.registerErrorListener reply	packages/microservices/server/server-mqtt.ts:264 ServerMqtt.registerErrorListener	7	>50	>50	0	10	10	1
+nbr	ServerMqtt.registerErrorListener ServerMqtt.close	packages/microservices/server/server-mqtt.ts:264 ServerMqtt.registerErrorListener	7	>50	>50	0	10	10	1
+bare	AbstractWsAdapter.forceCloseConnections	packages/websockets/adapters/ws-adapter.ts:21 AbstractWsAdapter.forceCloseConnections	2	>50	>50	0	10	10	1
+sig	AbstractWsAdapter.forceCloseConnections httpServer	packages/websockets/adapters/ws-adapter.ts:21 AbstractWsAdapter.forceCloseConnections	2	>50	>50	0	10	10	1
+nbr	AbstractWsAdapter.forceCloseConnections AbstractWsAdapter.dispose	packages/websockets/adapters/ws-adapter.ts:21 AbstractWsAdapter.forceCloseConnections	2	>50	>50	0	10	10	1
+bare	AsyncOptions	packages/microservices/interfaces/microservice-configuration.interface.ts:42 AsyncOptions	1	1	1	0	10	10	1
+sig	AsyncOptions useFactory	packages/microservices/interfaces/microservice-configuration.interface.ts:42 AsyncOptions	1	1	1	0	10	10	1
+nbr	AsyncOptions NatsOptions CustomStrategy	packages/microservices/interfaces/microservice-configuration.interface.ts:42 AsyncOptions	1	2	2	0	10	10	1
+bare	ClientNats.createClient	packages/microservices/client/client-nats.ts:69 ClientNats.createClient	9	>50	>50	0	10	10	1
+sig	ClientNats.createClient natsClient	packages/microservices/client/client-nats.ts:69 ClientNats.createClient	9	>50	>50	0	10	10	1
+nbr	ClientNats.createClient ClientNats.createSubscriptionHandler ClientNats.initializeDeserializer	packages/microservices/client/client-nats.ts:69 ClientNats.createClient	9	>50	>50	0	10	10	1
+bare	TopicPartitionOffsetAndMetadata	packages/microservices/external/kafka.interface.ts:883 TopicPartitionOffsetAndMetadata	1	1	1	0	7	7	1
+sig	TopicPartitionOffsetAndMetadata TopicPartitionOffset	packages/microservices/external/kafka.interface.ts:883 TopicPartitionOffsetAndMetadata	1	2	2	0	8	8	1
+nbr	TopicPartitionOffsetAndMetadata BrokersFunction KafkaJSNotImplemented.constructor	packages/microservices/external/kafka.interface.ts:883 TopicPartitionOffsetAndMetadata	1	3	3	0	10	10	1
+bare	LoggerEntryContent	packages/microservices/external/kafka.interface.ts:633 LoggerEntryContent	1	1	1	0	2	2	1
+sig	LoggerEntryContent log	packages/microservices/external/kafka.interface.ts:633 LoggerEntryContent	1	1	1	0	10	10	1
+nbr	LoggerEntryContent GroupMember	packages/microservices/external/kafka.interface.ts:633 LoggerEntryContent	1	2	2	0	7	7	1
+bare	LoggerService.error	packages/common/services/logger.service.ts:32 LoggerService.error	6	>50	>50	0	10	10	1
+sig	LoggerService.error message	packages/common/services/logger.service.ts:32 LoggerService.error	6	>50	>50	0	10	10	1
+nbr	LoggerService.error Logger.getTimestamp LogLevel	packages/common/services/logger.service.ts:32 LoggerService.error	6	>50	>50	0	10	10	1
+bare	RouterExecutionContext.createPipesFn	packages/core/router/router-execution-context.ts:382 RouterExecutionContext.createPipesFn	4	>50	>50	0	10	10	1
+sig	RouterExecutionContext.createPipesFn canActivateFn	packages/core/router/router-execution-context.ts:382 RouterExecutionContext.createPipesFn	4	1	1	0	10	10	1
+nbr	RouterExecutionContext.createPipesFn RouterExecutionContext.reflectResponseHeaders RouterExecutionContext.getMetadata	packages/core/router/router-execution-context.ts:382 RouterExecutionContext.createPipesFn	4	>50	>50	0	10	10	1
+bare	WsArgumentsHost.getData	packages/common/interfaces/features/arguments-host.interface.ts:29 WsArgumentsHost.getData	4	>50	>50	0	10	10	1
+nbr	WsArgumentsHost.getData ArgumentsHost.switchToRpc	packages/common/interfaces/features/arguments-host.interface.ts:29 WsArgumentsHost.getData	4	>50	>50	0	10	10	1
+bare	IHeaders	packages/microservices/external/kafka.interface.ts:160 IHeaders	1	1	1	0	4	4	1
+sig	IHeaders offlineReplicas	packages/microservices/external/kafka.interface.ts:160 IHeaders	1	1	1	0	4	4	1
+nbr	IHeaders KafkaJSDeleteGroupsError	packages/microservices/external/kafka.interface.ts:160 IHeaders	1	2	2	0	8	8	1
+bare	ClientGrpcProxy.getService	packages/microservices/client/client-grpc.ts:68 ClientGrpcProxy.getService	2	>50	>50	0	10	10	1
+sig	ClientGrpcProxy.getService grpcClients	packages/microservices/client/client-grpc.ts:68 ClientGrpcProxy.getService	2	>50	>50	0	10	10	1
+nbr	ClientGrpcProxy.getService ClientGrpcProxy.getClient	packages/microservices/client/client-grpc.ts:68 ClientGrpcProxy.getService	2	>50	>50	0	10	10	1
+bare	Response	sample/36-hmr-esm/src/core/interceptors/transform.interceptor.ts:10 Response	5	9	9	0	10	10	1
+sig	Response import	sample/36-hmr-esm/src/core/interceptors/transform.interceptor.ts:10 Response	5	4	4	0	10	10	1
+nbr	Response TransformInterceptor.intercept transform.interceptor	sample/36-hmr-esm/src/core/interceptors/transform.interceptor.ts:10 Response	5	8	8	0	10	10	1
+bare	InvalidModuleException.constructor	packages/core/errors/exceptions/invalid-module.exception.ts:5 InvalidModuleException.constructor	381	>50	>50	0	10	10	1
+sig	InvalidModuleException.constructor from exception	packages/core/errors/exceptions/invalid-module.exception.ts:5 InvalidModuleException.constructor	381	>50	>50	0	10	10	1
+nbr	InvalidModuleException.constructor invalid-module.exception	packages/core/errors/exceptions/invalid-module.exception.ts:5 InvalidModuleException.constructor	381	>50	>50	0	10	10	1
+bare	ModuleRef.resolve	packages/core/injector/module-ref.ts:116 ModuleRef.resolve	9	>50	>50	0	10	10	1
+sig	ModuleRef.resolve TResult	packages/core/injector/module-ref.ts:116 ModuleRef.resolve	9	>50	>50	0	10	10	1
+nbr	ModuleRef.resolve ModuleRefGetOrResolveOpts	packages/core/injector/module-ref.ts:116 ModuleRef.resolve	9	>50	>50	0	10	10	1
+bare	LoggingInterceptor.constructor	integration/scopes/src/request-chain/interceptors/logging.interceptor.ts:12 LoggingInterceptor.constructor	381	>50	>50	0	10	10	1
+sig	LoggingInterceptor.constructor Injectable	integration/scopes/src/request-chain/interceptors/logging.interceptor.ts:12 LoggingInterceptor.constructor	381	>50	>50	0	10	10	1
+nbr	LoggingInterceptor.constructor LoggingInterceptor.intercept	integration/scopes/src/request-chain/interceptors/logging.interceptor.ts:12 LoggingInterceptor.constructor	381	>50	>50	0	10	10	1
+bare	getInstanceName	packages/core/errors/messages.ts:13 getInstanceName	1	1	1	0	9	9	1
+sig	getInstanceName instance	packages/core/errors/messages.ts:13 getInstanceName	1	1	1	0	10	10	1
+nbr	getInstanceName stringifyScope INVALID_CLASS_MESSAGE	packages/core/errors/messages.ts:13 getInstanceName	1	3	3	0	10	10	1
+bare	ClientRedis.publish	packages/microservices/client/client-redis.ts:286 ClientRedis.publish	8	>50	>50	0	10	10	1
+nbr	ClientRedis.publish ClientRedis.connect client-redis	packages/microservices/client/client-redis.ts:286 ClientRedis.publish	8	>50	>50	0	10	10	1
+bare	ClientKafka.publish	packages/microservices/client/client-kafka.ts:382 ClientKafka.publish	8	>50	>50	0	10	10	1
+sig	ClientKafka.publish minimumPartition	packages/microservices/client/client-kafka.ts:382 ClientKafka.publish	8	>50	>50	0	10	10	1
+nbr	ClientKafka.publish ClientKafka.setConsumerAssignments	packages/microservices/client/client-kafka.ts:382 ClientKafka.publish	8	>50	>50	0	10	10	1
+bare	Reflector	packages/core/services/reflector.service.ts:44 Reflector	1	2	2	0	10	10	1
+nbr	Reflector Reflector.getAllAndMerge	packages/core/services/reflector.service.ts:44 Reflector	1	2	2	0	10	10	1
+bare	InstanceWrapper.removeInstanceByInquirerId	packages/core/injector/instance-wrapper.ts:195 InstanceWrapper.removeInstanceByInquirerId	1	1	1	0	10	10	1
+sig	InstanceWrapper.removeInstanceByInquirerId delete	packages/core/injector/instance-wrapper.ts:195 InstanceWrapper.removeInstanceByInquirerId	1	1	1	0	10	10	1
+nbr	InstanceWrapper.removeInstanceByInquirerId InstanceWrapper.getStaticTransientInstances	packages/core/injector/instance-wrapper.ts:195 InstanceWrapper.removeInstanceByInquirerId	1	>50	>50	0	10	10	1
+bare	RecipesService.findOneById	integration/graphql-code-first/src/recipes/recipes.service.ts:20 RecipesService.findOneById	9	>50	>50	0	10	10	1
+nbr	RecipesService.findOneById RecipesService.remove RecipesService.create	integration/graphql-code-first/src/recipes/recipes.service.ts:20 RecipesService.findOneById	9	>50	>50	0	10	10	1
+bare	INestMicroservice.useGlobalGuards	packages/common/interfaces/nest-microservice.interface.ts:57 INestMicroservice.useGlobalGuards	5	1	1	0	10	10	1
+sig	INestMicroservice.useGlobalGuards CanActivate	packages/common/interfaces/nest-microservice.interface.ts:57 INestMicroservice.useGlobalGuards	5	1	1	0	10	10	1
+nbr	INestMicroservice.useGlobalGuards INestMicroservice.unwrap	packages/common/interfaces/nest-microservice.interface.ts:57 INestMicroservice.useGlobalGuards	5	>50	>50	0	10	10	1
+bare	ChatModule	integration/inspector/src/chat/chat.module.ts:8 ChatModule	1	1	1	0	1	1	1
+nbr	ChatModule chat.module	integration/inspector/src/chat/chat.module.ts:8 ChatModule	1	1	1	0	10	10	1
+bare	HelloController.greeting	integration/scopes/src/transient/hello.controller.ts:27 HelloController.greeting	28	>50	>50	0	10	10	1
+sig	HelloController.greeting UseGuards	integration/scopes/src/transient/hello.controller.ts:27 HelloController.greeting	28	>50	>50	0	10	10	1
+nbr	HelloController.greeting hello.controller	integration/scopes/src/transient/hello.controller.ts:27 HelloController.greeting	28	>50	>50	0	10	10	1
+bare	MiddlewareResolver.constructor	packages/core/middleware/resolver.ts:8 MiddlewareResolver.constructor	381	>50	>50	0	10	10	1
+sig	MiddlewareResolver.constructor container	packages/core/middleware/resolver.ts:8 MiddlewareResolver.constructor	381	>50	>50	0	10	10	1
+nbr	MiddlewareResolver.constructor MiddlewareResolver.resolveMiddlewareInstance resolver	packages/core/middleware/resolver.ts:8 MiddlewareResolver.constructor	381	>50	>50	0	10	10	1
+bare	FastifyAdapter.setOnRequestHook	packages/platform-fastify/adapters/fastify-adapter.ts:284 FastifyAdapter.setOnRequestHook	3	3	3	0	10	10	1
+nbr	FastifyAdapter.setOnRequestHook FastifyAdapter.getRequestUrl FastifyAdapter.registerUrlencodedContentParser	packages/platform-fastify/adapters/fastify-adapter.ts:284 FastifyAdapter.setOnRequestHook	3	>50	>50	0	10	10	1
+bare	Cat	sample/36-hmr-esm/src/cats/interfaces/cat.interface.ts:1 Cat	11	11	11	0	10	10	1
+nbr	Cat cat.interface	sample/36-hmr-esm/src/cats/interfaces/cat.interface.ts:1 Cat	11	4	4	0	10	10	1
+bare	EachMessagePayload	packages/microservices/external/kafka.interface.ts:994 EachMessagePayload	1	1	1	0	10	10	1
+sig	EachMessagePayload TopicOffsets	packages/microservices/external/kafka.interface.ts:994 EachMessagePayload	1	2	2	0	10	10	1
+nbr	EachMessagePayload KafkaJSSASLAuthenticationError.constructor Without	packages/microservices/external/kafka.interface.ts:994 EachMessagePayload	1	3	3	0	10	10	1
+bare	RMQController.concurrent	integration/microservices/src/rmq/rmq.controller.ts:50 RMQController.concurrent	6	>50	>50	0	10	10	1
+sig	RMQController.concurrent Post	integration/microservices/src/rmq/rmq.controller.ts:50 RMQController.concurrent	6	>50	>50	0	10	10	1
+nbr	RMQController.concurrent RMQController.handleMultipleUrls RMQController.sum	integration/microservices/src/rmq/rmq.controller.ts:50 RMQController.concurrent	6	>50	>50	0	10	10	1
+bare	Module.injectables	packages/core/injector/module.ts:123 Module.injectables	1	>50	>50	0	10	10	1
+sig	Module.injectables _imports	packages/core/injector/module.ts:123 Module.injectables	1	>50	>50	0	10	10	1
+nbr	Module.injectables Module.middlewares Module.exports	packages/core/injector/module.ts:123 Module.injectables	1	>50	>50	0	10	10	1
+bare	RouterExecutionContext.reflectHttpStatusCode	packages/core/router/router-execution-context.ts:265 RouterExecutionContext.reflectHttpStatusCode	1	1	1	0	6	6	1
+sig	RouterExecutionContext.reflectHttpStatusCode REDIRECT_METADATA Reflect	packages/core/router/router-execution-context.ts:265 RouterExecutionContext.reflectHttpStatusCode	1	1	1	0	10	10	1
+nbr	RouterExecutionContext.reflectHttpStatusCode RouterExecutionContext.getParamValue RouterExecutionContext.create	packages/core/router/router-execution-context.ts:265 RouterExecutionContext.reflectHttpStatusCode	1	>50	>50	0	10	10	1
+bare	ParseUUIDPipe.transform	packages/common/pipes/parse-uuid.pipe.ts:73 ParseUUIDPipe.transform	27	>50	>50	0	10	10	1
+sig	ParseUUIDPipe.transform errorHttpStatusCode	packages/common/pipes/parse-uuid.pipe.ts:73 ParseUUIDPipe.transform	27	>50	>50	0	10	10	1
+nbr	ParseUUIDPipe.transform ParseUUIDPipeOptions	packages/common/pipes/parse-uuid.pipe.ts:73 ParseUUIDPipe.transform	27	>50	>50	0	10	10	1
+bare	RequestEvent	packages/microservices/external/kafka.interface.ts:408 RequestEvent	1	1	1	0	6	6	1
+sig	RequestEvent ConnectEvent	packages/microservices/external/kafka.interface.ts:408 RequestEvent	1	2	2	0	10	10	1
+nbr	RequestEvent CoordinatorMetadata EachBatchPayload.uncommittedOffsets	packages/microservices/external/kafka.interface.ts:408 RequestEvent	1	3	3	0	10	10	1
+bare	HelloModule	integration/inspector/src/circular-hello/hello.module.ts:10 HelloModule	8	4	4	0	8	8	1
+nbr	HelloModule HelloModule.constructor	integration/inspector/src/circular-hello/hello.module.ts:10 HelloModule	8	3	3	0	10	10	1
+bare	MqttRecord.constructor	packages/microservices/record-builders/mqtt.record-builder.ts:36 MqttRecord.constructor	381	>50	>50	0	10	10	1
+sig	MqttRecord.constructor TData	packages/microservices/record-builders/mqtt.record-builder.ts:36 MqttRecord.constructor	381	>50	>50	0	10	10	1
+nbr	MqttRecord.constructor MqttRecordBuilder.setProperties	packages/microservices/record-builders/mqtt.record-builder.ts:36 MqttRecord.constructor	381	>50	>50	0	10	10	1
+bare	UnknownModuleException.constructor	packages/core/errors/exceptions/unknown-module.exception.ts:4 UnknownModuleException.constructor	381	>50	>50	0	10	10	1
+sig	UnknownModuleException.constructor runtime import	packages/core/errors/exceptions/unknown-module.exception.ts:4 UnknownModuleException.constructor	381	>50	>50	0	10	10	1
+nbr	UnknownModuleException.constructor unknown-module.exception	packages/core/errors/exceptions/unknown-module.exception.ts:4 UnknownModuleException.constructor	381	>50	>50	0	10	10	1
+bare	WsAdapter.addWsServerToRegistry	packages/platform-ws/adapters/ws-adapter.ts:243 WsAdapter.addWsServerToRegistry	1	>50	>50	0	10	10	1
+sig	WsAdapter.addWsServerToRegistry httpServer	packages/platform-ws/adapters/ws-adapter.ts:243 WsAdapter.addWsServerToRegistry	1	>50	>50	0	10	10	1
+nbr	WsAdapter.addWsServerToRegistry WsAdapter.close WsData	packages/platform-ws/adapters/ws-adapter.ts:243 WsAdapter.addWsServerToRegistry	1	>50	>50	0	10	10	1
+bare	FlushWebhook.onStart	integration/discovery/src/my-webhook/flush.webhook.ts:6 FlushWebhook.onStart	2	>50	>50	0	2	2	1
+sig	FlushWebhook.onStart Webhook	integration/discovery/src/my-webhook/flush.webhook.ts:6 FlushWebhook.onStart	2	>50	>50	0	7	7	1
+nbr	FlushWebhook.onStart flush.webhook	integration/discovery/src/my-webhook/flush.webhook.ts:6 FlushWebhook.onStart	2	>50	>50	0	10	10	1
+bare	RmqContext.getChannelRef	packages/microservices/ctx-host/rmq.context.ts:23 RmqContext.getChannelRef	1	>50	>50	0	9	9	1
+nbr	RmqContext.getChannelRef RmqContext.getPattern RmqContext.getMessage	packages/microservices/ctx-host/rmq.context.ts:23 RmqContext.getChannelRef	1	>50	>50	0	10	10	1
+bare	UNDEFINED_FORWARDREF_MESSAGE	packages/core/errors/messages.ts:148 UNDEFINED_FORWARDREF_MESSAGE	1	1	1	0	3	3	1
+sig	UNDEFINED_FORWARDREF_MESSAGE name	packages/core/errors/messages.ts:148 UNDEFINED_FORWARDREF_MESSAGE	1	1	1	0	10	10	1
+nbr	UNDEFINED_FORWARDREF_MESSAGE UNKNOWN_REQUEST_MAPPING INVALID_MODULE_MESSAGE	packages/core/errors/messages.ts:148 UNDEFINED_FORWARDREF_MESSAGE	1	1	1	0	8	8	1
+bare	HttpServer	packages/common/interfaces/http/http-server.interface.ts:17 HttpServer	1	1	1	0	10	10	1
+sig	HttpServer Function	packages/common/interfaces/http/http-server.interface.ts:17 HttpServer	1	1	1	0	10	10	1
+nbr	HttpServer HttpServer.getInstance	packages/common/interfaces/http/http-server.interface.ts:17 HttpServer	1	1	1	0	10	10	1
+bare	ServerNats.bindEvents	packages/microservices/server/server-nats.ts:82 ServerNats.bindEvents	6	>50	>50	0	10	10	1
+sig	ServerNats.bindEvents callback	packages/microservices/server/server-nats.ts:82 ServerNats.bindEvents	6	>50	>50	0	10	10	1
+nbr	ServerNats.bindEvents server-nats ServerNats.start	packages/microservices/server/server-nats.ts:82 ServerNats.bindEvents	6	>50	>50	0	10	10	1
+bare	SerializedGraph.getNodeById	packages/core/inspector/serialized-graph.ts:121 SerializedGraph.getNodeById	1	1	1	0	10	10	1
+nbr	SerializedGraph.getNodeById SerializedGraph.toString	packages/core/inspector/serialized-graph.ts:121 SerializedGraph.getNodeById	1	1	1	0	10	10	1
+bare	RMQTopicExchangeController.constructor	integration/microservices/src/rmq/topic-exchange-rmq.controller.ts:16 RMQTopicExchangeController.constructor	381	>50	>50	0	10	10	1
+nbr	RMQTopicExchangeController.constructor topic-exchange-rmq.controller	integration/microservices/src/rmq/topic-exchange-rmq.controller.ts:16 RMQTopicExchangeController.constructor	381	>50	>50	0	10	10	1
+bare	ClientRMQ.publish	packages/microservices/client/client-rmq.ts:374 ClientRMQ.publish	8	>50	>50	0	10	10	1
+nbr	ClientRMQ.publish ClientRMQ.on ClientRMQ.mergeHeaders	packages/microservices/client/client-rmq.ts:374 ClientRMQ.publish	8	>50	>50	0	10	10	1
+bare	BarService	integration/auto-mock/src/bar.service.ts:5 BarService	1	1	1	0	1	1	1
+nbr	BarService bar.service BarService.constructor	integration/auto-mock/src/bar.service.ts:5 BarService	1	1	1	0	10	10	1
+bare	moveToNodeModules	tools/gulp/tasks/move.ts:11 moveToNodeModules	1	1	1	0	4	4	1
+nbr	moveToNodeModules move	tools/gulp/tasks/move.ts:11 moveToNodeModules	1	1	1	0	10	10	1
+bare	CatDocument	sample/06-mongoose/src/cats/schemas/cat.schema.ts:4 CatDocument	1	1	1	0	1	1	1
+sig	CatDocument nestjs import	sample/06-mongoose/src/cats/schemas/cat.schema.ts:4 CatDocument	1	1	1	0	10	10	1
+nbr	CatDocument cat.schema	sample/06-mongoose/src/cats/schemas/cat.schema.ts:4 CatDocument	1	1	1	1	10	10	1
+bare	HelloRequestService	integration/scopes/src/inject-inquirer/hello-request/hello-request.service.ts:6 HelloRequestService	1	1	1	0	3	3	1
+nbr	HelloRequestService hello-request.service HelloRequestService.farewell	integration/scopes/src/inject-inquirer/hello-request/hello-request.service.ts:6 HelloRequestService	1	1	1	0	10	10	1
+bare	NatsController.eventHandler2	integration/microservices/src/nats/nats.controller.ts:132 NatsController.eventHandler2	1	1	1	0	6	6	1
+nbr	NatsController.eventHandler2 NatsController.stream nats.controller	integration/microservices/src/nats/nats.controller.ts:132 NatsController.eventHandler2	1	1	1	0	10	10	1
+bare	AppController.sendNotification	integration/microservices/src/tcp-tls/app.controller.ts:133 AppController.sendNotification	7	19	19	0	10	10	1
+nbr	AppController.sendNotification AppController.streamSum AppController.callWithClientUseClass	integration/microservices/src/tcp-tls/app.controller.ts:133 AppController.sendNotification	7	>50	>50	0	10	10	1
+bare	ChatGateway.constructor	integration/inspector/src/chat/chat.gateway.ts:12 ChatGateway.constructor	381	>50	>50	0	10	10	1
+sig	ChatGateway.constructor WebSocketGateway	integration/inspector/src/chat/chat.gateway.ts:12 ChatGateway.constructor	381	>50	>50	0	10	10	1
+nbr	ChatGateway.constructor ChatGateway.findOne ChatGateway.update	integration/inspector/src/chat/chat.gateway.ts:12 ChatGateway.constructor	381	>50	>50	0	10	10	1
+bare	Module.addController	packages/core/injector/module.ts:506 Module.addController	2	2	2	0	10	10	1
+sig	Module.addController token	packages/core/injector/module.ts:506 Module.addController	2	2	2	0	10	10	1
+nbr	Module.addController Module.addCustomUseExisting	packages/core/injector/module.ts:506 Module.addController	2	11	11	0	10	10	1
+bare	ServerRMQ.start	packages/microservices/server/server-rmq.ts:114 ServerRMQ.start	6	>50	>50	9	10	10	1
+sig	ServerRMQ.start pendingEventListeners	packages/microservices/server/server-rmq.ts:114 ServerRMQ.start	6	>50	>50	7	10	10	1
+nbr	ServerRMQ.start ServerRMQ.matchRmqPattern	packages/microservices/server/server-rmq.ts:114 ServerRMQ.start	6	>50	>50	8	10	10	1
+bare	BaseExceptionFilterContext.constructor	packages/core/exceptions/base-exception-filter-context.ts:14 BaseExceptionFilterContext.constructor	381	>50	>50	0	10	10	1
+sig	BaseExceptionFilterContext.constructor ContextCreator	packages/core/exceptions/base-exception-filter-context.ts:14 BaseExceptionFilterContext.constructor	381	>50	>50	0	10	10	1
+nbr	BaseExceptionFilterContext.constructor BaseExceptionFilterContext.getFilterInstance BaseExceptionFilterContext.createConcreteContext	packages/core/exceptions/base-exception-filter-context.ts:14 BaseExceptionFilterContext.constructor	381	>50	>50	0	10	10	1
+bare	CircularService	integration/injector/src/circular-properties/circular.service.ts:5 CircularService	4	3	3	0	8	8	1
+nbr	CircularService circular.service	integration/injector/src/circular-properties/circular.service.ts:5 CircularService	4	3	3	0	10	10	1
+bare	NestMicroservice.setIsInitHookCalled	packages/microservices/nest-microservice.ts:321 NestMicroservice.setIsInitHookCalled	1	1	1	0	10	10	1
+sig	NestMicroservice.setIsInitHookCalled isInitHookCalled	packages/microservices/nest-microservice.ts:321 NestMicroservice.setIsInitHookCalled	1	1	1	0	10	10	1
+nbr	NestMicroservice.setIsInitHookCalled NestMicroservice.resolveAsyncOptions	packages/microservices/nest-microservice.ts:321 NestMicroservice.setIsInitHookCalled	1	>50	>50	0	10	10	1
+bare	NestedTransientService.setContext	integration/scopes/src/nested-transient/nested-transient.service.ts:14 NestedTransientService.setContext	3	>50	>50	0	8	8	1
+sig	NestedTransientService.setContext instanceId	integration/scopes/src/nested-transient/nested-transient.service.ts:14 NestedTransientService.setContext	3	>50	>50	0	10	10	1
+nbr	NestedTransientService.setContext NestedTransientService.constructor NestedTransientService.getContext	integration/scopes/src/nested-transient/nested-transient.service.ts:14 NestedTransientService.setContext	3	>50	>50	0	10	10	1
+bare	RequestTimeoutEvent	packages/microservices/external/kafka.interface.ts:421 RequestTimeoutEvent	1	1	1	0	5	5	1
+sig	RequestTimeoutEvent sentAt	packages/microservices/external/kafka.interface.ts:421 RequestTimeoutEvent	1	1	1	1	9	8	1
+nbr	RequestTimeoutEvent MemberAssignment	packages/microservices/external/kafka.interface.ts:421 RequestTimeoutEvent	1	2	2	0	10	10	1
+bare	ValidationPipe.transform	packages/common/pipes/validation.pipe.ts:115 ValidationPipe.transform	27	>50	>50	0	10	10	1
+nbr	ValidationPipe.transform ValidationPipe.prependConstraintsWithParentProp ValidationPipe.createExceptionFactory	packages/common/pipes/validation.pipe.ts:115 ValidationPipe.transform	27	>50	>50	0	10	10	1
+bare	InstanceWrapper.resetDependencyTreeState	packages/core/injector/instance-wrapper.ts:514 InstanceWrapper.resetDependencyTreeState	1	1	1	0	10	10	1
+nbr	InstanceWrapper.resetDependencyTreeState InstanceWrapper.isDependencyTreeDurable	packages/core/injector/instance-wrapper.ts:514 InstanceWrapper.resetDependencyTreeState	1	>50	>50	0	10	10	1
+bare	PassthroughInterceptor	integration/nest-application/sse/src/app.controller.ts:28 PassthroughInterceptor	1	1	1	0	4	4	1
+sig	PassthroughInterceptor Injectable	integration/nest-application/sse/src/app.controller.ts:28 PassthroughInterceptor	1	1	1	0	10	10	1
+nbr	PassthroughInterceptor AppController.createPromiseDelayedSse	integration/nest-application/sse/src/app.controller.ts:28 PassthroughInterceptor	1	1	1	0	10	10	1
+bare	PhotoModule	sample/13-mongo-typeorm/src/photo/photo.module.ts:12 PhotoModule	2	1	1	0	4	4	1
+nbr	PhotoModule photo.module	sample/13-mongo-typeorm/src/photo/photo.module.ts:12 PhotoModule	2	1	1	0	10	10	1
+bare	ConsumerSerializer	packages/microservices/interfaces/serializer.interface.ts:18 ConsumerSerializer	1	1	1	0	3	3	1
+sig	ConsumerSerializer OutgoingEvent	packages/microservices/interfaces/serializer.interface.ts:18 ConsumerSerializer	1	1	1	0	10	10	1
+nbr	ConsumerSerializer serializer.interface Serializer	packages/microservices/interfaces/serializer.interface.ts:18 ConsumerSerializer	1	1	1	0	10	10	1
+bare	Barrier.signalAndWait	packages/core/helpers/barrier.ts:51 Barrier.signalAndWait	1	>50	>50	0	3	3	1
+nbr	Barrier.signalAndWait Barrier.signal	packages/core/helpers/barrier.ts:51 Barrier.signalAndWait	1	>50	>50	0	10	10	1
+bare	TransformInterceptor.intercept	sample/01-cats-app/src/core/interceptors/transform.interceptor.ts:18 TransformInterceptor.intercept	29	>50	>50	0	10	10	1
+nbr	TransformInterceptor.intercept transform.interceptor	sample/01-cats-app/src/core/interceptors/transform.interceptor.ts:18 TransformInterceptor.intercept	29	>50	>50	0	10	10	1
+bare	NatsRecordBuilder	packages/microservices/record-builders/nats.record-builder.ts:14 NatsRecordBuilder	1	1	1	0	4	4	1
+sig	NatsRecordBuilder TData	packages/microservices/record-builders/nats.record-builder.ts:14 NatsRecordBuilder	1	1	1	0	10	10	1
+nbr	NatsRecordBuilder NatsRecordBuilder.constructor	packages/microservices/record-builders/nats.record-builder.ts:14 NatsRecordBuilder	1	1	1	0	10	10	1
+bare	AppController.sseBurst	integration/nest-application/sse/src/app.controller.ts:64 AppController.sseBurst	1	18	18	0	10	10	1
+nbr	AppController.sseBurst SseQueryDto	integration/nest-application/sse/src/app.controller.ts:64 AppController.sseBurst	1	>50	>50	0	10	10	1
+bare	IResourceConfig	packages/microservices/external/kafka.interface.ts:381 IResourceConfig	1	1	1	0	7	7	1
+sig	IResourceConfig value	packages/microservices/external/kafka.interface.ts:381 IResourceConfig	1	1	1	0	10	10	1
+nbr	IResourceConfig DisconnectEvent	packages/microservices/external/kafka.interface.ts:381 IResourceConfig	1	1	1	0	10	10	1
+bare	TestingModuleBuilder.overrideProvider	packages/testing/testing-module.builder.ts:84 TestingModuleBuilder.overrideProvider	1	>50	>50	0	6	6	1
+sig	TestingModuleBuilder.overrideProvider false	packages/testing/testing-module.builder.ts:84 TestingModuleBuilder.overrideProvider	1	1	1	0	10	10	1
+nbr	TestingModuleBuilder.overrideProvider TestingModuleBuilder.createModule TestingModuleBuilder.overrideGuard	packages/testing/testing-module.builder.ts:84 TestingModuleBuilder.overrideProvider	1	>50	>50	0	10	10	1
+bare	UsersService.constructor	sample/05-sql-typeorm/src/users/users.service.ts:9 UsersService.constructor	381	>50	>50	0	10	10	1
+sig	UsersService.constructor Injectable	sample/05-sql-typeorm/src/users/users.service.ts:9 UsersService.constructor	381	>50	>50	0	10	10	1
+nbr	UsersService.constructor UsersService.create UsersService.remove	sample/05-sql-typeorm/src/users/users.service.ts:9 UsersService.constructor	381	>50	>50	0	10	10	1
+bare	KafkaParser.decode	packages/microservices/helpers/kafka-parser.ts:36 KafkaParser.decode	3	>50	>50	0	10	10	1
+sig	KafkaParser.decode result	packages/microservices/helpers/kafka-parser.ts:36 KafkaParser.decode	3	>50	>50	0	10	10	1
+nbr	KafkaParser.decode KafkaParser.parse	packages/microservices/helpers/kafka-parser.ts:36 KafkaParser.decode	3	>50	>50	0	10	10	1
+bare	RecipesResolver.addRecipe	sample/23-graphql-code-first/src/recipes/recipes.resolver.ts:30 RecipesResolver.addRecipe	3	>50	>50	0	4	4	1
+nbr	RecipesResolver.addRecipe RecipesResolver.recipes	sample/23-graphql-code-first/src/recipes/recipes.resolver.ts:30 RecipesResolver.addRecipe	3	>50	>50	0	10	10	1
+bare	AbstractHttpAdapter.getRequestUrl	packages/core/adapters/http-adapter.ts:168 AbstractHttpAdapter.getRequestUrl	4	4	4	0	10	10	1
+sig	AbstractHttpAdapter.getRequestUrl setViewEngine	packages/core/adapters/http-adapter.ts:168 AbstractHttpAdapter.getRequestUrl	4	2	2	0	10	10	1
+nbr	AbstractHttpAdapter.getRequestUrl AbstractHttpAdapter.setOnResponseHook	packages/core/adapters/http-adapter.ts:168 AbstractHttpAdapter.getRequestUrl	4	7	7	0	10	10	1
+bare	ClientKafka.emitBatch	packages/microservices/client/client-kafka.ts:255 ClientKafka.emitBatch	1	>50	>50	0	9	9	1
+sig	ClientKafka.emitBatch consumerAssignments	packages/microservices/client/client-kafka.ts:255 ClientKafka.emitBatch	1	>50	>50	0	9	9	1
+nbr	ClientKafka.emitBatch ClientKafka.constructor	packages/microservices/client/client-kafka.ts:255 ClientKafka.emitBatch	1	>50	>50	0	10	10	1
+bare	RpcParamsFactory.exchangeKeyForValue	packages/microservices/factories/rpc-params-factory.ts:4 RpcParamsFactory.exchangeKeyForValue	5	>50	>50	0	10	10	1
+sig	RpcParamsFactory.exchangeKeyForValue paramtype from	packages/microservices/factories/rpc-params-factory.ts:4 RpcParamsFactory.exchangeKeyForValue	5	>50	>50	0	10	10	1
+nbr	RpcParamsFactory.exchangeKeyForValue rpc-params-factory	packages/microservices/factories/rpc-params-factory.ts:4 RpcParamsFactory.exchangeKeyForValue	5	>50	>50	0	10	10	1
+bare	KafkaReplyPartitionAssigner.decodeMember	packages/microservices/helpers/kafka-reply-partition-assigner.ts:190 KafkaReplyPartitionAssigner.decodeMember	1	>50	>50	0	3	3	1
+sig	KafkaReplyPartitionAssigner.decodeMember clientKafka	packages/microservices/helpers/kafka-reply-partition-assigner.ts:190 KafkaReplyPartitionAssigner.decodeMember	1	>50	>50	0	7	7	1
+nbr	KafkaReplyPartitionAssigner.decodeMember KafkaReplyPartitionAssigner.constructor kafka-reply-partition-assigner	packages/microservices/helpers/kafka-reply-partition-assigner.ts:190 KafkaReplyPartitionAssigner.decodeMember	1	>50	>50	0	10	10	1
+bare	GraphInspector.inspectModules	packages/core/inspector/graph-inspector.ts:22 GraphInspector.inspectModules	1	1	1	0	10	10	1
+sig	GraphInspector.inspectModules graph	packages/core/inspector/graph-inspector.ts:22 GraphInspector.inspectModules	1	1	1	0	10	10	1
+nbr	GraphInspector.inspectModules GraphInspector.insertModuleToModuleEdges GraphInspector.insertAttachedEnhancer	packages/core/inspector/graph-inspector.ts:22 GraphInspector.inspectModules	1	>50	>50	0	10	10	1
+bare	PostsResolvers.update	sample/22-graphql-prisma/src/posts/posts.resolvers.ts:30 PostsResolvers.update	16	>50	>50	0	10	10	1
+nbr	PostsResolvers.update PostsResolvers.delete	sample/22-graphql-prisma/src/posts/posts.resolvers.ts:30 PostsResolvers.update	16	>50	>50	0	10	10	1
+bare	ExternalSvcService.findOne	integration/inspector/src/external-svc/external-svc.service.ts:15 ExternalSvcService.findOne	32	>50	>50	0	10	10	1
+sig	ExternalSvcService.findOne returns	integration/inspector/src/external-svc/external-svc.service.ts:15 ExternalSvcService.findOne	32	>50	>50	0	10	10	1
+nbr	ExternalSvcService.findOne ExternalSvcService.create	integration/inspector/src/external-svc/external-svc.service.ts:15 ExternalSvcService.findOne	32	>50	>50	0	10	10	1
+bare	PostsService.constructor	sample/22-graphql-prisma/src/posts/posts.service.ts:8 PostsService.constructor	381	>50	>50	0	10	10	1
+sig	PostsService.constructor Injectable	sample/22-graphql-prisma/src/posts/posts.service.ts:8 PostsService.constructor	381	>50	>50	0	10	10	1
+nbr	PostsService.constructor PostsService.findAll	sample/22-graphql-prisma/src/posts/posts.service.ts:8 PostsService.constructor	381	>50	>50	0	10	10	1
+bare	ChatService.update	integration/inspector/src/chat/chat.service.ts:19 ChatService.update	16	>50	>50	0	10	10	1
+sig	ChatService.update action	integration/inspector/src/chat/chat.service.ts:19 ChatService.update	16	>50	>50	0	10	10	1
+nbr	ChatService.update chat.service	integration/inspector/src/chat/chat.service.ts:19 ChatService.update	16	>50	>50	0	10	10	1
+bare	PipesContextCreator	packages/core/pipes/pipes-context-creator.ts:11 PipesContextCreator	1	1	1	0	10	10	1
+sig	PipesContextCreator ContextCreator	packages/core/pipes/pipes-context-creator.ts:11 PipesContextCreator	1	1	1	0	10	10	1
+nbr	PipesContextCreator PipesContextCreator.getGlobalMetadata	packages/core/pipes/pipes-context-creator.ts:11 PipesContextCreator	1	1	1	0	10	10	1
+bare	NestMicroservice.on	packages/microservices/nest-microservice.ts:330 NestMicroservice.on	19	>50	>50	0	10	10	1
+sig	NestMicroservice.on callback symbol	packages/microservices/nest-microservice.ts:330 NestMicroservice.on	19	>50	>50	0	10	10	1
+nbr	NestMicroservice.on NestMicroservice.registerModules	packages/microservices/nest-microservice.ts:330 NestMicroservice.on	19	>50	>50	0	10	10	1
+bare	RMQFanoutExchangeConsumerController	integration/microservices/src/rmq/fanout-exchange-consumer-rmq.controller.ts:5 RMQFanoutExchangeConsumerController	1	1	1	0	1	1	1
+nbr	RMQFanoutExchangeConsumerController RMQFanoutExchangeConsumerController.handleTopicExchange RMQFanoutExchangeConsumerController.constructor	integration/microservices/src/rmq/fanout-exchange-consumer-rmq.controller.ts:5 RMQFanoutExchangeConsumerController	1	1	1	0	10	10	1
+bare	MathController.constructor	sample/03-microservices/src/math/math.controller.ts:8 MathController.constructor	381	>50	>50	0	10	10	1
+sig	MathController.constructor Controller	sample/03-microservices/src/math/math.controller.ts:8 MathController.constructor	381	>50	>50	0	10	10	1
+nbr	MathController.constructor math.controller	sample/03-microservices/src/math/math.controller.ts:8 MathController.constructor	381	>50	>50	0	10	10	1
+bare	Server	packages/microservices/server/server.ts:47 Server	1	2	2	0	10	10	1
+nbr	Server Server.listen Server.close	packages/microservices/server/server.ts:47 Server	1	2	2	0	10	10	1
+bare	ModuleRef.resolve	packages/core/injector/module-ref.ts:108 ModuleRef.resolve	9	>50	>50	0	10	10	1
+sig	ModuleRef.resolve TResult	packages/core/injector/module-ref.ts:108 ModuleRef.resolve	9	>50	>50	0	10	10	1
+nbr	ModuleRef.resolve ModuleRefGetOrResolveOpts ModuleRef.get	packages/core/injector/module-ref.ts:108 ModuleRef.resolve	9	>50	>50	0	10	10	1
+bare	InstanceWrapper.getStaticTransientInstances	packages/core/injector/instance-wrapper.ts:466 InstanceWrapper.getStaticTransientInstances	1	>50	>50	0	10	10	1
+sig	InstanceWrapper.getStaticTransientInstances rootInquirer	packages/core/injector/instance-wrapper.ts:466 InstanceWrapper.getStaticTransientInstances	1	1	1	0	10	10	1
+nbr	InstanceWrapper.getStaticTransientInstances InstanceWrapper.isStatic InstanceWrapper.isInRequestScope	packages/core/injector/instance-wrapper.ts:466 InstanceWrapper.getStaticTransientInstances	1	>50	>50	0	10	10	1
+bare	ModuleRef.get	packages/core/injector/module-ref.ts:53 ModuleRef.get	19	>50	>50	0	10	10	1
+sig	ModuleRef.get TInput	packages/core/injector/module-ref.ts:53 ModuleRef.get	19	>50	>50	0	10	10	1
+nbr	ModuleRef.get ModuleRef.get	packages/core/injector/module-ref.ts:53 ModuleRef.get	19	>50	>50	0	10	10	1
+bare	ExceptionFiltersContext	packages/websockets/context/exception-filters-context.ts:10 ExceptionFiltersContext	2	1	1	0	10	10	1
+sig	ExceptionFiltersContext BaseExceptionFilterContext	packages/websockets/context/exception-filters-context.ts:10 ExceptionFiltersContext	2	2	2	0	10	10	1
+nbr	ExceptionFiltersContext ExceptionFiltersContext.constructor ExceptionFiltersContext.create	packages/websockets/context/exception-filters-context.ts:10 ExceptionFiltersContext	2	1	1	0	10	10	1
+bare	UsersService.findById	integration/hello-world/src/host-array/users/users.service.ts:5 UsersService.findById	11	>50	>50	0	10	10	1
+sig	UsersService.findById Injectable	integration/hello-world/src/host-array/users/users.service.ts:5 UsersService.findById	11	>50	>50	0	10	10	1
+nbr	UsersService.findById users.service	integration/hello-world/src/host-array/users/users.service.ts:5 UsersService.findById	11	>50	>50	0	10	10	1
+bare	ExpressAdapter.enableCors	packages/platform-express/adapters/express-adapter.ts:250 ExpressAdapter.enableCors	8	6	6	0	10	10	1
+sig	ExpressAdapter.enableCors request	packages/platform-express/adapters/express-adapter.ts:250 ExpressAdapter.enableCors	8	1	1	0	10	10	1
+nbr	ExpressAdapter.enableCors VersionedRoute	packages/platform-express/adapters/express-adapter.ts:250 ExpressAdapter.enableCors	8	>50	>50	0	10	10	1
+bare	AppController.sseInterceptorPromiseDelayed	integration/nest-application/sse/src/app.controller.ts:154 AppController.sseInterceptorPromiseDelayed	1	9	9	0	10	10	1
+sig	AppController.sseInterceptorPromiseDelayed PassthroughInterceptor	integration/nest-application/sse/src/app.controller.ts:154 AppController.sseInterceptorPromiseDelayed	1	10	10	0	10	10	1
+nbr	AppController.sseInterceptorPromiseDelayed app.controller AppController.ssePostInterceptorPromiseDelayed	integration/nest-application/sse/src/app.controller.ts:154 AppController.sseInterceptorPromiseDelayed	1	>50	>50	0	10	10	1
+bare	ListOptionsJsonFormat	packages/platform-fastify/interfaces/external/fastify-static-options.interface.ts:48 ListOptionsJsonFormat	1	1	1	0	3	3	1
+sig	ListOptionsJsonFormat jsonFormat names	packages/platform-fastify/interfaces/external/fastify-static-options.interface.ts:48 ListOptionsJsonFormat	1	1	1	0	10	10	1
+nbr	ListOptionsJsonFormat ListFile	packages/platform-fastify/interfaces/external/fastify-static-options.interface.ts:48 ListOptionsJsonFormat	1	2	2	0	6	6	1
+bare	MessageBody	packages/websockets/decorators/message-body.decorator.ts:54 MessageBody	1	1	1	0	9	9	1
+sig	MessageBody propertyKey	packages/websockets/decorators/message-body.decorator.ts:54 MessageBody	1	1	1	0	10	10	1
+nbr	MessageBody message-body.decorator	packages/websockets/decorators/message-body.decorator.ts:54 MessageBody	1	1	1	0	10	10	1
+bare	Injector.loadPrototype	packages/core/injector/injector.ts:120 Injector.loadPrototype	1	1	1	0	10	10	1
+nbr	Injector.loadPrototype Injector.getTokenName Injector.hasDenseCtorMetadata	packages/core/injector/injector.ts:120 Injector.loadPrototype	1	3	3	0	10	10	1
+bare	Module.distance	packages/core/injector/module.ts:157 Module.distance	2	>50	>50	0	10	10	1
+sig	Module.distance _distance	packages/core/injector/module.ts:157 Module.distance	2	>50	>50	0	10	10	1
+nbr	Module.distance Module.injectables	packages/core/injector/module.ts:157 Module.distance	2	>50	>50	0	10	10	1
+bare	ExceptionHandler	packages/core/errors/exception-handler.ts:3 ExceptionHandler	1	1	1	0	10	10	1
+nbr	ExceptionHandler exception-handler	packages/core/errors/exception-handler.ts:3 ExceptionHandler	1	1	1	0	10	10	1
+bare	BaseExceptionFilterContext.reflectCatchExceptions	packages/core/exceptions/base-exception-filter-context.ts:73 BaseExceptionFilterContext.reflectCatchExceptions	1	>50	>50	0	5	5	1
+sig	BaseExceptionFilterContext.reflectCatchExceptions metatype	packages/core/exceptions/base-exception-filter-context.ts:73 BaseExceptionFilterContext.reflectCatchExceptions	1	>50	>50	0	10	10	1
+nbr	BaseExceptionFilterContext.reflectCatchExceptions BaseExceptionFilterContext.getFilterInstance base-exception-filter-context	packages/core/exceptions/base-exception-filter-context.ts:73 BaseExceptionFilterContext.reflectCatchExceptions	1	>50	>50	0	10	10	1
+bare	ServerKafka.start	packages/microservices/server/server-kafka.ts:107 ServerKafka.start	6	>50	>50	9	10	10	1
+sig	ServerKafka.start client	packages/microservices/server/server-kafka.ts:107 ServerKafka.start	6	>50	>50	0	10	10	1
+nbr	ServerKafka.start ServerKafka.getMessageHandler ServerKafka.unwrap	packages/microservices/server/server-kafka.ts:107 ServerKafka.start	6	>50	>50	0	10	10	1
+bare	ServerKafka.assignErrorHeader	packages/microservices/server/server-kafka.ts:339 ServerKafka.assignErrorHeader	1	>50	>50	0	2	2	1
+sig	ServerKafka.assignErrorHeader Buffer	packages/microservices/server/server-kafka.ts:339 ServerKafka.assignErrorHeader	1	>50	>50	0	10	10	1
+nbr	ServerKafka.assignErrorHeader ServerKafka.constructor	packages/microservices/server/server-kafka.ts:339 ServerKafka.assignErrorHeader	1	>50	>50	0	10	10	1
+bare	GatewayMetadata	packages/websockets/interfaces/gateway-metadata.interface.ts:98 GatewayMetadata	2	4	4	0	10	10	1
+sig	GatewayMetadata initialPacket	packages/websockets/interfaces/gateway-metadata.interface.ts:98 GatewayMetadata	2	1	1	0	10	10	1
+nbr	GatewayMetadata gateway-metadata.interface	packages/websockets/interfaces/gateway-metadata.interface.ts:98 GatewayMetadata	2	4	4	0	10	10	1
+bare	AppModule	integration/discovery/src/app.module.ts:10 AppModule	60	6	5	0	10	10	1
+nbr	AppModule app.module	integration/discovery/src/app.module.ts:10 AppModule	60	9	8	0	10	10	1
+bare	RouterExecutionContext.reflectRenderTemplate	packages/core/router/router-execution-context.ts:271 RouterExecutionContext.reflectRenderTemplate	1	1	1	0	6	6	1
+sig	RouterExecutionContext.reflectRenderTemplate HTTP_CODE_METADATA	packages/core/router/router-execution-context.ts:271 RouterExecutionContext.reflectRenderTemplate	1	1	1	0	10	10	1
+nbr	RouterExecutionContext.reflectRenderTemplate RouterExecutionContext.reflectHttpStatusCode RouterExecutionContext.createPipesFn	packages/core/router/router-execution-context.ts:271 RouterExecutionContext.reflectRenderTemplate	1	>50	>50	0	10	10	1
+bare	UserByIdPipe	integration/hello-world/src/host-array/users/user-by-id.pipe.ts:5 UserByIdPipe	8	5	5	0	10	10	1
+sig	UserByIdPipe PipeTransform	integration/hello-world/src/host-array/users/user-by-id.pipe.ts:5 UserByIdPipe	8	5	5	0	10	10	1
+nbr	UserByIdPipe user-by-id.pipe UserByIdPipe.transform	integration/hello-world/src/host-array/users/user-by-id.pipe.ts:5 UserByIdPipe	8	3	3	0	10	10	1
+bare	MulterOptions	packages/platform-express/multer/interfaces/multer-options.interface.ts:6 MulterOptions	1	1	1	0	10	10	1
+nbr	MulterOptions MulterOptions.fileFilter multer-options.interface	packages/platform-express/multer/interfaces/multer-options.interface.ts:6 MulterOptions	1	1	1	0	10	10	1
+bare	HelloController.localPipe	integration/hello-world/src/hello/hello.controller.ts:27 HelloController.localPipe	3	>50	>50	0	10	10	1
+nbr	HelloController.localPipe HelloController.greeting HelloController.constructor	integration/hello-world/src/hello/hello.controller.ts:27 HelloController.localPipe	3	>50	>50	0	10	10	1
+bare	NestContainer.addImport	packages/core/injector/container.ts:238 NestContainer.addImport	2	1	1	0	10	10	1
+sig	NestContainer.addImport internalCoreModule	packages/core/injector/container.ts:238 NestContainer.addImport	2	1	1	0	10	10	1
+nbr	NestContainer.addImport NestContainer.constructor NestContainer.addModule	packages/core/injector/container.ts:238 NestContainer.addImport	2	1	1	0	10	10	1
+bare	NestExpressApplication.setViewEngine	packages/platform-express/interfaces/nest-express-application.interface.ts:130 NestExpressApplication.setViewEngine	7	3	3	0	10	10	1
+sig	NestExpressApplication.setViewEngine engine	packages/platform-express/interfaces/nest-express-application.interface.ts:130 NestExpressApplication.setViewEngine	7	2	2	0	10	10	1
+nbr	NestExpressApplication.setViewEngine NestExpressApplication.set NestExpressApplication.disable	packages/platform-express/interfaces/nest-express-application.interface.ts:130 NestExpressApplication.setViewEngine	7	4	4	0	10	10	1
+bare	ModuleCompiler.compile	packages/core/injector/compiler.ts:23 ModuleCompiler.compile	2	>50	>50	0	10	10	1
+sig	ModuleCompiler.compile _moduleOpaqueKeyFactory	packages/core/injector/compiler.ts:23 ModuleCompiler.compile	2	>50	>50	0	10	10	1
+nbr	ModuleCompiler.compile compiler	packages/core/injector/compiler.ts:23 ModuleCompiler.compile	2	>50	>50	0	10	10	1
+bare	InternalCoreModuleFactory.create	packages/core/injector/internal-core-module/internal-core-module-factory.ts:18 InternalCoreModuleFactory.create	76	>50	>50	0	10	10	1
+sig	InternalCoreModuleFactory.create import module	packages/core/injector/internal-core-module/internal-core-module-factory.ts:18 InternalCoreModuleFactory.create	76	>50	>50	0	10	10	1
+nbr	InternalCoreModuleFactory.create internal-core-module-factory	packages/core/injector/internal-core-module/internal-core-module-factory.ts:18 InternalCoreModuleFactory.create	76	>50	>50	0	10	10	1
+bare	Post	sample/31-graphql-federation-code-first/posts-application/src/posts/models/post.model.ts:6 Post	10	7	7	0	10	10	1
+nbr	Post post.model	sample/31-graphql-federation-code-first/posts-application/src/posts/models/post.model.ts:6 Post	10	6	6	0	10	10	1
+bare	KafkaJSNumberOfRetriesExceeded.constructor	packages/microservices/external/kafka.interface.ts:1174 KafkaJSNumberOfRetriesExceeded.constructor	381	>50	>50	0	10	10	1
+sig	KafkaJSNumberOfRetriesExceeded.constructor stack	packages/microservices/external/kafka.interface.ts:1174 KafkaJSNumberOfRetriesExceeded.constructor	381	>50	>50	0	10	10	1
+nbr	KafkaJSNumberOfRetriesExceeded.constructor Kafka.constructor	packages/microservices/external/kafka.interface.ts:1174 KafkaJSNumberOfRetriesExceeded.constructor	381	>50	>50	0	10	10	1

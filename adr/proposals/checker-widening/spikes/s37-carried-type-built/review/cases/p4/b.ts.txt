@@ -1,0 +1,2 @@
+import { make, B } from './lib';
+export const RB = make<B>('b');

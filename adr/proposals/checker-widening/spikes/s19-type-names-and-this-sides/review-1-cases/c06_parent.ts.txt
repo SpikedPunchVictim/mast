@@ -1,0 +1,10 @@
+export class Base { m(): void {} static s(): void {} }
+export class Derived extends Base {
+  m(): void {}
+  static s(): void {}
+  f(this: Base): void { this.m(); }
+  static g(this: typeof Base): void { this.s(); }
+  h(this: Derived): void { this.m(); super.m(); }
+  k(this: Base): void { super.m(); }
+  static l(this: Derived): void { this.m(); super.s(); }
+}

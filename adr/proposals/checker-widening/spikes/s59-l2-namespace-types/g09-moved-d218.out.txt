@@ -1,0 +1,21 @@
+G09 records 808, distinct pairs 808
+G09 pairs, state in the before card -> state in the after card: { 'lacks -> lacks': 362, 'lacks -> agree': 446 }
+G09 pairs still lacking, by callee (top 8): [
+  [
+    'src/vs/editor/browser/editorBrowser.ts:IActiveCodeEditor.getSelections',
+    45
+  ],
+  [
+    'src/vs/editor/browser/editorBrowser.ts:IActiveCodeEditor.getPosition',
+    38
+  ],
+  [ 'src/vs/editor/common/editorCommon.ts:IEditor.focus', 32 ],
+  [
+    'src/vs/editor/browser/editorBrowser.ts:IActiveCodeEditor.getSelection',
+    26
+  ],
+  [ 'src/vs/editor/common/editorCommon.ts:IEditor.getPosition', 20 ],
+  [ 'src/vs/editor/common/editorCommon.ts:IEditor.hasTextFocus', 16 ],
+  [ 'src/vs/editor/common/editorCommon.ts:IEditor.setSelection', 16 ],
+  [ 'src/vs/editor/common/editorCommon.ts:IEditor.getSelection', 16 ]
+]

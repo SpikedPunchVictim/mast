@@ -1,0 +1,12 @@
+import { make } from './makers.js';
+import { made as objInFront } from './b-obj.js';
+import { made as nsInFront } from './b-ns.js';
+import { plain, arrow } from './b-fnobj.js';
+import { twice } from './b-class-expr.js';
+export function v001(): void { make(1).run(); }
+export function v002(): void { make('a').run(); }
+export function v003(): void { objInFront.run(); }
+export function v004(): void { nsInFront.run(); }
+export function v005(): void { plain().run(); }
+export function v006(): void { arrow().run(); }
+export function v007(): void { twice().run(); }

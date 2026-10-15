@@ -1,0 +1,102 @@
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync, appendFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { configFor, dumpGraph, dumpStoredRows, editFile, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
+
+const OUT = process.env['REVIEW_OUT'] ?? '/dev/null';
+const TYPES = `export class Base { base(): void {} }
+export class Tool extends Base { run(): void {} }
+export class Other extends Tool { override run(): void {} }
+export class Holder { tool!: Tool; }
+`;
+const MAKERS = `import { Tool } from './types.js';
+export function make(): Tool { return new Tool(); }
+export async function later(): Promise<Tool> { return new Tool(); }
+`;
+const CONSTANTS = `import { Holder, Tool } from './types.js';
+export const made = new Tool();
+export const holder = new Holder();
+`;
+const BARREL = `export * from './constants.js';
+export * from './makers.js';
+`;
+const USE = `import { make, later } from './makers.js';
+import { made, holder } from './constants.js';
+import { made as bMade, make as bMake } from './barrel.js';
+export function r1(): void { make().run(); }
+export function r2(): void { const t = make(); t.run(); }
+export async function r3(): Promise<void> { (await later()).run(); }
+export function c1(): void { made.run(); }
+export function c2(): void { holder.tool.run(); }
+export function c3(): void { const { tool } = holder; tool.run(); }
+export function c4(): void { const y = made; y.run(); }
+export function b1(): void { bMade.run(); }
+export function b2(): void { bMake().run(); }
+export async function dyn(): Promise<void> { const { made } = await import('./constants.js'); made.run(); }
+`;
+type Files = Record<string, string | null>;
+interface Scenario { files?: Files; steps: Files[] }
+const M = 'src/makers.ts'; const C = 'src/constants.ts'; const T = 'src/types.ts'; const B = 'src/barrel.ts';
+const TY = `export class Tool { run(): void {} }\nexport class Other extends Tool { override run(): void {} }\n`;
+const KIND = process.env['KIND'] ?? 'const';
+const CT = KIND === 'const' ? `import { Tool } from './types.js';\nexport const made = new Tool();\n` : `export class Made { static run(): void {} }\n`;
+const OT = KIND === 'const' ? `import { Other } from './types.js';\nexport const made = new Other();\n` : `export class Made { static run(): void {} }\n`;
+const OT0 = `export const nothing = 1;\n`;
+const U = KIND === 'const' ? `import { made } from './barrel.js';\nexport function viaConst(): void { made.run(); }\n` : `import { Made } from './barrel.js';\nexport function viaClass(): void { Made.run(); }\n`;
+const base = (extra: Files): Files => ({ 'src/types.ts': TY, USE: U, ...extra });
+const T2 = `export class Tool { run(): void {} }\n`;
+const UD = `import { made } from './constants.js';\nexport function viaConst(): void { made.run(); }\n`;
+const UI = `import { made } from './constants.js';\nimport type { made as Made } from './constants.js';\nexport function viaIface(x: Made): void { x.tool.run(); }\nexport function viaConst(): void { made.tool.run(); }\n`;
+const raw: Record<string, Scenario> = {
+  X1_sameNamedTypeOtherFile: { files: { 'src/types.ts': TY, 'src/types2.ts': T2, [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n`, USE: UD }, steps: [{ [C]: `import { Tool } from './types2.js';\nexport const made = new Tool();\n` }, { [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n` }] },
+  X2_typeFileDeleted: { files: { 'src/types.ts': TY, [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n`, USE: UD }, steps: [{ 'src/types.ts': null }, { 'src/types.ts': TY }, { 'src/types.ts': null, [C]: null }, { 'src/types.ts': TY, [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n` }] },
+  X3_typeFileDeletedNoReader: { files: { 'src/types.ts': TY, [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n` }, steps: [{ 'src/types.ts': null }, { 'src/types.ts': TY }, { 'src/types.ts': TY + '// again\n' }] },
+  X4_ifaceTwin: { files: { 'src/types.ts': TY, 'src/h.ts': `import { Tool, Other } from './types.js';\nexport class H { tool!: Tool; }\nexport class H2 { tool!: Other; }\n`, [C]: `import { Tool } from './types.js';\nimport { H } from './h.js';\nexport interface made { tool: Tool }\nexport const made = new H();\n`, USE: UI }, steps: [
+    { 'src/h.ts': `import { Tool, Other } from './types.js';\nexport class H { tool!: Other; }\nexport class H2 { tool!: Other; }\n` },
+    { [C]: `import { Other } from './types.js';\nimport { H } from './h.js';\nexport interface made { tool: Other }\nexport const made = new H();\n` },
+    { [C]: `import { Other } from './types.js';\nimport { H2 } from './h.js';\nexport interface made { tool: Other }\nexport const made = new H2();\n` },
+    { 'src/types.ts': TY + '// again\n' },
+    { [C]: `import { H2 } from './h.js';\nexport const made = new H2();\n` },
+  ] },
+  X5_constOnlyDirect: { files: { 'src/types.ts': TY, [C]: `import { Tool } from './types.js';\nexport const made = new Tool();\n`, USE: UD }, steps: [{ [C]: null }, { [C]: `import { Other } from './types.js';\nexport const made = new Other();\n` }, { [C]: `export const made = 1 as any;\n` }, { 'src/constants.ts': null, 'src/constants.tsx': `import { Other } from './types.js';\nexport const made = new Other();\n` }] },
+};
+const scenarios: [string, Scenario][] = [];
+for (const [name, sc] of Object.entries(raw)) {
+  for (const caller of ['a-use', 'z-use']) {
+    const fix = (files: Files): Files => Object.fromEntries(Object.entries(files).map(([k, v]) => [k === 'USE' ? `src/${caller}.ts` : k, v]));
+    scenarios.push([`${name}_${caller}`, { files: fix({ ...(sc.files ?? {}) }), steps: sc.steps.map(fix) }]);
+  }
+}
+const flat = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v as string[]).map((line) => `${k}: ${line}`));
+describe('review scenarios', () => {
+  it.each(scenarios)('%s', async (name, sc) => {
+    const dir = makeProject('review');
+    const problems: string[] = [];
+    try {
+      const initial = Object.fromEntries(Object.entries(sc.files ?? {}).filter(([, v]) => v !== null)) as Record<string, string>;
+      writeFiles(dir, initial);
+      await indexFull(dir);
+      let n = 0;
+      for (const step of sc.steps) {
+        n++;
+        for (const [path, content] of Object.entries(step)) {
+          if (content === null) { try { unlinkSync(join(dir, path)); } catch { /* absent */ } } else editFile(dir, path, content);
+        }
+        await indexIncremental(dir);
+        const fresh = mkdtempSync(join(tmpdir(), 'mast-review-fresh-'));
+        try {
+          await indexFull(dir, fresh);
+          const a = [...flat(await dumpGraph(configFor(dir), { withResolution: true })), ...flat(await dumpStoredRows(configFor(dir)))];
+          const b = [...flat(await dumpGraph(configFor(dir, fresh), { withResolution: true })), ...flat(await dumpStoredRows(configFor(dir, fresh)))];
+          const A = new Set(a); const Bs = new Set(b);
+          const onlyInc = a.filter((l) => !Bs.has(l)); const onlyFull = b.filter((l) => !A.has(l));
+          if (onlyInc.length + onlyFull.length > 0) problems.push(`STEP ${n} of ${name} (${Object.keys(step).join(', ')}):\n` + onlyInc.map((l) => `  incremental only: ${l}`).join('\n') + '\n' + onlyFull.map((l) => `  full only: ${l}`).join('\n'));
+          appendFileSync(OUT, `ok-or-not ${name} step ${n} edges=${a.filter((l) => l.startsWith('edges: POTENTIAL_CALL')).length} diffs=${onlyInc.length + onlyFull.length}\n`);
+        } finally { rmSync(fresh, { recursive: true, force: true }); }
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+    if (problems.length > 0) appendFileSync(OUT, problems.join('\n') + '\n');
+    expect(problems).toEqual([]);
+  }, 300000);
+});

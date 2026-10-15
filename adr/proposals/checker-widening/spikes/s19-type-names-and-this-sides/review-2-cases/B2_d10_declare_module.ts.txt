@@ -1,0 +1,7 @@
+declare global { interface Foo { z: number } }
+declare module './nowhere' { export type Partial<T> = T; }
+export class Model {
+  m(): void {}
+  f(this: Partial<Model>): void { this.m(); }
+  g(this: Readonly<Model>): void { this.m(); }
+}

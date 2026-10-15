@@ -30,7 +30,8 @@ presence is never `false`. `truncated` is the exception: it is always present on
 | `stale` | per result of `mast_search`, `mast_implementors` | this result's file changed since indexing; line numbers may be wrong |
 | `file_busy_returning_stale_cache` | the five re-parsing tools | a refresh was attempted and lost to a writer; retry shortly |
 | `index_empty` | the empty answer of any of the eight tools that return a result set | **nothing is indexed at all.** This is not "no match" — run `mast_reindex`, or check that `mast_status` names the tree you meant |
-| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | that many files on disk are not in the index, so this answer was computed over an incomplete corpus. **An empty result carrying this is not evidence of absence.** The set-returning tools report it even with hits — a short list of callers reads exactly like a complete one |
+| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | that many files on disk are not in the index, so this answer was computed over an incomplete corpus. **An empty result carrying this is not evidence of absence.** The set-returning tools report it even with hits — a short list of callers reads exactly like a complete one. The count lags by 30 seconds or more, so its absence is not proof every file is indexed: after creating files, call `mast_reindex` |
+| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed, so the answer may miss an entry from one of them. Run `mast_reindex`, then ask again |
 | `results_truncated` | `mast_signature`, `mast_implementors` | you got the first page, not the answer. The field carries the real total; raise `limit` or narrow the query |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate set was capped; the real count is larger |
@@ -42,7 +43,8 @@ Two more things that are not flags:
   `potential_matches` are not the same claim.** A verified caller carries a `resolution`
   and is safe to act on. A potential match carries a `reason` and is a name match with
   no proven edge — review it before editing it.
-- An **empty result is not proof of absence.** MAST indexes TypeScript, JavaScript, and
+- An **empty result is not proof of absence.** MAST skips dot directories (`.github`,
+  `.storybook`) unless the project's `include_dot_dirs` names them, and it indexes TypeScript, JavaScript, and
   Markdown only — a symbol defined in Python, Go, Java, or any other language is absent
   from the index, not absent from the repository. Check `index_empty` and
   `unindexed_files` before concluding "it isn't there", and **never delete or rewrite

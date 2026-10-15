@@ -80,6 +80,28 @@ describe('buildUpgradeReport', () => {
     expect(out).toContain('152,969');
   });
 
+  // Since D138 a read stops over such an index, so the wait is not the only
+  // thing to know about in advance; and since D125 the metrics are not lost.
+  it('says searches stop until the rebuild, and that usage metrics are kept', () => {
+    const out = buildUpgradeReport(FACTS({ indexedSchema: '1.2.0' }));
+
+    expect(out).toMatch(/`mast search` and the `mast query` tools that read stored rows stop with an error/);
+    expect(out).toMatch(/metrics are kept/);
+  });
+
+  // D263: it said `mast query` stops, but mast_status and mast_outline answer.
+  it.each([['1.2.0'], ['9.9.9']])('says which mast query tools still answer over a schema %s index (D263)', (indexedSchema) => {
+    expect(buildUpgradeReport(FACTS({ indexedSchema }))).toMatch(/`mast_status` and `mast_outline` still answer/);
+  });
+
+  // D235: such an index is never emptied; `mast index` and `mast serve` stop.
+  it('says an index a newer schema built is left alone and refused, not rebuilt (D235)', () => {
+    const out = buildUpgradeReport(FACTS({ indexedSchema: '9.9.9' }));
+
+    expect(out).toContain('a newer mast built it');
+    expect(out).not.toMatch(/will empty it/);
+  });
+
   it('does not threaten a reindex when the schema is unchanged', () => {
     expect(buildUpgradeReport(FACTS())).not.toMatch(/reindex/i);
   });

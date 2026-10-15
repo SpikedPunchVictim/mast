@@ -1,0 +1,85 @@
+s41: the rule of s40 built (a call that returns the value it is given, written `new X(…)`),
+and every corpus scored before and after. 2026-10-12.
+
+WHAT WAS BUILT (the text is MAST_SPEC.md §10.3.1, "A call that returns the value it is given",
+and the paragraph on a field with no annotation set from a call written on `this`)
+  1. A method or top-level function declared `f<T>(o: T): T` stores "returns argument N as it
+     is": member_types.argument with is_self = 1. No column added; schema stays 1.4.0.
+  2. A called step of a chain carries an argument written `new X(…)`, X a bare name, as the
+     name X marked constructed. The walk goes on from X when it is a class.
+  3. A class field with no annotation, set from a call written on `this`, is read at
+     `this.f.m()` as that call with `.m()` after it. Only in the declaring class, on the
+     field's side, not in JavaScript.
+
+HOW IT WAS RUN
+  run-corpora.sh, with the repository's dist/ built from the tree this commit holds: index,
+  eval-suite/graph-scorecard.mjs run, then compare against the card of f2abfd0 (the build
+  before). mast and the shapes fixture were compared by hand against cards made after the
+  review fixes of f2abfd0's own commit, not the s50 cards the script names: s50's are older
+  than that tree for those two. vscode's compare was made by hand the same way (the script
+  only runs s16's analyse.mjs on it). The corpora were run twice: once before the review of
+  the change and once on the final tree. The figures below are the second run's. The first
+  run's were the same for vscode, n8n and the shapes fixture; mast's own source grew between
+  them (15 pairs then, 17 now); nest is under NOT DONE.
+  out/ holds each compare, the n8n 80-project summary, s16's bucket analysis for vscode, and
+  the mutant run. Paths are written $T (scratch) and $R (the repository).
+
+MEASURED. Distinct call pairs, `edge: POTENTIAL_CALL`, before -> after.
+                      agree               wrong        lacks              rows stored (1.)
+  vscode (65f2c060)   202,849 -> 208,104  249 -> 249   33,251 -> 27,996   81
+  n8n, 80 projects     61,653 ->  61,653    1 ->   1    5,080 ->  5,080   30
+  n8n packages/cli     23,100 ->  23,100    0 ->   0    1,110 ->  1,110
+  n8n packages/core     1,148 ->   1,148    0 ->   0       56 ->     56
+  nest (c3bc75c97)      4,084 ->   4,084    0 ->   0      319 ->    319   not counted
+  shapes fixture          260 ->     260    4 ->   4       51 ->     51
+  mast                  1,327 ->   1,344    0 ->   0       42 ->     42
+  vscode: 5,255 pairs moved lacks -> agree and no pair moved any other way; s16's analysis
+  says absent -> wrong 0. By how the call is written: this.field.m() 4,502, ident.m() 739,
+  expr.m() 14. Unjudged stayed 5,636.
+  mast: the 17 are pairs of the code this change adds (absent -> agree); nothing else moved.
+  Every compare ends PASS.
+
+AGAINST THE SPIKE
+  s40 placed 5,373 of vscode's lacking pairs with the compiler's own name binding and every
+  class's fields. Built: 5,255, which is 118 fewer. Not broken down. Inferred from the two rules as written, not counted: three things the
+  build does not do that the spike did are a field read in a subclass of the class that declares it,
+  an initializer that does not start at `this`, and an accessor (below).
+  s40 gave a called accessor (`x.event()`) no edge. The build stores the edge to the
+  accessor, as every other receiver rule does. They are outside the pairs counted: unjudged
+  did not move.
+
+CHECKS ON THE CHANGE
+  Gate: exit 0 on the third run, 165 files, 2,840 tests. The first two failed on one test each
+  that runs the compiler under the default 5 s limit while another session loaded the machine
+  (load average 45 and 38), a different test each time: D202, fixed with a limit set for the
+  suite.
+  Mutants (mutants.py, out/mutants.out.txt): 24 single changes to the new code, 23 killed.
+  X4 survives: `new` of something that is not a bare name (`new ns.X()`) taken as a name. No
+  input was found where it changes a stored edge (a namespace import, a namespace of another
+  file, a namespace of the same file), so the guard is not pinned.
+  Review (a subagent, read-only, with fixtures of its own; each item below run again here):
+    D201  a function expression set to a top-level constant did not hide an import of its own
+          name; the rule widened an older wrong edge. Fixed and pinned.
+    Four tests named a case their input could not reach (a parameter and a local of a name no
+    class has; two receivers behind a cast; `new` of a cast). Rewritten; the first two now
+    fail under mutant X16.
+    Three sentences of the spec said more than the code does. Corrected.
+
+KNOWN AND LEFT
+  - A method given another signature by a module augmentation, or by an interface of the
+    class's name in another script file, is read by its own file's declaration: D186, open
+    before this change, and this rule reads through it as the others do. Reported by the
+    review with tsc; not run again here.
+  - A method with a parameter named as the class the field's initializer constructs gets no
+    edge from `this.field.m()`. The compiler reads the class. A missing edge.
+  - Schema 1.4.0 is not bumped (it is unreleased). An index written by this build and read by
+    an older one has rows the older build takes for "the class given", and an index written
+    by an older build has no such rows until its files are indexed again. Reported by the
+    review from a run of both builds on one state directory; not run again here.
+  - `this._register(inst.createInstance(X))` and every other argument that is a call
+    (4,127 vscode sites in s40) stay outside the rule.
+
+NOT DONE
+  nest's stored rows were not counted. The 118 pairs between the spike and the build were not
+  classified. D203: one nest card of four had a smaller compiler program and three fewer
+  reference pairs for the same corpus hash (out/nest-compare-odd-run.txt); open.

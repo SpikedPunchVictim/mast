@@ -1,0 +1,147 @@
+s03: what M4 (outline/section) and M5 (locate) would have saved grizzly's recorded arch-Markdown reads. 2026-10-14.
+Question: from the s02 per-call rows, how many tool calls and result characters would the two features have saved,
+per chain class, and where would they cost more than the shell. No code in mast was written or changed.
+
+FILES (all in this directory; paths are arguments, none are inside the scripts)
+  mdparse.py     port of the heading / fence / front-matter scan of src/ast/extractors/markdown.ts (ATX only, fence-aware,
+                 front matter skipped) plus the three renderers whose output length is the counterfactual.
+  ops.py         parses one recorded call (cmd, 300 chars) into doc-read ops: HEAD (grep of headings), RANGE (sed -n/head/tail/Read
+                 offset), SECTION_NAME (sed/awk '/^## X/,$'), GREP, WHOLE (cat/Read), FM/LIST/SIZE (front matter, ls, wc).
+  estimate.py    python3 -I estimate.py CALLS_JSONL PL_REPO SV_REPO  ->  estimate.out.txt. Reads the repos read-only
+                 (open() and git log/show/status only; nothing written in them, no checkout).
+  estimate.out.txt   every number below; sections A-K there.
+Input: grizzly-md/calls.jsonl (s02). No transcript content and no result content is reproduced here or in estimate.out.txt.
+
+OUTPUT FORMATS COSTED (what the character counts measure)
+  outline(file):  "<path> | <lines> lines | <chars> chars", then "fm: key=value ..." (flat scalars, list values as [a,b], each cut at 60),
+                  then one line per heading, ALL levels: "<start>-<end> <subtree chars>c <indent>#.. <text>".
+  outline(dir/glob): one line per file: "<path> | <title> | status=.. epic=.. depends_on=..".
+  section(path, heading | lines): "<path>:<start>-<end> <chars>c  <file > ancestor > heading>" then the text. Default = the
+                 heading's subtree (subsections included).
+  locate(pattern, file_pattern): "<k> hits[, showing 10]" then per hit (= mast chunk, heading depth <= 2):
+                 "<path>:<start>-<end> <heading path>" + 1-2 "  L<n>: <line cut at 200>".  Matching = the lines the recorded grep matched.
+
+HOW THE COUNTERFACTUAL WAS BUILT
+  Rows: the 4,873 arch read rows (arch scope, plan_cli and write_only excluded), 1,913 chains (session+agent+chain id, as extract.py).
+  Each call's command was parsed (with variable and `for` expansion) into ops against the real files. A call is COMPUTABLE only
+  if every doc-reading segment parsed, nothing in it reads non-doc files (typescript, docs, git, scripts), it writes nothing,
+  and the command was not truncated at 300 chars. Everything else is excluded from both sides of the comparison, not guessed.
+  Content: the file as of the last commit at or before the call's timestamp on the checkout's history (git show), falling back to
+  the working tree (10.2% of file loads over all runs; 541 of 4,670 loads, 11.6%, in the base run: no commit before the call, e.g. files made in worktrees).
+  Each op became mast calls: HEAD -> outline(file); RANGE -> section (cheaper of "smallest heading subtree covering the range, 1 call"
+  and "each intersecting own-section, 1 call each" - justified because outline shows sizes); SECTION_NAME -> section by name (plus
+  following same-level siblings for ,$p); GREP -> locate (limit 10); WHOLE -> outline + the sections read later in the chain,
+  else outline + ONE median H2 section; FM/LIST/head-of-file -> one outline (dir mode if several files).
+  Regime A = one mast call per op (strict API). Regime B = same-kind ops inside one Bash call merged into one mast call
+  (needs list/multi-path arguments). Chain class by what the chain ultimately fetched, priority: headings->section, term grep->section,
+  whole-file, direct range, range + side lookup, pointer/value.
+  The unit compared is the chain restricted to its computable calls (2,193 calls in those chains, 927 computable).
+
+COVERAGE  [measured]
+  927 of 4,873 arch read calls (19.0%) in 592 chains are computable = 4,633,228 of 17,504,687 result chars (26.5%).
+  Not computable: 3,062 calls have a command cut at 300 chars (2,948 of them also unparsed); among all 3,804 unparsed calls the
+  first-hit reasons are: foreign (also reads code/other files) 1,338; write/heredoc 870; git 766; quoting/loop/awk shapes ~330;
+  missing file 125; the rest small. (A call counts under one reason only.) This is every parseable chain, not a sample. The 74% not computed is UNMEASURED; any
+  statement about it is inference. The computable set skews to single-file sed/grep/cat calls.
+  Validation of the replay [measured]: single-sed/head calls with no pipe: recorded result chars / replayed chars is 1.00 median,
+  89 of 154 within 3% on history content vs 52 of 154 on today's tree. The same check for GREP failed (n=6, median 0.68): rtk
+  reshapes grep output in the transcript, so the GREP op -> recorded chars mapping is NOT validated.
+
+HEADLINE (regime A, chars = recorded result chars; cf = counterfactual)
+  class                  chains  act calls act chars   cf calls cf chars   chars saved  calls saved  chains where cf smaller
+  headings->section        97      216    1,190,450      683   2,241,295    -88.3%      -216%          4 of 97
+  whole-file read         123      157    1,175,325      421     539,645    +54.1%      -168%         95 of 123
+  direct range             153      170    1,019,795      850   1,605,391    -57.4%      -400%          6 of 153
+  term grep->section        85      213      812,293      583   2,373,599   -192.2%      -174%         11 of 85
+  range + side lookup       52       81      253,874      285     869,286   -242.4%      -252%          3 of 52
+  pointer/value lookup      82       90      181,491      133     458,395   -152.6%       -48%         31 of 82
+  TOTAL                    592      927    4,633,228    2,955   8,087,611    -74.6%      -219%         150 of 592
+  Regime B (batched): same chars; calls 927 -> 1,301 (-40.3%); direct range 0%, whole-file -90%, headings->section -37%.
+  Per-chain median actual -> cf chars: headings->section 8,193 -> 12,241; whole-file 9,439 -> 2,012 (p90 18,344 -> 9,435);
+  direct range 5,326 -> 8,242; term grep->section 7,170 -> 14,248 (p90 23,103 -> 71,018); pointer 1,349 -> 1,954.
+  Chains with FEWER calls than the shell: 0 of 592 (regime A and B). Equal: 89 (A), 305 (B).
+  Oracle (use mast on a chain only if smaller, impossible in practice): 19.6% of chars saved - an upper bound on what steering can reach.
+  [measured, under the op model above; the sign of the headline is robust to every sensitivity below, its size is not]
+
+WHERE THE FEATURES LOSE  [measured]
+  1. Partial reads. Only 89 of 655 range ops (13.6%) start on a heading line and end within one line of that section's end.
+     The recorded windows are median 32 lines (p90 140) around a hit; the smallest covering section is median 8.8K chars vs 5.0K
+     read. Single-sed calls: cf > recorded in 321 of 331; with act >= 500 chars, 301 of 311. With an exact-line-range section the
+     RANGE loss disappears (total +1.4% chars) but then there is no saving either, and calls are still +82%.
+  2. Small point lookups. By recorded result size, GREP-only calls: <500 chars cf 50.6K vs 8.8K (32 of 39 lose); 500-1,500 cf 97.9K vs
+     46.3K (41 of 50 lose); 1,500-4,000 about even (102K vs 97K, 22 of 41 lose); 4,000-10,000 locate wins (65K vs 111K, 16 of 18 win);
+     >=10,000 wins (22.7K vs 85.3K, 5 of 5). All calls < 300 chars: cf larger in 64 of 69; 300-1,000: 131 of 137.
+     A locate hit costs path + heading path (~100-150 chars) before any matching line; a `grep -n x f | cut | head` is often smaller.
+  3. Whole-file reads of small files: files < 3,000 chars: cf > recorded in 10 of 16; 3,000-6,000: 2 of 9 (outline ~500 chars + one
+     section is no cheaper than cat). Files >= 6,000 chars: cf larger in 7 of 73 (recorded 799K -> cf 144K).
+  4. Head-of-file / wc: HEAD+SIZE calls (grep headings of a small file plus wc) 615 -> 1,050 median; all 29 lose.
+  5. Several lookups in one shell call (loops, `;` chains): strict mast is one call per primitive; calls +219% (A).
+  6. Directory listings with a filter (`ls dir | grep T-x`): GREP+LIST calls 1,612 -> 5,157 median, 20 of 21 lose (outline lines carry
+     title/status the shell call did not print).
+
+WHERE THEY WIN  [measured]
+  Whole-file reads: 95 of 123 chains win; chars 1,175,325 -> 539,645 (+54%), BUT that rests on an assumed need of ONE median H2
+  section after the outline (1,112 chars median). No chain read a sub-range after a whole-file read, so the "sections actually
+  used" inference never fired (whole_E = 0, whole_L = 175): the 54% is an assumption, not an observation. Bound where the whole
+  file is needed: cf = recorded + 80 chars per op (no saving, calls unchanged).
+  Steering rule simulated (J): whole-file read of a file >= 6,000 chars -> outline + one section: +655,376 chars = 14.1% of the
+  computable chars, +1 call each (n 73 single-op calls). Extrapolated to the 17.5M arch read chars at the same rate it would be
+  ~3.7% (inferred; assumes the uncomputed 74% behaves like the computed 26%, unmeasured).
+  Single-file grep with recorded result >= 1,500 chars -> locate: +96,393 chars (2.1%); needs the size in advance (oracle-flavoured).
+
+SENSITIVITY (regime A chars saved / B calls saved on the computable set; all negative except where noted)
+  base                                          -74.6% / -40.3%
+  outline depth <= 3                            -74.5%   (outline med 509 chars either way; the all-levels headings are not what costs)
+  section = covering subtree only               -166.9%  (an H1 subtree is often the whole file)
+  section = intersecting own-sections only      -75.1%   (calls A -231%)
+  section accepts exact line range              +1.4%    (calls A -82%, B -40%)
+  locate 1 line / 2 lines                       -72.8% / -74.6%  (1 line saves ~80K chars of 8.1M)
+  locate limit 5 / 10 / 20                      -71.3% / -74.6% / -76.4%; the limit truncated in 56 of 390 grep ops (hits > 10)
+  whole-file needs whole file (bound)           -93.7%
+  historical vs working-tree content            -64.7% (drop the 57 calls that fell back) ; -129.8% on today's tree
+  drop calls whose files changed afterwards     51 chains left (94% of chains touch a file changed since) - uninformative
+  include truncated commands                    unreliable (the hidden tail, usually `| head`/`cut`, is missing) - not quoted
+  Locate depth was fixed at 2 (mast default); not varied.
+
+OUTPUT SIZES MEASURED (5,736 file versions touched by the computable chains; content at call time)  [measured]
+  files: median 7,744 chars, p90 26,877; headings median 8, p90 19, max 139.
+  outline(file): median 509 chars (7.6% of the file), p90 1,246, max 20,363; for files >= 12,000 chars median 967, p90 2,368.
+  directory-mode line: median 156, p90 237.   Front matter present in 3,394 of 5,736: status 3,141, title 3,111, depends_on 2,238, epic 2,119.
+  section: H2 subtree median 1,112, p90 4,725; H3 median 1,110, p90 3,131.
+  locate on single-grep calls: median 1,520, p90 3,818 chars (recorded grep result median 1,032, p90 5,403; n 109).
+
+DRIFT  [measured]
+  Files change constantly (94% of computable chains touch a file with a later commit; today's tree vs history: sed start line lands
+  on a heading in 189 of 508 ranges on history, 48 on today's tree). Hence history content is the base case; the working-tree
+  figure is shown only to show the error it would have caused (-129.8% instead of -74.6%).
+  What history does NOT see: edits made but not yet committed at call time (task files had Handoff sections appended just before
+  being read), and worktrees/branches other than the checkout's history. 10.2% of loads fell back to the working tree. Calls
+  whose range ran past the file's end (12) or whose named heading was absent (16) were dropped as unreproducible.
+  Both repos are live: grizzly-pl HEAD moved (e0fa6d8 -> 62f5b0d) between two runs of this script; history content is unaffected.
+  Paths under a session scratchpad or worktree (/private/tmp/.../sb306-*, grizzly-pl-tNNNN) were mapped to the same arch/ path
+  in the main checkout.
+
+POTENTIAL CALL SAVINGS NOT MODELLED  [inferred]
+  157 range reads follow a grep in grep->section chains; window median 21 lines, 34 are <= 10 lines, 75 <= 20, 114 <= 40.
+  A locate with a context option (n lines around the first hit) could answer some of those in one call. Not counted above.
+
+RECOMMENDATIONS FOR SHAPING (each tied to a number above)
+  1. section must accept a line range (path + lines) as well as a heading; heading-only returns 1.7x what sessions read (median).
+  2. Descriptions: use outline/section only for a file you would otherwise read whole and that is large (>= ~6,000 chars; the
+     outline header gives the size); for files under ~3,000 chars or a one-line lookup in a known file, use the shell.
+  3. Use locate for searches whose shell result would be several KB or span files; do not use it for point lookups in a known file.
+  4. Accept lists (several ranges/headings/paths per call) or every multi-lookup shell call gets worse (A -219% vs B -40% calls).
+  5. Outline depth is not a cost lever (depth<=3 saves 1.7K of 8.1M); keep all levels.
+  6. Add a context-lines option to locate (the 34-75 short follow-up reads).
+
+NOT MEASURED / CAVEATS
+  - The 74% of arch read chars in calls that were not computable (mixed code+doc reads, git, writes, truncated commands).
+  - The BM25/trigram recall of locate vs the recorded regex grep; locate here matches exactly the lines the grep matched.
+  - rtk condensing: recorded chars are post-condensing; mast output is not condensed. GREP mapping to recorded chars not validated.
+  - Read-tool results include line-number prefixes; mast would not (small bias in mast's favour).
+  - Whether agents would have used the tools differently (e.g. read fewer sections, or more) - the model replays what they did.
+  - Uncommitted file state at call time; scratchpad/worktree file versions.
+  - Dir-scope greps (29 ops over many files) used working-tree text for the prefilter and counted only .md matches, while the shell
+    grep also matched non-.md files (mjs/json in spikes): bias towards smaller cf.
+  - Token counts (chars only); wall-clock; effect of failed or repeated calls.
+  - Parser spot-check: 18 random computable commands read by eye against their ops, no mismatch found (not exhaustive).

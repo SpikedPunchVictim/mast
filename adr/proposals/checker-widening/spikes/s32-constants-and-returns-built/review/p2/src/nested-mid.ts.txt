@@ -1,0 +1,3 @@
+import { makeOther } from './makers.js';
+export * from './constants.js';
+export const made = makeOther();

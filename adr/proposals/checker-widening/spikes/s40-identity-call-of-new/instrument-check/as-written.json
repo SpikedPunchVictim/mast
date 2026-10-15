@@ -1,0 +1,42 @@
+{
+ "spike": "checker-widening s40 identity-new",
+ "root": ".",
+ "tsconfig": "tsconfig.json",
+ "prefix": "",
+ "files_in_the_program_from_the_corpus": 1,
+ "method_calls_read": 9,
+ "sites_whose_receiver_is_set_from_a_call_returning_its_own_parameter": {
+  "this.field.m()": 4,
+  "ident.m()": 3,
+  "expr.m()": 1
+ },
+ "those_sites_by_how_the_argument_is_written": {
+  "new X(…)": 8
+ },
+ "new_X_sites_the_rule_refuses": {
+  "a type argument at the call": 1,
+  "the type parameter is read from something else as well": 1
+ },
+ "new_X_sites_with_no_edge": {
+  "m is a property there": 1,
+  "m is an accessor there": 1
+ },
+ "new_X_sites_with_an_edge": {
+  "the compiler names the same method": 4
+ },
+ "right_by_where_the_method_is_declared": {
+  "declared 1 parent up": 2,
+  "declared by X": 2
+ },
+ "right_by_receiver_form_and_callee": {
+  "this.field.m() | this.reg": 2,
+  "expr.m() | keep": 1,
+  "ident.m() | keep": 1
+ },
+ "wrong_sites": [],
+ "lacking_pair_records_read": 0,
+ "lacking_pairs_whose_first_site_the_rule_places_on_the_pairs_target": 0,
+ "those_by_the_classifiers_verdict": {},
+ "those_by_the_classifiers_factory": {},
+ "all_records_by_factory_top": {}
+}

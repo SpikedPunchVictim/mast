@@ -1,0 +1,7 @@
+import { Different, Tool, Wrapper } from './types.js';
+export type Ctor<T> = new () => T;
+export class Box<T> { open<U>(type: Ctor<T>, other?: U): T { return new type(); } }
+export class C { both<T>(a: Ctor<T>, b: Ctor<T>): T { return new a(); } get<T>(this: C, type: Ctor<T>): T { return new type(); } dflt<T>(type: Ctor<T>, fallback = undefined as unknown as T): T { return fallback ?? new type(); } }
+export function make<T extends Tool>(type: Ctor<T>): T;
+export function make(type: Ctor<Different>): Wrapper;
+export function make(type: unknown): unknown { return type; }

@@ -1,0 +1,20 @@
+import type { Exec, Plain, One, Load, Single, Clash, LitFirst, Twice, TwiceLit, Trig } from './types.js';
+export function a1(this: Exec) { return this.helpers.getBinaryStream('x'); }
+export function a2(this: Plain) { return this.helpers.getBinaryStream('x'); }
+export function a3(this: One) { return this.helpers.getBinaryStream('x'); }
+export function a4(this: Load) { return this.helpers.request('x'); }
+export function a5(this: Load) { return this.helpers.getBinaryStream('x'); }
+export function a6(this: Single) { return this.helpers.getBinaryStream('x'); }
+export function a7(this: Single) { return this.helpers.extra(); }
+export function a8(this: Exec) { return this.helpers.extra(); }
+export function a9(this: Exec) { return this.getParam('x'); }
+export function a10(this: Exec) { return this.getNode(); }
+export function k1(this: Clash) { return this.helpers.request('x'); }
+export function k2(this: LitFirst) { return this.helpers.request('x'); }
+export function k3(this: Twice) { return this.helpers.request('x'); }
+export function k4(this: TwiceLit) { return this.helpers.request('x'); }
+export function u1(this: Exec | Load) { return this.helpers.request('x'); }
+export function u2(this: Load | Trig) { return this.helpers.request('x'); }
+export function p1(ctx: Exec) { return ctx.helpers.request('x'); }
+export function d1(this: Load) { const { helpers } = this; return helpers.request('x'); }
+export class Node1 { ctx!: Load; run() { return this.ctx.helpers.request('x'); } }

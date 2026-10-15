@@ -1,0 +1,7 @@
+import { PExpr, P1L, P2L, PAlias, Expr, KA } from './types.js';
+export function w1(e: P1L) { e.negate(); }       // single-line parenthesized union
+export function w2(e: P2L) { e.negate(); }       // union containing a parenthesized union
+export function w3(e: PAlias) { e.negate(); }    // alias of a parenthesized-union alias
+export function w4(e: (KA | undefined)) { e?.negate(); }  // parenthesized written union in annotation
+export class W5 { constructor(private readonly w: PExpr) {} go() { this.w.negate(); } }
+export function w6(e: Expr) { e.negate(); }

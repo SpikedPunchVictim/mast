@@ -1,8 +1,13 @@
-import { sql, type Db } from './db.js';
-import type { Chunk, Language, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import { EdgeType, NAMESPACE_PARENT, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
+import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
+import { markEdgeRepairsPending } from './importer-repair.js';
+import { namesExportedAs } from './exported-as.js';
+import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
+import { fieldNamesOf } from './class-fields.js';
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -49,6 +54,33 @@ export interface PopulateFileResult {
    * precedent this mirrors).
    */
   readonly written: boolean;
+  /** What `mast index --checker` had stored and this write removed; see {@link removeCheckerResults}. */
+  readonly checkerResultsRemoved: CheckerResultCounts;
+}
+
+/** Rows of the two kinds `mast index --checker` writes. */
+export interface CheckerResultCounts {
+  readonly edges: number;
+  readonly verdicts: number;
+}
+
+/**
+ * Deletes every edge and verdict `mast index --checker` wrote, and returns how
+ * many there were.
+ *
+ * Called by every write that changes a file's rows. The compiler resolved each
+ * call against the whole program, so what a call resolves to can change when a
+ * file that is neither end of the edge changes: a re-exporting index file, a
+ * type a receiver is declared with. The cascade from an edge's two ends does
+ * not see that, and an edge left behind is a verified caller of something the
+ * code no longer calls (D150). The pass's results are therefore a snapshot of
+ * one tree, removed whole at the first write after it and computed again by
+ * the next `--checker` run.
+ */
+export async function removeCheckerResults(db: Db): Promise<CheckerResultCounts> {
+  const edges = await db.deleteFrom('edges').where('resolution', '=', 'checker').executeTakeFirst();
+  const verdicts = await db.deleteFrom('checker_verdicts').executeTakeFirst();
+  return { edges: Number(edges.numDeletedRows), verdicts: Number(verdicts.numDeletedRows) };
 }
 
 /**
@@ -193,6 +225,17 @@ export interface PopulateFileOptions {
    * correctly. The CLI therefore refuses to combine it with `--incremental`.
    */
   readonly skipFtsDeletes?: boolean;
+  /**
+   * Paths to record as waiting for their edges (`edge_repair_pending`) in the
+   * same transaction as the write, when the write lands.
+   *
+   * The write deletes every edge other files hold into this file. A caller
+   * that puts them back afterwards without the structure lock — the
+   * query-time refresh — can lose the database to another writer in between,
+   * and then this record is the only thing that says edges are missing. So it
+   * must not be possible for the write to commit without it.
+   */
+  readonly pendingEdgeRepairs?: readonly string[];
 }
 
 /**
@@ -222,6 +265,28 @@ export const IMMEDIATE_WRITE_BUSY_TIMEOUT_MS = 200;
 
 /** `graph.db`'s shared connection-wide default (`openDatabase`, `graph/db.ts`) — restored after {@link populateFile}'s short window closes. */
 const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
+
+/**
+ * Runs `work` on this `Db`'s connection with writes waiting at most
+ * {@link IMMEDIATE_WRITE_BUSY_TIMEOUT_MS} for another writer, where they would
+ * otherwise wait the connection's 5000 ms. Pass `work`'s argument, not `db`,
+ * to everything inside it.
+ *
+ * For writes made on a read tool's request path outside `populateFile`: the
+ * wait is synchronous and stops the whole server process, so it has the same
+ * bound there as `populateFile`'s own (F11). A statement that loses the wait
+ * throws `SQLITE_BUSY`.
+ */
+export async function withBoundedWriteWait<T>(db: Db, work: (conn: Db) => Promise<T>): Promise<T> {
+  return db.connection().execute(async (conn) => {
+    await sql.raw(`pragma busy_timeout = ${IMMEDIATE_WRITE_BUSY_TIMEOUT_MS}`).execute(conn);
+    try {
+      return await work(conn);
+    } finally {
+      await sql.raw(`pragma busy_timeout = ${DEFAULT_BUSY_TIMEOUT_MS}`).execute(conn);
+    }
+  });
+}
 
 /**
  * Delete all rows for `filePath` from files, symbols, edges, imports,
@@ -316,6 +381,9 @@ export async function populateFile(
 
     try {
       const result = await writePopulatedFileRows(conn, data, options);
+      if (result.written && options.pendingEdgeRepairs !== undefined) {
+        await markEdgeRepairsPending(conn, options.pendingEdgeRepairs);
+      }
       // Timed as its own region because this is where FTS5 actually writes its
       // segments — `fts5SyncMethod` runs at COMMIT (sqlite3.c:262278), not
       // inside the INSERT statements above.
@@ -346,14 +414,22 @@ export async function populateFile(
  */
 /**
  * Inclusive bounds of the contiguous rowid block a file owns in one FTS5
- * virtual table, or `null` bounds when it owns no rows there.
+ * virtual table. `null` bounds mean no block was ever recorded: the `files`
+ * row predates the columns, or there is no row.
  */
 interface FtsBlock {
   readonly lo: number | null;
   readonly hi: number | null;
 }
 
-const EMPTY_FTS_BLOCK: FtsBlock = { lo: null, hi: null };
+/**
+ * The block of a file that owns no rows in a table: a range with nothing in
+ * it, since rowids start at 1. Recorded instead of NULL because NULL already
+ * means "not recorded", and a delete that finds NULL has to scan the whole
+ * table by path. Markdown never has identifier rows, so with NULL every
+ * re-write of a markdown file ran that scan (D082).
+ */
+const EMPTY_FTS_BLOCK: FtsBlock = { lo: 0, hi: -1 };
 
 type FtsTable = 'chunk_fts' | 'identifier_fts';
 
@@ -406,9 +482,10 @@ async function deleteFtsRowidBlock(
 ): Promise<void> {
   if (block.lo === null || block.hi === null) {
     // No block recorded — a `files` row written before Stage 4.6 added the
-    // columns. Fall back to the scan this change exists to remove: slow, but
-    // correct, and self-healing because the row is about to be rewritten with
-    // a block. Never skipped — skipping would leave stale rows findable.
+    // columns, or before a file with no rows got `EMPTY_FTS_BLOCK` (D082).
+    // Fall back to the scan this change exists to remove: slow, but correct,
+    // and self-healing because the row is about to be rewritten with a block.
+    // Never skipped — skipping would leave stale rows findable.
     await sql`DELETE FROM ${sql.table(table)} WHERE file_path = ${filePath}`.execute(trx);
     return;
   }
@@ -449,7 +526,7 @@ async function writePopulatedFileRows(
       `[mast] WARN: monotonic write-guard rejected a stale write for ${data.filePath} ` +
       `(stored mtime ${existing.mtime} > incoming ${data.mtime}) — existing row left unchanged\n`,
     );
-    return { fileId: existing.id, chunksRemoved: 0, written: false };
+    return { fileId: existing.id, chunksRemoved: 0, written: false, checkerResultsRemoved: { edges: 0, verdicts: 0 } };
   }
 
   // Reserved before the old rows are deleted, so the new block cannot overlap
@@ -458,6 +535,9 @@ async function writePopulatedFileRows(
   // rows), so they are reserved independently.
   const chunkBlock = await timed(spans, 'rest', () => reserveFtsBlock(trx, 'chunk_fts', data.chunks.length));
   const identBlock = await timed(spans, 'rest', () => reserveFtsBlock(trx, 'identifier_fts', data.identifierRows.length));
+
+  // Before the delete below, whose cascade would take some of them uncounted.
+  const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
 
   // Delete-and-replace: FK cascades remove symbols, edges, imports.
   const file = await timed(spans, 'rest', async () => {
@@ -473,6 +553,7 @@ async function writePopulatedFileRows(
         chunk_fts_hi: chunkBlock.hi,
         ident_fts_lo: identBlock.lo,
         ident_fts_hi: identBlock.hi,
+        written_by: CURRENT_SCHEMA_VERSION,
       })
       .returning('id')
       .execute();
@@ -511,6 +592,9 @@ async function writePopulatedFileRows(
       is_exported: 0 | 1;
       declaration_hash: string | null;
       body_hash: string | null;
+      fields: string | null;
+      is_static: 0 | 1;
+      is_default_export: 0 | 1;
     }[] = data.symbols.map((s) => ({
       name: s.name,
       kind: s.kind,
@@ -519,6 +603,9 @@ async function writePopulatedFileRows(
       is_exported: s.isExported ? 1 : 0,
       declaration_hash: s.declarationHash,
       body_hash: s.bodyHash,
+      fields: s.fields === undefined ? null : JSON.stringify(s.fields),
+      is_static: s.isStatic === true ? 1 : 0,
+      is_default_export: s.isDefaultExport === true ? 1 : 0,
     }));
     await timed(spans, 'rest', async () => {
       for (const batch of chunkRowsForSqlite(symbolRows)) {
@@ -535,12 +622,16 @@ async function writePopulatedFileRows(
       file_id: number;
       module: string;
       symbols: string;
+      aliases: string | null;
+      exported_as: string | null;
       is_external: 0 | 1;
       resolved_path: string | null;
     }[] = data.imports.map((imp) => ({
       file_id: fileId,
       module: imp.module,
       symbols: JSON.stringify(imp.symbols),
+      aliases: imp.aliases === undefined ? null : JSON.stringify(imp.aliases),
+      exported_as: imp.exportedAs === undefined ? null : JSON.stringify(imp.exportedAs),
       is_external: imp.isExternal ? 1 : 0,
       resolved_path: imp.resolvedPath,
     }));
@@ -637,7 +728,7 @@ async function writePopulatedFileRows(
     }
   });
 
-  return { fileId, chunksRemoved, written: true };
+  return { fileId, chunksRemoved, written: true, checkerResultsRemoved };
 }
 
 /**
@@ -719,7 +810,280 @@ async function replaceChunksInline(
  * Unresolved names are silently skipped (external or not-yet-indexed).
  */
 export async function insertEdges(db: Db, filePath: string, edges: readonly EdgeRecord[]): Promise<void> {
-  if (edges.length === 0) return;
+  await insertMemberTypes(db, filePath, edges.filter((e) => e.edgeType === TYPED_AS));
+  await insertEdgesReportingUnresolved(db, filePath, edges.filter((e) => e.edgeType !== TYPED_AS));
+}
+
+/** The kinds of row a member's type can be: one with members of its own. */
+const TYPE_KINDS_WITH_MEMBERS: readonly string[] = ['class', 'interface', 'type'];
+const CONSTRUCTED_KINDS: readonly string[] = ['class'];
+
+/**
+ * The names every class has on its static side, as a function has them. A
+ * type that needs only these is given a class as readily as anything.
+ */
+const NAMES_EVERY_CLASS_HAS: ReadonlySet<string> = new Set(['name', 'length', 'prototype', 'arguments', 'caller', 'apply', 'call', 'bind', 'toString', 'constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'valueOf']);
+
+/**
+ * Whether no class is a value of the type in row `typeId` by what the row
+ * says: a class or an interface that declares a field it needs and a class
+ * does not have of itself. An alias, and a type whose fields are all
+ * optional or all a function's own, may be given a class, and so may a type
+ * with no row. A class that happens to declare a static of the field's name
+ * is not told apart (s44, k1: 0 of 2,987 calls in vscode).
+ */
+async function refusesAClass(db: Db, typeId: number | null): Promise<boolean> {
+  if (typeId === null) return false;
+  const row = await db.selectFrom('symbols').select(['file_id', 'name']).where('id', '=', typeId).executeTakeFirst();
+  if (row === undefined) return false;
+  // An interface declared twice needs what either declaration does, whichever
+  // comes first. An alias is not asked: one of its parts may be any function.
+  const declarations = await db.selectFrom('symbols').select('fields').where('file_id', '=', row.file_id).where('name', '=', row.name).where('kind', 'in', ['class', 'interface']).execute();
+  return declarations.some((declaration) => {
+    const fields = fieldNamesOf(declaration.fields);
+    const optional = new Set(fields.optional ?? []);
+    return fields.instance.some((name) => !optional.has(name) && !NAMES_EVERY_CLASS_HAS.has(name) && name !== UNNAMED_MEMBERS);
+  });
+}
+
+/**
+ * Stores what each `TYPED_AS` record says a member is: the row of the type it
+ * names, placed by the file's own evidence as the target of an `extends` is
+ * (D085). A record whose type has no row, or a row that is not a class, an
+ * interface or a type alias, stores nothing, and a walk that reaches the
+ * member stops there. Two records for one member (a field declared twice,
+ * which does not compile) keep the first. A record about a name the file
+ * exports that has no row goes to `constant_types`, under the file and the
+ * name, with no type when it says none or its type has no row. A name the
+ * file also exports a row under gets none: the row is what an importer finds.
+ */
+async function insertMemberTypes(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  if (records.length === 0) return;
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  const imports = fileImportIndexLoader(db, file.id);
+  const typeRows = new Map<string, number | null>();
+  const values: { owner_id: number; member: string; is_static: number; is_call: number; awaited: number; is_self: number; type_id: number; argument: number | null; type_argument: number | null; part: number }[] = [];
+  const constants: { file_id: number; name: string; type_id: number | null }[] = [];
+  const made: { file_id: number; name: string; is_exported: number; maker_id: number; type_id: number }[] = [];
+  const bound: { file_id: number; name: string; is_exported: number; type_id: number; member: string }[] = [];
+  /** The part each member is to be given next, or `CLOSED`. */
+  const partsOf = new Map<string, number>();
+  const CLOSED = -1;
+  for (const record of records) {
+    const { member } = record;
+    if (member === undefined || member.augments === true) continue;
+    if (member.madeBy !== undefined) {
+      // Both by the file's own evidence: the function as the value its name
+      // is, and the type argument as a type. Whether the row is a function
+      // that returns a type carrying it is asked when a call is given the
+      // constant: the function's file may not have said yet.
+      const maker_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, member.madeBy.importModule), member.madeBy.name, null, 'value');
+      const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, 'type');
+      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      if (maker_id !== null && type_id !== null && type !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(type.kind)) {
+        made.push({ file_id: file.id, name: member.name, is_exported: member.madeBy.isExported ? 1 : 0, maker_id, type_id });
+      }
+      continue;
+    }
+    if (member.boundTo !== undefined) {
+      // The type of the value the method was read from, by the file's own
+      // evidence. Whether the type has the method is asked when the constant
+      // is called: a type above it may declare it, in another file.
+      const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, member.constructed === true ? 'value' : 'type');
+      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      // `new X()` makes what the value `X` constructs. A class row is that
+      // value; an interface row of the name says nothing of it, since the
+      // value may be a constant set to another class, which has no row (D206).
+      const kinds = member.constructed === true ? CONSTRUCTED_KINDS : TYPE_KINDS_WITH_MEMBERS;
+      if (type_id !== null && type !== undefined && kinds.includes(type.kind)) {
+        bound.push({ file_id: file.id, name: member.name, is_exported: member.boundTo.isExported ? 1 : 0, type_id, member: member.boundTo.member });
+      }
+      continue;
+    }
+    const owner_id = member.constant === true ? null : await resolveMemberRow(db, file.id, record.fromName, record.fromLine);
+    if (owner_id === null && member.constant !== true) continue;
+    const part = member.part ?? 0;
+    if (owner_id !== null) {
+      // The parts of one annotation come one after another. A member declared
+      // a second time keeps the parts of the first, and a part that was not
+      // placed ends them: a method may be its own.
+      const said = `${String(owner_id)} ${String(member.isStatic)} ${String(member.isCall)} ${member.name}`;
+      if (part === 0 ? partsOf.has(said) : partsOf.get(said) !== part) {
+        partsOf.set(said, CLOSED);
+        continue;
+      }
+      partsOf.set(said, CLOSED);
+    }
+    if (owner_id !== null && member.self === true && member.argument === undefined) {
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 1, type_id: owner_id, argument: null, type_argument: null, part: 0 });
+      continue;
+    }
+    if (owner_id !== null && member.argument !== undefined && member.typeArgument === undefined) {
+      // Another signature takes a named type at the position. The position
+      // holds only if no class can be given as that type.
+      if (member.unlessGiven === true && !(await refusesAClass(db, await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, 'type')))) continue;
+      values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: 1, awaited: 0, is_self: member.self === true ? 1 : 0, type_id: owner_id, argument: member.argument, type_argument: null, part: 0 });
+      continue;
+    }
+    if (member.constant === true) {
+      if (await exportsARowNamed(db, file.id, member.name)) continue;
+      if (record.toName === UNTYPED) {
+        constants.push({ file_id: file.id, name: member.name, type_id: null });
+        continue;
+      }
+    }
+    const meaning: Meaning = member.constructed === true ? 'value' : 'type';
+    const key = `${meaning}::${record.toName}::${String(record.importModule)}`;
+    if (!typeRows.has(key)) {
+      const placed = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, meaning);
+      const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+      // `new X()` makes what the value `X` constructs, which an interface of the name does not say (D206).
+      typeRows.set(key, row !== undefined && (meaning === 'value' ? CONSTRUCTED_KINDS : TYPE_KINDS_WITH_MEMBERS).includes(row.kind) ? placed : null);
+    }
+    const type_id = typeRows.get(key) ?? null;
+    if (owner_id === null) {
+      constants.push({ file_id: file.id, name: member.name, type_id });
+      continue;
+    }
+    if (type_id === null) continue;
+    values.push({ owner_id, member: member.name, is_static: member.isStatic ? 1 : 0, is_call: member.isCall ? 1 : 0, awaited: member.awaited ? 1 : 0, is_self: 0, type_id, argument: member.argument ?? null, type_argument: member.typeArgument ?? null, part });
+    // Only a type read off an annotation with nothing else said has parts after it.
+    if (member.argument === undefined && member.typeArgument === undefined && member.constructed !== true) partsOf.set(`${String(owner_id)} ${String(member.isStatic)} ${String(member.isCall)} ${member.name}`, part + 1);
+  }
+  for (const batch of chunkRowsForSqlite(values)) {
+    await db.insertInto('member_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+  // The names are stored already, with no type (`insertConstantNames`): the
+  // first record of a name says its type.
+  const typed = new Map<string, { file_id: number; name: string; type_id: number | null }>();
+  for (const constant of constants) if (!typed.has(constant.name)) typed.set(constant.name, constant);
+  for (const batch of chunkRowsForSqlite([...typed.values()])) {
+    await db
+      .insertInto('constant_types')
+      .values(batch)
+      .onConflict((oc) => oc.columns(['file_id', 'name']).doUpdateSet((eb) => ({ type_id: eb.ref('excluded.type_id') })))
+      .execute();
+  }
+  for (const batch of chunkRowsForSqlite(made)) {
+    await db.insertInto('made_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+  for (const batch of chunkRowsForSqlite(bound)) {
+    await db.insertInto('bound_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+}
+
+/** Whether the file exports a row called `name`: a declaration, or a re-export by name. */
+async function exportsARowNamed(db: Db, fileId: number, name: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('symbols')
+    .select('id')
+    .where('file_id', '=', fileId)
+    .where('name', '=', name)
+    .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * Stores the names a file exports that have no row, each with no type yet.
+ * Run for every file before any type is placed (`insertMemberTypes`): a name
+ * read through a barrel means the barrel's own constant and not the class
+ * behind its star, and that has to hold whichever file is stored first (D207).
+ */
+async function insertConstantNames(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  const names = [...new Set(records.flatMap((record) => (record.edgeType === TYPED_AS && record.member?.constant === true ? [record.member.name] : [])))];
+  if (names.length === 0) return;
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  const rows: { file_id: number; name: string; type_id: null }[] = [];
+  for (const name of names) if (!(await exportsARowNamed(db, file.id, name))) rows.push({ file_id: file.id, name, type_id: null });
+  for (const batch of chunkRowsForSqlite(rows)) {
+    await db.insertInto('constant_types').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+}
+
+/**
+ * Stores the names the `declare module` blocks of a file declare, each with
+ * the file the block's specifier resolves to. Run for every file before any
+ * call is placed (`insertGraphEdges`): a call is placed by reading the module's
+ * own file, and whether another file adds to what it reads has to be known
+ * whichever file is stored first.
+ */
+async function insertModuleAugmentations(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
+  const rows: { file_id: number; module_path: string; name: string }[] = [];
+  const file = records.some((record) => record.member?.augments === true)
+    ? await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst()
+    : undefined;
+  if (file === undefined) return;
+  for (const record of records) {
+    if (record.member?.augments !== true || typeof record.toResolvedPath !== 'string') continue;
+    rows.push({ file_id: file.id, module_path: record.toResolvedPath, name: record.member.name });
+  }
+  for (const batch of chunkRowsForSqlite(rows)) {
+    await db.insertInto('module_augmentations').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
+}
+
+/** Whether any `declare module` block in the index names a module the index holds. */
+async function hasModuleAugmentations(db: Db): Promise<boolean> {
+  return (await db.selectFrom('module_augmentations').select('file_id').limit(1).executeTakeFirst()) !== undefined;
+}
+
+/**
+ * The rows among `ids` that a `declare module` block of another file adds to:
+ * a class, an interface or a function, or a member of one, whose name a block
+ * names for the module the row's file is. The compiler reads such a name as
+ * the declarations of every file together, and the walks here read one file's
+ * (D186, D192); a call placed by reading such a row is not placed at all.
+ */
+async function augmentedRowsAmong(db: Db, ids: readonly number[]): Promise<{ id: number; file_id: number }[]> {
+  const found: { id: number; file_id: number }[] = [];
+  for (const batch of chunkValuesForSqlite(ids)) {
+    const rows = await db
+      .selectFrom('symbols as s')
+      .innerJoin('files as f', 'f.id', 's.file_id')
+      .innerJoin('module_augmentations as m', 'm.module_path', 'f.path')
+      .select(['s.id', 's.file_id'])
+      .where('s.id', 'in', batch)
+      .where(sql<boolean>`(s.name = m.name OR substr(s.name, 1, length(m.name) + 1) = m.name || '.')`)
+      .execute();
+    found.push(...rows);
+  }
+  return found;
+}
+
+/**
+ * The files that export `name` as something that has no row
+ * (`constant_types`). Read by the name alone: most names are in no file's
+ * list, and the lookups that ask are made for every name resolved.
+ */
+async function filesExportingRowless(db: Db, name: string): Promise<number[]> {
+  const rows = await db.selectFrom('constant_types').select('file_id').where('name', '=', name).execute();
+  return rows.map((row) => row.file_id);
+}
+
+/** A row of the file the records come from, that an edge can start at. */
+interface FromRow {
+  readonly id: number;
+  readonly name: string;
+  readonly line: number;
+  readonly kind: string;
+}
+
+/**
+ * `insertEdges`, returning the records that produced no edge. The staged pass
+ * (`insertGraphEdges`) needs them: a `RE_EXPORTS` record whose target is itself
+ * a re-export resolves only once that other edge exists, so it is tried again.
+ */
+async function insertEdgesReportingUnresolved(
+  db: Db,
+  filePath: string,
+  records: readonly EdgeRecord[],
+): Promise<EdgeRecord[]> {
+  // A local alias makes no edge; it is a row of `reexport_aliases` (D124).
+  const edges = records.filter((e) => e.localAlias !== true);
+  if (edges.length === 0) return [];
 
   const fromNames = [...new Set(edges.map((e) => e.fromName))];
 
@@ -731,83 +1095,171 @@ export async function insertEdges(db: Db, filePath: string, edges: readonly Edge
   // what the single unbatched query would have produced. A whale file's
   // unique symbol-name list can sit close to the 32,766 parameter ceiling
   // (§ Stage 4.5 S1's class survey site 8), so this stays correct at any size.
-  const fromRows: { id: number; name: string }[] = [];
+  const fromRows: FromRow[] = [];
   for (const nameBatch of chunkValuesForSqlite(fromNames)) {
     const rows = await db
       .selectFrom('symbols as s')
       .innerJoin('files as f', 'f.id', 's.file_id')
-      .select(['s.id', 's.name'])
+      .select(['s.id', 's.name', 's.line', 's.kind'])
       .where('s.name', 'in', nameBatch)
       .where('f.path', '=', filePath)
       .execute();
     fromRows.push(...rows);
   }
-  const fromMap = new Map(fromRows.map((r) => [r.name, r.id]));
+  // A record that says which line its declaration is on is on that row and no
+  // other: two declarations in a file can have one name, and by name alone the
+  // last row read took the edges of both (D121). A `RE_EXPORTS` record has no
+  // line and is on the marker of its name, not on a private declaration of the
+  // name beside it.
+  const fromByName = new Map(fromRows.map((r) => [r.name, r]));
+  const markerByName = new Map(fromRows.filter((r) => r.kind === 'export').map((r) => [r.name, r]));
+  const fromByLine = new Map(fromRows.map((r) => [`${r.name}@${String(r.line)}`, r]));
+  //
+  // The line tells the rows of one name apart and does nothing else. A file
+  // resolved again without being written is parsed as it is on disk while its
+  // rows are as it was last written, so a line can match no row; the record is
+  // then on the row of its name when there is one, and on none when there are
+  // two.
+  const declarationsByName = new Map<string, FromRow[]>();
+  for (const r of fromRows) {
+    if (r.kind !== 'export') declarationsByName.set(r.name, [...(declarationsByName.get(r.name) ?? []), r]);
+  }
+  const fromRowOf = (e: EdgeRecord): FromRow | undefined => {
+    if (e.fromLine === undefined) {
+      return (e.edgeType === 'RE_EXPORTS' ? markerByName.get(e.fromName) : undefined) ?? fromByName.get(e.fromName);
+    }
+    const onLine = fromByLine.get(`${e.fromName}@${String(e.fromLine)}`);
+    if (onLine !== undefined) return onLine;
+    const declarations = declarationsByName.get(e.fromName) ?? [];
+    return declarations.length === 1 ? declarations[0] : undefined;
+  };
 
-  // Structural edges (IMPLEMENTS/EXTENDS/PARENT_OF) carry no file evidence at
-  // all — batch-resolve them exactly as before. POTENTIAL_CALL edges are
-  // resolved separately below, file-scoped per §10.3.1's resolution rules.
-  // RE_EXPORTS edges DO carry file evidence (`toResolvedPath`, Task 0) and are
-  // also resolved separately below — they must NOT fall into this bare-name
-  // batch, which is exactly the sibling false-green this fix closes.
-  const structuralEdges = edges.filter((e) => e.edgeType !== 'POTENTIAL_CALL' && e.edgeType !== 'RE_EXPORTS');
-  const structuralToNames = [...new Set(structuralEdges.map((e) => e.toName))];
-  // Same `IN`-list batching as `fromNames` above. Unlike `fromMap`,
-  // `structuralToMap` dedups on a real ambiguity — the SAME name can be
-  // declared in multiple files, so more than one row can come back for one
-  // `toName` even within a single query, and "first row wins" picks among
-  // them. `structuralToNames` is deduped (`Set`), so each name lands in
-  // exactly ONE batch; the dedup loop below therefore sees each name's
-  // candidate rows in the same relative order a single unbatched query would
-  // have returned them, batch-by-batch, preserving `if (!has(name))`'s
-  // first-row-wins semantics exactly.
+  // No `files` row for this file is an invariant violation (pass 1 always
+  // inserts it before pass 2 runs edges). `fromMap` is empty too in that case,
+  // so no record could produce an edge.
+  const fromFile = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (fromFile === undefined) return [...edges];
+  // One import index per file, built lazily. `fromFile.id` is invariant across
+  // every loop below, so a per-lookup query would re-read and re-parse
+  // identical rows once per unique name. LAZY rather than eager because most
+  // resolution rules never consult imports at all (`same_file` and
+  // `this_method` are ~76% of resolved call edges on the T8 corpus), and an
+  // eager build would add a query to every file instead of removing them.
+  const imports = fileImportIndexLoader(db, fromFile.id);
+
+  // Structural edges resolve by the evidence the file itself holds, never by a
+  // name match across the graph (D085). A member is declared in its class's own
+  // file. The target of `implements` / `extends` is a name the file imports or
+  // declares; with neither — a built-in such as `Error` or `Record`, a default
+  // import — there is no edge. A name match there linked 27 such
+  // records on n8n and all 27 were wrong
+  // (adr/proposals/incremental-graph-correctness/spikes/s6-structural-fallback).
+  // Keyed by edge type as well as name: the two rules differ.
+  // The module is part of the key: two imports can bind one exported name.
+  //
+  // A class extends a value, so the class of the name before an interface of
+  // it. `implements`, and an interface's `extends`, name a type.
+  const heritageMeaning = (e: EdgeRecord): Meaning =>
+    e.edgeType === 'EXTENDS' && fromRowOf(e)?.kind === 'class' ? 'value' : 'type';
+  const structuralKey = (e: EdgeRecord): string =>
+    e.edgeType === 'PARENT_OF'
+      ? `member::${e.toName}::${String(e.toLine)}`
+      : `${heritageMeaning(e)}::${e.toName}::${String(e.importModule)}`;
   const structuralToMap = new Map<string, number>();
-  if (structuralToNames.length > 0) {
-    for (const nameBatch of chunkValuesForSqlite(structuralToNames)) {
-      const rows = await db
-        .selectFrom('symbols')
-        .select(['id', 'name'])
-        .where('name', 'in', nameBatch)
-        .where('kind', '!=', 'export')
-        .execute();
-      for (const row of rows) {
-        if (!structuralToMap.has(row.name)) structuralToMap.set(row.name, row.id);
-      }
-    }
-  }
-
-  // POTENTIAL_CALL edges: resolve each unique (toName) once, file-scoped by
-  // the resolution rule's own evidence (§10.3.1). A bare name has a single
-  // deterministic resolution per file (LocalTypeEnvironment's "first
-  // recorded wins" seeding — import beats same-file, and receiver bindings
-  // are keyed by receiver, not by callee name), so it is safe to resolve
-  // once per toName rather than once per edge.
-  const callEdgesByToName = new Map<string, EdgeRecord>();
+  const structuralSeen = new Set<string>();
   for (const e of edges) {
-    if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByToName.has(e.toName)) {
-      callEdgesByToName.set(e.toName, e);
+    if (e.edgeType === 'POTENTIAL_CALL' || e.edgeType === 'RE_EXPORTS') continue;
+    const key = structuralKey(e);
+    if (structuralSeen.has(key)) continue;
+    structuralSeen.add(key);
+    const targetId = e.edgeType === 'PARENT_OF'
+      ? await resolveMemberRow(db, fromFile.id, e.toName, e.toLine)
+      : await resolveQualifiedNameScoped(db, fromFile.id, importPlacerFor(imports, e.importModule), e.toName, null, heritageMeaning(e));
+    if (targetId !== null) structuralToMap.set(key, targetId);
+  }
+
+  // POTENTIAL_CALL edges: each distinct (rule, toName, module, side) is placed
+  // once, file-scoped by the rule's own evidence (§10.3.1). The rule is in the
+  // key because it decides the placing: `new X()` and a call `X()` can land on
+  // different symbols (the constructor, the class), and a receiver declared
+  // `x: X` reads a type alias `X` where `new X()` names the value (D175).
+  const callKey = (e: EdgeRecord): string =>
+    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${e.receiverAwaited === true ? 'awaited::' : ''}${chainKey(e)}`;
+  const callEdgesByKey = new Map<string, EdgeRecord>();
+  for (const e of edges) {
+    if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByKey.has(callKey(e))) {
+      callEdgesByKey.set(callKey(e), e);
     }
   }
 
+  // A member the receiver's class does not declare is looked for on the
+  // classes above it (`resolveInheritedMember`).
   const callToMap = new Map<string, number>();
-  if (callEdgesByToName.size > 0) {
-    const fromFile = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
-    // No `files` row for the calling file is an invariant violation (pass 1
-    // always inserts it before pass 2 runs edges) — fromMap would be empty
-    // too in that case, so every edge is dropped downstream regardless.
-    if (fromFile !== undefined) {
-      // One import index per file, built lazily. `fromFile.id` is invariant
-      // across this whole loop, so the old per-call query re-read and re-parsed
-      // identical rows once per unique `toName`. LAZY rather than eager because
-      // most resolution rules never consult imports at all (`same_file` and
-      // `this_method` are ~76% of resolved call edges on the T8 corpus), and an
-      // eager build would add a query to every file instead of removing them.
-      const imports = fileImportIndexLoader(db, fromFile.id);
-      for (const [toName, edge] of callEdgesByToName) {
-        const targetId = await resolveCallTarget(db, fromFile.id, imports, edge.resolution, toName);
-        if (targetId !== null) callToMap.set(toName, targetId);
+  // The calls placed on the rows of a union's members instead, two or more.
+  const callToSeveral = new Map<string, readonly number[]>();
+  // The rows a chained call was placed by reading, with the file of each.
+  const chainReads = new Map<number, number>();
+  // Whether any block in the index adds to a module's classes or functions is
+  // asked once: most projects have none, and then no call asks further.
+  const watchesAugmentations = await hasModuleAugmentations(db);
+  // The calls whose member was found through a parent written `extends ns.X`.
+  const crossedNamespace = new Set<string>();
+  for (const [key, edge] of callEdgesByKey) {
+    const crossing = { crossed: false };
+    const placer = importPlacerFor(imports, edge.importModule);
+    if (edge.resolution === 'new_expression' && !(await constructsAClass(db, fromFile.id, placer, edge.toName))) continue;
+    // `(await x).m()` with nothing chained in front of `x` (D185): a chain asks
+    // for the `then` of its last value as it ends; a receiver on its own is
+    // asked here, and the edge is kept only for a type placed that has none.
+    if (edge.receiverAwaited === true && edge.through === undefined && (await valueThroughChain(db, fromFile.id, imports, edge, [], chainReads)) === null) continue;
+    // The rows this call was placed by, kept apart from the other calls' so
+    // that a block adding to one of them drops this call alone.
+    const reads = new Map<number, number>();
+    // The classes a walk up the hierarchy passed: asked about, and not kept as
+    // reads of the file, as they never were.
+    const passed = new Map<number, number>();
+    let targetId = edge.through !== undefined
+      ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, reads)
+      : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
+        (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed, crossing)) ??
+        // `X.m()` where `X` is no class may be a call on a constant `X`.
+        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], reads) : null) ??
+        // `f()` where `f` is no function may be a call of a constant bound to a method.
+        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads));
+    // A chain's walk is not followed hop by hop; for a call that a test of the receiver
+    // makes doubtful, the rows it read say whether a parent written `extends ns.X` is among them.
+    if (targetId !== null && edge.through !== undefined && (edge.receiverTested === true || edge.receiverQueried === true) && await isReachedOnlyThroughNamespace(db, [...reads.keys()], targetId)) crossing.crossed = true;
+    // Nothing found on a receiver declared with a type: the type may be a
+    // union behind a name, whose members declare the method separately.
+    let several = targetId === null && edge.through === undefined
+      ? await resolveEveryMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))
+      : null;
+    if ((targetId !== null || several !== null) && watchesAugmentations) {
+      // Better no edge than a wrong one: a `declare module` block in another
+      // file adds members and overloads to a name the walk read in one file
+      // (D186, D192). The compiler's answer is in a file that has no row here.
+      // A plain call of a function is placed by the file's own import, and
+      // the function it names is where the call goes whichever overload runs.
+      const namesAMember = edge.through === undefined && memberSideOf(edge) !== null;
+      const placed = [...reads.keys(), ...passed.keys(), ...(targetId === null || !namesAMember ? [] : [targetId]), ...(several ?? []), ...(await receiverRowIdOf(db, fromFile.id, placer, edge))];
+      const augmented = await augmentedRowsAmong(db, placed);
+      if (augmented.length > 0) {
+        // Kept like any row a call read, so that a change to the block puts this call right.
+        for (const row of augmented) reads.set(row.id, row.file_id);
+        targetId = null;
+        several = null;
       }
     }
+    for (const [id, fileId] of reads) chainReads.set(id, fileId);
+    if (targetId !== null) callToMap.set(key, targetId);
+    if (targetId !== null && crossing.crossed) crossedNamespace.add(key);
+    if (several !== null) callToSeveral.set(key, several);
+  }
+  // Kept whether or not the walk ended in an edge: a change to any of these
+  // rows can change where it ends, and the file's own rows are its own.
+  const readRows = [...chainReads].filter(([, fileId]) => fileId !== fromFile.id).map(([to_id]) => ({ from_file_id: fromFile.id, to_id }));
+  for (const batch of chunkRowsForSqlite(readRows)) {
+    await db.insertInto('chain_reads').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
 
   // RE_EXPORTS edges: resolve each unique (toName, toResolvedPath) pair once,
@@ -833,40 +1285,326 @@ export async function insertEdges(db: Db, filePath: string, edges: readonly Edge
     if (targetId !== null) reExportToMap.set(key, targetId);
   }
 
-  const edgeValues = edges.flatMap((edge) => {
-    const from_id = fromMap.get(edge.fromName);
-    if (from_id === undefined) return [];
-    const to_id = edge.edgeType === 'POTENTIAL_CALL'
-      ? callToMap.get(edge.toName)
-      : edge.edgeType === 'RE_EXPORTS'
-        ? reExportToMap.get(reExportKey(edge))
-        : structuralToMap.get(edge.toName);
-    if (to_id === undefined) return [];
+  // A call on a receiver declared with a union has an edge only when the
+  // record of every name in the union is placed. All on one row, it is an
+  // edge like any other. On several, the call runs one of them and which is
+  // not known: an edge to each, marked with how many, unless the receiver was
+  // tested or assigned to before the call, when the compiler may know it to
+  // be fewer.
+  const unionKey = (e: EdgeRecord): string => `${e.fromName}@${String(e.fromLine)}::${String(e.oneOf)}::${e.toName.slice(e.toName.indexOf('.'))}`;
+  /** The rows a call record is placed on: one by the rules, or those of a union behind the name. */
+  const placedOn = (e: EdgeRecord): readonly number[] => {
+    const one = callToMap.get(callKey(e));
+    return one !== undefined ? [one] : callToSeveral.get(callKey(e)) ?? [];
+  };
+  // The rows of every record of a call on a written union, and null when one of them is not placed.
+  const unionTargets = new Map<string, Set<number> | null>();
+  for (const e of edges) {
+    if (e.oneOf === undefined) continue;
+    const targets = unionTargets.get(unionKey(e));
+    const own = placedOn(e);
+    if (targets === null || own.length === 0) unionTargets.set(unionKey(e), null);
+    else unionTargets.set(unionKey(e), new Set([...(targets ?? []), ...own]));
+  }
+  /** How many rows the call of a record leads to, and none for a call that has no edge. */
+  const targetCountOf = (e: EdgeRecord): number => {
+    const targets = e.oneOf === undefined ? new Set(placedOn(e)) : unionTargets.get(unionKey(e)) ?? null;
+    if (targets === null) return 0;
+    // A tested receiver may be narrowed to a type that redeclares the method:
+    // that is not known of one of several declarations, nor of one reached
+    // through a parent written `extends ns.X`, which no walk read before.
+    if (e.receiverTested === true && targets.size > 1) return 0;
+    return (e.receiverTested === true || e.receiverQueried === true) && crossedNamespace.has(callKey(e)) ? 0 : targets.size;
+  };
+
+  const unresolved: EdgeRecord[] = [];
+  const edgeValues = edges.flatMap((edge): EdgeRow[] => {
+    const from_id = fromRowOf(edge)?.id;
+    if (edge.edgeType === 'POTENTIAL_CALL') {
+      const targetCount = targetCountOf(edge);
+      if (from_id === undefined || targetCount === 0) {
+        unresolved.push(edge);
+        return [];
+      }
+      return placedOn(edge).map((to_id) => ({
+        from_id,
+        to_id,
+        edge_type: edge.edgeType,
+        resolution: edge.resolution ?? null,
+        call_line: edge.callLine ?? null,
+        context: edge.context ?? null,
+        one_of: targetCount > 1 ? targetCount : null,
+      }));
+    }
+    const to_id = edge.edgeType === 'RE_EXPORTS' ? reExportToMap.get(reExportKey(edge)) : structuralToMap.get(structuralKey(edge));
+    if (from_id === undefined || to_id === undefined) {
+      unresolved.push(edge);
+      // A parent with no row is kept as an edge from the row to itself, in its
+      // place among the row's parents: a member may be that parent's, and a
+      // walk that reaches it has to stop (D174). Only the first is kept, by
+      // the primary key, and the first is where a walk stops.
+      return from_id !== undefined && PARENT_EDGE_TYPES.includes(edge.edgeType)
+        ? [{ from_id, to_id: from_id, edge_type: EdgeType.UNPLACED_PARENT, resolution: null, call_line: null, context: null, one_of: null }]
+        : [];
+    }
     return [{
       from_id,
       to_id,
       edge_type: edge.edgeType,
-      resolution: edge.resolution ?? null,
+      resolution: edge.viaNamespace === true ? NAMESPACE_PARENT : edge.resolution ?? null,
       call_line: edge.callLine ?? null,
       context: edge.context ?? null,
+      one_of: null,
     }];
   });
 
-  if (edgeValues.length === 0) return;
-
-  // Composite PK on (from_id, to_id, edge_type) — ignore duplicates. Batched
-  // under the parameter ceiling (Stage 4.5 S1 class survey site 7); a
-  // 6-column row shape caps a single unbatched INSERT at ~5,461 rows.
-  // `.onConflict(doNothing())` is re-applied per batch — each batch is its
-  // own statement, so the conflict clause must be present on every one, not
-  // just the first.
+  // Composite PK on (from_id, to_id, edge_type) — the first of two records for
+  // one pair is kept. Batched under the parameter ceiling (Stage 4.5 S1 class
+  // survey site 7); a 7-column row shape caps a single unbatched INSERT at
+  // ~4,681 rows. The conflict clause is re-applied per batch — each batch is
+  // its own statement, so it must be present on every one, not just the first.
+  //
+  // One exception to "the first is kept": a call that names this one
+  // declaration replaces a row that says it is one of several, in whichever
+  // order the two were written, and in a later round of the same index. Of
+  // two calls that each run one of several, the one with fewer is kept, so
+  // that the count does not turn on which call is written first.
   for (const batch of chunkRowsForSqlite(edgeValues)) {
     await db
       .insertInto('edges')
       .values(batch)
-      .onConflict((oc) => oc.doNothing())
+      .onConflict((oc) =>
+        oc
+          .columns(['from_id', 'to_id', 'edge_type'])
+          .doUpdateSet((eb) => ({
+            resolution: eb.ref('excluded.resolution'),
+            call_line: eb.ref('excluded.call_line'),
+            context: eb.ref('excluded.context'),
+            one_of: eb.ref('excluded.one_of'),
+          }))
+          .where('edges.one_of', 'is not', null)
+          .where(sql<boolean>`excluded.one_of IS NULL OR excluded.one_of < edges.one_of`),
+      )
       .execute();
   }
+  return unresolved;
+}
+
+/** The modules that a `declare module` block in one of `paths` names, as stored. */
+export async function readAugmentedModules(db: Db, paths: readonly string[]): Promise<string[]> {
+  const modules = new Set<string>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const rows = await db
+      .selectFrom('module_augmentations as m')
+      .innerJoin('files as f', 'f.id', 'm.file_id')
+      .select('m.module_path')
+      .distinct()
+      .where('f.path', 'in', batch)
+      .execute();
+    for (const row of rows) modules.add(row.module_path);
+  }
+  return [...modules];
+}
+
+/**
+ * Paths of the files, other than `paths` themselves, that hold an edge or a
+ * star re-export row into one of `paths`.
+ *
+ * Re-writing or deleting a file deletes its rows, and every edge and star row
+ * pointing at them goes with them by cascade. The files that held those edges
+ * are not re-written, so nothing puts the edges back: a body edit to a called
+ * file left it with no callers until the next full index (D081). Call this
+ * BEFORE the write, while the edges still exist, and resolve the returned
+ * files again afterwards (`clearOutgoingEdges`, then `insertGraphEdges`).
+ */
+export async function findFilesWithEdgesInto(db: Db, paths: readonly string[]): Promise<string[]> {
+  const holders = new Set<string>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const targets = await db.selectFrom('files').select('id').where('path', 'in', batch).execute();
+    for (const idBatch of chunkValuesForSqlite(targets.map((t) => t.id))) {
+      const byEdge = await db
+        .selectFrom('edges as e')
+        .innerJoin('symbols as to_s', 'to_s.id', 'e.to_id')
+        .innerJoin('symbols as from_s', 'from_s.id', 'e.from_id')
+        .innerJoin('files as from_f', 'from_f.id', 'from_s.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byStar = await db
+        .selectFrom('re_export_files as r')
+        .innerJoin('files as from_f', 'from_f.id', 'r.from_file_id')
+        .select('from_f.path')
+        .where('r.to_file_id', 'in', idBatch)
+        .execute();
+      // A member's or a constant's stored type and a row a chained call read
+      // are references into the file too, and go by the same cascade.
+      const byMemberType = await db
+        .selectFrom('member_types as m')
+        .innerJoin('symbols as to_s', 'to_s.id', 'm.type_id')
+        .innerJoin('symbols as from_s', 'from_s.id', 'm.owner_id')
+        .innerJoin('files as from_f', 'from_f.id', 'from_s.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byChainRead = await db
+        .selectFrom('chain_reads as r')
+        .innerJoin('symbols as to_s', 'to_s.id', 'r.to_id')
+        .innerJoin('files as from_f', 'from_f.id', 'r.from_file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byConstantType = await db
+        .selectFrom('constant_types as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      // One query for each of the two rows a made constant names: the id
+      // list is bound once in each, and each goes by its own index (D195).
+      const byMaker = await db
+        .selectFrom('made_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.maker_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byMadeFor = await db
+        .selectFrom('made_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      const byBound = await db
+        .selectFrom('bound_constants as c')
+        .innerJoin('symbols as to_s', 'to_s.id', 'c.type_id')
+        .innerJoin('files as from_f', 'from_f.id', 'c.file_id')
+        .select('from_f.path')
+        .distinct()
+        .where('to_s.file_id', 'in', idBatch)
+        .execute();
+      for (const row of [...byEdge, ...byStar, ...byMemberType, ...byChainRead, ...byConstantType, ...byMaker, ...byMadeFor, ...byBound]) holders.add(row.path);
+    }
+  }
+  for (const path of paths) holders.delete(path);
+  return [...holders];
+}
+
+/**
+ * Deletes the edges and star rows `filePath` is the source of, ahead of
+ * resolving its records again. Without the delete, an edge whose target has
+ * since moved would stay beside the new one.
+ *
+ * Checker edges are not this function's to delete: they are not written from
+ * the file's records. The write that made this re-resolve necessary has
+ * already removed all of them (`removeCheckerResults`).
+ */
+export async function clearOutgoingEdges(db: Db, filePath: string): Promise<void> {
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  await db
+    .deleteFrom('edges')
+    .where('from_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
+    .where((eb) => eb.or([eb('resolution', 'is', null), eb('resolution', '!=', 'checker')]))
+    .execute();
+  await db.deleteFrom('re_export_files').where('from_file_id', '=', file.id).execute();
+  await db
+    .deleteFrom('member_types')
+    .where('owner_id', 'in', (qb) => qb.selectFrom('symbols').select('id').where('file_id', '=', file.id))
+    .execute();
+  await db.deleteFrom('constant_types').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('module_augmentations').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('made_constants').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('bound_constants').where('file_id', '=', file.id).execute();
+  await db.deleteFrom('chain_reads').where('from_file_id', '=', file.id).execute();
+}
+
+/** What pass 2 needs from one file's extraction. */
+export interface FileEdgeData {
+  readonly filePath: string;
+  readonly edges: readonly EdgeRecord[];
+  readonly starReExports: readonly StarReExportRecord[];
+}
+
+/**
+ * Runs `work` for one batch of files. The indexer passes a wrapper that takes
+ * the structure lock, so each batch holds it briefly (F1); the default runs
+ * the work as it is.
+ */
+export type EdgeBatchRunner = (work: () => Promise<void>) => Promise<void>;
+
+const EDGE_BATCH_SIZE = 16;
+
+/**
+ * Pass 2 for a set of files whose symbols are already written: star re-export
+ * rows, then named re-export edges, then the edges of a class (`extends`,
+ * `implements`, its members), then calls.
+ *
+ * The order is what makes the result independent of the order of `files`
+ * (D083). A call or an `implements` that goes through a barrel resolves by
+ * reading the barrel's star rows and `RE_EXPORTS` edges, so those must all be
+ * in place first. Written file by file instead, a caller that sorted before
+ * its barrel found neither and got no edge: 1,939 edges on n8n, with nothing
+ * reported (adr/proposals/incremental-graph-correctness/spikes/s1-walk-order).
+ *
+ * Named re-exports chain (a barrel re-exporting a barrel), and an outer one
+ * resolves only once the inner one's edge exists. So that stage repeats over
+ * the records still unresolved until a round resolves none. Every round but
+ * the last resolves at least one record, which bounds it.
+ *
+ * Calls come after every structural edge for the same reason. A call of a
+ * method its receiver's class inherits is resolved by following the stored
+ * `EXTENDS` edges, which belong to other files. In one stage with the calls,
+ * 287 of the 1,064 such edges on n8n were missing, with nothing reported
+ * (adr/proposals/inherited-call-edges/spikes/RESULTS.md).
+ */
+export async function insertGraphEdges(
+  db: Db,
+  files: readonly FileEdgeData[],
+  runBatch: EdgeBatchRunner = (work) => work(),
+): Promise<void> {
+  const inBatches = async <T>(items: readonly T[], each: (item: T) => Promise<void>): Promise<void> => {
+    for (let i = 0; i < items.length; i += EDGE_BATCH_SIZE) {
+      const batch = items.slice(i, i + EDGE_BATCH_SIZE);
+      await runBatch(async () => {
+        for (const item of batch) await each(item);
+      });
+    }
+  };
+
+  await inBatches(files, (file) => insertReExportFiles(db, file.filePath, file.starReExports));
+
+  let pending = files
+    .map((file) => ({ filePath: file.filePath, edges: file.edges.filter((e) => e.edgeType === 'RE_EXPORTS') }))
+    .filter((file) => file.edges.length > 0);
+  await inBatches(pending, (file) => insertReExportAliases(db, file.filePath, file.edges));
+  for (;;) {
+    const stillPending: typeof pending = [];
+    let resolvedAny = false;
+    await inBatches(pending, async (file) => {
+      const unresolved = await insertEdgesReportingUnresolved(db, file.filePath, file.edges);
+      if (unresolved.length < file.edges.length) resolvedAny = true;
+      if (unresolved.length > 0) stillPending.push({ filePath: file.filePath, edges: unresolved });
+    });
+    pending = stillPending;
+    if (!resolvedAny || pending.length === 0) break;
+  }
+
+  await inBatches(files, (file) => insertConstantNames(db, file.filePath, file.edges));
+  await inBatches(files, (file) => insertModuleAugmentations(db, file.filePath, file.edges));
+  await inBatches(files, async (file) => {
+    await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType !== 'RE_EXPORTS' && e.edgeType !== 'POTENTIAL_CALL'));
+  });
+  await inBatches(files, async (file) => {
+    await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType === 'POTENTIAL_CALL'));
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -891,9 +1629,10 @@ export async function insertEdges(db: Db, filePath: string, edges: readonly Edge
 async function resolveCallTarget(
   db: Db,
   fromFileId: number,
-  imports: ImportIndexLoader,
+  imports: ImportPlacer,
   resolution: CallerResolution | undefined,
   toName: string,
+  side: MemberSide | null,
 ): Promise<number | null> {
   switch (resolution) {
     case 'same_file':
@@ -907,10 +1646,10 @@ async function resolveCallTarget(
     // file-scoped lookup `same_file` uses, keyed on the qualified
     // `ClassName.methodName` toName instead of a bare name.
     case 'this_method':
-      return resolveSameFileScoped(db, fromFileId, toName);
+      return resolveSameFileScoped(db, fromFileId, toName, side);
 
     case 'import': {
-      const lookup = importResolvedPathFor(await imports(), toName);
+      const lookup = await imports(toName);
       // An `import`-resolution edge is only emitted for a name the extractor
       // saw in this file's own import_clause (local-type-env.ts
       // recordImport), so an import row always exists; `lookup === null`
@@ -927,30 +1666,883 @@ async function resolveCallTarget(
     case 'new_expression':
       // toName is `TypeName.methodName` — the receiver's type must be
       // file-scoped first, then the qualified method name resolved within
-      // that file (or its re-export chain). Falls back to a global
-      // bare-name match when `typeName` has no file evidence at all (a
-      // known, narrow coverage gap — MAST_SPEC §10.3.1).
-      return resolveQualifiedNameScoped(db, fromFileId, imports, toName, legacyGlobalFirstMatch);
+      // that file (or its re-export chain). No edge when `typeName` has no
+      // file evidence at all: the first symbol with the name anywhere in the
+      // graph used to be taken instead, and an incremental run had nothing
+      // to find that edge's holder by (D092; measured at 7 of 30,740 call
+      // edges on n8n, spikes/s9-call-fallback).
+      return resolveQualifiedNameScoped(db, fromFileId, imports, toName, side);
+
+    // `new X()` — toName is the class name, placed by the same file evidence
+    // as a receiver's type. The constructor is the thing called, so the edge
+    // goes to it when the class declares one. A class with none has no such
+    // symbol, and the edge goes to the class.
+    case 'construction':
+      return (
+        (await resolveQualifiedNameScoped(db, fromFileId, imports, `${toName}.constructor`)) ??
+        resolveQualifiedNameScoped(db, fromFileId, imports, toName)
+      );
 
     // F4: `super.foo()` — toName is `ParentName.methodName`, traced exactly
     // like a field_type receiver's type (import first, then same-file
-    // declaration). Unlike field_type/parameter_type/new_expression, an
-    // unresolvable parent name produces NO edge rather than a global
-    // bare-name guess: `emitClassEdges` only seeds this binding when a real
-    // `extends` clause named a parent, so "no file evidence for the parent"
-    // here means the parent is an ambient/global/unresolvable type, not a
-    // missing binding — and a wrong "verified" super-call edge would poison
-    // `verified_callers`' safe-to-act-on contract more than a missing one.
+    // declaration), with no edge when the parent name has no file evidence.
     case 'super_method':
-      return resolveQualifiedNameScoped(db, fromFileId, imports, toName, async () => null);
+      return resolveQualifiedNameScoped(db, fromFileId, imports, toName, side);
+
+    // `X.make()` — toName is `X.make`, with `X` placed by this file's imports
+    // or declarations. An object or an enum of that name has no such symbol,
+    // and there is no edge.
+    case 'static_method':
+      return resolveQualifiedNameScoped(db, fromFileId, imports, toName, side);
 
     default:
       // A POTENTIAL_CALL edge always carries a resolution (`emitCallEdges`
       // sets it from `LocalTypeEnvironment.resolveCall`'s result); this
-      // branch only guards an unexpected shape defensively.
-      return legacyGlobalFirstMatch(db, toName);
+      // branch only guards an unexpected shape, and without a rule there is
+      // no file evidence to resolve by.
+      return null;
   }
 }
+
+/**
+ * The row of the class a call written on a receiver names, as the call's rule
+ * places it: the one the compiler reads the member from, whichever class above
+ * it declares the member. None for a call that is not on a class, and for one
+ * through a chain (the rows of a chain are those it read).
+ */
+async function receiverRowIdOf(db: Db, fromFileId: number, placeImport: ImportPlacer, edge: EdgeRecord): Promise<number[]> {
+  const side = memberSideOf(edge);
+  const dot = edge.toName.indexOf('.');
+  if (side === null || dot === -1 || edge.through !== undefined) return [];
+  const className = edge.toName.slice(0, dot);
+  const id = edge.resolution === 'this_method'
+    ? await resolveSameFileScoped(db, fromFileId, className)
+    : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className);
+  return id === null ? [] : [id];
+}
+
+/** The rules whose `toName` is `Class.member`, with `Class` placed by the file's own evidence. */
+const MEMBER_OF_A_CLASS: ReadonlySet<CallerResolution> = new Set<CallerResolution>([
+  'this_method',
+  'super_method',
+  'field_type',
+  'parameter_type',
+  'new_expression',
+  'static_method',
+]);
+
+/** Which members of a class a call can reach: its statics, or those of an instance. */
+type MemberSide = 'static' | 'instance';
+
+/**
+ * The side a call record's member is on, or null when the record names no
+ * member of a class. A call written on the class (`X.m()`) reaches statics, and
+ * so do `this.m()` and `super.m()` written in a static method; a call on a
+ * value of the class reaches instance members (D118).
+ */
+function memberSideOf(edge: ChainRoot): MemberSide | null {
+  if (edge.resolution === undefined || !MEMBER_OF_A_CLASS.has(edge.resolution)) return null;
+  return edge.resolution === 'static_method' || edge.inStaticMethod === true ? 'static' : 'instance';
+}
+
+/**
+ * `Class.member` where `Class` does not declare `member`: the member of the
+ * nearest class above it that does. A member of the other side is not one.
+ *
+ * `Class` is placed as the rule places it. From there the stored `EXTENDS`
+ * edges are followed, each of which was placed by its own file's evidence
+ * (D085), and the member is read from the file that declares each class, under
+ * the name the class has there. No name is matched across the graph.
+ *
+ * Null, and so no edge, when a class on the way has no stored parent (a class
+ * outside the index, a default import, a mixin) and when the chain comes back
+ * to a class it has passed. A row with several parents (an interface that
+ * extends two, a type alias of an intersection) is read in the order they are
+ * written, which is where the compiler reads a member two of them declare; the
+ * walk ends with no edge at a parent written after one that was not placed
+ * (D174). A class merged with an interface is two rows, and the class's is the
+ * one followed (D121).
+ *
+ * Null also when a class on the way, the receiver's included, has a field of
+ * the name. A field has no symbol row and is still the nearest declaration:
+ * the call runs what the field holds, which is not stored (D115). A call that
+ * reaches statics is stopped by a static field, every other by an instance one.
+ * The fields are those of every row of the name in the file: a class merged
+ * with an interface, and an interface declared twice, declare a property in
+ * either row.
+ *
+ * Reads edges other files wrote, so `insertGraphEdges` writes every structural
+ * edge before any call.
+ */
+async function resolveInheritedMember(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  resolution: CallerResolution | undefined,
+  toName: string,
+  side: MemberSide | null,
+  reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
+): Promise<number | null> {
+  const dot = toName.indexOf('.');
+  if (side === null || dot === -1) return null;
+  const member = toName.slice(dot);
+  const className = toName.slice(0, dot);
+
+  // `this` is the class the call is written in, which is in this file.
+  const current = resolution === 'this_method'
+    ? await resolveSameFileScoped(db, fromFileId, className)
+    : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className);
+  if (current === null) return null;
+  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
+  if (own === undefined || await declaresField(db, own.file_id, own.name, side, member.slice(1))) return null;
+  // A type alias is read for a receiver declared with it and for nothing else:
+  // `X.m()`, `super.m()` and `new X()` name the value `X`, which is another row's.
+  const isDeclaredType = resolution === 'field_type' || resolution === 'parameter_type';
+  if (own.kind === ALIAS_KIND && (side === 'static' || !isDeclaredType)) return null;
+
+  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set(), reads, crossing);
+  return typeof found === 'number' ? found : null;
+}
+
+/**
+ * The declarations of `Alias.member` for a receiver declared with a type alias
+ * that is a union, when the ordinary walk found none because its members do
+ * not share one: the declaration each member leads to, two or more. Null when
+ * the name is no such alias, and when any member leads to none.
+ *
+ * Only for a call written on the receiver, on its instance side. The walk for
+ * a member of a chain still answers one row or none.
+ */
+async function resolveEveryMember(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  resolution: CallerResolution | undefined,
+  toName: string,
+  side: MemberSide | null,
+): Promise<readonly number[] | null> {
+  const dot = toName.indexOf('.');
+  if (side !== 'instance' || dot === -1 || (resolution !== 'field_type' && resolution !== 'parameter_type')) return null;
+  const current = await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot));
+  if (current === null) return null;
+  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
+  if (own === undefined || own.kind !== ALIAS_KIND) return null;
+  const found = await everyMemberAbove(db, { id: current, ...own }, toName.slice(dot), new Set());
+  const rows = found === null ? [] : [...new Set(found)];
+  return rows.length > 1 ? rows : null;
+}
+
+/**
+ * The declaration of `member` each member of the union `alias` leads to, in
+ * the order they are written. A member is walked as `memberAbove` walks it,
+ * and one that is itself a union with no one declaration is opened in turn.
+ * An alias of one name is read through to that name. Null when a member leads
+ * to no declaration, for an alias of an intersection (the member is the first
+ * part's that declares it, which the ordinary walk reads), and for an alias
+ * that comes back to itself.
+ */
+async function everyMemberAbove(db: Db, alias: WalkRow, member: string, passed: ReadonlySet<number>): Promise<readonly number[] | null> {
+  if (passed.has(alias.id)) return null;
+  const within = new Set(passed).add(alias.id);
+  // A member written out in the alias, and a part of it nobody read.
+  if (await declaresField(db, alias.file_id, alias.name, 'instance', member.slice(1))) return null;
+  if (await declaresField(db, alias.file_id, alias.name, 'instance', UNLISTED_MEMBERS)) return null;
+  const parents = await parentsOf(db, alias.id);
+  const isUnion = parents.some((parent) => parent.edge_type === EdgeType.ONE_OF);
+  if (parents.length === 0 || (!isUnion && parents.length !== 1)) return null;
+  const probe = methodProbe(db, member, 'instance');
+  const found: number[] = [];
+  for (const parent of parents) {
+    if (parent.edge_type === EdgeType.UNPLACED_PARENT) return null;
+    const one = (await probe(parent)) ?? (await firstAbove(db, parent, 'instance', probe, new Set(within)));
+    if (typeof one === 'number') {
+      found.push(one);
+      continue;
+    }
+    const several = parent.kind === ALIAS_KIND ? await everyMemberAbove(db, parent, member, within) : null;
+    if (several === null) return null;
+    found.push(...several);
+  }
+  return found;
+}
+
+/** The rows a row names as its parents, in the order they are written. */
+function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file_id: number; kind: string; edge_type: string; resolution: string | null }[]> {
+  return db
+    .selectFrom('edges as e')
+    .innerJoin('symbols as p', 'p.id', 'e.to_id')
+    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type', 'e.resolution'])
+    .where('e.from_id', '=', id)
+    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+    .orderBy(sql`e.rowid`, 'asc')
+    .execute();
+}
+
+/**
+ * Whether the declaration `targetId` is reached from the rows a chain read only
+ * by a parent written through a namespace import (`extends ns.X`): the type
+ * that declares it is not above any of the rows by parents written otherwise.
+ * The rows are those of the whole chain, so a type above an earlier step may
+ * make this say "no" where it is so only for the last: the answer errs toward
+ * keeping the edge, as it was before this rule.
+ */
+async function isReachedOnlyThroughNamespace(db: Db, ids: readonly number[], targetId: number): Promise<boolean> {
+  const target = ids.length === 0 ? undefined : await db.selectFrom('symbols').select(['name', 'file_id']).where('id', '=', targetId).executeTakeFirst();
+  if (target === undefined || !target.name.includes('.')) return false;
+  const ownerName = target.name.slice(0, target.name.lastIndexOf('.'));
+  const seen = new Set<number>(ids);
+  let frontier = [...ids];
+  let hasNamespaceHop = false;
+  const throughNamespace = new Set<number>();
+  while (frontier.length > 0) {
+    const rows = [];
+    for (const batch of chunkValuesForSqlite(frontier)) {
+      rows.push(...(await db
+        .selectFrom('edges as e')
+        .innerJoin('symbols as p', 'p.id', 'e.to_id')
+        .select(['p.id', 'p.name', 'p.file_id', 'e.resolution'])
+        .where('e.from_id', 'in', batch)
+        .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES])
+        .execute()));
+    }
+    frontier = [];
+    for (const row of rows) {
+      if (row.resolution === NAMESPACE_PARENT) {
+        hasNamespaceHop = true;
+        throughNamespace.add(row.id);
+        continue;
+      }
+      if (row.name === ownerName && row.file_id === target.file_id) return false;
+      if (!seen.has(row.id)) {
+        seen.add(row.id);
+        frontier.push(row.id);
+      }
+    }
+  }
+  // A row the chain began at that declares the member itself is not reached through a parent.
+  const roots = await db.selectFrom('symbols').select('id').where('file_id', '=', target.file_id).where('name', '=', ownerName).where('id', 'in', [...ids]).execute();
+  const declaresItself = roots.some((root) => !throughNamespace.has(root.id));
+  return hasNamespaceHop && !declaresItself;
+}
+
+/** A row of `edges` as it is written. */
+interface EdgeRow {
+  readonly from_id: number;
+  readonly to_id: number;
+  readonly edge_type: string;
+  readonly resolution: string | null;
+  readonly call_line: number | null;
+  readonly context: string | null;
+  readonly one_of: number | null;
+}
+
+/** A row a walk for a member is on. */
+interface WalkRow {
+  readonly id: number;
+  readonly name: string;
+  readonly file_id: number;
+  readonly kind: string;
+}
+
+/**
+ * What a row answers when asked for a member: the row found, `'stop'` when it
+ * declares the member in a way that ends the walk, null when it does not
+ * declare it and the rows above are to be asked.
+ */
+type Probe = (row: WalkRow) => Promise<number | 'stop' | null>;
+
+/** The method `member` (`.name`) of a row: its symbol, or a stop at a field of the name. */
+function methodProbe(db: Db, member: string, side: MemberSide): Probe {
+  return async (row) =>
+    (await resolveSameFileScoped(db, row.file_id, `${row.name}${member}`, side)) ??
+    ((await declaresField(db, row.file_id, row.name, side, member.slice(1))) ? 'stop' : null);
+}
+
+/**
+ * The member of the nearest row above `current`, parents in the order they are
+ * written and each with all above it before the next. `'stop'` when the walk
+ * must end with no edge: a field of the name, a parent with no row, a type
+ * alias reached from a class or for a static member, or a type alias that has
+ * a part nobody read. Null when nothing above declares the member.
+ */
+function memberAbove(
+  db: Db,
+  current: WalkRow,
+  member: string,
+  side: MemberSide,
+  passed: Set<number>,
+  reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
+): Promise<number | 'stop' | null> {
+  return firstAbove(db, current, side, methodProbe(db, member, side), passed, reads, crossing);
+}
+
+/** Set by a walk when the row it found is reached through a parent written `extends ns.X`. */
+interface NamespaceCrossing {
+  crossed: boolean;
+}
+
+/**
+ * `memberAbove` for any question a row can be asked. Each row asked, and
+ * `current`, whose parents were read, goes into `reads` when it is given.
+ */
+async function firstAbove(
+  db: Db,
+  current: WalkRow,
+  side: MemberSide,
+  probe: Probe,
+  passed: Set<number>,
+  reads?: Map<number, number>,
+  crossing?: NamespaceCrossing,
+): Promise<number | 'stop' | null> {
+  if (passed.has(current.id)) return null;
+  passed.add(current.id);
+  reads?.set(current.id, current.file_id);
+  const parents = await parentsOf(db, current.id);
+  const memberAt = async (parent: (typeof parents)[number], seen: Set<number>): Promise<number | 'stop' | null> => {
+    if (parent.edge_type === EdgeType.UNPLACED_PARENT) return 'stop';
+    // A type alias is not a value: it has no static side, and the name after
+    // `extends` in a class is the value of that name, which is another row's.
+    if (parent.kind === ALIAS_KIND && (side === 'static' || current.kind === 'class')) return 'stop';
+    reads?.set(parent.id, parent.file_id);
+    const at = (await probe(parent)) ?? (await firstAbove(db, parent, side, probe, seen, reads, crossing));
+    if (typeof at === 'number' && crossing !== undefined && parent.resolution === NAMESPACE_PARENT) crossing.crossed = true;
+    return at;
+  };
+  // A union: the value is any one of its members, so the member is theirs
+  // only when every one of them leads to the same declaration. Each is walked
+  // with its own record of rows passed, since they meet at that declaration's row.
+  if (parents.some((parent) => parent.edge_type === EdgeType.ONE_OF)) {
+    let found: number | null = null;
+    for (const parent of parents) {
+      const at = await memberAt(parent, new Set(passed));
+      if (typeof at !== 'number' || (found !== null && at !== found)) return 'stop';
+      found = at;
+    }
+    return found ?? 'stop';
+  }
+  for (const parent of parents) {
+    const above = await memberAt(parent, passed);
+    if (above !== null) return above;
+  }
+  // A type alias with a part nobody read: the member may be that part's.
+  return (await declaresField(db, current.file_id, current.name, 'instance', UNLISTED_MEMBERS)) ? 'stop' : null;
+}
+
+/** The members a chained call reads, as part of the key its placing is kept under. */
+function chainKey(edge: EdgeRecord): string {
+  return stepsKey(edge.through ?? []);
+}
+
+/** `chainKey` for the steps of a chain, an edge's own or those of a call written as an argument. */
+function stepsKey(through: readonly ChainStep[]): string {
+  const called = (argument: StepArgument): string =>
+    argument.called === undefined ? '' : `#${argument.called.resolution}${argument.called.inStaticMethod === true ? '$' : ''}[${stepsKey(argument.called.through)}]`;
+  const written = (argument: StepArgument | null): string =>
+    argument === null ? '' : `${argument.constructed === true ? 'new ' : ''}${argument.name}@${String(argument.importModule)}${called(argument)}`;
+  return through
+    .map((step) => `${step.member}${step.called === true ? `(${(step.args ?? []).map(written).join(',')})` : ''}${step.awaited === true ? '!' : ''}`)
+    .join('.');
+}
+
+/**
+ * What a probe answers for a member declared `this`: the walk stays on the
+ * row it was asking about, which may be below the one that declares the
+ * member. No row has this id. The members of a union that all answer it agree.
+ */
+const SELF = -1;
+
+/**
+ * What a probe answers for a call that returns what the class written as one
+ * of its arguments constructs: the position of that argument, as a number no
+ * row and no other answer has. The members of a union that all say the same
+ * position agree.
+ */
+const argumentAnswer = (position: number): number => -2 - position;
+const positionAnswered = (answer: number): number | null => (answer <= -2 && answer > GIVEN_ANSWERS ? -2 - answer : null);
+
+/**
+ * What a probe answers for a call that returns the value given as one of its
+ * arguments, as it is: `GIVEN_ANSWERS` less the position. No call has so many
+ * arguments that the answer for a class given reaches this far down, and the
+ * answers for a `CarriedArgument` start further down still.
+ */
+const GIVEN_ANSWERS = -500_000;
+const givenAnswer = (position: number): number => GIVEN_ANSWERS - position;
+const givenPositionAnswered = (answer: number): number | null => (answer <= GIVEN_ANSWERS && answer > CARRIED_ANSWERS ? GIVEN_ANSWERS - answer : null);
+
+/**
+ * A call that returns what the value given as one of its arguments carries:
+ * the parameter there is declared with the generic type `typeId`, and what
+ * the call returns is that type's type argument at `typeArgument`.
+ */
+interface CarriedArgument {
+  readonly position: number;
+  readonly typeId: number;
+  readonly typeArgument: number;
+}
+
+/**
+ * Where the answers for a `CarriedArgument` start, going down: the one at
+ * index `i` of the list a probe was given is answered `CARRIED_ANSWERS - i`.
+ * No position is this large. Two rows that say the same three things get the
+ * same answer, so the members of a union that all say them agree.
+ */
+const CARRIED_ANSWERS = -1_000_000;
+
+function carriedAnswer(known: CarriedArgument[], carried: CarriedArgument): number {
+  const at = known.findIndex((each) => each.position === carried.position && each.typeId === carried.typeId && each.typeArgument === carried.typeArgument);
+  if (at !== -1) return CARRIED_ANSWERS - at;
+  known.push(carried);
+  return CARRIED_ANSWERS - (known.length - 1);
+}
+
+/**
+ * Where the answers for a member typed with an intersection start, going
+ * down: the parts at index `i` of the list a probe was given are answered
+ * `PARTS_ANSWERS - i`. Two rows that say the same parts in the same order get
+ * the same answer, so the members of a union that all say them agree.
+ */
+const PARTS_ANSWERS = -2_000_000;
+
+function partsAnswer(known: (readonly number[])[], parts: readonly number[]): number {
+  const at = known.findIndex((each) => each.length === parts.length && each.every((id, i) => id === parts[i]));
+  if (at !== -1) return PARTS_ANSWERS - at;
+  known.push(parts);
+  return PARTS_ANSWERS - (known.length - 1);
+}
+
+/**
+ * The stored type of `step` on a row: what the rows of its name in its file
+ * say the member is. `'stop'` when they say two things, when the type is
+ * inside a promise the step does not await, and when the row declares the
+ * member with no stored type, which is the nearest declaration all the same.
+ */
+function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: CarriedArgument[], several: (readonly number[])[]): Probe {
+  return async (row) => {
+    const stored = await db
+      .selectFrom('member_types as m')
+      .innerJoin('symbols as o', 'o.id', 'm.owner_id')
+      .select(['m.owner_id', 'm.part', 'm.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
+      .where('o.file_id', '=', row.file_id)
+      .where('o.name', '=', row.name)
+      .where('m.member', '=', step.member)
+      .where('m.is_static', '=', side === 'static' ? 1 : 0)
+      .where('m.is_call', '=', step.called === true ? 1 : 0)
+      .orderBy('m.owner_id')
+      .orderBy('m.part')
+      .execute();
+    // What each row of the name says, its parts in the order written.
+    const saidBy = new Map<number, typeof stored>();
+    for (const each of stored) saidBy.set(each.owner_id, [...(saidBy.get(each.owner_id) ?? []), each]);
+    const said = [...saidBy.values()];
+    const [typed] = said;
+    const only = typed?.[0];
+    if (typed !== undefined && only !== undefined) {
+      const text = (rows: typeof stored): string => rows.map((each) => [each.type_id, each.awaited, each.is_self, each.argument, each.type_argument].join(' ')).join('\n');
+      if (said.some((rows) => text(rows) !== text(typed)) || (only.awaited === 1 && step.awaited !== true)) return 'stop';
+      if (typed.length > 1) return partsAnswer(several, typed.map((each) => each.type_id));
+      if (only.argument !== null) {
+        if (only.type_argument === null && only.is_self === 1) return givenAnswer(only.argument);
+        return only.type_argument === null ? argumentAnswer(only.argument) : carriedAnswer(carried, { position: only.argument, typeId: only.type_id, typeArgument: only.type_argument });
+      }
+      return only.is_self === 1 ? SELF : only.type_id;
+    }
+    const declares =
+      (await declaresField(db, row.file_id, row.name, side, step.member)) ||
+      (await resolveSameFileScoped(db, row.file_id, `${row.name}.${step.member}`, side)) !== null;
+    return declares ? 'stop' : null;
+  };
+}
+
+/**
+ * The target of a call through a chain (`a.b.c.m()`): the receiver is placed
+ * as its rule places it, each member of `through` is read by the type stored
+ * for it on the row reached so far or on the nearest row above that declares
+ * it, and the method is looked for on the last row as on any receiver's type.
+ * Null, and so no edge, as soon as a member has no stored type.
+ *
+ * Every row read on the way goes into `reads`, found or not: the answer
+ * depends on each of them, and they belong to other files.
+ */
+async function resolveThroughChain(
+  db: Db,
+  fromFileId: number,
+  imports: ImportIndexLoader,
+  edge: EdgeRecord,
+  through: readonly ChainStep[],
+  reads: Map<number, number>,
+): Promise<number | null> {
+  const parts = await valueThroughChain(db, fromFileId, imports, edge, through, reads);
+  if (parts === null) return null;
+  const probe = methodProbe(db, edge.toName.slice(edge.toName.indexOf('.')), 'instance');
+  for (const row of parts) {
+    reads.set(row.id, row.file_id);
+    const found = (await probe(row)) ?? (await firstAbove(db, row, 'instance', probe, new Set(), reads));
+    if (found !== null) return typeof found === 'number' ? found : null;
+  }
+  return null;
+}
+
+/** What a chain starts at: the part of an edge that says so, and of a call written as an argument. */
+type ChainRoot = Pick<EdgeRecord, 'toName' | 'resolution' | 'importModule' | 'inStaticMethod' | 'receiverAwaited'>;
+
+/**
+ * The value the members `through` lead to from the class `edge.toName`
+ * begins with, as the parts of it that have a row, in the order written.
+ * Null when a member on the way has no stored type.
+ */
+async function valueThroughChain(
+  db: Db,
+  fromFileId: number,
+  imports: ImportIndexLoader,
+  edge: ChainRoot,
+  through: readonly ChainStep[],
+  reads: Map<number, number>,
+): Promise<readonly WalkRow[] | null> {
+  const placeImport = importPlacerFor(imports, edge.importModule);
+  const dot = edge.toName.indexOf('.');
+  // What a function returns is a value: its members are an instance's.
+  const startsAtACall = edge.resolution === 'return_type';
+  const rootSide = startsAtACall ? 'instance' : memberSideOf(edge);
+  if (rootSide === null || dot === -1) return null;
+  const className = edge.toName.slice(0, dot);
+  const rowOf = (id: number | null): Promise<WalkRow | undefined> =>
+    id === null ? Promise.resolve(undefined) : db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', id).executeTakeFirst();
+  /** What the parts of a value answer: the first of them, in the order written, that says anything. */
+  const ask = async (rows: readonly WalkRow[], onSide: MemberSide, probe: Probe): Promise<number | 'stop' | null> => {
+    for (const row of rows) {
+      reads.set(row.id, row.file_id);
+      const answer = (await probe(row)) ?? (await firstAbove(db, row, onSide, probe, new Set(), reads));
+      if (answer !== null) return answer;
+    }
+    return null;
+  };
+
+  let current = await rowOf(
+    edge.resolution === 'this_method'
+      ? await resolveSameFileScoped(db, fromFileId, className)
+      : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className),
+  );
+  let side = rootSide;
+  // `X.a` where `X` is the name of no value with a row: a constant the
+  // module exports, and then its members are those of what it is declared as.
+  const constant = edge.resolution === 'static_method' && !(current !== undefined && VALUE_KINDS.has(current.kind))
+    ? await rowOf(await constantTypeOf(db, placeImport, className))
+    : undefined;
+  if (constant !== undefined) {
+    current = constant;
+    side = 'instance';
+  } else {
+    // A call with no chain comes here only for a constant, and for a receiver
+    // that is awaited, whose type is asked for its `then`.
+    if (through.length === 0 && edge.receiverAwaited !== true) return null;
+    // As for a call with no chain: a type alias is read for a receiver declared
+    // with it, and is not the value that `X.a`, `new X()` and `this` name.
+    const isDeclaredType = edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
+    if (current?.kind === ALIAS_KIND && (rootSide === 'static' || !isDeclaredType)) return null;
+    // Only a function has a stored return, and only the call of one asks for it.
+    if (startsAtACall !== (current?.kind === 'function')) return null;
+  }
+
+  // A value typed with an intersection is every part of it, in the order written.
+  let parts: readonly WalkRow[] = current === undefined ? [] : [current];
+  for (const step of through) {
+    if (parts.length === 0) return null;
+    const carried: CarriedArgument[] = [];
+    const several: (readonly number[])[] = [];
+    const typed: number | 'stop' | null = await ask(parts, side, memberTypeProbe(db, step, side, carried, several));
+    const partIds = typeof typed === 'number' ? several[PARTS_ANSWERS - typed] : undefined;
+    let next: WalkRow | undefined;
+    let returned: readonly WalkRow[] | undefined;
+    const taken = typeof typed === 'number' ? carried[CARRIED_ANSWERS - typed] : undefined;
+    const position = typeof typed === 'number' && taken === undefined ? positionAnswered(typed) : null;
+    const givenAt = typeof typed === 'number' && taken === undefined ? givenPositionAnswered(typed) : null;
+    if (taken !== undefined) {
+      // The constant the caller wrote there, by the caller's own evidence,
+      // made by a function that returns the generic type the parameter is
+      // declared with, at the same type argument.
+      const given = step.args?.[taken.position] ?? null;
+      const constant = given === null || given.constructed === true || given.called !== undefined ? null : await madeConstantOf(db, fromFileId, importPlacerFor(imports, given.importModule), given);
+      const maker = constant === null ? undefined : await rowOf(constant.maker_id);
+      if (maker !== undefined) reads.set(maker.id, maker.file_id);
+      next = constant !== null && maker !== undefined && (await returnsCarrying(db, maker, taken)) ? await rowOf(constant.type_id) : undefined;
+    } else if (position !== null) {
+      // The class the caller wrote there, by the caller's own evidence. A
+      // function, an interface or a constant of the name constructs nothing
+      // that is stored.
+      const given = step.args?.[position] ?? null;
+      const row = given === null || given.constructed === true || given.called !== undefined ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+      next = row?.kind === 'class' ? row : undefined;
+    } else if (givenAt !== null) {
+      // The value the caller wrote there is what the call returns. `new X(…)`
+      // says by the caller's own evidence which class it is of, and a call
+      // is of what its own chain leads to.
+      const given = step.args?.[givenAt] ?? null;
+      if (given?.called !== undefined) {
+        returned = (await valueThroughChain(db, fromFileId, imports, { ...given.called, toName: `${given.name}.`, ...(given.importModule === undefined ? {} : { importModule: given.importModule }) }, given.called.through, reads)) ?? [];
+      } else {
+        const row = given?.constructed !== true ? undefined : await rowOf(await resolveQualifiedNameScoped(db, fromFileId, importPlacerFor(imports, given.importModule), given.name));
+        next = row?.kind === 'class' ? row : undefined;
+      }
+    } else if (typed !== SELF) next = typeof typed === 'number' ? await rowOf(typed) : undefined;
+    if (returned !== undefined) parts = returned;
+    else if (partIds !== undefined) {
+      const rows = await Promise.all(partIds.map((id) => rowOf(id)));
+      parts = rows.every((row): row is WalkRow => row !== undefined) ? rows : [];
+    } else if (typed !== SELF) parts = next === undefined ? [] : [next];
+    side = 'instance';
+    // Awaiting a value that has a `then` gives what the `then` says, which
+    // nothing stored names. A parent with no row may declare one.
+    if (step.awaited === true && parts.length > 0 && typed !== 'stop' && typed !== null) {
+      if ((await ask(parts, 'instance', methodProbe(db, '.then', 'instance'))) !== null) return null;
+    }
+  }
+  // The call is written on the awaited value (`(await a.b).m()`, `(await x).m()`):
+  // the same question, whatever step the value ended at.
+  if (edge.receiverAwaited === true && parts.length > 0 && (await ask(parts, side, methodProbe(db, '.then', side))) !== null) return null;
+  return parts.length === 0 ? null : parts;
+}
+
+/**
+ * Whether the receiver of a call on `new X()` is a class: `toName` is
+ * `X.member`, and `X` is placed as the value it is. An interface or a type
+ * alias of the name is not what `new X()` makes; the value is then something
+ * with no row, a constant set to another class or a declared variable (D206;
+ * 0 of 80,892 `new X()` in vscode make the interface of the name, s46). No
+ * read is recorded: the `new X()` is in the calling file, and its own edge
+ * leads back to the row.
+ */
+async function constructsAClass(db: Db, fromFileId: number, placeImport: ImportPlacer, toName: string): Promise<boolean> {
+  const dot = toName.indexOf('.');
+  const placed = dot === -1 ? null : await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot), null, 'value');
+  const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+  return row !== undefined && CONSTRUCTED_KINDS.includes(row.kind);
+}
+
+/**
+ * `f()` where `f` is a constant set to a method bound to the value it was
+ * read from: the method of that name on the type stored for the constant
+ * (`bound_constants`), or on the nearest type above it that declares it, as
+ * for a call on any value of the type. Null for any other call, and when a
+ * field of the name is nearer than a method.
+ */
+async function resolveBoundConstant(db: Db, fromFileId: number, placeImport: ImportPlacer, edge: EdgeRecord, reads: Map<number, number>): Promise<number | null> {
+  if (edge.resolution !== 'import' && edge.resolution !== 'same_file') return null;
+  const bound = await constantOfTheName(db, fromFileId, placeImport, { name: edge.toName, importModule: edge.resolution === 'import' ? edge.importModule : null }, (fileIds, exportedOnly) =>
+    db
+      .selectFrom('bound_constants')
+      .select(['file_id', 'type_id', 'member'])
+      .where('file_id', 'in', fileIds)
+      .where('name', '=', edge.toName)
+      .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
+      .execute(),
+  );
+  const type = bound === null ? undefined : await db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', bound.type_id).executeTakeFirst();
+  if (bound === null || type === undefined) return null;
+  reads.set(type.id, type.file_id);
+  const probe = methodProbe(db, `.${bound.member}`, 'instance');
+  const found = (await probe(type)) ?? (await firstAbove(db, type, 'instance', probe, new Set(), reads));
+  return typeof found === 'number' ? found : null;
+}
+
+/**
+ * The kinds of generic type a type argument is read through. The compiler
+ * infers a type parameter from the type argument of an interface or a class
+ * whatever the type holds. Through an alias it infers from what the alias
+ * stands for, which may not mention the parameter (the call then returns the
+ * parameter's default or constraint) or may give a type no row has (`keyof T`):
+ * D195.
+ */
+const KINDS_THAT_CARRY: readonly string[] = ['class', 'interface'];
+
+/**
+ * Whether what calling the function `maker` returns is stored as the generic
+ * type of `taken`, an interface or a class, carrying its type argument at the
+ * same place.
+ */
+async function returnsCarrying(db: Db, maker: WalkRow, taken: CarriedArgument): Promise<boolean> {
+  const stored = await db
+    .selectFrom('member_types as m')
+    .innerJoin('symbols as o', 'o.id', 'm.owner_id')
+    .innerJoin('symbols as t', 't.id', 'm.type_id')
+    .select(['m.type_id', 'm.argument', 'm.type_argument', 't.kind'])
+    .distinct()
+    .where('o.file_id', '=', maker.file_id)
+    .where('o.name', '=', maker.name)
+    .where('m.member', '=', RETURNED)
+    .where('m.is_static', '=', 0)
+    .where('m.is_call', '=', 1)
+    .execute();
+  const [only, ...others] = stored;
+  // With an argument stored, the row is about a parameter and not about what the function returns.
+  return only !== undefined && others.length === 0 && only.argument === null && only.type_id === taken.typeId && only.type_argument === taken.typeArgument && KINDS_THAT_CARRY.includes(only.kind);
+}
+
+/**
+ * The constant a call was given, as `made_constants` holds it: for a name the
+ * file does not import, the file's own; for a name it imports, the one the
+ * module's file exports, and otherwise the one of the single file behind its
+ * `export *` rows that exports anything of the name. Null when there is
+ * none, when the module's file exports something else under the name (a
+ * value with a row, a re-export by name, which is not followed, or a
+ * constant that was not made this way), and when two files behind the stars
+ * have the name.
+ *
+ * A type of the constant's name in its file (`interface IX` beside
+ * `const IX`) is not something else under the name: the name is then both,
+ * and a call is given the value.
+ */
+function madeConstantOf(db: Db, fromFileId: number, placeImport: ImportPlacer, given: StepArgument): Promise<{ maker_id: number; type_id: number } | null> {
+  return constantOfTheName(db, fromFileId, placeImport, given, (fileIds, exportedOnly) =>
+    db
+      .selectFrom('made_constants')
+      .select(['file_id', 'maker_id', 'type_id'])
+      .where('file_id', 'in', fileIds)
+      .where('name', '=', given.name)
+      .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
+      .execute(),
+  );
+}
+
+/**
+ * The row one of the tables of constants holds for a name, read where the
+ * name is from, as `madeConstantOf` says. `storedIn` gives the table's rows
+ * of the name in the files asked about, the exported ones alone when told so.
+ */
+async function constantOfTheName<Row extends { readonly file_id: number }>(
+  db: Db,
+  fromFileId: number,
+  placeImport: ImportPlacer,
+  given: { readonly name: string; readonly importModule?: string | null },
+  storedIn: (fileIds: readonly number[], exportedOnly: boolean) => Promise<Row[]>,
+): Promise<Row | null> {
+  if (given.importModule === null || given.importModule === undefined) return (await storedIn([fromFileId], false))[0] ?? null;
+  const lookup = await placeImport(given.name);
+  if (lookup === null || lookup.resolvedPath === null) return null;
+  const file = await db.selectFrom('files').select('id').where('path', '=', lookup.resolvedPath).executeTakeFirst();
+  if (file === undefined) return null;
+  const [own] = await storedIn([file.id], true);
+  if (own !== undefined) return own;
+  /** The files among `fileIds` that export a value under the name which is no constant of the table. */
+  const exportingAnother = async (fileIds: readonly number[]): Promise<Set<number>> => {
+    const found = new Set<number>();
+    for (const batch of chunkValuesForSqlite(fileIds, 1, NAME_LOOKUP_PARAMS)) {
+      const declared = await db
+        .selectFrom('symbols')
+        .select('file_id')
+        .where('file_id', 'in', batch)
+        .where('name', '=', given.name)
+        .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+        .execute();
+      for (const row of declared) found.add(row.file_id);
+      const constants = await db.selectFrom('constant_types').select('file_id').where('file_id', 'in', batch).where('name', '=', given.name).execute();
+      for (const row of constants) found.add(row.file_id);
+    }
+    return found;
+  };
+  if ((await exportingAnother([file.id])).size > 0) return null;
+  const behindStars = await filesBehindStars(db, file.id);
+  const stored: Row[] = [];
+  for (const batch of chunkValuesForSqlite(behindStars, 1, NAME_LOOKUP_PARAMS)) stored.push(...(await storedIn(batch, true)));
+  const others = await exportingAnother(behindStars);
+  for (const each of stored) others.delete(each.file_id);
+  const [only, ...more] = stored;
+  return only === undefined || more.length > 0 || others.size > 0 ? null : only;
+}
+
+/**
+ * What a statement that looks a name up among the files behind a module's stars
+ * binds beside the file ids: the name, and at most two more for how it is
+ * exported. A batch sized to the ceiling alone is one statement too large by
+ * these (D195, and `chunkValuesForSqlite`).
+ */
+const NAME_LOOKUP_PARAMS = 3;
+
+/** The files `fileId` reaches through `export *`, itself not among them unless a star leads back. */
+async function filesBehindStars(db: Db, fileId: number): Promise<number[]> {
+  const rows = await db
+    .withRecursive('re_export_chain', (qb) =>
+      qb
+        .selectFrom('re_export_files')
+        .select('to_file_id as file_id')
+        .where('from_file_id', '=', fileId)
+        .union(
+          qb
+            .selectFrom('re_export_files as rf')
+            .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
+            .select('rf.to_file_id as file_id'),
+        ),
+    )
+    .selectFrom('re_export_chain')
+    .select('file_id')
+    .distinct()
+    .execute();
+  return rows.map((row) => row.file_id);
+}
+
+/** The `kind` of a type alias's row. */
+const ALIAS_KIND = 'type';
+
+/** The kinds of row that are a value a name can stand for, which a constant of the name then is not. */
+const VALUE_KINDS: ReadonlySet<string> = new Set(['class', 'function']);
+
+/**
+ * The row of the type the constant `name` is declared with, for a name the
+ * file imports: from the module's own file when it exports the constant, and
+ * otherwise from the one file behind its `export *` rows that exports
+ * anything of the name. Null when the file imports no such name, when the
+ * module's file exports something else under it (a declaration, a re-export
+ * by name, which is not followed, or anything that says no one type, which
+ * `constant_types` holds with no type), and when two files behind the stars
+ * have the name.
+ *
+ * A constant of the importing file itself is not looked for: the extractor
+ * reads it where it is declared.
+ */
+async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): Promise<number | null> {
+  const lookup = await placeImport(name);
+  if (lookup === null || lookup.resolvedPath === null) return null;
+  const file = await db.selectFrom('files').select('id').where('path', '=', lookup.resolvedPath).executeTakeFirst();
+  if (file === undefined) return null;
+  const exportersOf = async (fileIds: readonly number[]): Promise<Map<number, number | null>> => {
+    const found = new Map<number, number | null>();
+    for (const batch of chunkValuesForSqlite(fileIds, 1, NAME_LOOKUP_PARAMS)) {
+      const declared = await db
+        .selectFrom('symbols')
+        .select('file_id')
+        .where('file_id', 'in', batch)
+        .where('name', '=', name)
+        .where((eb) => eb.or([eb('is_exported', '=', 1), eb('kind', '=', 'export')]))
+        .execute();
+      for (const row of declared) found.set(row.file_id, null);
+      const constants = await db.selectFrom('constant_types').select(['file_id', 'type_id']).where('file_id', 'in', batch).where('name', '=', name).execute();
+      for (const row of constants) if (!found.has(row.file_id)) found.set(row.file_id, row.type_id);
+    }
+    return found;
+  };
+  const own = await exportersOf([file.id]);
+  if (own.size > 0) return own.get(file.id) ?? null;
+  const [only, ...others] = [...(await exportersOf(await filesBehindStars(db, file.id)))];
+  return only === undefined || others.length > 0 ? null : only[1];
+}
+
+/**
+ * Whether a row called `name` in the file lists `field` among its fields of
+ * that side, or has a field there that nobody could name (`UNNAMED_MEMBERS`),
+ * which may be this one.
+ */
+async function declaresField(db: Db, fileId: number, name: string, side: MemberSide, field: string): Promise<boolean> {
+  const rows = await db.selectFrom('symbols').select('fields').where('file_id', '=', fileId).where('name', '=', name).execute();
+  return rows.some((row) => {
+    const names = fieldNamesOf(row.fields)[side];
+    return names.includes(field) || names.includes(UNNAMED_MEMBERS);
+  });
+}
+
+/** A row's static flag, with a row written before the column existed read as not static. */
+const IS_STATIC = sql<number>`COALESCE(is_static, 0)`;
 
 /**
  * The call target must be declared in exactly `fromFileId` — the file
@@ -960,41 +2552,112 @@ async function resolveCallTarget(
  * is fixed, since the enclosing class is always declared in the same file
  * as the `this`-call site that names it.
  */
-async function resolveSameFileScoped(db: Db, fromFileId: number, toName: string): Promise<number | null> {
+async function resolveSameFileScoped(
+  db: Db,
+  fromFileId: number,
+  toName: string,
+  side: MemberSide | null = null,
+  meaning: Meaning = 'value',
+): Promise<number | null> {
   const row = await db
     .selectFrom('symbols')
     .select('id')
     .where('name', '=', toName)
     .where('file_id', '=', fromFileId)
     .where('kind', '!=', 'export')
+    .$if(side !== null, (q) => q.where(IS_STATIC, '=', side === 'static' ? 1 : 0))
+    .orderBy(IS_A_TYPE, orderOf(meaning))
+    .orderBy('line', 'asc')
+    .orderBy('id', 'asc')
     .executeTakeFirst();
   return row?.id ?? null;
+}
+
+/**
+ * The row of the member `toName` of a class in `fileId`: the one on `line`
+ * when the record has a line and a row is on it, and otherwise the row of the
+ * name when there is one only (see `fromRowOf`).
+ */
+async function resolveMemberRow(db: Db, fileId: number, toName: string, line: number | undefined): Promise<number | null> {
+  const rows = await db
+    .selectFrom('symbols')
+    .select(['id', 'line'])
+    .where('name', '=', toName)
+    .where('file_id', '=', fileId)
+    .where('kind', '!=', 'export')
+    .orderBy('line', 'asc')
+    .orderBy('id', 'asc')
+    .execute();
+  const onLine = line === undefined ? undefined : rows.find((r) => r.line === line);
+  if (onLine !== undefined) return onLine.id;
+  return rows.length === 1 || line === undefined ? (rows[0]?.id ?? null) : null;
+}
+
+/**
+ * What a use of a name means. A file can declare a name twice, once as a type
+ * (an interface, a type alias) and once as a value (a class, a function): a
+ * call, `new` and a class's `extends` mean the value, `implements` and a
+ * parameter's type the type.
+ *
+ * The other row is taken when the one meant is not there. A value that is not
+ * a function or a class has no row (`export const X = lazy(...)` beside
+ * `export type X`), and the row of the name is then the type's: 27 call edges
+ * on n8n are of this kind. The compiler's target for each is the constant, of
+ * the same file and name (adr/proposals/resolver-shapes, D121).
+ */
+export type Meaning = 'value' | 'type';
+
+/** 1 on a row that is a type and not a value, 0 on any other. */
+const IS_A_TYPE = sql<number>`CASE WHEN kind IN ('interface', 'type') THEN 1 ELSE 0 END`;
+
+/** The order of `IS_A_TYPE` that puts the rows of `meaning` first. */
+function orderOf(meaning: Meaning): 'asc' | 'desc' {
+  return meaning === 'type' ? 'desc' : 'asc';
+}
+
+/**
+ * The row of `meaning` among those that share a file and a name with `id`, or
+ * `id` when it is one already or there is no other. A marker's edge is placed
+ * once, by the value, and an `implements` that comes through it means the type.
+ */
+async function rowOfMeaning(db: Db, id: number, meaning: Meaning): Promise<number> {
+  const row = await db.selectFrom('symbols').select(['file_id', 'name']).where('id', '=', id).executeTakeFirst();
+  if (row === undefined) return id;
+  const meant = await db
+    .selectFrom('symbols')
+    .select('id')
+    .where('file_id', '=', row.file_id)
+    .where('name', '=', row.name)
+    .where('kind', '!=', 'export')
+    .orderBy(IS_A_TYPE, orderOf(meaning))
+    .orderBy(sql<number>`CASE WHEN id = ${id} THEN 0 ELSE 1 END`, 'asc')
+    .orderBy('line', 'asc')
+    .orderBy('id', 'asc')
+    .executeTakeFirst();
+  return meant?.id ?? id;
 }
 
 /**
  * Resolve a `TypeName.methodName` toName using the receiver type's own file
  * evidence: `typeName` against this file's own imports first, then its
  * same-file declarations, following the re-export chain into a barrel when
- * needed (§10.3.1). `onUnresolved` is invoked only when NEITHER source names
- * `typeName` at all — callers choose whether that falls back to a global
- * bare-name match (the historical field_type/parameter_type/new_expression
- * behaviour) or drops the edge (super_method, which has no legacy fallback
- * to preserve).
+ * needed (§10.3.1). Null when NEITHER source names `typeName` at all.
  */
 async function resolveQualifiedNameScoped(
   db: Db,
   fromFileId: number,
-  imports: ImportIndexLoader,
+  placeImport: ImportPlacer,
   toName: string,
-  onUnresolved: (db: Db, toName: string) => Promise<number | null>,
+  side: MemberSide | null = null,
+  meaning: Meaning = 'value',
 ): Promise<number | null> {
   const dot = toName.indexOf('.');
   const typeName = dot === -1 ? toName : toName.slice(0, dot);
 
-  const lookup = importResolvedPathFor(await imports(), typeName);
+  const lookup = await placeImport(typeName);
   if (lookup !== null) {
     if (lookup.resolvedPath === null) return null; // imported but unresolved — no edge
-    return resolveInFileOrReExportChain(db, lookup.resolvedPath, toName);
+    return resolveInFileOrReExportChain(db, lookup.resolvedPath, toName, side, meaning);
   }
 
   const sameFileType = await db
@@ -1005,14 +2668,14 @@ async function resolveQualifiedNameScoped(
     .where('kind', '!=', 'export')
     .executeTakeFirst();
   if (sameFileType !== undefined) {
-    return resolveSameFileScoped(db, fromFileId, toName);
+    return resolveSameFileScoped(db, fromFileId, toName, side, meaning);
   }
 
   // Neither an import nor a same-file declaration names `typeName` — e.g. a
   // default/namespace import (not tracked as a named import, see
   // `extractEdges`' `importedNames` collection) or an ambient/global type.
-  // No file evidence exists to scope this edge.
-  return onUnresolved(db, toName);
+  // No file evidence exists to scope this edge, so there is none (D092).
+  return null;
 }
 
 /**
@@ -1024,7 +2687,35 @@ async function resolveQualifiedNameScoped(
  * caller must treat as "no edge", not "no evidence" (the import statement
  * proves the receiver came from *some* module; that module just isn't ours).
  */
-type FileImportIndex = ReadonlyMap<string, string | null>;
+interface FileImportIndex {
+  readonly byName: ReadonlyMap<string, string | null>;
+  /** The same resolved paths by module specifier, for a record that names its module. */
+  readonly byModule: ReadonlyMap<string, string | null>;
+}
+
+/**
+ * Where one edge record's name is imported from: `{ resolvedPath }` when this
+ * file imports it (`null` inside for a module that is not an indexed file),
+ * `null` when it does not.
+ */
+type ImportPlacer = (name: string) => Promise<{ resolvedPath: string | null } | null>;
+
+/**
+ * The placer for a record. A record that names its module (`importModule`, set
+ * by the extractor) is placed by that import alone, and one that says the name
+ * is not imported is placed by none, so a name the file imports under an alias
+ * is never mistaken for a declaration of its own, nor the other way (D106). A
+ * record with neither is placed by name, the first import that has it.
+ */
+function importPlacerFor(imports: ImportIndexLoader, importModule: string | null | undefined): ImportPlacer {
+  if (importModule === null) return () => Promise.resolve(null);
+  return async (name) => {
+    const index = await imports();
+    if (importModule === undefined) return importResolvedPathFor(index, name);
+    const resolvedPath = index.byModule.get(importModule);
+    return resolvedPath === undefined ? null : { resolvedPath };
+  };
+}
 
 /**
  * Deferred, memoised access to one file's import index.
@@ -1050,12 +2741,14 @@ type ImportIndexLoader = () => Promise<FileImportIndex>;
 async function buildFileImportIndex(db: Db, fromFileId: number): Promise<FileImportIndex> {
   const rows = await db
     .selectFrom('imports')
-    .select(['symbols', 'resolved_path'])
+    .select(['module', 'symbols', 'resolved_path'])
     .where('file_id', '=', fromFileId)
     .execute();
 
   const index = new Map<string, string | null>();
+  const byModule = new Map<string, string | null>();
   for (const row of rows) {
+    if (!byModule.has(row.module)) byModule.set(row.module, row.resolved_path);
     let importedSymbols: string[];
     try {
       importedSymbols = JSON.parse(row.symbols) as string[];
@@ -1066,7 +2759,7 @@ async function buildFileImportIndex(db: Db, fromFileId: number): Promise<FileImp
       if (!index.has(symbol)) index.set(symbol, row.resolved_path);
     }
   }
-  return index;
+  return { byName: index, byModule };
 }
 
 function fileImportIndexLoader(db: Db, fromFileId: number): ImportIndexLoader {
@@ -1078,7 +2771,7 @@ function importResolvedPathFor(
   index: FileImportIndex,
   name: string,
 ): { resolvedPath: string | null } | null {
-  const resolvedPath = index.get(name);
+  const resolvedPath = index.byName.get(name);
   // `undefined` can only mean absent — the map never stores it, only `null`.
   if (resolvedPath === undefined) return null;
   return { resolvedPath };
@@ -1090,11 +2783,16 @@ function importResolvedPathFor(
  * a named re-export leaves an `export`-kind marker symbol with a RE_EXPORTS
  * edge to the real declaration; a star re-export (`export * from`) leaves a
  * `re_export_files` row. Both are walked before giving up.
+ *
+ * `side`, for a `Type.member` name, keeps the lookup to the type's static
+ * members or to its instance ones.
  */
-async function resolveInFileOrReExportChain(
+export async function resolveInFileOrReExportChain(
   db: Db,
   resolvedPath: string,
   toName: string,
+  side: 'static' | 'instance' | null = null,
+  meaning: Meaning = 'value',
 ): Promise<number | null> {
   // The import resolver (`src/indexer/import-resolver.ts`) always returns an
   // extension-inclusive path, but prefix matching mirrors the existing
@@ -1108,14 +2806,82 @@ async function resolveInFileOrReExportChain(
     .executeTakeFirst();
   if (targetFile === undefined) return null;
 
+  // A member (`Type.method`, `Type.constructor`) is exported by nothing: only
+  // its type is. So the chain is followed for the type, and the member is then
+  // read from the file that declares the type. Looking for the qualified name
+  // along the chain found it only where the import named the declaring file,
+  // or where every hop was an `export *`.
+  const dot = toName.indexOf('.');
+  if (dot !== -1) {
+    // `ns.f()` on a name the file exports as all of a module is `f` of that
+    // module. Only for a call written on the name: a value of a type called
+    // `ns` is not the namespace.
+    if (side !== 'instance') {
+      const namespace = await moduleExportedAs(db, targetFile.id, toName.slice(0, dot));
+      if (namespace !== undefined) {
+        return namespace.resolvedPath === null
+          ? null
+          : resolveInFileOrReExportChain(db, namespace.resolvedPath, toName.slice(dot + 1), null, meaning);
+      }
+    }
+    const ownerId = await resolveInFileOrReExportChain(db, resolvedPath, toName.slice(0, dot));
+    if (ownerId === null) return null;
+    // The member is stored under the name its type was declared with, which a
+    // renaming re-export (`export { Column as DslColumn }`) makes differ from
+    // the name the import uses (D105).
+    const owner = await db
+      .selectFrom('symbols')
+      .select(['file_id', 'name'])
+      .where('id', '=', ownerId)
+      .executeTakeFirst();
+    if (owner === undefined) return null;
+    const member = await db
+      .selectFrom('symbols')
+      .select('id')
+      .where('file_id', '=', owner.file_id)
+      .where('name', '=', `${owner.name}${toName.slice(dot)}`)
+      .where('kind', '!=', 'export')
+      .$if(side !== null, (q) => q.where(IS_STATIC, '=', side === 'static' ? 1 : 0))
+      .executeTakeFirst();
+    return member?.id ?? null;
+  }
+
+  // `default` is the name of an export and of no declaration: the row is the
+  // one flagged as the file's default export, whatever it is called (D148).
+  if (toName === 'default') {
+    const defaultExport = await db
+      .selectFrom('symbols')
+      .select('id')
+      .where('file_id', '=', targetFile.id)
+      .where('is_default_export', '=', 1)
+      .where('kind', '!=', 'export')
+      .orderBy(IS_A_TYPE, orderOf(meaning))
+      .orderBy('line', 'asc')
+      .orderBy('id', 'asc')
+      .executeTakeFirst();
+    if (defaultExport !== undefined) return defaultExport.id;
+  }
+
+  // Only a declaration the file exports is what an import of the name means.
+  // A private one of the same name, in a file that gets the name from an
+  // `export *`, took every caller of the public one (D120).
   const direct = await db
     .selectFrom('symbols')
-    .select('id')
+    .select(['id', 'is_default_export'])
     .where('name', '=', toName)
     .where('file_id', '=', targetFile.id)
     .where('kind', '!=', 'export')
+    .where('is_exported', '=', 1)
+    .orderBy('is_default_export', 'asc')
+    .orderBy(IS_A_TYPE, orderOf(meaning))
+    .orderBy('line', 'asc')
+    .orderBy('id', 'asc')
     .executeTakeFirst();
-  if (direct !== undefined) return direct.id;
+  // The name a default export was declared with is not a name the file
+  // exports, and the row does not say whether the declaration is exported by
+  // name as well. So such a row is taken only when the file's re-exports do
+  // not supply the name (D167; D164 is the same behind a star).
+  if (direct !== undefined && direct.is_default_export === 0) return declarationBehindLocalAlias(db, direct.id);
 
   // Named re-export: a marker symbol (kind 'export') anchors a RE_EXPORTS
   // edge to the real declaration (§10.1).
@@ -1126,36 +2892,77 @@ async function resolveInFileOrReExportChain(
     .where('file_id', '=', targetFile.id)
     .where('kind', '=', 'export')
     .executeTakeFirst();
+  // A name the file re-exports by name is that export and nothing else: an
+  // `export *` in the same file does not supply it as well. So an unresolved
+  // marker ends the search here. Falling through to the star rows would, while
+  // the marker's own edge is still to be written, pick up a same-named
+  // declaration behind the star and record an edge to the wrong file.
   if (marker !== undefined) {
-    const declared = await followReExportEdgeChain(db, marker.id);
-    if (declared !== null) return declared;
+    const target = await followReExportEdgeChain(db, marker.id);
+    return target === null ? null : rowOfMeaning(db, await declarationBehindLocalAlias(db, target), meaning);
   }
+
+  // A name the file exports as something with no row is that, and an
+  // `export *` in the same file does not supply it as well (D189).
+  const rowless = await filesExportingRowless(db, toName);
+  if (rowless.includes(targetFile.id)) return direct === undefined ? null : declarationBehindLocalAlias(db, direct.id);
 
   // Star re-export: no per-symbol marker exists, only a file-level
   // `re_export_files` row (§10.3). Walk the chain forward to the file that
   // actually declares `toName` — the recursive CTE from MAST_SPEC §6.3.
-  return resolveThroughStarChain(db, targetFile.id, toName);
+  const behindStar = await resolveThroughStarChain(db, targetFile.id, toName, meaning, rowless);
+  return behindStar !== null || direct === undefined ? behindStar : declarationBehindLocalAlias(db, direct.id);
+}
+
+/**
+ * The module that file `fileId` exports whole under `name`, or undefined when
+ * it exports no namespace of that name. `resolvedPath` is null for a module
+ * that is no indexed file.
+ *
+ * Read from the import rows' `exported_as` and from nothing else. A namespace
+ * import of the name that the file does not export says nothing about what
+ * `name` is to an importer: the file may get it from an `export *`, or export
+ * something else under it.
+ */
+async function moduleExportedAs(db: Db, fileId: number, name: string): Promise<{ resolvedPath: string | null } | undefined> {
+  const rows = await db
+    .selectFrom('imports')
+    .select(['exported_as', 'resolved_path'])
+    .where('file_id', '=', fileId)
+    .where('exported_as', 'is not', null)
+    .execute();
+  for (const row of rows) {
+    if (namesExportedAs(row.exported_as).includes(name)) return { resolvedPath: row.resolved_path };
+  }
+  return undefined;
 }
 
 /** Bounded hop count for chained named re-exports (barrel re-exporting a barrel). */
 const MAX_RE_EXPORT_HOPS = 5;
 
+/**
+ * Bounded star depth for {@link resolveThroughStarChain}. Far deeper than any
+ * barrel chain written by hand; it exists to end a cycle of stars.
+ */
+const MAX_STAR_DEPTH = 32;
+
 /** Follow RE_EXPORTS edges from a marker symbol to the real (non-marker) declaration. */
 async function followReExportEdgeChain(db: Db, markerId: number): Promise<number | null> {
   let currentId = markerId;
   for (let hop = 0; hop < MAX_RE_EXPORT_HOPS; hop++) {
-    const edge = await db
-      .selectFrom('edges')
-      .select('to_id')
-      .where('from_id', '=', currentId)
-      .where('edge_type', '=', 'RE_EXPORTS')
-      .executeTakeFirst();
-    if (edge === undefined) return null;
-
+    // A file can re-export one name from two files. It is not valid
+    // TypeScript, and the marker then has two edges; the one in the lowest
+    // path is followed, so the answer does not depend on which was written
+    // first (D111, as D094 for two stars).
     const target = await db
-      .selectFrom('symbols')
-      .select(['id', 'kind'])
-      .where('id', '=', edge.to_id)
+      .selectFrom('edges as e')
+      .innerJoin('symbols as s', 's.id', 'e.to_id')
+      .innerJoin('files as f', 'f.id', 's.file_id')
+      .select(['s.id', 's.kind'])
+      .where('e.from_id', '=', currentId)
+      .where('e.edge_type', '=', 'RE_EXPORTS')
+      .orderBy('f.path', 'asc')
+      .orderBy('s.id', 'asc')
       .executeTakeFirst();
     if (target === undefined) return null;
     if (target.kind !== 'export') return target.id;
@@ -1166,48 +2973,153 @@ async function followReExportEdgeChain(db: Db, markerId: number): Promise<number
 
 /**
  * Walk `re_export_files` forward from `startFileId` (a barrel doing
- * `export * from '...'`) to find the file that actually declares `toName`.
- * Mirrors the `re_export_chain` recursive CTE documented in MAST_SPEC §6.3.
+ * `export * from '...'`) to find `toName` in a file the stars reach: declared
+ * there, or re-exported there by name. Mirrors the `re_export_chain` recursive
+ * CTE documented in MAST_SPEC §6.3.
+ *
+ * The second case is how package entry points are commonly built — `index.ts`
+ * stars `errors/index.ts`, which re-exports each class by name — and looking
+ * only for declarations found none of those names (D086).
+ *
+ * A file's own export of the name shadows the name behind its stars, so only
+ * the files the fewest stars away are read. Taken from the whole closure in
+ * path order, a declaration further down the stars of a file that declared or
+ * re-exported the name itself won whenever its path sorted first (D242).
  */
-async function resolveThroughStarChain(db: Db, startFileId: number, toName: string): Promise<number | null> {
-  const row = await db
-    .withRecursive('re_export_chain', (qb) =>
+async function resolveThroughStarChain(
+  db: Db,
+  startFileId: number,
+  toName: string,
+  meaning: Meaning,
+  rowless: readonly number[],
+): Promise<number | null> {
+  const candidates = await db
+    .withRecursive('re_export_chain(file_id, depth)', (qb) =>
       qb
         .selectFrom('re_export_files')
-        .select('to_file_id as file_id')
+        .select(['to_file_id as file_id', sql<number>`1`.as('depth')])
         .where('from_file_id', '=', startFileId)
         .union(
           qb
             .selectFrom('re_export_files as rf')
             .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
-            .select('rf.to_file_id as file_id'),
+            .select(['rf.to_file_id as file_id', sql<number>`re_export_chain.depth + 1`.as('depth')])
+            // Bounds the walk round a cycle of stars, which a depth column
+            // would otherwise follow for ever.
+            .where('re_export_chain.depth', '<', MAX_STAR_DEPTH),
         ),
     )
     .selectFrom('symbols as s')
     .innerJoin('re_export_chain as rec', 'rec.file_id', 's.file_id')
-    .select('s.id')
+    .innerJoin('files as f', 'f.id', 's.file_id')
+    .select(['s.id', 's.kind', 's.is_default_export', sql<number>`min(rec.depth)`.as('depth')])
     .where('s.name', '=', toName)
-    .where('s.kind', '!=', 'export')
-    .orderBy('s.file_id', 'asc')
-    .executeTakeFirst();
-  return row?.id ?? null;
+    // An `export *` passes on what the file exports and nothing else (D120).
+    .where('s.is_exported', '=', 1)
+    .groupBy('s.id')
+    // An `export *` does not pass on a default export, and the row does not say
+    // whether its declaration is exported by name as well. So a row that is a
+    // default export is taken only when no other file has the name (D164).
+    .orderBy('s.is_default_export', 'asc')
+    .orderBy('depth', 'asc')
+    // By path, not by file id: when two files behind the stars have the name,
+    // the one chosen must not depend on which was written last. A re-written
+    // file gets a new id, so id order made an edit to one of them move every
+    // importer's edge to the other (D094).
+    .orderBy('f.path', 'asc')
+    .orderBy(sql<number>`CASE WHEN s.kind IN ('interface', 'type') THEN 1 ELSE 0 END`, orderOf(meaning))
+    .orderBy('s.line', 'asc')
+    .orderBy('s.id', 'asc')
+    .execute();
+
+  if (candidates.length === 0) return null;
+  // A file behind the stars that exports the name as something with no row
+  // either stands in front of the candidates or makes the name two things,
+  // and it is none of them in both cases (D189).
+  if (rowless.length > 0) {
+    const behind = await db
+      .withRecursive('re_export_chain', (qb) =>
+        qb
+          .selectFrom('re_export_files')
+          .select('to_file_id as file_id')
+          .where('from_file_id', '=', startFileId)
+          .union(
+            qb
+              .selectFrom('re_export_files as rf')
+              .innerJoin('re_export_chain', 're_export_chain.file_id', 'rf.from_file_id')
+              .select('rf.to_file_id as file_id'),
+          ),
+      )
+      .selectFrom('re_export_chain')
+      .select('file_id')
+      .where('file_id', 'in', rowless)
+      .executeTakeFirst();
+    if (behind !== undefined) return null;
+  }
+
+  const [first] = candidates;
+  const nearest = candidates.filter((c) => c.depth === first?.depth && c.is_default_export === first.is_default_export);
+  const declared = nearest.find((c) => c.kind !== 'export');
+  if (declared !== undefined) return declarationBehindLocalAlias(db, declared.id);
+
+  // A marker that leads nowhere still shadows what lies deeper, as an
+  // unresolved marker in the imported file itself does (above).
+  for (const marker of nearest) {
+    const target = await followReExportEdgeChain(db, marker.id);
+    if (target !== null) return rowOfMeaning(db, await declarationBehindLocalAlias(db, target), meaning);
+  }
+  return null;
 }
 
 /**
- * Pre-fix behaviour: match `toName` against any indexed symbol, first match
- * wins (excluding re-export markers). Only reached when a resolution rule
- * has no file evidence available at all (see `resolveCallTarget`'s
- * `field_type`/`parameter_type`/`new_expression` default-import/ambient-type
- * fallback) — a known, documented coverage gap, not a silent regression.
+ * The declaration that the row `symbolId` is another name for, or `symbolId`
+ * when it is a declaration itself.
+ *
+ * `export { a as b }` gives the file a row `b` beside `a`, of `a`'s kind and on
+ * `a`'s line (§10.1), so that the exported name can be found. An import of `b`
+ * means `a`: placed on `b`, the edge was on a row nothing else points at, and
+ * `a` had no callers (D124). The `reexport_aliases` row says which name `b`
+ * stands for; the line says which row of that name, when there are two (D121).
+ * A re-export from another file has a marker and is not read here.
  */
-async function legacyGlobalFirstMatch(db: Db, toName: string): Promise<number | null> {
-  const row = await db
-    .selectFrom('symbols')
-    .select('id')
-    .where('name', '=', toName)
-    .where('kind', '!=', 'export')
+export async function declarationBehindLocalAlias(db: Db, symbolId: number): Promise<number> {
+  const declaration = await db
+    .selectFrom('symbols as alias')
+    .innerJoin('reexport_aliases as ra', (join) =>
+      join.onRef('ra.file_id', '=', 'alias.file_id').onRef('ra.exported_name', '=', 'alias.name'),
+    )
+    .innerJoin('symbols as d', (join) =>
+      join
+        .onRef('d.file_id', '=', 'alias.file_id')
+        .onRef('d.name', '=', 'ra.source_name')
+        .onRef('d.line', '=', 'alias.line')
+        .onRef('d.kind', '=', 'alias.kind'),
+    )
+    .select('d.id')
+    .where('alias.id', '=', symbolId)
+    .where('alias.kind', '!=', 'export')
+    .orderBy('d.id', 'asc')
     .executeTakeFirst();
-  return row?.id ?? null;
+  return declaration?.id ?? symbolId;
+}
+
+/**
+ * Records each name `filePath` re-exports under another name
+ * (`export { a as b }`). Written whether or not the source resolves: repair
+ * reads it to find the importers of `b` when a file gains or loses `a`, which
+ * is exactly when the marker has no edge to say so (D112). A re-written file's
+ * rows went with its `files` row.
+ */
+async function insertReExportAliases(db: Db, filePath: string, reExports: readonly EdgeRecord[]): Promise<void> {
+  const renamed = reExports.filter((edge) => edge.fromName !== edge.toName);
+  if (renamed.length === 0) return;
+  const file = await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst();
+  if (file === undefined) return;
+  await db
+    .insertInto('reexport_aliases')
+    .values(renamed.map((edge) => ({ file_id: file.id, exported_name: edge.fromName, source_name: edge.toName })))
+    .onConflict((oc) => oc.doNothing())
+    .execute();
 }
 
 /**
@@ -1230,8 +3142,22 @@ export async function insertReExportFiles(
     .executeTakeFirst();
   if (fromFile === undefined) return;
 
+  // A relative star that matches no indexed file is recorded, so that the run
+  // which later adds the file can find this barrel again (D090).
+  const recordUnresolved = async (module: string): Promise<void> => {
+    if (!module.startsWith('.')) return;
+    await db
+      .insertInto('star_reexport_unresolved')
+      .values({ file_id: fromFile.id, module })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  };
+
   for (const star of stars) {
-    if (star.resolvedPath === null) continue;
+    if (star.resolvedPath === null) {
+      await recordUnresolved(star.module);
+      continue;
+    }
     // resolved_path may lack an extension — the prefix range matches `x.ts`,
     // `x/index.ts`, etc. (same convention as resolveTypeContext, §13.7).
     const target = await db
@@ -1241,7 +3167,16 @@ export async function insertReExportFiles(
       .where('path', '<', pathPrefixUpperBound(star.resolvedPath))
       .orderBy('path', 'asc')
       .executeTakeFirst();
-    if (target === undefined || target.id === fromFile.id) continue;
+    if (target === undefined) {
+      await recordUnresolved(star.module);
+      continue;
+    }
+    await db
+      .deleteFrom('star_reexport_unresolved')
+      .where('file_id', '=', fromFile.id)
+      .where('module', '=', star.module)
+      .execute();
+    if (target.id === fromFile.id) continue;
 
     await db
       .insertInto('re_export_files')

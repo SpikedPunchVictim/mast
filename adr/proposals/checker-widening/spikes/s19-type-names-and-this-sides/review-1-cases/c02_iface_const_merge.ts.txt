@@ -1,0 +1,5 @@
+export interface Svc { run(): void }
+export const Svc = { run(): void {} };
+export function viaTypeof(this: typeof Svc): void { this.run(); }
+export function viaName(this: Svc): void { this.run(); }
+export function direct(): void { Svc.run(); }

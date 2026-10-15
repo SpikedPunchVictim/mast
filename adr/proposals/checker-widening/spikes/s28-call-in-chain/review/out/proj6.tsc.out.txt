@@ -1,0 +1,5 @@
+src/f3.ts:2	src/tool.ts:Tool.run@1	(await x).run()
+src/f3.ts:3	src/tool.ts:Tool.run@1	(await x).run()
+src/f3.ts:4	src/tool.ts:Tool.run@1	(await this.th).run()
+src/tool.ts:5	src/tool.ts:Thenable.then.cb.{fntype}@5	cb(new Tool())
+src/tool.ts:5	src/tool.ts:Tool@1	new Tool()

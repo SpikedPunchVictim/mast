@@ -1,0 +1,36 @@
+line item                             reference      mast     agree     wrong     lacks     extra  unjudged
+edge: EXTENDS                                 0         0         0         0         0         0         0
+edge: IMPLEMENTS                              0         0         0         0         0         0         0
+edge: PARENT_OF                               3         3         3         0         0         0         0
+edge: POTENTIAL_CALL                          8         5         2         3         3         0         0
+edge: RE_EXPORTS (to the declaration)         0         0         0         0         0         0         0
+export * (file to file)                       0         0         0         0         0         0         0
+file: indexed                                 3         3         3         0         0         0         0
+import: named binding                         2         2         2         0         0         0         0
+import: the file it resolves to               2         2         2         0         0         0         0
+symbol flag: is_exported                      8         8         8         0         0         0         0
+symbol: class                                 2         2         2         0         0         0         0
+symbol: export                                0         0         0         0         0         0         0
+symbol: function                              2         2         2         0         0         0         0
+symbol: interface                             1         1         1         0         0         0         0
+symbol: method                                3         3         3         0         0         0         0
+symbol: one key, more than one row            0         0         0         0         0         0         0
+symbol: type                                  0         0         0         0         0         0         0
+
+Calls, broken down:
+
+line item                                  reference      mast     agree     wrong     lacks     extra  unjudged
+call edge, stored as construction                  2         2         2         0         0         0         0
+call edge, stored as field_type                    1         1         0         1         0         0         0
+call edge, stored as new_expression                1         1         0         1         0         0         0
+call edge, stored as static_method                 1         1         0         1         0         0         0
+call written as ident.m(), other file              2         0         0         0         2         0         0
+call written as new X(), other file                2         2         2         0         0         0         0
+call written as this.field.m(), other file         1         0         0         0         1         0         0
+
+Seen by the compiler and given no line item:
+        1  call outside any declaration mast has a symbol for
+        2  top-level variable that is not a function
+
+{"ran_at":"2026-10-13T07:17:13.427Z","typescript":"5.9.3","label":"probe","root":"dual","tsconfig":"tsconfig.json","prefix":"","config_errors":[],"workspace_packages_mapped_to_source":0,"scored_typescript_files":3,"tsconfig_files":3,"corpus_hash":"6038d7015436f426baa549839de28a6a6eba0a9a32696df6ee8fa4596dcbf037","program_source_files":66,"repeated_symbol_rows":0,"wall_ms":197,"peak_rss_mb":204}
+written: dual/card.json

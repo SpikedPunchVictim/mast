@@ -55,7 +55,7 @@ built binary reports the version being released, and publishes with provenance.
 ## Bumping the index schema
 
 `CURRENT_SCHEMA_VERSION` in `src/store/config.ts` is independent of the package version.
-Changing it makes every existing index invalid: `bootstrapState` discards derived state
+Changing it makes every existing index invalid: `runIndex` discards derived state
 and reindexes from scratch on the next `serve` or `index`.
 
 That is the correct behaviour — the index is derived state and rebuilding is cheap
@@ -70,6 +70,8 @@ running `pnpm up`. When a release bumps the schema:
 ## Checklist
 
 - [ ] `package.json` version bumped
+- [ ] `CHANGELOG.md`: the `Unreleased` heading becomes the version and date, and its compare link
+      ends at the new tag
 - [ ] `pnpm typecheck && pnpm lint && pnpm build && pnpm test` green locally
 - [ ] Schema change, if any, called out in the release notes
 - [ ] Tag matches the version exactly

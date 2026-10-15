@@ -1,0 +1,6 @@
+export class Repo { a(): void {} b(): void {} c(): void {} }
+export namespace N {
+  export class Repo { a(): void {} b(): void {} c(): void {} }
+  export function f(r: Repo): void { r.a(); }
+  export class K { fld!: Repo; m(r: Repo): void { r.b(); this.fld.c(); } }
+}

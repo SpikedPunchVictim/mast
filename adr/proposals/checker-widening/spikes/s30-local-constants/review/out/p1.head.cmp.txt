@@ -1,0 +1,3 @@
+MAST-ONLY src/traps.ts:49	src/types.ts:Maker.tag@24	[POTENTIAL_CALL parameter_type from t09d]
+   tsc: src/types.ts:Tool.run@1
+   src: export function t09d(m: Maker): void { const t = m.tag`x`; t.run(); }

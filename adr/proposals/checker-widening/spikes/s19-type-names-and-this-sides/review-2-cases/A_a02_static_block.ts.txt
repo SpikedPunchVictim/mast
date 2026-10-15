@@ -1,0 +1,7 @@
+export class Repo { a(): number { return 1; } b(): number { return 1; } }
+export class M {
+  static repo: Repo = new Repo();
+  inst: Repo = new Repo();
+  static s(): void {}
+  static { this.repo.a(); M.s(); this.s(); }
+}

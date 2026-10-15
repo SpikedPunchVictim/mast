@@ -46,6 +46,19 @@ describe('extractFile — qualified identifier compounds (F5)', () => {
     expect(row!.identifiers.split(' ')).toContain('AuthService.check');
   });
 
+  it('a call through a chain adds no compound: the method is not a member of the type the chain starts at', () => {
+    const src = `import type { Holder } from './holder.js';
+export function useIt(h: Holder): void { h.tool.run(); }
+`;
+    writeFileSync(join(dir, 'chain.ts'), src);
+    const result = extractFile(join(dir, 'chain.ts'), dir, 0, 100);
+
+    const chunk = result.chunks.find((c) => c.symbol_name === 'useIt');
+    const row = result.identifierRows.find((r) => r.chunk_id === chunk!.chunk_id);
+    expect(result.edges.some((e) => e.toName === 'Holder.run' && e.through !== undefined)).toBe(true);
+    expect(row!.identifiers.split(' ')).not.toContain('Holder.run');
+  });
+
   it("a constructor chunk's own identifier row contains its qualified 'Class.constructor' name", () => {
     const src = `export class AuthService {
   constructor(private readonly repo: UserRepository) {}

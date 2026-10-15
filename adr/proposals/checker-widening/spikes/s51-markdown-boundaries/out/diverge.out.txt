@@ -1,0 +1,16 @@
+# strict CommonMark reference
+vscode-ref md files 342 heading lines differ in 0
+n8n-ref md files 583 heading lines differ in 0
+nest-ref md files 44 heading lines differ in 0
+directus-ref md files 97 heading lines differ in 0
+mast md files 1893 heading lines differ in 0
+arch md files 1529 heading lines differ in 2
+    proposals/24-api-key-limits/IMPLEMENTATION_PLAN.md built 22 ref 21
+    proposals/01-libs-leases/PROPOSAL.md built 15 ref 4
+# LENIENT=1 (an opener nothing below closes is text)
+vscode-ref md files 342 heading lines differ in 0
+n8n-ref md files 583 heading lines differ in 0
+nest-ref md files 44 heading lines differ in 0
+directus-ref md files 97 heading lines differ in 0
+mast md files 1893 heading lines differ in 0
+arch md files 1529 heading lines differ in 0

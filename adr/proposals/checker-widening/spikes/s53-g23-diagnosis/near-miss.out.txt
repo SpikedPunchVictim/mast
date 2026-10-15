@@ -1,0 +1,7 @@
+   189 3 caller has edge to same bare name, different key
+  3349 4 caller has call edges, none with that name
+   507 5 caller has no call edges
+  4045 total (records 4045)
+callee row missing (any bucket): 0
+caller rows >1: 0  callee rows >1: 0
+other-edge-type to the callee: 0

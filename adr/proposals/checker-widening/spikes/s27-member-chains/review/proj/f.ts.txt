@@ -1,0 +1,23 @@
+import { Tool, SubTool, SubTool2, Other, Base, Third } from './lib/tool';
+import type { Either, Subs, Both, AliasAlias } from './lib/tool';
+import { Holder, Wrapper } from './lib/holder';
+import { Tool as BT, Swap } from './lib/barrel';
+// calls with no chain: what the walk above a class did before this change
+declare function mixin<T>(t: T): T;
+class Q1 extends SubTool { own(): void { this.inherited(); this.run(); super.run(); this.only(); } static s(): void { this.make(); super.make(); } }
+class Q2 extends mixin(Tool) { own(): void { this.inherited(); } }
+class Q3 extends Tool { inherited = (): void => {}; own(): void { this.inherited(); } }
+interface IA { a(): void } interface IB { a(): void; b(): void } interface IC extends IA, IB { }
+type U1 = SubTool | SubTool2; type X1 = Tool & Other; type X2 = IC & { z(): void };
+export function p01(q: Q1): void { q.inherited(); q.only(); q.run(); }
+export function p02(q: Q2): void { q.inherited(); }
+export function p03(q: Q3): void { q.inherited(); q.only(); }
+export function p04(i: IC): void { i.a(); i.b(); }
+export function p05(u: U1): void { u.inherited(); u.run(); u.only(); }
+export function p06(x: X1): void { x.run(); x.inherited(); x.only(); }
+export function p07(x: X2): void { x.a(); x.z(); }
+export function p08(e: Either, s: Subs, b: Both, a: AliasAlias): void { e.run(); s.inherited(); b.only(); a.inherited(); }
+export function p09(): void { Q1.make(); SubTool.make(); new Q1().inherited(); new SubTool2().only(); }
+export function p10(t: BT, s: Swap): void { t.run(); s.inherited(); }
+export function p11(h: Holder | Wrapper, t: SubTool | SubTool2): void { t.inherited(); t.run(); }
+export function p12(t: Tool | undefined, u: Readonly<SubTool>, v: Partial<Q1>): void { t.inherited(); u.inherited(); v.only(); }

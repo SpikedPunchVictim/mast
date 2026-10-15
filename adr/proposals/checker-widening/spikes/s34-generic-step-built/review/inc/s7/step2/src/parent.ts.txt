@@ -1,0 +1,1 @@
+export class Parent { run(): void {} then(done: (v: Parent) => void): void { done(this); } }

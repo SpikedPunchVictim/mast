@@ -1,0 +1,12 @@
+export class Repo { a(): void {} b(): void {} c(): void {} d(): void {} }
+export function outer(): void {
+  interface Repo { a(): void; b(): void }
+  const f = (r: Repo): void => { r.a(); };
+  function g(r: Repo): void { r.b(); }
+}
+export function outer2(): void {
+  { interface Repo { c(): void } }
+  const f = (r: Repo): void => { r.c(); };
+  if (f) { type Repo = number; }
+  const h = (r: Repo): void => { r.d(); };
+}

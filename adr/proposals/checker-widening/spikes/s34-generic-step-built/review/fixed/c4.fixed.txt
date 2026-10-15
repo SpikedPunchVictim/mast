@@ -1,0 +1,59 @@
+## DIAGNOSTICS
+DIAG src/di.ts:20 TS2322 Type '<T>(type: Ctor<T>) => T' is not assignable to type '(type: unknown) => Different'.   Types of parameters 'type' and 'type' are incompa
+DIAG src/use.ts:19 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:28 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:29 TS2571 Object is of type 'unknown'.
+## member_types ARG
+src/di.ts:Aliases(class).narrowed() is ARG0 src/di.ts:Aliases (class)
+src/di.ts:Aliases(class).nested() is ARG0 src/di.ts:Aliases (class)
+src/di.ts:Aliases(class).swap() is ARG0 src/di.ts:Aliases (class)
+src/di.ts:Below(class).get() is ARG0 src/di.ts:Below (class)
+src/di.ts:Bounded(class).dflt() is ARG0 src/di.ts:Bounded (class)
+src/di.ts:Bounded(class).get() is ARG0 src/di.ts:Bounded (class)
+src/di.ts:Fielded(class).opt() is ARG0 src/di.ts:Fielded (class)
+src/di.ts:Twin(class).get() is ARG0 src/di.ts:Twin (class)
+src/di.ts:Wide(interface).get() is ARG0 src/di.ts:Wide (interface)
+src/di.ts:expr(function).() is ARG0 src/di.ts:expr (function)
+src/di.ts:merged(function).() is ARG0 src/di.ts:merged (function)
+src/di.ts:reassigned(function).() is ARG0 src/di.ts:reassigned (function)
+static src/di.ts:Klass(class).of() is ARG0 src/di.ts:Klass (class)
+static src/di.ts:Sides(class).get() is ARG0 src/di.ts:Sides (class)
+## mast call edges vs compiler (file src/use.ts)
+mergedA  src/use.ts:4 -> src/di.ts:MergedA.get@4  ok
+mergedB  src/use.ts:5 -> src/di.ts:MergedB.get@7  ok
+sig  src/use.ts:6 -> src/di.ts:Sig.get@9  ok
+sig2  src/use.ts:7 -> src/di.ts:Sig2.get@12  ok
+sub  src/use.ts:8 -> src/di.ts:Sub.get@16  ok
+narrow  src/use.ts:9 -> src/di.ts:Narrow.get@18  ok
+annotatedConst  src/use.ts:10 -> src/di.ts:annotated@20  ok
+exprConst  src/use.ts:12 -> src/types.ts:Tool.run@1  ok
+exprConst  src/use.ts:12 -> src/di.ts:expr@22  ok
+reassignedLet  src/use.ts:13 -> src/types.ts:Tool.run@1  ok
+reassignedLet  src/use.ts:13 -> src/di.ts:reassigned@23  ok
+bounded  src/use.ts:16 -> src/types.ts:Other.run@2  ok
+bounded  src/use.ts:16 -> src/di.ts:Bounded.get@28  ok
+dflt  src/use.ts:17 -> src/types.ts:Tool.run@1  ok
+dflt  src/use.ts:17 -> src/di.ts:Bounded.dflt@28  ok
+mergedFn  src/use.ts:18 -> src/types.ts:Tool.run@1  ok
+mergedFn  src/use.ts:18 -> src/di.ts:merged@30  ok
+sidesInstance  src/use.ts:20 -> src/types.ts:Different.run@3  ok
+sidesInstance  src/use.ts:20 -> src/di.ts:Sides.get@35  ok
+sidesStatic  src/use.ts:21 -> src/types.ts:Tool.run@1  ok
+sidesStatic  src/use.ts:21 -> src/di.ts:Sides.get@35  ok
+getter  src/use.ts:22 -> src/types.ts:Tool.run@1  ok
+getter  src/use.ts:22 -> src/di.ts:Below.get@15  ok
+twin  src/use.ts:23 -> src/types.ts:Other.run@2  ok
+twin  src/use.ts:23 -> src/di.ts:Twin.get@39  ok
+twin  src/use.ts:23 -> src/types.ts:Tool@1  ok
+klass  src/use.ts:24 -> src/di.ts:Klass.get@41  ok
+klassStatic  src/use.ts:25 -> src/types.ts:Other.run@2  ok
+klassStatic  src/use.ts:25 -> src/di.ts:Klass.of@41  ok
+thenable  src/use.ts:26 -> src/di.ts:Below.get@15  ok
+narrowed  src/use.ts:27 -> src/types.ts:Other.run@2  ok
+narrowed  src/use.ts:27 -> src/di.ts:Aliases.narrowed@49  ok
+cond  src/use.ts:28 -> src/di.ts:Aliases.cond@50  ok
+inter  src/use.ts:29 -> src/di.ts:Aliases.inter@51  ok
+nested  src/use.ts:30 -> src/types.ts:Other.run@2  ok
+nested  src/use.ts:30 -> src/di.ts:Aliases.nested@52  ok
+swap  src/use.ts:31 -> src/types.ts:Other.run@2  ok
+swap  src/use.ts:31 -> src/di.ts:Aliases.swap@53  ok

@@ -1,0 +1,52 @@
+import { Holder, Other, Tool, T, Deferred, Shape, Alias, Either, Obj, Color, Fielded, Both, NS, Merged } from './types.js';
+import * as types from './types.js';
+export function make(): Tool { return new Tool(); }
+export async function later(): Promise<Tool> { return new Tool(); }
+export const arrow = (): Tool => new Tool();
+export function holder(): Holder { return new Holder(); }
+export function typeParam<T>(x: T): T { return x; }
+export const typeParamArrow = <T,>(x: T): T => x;
+export function shadowParam<Tool extends { run(): void }>(x: Tool): Tool { return x; }
+export function constrained<U extends Tool>(x: U): U { return x; }
+export function asserts(x: unknown): asserts x is Tool {}
+export function* gen(): Generator<Tool> { yield new Tool(); }
+export async function* agen(): AsyncGenerator<Tool> { yield new Tool(); }
+export function deferred(): Deferred { return new Deferred(); }
+export async function asyncDeferredLike(): Promise<Deferred> { return null!; }
+export function shape(): Shape { return new Tool(); }
+export function alias(): Alias { return new Tool(); }
+export function either(): Either { return new Tool(); }
+export function obj(): Obj { return new Tool(); }
+export function color(): Color { return Color.Red; }
+export function fielded(): Fielded { return new Fielded(); }
+export function both(): Both { return new Both(); }
+export function qualified(): types.Other { return new Other(); }
+export function nsInner(): NS.Inner { return new NS.Inner(); }
+export function merged(): Merged { return new Merged(); }
+export function inter(): Tool & { z: 1 } { return null!; }
+export function omit(): Omit<Other, 'extra'> { return null!; }
+export function ro(): Readonly<Tool> { return null!; }
+export function tuple(): [Tool] { return [new Tool()]; }
+export function opt(): Tool | undefined { return undefined; }
+export function typeofX(): typeof Tool { return Tool; }
+export function paren(): (Tool) { return new Tool(); }
+export function over(a: string): Other;
+export function over(a: number): Other;
+export function over(a: unknown): Tool { return new Other(); }
+export function overImpl(a: string): Tool;
+export function overImpl(a: unknown): Other { return new Other(); }
+export function overAwait(a: string): Tool;
+export function overAwait(a: number): Promise<Tool>;
+export function overAwait(a: unknown): any { return null; }
+export function nsMerged(): Tool { return new Tool(); }
+export namespace nsMerged { export function make(): Other { return new Other(); } }
+export function sameAsIface(): Tool { return new Tool(); }
+export interface sameAsIface { run(): void }
+export let reassigned = (): Tool => new Tool();
+export const annotated: () => Other = (): Other => new Other();
+export const casted = ((): Tool => new Tool()) as () => Other;
+export default function dflt(): Other { return new Other(); }
+export namespace Inside { export function make(): Other { return new Other(); } export function user(): void { make().run(); } }
+export function nullable(): Tool | null { return null; }
+export function promiseAlias(): PromiseLike<Tool> { return null!; }
+export function thisy(this: Tool): Tool { return this; }

@@ -1,0 +1,66 @@
+s34: a call that returns what the class it is given constructs (stage 4 of the member
+types), built 2026-10-11.
+What the review found and what each finding became. The review was made against the first
+build, whose corpus outputs are in before-the-review-fixes/. Its report was handed back in
+the session and is not kept as a file; what it ran is: review/cases (six projects, each
+call from src/use.ts compared with the compiler by review/scripts/check.sh and probe.mjs),
+review/inc (nine edit sequences, each step an incremental index compared with a full one
+by review/scripts/inc.sh), review/scripts/mutate.py (35 single mutations of the first
+build against the new test file).
+
+Base: 4970b03. $T in the kept files is the session's scratch directory, $R the repository.
+The review's scratch directory was $T/s43/review, and the build it ran $T/s43/dist.
+
+FOUND BY THE REVIEW
+
+  F1  `get<T>(this: Typed<T>, type: Ctor<T>): T`: the      run again: yes, by the author with
+      `this` parameter was skipped before it was read        check.sh on review/cases/c2 (three
+      for `T`, so `t.get(Other).run()` on a `Typed<Tool>`    edges the compiler has on Tool.run)
+      was stored on Other.run                                and as two failing tests. Fixed: D194
+  F2  `dflt<T>(type: Ctor<T>, fallback = undefined as        run again: yes, check.sh on
+      unknown as T): T`: a default value written with `T`    review/cases/c6 (the author saw
+      and no annotation was not read for `T`                 the edge of use.ts line 11; the
+                                                             review reports line 9 as well) and
+                                                             as a failing test. Fixed: D194
+  F3  an index made by the commit before cannot be           not run again. True by the schema:
+      written by this build: `member_types.argument` is      the column is in CREATE TABLE IF NOT
+      only in the CREATE TABLE                               EXISTS only. Left: the table is in
+                                                             no release (schema 1.4.0 is not
+                                                             out), and stage 1 added `is_self`
+                                                             the same way. A scratch index made
+                                                             on this branch has to be deleted
+  -   guards no test failed without (17 of 35 mutations      four have an input that compiles and
+      survived)                                              tells them apart; each is now a line
+                                                             of the test "stores no edge where the
+                                                             parameter is read from something else
+                                                             as well": the type parameter being
+                                                             the function's own, two parameters
+                                                             that construct, a function with two
+                                                             signatures, a `this` parameter taking
+                                                             no position. The two rest-parameter
+                                                             guards and the nested-parameter check
+                                                             could not fire and were removed
+  -   the union test could not tell agreement from           a union alias is now tested both ways
+      disagreement                                           (`Either`, `Differing`)
+  -   three sentences of the spec were false                 rewritten: where `T` may be written,
+                                                             two signatures, the rest parameter
+
+NOT PINNED, AND KEPT
+  `readMemberTypes` (src/graph/importer-repair.ts) puts the position into the text an
+  incremental run compares. The review removed it and no test failed, nor did three edit
+  sequences of its own in which only the position moves: something else places the callers
+  again. It is kept because the text is what the row stores; no input is known that needs it.
+
+THE REVIEW'S PROJECTS WITH THE FIXED BUILD (review/fixed/, run by the author)
+  c1 67 edges from src/use.ts, c2 4, c3 23, c4 38, c6 17, c7 6: none the compiler has
+  elsewhere. s1 to s11: 69 steps, every one the same as a full index.
+
+AFTER THE FIXES (author-mutants.out.txt)
+  14 single mutations of the fixed build, of the guards named in that file, run against
+  the new test file: all 14 fail a test. Not mutated: the depth of aliases read, the alias
+  being the file's one declaration of its name, a method under a computed name.
+
+NOT CHECKED BY THE REVIEW, AND NOT BY THE AUTHOR
+  JavaScript files with JSDoc, declaration files, an overload added by a module
+  augmentation in another file (D192 is that for a function's return type, and is open), a
+  class nested in a function as the owner of a marked method.

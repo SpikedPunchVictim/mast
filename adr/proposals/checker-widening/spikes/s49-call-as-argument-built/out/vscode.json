@@ -1,0 +1,35 @@
+{
+ "check": "eval-suite/graph-scorecard",
+ "meta": {
+  "ran_at": "2026-10-14T07:54:44.569Z",
+  "typescript": "5.9.3",
+  "label": "R3",
+  "root": "vscode-ref",
+  "tsconfig": "src/tsconfig.json",
+  "prefix": "",
+  "config_errors": [],
+  "workspace_packages_mapped_to_source": 0,
+  "scored_typescript_files": 9830,
+  "tsconfig_files": 8056,
+  "corpus_hash": "bb7a264fadb1d877bd29c47fcd025403514dba0e08e24c102124a46acf7efb11",
+  "program_source_files": 9952,
+  "repeated_symbol_rows": 824,
+  "wall_ms": 845909,
+  "peak_rss_mb": 1711
+ },
+ "notes": {
+  "call outside any declaration mast has a symbol for": 79330,
+  "call through a variable, judged by its signature": 4934,
+  "call whose callee is not a name or a property": 9552,
+  "enum": 1885,
+  "export * as namespace": 2,
+  "export default <expression>": 224,
+  "export { a as b } of a name with no symbol kind": 2,
+  "import for side effects": 2055,
+  "named import with an alias": 971,
+  "namespace import": 3704,
+  "namespace or module declaration": 888,
+  "top-level destructuring declaration": 20,
+  "top-level variable that is not a function": 12853
+ }
+}

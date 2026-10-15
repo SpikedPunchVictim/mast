@@ -1,0 +1,87 @@
+929 pairs marked "plus a generic step"
+
+by how the call is written
+    540  expr.m()
+    257  ident.m()
+    132  this.field.m()
+
+by the classifier's flag
+    929  GENERIC STEP: the class passed as an argument is the type (Container.get(X))
+     93  a member on the way is inherited
+      3  overloaded: first declared return type
+      1  destructured from a declared type
+
+by what the receiver is
+    527  expr.m() | a.b() | root: named import of a constant
+    244  ident.m() | local const, un-annotated | = call of a method (other workspace package), declared return type that names its own type parameter
+     82  this.field.m() | INHERITED field un-annotated | = call of a method (other workspace package), declared return type that names its own type parameter
+     22  this.field.m() | own field un-annotated | = call of a method (other workspace package), declared return type that names its own type parameter
+     18  this.field.m() | own constructor parameter property | un-annotated
+     10  this.field.m() | own constructor parameter property WITH `readonly` ONLY (no accessibility modifier, so the resolver does not bind it) | un-annotated
+      6  ident.m() | top-level const of the file, un-annotated | = call of a method (other workspace package), declared return type that names its own type parameter
+      3  expr.m() | a.b().b() | root: named import of a constant
+      3  ident.m() | local const, un-annotated | = call of a method (other workspace package), DECLARED return type
+      2  expr.m() | a.b | root: local const, un-annotated
+      2  expr.m() | a.b() | root: local const, un-annotated
+      2  ident.m() | local const, un-annotated | = call of a method (same package), DECLARED return type
+      1  expr.m() | a.b().b() | root: local const, un-annotated
+      1  expr.m() | a.b().b().b() | root: local const, un-annotated
+      1  expr.m() | a.b().b().b() | root: named import of a constant
+      1  expr.m() | a.b().b().b().b() | root: named import of a constant
+      1  expr.m() | a.b().b().b().b().b() | root: named import of a constant
+      1  expr.m() | this.b.b() | root: this
+      1  ident.m() | destructured binding | from = another name
+      1  ident.m() | local const, un-annotated | = await …: call of a method (other workspace package), declared return type that names its own type parameter
+
+by the call the step is read off (callee as written)
+    533  expr.m() | Container.get(X)
+    251  ident.m() | Container.get(X)
+     77  this.field.m() | not found
+     30  this.field.m() | declaration found, no such call in it
+     25  this.field.m() | Container.get(X)
+      7  expr.m() | not found
+      3  ident.m() | not found
+      2  ident.m() | declaration found, no such call in it
+      1  ident.m() | entityManager.findOne(X)
+
+not found, first 40
+      1  packages/cli/src/commands/audit.ts:39  this.logger.warn( 'Failed to initialize object store. The audit will fail if any  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/audit.ts:82  this.logger.info('No security issues found')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/audit.ts:89  this.logger.error('Failed to generate security audit')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute-batch.ts:211  this.logger.error('The parameter --snapshot must be an existing directory')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute-batch.ts:338  this.logger.info('\nExecution finished.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute-batch.ts:643  this.logger.warn('`executeBatch` does not support queue mode. Falling back to re  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute.ts:143  this.logger.error('Error executing workflow. See log messages for details.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute.ts:145  this.logger.info('====================================')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute.ts:48  this.logger.info('"--id" has to be set!')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/execute.ts:97  this.logger.warn( 'CLI command `execute` does not support queue mode. Falling ba  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/credentials.ts:100  this.logger.error( 'Aborting execution as a filesystem error has been encountere  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/credentials.ts:163  this.logger.error('Error exporting credentials. See log messages for details.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/credentials.ts:73  this.logger.info('One of "--all", "--id", or "--projectId" has to be set!')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/entities.ts:67  this.logger.error('❌ Error exporting entities. See log messages for details. \n'  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/nodes.ts:31  this.logger.info(`Exporting node types to ${outputPath}...`)  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/workflow.ts:187  this.logger.error('Error exporting workflows. See log messages for details.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/workflow.ts:188  this.logger.debug(error.message)  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/export/workflow.ts:70  this.logger.info('Cannot use both --version and --published flags. Please specif  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/credentials.ts:152  this.logger.error( 'An error occurred while importing credentials. See log messa  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/credentials.ts:159  this.logger.info( `Successfully imported ${total} ${total === 1 ? 'credential.'   [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/credentials.ts:418  this.logger.warn( `Ignoring unknown properties from ${flagName}: ${unknownProper  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/credentials.ts:91  this.logger.info('An input file or directory with --input must be provided')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/entities.ts:53  this.logger.info('\n⚠️⚠️ This feature is currently under development. ⚠️⚠️')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/entities.ts:74  this.logger.error('❌ Error importing entities. See log messages for details. \n'  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/workflow.ts:114  this.logger.info('An input file or directory with --input must be provided')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/workflow.ts:209  this.logger.error('An error occurred while importing workflows. See log messages  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/workflow.ts:214  this.logger.info(`Successfully imported ${total} ${total === 1 ? 'workflow.' : '  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/import/workflow.ts:279  this.logger.warn(`Skipping invalid workflow file: ${file}`)  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/ldap/reset.ts:141  this.logger.info('Successfully reset the database to default ldap state.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/ldap/reset.ts:171  this.logger.error('Error resetting database. See log messages for details.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/license/clear.ts:14  this.logger.info('Clearing license from database.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/license/clear.ts:24  this.logger.error('Error. See log messages for details.')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/license/clear.ts:26  this.logger.info('====================================')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/list/workflow.ts:38  this.logger.info(workflow.id)  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/list/workflow.ts:45  this.logger.error('\nGOT ERROR')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/mfa/disable.ts:23  this.logger.info('An email with --email must be provided')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/mfa/disable.ts:53  this.logger.error('An error occurred while disabling MFA in account')  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/mfa/disable.ts:58  this.logger.info(`Successfully disabled MFA for user with email: ${email}`)  [INHERITED field un-annotated]
+      1  packages/cli/src/commands/mfa/disable.ts:62  this.logger.info(`User with email: ${email} does not exist`)  [INHERITED field un-annotated]
+      1  packages/cli/src/modules/external-secrets.ee/providers/aws-secrets-manager.ts:139  this.outboundHttp .transport({ ssrf: 'disabled', // fixed AWS-resolved Secrets M  [this.b.b()]

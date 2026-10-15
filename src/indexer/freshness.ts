@@ -29,11 +29,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
-import type { ResolvedConfig } from '../store/config.js';
+import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
+import type { StalePaths } from '../ast/types.js';
+import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
 import { walkProject } from './walker.js';
 
 export interface IndexFreshness {
-  /** On disk and known to the index, but its content has changed since. */
+  /**
+   * On disk and known to the index, but its content has changed since, or its
+   * row was written by another schema version.
+   */
   readonly stale: number;
   /** On disk and not indexed — never seen, or lost to a failed run. */
   readonly unindexed: number;
@@ -41,6 +46,13 @@ export interface IndexFreshness {
   readonly deleted: number;
   /** `stale + unindexed + deleted` — what both surfaces report as `stale_files`. */
   readonly total: number;
+  /**
+   * Files whose content the index has, but whose edges are waiting to be
+   * resolved again after another file changed (`graph/importer-repair.ts`).
+   * Not part of `total`: the file itself is not behind, and a search over it is
+   * right. What may be wrong is an answer drawn from edges.
+   */
+  readonly pendingEdgeRepairs: number;
   /**
    * Indexable files this walk found, whatever their index state — the
    * denominator the three counts above are drawn against.
@@ -51,6 +63,27 @@ export interface IndexFreshness {
    * a bare count with nothing to compare it to.
    */
   readonly walked: number;
+  /**
+   * Every path behind the three counts, sorted and uncapped. The status
+   * surfaces publish {@link stalePathsSample} of this, not the lists themselves.
+   */
+  readonly paths: StalePaths;
+}
+
+/**
+ * How many paths per category the status surfaces print. An index built for a
+ * different project root counts thousands of files on each side (D048), and a
+ * status report that long would bury the fields above it.
+ */
+export const STALE_PATHS_CAP = 20;
+
+/** The first {@link STALE_PATHS_CAP} paths of each category, for publishing. */
+export function stalePathsSample(freshness: IndexFreshness): StalePaths {
+  return {
+    changed: freshness.paths.changed.slice(0, STALE_PATHS_CAP),
+    unindexed: freshness.paths.unindexed.slice(0, STALE_PATHS_CAP),
+    deleted: freshness.paths.deleted.slice(0, STALE_PATHS_CAP),
+  };
 }
 
 /**
@@ -69,21 +102,27 @@ export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<
   const currentFiles = await walkProject(config);
   const onDisk = new Map(currentFiles.map((e) => [e.relativePath, e.mtime]));
 
-  const rows = await db.selectFrom('files').select(['path', 'mtime']).execute();
+  const rows = await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute();
   const indexed = new Map(rows.map((r) => [r.path, r.mtime]));
+  // A row another schema version wrote counts as changed: its content may be
+  // current and its shape is not this version's (D142). An index run queues
+  // the same rows, so what is counted here is what a run acts on.
+  const writtenByAnotherVersion = new Set(
+    rows.filter((r) => r.written_by !== CURRENT_SCHEMA_VERSION).map((r) => r.path),
+  );
 
-  let stale = 0;
-  let unindexed = 0;
+  const changedPaths: string[] = [];
+  const unindexedPaths: string[] = [];
   for (const [path, diskMtime] of onDisk) {
     const manifestMtime = manifest[path];
     const storedMtime = indexed.get(path);
     // Absent from either record means it is not in the index: never walked
     // before, or walked and then lost when its parse or write failed.
     if (manifestMtime === undefined || storedMtime === undefined) {
-      unindexed++;
+      unindexedPaths.push(path);
       continue;
     }
-    if (diskMtime > manifestMtime || diskMtime > storedMtime) stale++;
+    if (diskMtime > manifestMtime || diskMtime > storedMtime || writtenByAnotherVersion.has(path)) changedPaths.push(path);
   }
 
   // A path recorded by either side but no longer on disk. Deduplicated: the
@@ -93,10 +132,16 @@ export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<
   for (const path of indexed.keys()) if (!onDisk.has(path)) gone.add(path);
 
   return {
-    stale,
-    unindexed,
+    stale: changedPaths.length,
+    unindexed: unindexedPaths.length,
     deleted: gone.size,
-    total: stale + unindexed + gone.size,
+    total: changedPaths.length + unindexedPaths.length + gone.size,
+    pendingEdgeRepairs: await countPendingEdgeRepairs(db),
     walked: onDisk.size,
+    paths: {
+      changed: changedPaths.sort(),
+      unindexed: unindexedPaths.sort(),
+      deleted: [...gone].sort(),
+    },
   };
 }

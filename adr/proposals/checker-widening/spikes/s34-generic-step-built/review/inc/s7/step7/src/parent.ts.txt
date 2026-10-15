@@ -1,0 +1,2 @@
+export * from './grand.js';
+export { Grand as Parent } from './grand.js';

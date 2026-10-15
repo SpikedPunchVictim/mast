@@ -1,0 +1,31 @@
+[ 'agree', 'wrong', 'lacks', 'extra', 'unjudged' ]
+B1 subset 204 { 'lacks -> agree': 184, 'lacks -> lacks': 20 }
+all moves { 'lacks -> agree': 196 }
+newly wrong 0 []
+lacks->agree outside B1 12
+src/vs/platform/agentHost/common/openSessionLink.ts:buildOpenSessionLinkForChatResource > src/vs/base/common/uri.ts:URI.toString
+src/vs/platform/agentHost/common/openSessionLink.ts:buildOpenSessionLinkUri > src/vs/base/common/uri.ts:URI.toString
+src/vs/platform/agentHost/node/agentService.ts:AgentService._restoreSessionState > src/vs/base/common/uri.ts:URI.toString
+src/vs/platform/agentHost/node/gitDiffContent.ts:buildGitBlobUri > src/vs/base/common/uri.ts:URI.toString
+src/vs/server/node/webClientServer.ts:WebClientServer._handleRoot > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/api/browser/mainThreadChatSessions.ts:MainThreadChatSessions.$onDidCommitChatSessionItem > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/api/common/extHostNotebook.ts:ExtHostNotebookController.$acceptDocumentAndEditorsDelta > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/api/node/extHostMcpNode.ts:McpHTTPHandleNode._fetchInternal > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/actions/chatDeveloperActions.ts:uriReplacer > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/chat/browser/voiceClient/voiceToolDispatchService.ts:VoiceToolDispatchService._resolveSession > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/tasks/common/problemCollectors.ts:StartStopProblemCollector.processLineInternal > src/vs/base/common/uri.ts:URI.toString
+src/vs/workbench/contrib/tasks/common/problemCollectors.ts:WatchingProblemCollector.processLineInternal > src/vs/base/common/uri.ts:URI.toString
+B1 still lacking 20 {
+  'URI.toString res=this_method steps=["delegate","createModel()","sessionResource"]': 1,
+  'URI.toString res=this_method steps=["toResource()"]': 1,
+  'URI.toString res=static_method steps=["generateCellOutputUriWithIndex()"]': 1,
+  'URI.with res=static_method steps=["getOriginalUri()"]': 1,
+  'URI.toString res=static_method steps=["getOriginalUri()"]': 1,
+  'URI.toString res=this_method steps=["widgetRef()","viewModel","model","sessionResource"]': 2,
+  'URI.toString res=static_method steps=["getCanonicalUri()"]': 1,
+  'URI.toString res=this_method steps=["_resolveBackendSession()"]': 2,
+  'URI.toString res=static_method steps=["uri()"]': 6,
+  'URI.toString res=parameter_type steps=["toResource()"]': 1,
+  'URI.with res=parameter_type steps=["toResource()"]': 1,
+  'URI.toString res=this_method steps=["_pathToUri()"]': 2
+}

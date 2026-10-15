@@ -1,0 +1,62 @@
+s60: D187 fixed (an intersection is no longer read as its first class where a part after it may change the member), measured on vscode, 2026-10-14.
+
+THE CHANGE   [measured: diff]
+  src/ast/extractors/typescript.ts, classSideOf, the `intersection_type` branch.  After the first part that names a class is chosen, the
+  parts after it are looked at; the type is read as NO class when
+    (a) any later part is `any` / `never`, or writes a member out whose type is `any` / `never` (`Holder & { tool: any }`), or
+    (b) the chosen part is `Pick<..>` / `Omit<..>` (the library's, also inside Readonly/Required/Partial/NonNullable or parentheses) and
+        any part follows it (`Omit<Holder, 'tool'> & { tool: Other }`).
+  New helpers typesAMemberAsNothing, dropsMembers.  Every reader of an annotation's class goes through classSideOf (annotationTypeName,
+  instanceNameOf, instanceNameIn), so one change closes: a parameter, a `this` parameter, a constructor parameter property, a class field
+  binding (`this.x`), a local constant read from a parameter (`const t = x.tool`), and a member's declared type (declaredTypeIn, for
+  `o.field.tool.run()`).  Schema stays 1.4.0; no writer change.
+  WHAT THE COMPILER SAYS   [measured: TypeScript 5.9.3 checker, getResolvedSignature, scratch program in $T/d187/tsc/probe.mjs]
+    Holder & { tool: Other }          x.tool.run()  -> Tool.run   (type Tool & Other: the first class's signature; AGREES with the old read)
+    Holder & Extra (named, retypes)   x.tool.run()  -> Tool.run   (same)
+    Omit<Holder,'tool'> & { tool: Other }           -> Other.run  (old read: Tool.run, WRONG)
+    Holder & { tool: any }                          -> no target  (type any; old read: Tool.run, WRONG)
+    Holder & { tool: never }                        -> no target  (type never)
+    Holder & { extra: number }        x.tool.run()  -> Tool.run   (unchanged, still read)
+    differing signatures (Tool.runT(a: string) vs Other.runT(a: number)) pick by argument type: Other.runT(1).  Not handled; unchanged.
+  The first attempt, "null when any later part writes members out", was RED against 6 existing tests: it lost reads the compiler
+    agrees with (`Wrapper & { run(): string }` -> Wrapper.run, `ReqH & BinH & { extra(): void }`).  Dropped for the narrower rule above.
+  WHAT IT PRODUCES: NO edge for the wrong shapes, not `Other.run`.  The alias path (`type P = Omit<Holder,'tool'> & { tool: Other }`,
+    `interface I extends Omit<..> { tool: Other }`, a field of such an alias) already resolves to Other.run and is unchanged [measured, probe].
+  Pins, src/indexer/__tests__/intersection-retyped-member-edges.test.ts:
+    "reads no class out of a parameter, a constant, a field or `this` typed so"  RED before the fix [measured]: 11 stored edges to
+      Tool.run for omitParam, pickParam, anyParam, neverParam, wrappedOmit, parenthesised, threeParts, aConstant, fromAny, withThis,
+      User.viaField.
+    "still reads the class where no part types a member again"  a GUARD: passes before and after.
+  The destructured parameter (`{ tool }: Omit<..> & {..}`) stays unread (parameterSources skips an intersection): already pinned by
+    local-binding-chain-edges.test.ts 'stores no edge where a comment, an await or an intersection says the type is another'.
+  pnpm gate [measured]: exit 0, 174 test files, 2,938 tests passed (2 new).
+
+HOW IT WAS RUN
+  index:  node dist/cli/index.js index $T/vscode-ref --state-dir $T/d187/state-vscode  (10,180 files indexed, 397,108 ms).  State deleted.
+  score:  node --max-old-space-size=12000 eval-suite/graph-scorecard.mjs run --root $T/vscode-ref --tsconfig src/tsconfig.json
+          --db $T/d187/state-vscode/graph.db --label D187 --out $T/d187/vscode.json   (68,837 ms, peak rss 2,162 MB; corpus_hash
+          bb7a264f... equals the baseline's).
+  compare: node eval-suite/graph-scorecard.mjs compare $T/d218/vscode.json $T/d187/vscode.json.  compare.out.txt = its output, ANSI stripped, paths as $T.
+  The baseline was checked: the D178 card (s56) has agree 210,770 / wrong 249 / lacks 25,330, and this run differs from it only in the pair below.
+
+RESULT   [measured]
+  edge: POTENTIAL_CALL   agree 210,770 -> 210,769 (-1)   wrong 249 -> 249 (0)   lacks 25,330 -> 25,331 (+1)   extra 0 -> 0
+  parameter_type:        agree 17,286 (-1 against s56), wrong 89 (0).   Verdict line: "FAIL: 1 that agreed no longer do, 0 newly wrong".
+  `wrong` did not fall: no scored wrong pair is of this shape.  The wrong shape does not occur in a scored vscode call.
+  The one pair that left `agree` (agree -> lacks):
+    src/vs/workbench/contrib/terminalContrib/links/browser/terminalLinkResolver.ts:TerminalLinkResolver.resolveLink
+      -> src/vs/platform/terminal/common/terminal.ts:ITerminalBackend.getWslPath
+    line 27: processManager: Pick<ITerminalProcessManager, 'initialCwd' | 'os' | 'remoteAuthority' | 'userHome'>
+                              & { backend?: Pick<ITerminalBackend, 'getWslPath'> }
+    line 78: processManager.backend.getWslPath(...)
+    This is D187's own shape: `Pick` dropped `backend`, a later part supplies it.  The old read took `backend` from
+    ITerminalProcessManager, which declares it as an ITerminalBackend too, so the edge agreed BY COINCIDENCE of the two types.  It cannot
+    be kept without keeping the wrong shape: the extractor has no member name at this point, and the two cases are the same syntax.
+    [inferred from code: ITerminalProcessManager.backend being an ITerminalBackend; not opened beyond line 27 and 78 of the use.]
+
+NOT MEASURED
+  - Any corpus other than vscode; the wrong shape's rate anywhere (0 scored on vscode).
+  - Member-aware reading (Omit/Pick key lists against the later parts' names) that would give Other.run and keep the pair above.
+  - `Holder & { other: any }` read for `x.tool` loses an edge that was right (the rule has no member name); not probed on a corpus.
+  - Tool & Other with differing signatures (Other.runT(1)), left as before.
+  - The checker pass (`mast index --checker`) was not run.

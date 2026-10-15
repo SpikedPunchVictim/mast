@@ -1,0 +1,5 @@
+import { A } from './t.js';
+import type { B } from './t.js';
+export const first = (c: A | B): boolean => c instanceof A;
+export const second = (c: A | B): void => { c.own(); };
+export class K { constructor(private readonly c: A | B) {} isA(): boolean { return this.c instanceof A; } run = (): void => { this.c.own(); }; }

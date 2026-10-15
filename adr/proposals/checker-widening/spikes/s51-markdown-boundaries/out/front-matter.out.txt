@@ -1,0 +1,22 @@
+vscode-ref md 342 front matter 120 line-1 --- unclosed 0 odd 4
+    extensions/copilot/test/simulation/fixtures/codeMapper/product-icons-mixed.md lines 8 hash 2 nonYaml 0
+    extensions/copilot/test/simulation/fixtures/codeMapper/product-icons-sorted.md lines 8 hash 2 nonYaml 0
+    .github/prompts/find-issue.prompt.md lines 10 hash 1 nonYaml 0
+    .github/prompts/find-duplicates.prompt.md lines 12 hash 1 nonYaml 0
+n8n-ref md 583 front matter 41 line-1 --- unclosed 0 odd 0
+nest-ref md 44 front matter 0 line-1 --- unclosed 0 odd 0
+directus-ref md 97 front matter 15 line-1 --- unclosed 0 odd 15
+    .changeset/fresh-pugs-render.md lines 3 hash 0 nonYaml 1
+    .changeset/fine-apes-pump.md lines 3 hash 0 nonYaml 1
+    .changeset/mssql-request-queue.md lines 4 hash 0 nonYaml 2
+    .changeset/violet-jokes-shave.md lines 3 hash 0 nonYaml 1
+    .changeset/shy-rockets-smile.md lines 3 hash 0 nonYaml 1
+    .changeset/witty-onions-wait.md lines 3 hash 0 nonYaml 1
+    .changeset/ripe-pugs-stand.md lines 5 hash 0 nonYaml 3
+    .changeset/thick-jobs-raise.md lines 11 hash 0 nonYaml 9
+    .changeset/purple-boxes-bake.md lines 3 hash 0 nonYaml 1
+    .changeset/markdown-view-toggle-active.md lines 3 hash 0 nonYaml 1
+    .changeset/registry-chat-tools.md lines 4 hash 0 nonYaml 2
+    .changeset/twelve-melons-teach.md lines 3 hash 0 nonYaml 1
+mast md 1893 front matter 123 line-1 --- unclosed 0 odd 0
+arch md 1529 front matter 1170 line-1 --- unclosed 0 odd 0

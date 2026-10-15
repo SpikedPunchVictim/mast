@@ -1,0 +1,7 @@
+import { Model, Svc } from './a';
+const Thing = Svc;
+const inst = new Model();
+export class User {
+  f(this: typeof Thing): void { this.s1(); }
+  g(this: typeof inst): void { this.m1(); }
+}

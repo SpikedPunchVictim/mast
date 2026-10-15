@@ -1,0 +1,4 @@
+import { Tool } from './types.js';
+export type Ctor<T> = new (...args: any[]) => T;
+export class ContainerClass { get<T>(type: Ctor<T>): Tool { return new type() as never; } }
+export const Container = new ContainerClass();

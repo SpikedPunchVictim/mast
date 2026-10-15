@@ -1,0 +1,12 @@
+import { Tool, Other } from './tool.js';
+export declare class Decl {
+  make(): Tool;
+  static create(): Decl;
+  later(): Promise<Tool>;
+  over(a: string): Tool;
+  over(a: number): Other;
+  self(): this;
+  readonly prop: Tool;
+  fn: () => Tool;
+}
+export declare namespace DN { class Inner { make(): Tool; } }

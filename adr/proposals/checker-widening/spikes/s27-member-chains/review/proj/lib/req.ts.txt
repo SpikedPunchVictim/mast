@@ -1,0 +1,2 @@
+import { Tool } from './tool';
+export class Req { user: Tool = new Tool(); }

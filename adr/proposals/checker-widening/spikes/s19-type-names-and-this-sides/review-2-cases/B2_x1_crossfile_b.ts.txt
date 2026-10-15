@@ -1,0 +1,15 @@
+import { Model } from './a';
+import { Model as Alias } from './a';
+import * as ns from './a';
+import Def from './a';
+import type { Model as TM } from './a';
+export class User {
+  f(this: typeof Model): void { this.s1(); }
+  g(this: typeof Alias): void { this.s2(); }
+  h(this: Model): void { this.m1(); }
+  i(this: typeof ns.Model): void { this.s3(); }
+  j(this: typeof Def): void { this.d1(); }
+  k(this: InstanceType<typeof Alias>): void { this.m2(); }
+  l(this: typeof TM): void { this.s4(); }
+}
+export function free(this: typeof Model): void { this.s5(); }

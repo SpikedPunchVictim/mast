@@ -1,0 +1,20 @@
+## member_types ARG
+src/di.ts:C(class).get() is ARG0 src/di.ts:C (class)
+## mast call edges vs compiler (file src/use.ts)
+ownTypeParameter  src/use.ts:4 -> src/di.ts:Box.open@3  ok
+twoConstructors  src/use.ts:5 -> src/di.ts:C.both@4  ok
+twoSignatures  src/use.ts:6 -> src/di.ts:make@7  ok
+thisTakesNoPosition  src/use.ts:7 -> src/types.ts:Tool.run@1  ok
+thisTakesNoPosition  src/use.ts:7 -> src/di.ts:C.get@4  ok
+twoCalls  src/use.ts:8 -> src/types.ts:Tool.run@1  ok
+twoCalls  src/use.ts:8 -> src/di.ts:C.get@4  ok
+twoCalls  src/use.ts:8 -> src/types.ts:Different.run@3  ok
+defaulted  src/use.ts:9 -> src/di.ts:C.dflt@4  ok
+defaulted  src/use.ts:9 -> src/types.ts:Tool@1  ok
+defaultedAlone  src/use.ts:10 -> src/di.ts:C.dflt@4  ok
+defaultedConst  src/use.ts:11 -> src/types.ts:Tool@1  ok
+defaultedConst  src/use.ts:11 -> src/di.ts:C.dflt@4  ok
+getWithNew  src/use.ts:12 -> src/types.ts:Other.run@2  ok
+getWithNew  src/use.ts:12 -> src/di.ts:C.get@4  ok
+getWithNew  src/use.ts:12 -> src/types.ts:Tool@1  ok
+defaultedUndefined  src/use.ts:13 -> src/di.ts:C.dflt@4  ok

@@ -1,0 +1,5 @@
+import type { Tool } from './lib.js';
+import { Other } from './lib.js';
+const Tool = Other;
+export function typeOnlyConstForm(): void { const c = new Tool(); c.build(); }
+export function typeOnlyDirect(): void { new Tool().build(); }

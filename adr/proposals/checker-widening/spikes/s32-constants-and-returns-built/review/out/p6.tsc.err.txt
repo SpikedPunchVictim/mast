@@ -1,0 +1,4 @@
+DIAG src/use.js:3 TS7006 Parameter 'made' implicitly has an 'any' type.
+DIAG src/use.js:4 TS18048 'made' is possibly 'undefined'.
+DIAG src/use.js:5 TS7006 Parameter 'make' implicitly has an 'any' type.
+DIAG src/use.ts:9 TS1184 Modifiers cannot appear here.

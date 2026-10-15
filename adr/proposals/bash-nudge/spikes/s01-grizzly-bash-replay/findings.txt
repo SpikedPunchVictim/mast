@@ -1,0 +1,87 @@
+s01 findings - M8 Bash nudge. 2026-10-15. Labels: [measured] [inferred] [unmeasured]. Registered kill criteria in PREREGISTRATION.txt.
+
+VERDICT
+  Class (a) (recursive identifier grep/rg -> mast_search): KILLED by registered criterion K2. On 150 replayed calls mast_search returned
+  7.04x the chars of the shell (2,626,993 vs 373,169) and was smaller in 13 of 150. Steering a recursive identifier grep to mast_search
+  costs tokens; it does not save them. The nudge as proposed for class (a) should not be built.
+  A narrower result for class (a) is possible but is a mast_search output change (or steering to mast_callers), not a hook: see "what is left".
+  Class (b) (cat of a large .md): the gain is real in the earlier backtest, applies to 4.77% of Bash chars here, but costs +1 call and
+  its size is inferred, not measured on this population. Not killed; not proven either.
+  K1, K3, K4 were not triggered. K4 is weak (n=23).
+
+DATA   [measured]
+  110,149 Bash calls, 268,335,398 result chars, six grizzly project dirs (5 with Bash calls: exp 34,872; pl 33,426; sv 21,634; wip 18,801;
+  platform 1,416; platform-typescript 0). 3 calls without a result. Full commands used (no 300-char cut).
+  Concentration: class (a) fires come from 18 (project, session) pairs and 2,886 of 3,702 are inside subagent transcripts; class (b)
+  from 14 pairs. n is large in calls but small in independent sessions: a handful of orchestration sessions drive it.
+
+Q1 SHARE   [measured; matcher = matcher.py]
+  class (a) strict: 3,702 calls = 3.36% of Bash calls, 9,248,723 chars = 3.45% of Bash chars. median result 1,621 chars (p10 212, p90 5,891, max 27,686).
+  class (a) loose (any 4+ char word): 4,980 calls, 12,134,230 chars = 4.52%.
+  class (b) cat of one .md: 1,705 calls; with result >= 6,000 chars: 1,000 calls = 0.91% of calls, 12,794,407 chars = 4.77%; median 11,478.
+    (997 in matched.jsonl because 3 also satisfy class (a) and are filed once; 173 are under arch/.)
+  K1 (matched < 2% of Bash chars): not triggered. Combined ceiling is about 8.2% of Bash chars before any mast cost [inferred: sum of the two].
+  What the ceiling means: result chars are 100% of what these calls returned; the saving can only be a fraction.
+
+Q2 FALSE FIRES   [measured by reading 40 calls chosen by random.Random(8); judgment]
+  0 of 40 were not a code search (K3 bar 25%: not triggered; 95% upper bound for 0/40 is about 7%, rule of three).
+  Wrong-tool-for-mast cases are a separate thing [measured, automatic, over all 3,702]: 143 name a single file as the only operand (recursive
+  flag but one file), 102 carry -A/-B/-C context lines, 589 are `-l` (file list only), 1,094 use an alternation. mast_search does not return
+  those shapes (context lines of one known file; a bare file list).
+
+Q3 COST, class (a)   [measured on 150 calls sampled by random.Random(8) from the 3,685 whose cwd is a main grizzly checkout; 17 excluded as worktrees/other]
+  shell = recorded transcript chars (rtk may already have condensed them, so this is a LOWER bound on shell output: it favours mast being
+  smaller, and mast is still larger).
+  mast = `mast query mast_search {"query": <tokens joined by space>} --json` (the MCP text), default limit 10, no path filter, on a clone
+  checked out at origin/HEAD's last commit before the call (the call's real branch is not recoverable; sessions on feature branches or with
+  uncommitted work are approximated).
+  total shell 373,169  | total mast_search 2,626,993 | ratio 7.04
+  median shell 1,675.5 | median mast_search 14,947
+  mast smaller in 13 of 150. By recorded shell size: <500 n=29 mast smaller 0/29; 500-1,500 n=44 0/44; 1,500-4,000 n=43 9/43; >=4,000 n=34 4/34.
+  Why: mast_search returns up to 10 chunks with their bodies; a grep returns one line per hit. A one-token lookup is a pointer; mast answers
+  with content.
+  Secondary, NOT registered as the primary [measured, but chosen after seeing the above]: mast_callers on the 99 single-token calls:
+  total 159,695 vs shell 223,684 for those calls; median 344 vs 1,333; smaller in 65 of 99. But callers answers a different question (call
+  sites; not declarations, types, string or config uses). Only 3 of the 99 patterns ended with `(`, i.e. asked for call sites. Taking the
+  smaller of the two post hoc gives 153,305 vs 223,684: an oracle, not an achievable policy.
+  Shell re-run in the clone (cross-check): 98 of 150 returned no hits at the checked-out commit (branch/uncommitted-work drift and node_modules
+  absent from a clone), so the re-run is unusable as a second shell number; on the 52 that reproduce the raw shell output totals 135,782 vs mast 961,572.
+
+Q4 NEED   [measured, weak: n=23 determined]
+  Rule: a call is determined if the session's next call names a file the shell hit; served if that file is in mast's top 10.
+  23 determined, 15 served (65%); 127 undetermined (no hits reproduced at the clone, or the next call names none). K4 not triggered, but 127
+  of 150 are unresolved, so this proves nothing in either direction. Over the 52 reproducible calls: shell top-hit file is in mast's top 10 in 29, and some hit file in 45.
+
+Q5 CALLS AND TIME
+  Calls [inferred from the design]: a fire replaced by one mast call is call-neutral; the files mast points to still have to be read if the
+  shell hit lines were needed, so calls cannot fall and may rise. Not measured (no agent was run under a nudge).
+  Wall-clock [measured for the shell side only]: recorded tool latency (tool_use to tool_result): all Bash median 1.41 s, p90 15.6 s;
+  class (a) median 1.41 s, p90 5.3 s; class (b) >=6k median 1.06 s. These are already fast: there is little time to save per call.
+  The mast call under a live MCP server was not timed; one CLI call on a warm clone took about 1.1 s including node start-up [one observation].
+  Model time spent reading result chars is real but unmeasured; chars are only a proxy, and 7x more chars is the wrong direction for it.
+
+CLASS (b), re-used from s03   [citations verified against s03's estimate.out.txt]
+  estimate.out.txt section E: whole-file reads of files >= 6,000 chars: 45 (6-12k) + 28 (>12k) = 73 calls; recorded 382,924 + 416,237 = 799,161
+  chars -> counterfactual 79,383 + 64,402 = 143,785; cf larger in 3 + 4 = 7 of 73. Section J rule 1: net 655,376 chars saved = 14.1% of s03's
+  computable chars, at +1 call each. The counterfactual = outline + ONE median section, i.e. it assumes the reader needs one section.
+  Applied here [inferred, not measured]: if the ~82% reduction (799K -> 144K) held on this population's 997 large cats (12.76M chars), the
+  saving would be about 10.5M chars, about 3.9% of all Bash chars, at +1 call per cat. That extrapolation rests on s03's 73-call set and on
+  one-section-is-enough. Where the session reads the whole file (e.g. a spec to review) mast saves nothing.
+  Behavioural caveat: a nudge only fires after the agent decided to cat; whether it would choose outline+section is unmeasured.
+
+WHAT IS LEFT / DECISION INPUT
+  - Class (a) nudge to mast_search: no. Dead by the registered bar; add to FINDINGS.md section 3 if the user agrees (not edited here).
+  - If anything, the better target is the OUTPUT of mast_search for a single-identifier query (a lean pointer mode, ~100-150 chars/hit), which
+    is a mast change and a separate pre-registration; this spike measured only the default output.
+  - Class (b) could be nudged alone; the evidence is s03 plus an inferred ~3.9% ceiling; it is the only candidate with a measured sign.
+
+COULD NOT CHECK / LIMITS
+  - Whether agents obey a nudge; the actual tokens (chars only); rtk condensing is not undone (recorded numbers are lower bounds on the shell).
+  - The real branch/working tree of each session (replay at origin/HEAD history); 98 of 150 shell re-runs did not reproduce.
+  - mast_search with a smaller limit or restricted by the shell's path operands (not applied: the nudge cannot know them). A path-scoped search
+    would shrink mast's output somewhat but not 7x.
+  - Calls saved/added end-to-end and wall-clock of mast under a live server.
+  - Class (b): whether the large cats were whole-file needs; only s03's arch-scope sample was replayed.
+  - Independence: 18 sessions drive class (a); per-call win counts overstate effective n.
+  - The 40-call false-fire read is single-reader judgment.
+  - Overlap: Bash calls that use `rtk proxy` prefixes were matched after stripping it; commands inside heredocs/`bash -c` strings were not parsed (matcher undercounts).

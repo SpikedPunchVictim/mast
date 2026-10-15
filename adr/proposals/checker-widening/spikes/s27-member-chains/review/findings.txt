@@ -1,0 +1,82 @@
+s27 review: the adversarial review of the member-chain change, made before it was committed
+(2026-10-11), against the build of the working tree as it stood then. Each finding below was
+run again by the author before anything was changed.
+
+What is here
+  proj/            the review's scratch project (16 files, stored as *.txt). 368 chained call
+                   sites by the review's own regex count; that count was not made again.
+  scripts/         probe.mjs (the compiler's target of every call), dump.sh, compare.mjs,
+                   table.mjs; scen.mjs with scenarios.mjs and scenarios2.mjs (60 edit sequences,
+                   incremental against full); mutate.mjs, mutscen.mjs, mutproj.mjs (32 one-line
+                   mutations); pins.mjs (the author's: seven of those mutations against the
+                   test file after the tests were added).
+                   Absolute paths are replaced with $T (the scratch root) and $R (the repo),
+                   so a script has to have them put back before it runs.
+  new.dump.txt     what the build under review stored for proj/
+  tsc.out.txt      what the compiler has for proj/
+  mutate-wide.out.txt, mutscen.out.txt   the review's mutation runs
+
+Wrong edges the review found (mast has an edge, the compiler another target or none)
+
+  W1  a field declared under a quoted name in a subclass     run again: yes. D179, fixed
+  W2  a field declared under a computed name in a subclass   run again: yes. D179, fixed
+  W3  a class merged with a namespace, static side           run again: yes. D180, fixed
+  W4  a receiver narrowed by `instanceof`                    not changed: the edge to the
+                                                             declared type's method on a
+                                                             narrowed receiver was accepted
+                                                             before this change (MAST_SPEC
+                                                             10.3.1)
+  W5  a field typed `Omit<Tool,'run'>` or `Pick<…>`          not run again, not changed: the
+                                                             call does not compile, and the
+                                                             same reading is used for a
+                                                             receiver with no chain
+  W6  a JavaScript class that sets `this.a` in a constructor run again: yes. D181, fixed
+      or types a field with JSDoc
+  W7  `{ tool: Tool } & Wrapper`, the object type first      run again: yes. D182, fixed
+
+  D179, D180, D181 and D182 each have a form with no chain in it that the build of f15c28a
+  already stored wrongly; the ledger rows quote that form.
+
+Lost edges: none found (the scratch project, and mast's own src at f15c28a: 1,241 edges
+before, 1,245 after, none lost). Not run again by the author; the corpus cards answer the
+same question on five corpora.
+
+Incremental against full: 60 edit sequences, none differ. Not run again by the author.
+
+I1  A state directory written by the build of f15c28a and then updated incrementally by
+    this build lacks the chain edge, its member_types row and its chain_reads row, with no
+    signal. Not run again. Not changed: both builds write schema 1.4.0, which is not
+    released, and the tables were added to it with no bump on purpose. A state directory
+    made before this change has to be rebuilt by hand.
+
+Code the test file did not pin (a mutation survived all tests, and the review's scratch
+material showed the behaviour is real). Each now has a test that the mutation fails,
+checked with scripts/pins.mjs:
+
+  M04  member types looked at after the first group     'places the call again when the type is
+                                                        rewritten and the caller (a-use) is in
+                                                        another batch than the holder'
+  M26  clearOutgoingEdges deletes member_types          'follows the chain in an incremental run
+  M31  the type in the member-type comparison            when the barrel a member's type comes
+                                                         through names another file'
+  M11  the chain in the key a placing is kept under     'keeps two chains of one caller apart,
+  M12  the instance side after the first step            reads an instance member after a static
+  M32  a method of the name stops the walk               one, and stops at a method of the name'
+  M20  only a class, an interface or an alias is stored 'stores no type for a member whose name
+                                                         is a function or an enum'
+
+Not resolved
+
+  M06, M13, M14, M19, M22, M23, M30 survive every test and changed nothing in the review's
+  60 sequences or its project: code that is redundant, or a case nobody constructed. Which
+  one is not known.
+
+  M15, M21, M24 change which chain_reads rows are stored. No test names those rows one by
+  one, and incremental still equalled full in all 60 sequences with each of them. Either
+  the rows are not needed for repair or the case that needs them was not constructed.
+
+  `isCall` and `awaited` on a member type, `called` and `awaited` on a chain step: nothing
+  sets them yet. They are for the next stage (a call in the chain).
+
+What the review did not check: the budgeted and query-time repair, `mast serve`, the MCP
+tools' output, performance, any corpus but mast's own src, and the spec and EVAL changes.

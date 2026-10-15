@@ -1,0 +1,5 @@
+export class Tool { run(): void {} }
+export class Other extends Tool { override run(): void {} }
+export class Holder { tool!: Tool; }
+export interface Runner { next(): IteratorResult<Tool>; [Symbol.iterator](): any; return(v: any): any; throw(e: any): any; }
+export interface Callable { (): void; extra?: Tool }

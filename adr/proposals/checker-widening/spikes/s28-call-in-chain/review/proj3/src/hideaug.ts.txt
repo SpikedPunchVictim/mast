@@ -1,0 +1,5 @@
+import { Other } from './tool.js';
+declare module './hide.js' {
+  interface AugSub { make(): Other }
+}
+export {};

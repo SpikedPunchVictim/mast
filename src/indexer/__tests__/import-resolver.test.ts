@@ -47,6 +47,85 @@ describe('import resolver (§13.7)', () => {
     expect(r).toEqual({ resolvedPath: 'src/types.ts', isExternal: false });
   });
 
+  // D110. NodeNext source writes the output extension after an alias too.
+  it('resolves an alias written with a .js extension to its TypeScript source', () => {
+    write(root, 'tsconfig.json', JSON.stringify({
+      compilerOptions: { baseUrl: '.', paths: { '@app/*': ['src/*'] } },
+    }));
+    write(root, 'src/audit.service.ts', 'export class AuditService {}');
+
+    const r = getImportResolver(root).resolve('@app/audit.service.js', 'src/a.ts');
+
+    expect(r).toEqual({ resolvedPath: 'src/audit.service.ts', isExternal: false });
+  });
+
+  it('does not resolve an alias written with a .js extension to a directory of that stem', () => {
+    write(root, 'tsconfig.json', JSON.stringify({
+      compilerOptions: { baseUrl: '.', paths: { '@app/*': ['src/*'] } },
+    }));
+    write(root, 'src/audit/index.ts', 'export class AuditService {}');
+
+    const r = getImportResolver(root).resolve('@app/audit.js', 'src/a.ts');
+
+    expect(r.resolvedPath).toBeNull();
+  });
+
+  // D087. A monorepo's root tsconfig.json often holds only `references`, and
+  // each package declares its own aliases, usually the same `@/*`.
+  it('resolves an alias declared only in the importing package\'s tsconfig.json', () => {
+    write(root, 'tsconfig.json', JSON.stringify({ references: [{ path: './packages/app' }] }));
+    write(root, 'packages/app/tsconfig.json', JSON.stringify({
+      compilerOptions: { paths: { '@/*': ['./src/*'] } },
+    }));
+    write(root, 'packages/app/src/lib/a.ts', 'export const fn = 1;');
+
+    const r = getImportResolver(root).resolve('@/lib/a', 'packages/app/src/zc.ts');
+
+    expect(r).toEqual({ resolvedPath: 'packages/app/src/lib/a.ts', isExternal: false });
+  });
+
+  it('resolves the same alias to each package\'s own target', () => {
+    for (const pkg of ['one', 'two']) {
+      write(root, `packages/${pkg}/tsconfig.json`, JSON.stringify({
+        compilerOptions: { paths: { '@/*': ['./src/*'] } },
+      }));
+      write(root, `packages/${pkg}/src/lib/a.ts`, 'export const fn = 1;');
+    }
+    const resolver = getImportResolver(root);
+
+    const one = resolver.resolve('@/lib/a', 'packages/one/src/deep/zc.ts');
+    const two = resolver.resolve('@/lib/a', 'packages/two/src/zc.ts');
+
+    expect(one.resolvedPath).toBe('packages/one/src/lib/a.ts');
+    expect(two.resolvedPath).toBe('packages/two/src/lib/a.ts');
+  });
+
+  it('uses the root alias for a file whose nearer tsconfig.json declares no paths', () => {
+    write(root, 'tsconfig.json', JSON.stringify({
+      compilerOptions: { baseUrl: '.', paths: { '@app/*': ['src/*'] } },
+    }));
+    write(root, 'src/tools/tsconfig.json', JSON.stringify({ compilerOptions: { strict: true } }));
+    write(root, 'src/types.ts', 'export type T = number;');
+
+    const r = getImportResolver(root).resolve('@app/types', 'src/tools/run.ts');
+
+    expect(r).toEqual({ resolvedPath: 'src/types.ts', isExternal: false });
+  });
+
+  // Before D087 only the root tsconfig.json was read. Reading every one on the
+  // way up must not let a broken fixture file take its directory out of the index.
+  it('passes over a tsconfig.json that does not parse', () => {
+    write(root, 'tsconfig.json', JSON.stringify({
+      compilerOptions: { baseUrl: '.', paths: { '@app/*': ['src/*'] } },
+    }));
+    write(root, 'src/broken/tsconfig.json', '{ "compilerOptions": ');
+    write(root, 'src/types.ts', 'export type T = number;');
+
+    const r = getImportResolver(root).resolve('@app/types', 'src/broken/run.ts');
+
+    expect(r).toEqual({ resolvedPath: 'src/types.ts', isExternal: false });
+  });
+
   it('resolves a pnpm workspace package (bare and subpath)', () => {
     write(root, 'pnpm-workspace.yaml', "packages:\n  - 'pkgs/*'\n");
     write(root, 'pkgs/shared/package.json', JSON.stringify({ name: '@scope/shared' }));
@@ -56,6 +135,132 @@ describe('import resolver (§13.7)', () => {
     const resolver = getImportResolver(root);
     expect(resolver.resolve('@scope/shared', 'app/a.ts').resolvedPath).toBe('pkgs/shared/src/index.ts');
     expect(resolver.resolve('@scope/shared/util', 'app/a.ts').resolvedPath).toBe('pkgs/shared/util.ts');
+  });
+
+  // D100. A package's entry points name build output. The index holds the
+  // sources, so an import must land on the source the entry was built from,
+  // whether or not the build has been run.
+  describe('a workspace package whose entry points are build output', () => {
+    function workspacePackage(pkg: Record<string, unknown>): void {
+      write(root, 'pnpm-workspace.yaml', "packages:\n  - 'pkgs/*'\n");
+      write(root, 'pkgs/lib/package.json', JSON.stringify({ name: '@scope/lib', ...pkg }));
+    }
+
+    it('resolves `main` to its source once the package has been built', () => {
+      workspacePackage({ main: 'dist/index.js', types: 'dist/index.d.ts' });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/dist/index.js', 'exports.s = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/index.ts');
+    });
+
+    it('resolves an entry that is a built declaration file to its source, not to the declaration', () => {
+      workspacePackage({ types: 'dist/index.d.ts' });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/dist/index.d.ts', 'export declare const s: number;');
+
+      const r = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/index.ts');
+    });
+
+    it('resolves a `main` built into a format directory (dist/cjs) to its source', () => {
+      workspacePackage({ main: 'dist/cjs/index.js', module: 'dist/esm/index.js' });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/dist/cjs/index.js', 'exports.s = 1;');
+      write(root, 'pkgs/lib/dist/esm/index.js', 'export const s = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/index.ts');
+    });
+
+    it('resolves a `main` that is not named index, built or not', () => {
+      workspacePackage({ main: 'dist/di.js' });
+      write(root, 'pkgs/lib/src/di.ts', 'export const s = 1;');
+      const unbuilt = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      write(root, 'pkgs/lib/dist/di.js', 'exports.s = 1;');
+      const built = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      expect([unbuilt.resolvedPath, built.resolvedPath]).toEqual(['pkgs/lib/src/di.ts', 'pkgs/lib/src/di.ts']);
+    });
+
+    it('resolves a subpath through `exports` to its source', () => {
+      workspacePackage({
+        main: 'dist/cjs/index.js',
+        exports: {
+          '.': { types: './dist/esm/index.d.ts', import: './dist/esm/index.js', require: './dist/cjs/index.js' },
+          './sandbox': { types: './dist/esm/expression-sandboxing.d.ts', import: './dist/esm/expression-sandboxing.js' },
+        },
+      });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/src/expression-sandboxing.ts', 'export const e = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib/sandbox', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/expression-sandboxing.ts');
+    });
+
+    // D119. Only the directories the build adds may be dropped on the way to
+    // `src/`; a directory that names the module may not, or every subpath
+    // without a source under `src/` ends at the package's root entry.
+    it('resolves a subpath whose source is outside `src/` to that source, not to the root entry', () => {
+      workspacePackage({
+        main: 'dist/index.js',
+        exports: { '.': './dist/index.js', './testing': { types: './dist/testing/index.d.ts', default: './dist/testing/index.js' } },
+      });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/testing/index.ts', 'export const t = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib/testing', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/testing/index.ts');
+    });
+
+    it('resolves a subpath that has no source to nothing, not to the root entry', () => {
+      workspacePackage({ main: 'dist/index.js', exports: { '.': './dist/index.js', './testing': './dist/testing/index.js' } });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib/testing', 'app/a.ts');
+
+      expect(r.resolvedPath).toBeNull();
+    });
+
+    it('resolves a subpath built into the format directory of the root entry to its source', () => {
+      workspacePackage({
+        main: 'build/src/index.js',
+        module: 'build/esm/index.js',
+        exports: { '.': './build/src/index.js', './testing': { import: './build/esm/testing/index.js', require: './build/src/testing/index.js' } },
+      });
+      write(root, 'pkgs/lib/src/index.ts', 'export const s = 1;');
+      write(root, 'pkgs/lib/src/testing/index.ts', 'export const t = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib/testing', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/testing/index.ts');
+    });
+
+    it('resolves a deep import of build output to its source', () => {
+      workspacePackage({ main: 'dist/index.js' });
+      write(root, 'pkgs/lib/src/util/foo.ts', 'export const f = 1;');
+      write(root, 'pkgs/lib/dist/util/foo.js', 'exports.f = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib/dist/util/foo', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/src/util/foo.ts');
+    });
+
+    it('keeps a `main` that has no source counterpart', () => {
+      workspacePackage({ main: 'lib/main.js' });
+      write(root, 'pkgs/lib/lib/main.js', 'exports.s = 1;');
+
+      const r = getImportResolver(root).resolve('@scope/lib', 'app/a.ts');
+
+      expect(r.resolvedPath).toBe('pkgs/lib/lib/main.js');
+    });
   });
 
   it('marks node built-ins and unknown packages external', () => {
@@ -101,6 +306,75 @@ describe('import resolver (§13.7)', () => {
     write(root, 'src/dual.js', 'export const d = 2;');
     const r = getImportResolver(root).resolve('./dual.js', 'src/a.ts');
     expect(r.resolvedPath).toBe('src/dual.ts');
+  });
+
+  // D131. A declaration file is what the compiler reads when no source sits
+  // beside it, and the walker indexes it like any other `.ts` file.
+  describe('a declaration file', () => {
+    it.each([
+      ['./types', 'src/types.d.ts'],
+      ['./types.js', 'src/types.d.ts'],
+      ['./types.mjs', 'src/types.d.mts'],
+      ['./types.cjs', 'src/types.d.cts'],
+    ])('resolves %s to the declaration file when no source exists', (specifier, declaration) => {
+      write(root, declaration, 'export interface Decl { a: number }');
+
+      const r = getImportResolver(root).resolve(specifier, 'src/a.ts');
+
+      expect(r).toEqual({ resolvedPath: declaration, isExternal: false });
+    });
+
+    it('resolves a directory to its index.d.ts', () => {
+      write(root, 'src/lib/index.d.ts', 'export interface Decl { a: number }');
+
+      const r = getImportResolver(root).resolve('./lib', 'src/a.ts');
+
+      expect(r.resolvedPath).toBe('src/lib/index.d.ts');
+    });
+
+    it.each([
+      ['src/types.d.ts'],
+      ['src/types/index.d.ts'],
+    ])('resolves an alias to %s', (declaration) => {
+      write(root, 'tsconfig.json', JSON.stringify({
+        compilerOptions: { baseUrl: '.', paths: { '@app/*': ['src/*'] } },
+      }));
+      write(root, declaration, 'export interface Decl { a: number }');
+
+      const r = getImportResolver(root).resolve('@app/types', 'src/a.ts');
+
+      expect(r).toEqual({ resolvedPath: declaration, isExternal: false });
+    });
+
+    it('prefers the source over the declaration file beside it', () => {
+      write(root, 'src/types.ts', 'export interface Decl { a: number }');
+      write(root, 'src/types.d.ts', 'export interface Decl { a: number }');
+
+      const r = getImportResolver(root).resolve('./types.js', 'src/a.ts');
+
+      expect(r.resolvedPath).toBe('src/types.ts');
+    });
+
+    // The compiler reads `x.d.ts` here. The graph is of code, and the code is
+    // in `x.js`: 209 of 393 such specifiers in ten repositories are this pair
+    // (adr/proposals/resolver-shapes/spikes/d131/).
+    it.each(['./lib', './lib.js'])('leaves %s on the JavaScript file a declaration file describes', (specifier) => {
+      write(root, 'src/lib.js', 'export function run() {}');
+      write(root, 'src/lib.d.ts', 'export function run(): void;');
+
+      const r = getImportResolver(root).resolve(specifier, 'src/a.ts');
+
+      expect(r.resolvedPath).toBe('src/lib.js');
+    });
+
+    it('prefers a declaration file over a directory of the same name', () => {
+      write(root, 'src/lib.d.ts', 'export interface Decl { a: number }');
+      write(root, 'src/lib/index.ts', 'export const x = 1;');
+
+      const r = getImportResolver(root).resolve('./lib', 'src/a.ts');
+
+      expect(r.resolvedPath).toBe('src/lib.d.ts');
+    });
   });
 
   it('returns null (not external) for an intra-repo import with no file on disk', () => {

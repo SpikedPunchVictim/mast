@@ -1,0 +1,15 @@
+import { Tool, Other, Holder, Both, Box, A, B, Deferred } from './types.js';
+export function make(): Tool { return new Tool(); }
+export function holder(a?: string): Holder { return new Holder(); }
+export function both(): Both { return new Both(); }
+export function boxed(): Box<Tool> { return new Box(); }
+export function ab(): A & B { return null!; }
+export function ba(): B & A { return null!; }
+export function partial(): Partial<Tool> { return {}; }
+export function inst(): InstanceType<typeof Other> { return new Other(); }
+export function nn(): NonNullable<Tool | undefined> { return new Tool(); }
+export function aw(): Awaited<Promise<Tool>> { return new Tool(); }
+export function excl(): Exclude<Tool | Other, Tool> { return null!; }
+export function extr(): Extract<Tool | Other, Other> { return null!; }
+export function rt(): ReturnType<typeof make> { return new Tool(); }
+export function deferred(): Deferred { return new Deferred(); }

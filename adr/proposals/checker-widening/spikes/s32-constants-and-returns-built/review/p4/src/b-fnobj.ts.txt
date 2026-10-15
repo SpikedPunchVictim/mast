@@ -1,0 +1,4 @@
+import { Other } from './types.js';
+export * from './makers.js';
+export const plain = Object.assign((): Other => new Other(), {});
+export const arrow: () => Other = () => new Other();

@@ -1,0 +1,22 @@
+## edges
+src/b-fnobj.ts:4	src/types.ts:Other@2	POTENTIAL_CALL construction from arrow
+src/makers.ts:2	src/types.ts:Tool@1	POTENTIAL_CALL construction from make
+src/makers.ts:3	src/types.ts:Tool@1	POTENTIAL_CALL construction from plain
+src/makers.ts:4	src/types.ts:Tool@1	POTENTIAL_CALL construction from arrow
+src/makers.ts:5	src/types.ts:Tool@1	POTENTIAL_CALL construction from twice
+src/types.ts:	src/types.ts:Other.run@2	PARENT_OF  from Other
+src/types.ts:	src/types.ts:Shape.run@3	PARENT_OF  from Shape
+src/types.ts:	src/types.ts:Tool.run@1	PARENT_OF  from Tool
+src/types.ts:	src/types.ts:Tool@1	EXTENDS  from Other
+src/types.ts:	src/types.ts:Wrap.of@4	PARENT_OF  from Wrap
+src/types.ts:	src/types.ts:Wrap.run@4	PARENT_OF  from Wrap
+src/types.ts:4	src/types.ts:Wrap@4	POTENTIAL_CALL construction from Wrap.of
+src/use.ts:10	src/makers.ts:plain@3	POTENTIAL_CALL import from v005
+src/use.ts:11	src/b-fnobj.ts:arrow@4	POTENTIAL_CALL import from v006
+src/use.ts:12	src/makers.ts:twice@5	POTENTIAL_CALL import from v007
+src/use.ts:6	src/makers.ts:make@2	POTENTIAL_CALL import from v001
+src/use.ts:7	src/makers.ts:make@2	POTENTIAL_CALL import from v002
+## member_types
+static src/types.ts:Wrap@4(class).of() is src/types.ts:Wrap@4 (class)
+## constant_types
+## chain_reads

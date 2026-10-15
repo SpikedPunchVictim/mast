@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../../store/config.js';
 import { runIndex, loadIndexMeta, writeIndexMeta } from '../../indexer/index.js';
-import { bootstrapState, wipeDerivedState, cleanupOrphanedVectorState } from '../startup.js';
+import { bootstrapState, clearDerivedState, cleanupOrphanedVectorState } from '../startup.js';
 import { assertServableIndex, NeverIndexedError } from '../server.js';
 import { initLockMarkers } from '../../store/lock.js';
+import { NewerIndexError } from '../../store/index-stamp.js';
+import { openDatabase } from '../../graph/db.js';
 
 // ---------------------------------------------------------------------------
 // Fixture
@@ -58,7 +60,7 @@ describe('startup ladder — state initialisation', () => {
     const oldMeta = loadIndexMeta(config.resolved_state_dir)!;
     writeIndexMeta(config.resolved_state_dir, {
       ...oldMeta,
-      schema_version: '0.0.0-stale',
+      schema_version: '0.0.1',
     });
 
     const stale = loadIndexMeta(config.resolved_state_dir);
@@ -112,34 +114,27 @@ describe('loadIndexMeta — tolerates removed index.json fields', () => {
 
 const NO_SEED = join(tmpdir(), 'mast-no-such-seed-dir');
 
-describe('wipeDerivedState', () => {
-  it('removes index-derived state but keeps config.json and lock markers', () => {
+describe('clearDerivedState', () => {
+  it('empties the index and removes the files beside it, and keeps config.json and lock markers', async () => {
     const stateDir = mkdtempSync(join(tmpdir(), 'mast-wipe-'));
     try {
-      // Derived state.
+      const db = openDatabase(stateDir);
+      await db.insertInto('files').values({ path: 'a.ts', language: 'typescript', mtime: 1 }).execute();
       mkdirSync(join(stateDir, 'lance'));
       mkdirSync(join(stateDir, 'embed_cache'));
-      writeFileSync(join(stateDir, 'graph.db'), 'x');
-      writeFileSync(join(stateDir, 'graph.db-wal'), 'x');
-      writeFileSync(join(stateDir, 'graph.db-shm'), 'x');
       writeFileSync(join(stateDir, 'file_manifest.json'), '{}');
-      // Preserved state. Only 'structure' is a real lock marker post-Stage-7.1
-      // (the 'vectors' lock type was removed with runEmbed, its only
-      // acquirer; IMPLEMENTATION_PLAN.md "Stage 7") — 'lance'/'embed_cache'
-      // stay in DERIVED_STATE_ENTRIES as orphan-cleanup targets per Stage 7
-      // design decision 3, asserted above.
       writeFileSync(join(stateDir, 'config.json'), '{}');
       writeFileSync(join(stateDir, 'structure'), '');
 
-      wipeDerivedState(stateDir);
+      clearDerivedState(stateDir);
 
+      const files = await db.selectFrom('files').select('path').execute();
+      await db.destroy();
+      expect(files).toEqual([]);
       expect(existsSync(join(stateDir, 'lance'))).toBe(false);
       expect(existsSync(join(stateDir, 'embed_cache'))).toBe(false);
-      expect(existsSync(join(stateDir, 'graph.db'))).toBe(false);
-      expect(existsSync(join(stateDir, 'graph.db-wal'))).toBe(false);
-      expect(existsSync(join(stateDir, 'graph.db-shm'))).toBe(false);
       expect(existsSync(join(stateDir, 'file_manifest.json'))).toBe(false);
-
+      expect(existsSync(join(stateDir, 'graph.db'))).toBe(true);
       expect(existsSync(join(stateDir, 'config.json'))).toBe(true);
       expect(existsSync(join(stateDir, 'structure'))).toBe(true);
     } finally {
@@ -160,25 +155,38 @@ describe('bootstrapState — schema-version guard', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('wipes derived state and flags a full reindex on schema mismatch', async () => {
+  // D243: startup runs in every server, and only the writer may empty the
+  // index. A reader that started while the writer rebuilt emptied it under the
+  // writer's run. The writer's own run empties it under the lock (`runIndex`,
+  // schema-guard.test.ts), and every read refuses the old rows until it has.
+  it('flags a full reindex on schema mismatch and leaves the index to the writer (D243)', async () => {
     const config = resolveConfig({ projectRoot: tmpDir });
     await runIndex(config, { incremental: false });
     const stateDir = config.resolved_state_dir;
-    expect(existsSync(join(stateDir, 'graph.db'))).toBe(true);
-
-    // Stamp the index with a stale schema version.
-    writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '0.0.0-stale' });
+    writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '0.0.1' });
 
     const { needsFullReindex } = await bootstrapState(config, NO_SEED);
 
     expect(needsFullReindex).toBe(true);
-    expect(existsSync(join(stateDir, 'graph.db'))).toBe(false);
-    expect(existsSync(join(stateDir, 'lance'))).toBe(false);
-    expect(existsSync(join(stateDir, 'file_manifest.json'))).toBe(false);
+    const db = openDatabase(stateDir);
+    const files = await db.selectFrom('files').select('path').execute();
+    await db.destroy();
+    expect(files).toEqual([{ path: 'math.ts' }]);
+  });
 
-    const meta = loadIndexMeta(stateDir)!;
-    expect(meta.schema_version).toBe(CURRENT_SCHEMA_VERSION);
-    expect(meta.last_indexed).toBeNull();
+  it('flags a full reindex when index.json cannot be read, and leaves the index to the writer (D128, D243)', async () => {
+    const config = resolveConfig({ projectRoot: tmpDir });
+    await runIndex(config, { incremental: false });
+    const stateDir = config.resolved_state_dir;
+    writeFileSync(join(stateDir, 'index.json'), '');
+
+    const { needsFullReindex } = await bootstrapState(config, NO_SEED);
+
+    expect(needsFullReindex).toBe(true);
+    const db = openDatabase(stateDir);
+    const files = await db.selectFrom('files').select('path').execute();
+    await db.destroy();
+    expect(files).toEqual([{ path: 'math.ts' }]);
   });
 
   it('is a no-op (no wipe, no reindex) when the schema matches', async () => {
@@ -190,6 +198,22 @@ describe('bootstrapState — schema-version guard', () => {
 
     expect(needsFullReindex).toBe(false);
     expect(existsSync(join(stateDir, 'graph.db'))).toBe(true);
+  });
+
+  // Last: it leaves the shared directory stamped by a version this one refuses.
+  it('refuses an index a newer mast built and leaves it as it was (D129)', async () => {
+    const config = resolveConfig({ projectRoot: tmpDir });
+    await runIndex(config, { incremental: false });
+    const stateDir = config.resolved_state_dir;
+    writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '9.9.0' });
+
+    await expect(bootstrapState(config, NO_SEED)).rejects.toThrow(NewerIndexError);
+
+    const db = openDatabase(stateDir);
+    const files = await db.selectFrom('files').select('path').execute();
+    await db.destroy();
+    expect(files).toEqual([{ path: 'math.ts' }]);
+    expect(loadIndexMeta(stateDir)?.schema_version).toBe('9.9.0');
   });
 });
 
@@ -335,6 +359,24 @@ describe('assertServableIndex — M6 Part A', () => {
 
       expect(() => assertServableIndex(config, {})).not.toThrow();
       expect(() => assertServableIndex(config, { noStartupReindex: false })).not.toThrow();
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  // Before D243 the startup clear emptied such an index and the check above
+  // refused it as never indexed. Nothing clears it at startup now, and with no
+  // startup reindex nothing would rebuild it, so it is refused as it stands.
+  it('refuses an index an older schema built when --no-startup-reindex is set (D243)', async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'mast-older-no-reindex-'));
+    try {
+      writeFileSync(join(tmpDir, 'math.ts'), MATH_SRC);
+      const config = resolveConfig({ projectRoot: tmpDir });
+      await runIndex(config, { incremental: false });
+      writeIndexMeta(config.resolved_state_dir, { ...loadIndexMeta(config.resolved_state_dir)!, schema_version: '0.0.1' });
+      await bootstrapState(config, NO_SEED);
+
+      expect(() => assertServableIndex(config, { noStartupReindex: true })).toThrow(/schema 0\.0\.1/);
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

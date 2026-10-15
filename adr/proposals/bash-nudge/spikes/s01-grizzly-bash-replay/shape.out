@@ -1,0 +1,17 @@
+a n 3702 sum 9248723 median 1621.5 p10 212 p90 5891 max 27686
+   [0,500) n=760 chars=170827
+   [500,1500) n=1009 chars=964352
+   [1500,4000) n=1256 chars=3188573
+   [4000,10000) n=563 chars=3385989
+   [10000,1000000000) n=114 chars=1538982
+b>=6k n 997 sum 12759017 median 11479 p10 7289 p90 20642 max 29701
+   [0,500) n=0 chars=0
+   [500,1500) n=0 chars=0
+   [1500,4000) n=0 chars=0
+   [4000,10000) n=309 chars=2470430
+   [10000,1000000000) n=688 chars=10288587
+class a with a single named file operand (recursive flag but one file): 143 with -A/-B/-C context: 102 files-only (-l): 589
+class a with an alternation pattern: 1094
+class b distinct sessions: 14 class a distinct sessions: 18
+class b under arch/ : 173 chars 2160344
+class a in subagent calls: 2886 class b: 797

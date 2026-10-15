@@ -1,0 +1,6 @@
+import { Sub5, ISub5, Sub5b } from './sub5.js';
+export function x1(s: Sub5) { s.fire(); }
+export function x2(s: ISub5) { s.ping(); }
+export function x3(s: Sub5b) { s.fire(); }
+export class H5 { private readonly _s = new Sub5(); go() { this._s.fire(); } }
+export class H5b { constructor(private readonly _s: Sub5) {} go() { this._s.fire(); } }

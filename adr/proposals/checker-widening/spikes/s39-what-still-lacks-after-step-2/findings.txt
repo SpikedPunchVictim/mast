@@ -1,0 +1,92 @@
+s39: why each call pair is still lacking after step 2 (build f2abfd0), n8n and vscode. 2026-10-12.
+
+HOW IT WAS RUN
+  n8n:    s1-cost-yield/run.mjs (80 tsconfig projects, --workspace-src --skip .) on an index of
+          the n8n copy (9d9e9bf9) made by the build of f2abfd0, then
+          s20-what-still-lacks/why-lacking.mjs on that index and those cards.
+  vscode: the card of the same build (eval-suite/graph-scorecard.mjs, one program,
+          src/tsconfig.json, copy at 65f2c060), given to why-lacking.mjs through
+          one-card-summary.mjs, which writes the summary and the cards directory the script
+          expects for a corpus scored as one project. First run on vscode for this script.
+  why-lacking.mjs was changed in one place: the memory limit of its child process is now read
+  from WHY_LACKING_CHILD_MB (default 4096, as before). vscode's one program ran out of memory at
+  4096 and was run with 13000. Nothing it measures changed.
+  The summaries' first line and their "$N8N" are the script's fixed text; vscode/ is vscode.
+
+CROSS-CHECK (both pass; a number below is quoted only because of this)
+  n8n:    s1 union lacks 5,080 | recomputed 5,080 | classified 5,080 | not found again 0
+  vscode: card lacks 33,251    | recomputed 33,251 | classified 33,251 | not found again 0
+  Every "written as" row equals the card's in both.
+
+MEASURED. Distinct call pairs, each classified by its first call site.
+                         n8n             vscode
+  lacking pairs          5,080           33,251
+  declared               2,754  54.2%    11,528  34.7%
+  + a generic step         140   2.8%       719   2.2%
+  needs inference        2,177  42.9%    20,155  60.6%
+  declarations lead
+    elsewhere                9   0.2%       849   2.6%
+  "declared" is an upper bound: a walk over declarations only, with the compiler's own name
+  binding, ends on the compiler's target. It is not a statement about what mast's resolver does.
+  Where the call sits explains the gap by itself for 157 n8n pairs and 2,566 vscode pairs
+  (vscode: 1,637 inside a class that is not top-level, 836 in the initializer of a top-level
+  constant that is not a function).
+
+THE LARGEST GROUPS, AND WHAT WAS CHECKED AGAINST THE RESOLVER
+  Counts are from the per-pair records (why-lacking-pairs.jsonl.gz). "Probe" = probe/, a
+  small project indexed with the build of f2abfd0; probe/edges.out.txt is every call edge it
+  stored. The compiler was not run on the probe; the corpus pairs are the compiler's.
+
+  vscode
+  V1  5,082 pairs: the receiver was set from `this._register(…)`, whose declared return type is
+      its own type parameter (`_register<T extends IDisposable>(o: T): T`). The script counts
+      all of them "needs inference". 990 more were set from a call written `….add(…)`.
+      Probe reg.ts: `this._onDid = this._register(new Emitter())` then `this._onDid.fire()`
+      stores no edge; the same field set by `new Emitter()` alone does. Text count, sites not
+      pairs: of 6,176 places in src/ and extensions/ where a name is set from `_register(`,
+      5,112 give it `new` directly. How many of the 5,082 pairs those are was not counted.
+      The generic step built in s34 reads an argument that is a bare name; it does not read
+      an argument written `new X()`.
+  V2  1,637 pairs: the call is inside a class declared in a function body or a class
+      expression. Probe use.ts g1: no edge.
+  V3  836 pairs: the call is in the initializer of a top-level constant that is not a function.
+      Not probed.
+  V4  700 pairs a declared walk reaches through a parent written `extends ns.X` (ns a namespace
+      import; 698 of them with nothing special about where the call sits), and 263 whose annotation is written `ns.T`. Probe use.ts e1 (interface extends
+      ns.IEd): no edge.
+  V5  The rest of the 10,106 "declared" pairs with nothing special about where the call sits
+      is a long tail: grouped by how the call is written, what the receiver is and the
+      script's detail, the 45 largest groups hold between 49 and 789 pairs each (the records
+      are in vscode/why-lacking-pairs.jsonl.gz). None was checked against the resolver.
+  V6  751 pairs the script marks "a rule of MAST_SPEC 10.3.1 seems to apply as written". By
+      the records: about 400 are V4, 229 are a top-level constant `= new X()` used from a
+      function (`new RawContextKey<boolean>(…)` is one; in 12 the caller has the method's
+      name), 82 are a call of a function declared in the file (the four read are in fixture
+      files). None reproduced; no ledger row filed.
+
+  n8n
+  N1  988 pairs: `this.helpers.m()` where `this` is a `this` parameter (876 of them with an
+      object type literal on the way). In n8n `helpers` is a property of an object type
+      literal inside an alias, typed with an intersection of interfaces
+      (`helpers: RequestHelperFunctions & BaseHelperFunctions & …`), or of an interface, typed
+      the same way. Probe use.ts a1, a2, a3: no edge for a member of an object type literal
+      behind an alias, even with one name as its type (a3). a4 (an interface's property typed
+      with one name) has its edge. An interface property typed with an intersection was not
+      probed.
+  N2  273 pairs: `this` is the `this` parameter of a method of an object literal
+      (`methods = { loadOptions: { async f(this: ILoadOptionsFunctions) {…} } }`).
+      Probe b1, b2: no edge.
+  N3  224 pairs: `this.m()` on a `this` parameter that is a union. NOT explained: probe c1 and
+      c2 (a union of an alias of an intersection and an interface) have their edge. Guess, not
+      checked: one member is written `ExecuteFunctions.GetNodeParameterFn`, a type inside a
+      namespace declared in the file.
+  N4  336 pairs through a destructured binding. Probe d2
+      (`const { request } = this.helpers; request()`): no edge. d1 (`const { helpers } = this`)
+      has its edge.
+
+NOT DONE
+  - No group's size was measured as a gain: each is the number of lacking pairs with that
+    description, an upper bound on what a rule for it would place, and says nothing about the
+    wrong edges it would add.
+  - nest and directus were not classified.
+  - The causes of V3, V5, V6 and N3 are not known.

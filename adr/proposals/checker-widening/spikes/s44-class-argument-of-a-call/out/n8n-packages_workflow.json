@@ -1,0 +1,26 @@
+{
+ "spike": "checker-widening s44 class-argument",
+ "root": ".",
+ "tsconfig": "packages/workflow/tsconfig.json",
+ "prefix": "packages/workflow",
+ "files_in_the_program_from_the_corpus": 207,
+ "method_calls_read": 6994,
+ "sites_whose_receiver_is_set_from_a_call": 3762,
+ "sites_where_the_call_reached_is_given_a_class_by_its_bare_name": {
+  "sites": 0,
+  "direct": 0,
+  "through_a_call_returning_its_argument": 0,
+  "the_compiler_types_the_call_as_X": 0,
+  "same_method": 0,
+  "another_or_none": 0,
+  "lacking_pairs_placed": 0
+ },
+ "by_how_the_callee_is_declared": {},
+ "read_through_and_the_call_reached_is_given_no_class": {},
+ "read_through_and_given_no_class_total": 0,
+ "sites_where_the_compiler_names_another_method_or_none": [],
+ "lacking_pair_records_read": 0,
+ "of_them_still_lacking_in_the_card": 0,
+ "of_those_placed_on_the_pairs_target_by_their_first_site": 0,
+ "placed_by_the_classifiers_factory": {}
+}

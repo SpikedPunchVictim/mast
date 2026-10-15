@@ -1,0 +1,16 @@
+import { URI } from './uri.js';
+
+export function a1() {
+	const resource = URI.from({ scheme: 'x', path: 'y' });
+	return resource.toString();
+}
+export function a2(contentRefUrl: string) {
+	const printUri = URI.parse(contentRefUrl).with({ path: 'z' });
+	return printUri.toString();
+}
+export function a3(u: URI) {
+	return u.toString();
+}
+export function a4() {
+	return URI.file('a').toString();
+}

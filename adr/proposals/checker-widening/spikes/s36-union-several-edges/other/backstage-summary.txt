@@ -1,0 +1,28 @@
+spike: checker-widening s23-union-receivers
+ran_at: 2026-10-12T06:43:06.586Z
+projects: 1
+projects_failed: 
+
+union_lacking_pairs: 0
+Q1_sites_with_a_union_receiver: 20
+Q1_by_how_the_union_is_written: 
+       15  inline union
+        5  behind a name (no type arguments)
+Q1_by_what_the_receiver_is: 
+       18  a parameter
+        1  a property, x.f
+        1  a variable
+Q2_sites_where_every_member_declares_an_indexed_method: 0
+Q2_why_not_for_the_rest: 
+       11  a member has no such property
+        9  a member declares it somewhere with no method row (a property, an object type, a library or package file)
+Q2_sites_by_number_of_targets: 
+
+Q2_edges_that_would_be_stored_site_by_site: 0
+Q2_by_how_the_union_is_written: 
+
+Q3_against_the_compiler_at_the_call: 
+
+Q3_edges_the_compiler_does_not_name_at_narrowed_sites: 0
+Q4_lacking_pairs_matched_by_whole_sites: 0
+Q4_lacking_pairs_matched_only_by_sites_that_are_not_whole: 0

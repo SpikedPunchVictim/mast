@@ -1,9 +1,22 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { MastConfig } from '../ast/types.js';
 import { ConfigEnvSchema } from '../env.js';
 import { DEFAULT_FILE_EXTENSIONS, DEFAULT_STATE_DIR } from './defaults.js';
+import { normalizeDotDirs } from '../indexer/scope.js';
+import { UserError } from '../user-error.js';
 
+// 1.4.0 (2026-10-08): what the graph holds changed, in ways no column shows.
+// `reexport_aliases` has a row per `export { a as b }` and repair relies on it
+// (D112): an index built before has none, and there a change to `a` never
+// reaches the files importing `b`. `imports.aliases` is new, and the graph
+// fixes of October 2026 (docs/defects/LEDGER.md, up to D112) changed which
+// edges and star rows a file gets. A file is only re-written when it changes,
+// so without the bump an old index keeps its old rows for every file nobody
+// edits, and answers from them. A method of an interface has a row of its
+// own since 2026-10-10, under the same number: 1.4.0 was in no release, and
+// an index of 1.3.0 is rebuilt.
+//
 // 1.3.0 (F5, Stage 3): identifier_fts rows now carry QUALIFIED compound
 // strings ("Class.method") appended after the bare-identifier bag — see
 // ast/extractors/typescript.ts's `appendQualifiedCompounds` and MAST_SPEC.md
@@ -29,7 +42,7 @@ import { DEFAULT_FILE_EXTENSIONS, DEFAULT_STATE_DIR } from './defaults.js';
 // 1.1.0: vectors.lance gained a `content_hash` column so re-embedding is keyed
 // on chunk content, not just chunk_id (H1). A bump forces the §7.4 Step 2 wipe
 // so an old vectors table (without the column) is rebuilt rather than read.
-export const CURRENT_SCHEMA_VERSION = '1.3.0';
+export const CURRENT_SCHEMA_VERSION = '1.4.0';
 
 const DEFAULTS: MastConfig = {
   state_dir: DEFAULT_STATE_DIR,
@@ -51,6 +64,9 @@ const DEFAULTS: MastConfig = {
     '**/*.test.ts',
     '**/*.spec.ts',
   ],
+  // Opt-in, never a default: a dot directory is as likely to hold editor history
+  // or a second checkout of the same source as anything worth searching (ADR 018).
+  include_dot_dirs: [],
   rrf_k: 60,
   declaration_exact_ranker: true,
   chunk_split_threshold: 100,
@@ -96,6 +112,7 @@ export interface ResolveConfigOptions {
 const CUSTOMIZATION_KEYS = [
   'file_extensions',
   'exclude_patterns',
+  'include_dot_dirs',
   'rrf_k',
   'declaration_exact_ranker',
   'chunk_split_threshold',
@@ -105,6 +122,49 @@ const CUSTOMIZATION_KEYS = [
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value);
+
+// A line count: 0 or less splits a section into chunks of no lines without end,
+// and \`mast index\` ran out of heap (exit 134, D264).
+const isLineCount = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+
+/**
+ * The type each key of `mast.config.json` must have, and how the message says
+ * it. `include_dot_dirs` is checked after the merge, where its entries are
+ * normalised too. A key not listed is let through unread: a config written for
+ * an older mast may still carry one.
+ */
+const PROJECT_CONFIG_SHAPES: readonly (readonly [key: keyof MastConfig, isValid: (value: unknown) => boolean, expected: string])[] = [
+  ['state_dir', (value) => typeof value === 'string', 'a path'],
+  ['file_extensions', isStringArray, 'an array of extensions, such as [".ts", ".md"]'],
+  ['exclude_patterns', isStringArray, 'an array of glob patterns, such as ["**/docs/**"]'],
+  ['rrf_k', isFiniteNumber, 'a number'],
+  ['declaration_exact_ranker', (value) => typeof value === 'boolean', 'true or false'],
+  ['chunk_split_threshold', isLineCount, 'a whole number of 1 or more'],
+  ['context_lines', isFiniteNumber, 'a number'],
+  ['markdown_heading_depth', isFiniteNumber, 'a number'],
+];
+
+/**
+ * `parsed` as a project config, once each key it sets has the type the code
+ * reads it as. Before this only \`include_dot_dirs\` was checked: a string
+ * \`exclude_patterns\` made the walk throw a TypeError, and \`mast index\` caught
+ * it and indexed with no excludes at all, exiting 0 (D236).
+ *
+ * @throws UserError naming `configFile` and the first key of the wrong type.
+ */
+function validateProjectConfig(parsed: unknown, configFile: string): Partial<MastConfig> {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new UserError(`${configFile} must be a JSON object, such as {"exclude_patterns": ["**/docs/**"]}`);
+  }
+  // Narrowed from unknown by the check above; each key read is checked below.
+  const record = parsed as Record<string, unknown>;
+  for (const [key, isValid, expected] of PROJECT_CONFIG_SHAPES) {
+    if (key in record && !isValid(record[key])) throw new UserError(`${configFile}: ${key} must be ${expected}`);
+  }
+  return record;
 }
 
 /**
@@ -141,6 +201,7 @@ function pickStateConfigCustomization(source: Partial<MastConfig> | null): Parti
   const picked: { -readonly [K in keyof MastConfig]?: MastConfig[K] } = {};
   if (isStringArray(source.file_extensions)) picked.file_extensions = source.file_extensions;
   if (isStringArray(source.exclude_patterns)) picked.exclude_patterns = source.exclude_patterns;
+  if (isStringArray(source.include_dot_dirs)) picked.include_dot_dirs = source.include_dot_dirs;
   if (typeof source.rrf_k === 'number') picked.rrf_k = source.rrf_k;
   if (typeof source.declaration_exact_ranker === 'boolean') {
     picked.declaration_exact_ranker = source.declaration_exact_ranker;
@@ -175,6 +236,12 @@ function pickStateConfigCustomization(source: Partial<MastConfig> | null): Parti
  * 3. `state_dir` key in `mast.config.json`
  * 4. Built-in default (`.mast`)
  *
+ * `include_dot_dirs` is validated and normalised here (`normalizeDotDirs`).
+ *
+ * @throws UserError when `mast.config.json` is not a JSON object, a key it sets has
+ * the wrong type, or `include_dot_dirs` is not a string array, and its subclass
+ * InvalidDotDirError for an entry that is rejected.
+ *
  * Priority order for every other config key (highest to lowest):
  * 1. Explicit overrides passed to this function (`extensions`/`excludePatterns`
  *    — CLI `mast init --extensions`/`--exclude`, F9)
@@ -190,18 +257,22 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
 
   // Never-shipped ⇒ no back-compat (IMPLEMENTATION_PLAN.md Stage 7 decision
   // 2): a `mast.config.json` written before Stage 7.2 may still carry the
-  // removed embedding-model / Transformers.js cache-dir config keys. Nothing
-  // here validates the parsed shape (plain JSON.parse + cast, no zod) — this
-  // file is developer-authored and colocated with source control, unlike the
-  // machine-written state config.json below which DOES get minimal shape
-  // validation (see `pickStateConfigCustomization`). Those extra keys just
-  // ride along on `fileConfig`/`merged` unread — the spread below never looks
-  // them up, and `writeStateConfig` re-persisting `merged` via
-  // `JSON.stringify` carries them along harmlessly too.
+  // removed embedding-model / Transformers.js cache-dir config keys. Each key
+  // this code reads is checked for its type (`validateProjectConfig`, D236);
+  // those extra keys ride along on `fileConfig`/`merged` unread — the spread
+  // below never looks them up, and `writeStateConfig` re-persisting `merged`
+  // via `JSON.stringify` carries them along harmlessly too.
   let fileConfig: Partial<MastConfig> = {};
   if (existsSync(configFile)) {
     const raw = readFileSync(configFile, 'utf-8');
-    fileConfig = JSON.parse(raw) as Partial<MastConfig>;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+      throw new UserError(`${configFile} is not valid JSON: ${err.message}`);
+    }
+    fileConfig = validateProjectConfig(parsed, configFile);
   }
 
   // State dir chain is resolved first and independently of the customisation
@@ -219,13 +290,45 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
 
   const merged: MastConfig = { ...DEFAULTS, ...stateConfig, ...fileConfig, ...cliOverrides };
 
+  // Validated after the merge, as the saved config can supply it. A malformed entry here does not fail
+  // loudly by itself: the walker would hand it to fast-glob as a pattern, which
+  // matches nothing and reports nothing, and the directory the user asked for
+  // stays out of the index with `index_fresh: true`.
+  const includeDotDirs: unknown = merged.include_dot_dirs;
+  if (!isStringArray(includeDotDirs)) {
+    throw new UserError(
+      `${configFile}: include_dot_dirs must be an array of directory paths, such as [".agents"]`,
+    );
+  }
+  // The saved config supplies the key when the project file leaves it out, so
+  // the message names whichever file the entries came from.
+  const includeDotDirsSource =
+    fileConfig.include_dot_dirs === undefined && stateConfig.include_dot_dirs !== undefined
+      ? join(resolvedStateDir, 'config.json')
+      : configFile;
+
   return {
     ...merged,
+    include_dot_dirs: normalizeDotDirs(includeDotDirs, includeDotDirsSource),
     state_dir: stateDir,
     project_root: resolvedProjectRoot,
     resolved_state_dir: resolvedStateDir,
     resolved_project_root: resolvedProjectRoot,
   };
+}
+
+/**
+ * Refuses a project root that is not a directory. Commands that write call this
+ * before they write anything: fast-glob walks a missing root as an empty one and
+ * `mkdir -p` creates it, so a mistyped path would otherwise be indexed as a
+ * project with no files, exit 0, and leave a state directory behind.
+ *
+ * @throws UserError naming the path.
+ */
+export function assertProjectRootIsDirectory(config: Pick<ResolvedConfig, 'resolved_project_root'>): void {
+  if (statSync(config.resolved_project_root, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    throw new UserError(`project root ${config.resolved_project_root} is not a directory`);
+  }
 }
 
 /**

@@ -1,0 +1,4 @@
+DIAG src/use.ts:16 TS2454 Variable 'Tool' is used before being assigned.
+DIAG src/use.ts:19 TS2449 Class 'Tool' used before its declaration.
+DIAG src/use.ts:42 TS2571 Object is of type 'unknown'.
+DIAG src/use.ts:51 TS2695 Left side of comma operator is unused and has no side effects.

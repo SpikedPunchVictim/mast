@@ -1,0 +1,60 @@
+s32 review: local const / destructured-parameter receivers (src/ast/extractors/typescript.ts)
+Reviewed: working-tree snapshot taken 12:58 (typescript.ts sha1 d2b97627d5cd, still equal to the repo at the end), built in scratch as new/. Base: 20cc5c3 built as base/.
+
+VERDICT
+In TypeScript sources I could not make the change store a wrong edge that the base rules would not also store for the equivalent written-out expression.
+Three families of wrong edges are new with the change; one of them (JSDoc-typed consts in .js) has no base equivalent for two of its three forms.
+No edge was lost anywhere. Incremental equals full. The new tests leave real behaviour unpinned (param shadowing, nested patterns, depth).
+
+IMPORTANT: repo dist/ is stale. dist/ast/extractors/typescript.js (built 12:55) has no `readAsValue`; the source gained the "annotated const" check afterwards.
+With the repo dist, p1/src/annot.ts stores a02 `const t: Tool = s.tool; t.run()` -> SubTool.run (compiler: Tool.run) and
+a08 `const a: any = h; const t = a.tool; t.run()` -> Tool.run (compiler: none). The source snapshot stores neither. Anything measuring from dist/ right now measures the older code.
+
+WRONG EDGES (all in repro/, compiles clean: `./run.sh $S/repro`; outputs repro.new.dump / repro.head.dump / repro.tsc.out)
+F1. JS: a const typed by JSDoc is read as its value. INTRODUCED. 11 sites (p1 jsfile.js j3 j10 j11; p2 js2.js k1 k2 k3 k4 k6 k9 k10 k13).
+  repro/src/a.js
+    jsAnnotated:  /** @type {Tool} */ const t = s.tool; t.run();          mast SubTool.run   compiler Tool.run
+    jsCast:       const t = /** @type {Other} */ (h.tool); t.run();        mast Tool.run      compiler Other.run
+    jsCastDestructured: /** @type {{ tool: Other }} */ const { tool } = /** @type {any} */ (h); tool.run();   mast Tool.run   compiler Other.run
+  Base: none of the three. Base does have the cast form written in place (p2 k7 `/** @type {Other} */ (h.tool).run()` -> Tool.run), so the cast is a pre-existing shape at a new site; the @type-on-declaration form is new.
+  Cause: typescript.ts:2713 `readAsValue` asks only for the declarator's `type` field, which a .js declarator never has; 3127 unwrapValue (called at 2967) strips the parentheses a JSDoc cast is written on.
+  A cast with the comment inside the parentheses (`(/** @type {X} */ (y))`) gives no edge, by accident: namedChildren[0] is the comment.
+F2. `(await x)` where x is a const or a destructured parameter of a class that has `then`. INTRODUCED at new sites, same shape as base. 6 sites (p1 p40b t05e t05f; p2 f3c f3d f3f).
+  repro/src/b.ts  thenableConst: const r = h.res; (await r).run();   thenableParam({ res }: Holder) { (await res).run(); }     mast Res.run   compiler Tool.run
+  Base: neither; base has thenableBase(r: Res) { (await r).run() } -> Res.run (the F3 rule, unwrapAwaitedReceiver 3202).
+  `const t = await h.res; t.run()` gives no edge (correct side of the line).
+F3. Destructured parameter annotated with an intersection: read as the first class in it. INTRODUCED at new sites, same shape as base. 3 sites (p4 e15 e23 e28).
+  repro/src/b.ts  omitted({ tool }: Omit<Holder, 'tool'> & { tool: Other }) { tool.run(); }   mast Tool.run   compiler Other.run
+                  anyMember({ tool }: Holder & { tool: any }) { tool.run(); }                    mast Tool.run   compiler none (any)
+  Base: neither; base has omittedBase(x: same type) { x.tool.run() } -> Tool.run.
+  Cause: parameterSources 2636 takes annotationTypeName as is (classSideOf's reading of intersections / Omit is the old rule).
+
+NOT FINDINGS (new edge, compiler disagrees, by the brief's own exclusions)
+  p1 t23 narrowing by instanceof (declared type's method; accepted). p1 p48, p2 u11 `{ tool }: X | null` (does not compile). p1 s34, s35 x2 (my test narrowed a parameter to never; compiler has no target).
+
+LOST EDGES: 0 on p1-p4, 0 on mast's own src (103 files, 1191 POTENTIAL_CALL both builds, 0 added), 0 on kluster (1598 files indexed; 5391 -> 5463).
+REAL CORPUS: kluster copy: 72 edges added, all 72 agree with the compiler (67 by line; 5 multi-line calls checked by hand against kl.tsc.out).
+
+INCREMENTAL: scripts/scenarios4.mjs, 24 edit sequences x 2 caller file names = 48 runs, 174 states, 0 differ from a fresh full index (scen4.out).
+
+COUNTS (my projects p1-p4): 947 compiler call-site lines probed; 262 edges added by the change; 236 agree with the compiler; 26 do not = 20 wrong (F1 11, F2 6, F3 3) + 5 non-compiling + 1 accepted narrowing.
+Union caveat: for a union the probe prints every member's target, so "agree" there is weaker; I read those lines by hand (no edge stored for differing members).
+
+MUTATIONS (scripts/mutate3.mjs; 3 test files, 123 tests; mutate3.out, mutcmp.out). 36 mutants: 15 killed, 21 survive.
+ killed: M01 isConst dropped, M02 annotation check dropped, M03 let counts, M05 pair key not in path, M06 shorthand not in path, M11/M12/M13 through order/dropped, M14 no isSameDeclaration, M15 undeclared side counts as same, M17 two declared never same, M22 pathless name read as whole value, M29 same position both sides, M34, M35.
+ survive, and a project shows the difference (untested real behaviour):
+  M31 a block const/let/class/for/catch name no longer hides a destructured parameter -> WRONG edges (p1 p17a p17b p17c p17g p17h p17j p17k p17l)
+  M32 a nested function's parameter no longer hides a destructured parameter -> WRONG edges (p1 p17e p17f p35 p36)
+  M17b two different local declarations of the root count as same -> WRONG edges (p1 s23 s42; p2 forHead forHead2)
+  M16b scopes compared by end only -> WRONG edge (p2 forHead: for-head const vs body const)
+  M33 nested pattern loses the outer key -> loses p1 d06c, p20b (would be wrong where the inner key also exists on the outer class)
+  M20 value not unwrapped -> loses `const s = (m)`, `m!`, `(this)`, `const { tool } = (h)` (and gains one correct edge, t09f)
+  M08 limit 4->2 loses 4-const chains; M08b limit 40, M07 no guard, M23, M24 gain 5-deep chains (correct edges); M07/M23/M24 also overflow the stack on `const a = b; const b = a; a.m()` (RangeError, file not indexed, parse_errors: 1). No test touches depth.
+  M10 keeps `from` when declarations disagree -> differs only on `const t = h.tool; var t = new Other()` (a redeclaration error)
+ survive, no difference on p1-p4 (looks redundant): M04 key need not be property_identifier (computed/quoted/numeric keys never match a stored member), M09 `receiver === root`, M16 start only, M18 object_pattern check, M21, M26, M27, M30, M36.
+
+NOT CHECKED
+ .mts/.cts: not indexed by either build (see files table), so nothing to compare. `using`: no edge either build, compile needs a newer lib. JSDoc @param-typed destructured params in .js: no edge, not explored further.
+ --checker pass, MCP tools, watch mode: not run. Decorators, mixins, ThisType, module augmentation of member types: not probed.
+ kluster compiler targets depend on its node_modules resolving; unresolved imports would show as "no target", none did among the 72.
+ The repo was not built or gated by me; I ran only the three named test files in a scratch copy.

@@ -1,0 +1,1 @@
+export interface IProxyShape2 { $post(a: number): void }

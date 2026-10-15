@@ -1,0 +1,8 @@
+import { Container } from './di.js';
+import { Other, Different } from './types.js';
+export function makeLocal(): unknown { class Tool { run(): void {} } return new Tool(); }
+export namespace Inner { export class Tool { run(): void {} } }
+declare const Tool: typeof Other;
+export function topConstVsNested(): void { Container.get(Tool).run(); }
+const Aliased = Different;
+export function topConst(): void { Container.get(Aliased).run(); }

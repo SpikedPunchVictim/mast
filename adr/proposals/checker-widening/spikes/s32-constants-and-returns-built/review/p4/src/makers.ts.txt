@@ -1,0 +1,5 @@
+import { Tool, Other } from './types.js';
+export function make(a?: unknown): Tool { return new Tool(); }
+export function plain(): Tool { return new Tool(); }
+export const arrow = (): Tool => new Tool();
+export function twice(): Tool { return new Tool(); }

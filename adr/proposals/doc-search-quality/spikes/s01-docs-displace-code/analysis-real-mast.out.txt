@@ -1,0 +1,15 @@
+=== corpus mast (REAL agent queries; no target) ===
+  #1  ALL docs 3/10  CODE-only results 3 [function,interface,type]  q="stale_files stale_breakdown changed unindexed deleted freshness_cause"
+  #2  ALL docs 7/10  CODE-only results 7 [function,function,function,interface,interface,function,function]  q="reindex on read before query refresh stale file mtime"
+  #3  ALL docs 4/10  CODE-only results 4 [function,function,function,function]  q="D072 stale incremental manifest files.mtime disagree"
+  #4  ALL docs 7/10  CODE-only results 0 []  q="isFileUnchanged"
+  #5  ALL docs 4/10  CODE-only results 4 [function,function,function,function]  q="startup reindex ladder runIndex incremental serve watcher debounce"
+  #7  ALL docs 6/10  CODE-only results 6 [function,function,function,interface,function,function]  q="re_export_files insertInto edges pass 2 resolve call edges"
+  #11  ALL docs 5/10  CODE-only results 5 [function,function,function,function,function]  q="test helper scratch project runIndex openGraph edges dump mkdtemp"
+  #12  ALL docs 8/10  CODE-only results 8 [interface,function,block,function,function,function,function,function]  q="reindexStaleFile query-time re-parse stale file on read"
+  #14  ALL docs 4/4  CODE-only results 0 []  q="legacyGlobalFirstMatch"
+  #15  ALL docs 10/10  CODE-only results 10 [function,block,method,method,function,function,function,function,function,function]  q="call graph edge accuracy reference compiler type checker ground truth wrong edges"
+  #16  ALL docs 5/10  CODE-only results 5 [function,function,method,function,function]  q="symbols row insert sub-chunk insertSymbol chunk_index"
+  #17  ALL docs 6/10  CODE-only results 6 [interface,function,function,block,interface,block]  q="verifiedCallers POTENTIAL_CALL to_id symbol name callers handler"
+  pooled doc share of ALL top-10: 69/114 = 60.5%   queries with >=1 doc: 12/12
+  displaced code results by chunk_type: function 43, interface 7, type 1, block 4, method 3

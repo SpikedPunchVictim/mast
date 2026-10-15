@@ -1,0 +1,73 @@
+import { Tool, Other, Holder, Maker, Fake, FakeHolder, SubTool } from './types.js';
+export function d01(h: Holder, o: SubTool): void { const { inner: { tool = o } } = h; tool.run(); }
+export function d01b(h: Holder, o: FakeHolder): void { const { inner = o } = h; inner.tool.run(); }
+export function d01c(h: Holder, o: FakeHolder): void { const { inner: x = o } = h; x.tool.run(); }
+export function d01d(h: Holder, o: FakeHolder): void { const { inner: { inner: y } = o } = h; y.tool.run(); }
+export function d03(h: Holder): void { const { ...rest } = h; rest.tool.run(); }
+export function d03b(h: Holder): void { const { inner: { ...rest } } = h; rest.tool.run(); }
+export function d04(h: Holder): void { const { arr: [first] } = h; first!.run(); }
+export function d05a(h: Holder): void { const { ['tool']: t } = h; t.run(); }
+export function d05b(h: Holder): void { const { 'quoted': q } = h; q.run(); }
+export function d05c(h: Holder): void { const { 0: z } = h; z.run(); }
+export function d06(h: Holder): void { const { inner: { inner: { tool: deep } } } = h; deep.run(); }
+export function d06b(h: Holder): void { const { inner: { maker: mk } } = h; mk.make(); }
+export function d06c(h: Holder): void { const { maker: { spare } } = h; spare.run(); }
+export function d07(h: Holder, ks: FakeHolder[]): void { const { tool } = h; for (const { tool } of ks) { tool.run(); } void tool; }
+export function d07b(h: Holder, ks: FakeHolder[]): void { const { tool } = h; for (const tool of ks) { tool.inner.tool.run(); } void tool; }
+export function d08(h: Holder): void { const { tool } = h; try { void 0; } catch ({ tool }) { tool.run(); } void tool; }
+export async function d09a(p: Promise<Holder>): Promise<void> { const { tool } = await p; tool.run(); }
+export async function d09b(p: Holder): Promise<void> { const { tool } = await p; tool.run(); }
+export async function d09c(m: Maker): Promise<void> { const { tool } = await m.holder(); tool.run(); }
+export function d11(): void { const { tool } = new Holder(); tool.run(); }
+export function d11b(): void { const { tool } = (new Holder()); tool.run(); }
+export function d12a(h: Holder): void { const { tool } = (h); tool.run(); }
+export function d12b(h: Holder): void { const { tool } = h as unknown as FakeHolder; tool.run(); }
+export function d12c(h: Holder): void { const { tool } = h satisfies Holder; tool.run(); }
+export function d12d(h: Holder): void { const { tool } = h!; tool.run(); }
+export function d12e(h: Holder, k: FakeHolder): void { const { tool } = (h, k); tool.run(); }
+export function d12f(h: Holder, k: FakeHolder, c: boolean): void { const { tool } = c ? h : k; tool.run(); }
+export function d12g(h: Holder, k: FakeHolder): void { const { tool } = h || k; tool.run(); }
+export function d12h(h: Holder, k: FakeHolder): void { const { tool } = h ?? k; tool.run(); }
+export function d12i(h: Holder, k: FakeHolder): void { let x: FakeHolder; const { tool } = (x = k); tool.run(); void h; void x; }
+export function d12j(h: Holder): void { const { tool } = <FakeHolder><unknown>h; tool.run(); }
+export function d12k(h: Holder): void { const { tool } = (h as unknown as FakeHolder); tool.run(); }
+export function d12l(h: Holder): void { const { tool } = (h as unknown as FakeHolder)!; tool.run(); }
+export function d13a(h: Holder): void { const t = h.tool as unknown as Other; t.run(); }
+export function d13b(h: Holder): void { const t = <Other><unknown>h.tool; t.run(); }
+export function d13c(h: Holder): void { const t = h.tool satisfies Tool; t.run(); }
+export function d13d(h: Holder): void { const t = (h.tool); t.run(); }
+export function d13e(h: Holder): void { const t = h.tool!; t.run(); }
+export function d13f(h: Holder, k: FakeHolder): void { const t = (h.tool, k.tool); t.run(); }
+export function d13g(h: Holder, k: FakeHolder, c: boolean): void { const t = c ? k.tool : h.tool; t.run(); }
+export function d13h(h: Holder, k: FakeHolder): void { const t = k.tool || h.tool; t.run(); }
+export function d13i(h: Holder): void { const t = (h as unknown as FakeHolder).tool; t.run(); }
+export function d13j(h: Holder): void { const t = (h.inner as unknown as FakeHolder).tool; t.run(); }
+export function d13k(h: Holder): void { const t = (<FakeHolder><unknown>h).tool; t.run(); }
+export function d13l(h: Holder): void { const t = h.inner!.tool; t.run(); }
+export function d13m(h: Holder): void { const t = (h.inner as unknown as FakeHolder).inner.tool; t.run(); }
+export function d13n(m: Maker): void { const t = (m.holder() as unknown as FakeHolder).tool; t.run(); }
+export function d13o(m: Maker): void { const t = (m as unknown as Fake).make(); t.run(); }
+export function d13p(m: Maker): void { const t = (m.make as unknown as () => Other)(); t.run(); }
+export function d13q(h: Holder): void { const t = ((h as unknown as FakeHolder)).inner; t.tool.run(); }
+export function d13r(h: Holder): void { const a = h as unknown as FakeHolder; const t = a.tool; t.run(); }
+export function d13s(h: Holder): void { const a = (h.inner) as unknown as FakeHolder; const { tool } = a; tool.run(); }
+export function d14(h: Holder): void { const { tool: Other } = h; Other.run(); }
+export function d15(h: Holder): void { const { tool, tool: t2 } = h; t2.run(); void tool; }
+export function d16a(h: Holder, k: FakeHolder): void { const a = h.tool, b = k.tool; a.run(); void b; }
+export function d16b(h: Holder, k: FakeHolder): void { const a = h.tool, b = k.tool; b.run(); void a; }
+export function d16c(h: Holder, k: FakeHolder): void { const { tool: a } = h, { tool: b } = k; b.run(); void a; }
+export function d19a(h: Holder): void { let { tool } = h; tool.run(); }
+export function d19b(h: Holder): void { var { tool } = h; tool.run(); }
+export function d19c(h: Holder, k: FakeHolder): void { let a = h.tool, b = k.tool; b.run(); void a; }
+export function d20(h: Holder): void { const { maker: { make } } = h; make(); }
+export function d21(h: Holder): void { const { tool: { next } } = h; next(); }
+export function d22(h: Holder, k: FakeHolder): void { const { tool } = h; { const { tool } = k; tool.run(); } void tool; }
+export function d23(h: Holder, k: FakeHolder): void { const { inner } = h; { const { inner: h } = k; void h; inner.tool.run(); } }
+export function d24(h: Holder, k: FakeHolder): void { const { inner: a } = h; const { tool: b } = a; { const h = k; void h; b.run(); } }
+export function d25(hs: Holder[]): void { for (const h of hs) { const { tool } = h; tool.run(); } }
+export function d26(h: Holder): void { for (const t = h.tool; ;) { t.run(); break; } }
+export function d27(h: Holder, k: FakeHolder): void { const { tool: a, ...others } = h; const { tool } = k; void a; void others; tool.run(); }
+export function d28(h: Holder): void { const { inner: { tool }, inner } = h; inner.other.run(); void tool; }
+export function d29(h: Holder, k: FakeHolder): void { const { tool = k.tool } = h; tool.run(); }
+export function d30(h: Holder, k: FakeHolder): void { const [{ tool }] = [k]; tool.run(); void h; }
+export function d31(h: Holder, k: FakeHolder): void { const { inner: [x] = [k] } = h as unknown as { inner?: FakeHolder[] }; x!.tool.run(); }

@@ -1,0 +1,2 @@
+export * from './a';
+export { RB as RA } from './b';

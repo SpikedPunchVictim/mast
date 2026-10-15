@@ -1,0 +1,3 @@
+export type Ctor<T> = new (...args: any[]) => T;
+export class ContainerClass { get<T>(name: string, type: Ctor<T>): T { return new type(name); } }
+export const Container = new ContainerClass();

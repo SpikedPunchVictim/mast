@@ -1,0 +1,3 @@
+import { createDecorator } from './lib.js';
+export interface IThing { x(): void }
+export const IThing = createDecorator<IThing>('thing');

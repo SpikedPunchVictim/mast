@@ -1,0 +1,126 @@
+=== corpus nest ===
+--- ALL SHAPES  (queries n=100, target files 89)
+  recall@10   ALL  15.0% [7.8%, 23.1%] n=100 clusters=89
+              CODE 15.0% [7.8%, 23.1%] n=100 clusters=89
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=100 clusters=89
+  MRR@10      ALL  0.059 [0.026, 0.098] n=100 clusters=89
+              CODE 0.061 [0.027, 0.101] n=100 clusters=89
+  target at rank 1   ALL 3.0% (3/100)   CODE 3.0% (3/100)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 51  CODE 51
+  target in top 10: both 15   CODE only 0   ALL only 0   neither 85   (of 100)
+  target rank worse in ALL than CODE: 6/100  (a doc sits above it in ALL's window: 1; no doc above it in the window: 5)
+  target rank BETTER in ALL than CODE: 0/100   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/100; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 6 worse-in-ALL queries: 5.833 places (censored at 51)
+  doc share of ALL top-10 slots: 3.0% (30/994 slots, pooled)   per-query mean 3.0% [0.0%, 6.9%] n=100 clusters=89
+  queries with >=1 doc in ALL top-10: 3/100   CODE window docs (must be 0): 0   queries where CODE returned <10: 2   ALL returned <10: 1
+  ranker D fired (ALL arm): 0/100
+--- shape=bare  (queries n=0, target files 0)
+--- shape=sig  (queries n=0, target files 0)
+--- shape=nbr  (queries n=0, target files 0)
+--- strata: query has a D-eligible term  (queries n=0, target files 0)
+--- strata: NO D-eligible term (D silent by construction)  (queries n=100, target files 89)
+  recall@10   ALL  15.0% [7.8%, 23.1%] n=100 clusters=89
+              CODE 15.0% [7.8%, 23.1%] n=100 clusters=89
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=100 clusters=89
+  MRR@10      ALL  0.059 [0.026, 0.098] n=100 clusters=89
+              CODE 0.061 [0.027, 0.101] n=100 clusters=89
+  target at rank 1   ALL 3.0% (3/100)   CODE 3.0% (3/100)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 51  CODE 51
+  target in top 10: both 15   CODE only 0   ALL only 0   neither 85   (of 100)
+  target rank worse in ALL than CODE: 6/100  (a doc sits above it in ALL's window: 1; no doc above it in the window: 5)
+  target rank BETTER in ALL than CODE: 0/100   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/100; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 6 worse-in-ALL queries: 5.833 places (censored at 51)
+  doc share of ALL top-10 slots: 3.0% (30/994 slots, pooled)   per-query mean 3.0% [0.0%, 6.9%] n=100 clusters=89
+  queries with >=1 doc in ALL top-10: 3/100   CODE window docs (must be 0): 0   queries where CODE returned <10: 2   ALL returned <10: 1
+  ranker D fired (ALL arm): 0/100
+--- strata: target name unique among declarations  (queries n=5, target files 5)
+  recall@10   ALL  60.0% [20.0%, 100.0%] n=5 clusters=5
+              CODE 60.0% [20.0%, 100.0%] n=5 clusters=5
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=5 clusters=5
+  MRR@10      ALL  0.107 [0.033, 0.180] n=5 clusters=5
+              CODE 0.107 [0.033, 0.180] n=5 clusters=5
+  target at rank 1   ALL 0.0% (0/5)   CODE 0.0% (0/5)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 6  CODE 6
+  target in top 10: both 3   CODE only 0   ALL only 0   neither 2   (of 5)
+  target rank worse in ALL than CODE: 0/5  (a doc sits above it in ALL's window: 0; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/5   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/5; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 0 worse-in-ALL queries: n/a places (censored at 51)
+  doc share of ALL top-10 slots: 0.0% (0/50 slots, pooled)   per-query mean 0.0% [0.0%, 0.0%] n=5 clusters=5
+  queries with >=1 doc in ALL top-10: 0/5   CODE window docs (must be 0): 0   queries where CODE returned <10: 0   ALL returned <10: 0
+  ranker D fired (ALL arm): 0/5
+--- strata: target name shared with >=1 other declaration  (queries n=95, target files 85)
+  recall@10   ALL  12.6% [5.6%, 20.6%] n=95 clusters=85
+              CODE 12.6% [5.6%, 20.6%] n=95 clusters=85
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=95 clusters=85
+  MRR@10      ALL  0.057 [0.020, 0.097] n=95 clusters=85
+              CODE 0.059 [0.022, 0.099] n=95 clusters=85
+  target at rank 1   ALL 3.2% (3/95)   CODE 3.2% (3/95)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 51  CODE 51
+  target in top 10: both 12   CODE only 0   ALL only 0   neither 83   (of 95)
+  target rank worse in ALL than CODE: 6/95  (a doc sits above it in ALL's window: 1; no doc above it in the window: 5)
+  target rank BETTER in ALL than CODE: 0/95   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/95; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 6 worse-in-ALL queries: 5.833 places (censored at 51)
+  doc share of ALL top-10 slots: 3.2% (30/944 slots, pooled)   per-query mean 3.2% [0.0%, 7.2%] n=95 clusters=85
+  queries with >=1 doc in ALL top-10: 3/95   CODE window docs (must be 0): 0   queries where CODE returned <10: 2   ALL returned <10: 1
+  ranker D fired (ALL arm): 0/95
+--- strata: ALL window is full (10 results), so a doc can displace something  (queries n=99, target files 88)
+  recall@10   ALL  15.2% [7.6%, 23.0%] n=99 clusters=88
+              CODE 15.2% [7.6%, 23.0%] n=99 clusters=88
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=99 clusters=88
+  MRR@10      ALL  0.060 [0.025, 0.098] n=99 clusters=88
+              CODE 0.062 [0.027, 0.100] n=99 clusters=88
+  target at rank 1   ALL 3.0% (3/99)   CODE 3.0% (3/99)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 51  CODE 51
+  target in top 10: both 15   CODE only 0   ALL only 0   neither 84   (of 99)
+  target rank worse in ALL than CODE: 6/99  (a doc sits above it in ALL's window: 1; no doc above it in the window: 5)
+  target rank BETTER in ALL than CODE: 0/99   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/99; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 6 worse-in-ALL queries: 5.833 places (censored at 51)
+  doc share of ALL top-10 slots: 3.0% (30/990 slots, pooled)   per-query mean 3.0% [0.0%, 6.9%] n=99 clusters=88
+  queries with >=1 doc in ALL top-10: 3/99   CODE window docs (must be 0): 0   queries where CODE returned <10: 1   ALL returned <10: 0
+  ranker D fired (ALL arm): 0/99
+--- strata: ALL window holds >=1 doc  (queries n=3, target files 3)
+  recall@10   ALL  0.0% [0.0%, 0.0%] n=3 clusters=3
+              CODE 0.0% [0.0%, 0.0%] n=3 clusters=3
+  CODE-ALL (paired) 0.0% [0.0%, 0.0%] n=3 clusters=3
+  MRR@10      ALL  0.000 [0.000, 0.000] n=3 clusters=3
+              CODE 0.000 [0.000, 0.000] n=3 clusters=3
+  target at rank 1   ALL 0.0% (0/3)   CODE 0.0% (0/3)
+  median target rank (ranks censored at 51; target absent from the 50-list counts as 51): ALL 51  CODE 51
+  target in top 10: both 0   CODE only 0   ALL only 0   neither 3   (of 3)
+  target rank worse in ALL than CODE: 1/3  (a doc sits above it in ALL's window: 1; no doc above it in the window: 0)
+  target rank BETTER in ALL than CODE: 0/3   <- ordering noise / tie floor, same units as the line above
+  target pushed out of the top 10 (in CODE window, not in ALL window): 0/3; of these, ALL window held >=1 doc: 0
+  mean rank loss among the 1 worse-in-ALL queries: 25.000 places (censored at 51)
+  doc share of ALL top-10 slots: 100.0% (30/30 slots, pooled)   per-query mean 100.0% [100.0%, 100.0%] n=3 clusters=3
+  queries with >=1 doc in ALL top-10: 3/3   CODE window docs (must be 0): 0   queries where CODE returned <10: 0   ALL returned <10: 0
+  ranker D fired (ALL arm): 0/3
+--- displaced code results, all shapes: 66 results in CODE's top 10 absent from ALL's top 10, across 37 of 100 queries
+     48  72.7%  call site / body mention (declaration of another symbol)
+     15  22.7%  declaration of another symbol, no mention of the name
+      3  4.5%  block chunk, no mention
+  by chunk_type: class_shell 33, method 21, function 9, block 3
+  CODE-window rank of the displaced results: median 10; at rank >=6: 51/66; at rank 1-3: 9/66
+  (ALL windows held 30 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- displaced code results, queries whose ALL window holds >=1 doc: 30 results in CODE's top 10 absent from ALL's top 10, across 3 of 3 queries
+     15  50.0%  declaration of another symbol, no mention of the name
+     12  40.0%  call site / body mention (declaration of another symbol)
+      3  10.0%  block chunk, no mention
+  by chunk_type: method 21, function 6, block 3
+  CODE-window rank of the displaced results: median 5; at rank >=6: 15/30; at rank 1-3: 9/30
+  (ALL windows held 30 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- displaced code results, shape=bare: 0 results in CODE's top 10 absent from ALL's top 10, across 0 of 0 queries
+  by chunk_type: 
+  CODE-window rank of the displaced results: median n/a; at rank >=6: 0/0; at rank 1-3: 0/0
+  (ALL windows held 0 doc slots in total; displaced code results can exceed or fall short of that because ALL also contains code results CODE ranks differently)
+--- examples: target ranked worse in ALL (up to 12, in file order)
+  [bare-lc] "create"  target sample/06-mongoose/src/cats/cats.service.ts:12  rank ALL 16 vs CODE 15  docs above it in ALL: none in window
+  [bare-lc] "start"  target packages/microservices/server/server-grpc.ts:101  rank ALL 51 vs CODE 26  docs above it in ALL: sample/25-dynamic-modules/README.md; sample/26-queues/README.md; sample/27-scheduling/README.md; sample/28-sse/README.md; sample/31-graphql-federation-code-first/gateway/README.md; sample/31-graphql-federation-code-first/posts-application/README.md; sample/31-graphql-federation-code-first/users-application/README.md; sample/32-graphql-federation-schema-first/gateway/README.md; sample/32-graphql-federation-schema-first/posts-application/README.md; sample/32-graphql-federation-schema-first/users-application/README.md
+  [bare-lc] "publish"  target packages/microservices/client/client-rmq.ts:374  rank ALL 42 vs CODE 41  docs above it in ALL: none in window
+  [bare-lc] "user"  target sample/31-graphql-federation-code-first/posts-application/src/posts/posts.resolver.ts:29  rank ALL 38 vs CODE 36  docs above it in ALL: none in window
+  [bare-lc] "listen"  target packages/platform-fastify/interfaces/nest-fastify-application.interface.ts:105  rank ALL 34 vs CODE 32  docs above it in ALL: none in window
+  [bare-lc] "sleep"  target tools/benchmarks/src/main.ts:112  rank ALL 7 vs CODE 3  docs above it in ALL: none in window

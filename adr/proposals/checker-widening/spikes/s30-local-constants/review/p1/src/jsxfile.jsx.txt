@@ -1,0 +1,2 @@
+import { Holder } from './types.js';
+export function jx1() { const h = new Holder(); const t = h.tool; t.run(); }

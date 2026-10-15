@@ -1,0 +1,6 @@
+src/arrows.ts:4 second -> src/t.ts:A.own one_of=2
+src/arrows.ts:4 second -> src/t.ts:B.own one_of=2
+src/arrows.ts:5 K -> src/t.ts:A.own one_of=2
+src/arrows.ts:5 K -> src/t.ts:B.own one_of=2
+src/decls.ts:4 second -> src/t.ts:A.own one_of=2
+src/decls.ts:4 second -> src/t.ts:B.own one_of=2

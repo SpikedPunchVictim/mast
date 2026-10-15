@@ -1,0 +1,58 @@
+{
+ "spike": "checker-widening s36-union-several-edges, gain",
+ "lacking_pairs_in_the_card": 35683,
+ "several_declaration_sites": 358,
+ "by_the_compiler": {
+  "the same set": 294,
+  "the compiler names fewer": 59,
+  "other": 5
+ },
+ "sites_C2_keeps": 204,
+ "sites_C2_keeps_by_the_compiler": {
+  "the same set": 204
+ },
+ "sites_C2_keeps_by_how_the_union_is_written": {
+  "inline union": 93,
+  "behind a name (no type arguments)": 74,
+  "other (UnionType)": 30,
+  "behind a name (with type arguments)": 7
+ },
+ "sites_C2_keeps_by_what_the_receiver_is": {
+  "a parameter": 81,
+  "a property, x.f": 51,
+  "a field, this.f": 48,
+  "a field (parameter property)": 23,
+  "a variable": 1
+ },
+ "sites_C2_keeps_by_number_of_targets": {
+  "2": 113,
+  "3": 37,
+  "4": 5,
+  "5": 15,
+  "7": 2,
+  "9": 1,
+  "16": 31
+ },
+ "edges_at_sites_C2_keeps": 951,
+ "sites_C2_refuses": 154,
+ "lacking_pairs_matched_at_sites_C2_keeps": 1028,
+ "lacking_pairs_matched_only_at_sites_C2_refuses": 297,
+ "kept_sites_the_compiler_does_not_agree_with": [],
+ "annotations_at_sites_C2_keeps_the_15_most_common": {
+  "Task": 19,
+  "WorkbenchObjectTree<T, TFilterData> | WorkbenchCompressibleObjectTree<T, TFilter": 11,
+  "CodeEditorWidget | DiffEditorWidget": 9,
+  "ContextKeyExpression": 8,
+  "WorkingCopyBackupServiceImpl | InMemoryWorkingCopyBackupService": 8,
+  "NodeSocket | WebSocketNodeSocket": 6,
+  "ICommonModel | ITextModel": 6,
+  "CachedWorkspaceConfiguration | FileServiceBasedWorkspaceConfiguration": 6,
+  "ContextKeyExpression | undefined": 5,
+  "AstNode | null": 4,
+  "CellViewModel": 4,
+  "Tree<TInput, TElement>": 4,
+  "AbstractContextKeyService | OverlayContextKeyService": 4,
+  "ObjectTree<unknown, unknown> | DataTree<unknown, unknown> | AsyncDataTree<unknow": 4,
+  "ICodeMapperDocument": 3
+ }
+}

@@ -8,8 +8,10 @@ import { loadConfig, createMatchPath, type MatchPath } from 'tsconfig-paths';
 // Turns an import specifier into a project-relative path that matches an
 // indexed `files.path` (extension included), or marks it external. Handles:
 //   1. relative imports (`./x`, `../y`) — probed for the real file on disk;
-//   2. tsconfig `paths` aliases (`@api/types`) — via tsconfig-paths;
-//   3. pnpm workspace package names (`@kluster/shared`) — via the workspace map;
+//   2. tsconfig `paths` aliases (`@api/types`) — via tsconfig-paths, read from
+//      the nearest tsconfig.json above the importing file that declares any;
+//   3. pnpm workspace package names (`@kluster/shared`) — via the workspace map,
+//      landing on the source an entry point was built from, not the build output;
 //   4. everything else — external (node_modules / built-ins).
 // `realpathSync.native` collapses pnpm symlinks so resolved paths point at real
 // files, and reports the on-disk casing (see safeRealpath).
@@ -20,8 +22,7 @@ const CANDIDATE_EXTS = ['.ts', '.tsx', '.js', '.jsx'] as const;
 // (`import { x } from './x.js'`) while the on-disk source is `./x.ts`. tsc resolves
 // such a specifier against the TypeScript source first, and only falls back to the
 // literal file — e.g. `./mod.js` looks up `mod.ts`, then `mod.tsx`, then `mod.js`.
-// We mirror that source-first precedence here (declaration files are out of scope
-// since MAST indexes implementation files, not `.d.ts`). See the TypeScript Modules
+// We mirror that source-first precedence here. See the TypeScript Modules
 // Reference, "File extension substitution":
 // https://www.typescriptlang.org/docs/handbook/modules/reference.html
 const JS_TO_TS_EXTS: ReadonlyArray<readonly [string, readonly string[]]> = [
@@ -29,6 +30,21 @@ const JS_TO_TS_EXTS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['.jsx', ['.tsx']],
   ['.mjs', ['.mts']],
   ['.cjs', ['.cts']],
+];
+
+// D131: the declaration file a specifier names when nothing else answers to it.
+// The walker indexes `.d.ts` like any other `.ts` file, and a type declared
+// only there has no other row. The compiler reads `x.d.ts` ahead of `x.js`;
+// here it comes after every file that holds code, so an `x.js` that an
+// `x.d.ts` describes keeps its importers and its call edges. In ten
+// repositories 152 relative specifiers had no file without this and 209 are
+// such a pair (adr/proposals/resolver-shapes/spikes/d131/).
+const DECLARATION_EXT = '.d.ts';
+const JS_TO_DECLARATION_EXT: ReadonlyArray<readonly [string, string]> = [
+  ['.js', '.d.ts'],
+  ['.jsx', '.d.ts'],
+  ['.mjs', '.d.mts'],
+  ['.cjs', '.d.cts'],
 ];
 
 /**
@@ -108,7 +124,7 @@ interface ResolveContext {
 }
 
 function buildResolver(projectRoot: string): ImportResolver {
-  const matchPath = buildTsconfigMatcher(projectRoot);
+  const matcherFor = buildTsconfigMatchers(projectRoot);
   const workspace = buildWorkspaceMap(projectRoot);
 
   // Relativise against the realpath of the root as well, so a symlinked root
@@ -180,9 +196,19 @@ function buildResolver(projectRoot: string): ImportResolver {
       for (const ext of CANDIDATE_EXTS) {
         if (isFile(base + ext)) return toRel(base + ext, ctx);
       }
+      // A file before a directory, as the compiler has it: `./lib` is
+      // `lib.d.ts` when both that and `lib/index.ts` exist.
+      for (const [jsExt, declarationExt] of JS_TO_DECLARATION_EXT) {
+        if (base.endsWith(jsExt)) {
+          const declaration = base.slice(0, -jsExt.length) + declarationExt;
+          if (isFile(declaration)) return toRel(declaration, ctx);
+          break; // a base ends in at most one of these extensions
+        }
+      }
+      if (isFile(base + DECLARATION_EXT)) return toRel(base + DECLARATION_EXT, ctx);
     }
 
-    for (const ext of CANDIDATE_EXTS) {
+    for (const ext of [...CANDIDATE_EXTS, DECLARATION_EXT]) {
       const idx = join(base, `index${ext}`);
       if (isFile(idx)) return toRel(idx, ctx);
     }
@@ -203,10 +229,36 @@ function buildResolver(projectRoot: string): ImportResolver {
       }
 
       // 2. tsconfig path alias.
+      const matchPath = matcherFor(dirname(join(projectRoot, fromFileRel)));
       if (matchPath !== null) {
         const aliasBase = matchPath(spec, undefined, undefined, [...CANDIDATE_EXTS]);
         if (aliasBase !== undefined) {
           const rel = probe(aliasBase, ctx);
+          if (rel !== null) return { resolvedPath: rel, isExternal: false };
+        }
+        // D110: `@/x.js` names the source `x.ts`, as `./x.js` does. The matcher
+        // looks for a file by appending an extension and finds none for `x.js`,
+        // so it is asked for the stem and the written extension is put back for
+        // `probe`, which owns the source-first substitution.
+        for (const [jsExt] of JS_TO_TS_EXTS) {
+          if (!spec.endsWith(jsExt)) continue;
+          const stemBase = matchPath(spec.slice(0, -jsExt.length), undefined, undefined, [...CANDIDATE_EXTS]);
+          if (stemBase !== undefined) {
+            const rel = probe(stemBase + jsExt, ctx);
+            if (rel !== null) return { resolvedPath: rel, isExternal: false };
+          }
+          break; // a specifier ends in at most one of these extensions
+        }
+        // D131: an alias of a declaration file. The matcher returns what it
+        // found with everything after the last dot removed (tsconfig-paths
+        // 4.2.0, `removeExtension` in lib/filesystem.js), so a hit on
+        // `types.d.ts` comes back as `types.d`; the `.d` is taken off and
+        // `probe` finds the file again. A directory holding `index.d.ts`
+        // comes back as the directory.
+        const declarationBase = matchPath(spec, undefined, undefined, [DECLARATION_EXT]);
+        if (declarationBase !== undefined) {
+          const base = declarationBase.endsWith('.d') ? declarationBase.slice(0, -'.d'.length) : declarationBase;
+          const rel = probe(base, ctx);
           if (rel !== null) return { resolvedPath: rel, isExternal: false };
         }
       }
@@ -231,18 +283,30 @@ function buildResolver(projectRoot: string): ImportResolver {
   };
 }
 
-/** Resolve `@scope/pkg` or `@scope/pkg/sub` against the workspace package map. */
+/**
+ * Resolve `@scope/pkg` or `@scope/pkg/sub` against the workspace package map.
+ *
+ * A package's entry points (`main`, `module`, `types`, `exports`) name what
+ * its build writes, and the index holds what the build reads. Resolving to the
+ * entry as written gives a path with no `files` row as soon as the package has
+ * been built, and every call through the import loses its edge (D100). So each
+ * entry is first traced to a source file (`sourceOf`), and the entry as
+ * written is the fallback for a package that has no separate sources.
+ */
 function resolveWorkspace(
   spec: string,
-  workspace: ReadonlyMap<string, string>,
+  workspace: ReadonlyMap<string, WorkspacePackage>,
   probe: (base: string) => string | null,
 ): string | null {
-  for (const [name, dir] of workspace) {
+  for (const [name, pkg] of workspace) {
+    const { dir } = pkg;
     if (spec === name) {
-      // Bare package import → its entry point.
-      const main = packageMain(dir);
+      for (const entry of pkg.entries) {
+        const source = sourceOf(dir, entry, probe);
+        if (source !== null) return source;
+      }
       const candidates = [
-        main !== null ? join(dir, main) : null,
+        pkg.main !== null ? join(dir, pkg.main) : null,
         join(dir, 'src', 'index'),
         join(dir, 'index'),
       ].filter((c): c is string => c !== null);
@@ -254,8 +318,57 @@ function resolveWorkspace(
     }
     if (spec.startsWith(`${name}/`)) {
       const sub = spec.slice(name.length + 1);
+      for (const target of [...(pkg.subpathEntries.get(`./${sub}`) ?? []), sub]) {
+        const source = sourceOf(dir, target, probe, pkg.rootEntryDirs);
+        if (source !== null) return source;
+      }
       return probe(join(dir, sub)) ?? probe(join(dir, 'src', sub));
     }
+  }
+  return null;
+}
+
+const TS_SOURCE = /\.(?:ts|tsx|mts|cts)$/;
+const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
+const BUILT_EXTENSION = /(?:\.d\.(?:ts|mts|cts)|\.(?:js|jsx|mjs|cjs))$/;
+
+/**
+ * The TypeScript source behind a package-relative path, or null.
+ *
+ * Either the path is itself a source file, or it is build output whose source
+ * sits under `src/`: `dist/index.js` and `dist/index.d.ts` come from
+ * `src/index.ts`, and `dist/cjs/index.js` does too, the build having added a
+ * directory per module format. So the first directory is replaced by `src`
+ * and leading directories are dropped one at a time until a file is found.
+ *
+ * For a subpath, `buildDirs` names the directories the package's root entries
+ * are written into, and more than the first directory is dropped only when
+ * what is dropped is one of them. Without that, `dist/testing/index.js` whose
+ * source is not under `src/` loses `testing` and ends at `src/index.ts`
+ * (D119). In ten repositories every subpath that needed more than one
+ * directory dropped lost exactly such a directory
+ * (`adr/proposals/resolver-shapes/spikes/d119/`).
+ *
+ * This reads no `outDir` or `rootDir`: the build's tsconfig is often not the
+ * one named `tsconfig.json`. A package whose sources are not under `src/`
+ * gets null here and falls back to the path as written.
+ */
+function sourceOf(
+  packageDir: string,
+  entry: string,
+  probe: (base: string) => string | null,
+  buildDirs: ReadonlySet<string> | null = null,
+): string | null {
+  const relativeEntry = entry.replace(/^\.\//, '');
+  const literal = probe(join(packageDir, relativeEntry));
+  if (literal !== null && TS_SOURCE.test(literal) && !DECLARATION_FILE.test(literal)) return literal;
+
+  const segments = relativeEntry.replace(BUILT_EXTENSION, '').split('/');
+  if (segments[0] === 'src') return null;
+  for (let drop = 1; drop < segments.length; drop++) {
+    if (drop > 1 && buildDirs !== null && !buildDirs.has(segments.slice(0, drop).join('/'))) continue;
+    const source = probe(join(packageDir, 'src', ...segments.slice(drop)));
+    if (source !== null) return source;
   }
   return null;
 }
@@ -264,19 +377,104 @@ function resolveWorkspace(
 // tsconfig paths
 // ---------------------------------------------------------------------------
 
-function buildTsconfigMatcher(projectRoot: string): MatchPath | null {
-  const config = loadConfig(projectRoot);
+/**
+ * The alias matcher for a file in a given directory: the one built from the
+ * nearest `tsconfig.json` at or above that directory that declares `paths`.
+ *
+ * A monorepo's root `tsconfig.json` often holds only `references`, and each
+ * package maps the same alias (`@/*`) to its own sources, so one matcher for
+ * the whole project resolves none of them (D087).
+ *
+ * This is nearer to what the compiler does, not the same. The compiler asks
+ * which tsconfig *includes* the file; this asks which is nearest. And a
+ * tsconfig with no `paths` of its own is passed over for the next one up,
+ * where the compiler would stop. That keeps a root alias working for a file
+ * under a nested tsconfig that does not extend the root, which is what this
+ * resolver did before it looked below the root at all. `extends` is followed
+ * by tsconfig-paths. Only files named `tsconfig.json` are read.
+ */
+function buildTsconfigMatchers(projectRoot: string): (fromDir: string) => MatchPath | null {
+  // Keyed by directory. Every directory walked through is filled in, so a
+  // package's files cost one walk between them.
+  const byDir = new Map<string, MatchPath | null>();
+
+  const lookup = (dir: string): MatchPath | null => {
+    const cached = byDir.get(dir);
+    if (cached !== undefined) return cached;
+
+    let matcher: MatchPath | null;
+    const parent = dirname(dir);
+    if (dir === projectRoot || parent === dir || !isInside(dir, projectRoot)) {
+      // `loadConfig` itself walks upward from here, so a project root below
+      // its tsconfig still finds it, as it always has.
+      matcher = buildTsconfigMatcher(projectRoot);
+    } else {
+      matcher = nestedMatcher(dir) ?? lookup(parent);
+    }
+    byDir.set(dir, matcher);
+    return matcher;
+  };
+  return lookup;
+}
+
+/**
+ * The matcher for a `tsconfig.json` below the project root, or null when the
+ * directory has none, it declares no `paths`, or it cannot be read.
+ *
+ * tsconfig-paths throws on a file that does not parse. Repositories keep such
+ * files as test fixtures, and the throw would surface as a parse error on
+ * every source file beneath one, removing them from the index. So it is
+ * reported once (the caller caches the result per directory) and passed over.
+ */
+function nestedMatcher(dir: string): MatchPath | null {
+  if (!existsSync(join(dir, 'tsconfig.json'))) return null;
+  try {
+    return buildTsconfigMatcher(dir);
+  } catch (err) {
+    process.stderr.write(
+      `[mast] WARN: ignoring ${join(dir, 'tsconfig.json')} for path aliases: ${String(err)}\n`,
+    );
+    return null;
+  }
+}
+
+function isInside(dir: string, root: string): boolean {
+  const rel = relative(root, dir);
+  return rel !== '' && !rel.startsWith('..');
+}
+
+function buildTsconfigMatcher(configDir: string): MatchPath | null {
+  const config = loadConfig(configDir);
   if (config.resultType !== 'success') return null;
   if (Object.keys(config.paths).length === 0) return null;
-  return createMatchPath(config.absoluteBaseUrl, config.paths);
+  // Without a `baseUrl`, `paths` are the only aliases: tsconfig-paths would
+  // otherwise add a match-all that maps any bare specifier into the tsconfig's
+  // own directory.
+  return createMatchPath(config.absoluteBaseUrl, config.paths, undefined, config.addMatchAll);
 }
 
 // ---------------------------------------------------------------------------
-// pnpm workspace map (package name → absolute package dir)
+// pnpm workspace map (package name → its directory and entry points)
 // ---------------------------------------------------------------------------
 
-function buildWorkspaceMap(projectRoot: string): ReadonlyMap<string, string> {
-  const map = new Map<string, string>();
+/** A workspace package, read once from its `package.json`. */
+interface WorkspacePackage {
+  /** Absolute package directory. */
+  readonly dir: string;
+  readonly main: string | null;
+  /**
+   * Every path the package names as its root entry, in the order tried:
+   * `exports["."]`, `module`, `main`, `types`.
+   */
+  readonly entries: readonly string[];
+  /** `exports` keys other than `"."` (`"./sub"`) to the paths each names. */
+  readonly subpathEntries: ReadonlyMap<string, readonly string[]>;
+  /** The directory of each of `entries`, package-relative (`dist/cjs`). */
+  readonly rootEntryDirs: ReadonlySet<string>;
+}
+
+function buildWorkspaceMap(projectRoot: string): ReadonlyMap<string, WorkspacePackage> {
+  const map = new Map<string, WorkspacePackage>();
   const workspaceRoot = findWorkspaceRoot(projectRoot);
   if (workspaceRoot === null) return map;
 
@@ -291,8 +489,8 @@ function buildWorkspaceMap(projectRoot: string): ReadonlyMap<string, string> {
   });
 
   for (const dir of dirs) {
-    const name = packageName(dir);
-    if (name !== null && !map.has(name)) map.set(name, dir);
+    const pkg = readWorkspacePackage(dir);
+    if (pkg !== null && !map.has(pkg.name)) map.set(pkg.name, pkg);
   }
   return map;
 }
@@ -337,21 +535,57 @@ function readWorkspaceGlobs(workspaceRoot: string): string[] {
 // package.json helpers
 // ---------------------------------------------------------------------------
 
-function packageName(dir: string): string | null {
-  const pkg = readPackageJson(dir);
-  return typeof pkg?.name === 'string' ? pkg.name : null;
+function readWorkspacePackage(dir: string): (WorkspacePackage & { readonly name: string }) | null {
+  const manifest = readPackageJson(dir);
+  if (manifest === null || typeof manifest['name'] !== 'string') return null;
+
+  const stringField = (key: string): string | null => {
+    const value = manifest[key];
+    return typeof value === 'string' ? value : null;
+  };
+  const main = stringField('main');
+
+  const exportsField = manifest['exports'];
+  const subpathEntries = new Map<string, readonly string[]>();
+  let rootTargets: readonly string[] = [];
+  if (isRecord(exportsField) && Object.keys(exportsField).some((key) => key.startsWith('.'))) {
+    for (const [key, target] of Object.entries(exportsField)) {
+      if (key === '.') rootTargets = exportTargets(target);
+      else subpathEntries.set(key, exportTargets(target));
+    }
+  } else {
+    // A string, or a bare conditions object: both describe the root entry.
+    rootTargets = exportTargets(exportsField);
+  }
+
+  const entries = [...rootTargets, stringField('module'), main, stringField('types')]
+    .filter((entry): entry is string => entry !== null);
+  const rootEntryDirs = new Set(entries.map((entry) => entry.replace(/^\.\//, '').split('/').slice(0, -1).join('/')));
+  return { name: manifest['name'], dir, main, entries: [...new Set(entries)], subpathEntries, rootEntryDirs };
 }
 
-function packageMain(dir: string): string | null {
-  const pkg = readPackageJson(dir);
-  return typeof pkg?.main === 'string' ? pkg.main : null;
+/**
+ * Every path an `exports` target names, whatever conditions it sits under.
+ * Which condition a given importer would take is not decided here: all of
+ * them are builds of one source, and the source is what is wanted.
+ */
+function exportTargets(target: unknown): readonly string[] {
+  if (typeof target === 'string') return [target];
+  if (Array.isArray(target)) return target.flatMap(exportTargets);
+  if (isRecord(target)) return Object.values(target).flatMap(exportTargets);
+  return [];
 }
 
-function readPackageJson(dir: string): { name?: unknown; main?: unknown } | null {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readPackageJson(dir: string): Record<string, unknown> | null {
   const path = join(dir, 'package.json');
   if (!existsSync(path)) return null;
   try {
-    return JSON.parse(readFileSync(path, 'utf-8')) as { name?: unknown; main?: unknown };
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf-8'));
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }

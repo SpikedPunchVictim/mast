@@ -1,0 +1,3 @@
+export type Ctor<T> = abstract new (...args: any[]) => T;
+export function make<T>(type: Ctor<T>): T { return type as never; }
+export function other<T>(name: string, type: Ctor<T>): T { return type as never; }

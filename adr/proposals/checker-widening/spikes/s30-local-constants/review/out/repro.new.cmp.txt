@@ -1,0 +1,27 @@
+MAST-ONLY src/a.js:11	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from jsCast]
+   tsc: src/types.ts:Other.run@2
+   src: t.run();
+MAST-ONLY src/a.js:17	src/types.ts:Tool.run@1	[POTENTIAL_CALL new_expression from jsCastDestructured]
+   tsc: src/types.ts:Other.run@2
+   src: tool.run();
+MAST-ONLY src/a.js:6	src/types.ts:SubTool.run@3	[POTENTIAL_CALL new_expression from jsAnnotated]
+   tsc: src/types.ts:Tool.run@1
+   src: t.run();
+MAST-ONLY src/b.ts:2	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from thenableConst]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function thenableConst(h: Holder): Promise<void> { const r = h.res; (await r).run(); }
+MAST-ONLY src/b.ts:3	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from thenableParam]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function thenableParam({ res }: Holder): Promise<void> { (await res).run(); }
+MAST-ONLY src/b.ts:4	src/types.ts:Res.run@4	[POTENTIAL_CALL parameter_type from thenableBase]
+   tsc: src/types.ts:Tool.run@1
+   src: export async function thenableBase(r: Res): Promise<void> { (await r).run(); }
+MAST-ONLY src/b.ts:5	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from omitted]
+   tsc: src/types.ts:Other.run@2
+   src: export function omitted({ tool }: Omit<Holder, 'tool'> & { tool: Other }): void { tool.run(); }
+MAST-ONLY src/b.ts:6	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from omittedBase]
+   tsc: src/types.ts:Other.run@2
+   src: export function omittedBase(x: Omit<Holder, 'tool'> & { tool: Other }): void { x.tool.run(); }
+MAST-ONLY src/b.ts:7	src/types.ts:Tool.run@1	[POTENTIAL_CALL parameter_type from anyMember]
+   tsc: <none>
+   src: export function anyMember({ tool }: Holder & { tool: any }): void { tool.run(); }

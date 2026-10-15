@@ -1,0 +1,2 @@
+import { Other } from './types.js';
+export const made = new Other();

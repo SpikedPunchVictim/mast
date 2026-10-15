@@ -1,7 +1,8 @@
 import type { Command } from 'commander';
-import { resolveConfig, writeStateConfig } from '../store/config.js';
+import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
 import { runIndex } from '../indexer/index.js';
+import { DEFAULT_FILE_EXTENSIONS } from '../store/defaults.js';
 
 /** Splits a comma-separated CLI flag value, trimming entries and dropping empties. */
 function parseCommaSeparatedList(raw: string): readonly string[] {
@@ -44,7 +45,7 @@ export function registerInitCommand(program: Command): void {
     .command('init [path]')
     .description('Initialise mast for a project and run the initial index')
     .option('--state-dir <dir>', 'Where to write index state (default: <path>/.mast)')
-    .option('--extensions <ext,...>', 'Comma-separated file extensions to index (default: .ts,.tsx,.js,.jsx)')
+    .option('--extensions <ext,...>', `Comma-separated file extensions to index (default: ${DEFAULT_FILE_EXTENSIONS.join(',')})`)
     .option('--exclude <pattern,...>', 'Comma-separated glob patterns to exclude')
     .option('--no-index', 'Create config only; skip initial indexing')
     .action(async (projectPath: string | undefined, opts: {
@@ -59,6 +60,7 @@ export function registerInitCommand(program: Command): void {
         extensions: parseExtensionsFlag(opts.extensions),
         excludePatterns: parseExcludeFlag(opts.exclude),
       });
+      assertProjectRootIsDirectory(config);
 
       initLockMarkers(config.resolved_state_dir);
       writeStateConfig(config.resolved_state_dir, config);
