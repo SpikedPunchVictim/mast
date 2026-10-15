@@ -4,13 +4,14 @@ Assembled 2026-10-15 at HEAD `e5c1d00` (`chore(release): 0.5.0`). This is an **e
 plan: no priorities, estimates or order are set here. Where the spike that diagnosed an item ranked
 it, the ranking is quoted as the spike's, not as this file's.
 
-Every reference to a `LEDGER.md` row names the row's **ID** and not a line. Rows are added at the top
-of that file, so a line number is wrong within a day of being written: all nineteen this file was
-assembled with had drifted by 2026-10-15, and not one of them still pointed at the row it named — the
-row for D260 sat at 49 and was cited at 43, which held D265 (D270).
+No reference in this file, or in any other, carries a line number. Rows are added at the top of
+`LEDGER.md`, so a line number is wrong within a day of being written: all nineteen this file was
+assembled with had drifted by 2026-10-15, and not one of them still pointed at what it named — the
+row for D260 sat at 49 and was cited at 43, which held D265 (D270). Cite a ledger row by its ID, and
+anything else by its qualified path, its heading, or the name of its class or function.
 
 > **Renumbered 2026-10-15, before any of it was built.** Every item below was deferred to "0.5.1",
-> and that is still how the decisions that deferred them read — `adr/022-2026-10-14-worktree-index.md:25`,
+> and that is still how the decisions that deferred them read — `adr/022-2026-10-14-worktree-index.md`,
 > the `release-0.5.0` tracker, the s68 `findings.txt`. Those are dated records and are left as they
 > stand; the `Status` column quotes them verbatim. The release they now point at is **0.6.0**,
 > because the resolver widening in §1 stores call edges that were not stored before, so it changes
@@ -22,7 +23,7 @@ row for D260 sat at 49 and was cited at 43, which held D265 (D270).
 Every line below was found by one of these, and each hit was opened:
 
 1. `grep -rn "0\.5\.1" adr docs FINDINGS.md CHANGELOG.md README.md MAST_SPEC.md`. Hits are only in
-   `adr/` (ADR 022; `release-0.5.0/TRACKER.md`; `checker-widening/EVAL.md:698`; the s68 `findings.txt`).
+   `adr/` (ADR 022; `release-0.5.0/TRACKER.md`; `checker-widening/EVAL.md`; the s68 `findings.txt`).
    `FINDINGS.md`, `CHANGELOG.md`, `README.md`, `MAST_SPEC.md` and `docs/` contain no 0.5.1 text, so
    nothing is recorded there as deferred.
 2. Every `docs/defects/LEDGER.md` row, its "Fix + pin" cell (column 9) read with `awk` on `|`, and
@@ -99,7 +100,7 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
 | S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md, D260, Fix cell "Still left behind after exit 0" | open |
-| S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021:125–127; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md:174` | open |
+| S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021:125–127; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md` | open |
 | S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021:128–129. **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
 | S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7 (line 27); ADR 022, "Not decided here" (line 52) | open |
 | S-5 | M7, open: seeding a worktree's index by cloning the main checkout's needs a content-hash skip first. Measured on nest: 8.4 s against 6.5 s for a full index. "Deferred to 0.5.1 at the earliest." | ADR 022:22–25; 0.5.0 TRACKER, row M7 | open, deferred to 0.5.1 at the earliest |
@@ -183,7 +184,7 @@ Every item the brief named is recorded, at the locations shown:
 - **A-4. The s68 plan's ranks are not reconciled with the tracker.** The tracker's L7–L9 rows summarise
   the plan; R-20 to R-29 are the items it drops or merges. I did not verify the pair counts, which
   the spike marks as upper bounds with inferred risk.
-- **A-5. Stale statement in a proposal.** `adr/proposals/resolver-shapes/PROPOSAL.md:23` says "Schema
+- **A-5. Stale statement in a proposal.** `adr/proposals/resolver-shapes/PROPOSAL.md` says "Schema
   1.4.0 is not released". It was released in 0.5.0. Not an item for 0.5.1; left as a dated proposal.
 
 ## 8. Not checked

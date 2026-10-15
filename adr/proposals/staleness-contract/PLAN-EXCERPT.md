@@ -19,11 +19,11 @@ reader-vs-reader contention class is dissolved by construction (F11).
 |---|---|---|
 | 0 | Instrument `withLock` acquire/hold duration + baseline | **Complete** |
 | F2 | Wire the discarded `busy` signal to `file_busy_returning_stale_cache` | **Complete** |
-| F1 | `withLock` scope: whole-run → per-batch (`indexer/index.ts:46`) | **Complete** |
+| F1 | `withLock` scope: whole-run → per-batch (`indexer/index.ts`) | **Complete** |
 | **F12** | **🔴 SILENT-CORRUPTION BUG INTRODUCED BY F1 — stamp/content ordering inverted. Fix first, ~5 lines** | **Complete** |
 | **F13** | ✅ `SQLITE_BUSY_SNAPSHOT` in `populateFile` escapes `checkAndRefreshIfStale` uncaught — bypasses F2's flag and violates §9.0's "do not throw". Fired 52× in real runs | **Complete** |
 | **F11** | **Replace fail-fast advisory locking** — E7 falsified the current design. **Urgency downgraded by E7-r2**, design verdict unchanged | **Complete** |
-| **F14** | **`mast_signature` drops the busy flag when the symbol query returns 0 results** — `topLevelBusy` (`signature.ts:55`) is only consumed inside the per-result loop (`:76`), so an empty result set discards it. Worst case: "no results" + stale index reads as "symbol doesn't exist" | **Complete** |
+| **F14** | **`mast_signature` drops the busy flag when the symbol query returns 0 results** — `topLevelBusy` (`signature.ts`) is only consumed inside the per-result loop (`:76`), so an empty result set discards it. Worst case: "no results" + stale index reads as "symbol doesn't exist" | **Complete** |
 | F7 | Staleness for `mast_search` / `mast_implementors` (stat-and-flag, not refresh) | **Complete** |
 
 **Success criteria**: max `structure` hold drops from **280,782 ms** (baseline,
@@ -43,7 +43,7 @@ F1 is still required — that's mitigation, not a fix.
 
 ### F12 — 🔴 F1 inverted the stamp/content ordering (silent stale, no flag)
 
-**Verified in code.** `runIndex` parses **unlocked** at `indexer/index.ts:217` (the
+**Verified in code.** `runIndex` parses **unlocked** at `indexer/index.ts` (the
 comment at `:210–213` says so explicitly), then stats the file at `:282` — *after* the
 parse, inside the write lock. So content is read at `T_parse` and stamped with an mtime
 read at `T_stat > T_parse`.
@@ -51,7 +51,7 @@ read at `T_stat > T_parse`.
 If any process edits the file in that window — which spans a batch's lock wait plus
 earlier files' `populateFile` calls, i.e. **seconds** under §15.2's FTS growth — the DB
 stores **pre-edit content with a post-edit mtime**. Every later staleness check
-(`mcp/staleness.ts:51`, `diskMtime <= storedMtime` → fresh) is **permanently disarmed**.
+(`mcp/staleness.ts`, `diskMtime <= storedMtime` → fresh) is **permanently disarmed**.
 Stale coordinates, served forever, with no `file_busy_returning_stale_cache` flag.
 This is the exact P0 class Stage 1 exists to eliminate.
 
@@ -87,7 +87,7 @@ property. (2) `graph/populate.ts`'s `populateFile` refuses to replace a row whos
 mtime exceeds the incoming stamp, returning `written: false` rather than silently
 no-op'ing; `IndexResult.staleWriteRejections` and a `[mast] WARN` log make a rejection
 visible instead of indistinguishable from a successful write (the `writeErrors`
-precedent). `indexer/index.ts:313`'s final-phase re-stat (manifest rebuild) was left
+precedent). `indexer/index.ts`'s final-phase re-stat (manifest rebuild) was left
 unchanged — it has no accompanying content read in that phase, so there is no
 stamp/content pair to invert, and a manifest/`files.mtime` disagreement self-heals
 through the next JIT check. Reproduced RED first (`indexer/__tests__/mtime-stamp-ordering.test.ts`
@@ -416,7 +416,7 @@ never gets set** — the agent gets a thrown error instead of an interpretable f
 recovery for a thrown error, but it can interpret the flag."* So this is a direct
 spec violation, and it partially undermines shipped F2 work.
 
-**Cause**: Kysely issues a deferred `BEGIN` (`sqlite-driver.js:32–34`); F12's monotonic
+**Cause**: Kysely issues a deferred `BEGIN` (`sqlite-driver.js–34`); F12's monotonic
 guard added a **read-then-write** inside that transaction, which is exactly the shape
 that can fail `SQLITE_BUSY_SNAPSHOT` — and `busy_timeout` cannot wait it out (the
 snapshot is already stale; waiting cannot help).
@@ -462,10 +462,10 @@ All three pre-committed criteria fired. **JIT failure rate with ZERO reindex run
 dir, purely reader-vs-reader.
 
 **Root cause — not the lock's *scope*, its *granularity* and *semantics*:**
-`markerPath(stateDir, type)` (`store/lock.ts:10–12`) takes **no file component**, so
+`markerPath(stateDir, type)` (`store/lock.ts–12`) takes **no file component**, so
 `structure.lock` is **one global lock per state dir**. A JIT re-parse of file A blocks
 a JIT re-parse of file B despite touching disjoint rows. Combined with fail-fast
-semantics (3×100 ms, no queue — `mcp/staleness.ts:56`), concurrent readers starve
+semantics (3×100 ms, no queue — `mcp/staleness.ts`), concurrent readers starve
 each other.
 
 **[CORRECTION to my own framing]** I wrote each criterion as *"if this fires, F1's
@@ -481,15 +481,15 @@ Recording this because it is the same class of error as §15.2's R1 attribution 
 **Design space — R5 review verdict** (options (a)–(c) all weakened by verified facts):
 - **(c) "delete the lock, rely on SQLite" — REFUTED.** Three verified blockers:
   (i) `busy_timeout` is **already 5000 ms** — better-sqlite3's default
-  (`lib/database.js:34`), never overridden in `src/`. **My "it's unset" premise was
+  (`lib/database.js`), never overridden in `src/`. **My "it's unset" premise was
   wrong**; E7 was measured *with* it. (ii) better-sqlite3 is **synchronous**, so a
   busy-wait is a native block that freezes the MCP server's whole event loop — deleting
   the advisory lock converts fail-fast-in-300 ms into freeze-everything-for-5 s, a
   *worse* interactive failure mode (and the observed 1.7–3 s WAL stalls, Q6, are this
   shape). (iii) Kysely issues a **deferred `BEGIN`**
-  (`sqlite-driver.js:32–34`), so read-then-write transactions can fail
+  (`sqlite-driver.js–34`), so read-then-write transactions can fail
   `SQLITE_BUSY_SNAPSHOT`, which `busy_timeout` cannot wait out. `insertEdges`
-  (`populate.ts:134+`) and the checker-resolver flush are **transactionless RMW** today
+  (`populate.ts+`) and the checker-resolver flush are **transactionless RMW** today
   and rely on the lock.
 - **(b) per-file locks — reject.** Stale-recovery cost per marker; a 16-file batch needs
   16 locks in sorted order to avoid deadlock; 12k files at n8n scale; and it covers
@@ -516,7 +516,7 @@ Recording this because it is the same class of error as §15.2's R1 attribution 
 
 **What `structure.lock` genuinely protects** (so F11 cannot delete it outright): the
 manifest/`index.json` phase writes **plain JSON via `writeFileSync`** — SQLite can
-never coordinate that, and the manifest reader at `index.ts:159` is itself *unlocked*
+never coordinate that, and the manifest reader at `index.ts` is itself *unlocked*
 today (pre-existing gap). Minimum viable outcome is a **narrow role, not removal**.
 
 **Blocked on**: F12 (ship first). **Not blocked on M1** — see sequencing note below.

@@ -61,7 +61,7 @@ import { isEligiblePrimaryTerm } from './declex-ranker.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// PROVENANCE (scale-build-queries.mjs:51-61) — same tier/pool locations,
+// PROVENANCE (scale-build-queries.mjs) — same tier/pool locations,
 // same registered constants, EXCEPT SEED (154, not 153 — the fresh-set
 // shuffle seed, AMENDMENT 1 F-5) and N_PROBES/N_S_PROSE_TARGET/N_S_IDENT
 // (same registered values, restated here so this file has no hidden
@@ -78,7 +78,7 @@ const N_PROBES = 10;
 const FLOOR_S_PROSE = 50;
 const FLOOR_S_IDENT = 40;
 
-// PROVENANCE (scale-build-queries.mjs:64-80) — byte-identical stopword list.
+// PROVENANCE (scale-build-queries.mjs) — byte-identical stopword list.
 const STOPWORDS = [
   'this', 'that', 'these', 'those', 'with', 'from', 'when', 'then', 'into', 'only',
   'also', 'both', 'more', 'such', 'than', 'they', 'them', 'some', 'each', 'most',
@@ -97,7 +97,7 @@ const STOPWORDS = [
 const stopwordSet = new Set(STOPWORDS);
 const stopwordHash = createHash('sha256').update(JSON.stringify(STOPWORDS)).digest('hex');
 
-// PROVENANCE (scale-build-queries.mjs:82-89) — identical mulberry32.
+// PROVENANCE (scale-build-queries.mjs) — identical mulberry32.
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -107,7 +107,7 @@ function mulberry32(a) {
   };
 }
 
-// PROVENANCE (scale-build-queries.mjs:91-129) — verbatim TSDoc-block detector.
+// PROVENANCE (scale-build-queries.mjs) — verbatim TSDoc-block detector.
 function leadingTsdocText(fileLinesCache, filePath, startLine) {
   let lines = fileLinesCache.get(filePath);
   if (lines === undefined) {
@@ -141,7 +141,7 @@ function leadingTsdocText(fileLinesCache, filePath, startLine) {
     .trim();
 }
 
-// PROVENANCE (scale-build-queries.mjs:131-146) — verbatim.
+// PROVENANCE (scale-build-queries.mjs) — verbatim.
 function firstSentence(text) {
   const m = text.match(/^(.*?[.!?])(\s|$)/);
   return (m ? m[1] : text).trim();
@@ -239,7 +239,7 @@ function derive() {
   const db = new Database(join(T1_STATE, 'graph.db'), { readonly: true });
   const shellExists = makeShellExistsChecker(db);
 
-  // PROVENANCE (scale-build-queries.mjs:148-163) — identical pool query.
+  // PROVENANCE (scale-build-queries.mjs) — identical pool query.
   const candidates = db
     .prepare(
       `SELECT chunk_id, file_path, start_line, end_line, symbol_name, parent_symbol, chunk_type
@@ -259,7 +259,7 @@ function derive() {
   const remainderPool = fullPool.filter((c) => !excluded.has(c.chunk_id));
   const excludedFromPoolCount = fullPool.length - remainderPool.length;
 
-  // PROVENANCE (scale-build-queries.mjs:165-193) — identical DF-based rare-word rule.
+  // PROVENANCE (scale-build-queries.mjs) — identical DF-based rare-word rule.
   const dfCache = new Map();
   function dfOf(word) {
     if (dfCache.has(word)) return dfCache.get(word);
@@ -295,7 +295,7 @@ function derive() {
   const wantProbes = N_PROBES;
   const floorTriggers = [];
 
-  // PROVENANCE (scale-build-queries.mjs:204-215) — identical floor rule.
+  // PROVENANCE (scale-build-queries.mjs) — identical floor rule.
   if (shuffled.length < wantIdent + wantProse + wantProbes) {
     const deficit = (wantIdent + wantProse + wantProbes) - shuffled.length;
     const proseReduction = Math.min(deficit, wantProse - FLOOR_S_PROSE);
@@ -312,7 +312,7 @@ function derive() {
   const proseTargets = shuffled.slice(wantIdent, wantIdent + wantProse);
   const probeTargets = shuffled.slice(wantIdent + wantProse, wantIdent + wantProse + wantProbes);
 
-  // PROVENANCE (scale-build-queries.mjs:229-245) — identical S-ident/S-approx construction.
+  // PROVENANCE (scale-build-queries.mjs) — identical S-ident/S-approx construction.
   const sIdent = [];
   const sApprox = [];
   const identSymbolOnlyFallbacks = [];
@@ -333,7 +333,7 @@ function derive() {
     sApprox.push({ target: meta, query: approxQuery, rare_words: words, rare_words_df: df, split_terms: splitWords, split_fallback: splitFallback });
   }
 
-  // PROVENANCE (scale-build-queries.mjs:248-267) — identical S-prose construction.
+  // PROVENANCE (scale-build-queries.mjs) — identical S-prose construction.
   const sProse = [];
   const proseSkipped = [];
   for (const t of proseTargets) {
@@ -355,7 +355,7 @@ function derive() {
     sProse.push({ target: targetMeta(t), query: words.join(' '), derived_from: t.symbol_name ?? `L${t.start_line}` });
   }
 
-  // PROVENANCE (scale-build-queries.mjs:270-278) — identical probe construction.
+  // PROVENANCE (scale-build-queries.mjs) — identical probe construction.
   const probes = [];
   const probeSymbolOnlyFallbacks = [];
   for (const t of probeTargets) {

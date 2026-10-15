@@ -116,7 +116,7 @@ applies by name.
 
 ## S-03 — A number that travelled through prose
 
-**Instances**: D008, D017, D018, D141. **Rung**: brief.
+**Instances**: D008, D017, D018, D141, D054, D270, D271. **Rung**: brief.
 
 A figure enters a plan, a comment, or a summary; it is then re-quoted, reasoned from, and built on,
 without anyone returning to the artifact it came from. D008's "~2 MB page cache" was wrong by 8×
@@ -209,8 +209,8 @@ instances above do not have: **the refutation was already in the same file.** Th
 bullet at the top of `README.md` claimed the index never goes stale without the assistant
 knowing; the `### mast_reindex` "Why" paragraph and the `### JIT Staleness Checks` section
 both state the actual limitation correctly. (Cited by heading, not line: the line numbers
-this row originally carried — `README.md:690` and `:797` — resolved to a blank line and an
-unrelated `MAST_STATE_DIR` paragraph within a day, which is S-C happening to this file.) Nobody had to open other code to
+this row originally carried resolved to a blank line and an unrelated `MAST_STATE_DIR`
+paragraph within a day, which is S-C happening to this file.) Nobody had to open other code to
 falsify the claim — a grep for the claim's own keyword inside its own document was enough.
 
 That is worth separating from the parent shape because it changes the cost of checking. "Open the
@@ -384,9 +384,9 @@ once before any target runs, so arm order no longer decides the verdict. That is
 and it leaves the clause below unpromoted and still worth writing.
 
 The general Ask stays a brief — "does every arm run in every position" is not machine-decidable.
-One clause is: **no step may inherit an implicit timeout.** `integration/lib/exec.mjs:47` supplies a
+One clause is: **no step may inherit an implicit timeout.** `integration/lib/exec.mjs` supplies a
 5-minute default to every command. The override exists and is used exactly once —
-`lib/install.mjs:81` gives `npm install` 15 minutes because native addons build there — so the
+`lib/install.mjs` gives `npm install` 15 minutes because native addons build there — so the
 mechanism is present and the omission elsewhere is a default nobody revisited, not a missing
 feature. One cap chosen without reference to corpus size still governs both a 6-file fixture and a
 26321-file monorepo, and a machine slower than this one can still hit it; what changed is only that

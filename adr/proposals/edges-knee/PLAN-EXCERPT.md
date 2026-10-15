@@ -165,8 +165,8 @@ that F5 raised: **D/B = 1.0202 across a 512x cache span** (2 MiB → 1024 MiB). 
 
 ##### F2 (confirmed) — arm S's pragma value was unreachable and would have voided all 15 arm-S runs
 
-`--cache-size-mib 16` cannot produce `−16000`. `cli/index-cmd.ts:170` computes
-`parseMebibytes(...) * 1024`, and `graph/db.ts:460` issues `cache_size = -${cacheSizeKib}` — so
+`--cache-size-mib 16` cannot produce `−16000`. `cli/index-cmd.ts` computes
+`parseMebibytes(...) * 1024`, and `graph/db.ts` issues `cache_size = -${cacheSizeKib}` — so
 16 MiB → 16384 KiB → **`−16384`**. ARM IDENTITY as written demanded `−16000`, so every arm-S run
 fails the gate, condition 1 becomes unreadable, and the design goes VOID.
 
@@ -197,7 +197,7 @@ findings.
   which is what makes F1's null worth recording instead of re-measuring. The registration's claim
   that no condition depends on the table is **verified true**; the conditions are pure ratios.
 - **`edge_count` is the surviving-row count, not the work count** (review F4, confirmed):
-  `readGraphCounts` reads `SELECT COUNT(*) FROM edges` (`e1-common.mjs:687`), collapsed by
+  `readGraphCounts` reads `SELECT COUNT(*) FROM edges` (`e1-common.mjs`), collapsed by
   `PRIMARY KEY (from_id, to_id, edge_type)` under `doNothing()`, and unresolved targets cost a
   full `resolveCallTarget` while contributing zero. The bias *deflates* ms/edge at large rungs, so
   the knee is conservative and condition 1 is safe — but ms/edge is not "cost per unit of work",
@@ -216,7 +216,7 @@ before DDL, read back before `destroy`.
 
 No replacement experiment is registered here. The next question is **which** algorithmic term
 grows, and that is a profiling question, not an A/B — `resolveCallTarget` per unique `toName` per
-file is the named suspect (`populate.ts:683-702`), and it is not measured by anything currently in
+file is the named suspect (`populate.ts`), and it is not measured by anything currently in
 the harness.
 
 ---
@@ -263,8 +263,8 @@ run the pinned defaults.
 
 `FINDINGS.md` §2.3's headline question is open: `SEARCH` replacing `SCAN` in the query plan is a
 **query-plan fact, not a phase measurement**. `88f4592` replaced `path LIKE P || '%'` with a
-half-open range at four sites; two of them (`populate.ts:958` `resolveInFileOrReExportChain`,
-`populate.ts:1093` `insertReExportFiles`) sit inside the `phase.edges` timing window. Measured on
+half-open range at four sites; two of them (`populate.ts` `resolveInFileOrReExportChain`,
+`populate.ts` `insertReExportFiles`) sit inside the `phase.edges` timing window. Measured on
 the 8,651-file vscode DB with bound parameters, the resolver's plan moves from
 `SCAN files USING COVERING INDEX sqlite_autoindex_files_1` to
 `SEARCH … (path>? AND path<?)`. **How much of the edges phase that is worth has never been
@@ -544,7 +544,7 @@ the failure this ceremony exists to prevent.
 
 The registration claimed E1-SCAN was "the first reader" of `potential_call_count` and that it
 therefore closed §1.1's "no scorer references it". **That is wrong**, found while updating
-`FINDINGS.md` for this commit: `eval/e1-unread-fit.mjs:178-179` already fits the field as
+`FINDINGS.md` for this commit: `eval/e1-unread-fit.mjs` already fits the field as
 `potential_call_share` and `potential_call_per_chunk` over e1-verify's 27 rows. §1's summary table
 recorded that; §1.1's body prose still said otherwise, and the registration copied the body. The
 accurate statement is narrower: **E1-SCAN is the first to divide a phase time by the count.** The
@@ -917,9 +917,9 @@ corpus size; unresolved calls are evidently cheaper per row than resolved ones."
 
 **It is inverted.** A stored `POTENTIAL_CALL` row is a **successfully resolved** call:
 
-- `src/graph/populate.ts:728-736` — `to_id` comes from `callToMap`, then
+- `src/graph/populate.ts` — `to_id` comes from `callToMap`, then
   `if (to_id === undefined) return []`. An unresolved call produces **no row at all**.
-- `src/ast/extractors/typescript.ts:1344-1360` — the extractor pushes a `POTENTIAL_CALL` candidate
+- `src/ast/extractors/typescript.ts` — the extractor pushes a `POTENTIAL_CALL` candidate
   only in the `edge_emitted` bucket, i.e. only where `resolveCall` already linked the callee.
 
 The edge type names the *class of call requiring file-evidence resolution*, not a failure to
@@ -1399,7 +1399,7 @@ data denies. Recorded in §3 as a dead claim.
 ### The mechanism, and a design that was wrong before it was right
 
 The fix records the contiguous rowid block each file owns (`files.chunk_fts_lo/hi`,
-`ident_fts_lo/hi` — `db.ts:43`, DDL `db.ts:279`, additive migration `db.ts:538` following the
+`ident_fts_lo/hi` — `db.ts`, DDL `db.ts`, additive migration `db.ts` following the
 `edges`/`metrics` precedent), because a rowid is the one column FTS5 will seek on.
 
 **The first version of this design was refuted by measurement before any code was written.** The
@@ -1414,14 +1414,14 @@ seek. Isolating the locate cost at T9:
 | `WHERE rowid BETWEEN ? AND ?` | 75.96 ms |
 | `WHERE rowid = ?` × 11 rows | 0.0293 ms |
 
-So the deletes are issued one rowid at a time (`deleteFtsRowidBlock`, `populate.ts:401`). Full
+So the deletes are issued one rowid at a time (`deleteFtsRowidBlock`, `populate.ts`). Full
 delete of one 11-chunk file at T9: **1.125 ms by per-rowid equality against 129.8 ms by
 `file_path`.**
 
 Three supporting facts, all measured:
 
 - `SELECT max(rowid)` on a 73,359-row `chunk_fts` is `SEARCH ... INDEX 192:` at **0.0008 ms**, so
-  reserving a block explicitly costs nothing (`reserveFtsBlock`, `populate.ts:370`). The block is
+  reserving a block explicitly costs nothing (`reserveFtsBlock`, `populate.ts`). The block is
   therefore true *by construction*, not inferred from SQLite's assignment order.
 - Blocks were **already** contiguous 100% of the time before this change (8,945/8,945 files in
   `chunk_fts`, 8,572/8,572 in `identifier_fts`) because files are written one at a time.
@@ -1430,7 +1430,7 @@ Three supporting facts, all measured:
   the corpus)**. No real file approaches the crossover, so there is deliberately **no size
   heuristic** — an untested branch firing on no real input is worse than the branch it replaces.
 
-Reserving happens *before* the old rows are deleted (`populate.ts:459`). Deleting first would lower
+Reserving happens *before* the old rows are deleted (`populate.ts`). Deleting first would lower
 `max(rowid)` and hand back rowids the old block still occupies. Reserving early only leaves gaps,
 which cost nothing.
 

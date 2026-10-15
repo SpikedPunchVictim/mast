@@ -71,7 +71,7 @@ describe('buildSchedule — the committed run order', () => {
 describe('gate3Verdict — clock agreement, max(5%, 500 ms)', () => {
   it('passes a small-tier run whose fixed process boot exceeds 5% but not 500 ms', () => {
     // A1-F5, the exact case the absolute floor exists for: `startMs` sits inside `runIndex`
-    // (indexer/index.ts:173), so process boot, commander, config resolution and
+    // (indexer/index.ts), so process boot, commander, config resolution and
     // `openDatabase` are all outside the fitted clock. 400 ms of that on a 3,500 ms T1 run
     // is 11.4% — a bare 5% rule would fire on the HEALTHIEST small runs.
     const v = gate3Verdict({ externalMs: 3900, durationMs: 3500 });

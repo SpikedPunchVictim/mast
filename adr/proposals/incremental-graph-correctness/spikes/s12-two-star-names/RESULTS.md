@@ -53,7 +53,7 @@ Reopen if a corpus shows an import row that does.
 ## Found on the way: D096
 
 The stored star rows treat `export * as ns from './a'` as `export * from './a'`
-(`src/ast/extractors/typescript.ts:945` says so on purpose). `ns-star-repro.sh`, four files:
+(`src/ast/extractors/typescript.ts` says so on purpose). `ns-star-repro.sh`, four files:
 
 ```
 src/a.ts        export function fn

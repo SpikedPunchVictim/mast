@@ -10,7 +10,7 @@ Every check we have on the graph compares mast with mast. The equivalence oracle
 replay check (`eval-suite/replay-check.mjs`) say the incremental path and the full path agree.
 They cannot say either is right, and D087 and D096 are both gaps the two paths share.
 
-The public claim is stronger than what is checked. `README.md:907` says verified callers are
+The public claim is stronger than what is checked. `README.md` says verified callers are
 "definitive, no false positives from name collisions". D096 is a counterexample found by
 hand: an edge to the wrong declaration, stored as verified.
 
@@ -44,7 +44,7 @@ Sweep on 2026-10-07 over `adr/`, `FINDINGS.md`, `MAST_SPEC.md`, `.history/`, `ev
 3. **`--checker` is listed as untested**, ADR 013 §3 row E5. ADR 018 adds that its tsconfig
    discovery does not enter dot directories.
 4. **The shipped pass matches a declaration by file and a three-line tolerance**
-   (`src/graph/checker-resolver.ts:298`). A reviewer raised this during the incremental work;
+   (`src/graph/checker-resolver.ts`). A reviewer raised this during the incremental work;
    it was not re-run (`incremental-graph-correctness/PROPOSAL.md`, "Not known").
 5. **`POTENTIAL_CALL` is a resolved call**, ADR 007: an unresolved call stores no row. So a
    missing edge leaves no trace in `graph.db`, and only an outside reference can count it.
@@ -121,7 +121,7 @@ Thought through, not to be built unless a spike result asks for it.
    build output, which a plain install does not produce).
 2. What to do with what Q3 finds. Each wrong edge is a ledger row; whether to fix them before
    the two ADR 010 re-measurements is the order already agreed, but the size is unknown.
-3. Whether the `README.md:907` claim is reworded now, on D096 alone, or after Q3.
+3. Whether the `README.md` claim is reworded now, on D096 alone, or after Q3.
 
 4. ~~Whether to judge edges between n8n packages.~~ **Decided 2026-10-07 (user): yes, build
    what is needed.** Done; see the results.

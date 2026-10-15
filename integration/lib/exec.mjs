@@ -19,7 +19,7 @@ export const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
 // An allowlist, not "everything minus a denylist". Two mast-specific entries beyond align's:
 // NODE_OPTIONS is STRIPPED (a heap flag or a loader inherited from the invoking shell changes
-// what an index run does — eval/e1-common.mjs:484 learned this the expensive way), and
+// what an index run does — eval/e1-common.mjs learned this the expensive way), and
 // ENABLE_MAST_PHASE_TIMING is set explicitly rather than inherited so a scenario's output shape
 // never depends on the shell that launched it.
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'SHELL', 'TMPDIR', 'TMP', 'TEMP'];

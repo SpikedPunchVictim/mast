@@ -582,7 +582,7 @@ Result: `findings.txt`. agree +196, lacks −196, wrong 249 unchanged, no agreei
 |---|---|---|
 | `census.mjs [--hits]` | Walks `*.md` in the six roots of s51 (symbolic links not followed) and counts setext underlines, `+++` front matter, and `---` front matter closed by `...`, outside fences and front matter. | stdout; kept as `census.out.txt` |
 
-Result: `findings.txt`. 4,488 files (s51's 4,487 plus `CHANGELOG.md`). Setext: 11 underlines in 4 files, 9 meant as headings and 2 not. `+++` front matter: 0 files. `...` closer: 0 files. Recounted with an independent awk scan before commit, and it agreed. That scan's one extra hit, vscode `test.md:79`, sits under a thematic break and is correctly rejected.
+Result: `findings.txt`. 4,488 files (s51's 4,487 plus `CHANGELOG.md`). Setext: 11 underlines in 4 files, 9 meant as headings and 2 not. `+++` front matter: 0 files. `...` closer: 0 files. Recounted with an independent awk scan before commit, and it agreed. That scan's one extra hit, vscode `test.md`, sits under a thematic break and is correctly rejected.
 
 ## s58 — D203, why one nest card had a smaller program (`spikes/s58-d203-program-drift/`)
 

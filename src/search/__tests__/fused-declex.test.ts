@@ -50,7 +50,7 @@ afterEach(async () => {
 });
 
 /** Insert one row into `chunks`, same shape the AST extractor produces
- * (declex.test.ts's own convention, typescript.ts:280-330). */
+ * (declex.test.ts's own convention, typescript.ts). */
 async function insertChunk(o: {
   chunk_id: string;
   chunk_type: string;

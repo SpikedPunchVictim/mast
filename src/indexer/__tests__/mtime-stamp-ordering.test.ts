@@ -19,7 +19,7 @@ import { checkAndRefreshIfStale } from '../../mcp/staleness.js';
 // the parse (content read) and the write phase's re-stat is now stamped with
 // a mtime NEWER than the content that was actually parsed. Every later
 // staleness check (`diskMtime <= storedMtime` -> "fresh",
-// mcp/staleness.ts:49) then reads the file as fresh FOREVER, even though the
+// mcp/staleness.ts) then reads the file as fresh FOREVER, even though the
 // stored content predates the edit — silent, permanent corruption, with no
 // `file_busy_returning_stale_cache` flag to signal it.
 //

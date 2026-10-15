@@ -1012,7 +1012,7 @@ have a lacking pair of the same caller and method name, which is where the call 
 of those are `ICodeEditor` narrowed to `IActiveCodeEditor`
 (`if (this.editor.hasModel()) { this.editor.getModel() }`, where
 `hasModel(): this is IActiveCodeEditor` and `IActiveCodeEditor extends ICodeEditor`
-declares `getModel` again; read in `anchorSelect.ts:66`). The stored edge goes to the
+declares `getModel` again; read in `anchorSelect.ts`). The stored edge goes to the
 method of the declared type, and the compiler's to the same method of the narrowed one.
 Four have no such pair and were not explained. Whether an edge to the declared type's
 member is wrong for a caller list is a judgment and not a measurement: the scorecard

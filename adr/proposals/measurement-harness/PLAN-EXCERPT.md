@@ -17,7 +17,7 @@
 | # | Task | Status |
 |---|---|---|
 | **D0** | **CLI query surface — parity with the MCP read tools (`mast query <tool> <json>`)** | **Complete** |
-| D1 | Sort `walkProject` output (`indexer/walker.ts:43`) — kills ±4/3,940 edge nondeterminism | **Complete** — see D1 result below |
+| D1 | Sort `walkProject` output (`indexer/walker.ts`) — kills ±4/3,940 edge nondeterminism | **Complete** — see D1 result below |
 | D2 | Repair `eval/` as a regression harness: `paths.mjs` points at a dead session; pin the corpus | **Complete** — see Q1 §D2 result |
 | **D6** | **Build the stats/regression suite** — RESCOPED 2026-08-10 (see the D6 RESCOPE block): 5 of 10 rows retired/served by shipped instruments, 3 moved to E1/E2; remaining scope = latency percentiles, lock summarizer, config invariant test | **Complete** — see D6 result below |
 | D7 | Self-oracle invariant tests over a real corpus (e.g. *every `call_expression` visited yields an edge or a recorded drop-reason*) + property-based call-shape generation (`recv.m()`, `this.m()`, `await x.m<T>()`, `super.m()`, `(await x).m()`) | **Complete** — see D7 result below |
@@ -105,7 +105,7 @@ faster post-M1 (M1 result above), shrinking the collision window.
 **New finding, more urgent than F11 itself**: `SQLITE_BUSY_SNAPSHOT` (the hazard the
 R5 review's option (c) analysis flagged as "may be latent — today all callers hold
 `structure.lock`") is **not latent** — it fired 52 times across 23 of 32 real,
-correctly-lock-serialized Arm B reps (`indexer/index.ts:347`'s loud `writeErrors`
+correctly-lock-serialized Arm B reps (`indexer/index.ts`'s loud `writeErrors`
 path), and separately, 22 times as a JIT-side failure that **bypasses F2's flag
 entirely**: `checkAndRefreshIfStale` (`mcp/staleness.ts`) does not wrap its
 `populateFile` call in any catch, so the exception propagates uncaught and the caller
@@ -135,7 +135,7 @@ scale reappears at scale.
 
 **Scope**: `eval/GITNEXUS_COMPARISON.md` §13.7/§14.6 measured 65 of 694 `expect()`
 calls suite-wide as SHAPE-only at review time (12/117 concentrated in
-`tools.test.ts`), naming `tools.test.ts:437–446`'s
+`tools.test.ts`), naming `tools.test.ts–446`'s
 `typeof res.summary.potential_count === 'number'` as the exact pattern that masked
 M4's truncation defect. The enforceable rule: no `unknown[]`/bare `unknown` in a
 test's response type annotation, plus a content assertion on every returned array.
@@ -239,7 +239,7 @@ re-verified each of the three historical false claims cited by
 
 1. **Lock granularity (§7.6).** TRUE. §7.6 states JIT re-parse "does NOT acquire
    `structure.lock`" and instead goes through `populateFile`'s own `BEGIN IMMEDIATE` +
-   dedicated 200ms `busy_timeout`. `graph/populate.ts:91`
+   dedicated 200ms `busy_timeout`. `graph/populate.ts`
    (`IMMEDIATE_WRITE_BUSY_TIMEOUT_MS = 200`) and `mcp/staleness.ts`'s doc comment
    ("F11 removed `structure.lock` from this path entirely") confirm it exactly — no
    `structure.lock` acquisition anywhere on the JIT path. F11's rewrite (cited in the
@@ -430,7 +430,7 @@ not just identifier/field ones.
 
 **Extractor defect found and fixed** (the most important finding of this task).
 `call-oracle.test.ts`'s context-assertion (Part 2(b)) failed on first run:
-`cli/index-cmd.ts:9 -> Command.command: expected 'program' to contain '('`. Root
+`cli/index-cmd.ts -> Command.command: expected 'program' to contain '('`. Root
 cause: `emitCallEdges` computed `callLine` from `call.startPosition` — the START of
 the whole `call_expression` node. For a single-line call this is the call's own line;
 for a multi-line fluent/chained call like
@@ -704,7 +704,7 @@ in the CLI.
   `registerAllTools(server, ctx)`, containing the 11 `registerXTool(server, ctx)` calls
   (search, project-skeleton, exports, signature, callers, dependencies, implementors,
   reindex, status, efficiency, rename-impact) that previously lived inline in
-  `mcp/server.ts:77-87`. `server.ts` now calls `registerAllTools` — registration order
+  `mcp/server.ts`. `server.ts` now calls `registerAllTools` — registration order
   preserved, behavior-preserving (verified: full suite green before/after with no test
   changes needed in `mcp/tools/__tests__/*`).
 - **Capture-dispatch design.** `cli/query.ts`'s `createCaptureServer()` builds a
@@ -765,7 +765,7 @@ Numerators alone mislead; each pairs with a denominator or a spec claim.
 
 | Metric | Catches | Today |
 |---|---|---|
-| `structure` lock hold max/p99, by caller | The Stage-1 P0. Falsifiable vs `MAST_SPEC.md:824` (10–50 ms) | 280,782 ms |
+| `structure` lock hold max/p99, by caller | The Stage-1 P0. Falsifiable vs `MAST_SPEC.md` (10–50 ms) | 280,782 ms |
 | `_versions` count/bytes vs file count | O(n²) storage growth | 2,756 / 176 MB |
 | ms/file at ≥4 corpus sizes | Growth *law*, not a point | 51→93→184→364 |
 | parse-only vs full-index ratio | Separates parser cost from write-path cost | 1.5 vs 184 ms/file |

@@ -30,7 +30,7 @@ Nothing was edited in the split. The shards reassemble to the original byte-for-
 ## Section index — every heading in the original, and where to find it
 
 Line numbers are the ORIGINAL line numbers, preserved so that a citation carrying one
-(`IMPLEMENTATION_PLAN.md:31`) can still be located. Within a shard, use the heading text.
+(`IMPLEMENTATION_PLAN.md`) can still be located. Within a shard, use the heading text.
 
 | section | orig. line | shard |
 |---|---|---|

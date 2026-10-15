@@ -6,7 +6,7 @@
 // this session — no comparison over a scored query set happens until a later,
 // explicitly-scored phase.
 //
-// Arms (registration table, IMPLEMENTATION_PLAN.md:3589-3595):
+// Arms (registration table, IMPLEMENTATION_PLAN.md):
 //   L        chunk_fts only                                    baseline (shipped lexical, RE-RUN in full)
 //   H        chunk_fts + vectors                                incumbent (shipped hybrid, RE-RUN in full)
 //   L+D      chunk_fts + ranker D (symbol-gated)                DECISION ARM
@@ -87,7 +87,7 @@ const TIERS = ['T1', 'T2', 'T3', 'T4'];
 const ROOT = join(homedir(), '.cache', 'mast-eval');
 
 // PROVENANCE: private helper, not exported by scale-rank-check.mjs
-// (scale-rank-check.mjs:65-67) — replicated verbatim, same pattern
+// (scale-rank-check.mjs) — replicated verbatim, same pattern
 // idfuse-rank-check.mjs's own tierStateDir already uses.
 function tierStateDir(tier) {
   return tier === 'T4' ? join(ROOT, 'vscode-state-full') : join(ROOT, `vscode-state-${tier.toLowerCase()}`);
@@ -179,7 +179,7 @@ export async function reconstructWithRankerD({ db, lance, chunkStore, embedder, 
         }
       }
     } catch {
-      // Mirrors hybrid.ts:102-104's swallowed embedder failure -> silent
+      // Mirrors hybrid.ts's swallowed embedder failure -> silent
       // fallback to lexical; H+D inherits the same integrity risk H has,
       // which is exactly why mode is asserted per call (checkModeIntegrityDeclex).
     }

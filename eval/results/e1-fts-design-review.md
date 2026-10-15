@@ -68,8 +68,8 @@ test.
 Category (a)+(c): the design misses the mechanism that the evidence, once checked, points at directly.
 
 `populateFile` issues, per file, `DELETE FROM chunk_fts WHERE file_path = ?` and
-`DELETE FROM identifier_fts WHERE file_path = ?` (`src/graph/populate.ts:318-319`). `file_path` is
-UNINDEXED in both DDLs (`src/graph/db.ts:294`, `:301`). FTS5's `xBestIndex`
+`DELETE FROM identifier_fts WHERE file_path = ?` (`src/graph/populate.ts`). `file_path` is
+UNINDEXED in both DDLs (`src/graph/db.ts`, `:301`). FTS5's `xBestIndex`
 (`fts5BestIndexMethod`, `sqlite3.c:260775-260860`) consumes only: MATCH constraints, EQ on rowid
 (`iCol<0`), rowid range constraints, and LIKE/GLOB pattern constraints via `fts5UsePatternMatch`
 (`:260686`). **An EQ constraint on an ordinary column is never consumed** — SQLite core receives a
@@ -118,7 +118,7 @@ quantitative and falsifiable: `b_fts_del ≈ 2`, `fts_del` share of write rising
 T9, `fts_ins` and `rest` near-linear. (The probe numbers above are motivating priors from a warm,
 readonly, out-of-transaction instrument — publish them as such, not as the registered result.)
 
-### F3 — BLOCKING — the proposed `fts_ms` timer boundary misses all segment-write and merge work, which lands at COMMIT, outside `populate.ts:318-342`
+### F3 — BLOCKING — the proposed `fts_ms` timer boundary misses all segment-write and merge work, which lands at COMMIT, outside `populate.ts`
 
 Category (b): the sites are correctly identified as the only FTS5 *statements*, but FTS5 does not do
 its index-writing work inside them.
@@ -133,14 +133,14 @@ its index-writing work inside them.
   → `sqlite3Fts5IndexSync` (`:257419`) → `fts5IndexFlush`. `xCommit` is explicitly a no-op whose
   comment says the work was already done by `fts5SyncMethod` (`:262302-262308`).
 - xSync fires during COMMIT processing of the enclosing transaction — i.e. inside the raw
-  `commit` at `src/graph/populate.ts:181`, which the proposed `fts_ms` span does not cover.
+  `commit` at `src/graph/populate.ts`, which the proposed `fts_ms` span does not cover.
 
 Most files' pending data is under 1 MiB, so **nearly all insert-side FTS index construction would
 be booked into `rest_ms`** — exactly the false-null direction the proposal worried about, and it is
 structural, not incidental. (Under F2 this mostly deflates `fts_ins`, not the headline, but an
 instrument with a known systematic miscount must not be registered as "confound-free".)
 
-**Change required:** time the COMMIT (`populate.ts:170/181`) as its own span. FTS flush+merge cost
+**Change required:** time the COMMIT (`populate.ts/181`) as its own span. FTS flush+merge cost
 is `commit_ms` minus the b-tree page-flush share; it cannot be isolated further without patching
 SQLite, so register `commit_ms` as "contains FTS flush+merge plus pager commit" and interpret
 accordingly.
@@ -152,7 +152,7 @@ Category (c) as proposed; fixable.
 The proposal is right that arm F (skip all FTS writes) confounds "FTS work removed" with "database
 69% smaller", and right that the confound flatters a positive result. But the conclusion "therefore
 decomposition must be primary and the arm is merely a bounded check" concedes too much. Because the
-cold-path deletes match zero rows (F2), **an arm G that skips only `populate.ts:318-319` produces a
+cold-path deletes match zero rows (F2), **an arm G that skips only `populate.ts` produces a
 byte-identical final database** — no rows removed, no FTS state touched, identical inserts,
 identical merges. E1-AB's `db_bytes` byte-identity gate applies verbatim as arm G's validity gate.
 Arm G removes exactly the hypothesised mechanism and nothing else. It converts the experiment from
@@ -166,7 +166,7 @@ reasons that have nothing to do with the instrument being "wrong", making its re
 unfalsifiable. That is the Priority-3 construction flaw, resolved by G.
 
 **Change required:** drop arm F entirely. Add arm G behind a driver flag (same injection style as
-E1-AB's `dbOptions`, `src/indexer/index.ts:127-133`). Gates: `db_bytes(G) == db_bytes(A)` per rung,
+E1-AB's `dbOptions`, `src/indexer/index.ts`). Gates: `db_bytes(G) == db_bytes(A)` per rung,
 and `|(write_A − write_G) − fts_del_A| ≤ 0.15 · fts_del_A` at T7 and T9, within-block pairs (15%
 justified below, F8).
 
@@ -176,10 +176,10 @@ The registered analysis fits one `b_fts`. Under F2 the FTS cost is two populatio
 exponents: delete-scan (predicted b ≈ 2) and insert/tokenise (predicted ≈ linear, its flush booked
 at commit per F3). A single span yields a blended exponent whose value depends on the rung range —
 uninterpretable drift built into the primary statistic. Time separately, each by direct
-start/stop stamps: `fts_del_ms` (`populate.ts:318-319`), `fts_ins_ms` (`:321-344`), `commit_ms`
+start/stop stamps: `fts_del_ms` (`populate.ts`), `fts_ins_ms` (`:321-344`), `commit_ms`
 (`:170-181`, BEGIN+COMMIT), `rest_ms` (everything else in the write span, timed directly, not
 derived). Registered tiling gate: `(fts_del + fts_ins + commit + rest) / write ≥ 0.95` per run —
-the analogue of Gate P (`eval/e1-phase-schedule.mjs:32`, `GATE_P_FLOOR = 0.95`); since the spans
+the analogue of Gate P (`eval/e1-phase-schedule.mjs`, `GATE_P_FLOOR = 0.95`); since the spans
 tile the same loop the realised value should sit ≥ 0.99, and the 0.95 floor is inherited rather
 than re-derived. `rest_ms = write_ms − fts_ms` as proposed is the wrong construction: it makes the
 tiling untestable and silently absorbs every uninstrumented cost into the null side.
@@ -206,7 +206,7 @@ tiling untestable and silently absorbs every uninstrumented cost into the null s
    run could "fail" on instrument mismatch. Register direction and floor (share rising with N,
    ≥ 50% at T9), not the probe's point estimates.
 5. **Batch-lock time.** The write span includes `withLock` acquisition per 16-file batch
-   (`src/indexer/index.ts:367`); uncontended on a cold build, it lands in `rest_ms` and is
+   (`src/indexer/index.ts`); uncontended on a cold build, it lands in `rest_ms` and is
    negligible, but say so in the registration so a reviewer doesn't rediscover it.
 
 ### F7 — MINOR — timing overhead is negligible at every rung and cannot bias the slope
@@ -247,7 +247,7 @@ Per-block ladder cost, control arm, summing measured medians (`eval/results/e1-p
 
 - 3 rungs (T1/T5/T9): ≈ 565 s/block — saves only ~2 min/block over 5 rungs because T9 alone is
   ~533 s, and repeats E1-AB's no-CI, no-curvature weakness that its own results review criticised
-  (`e1-ab-results-review.md:149-150`).
+  (`e1-ab-results-review.md`).
 - 5 rungs (E1-PHASE ladder): ≈ 682 s/block → 3 blocks ≈ 34 min.
 - 9 rungs: ≈ 1,012 s/block → ≈ 51 min; buys residual degrees of freedom the question no longer
   needs once the causal arm exists.
@@ -260,21 +260,21 @@ consistency gate.
 
 ### F10 — MINOR — the remaining factual claims in the proposal, checked
 
-- `src/indexer/index.ts:70-75` docblock names the FTS5 candidate: **verified** (the sentence sits
+- `src/indexer/index.ts` docblock names the FTS5 candidate: **verified** (the sentence sits
   at lines 74-75 of the `phaseMs` docblock; note it says "scales with chunks rather than with
   database size" — under F2 the true mechanism scales with chunks × files, so the docblock's
   prediction is also superseded, not just untested).
 - DDL: `chunk_fts` trigram, `identifier_fts` unicode61 with separators — **verified**
-  (`src/graph/db.ts:290-303`).
+  (`src/graph/db.ts`).
 - dbstat: **reproduced exactly** on the retained T9 db (readonly): chunk_fts_data 147.5 MiB
   (35.2%), chunk_fts_content 89.1 MiB (21.3%), identifier_fts_content 38.3 MiB (9.2%),
   identifier_fts_data 10.8 MiB (2.6%), chunks 92.3 MiB (22.0%), FTS family 68.7%, total 418.8 MiB
   = 439,140,352 bytes, freelist 0. Counts: 13,330 files, 73,359 chunks, 73,359 chunk_fts rows,
   69,875 identifier_fts rows.
-- `populate.ts:937-938` (removeDeletedFiles) on the cold path: **does not run.** Cold run ⇒ empty
-  previous manifest ⇒ `deleted = []` (`src/indexer/index.ts:264-269`), and the orphan sweep over an
+- `populate.ts` (removeDeletedFiles) on the cold path: **does not run.** Cold run ⇒ empty
+  previous manifest ⇒ `deleted = []` (`src/indexer/index.ts`), and the orphan sweep over an
   empty fresh DB yields `[]` (`:284-291`); `removeDeletedFiles` early-returns on an empty list
-  (`src/graph/populate.ts:925`). `populate.ts:318-342` plus the commit at `:181` is the complete
+  (`src/graph/populate.ts`). `populate.ts` plus the commit at `:181` is the complete
   cold-path FTS5 cost surface.
 - FTS5 defaults in this build: `automerge = 4`, `usermerge = 4`, `crisismerge = 16`,
   `hashsize = 1 MiB`, `pgsz = 4050` (`sqlite3.c:245619-245623`, applied `:246659-246664`).
@@ -294,7 +294,7 @@ consistency gate.
 
 ## RECOMMENDED DESIGN
 
-**Question re-registered:** is the per-file FTS5 delete-scan (`populate.ts:318-319`) the mechanism
+**Question re-registered:** is the per-file FTS5 delete-scan (`populate.ts`) the mechanism
 behind the write phase's super-linear exponent? (H-DELETE-SCAN, superseding the merge hypothesis.)
 
 - **Arms:** A (control, exact production path) and G (identical but the two DELETE statements are
@@ -314,7 +314,7 @@ behind the write phase's super-linear exponent? (H-DELETE-SCAN, superseding the 
   in the registration as prior evidence, clearly marked warm/readonly/out-of-transaction.
 - **Product note, out of experimental scope:** if H-DELETE-SCAN confirms, the fix is a guard —
   skip both DELETEs when the file's `files` row did not previously exist (the F12 monotonic-guard
-  SELECT at `populate.ts:216-220` already knows) — plus, for the update path, an indexed deletion
+  SELECT at `populate.ts` already knows) — plus, for the update path, an indexed deletion
   strategy (e.g. external-content FTS5 or a rowid map). That guard is precisely arm G's condition,
   which is why arm G doubles as a fix rehearsal.
 
@@ -330,7 +330,7 @@ behind the write phase's super-linear exponent? (H-DELETE-SCAN, superseding the 
 - The exact point where SQLite core invokes vtab xSync during COMMIT (deep in the VDBE commit
   path); I verified the FTS5 side (`fts5SyncMethod` does the flush, `xCommit` is a documented
   no-op) but did not trace the core call site line-by-line.
-- Authorship timing of the `index.ts:70-75` docblock relative to E1-PHASE (not recoverable from the
+- Authorship timing of the `index.ts` docblock relative to E1-PHASE (not recoverable from the
   file; the plan's narrative supports it).
 
 ## WHAT SURVIVED
@@ -341,7 +341,7 @@ behind the write phase's super-linear exponent? (H-DELETE-SCAN, superseding the 
   here was correct.
 - The decision to make within-run decomposition primary and to distrust arm F's size confound —
   both correct instincts; the review sharpens rather than reverses them.
-- `populate.ts:318-342` as the complete set of cold-path FTS5 *statements* (the commit-time flush
+- `populate.ts` as the complete set of cold-path FTS5 *statements* (the commit-time flush
   is the one non-statement cost, F3).
 - The E1-AB source finding (write cursors `curPagerFlags = 0` at `sqlite3.c:77886`, read cursors
   `PAGER_GET_READONLY` at `:77889`, FTS5 blob reads read-only at `:251470`) — re-verified and, if

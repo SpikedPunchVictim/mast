@@ -367,7 +367,7 @@ interface MetricsDailyTable {
  * (`graph/populate.ts`'s `populateFile`), closing the two-store consistency
  * seam the spike deliberately left open (`store/sqliteChunkStore.ts`'s
  * original SPIKE comment). Column set mirrors `LanceStore`'s chunk schema
- * (`store/lance.ts:12-26`) so every consumer's `ChunkRecord` shape is
+ * (`store/lance.ts`, since deleted) so every consumer's `ChunkRecord` shape is
  * unchanged by the store swap.
  */
 interface ChunksTable {

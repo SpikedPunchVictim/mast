@@ -282,8 +282,8 @@ as measured (FTS BM25 + ranker D under RRF). AST/graph/FTS tools untouched.
 4. **`hybridSearch` is renamed in 7.2** (the name asserts a vector+lexical hybrid that no
    longer exists) — target name `fusedSearch`, via `mast_rename_impact` checklist. The
    `chunkStore` parameter becomes REQUIRED in 7.1, which retires the HANDOFF §5 defect
-   "`hybrid.ts:55` defaults chunkStore to the RETIRED Lance chunk table" and the
-   "`hybrid.ts:102-104` swallows embedder failure" defect (the swallow goes with the
+   "`hybrid.ts` defaults chunkStore to the RETIRED Lance chunk table" and the
+   "`hybrid.ts` swallows embedder failure" defect (the swallow goes with the
    embedder).
 5. **Deletion list (memo condition 4, mapped to files):** `@lancedb/lancedb` +
    `@huggingface/transformers` deps; `src/store/lance.ts`; `src/search/vector.ts`;

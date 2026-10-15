@@ -254,7 +254,7 @@ SELECT COUNT(*) FROM identifier_fts WHERE identifiers MATCH '"resolveConstructor
 
 The result is a catch-22 with no working query form:
 - Qualified name → `symbols` lookup succeeds, FTS returns 0 → empty potential set.
-- Unqualified name → `symbols` lookup fails → early return at `callers.ts:35`.
+- Unqualified name → `symbols` lookup fails → early return at `callers.ts`.
 
 **Blast radius:** `SELECT ... GROUP BY (name LIKE '%.%')` →
 **2,528 qualified (method) vs 1,797 top-level symbols — 58% of the index.**
@@ -263,10 +263,10 @@ Also affects `mast_rename_impact`, which shares `collectPotentialMatches`.
 **(b) The verified resolver missed two call sites it claims to catch.** The only
 inbound edge to the symbol is `PARENT_OF` from the `Injector` class — no
 `POTENTIAL_CALL` edge exists. But:
-- `injector.ts:187` is `this.resolveConstructorParams(...)` — a same-class
+- `injector.ts` is `this.resolveConstructorParams(...)` — a same-class
   `this.` call. §10.3.1 explicitly claims: *"`this.foo()` resolves to the
   enclosing class's `foo` method via the qualified `symbols` row."*
-- `module-ref.ts:198` is `this.injector.resolveConstructorParams(...)` where
+- `module-ref.ts` is `this.injector.resolveConstructorParams(...)` where
   `injector` is a typed class field — the `field_type` rule, §10.3.1 case (2).
 
 Both rules are specified, neither fired here. `Injector.loadInstance` *does*
@@ -309,7 +309,7 @@ freshness_cause: "both"` throughout. **Detection works; correction does not.**
 
 `mast serve` startup (§7.4 Step 4) forks a background reindex that acquires
 `structure.lock`. A JIT re-parse from a read tool retries lock acquisition 3× at
-100 ms (`mcp/staleness.ts:56`), gives up, and returns `{refreshed:false,
+100 ms (`mcp/staleness.ts`), gives up, and returns `{refreshed:false,
 busy:true}`. The stale row is then served as if fresh.
 
 The window is the entire startup-reindex duration — on this corpus, minutes.
@@ -324,8 +324,8 @@ indefinitely." Measured:
 
 - Every one of the 6 call sites discards the return value:
   `await jitRefreshFile(...)` with no assignment
-  (`signature.ts:49,68`, `callers.ts:30`, `exports.ts:21`,
-  `dependencies.ts:20`, `rename-impact.ts:45`).
+  (`signature.ts,68`, `callers.ts`, `exports.ts`,
+  `dependencies.ts`, `rename-impact.ts`).
 - `grep -rn 'file_busy_returning_stale_cache' --include='*.ts' src/` →
   3 hits in `ast/types.ts` (optional field declarations) and 2 in comments in
   `staleness.ts`. **The flag is never set anywhere in the codebase.**
@@ -362,8 +362,8 @@ tools, it does not protect the agent.
 
 ## 8. Config drift in `mast serve`
 
-`cli/serve.ts:17` calls `resolveConfig({ stateDirOverride: opts.stateDir })`.
-`resolveConfig` (`store/config.ts:82`) reads `mast.config.json` from
+`cli/serve.ts` calls `resolveConfig({ stateDirOverride: opts.stateDir })`.
+`resolveConfig` (`store/config.ts`) reads `mast.config.json` from
 `process.cwd()` and otherwise falls back to `DEFAULTS`. **It never reads the
 persisted `<state_dir>/config.json`** written at `mast init`.
 
@@ -509,9 +509,9 @@ returned 331. Lock availability was the only variable. Separately, with
 holder for 868–1171 ms. **JIT works; contention defeats it.**
 
 **[R2] The mechanism in §7.2 is wrong.** The problem is not the 3×100 ms retry budget
-(`staleness.ts:56`) — it is the **holder**. `runIndex` wraps the *entire* index run in
-`withLock(...'structure'...)` at `src/indexer/index.ts:46` (independently verified).
-`MAST_SPEC.md:822–826` explicitly assumes the opposite: *"lock holding is
+(`staleness.ts`) — it is the **holder**. `runIndex` wraps the *entire* index run in
+`withLock(...'structure'...)` at `src/indexer/index.ts` (independently verified).
+`MAST_SPEC.md–826` explicitly assumes the opposite: *"lock holding is
 per-file-parse (10–50 ms), not per-tool-call."* This is a spec-vs-implementation
 contradiction; **no retry budget can fix it.**
 
@@ -523,7 +523,7 @@ contradiction; **no retry budget can fix it.**
 | 300 files touched | **~34 s** | t=0, 2, 5, 10 s all stale |
 | cold full reindex | **245 s** | entire window |
 
-**[R2] §7.2's "forked startup reindex" is wrong.** `src/mcp/server.ts:177` runs
+**[R2] §7.2's "forked startup reindex" is wrong.** `src/mcp/server.ts` runs
 `void (async () => { await runIndex(...) })()` **in-process**. Only the *embedder*
 forks. `MAST_SPEC.md` §7.4 STEP 4 says "in forked child process" — spec and
 implementation disagree. Any fix must not assume a child process exists to signal.
@@ -574,18 +574,18 @@ the *same method* `ModuleRef.instantiateClass` it fired for `resolveProperties` 
 207) and `applyProperties` (line 215), missing only line 218. Two distinct causes:
 
 1. **Bare `this.foo()` / `super.foo()` were never implemented.** §10.3.1 documents
-   both; neither exists. `receiverString` (`typescript.ts:1379–1388`) handles
+   both; neither exists. `receiverString` (`typescript.ts–1388`) handles
    `identifier` and `this.prop` only — bare `this` returns `null`; `super` appears
    nowhere in the file. **Scale: 1,135 `this.` call sites in the corpus against a
    whole-index total of 1,038 `POTENTIAL_CALL` edges — implementing this rule would
    roughly double MAST's call graph.**
 2. **`await recv.m<T>(…)` is silently dropped.** With type arguments present, `await`
    binds *inside* the `call_expression`'s `function` field; `parseCallee`
-   (`typescript.ts:1360–1376`) matches only `identifier`/`member_expression`, hits
+   (`typescript.ts–1376`) matches only `identifier`/`member_expression`, hits
    `await_expression`, returns `null`. Isolated by minimal repro: `this.dep.a3<T>()`
    → edge; `await this.dep.a4<T>()` → no edge. Corpus incidence: 14 sites.
 
-`injector.ts:187` is a double-miss (both causes); `module-ref.ts:198` is cause 2.
+`injector.ts` is a double-miss (both causes); `module-ref.ts` is cause 2.
 
 ## 13.5 New findings — three outrank most of the original list
 
@@ -602,8 +602,8 @@ bottleneck — **MAST's parser is ~8× faster per file than GitNexus's entire pi
 | `directus` | 2,085 | 759.1 s | 364.1 | 344 MB |
 
 `ms/file` rises monotonically; `_versions` fits n² tightly. Cause:
-`lance.replaceChunksForFile` runs **once per file** (`indexer/index.ts:126`), doing
-`countRows`+`delete`+`add` (`store/lance.ts:98–107`) — up to 3 LanceDB commits/file,
+`lance.replaceChunksForFile` runs **once per file** (`indexer/index.ts`), doing
+`countRows`+`delete`+`add` (`store/lance.ts–107`) — up to 3 LanceDB commits/file,
 each writing a manifest enumerating *every* fragment.
 
 **[R2] §3's lance diagnosis was wrong.** Not fragmentation. Independently verified:
@@ -620,11 +620,11 @@ Untested extrapolation: at n², n8n (12,641 files) → ~7.7 h and ~12 GB of mani
 
 **M2 (P1) — `mast_project_skeleton` costs ~28 s per call, permanently.** Isolated to
 telemetry, not the query: `estimateFullFileBound` takes ~31.9 s per pass with 0% cache
-hits, because `FULL_FILE_BOUND_CACHE_LIMIT = 200` (`telemetry/tokenizer.ts:68`) while
+hits, because `FULL_FILE_BOUND_CACHE_LIMIT = 200` (`telemetry/tokenizer.ts`) while
 the tool references all 1,334 files — textbook LRU thrash. A directory-scoped call is
 665 ms. **~99% of the orientation tool's latency computes a counterfactual metric.**
 
-**M3 (P1) — `mast init --extensions` / `--exclude` are parsed and ignored.** `init.ts:15–26`
+**M3 (P1) — `mast init --extensions` / `--exclude` are parsed and ignored.** `init.ts–26`
 declares both and never reads them (verified: `--extensions .py --exclude '**/skipme.ts'`
 → defaults persisted, excluded file indexed). `loadStateConfig` has **zero callers**
 outside `config.ts` — `<state_dir>/config.json` is write-only dead state. `serve`
@@ -643,7 +643,7 @@ supported by the data.
 **M5 — ~~(P2) `edges` PK drops repeat call sites~~ — [R3] NOT A DEFECT. Withdrawn.**
 `PRIMARY KEY (from_id, to_id, edge_type)` + `onConflict.doNothing()` ⇒ at most one edge
 per (caller, callee) pair — but this is **specified and tested intent**, not a bug:
-`src/graph/__tests__/verified-callers.test.ts:413–444` asserts *"dedupes on (from_id,
+`src/graph/__tests__/verified-callers.test.ts–444` asserts *"dedupes on (from_id,
 to_id, edge_type) — a repeat write for the same pair does not duplicate the row"* with
 `countRows() === 1`. Changing it breaks a green test and is a **contract decision**,
 not a patch. `verified_callers` does under-report call *sites* — that remains true —
@@ -663,7 +663,7 @@ query with `{"results":[]}` — indistinguishable from "symbol doesn't exist."
 | §9 | "no CLI query surface" | Confirmed — and `mast --help` advertises *"over an MCP **or CLI** surface"* |
 
 **Spot-verified independently before acceptance:** the `withLock` scope at
-`indexer/index.ts:46` (whole-run, confirmed) and the M1 manifest ratio (9.4 MB data
+`indexer/index.ts` (whole-run, confirmed) and the M1 manifest ratio (9.4 MB data
 vs 176 MB `_versions`, 2,756 manifests, no compaction call — confirmed).
 
 ## 13.7 Revised action list
@@ -674,14 +674,14 @@ and its §5.5 layer. Ordered by severity × leverage.
 | # | Fix | Where | Test first (layer) |
 |---|---|---|---|
 | **F2** | Wire the `busy` signal — capture `jitRefreshFile`'s result, set `file_busy_returning_stale_cache` | 6 sites | `mcp/tools/__tests__/tools.test.ts` (tool) |
-| **F1** | `withLock` per **batch**, not per run — matches `MAST_SPEC.md:822` | `indexer/index.ts:46` | `indexer/__tests__/` (integration) |
-| **F6** | Batch Lance writes + `optimize({cleanupOlderThan})` once per run | `indexer/index.ts:120–135`, `store/lance.ts:98` | `store/__tests__/lance.test.ts` — assert `_versions` count is O(N) |
-| **F5** | Pass the **leaf** name to identifier FTS — *design change, see below* | `callers.ts:73`, `rename-impact.ts` | `tools.test.ts` with a **method** fixture |
-| **F3** | `parseCallee`: unwrap `await_expression` (one line) | `typescript.ts:1360` | `ast/extractors/__tests__/call-edges.test.ts` (pure) |
-| **F4** | Implement `this.` / `super.` resolution (§10.3.1) + new `resolution` label | `typescript.ts:1379`, `1213` | `call-edges.test.ts` ×3 incl. nested-`function` guard |
-| **F8** | Cap the *work*, not the cache, in `estimateFullFileBound` | `telemetry/tokenizer.ts:97` | `telemetry/__tests__/tokenizer.test.ts` (pure, DI seam exists) |
+| **F1** | `withLock` per **batch**, not per run — matches `MAST_SPEC.md` | `indexer/index.ts` | `indexer/__tests__/` (integration) |
+| **F6** | Batch Lance writes + `optimize({cleanupOlderThan})` once per run | `indexer/index.ts–135`, `store/lance.ts` | `store/__tests__/lance.test.ts` — assert `_versions` count is O(N) |
+| **F5** | Pass the **leaf** name to identifier FTS — *design change, see below* | `callers.ts`, `rename-impact.ts` | `tools.test.ts` with a **method** fixture |
+| **F3** | `parseCallee`: unwrap `await_expression` (one line) | `typescript.ts` | `ast/extractors/__tests__/call-edges.test.ts` (pure) |
+| **F4** | Implement `this.` / `super.` resolution (§10.3.1) + new `resolution` label | `typescript.ts`, `1213` | `call-edges.test.ts` ×3 incl. nested-`function` guard |
+| **F8** | Cap the *work*, not the cache, in `estimateFullFileBound` | `telemetry/tokenizer.ts` | `telemetry/__tests__/tokenizer.test.ts` (pure, DI seam exists) |
 | **F7** | Staleness for `mast_search`/`mast_implementors` — *design change* | — | `tools.test.ts` ×1 (shared helper) |
-| **F9** | Honour or **delete** `--extensions`/`--exclude` | `cli/init.ts:20–23` | `cli/__tests__/cli.test.ts` (CLI) |
+| **F9** | Honour or **delete** `--extensions`/`--exclude` | `cli/init.ts–23` | `cli/__tests__/cli.test.ts` (CLI) |
 | **F10** | Surface `potential_truncated` | `ast/types.ts` summary | fold into F5's file |
 
 **[R3] Ship order revised.** F6 and "move chunks to SQLite" are **competing fixes for
@@ -689,9 +689,9 @@ the same defect, not sequential steps** — doing F6 first throws it away if the
 moves. Corrected order:
 
 0. **Instrument `withLock` hold-duration** (~3 lines at one chokepoint,
-   `store/lock.ts:100–118`, which has a `finally`). This is the missing canary for the
+   `store/lock.ts–118`, which has a `finally`). This is the missing canary for the
    flagship P0 *and* F1's acceptance criterion — nothing downstream is measurable
-   without it. It is also directly falsifiable against `MAST_SPEC.md:824`
+   without it. It is also directly falsifiable against `MAST_SPEC.md`
    ("per-file-parse (10–50 ms)"), making it a **conformance assertion**, not just a number.
 1. **F2** — wire the `busy` flag. Unchanged; cheapest conversion of silent corruption
    into visible.
@@ -714,13 +714,13 @@ moves. Corrected order:
 **~~Why the existing test suite missed all of this: `tools.test.ts` only ever queries
 `add`/`multiply` — top-level functions. No method fixture exists.~~ [R3] FALSE —
 retracted.** Independently verified: a method fixture **does** exist
-(`tools.test.ts:59–75`, `class Circle implements Shape` with `area()`/`perimeter()`),
+(`tools.test.ts–75`, `class Circle implements Shape` with `area()`/`perimeter()`),
 and a qualified-method query **does** exist (`:655`, `mast_rename_impact {symbol:
 'Circle.area'}`). **Adding a method fixture would not have caught F5** — the existing
 method test asserts only `declaration_sites`, the id-resolved path that works, and
 never touches the potential set.
 
-**The real gap is that tests assert *shape*, not *value*.** `tools.test.ts:437–446`
+**The real gap is that tests assert *shape*, not *value*.** `tools.test.ts–446`
 checks `typeof res.summary.potential_count === 'number'` — which passes identically at
 0, at 50, and at 50-silently-truncated-from-71 (M4). Measured: 65 of 694 `expect()`
 calls suite-wide are shape-only, concentrated 12/117 in `tools.test.ts`. The
@@ -755,7 +755,7 @@ Ordered by what they would falsify.
 
 - **~~E3 — Phase 2 end-to-end~~ — [R3] DROP. Already answered, zero information.**
   Its own falsifier is satisfied by disk state plus one line of source: the embed path
-  **already batches** (`batchSize = 32`, `indexer/index.ts:281`; one `upsertVectors`
+  **already batches** (`batchSize = 32`, `indexer/index.ts`; one `upsertVectors`
   per batch, `:318–323`). Verified: `vectors.lance` has **55 `_versions` / 256 KB**
   against `chunks.lance`'s **2,756 / 176 MB**. So the O(n²) is confined to the chunks
   write path, and the batching fix F6 needs already exists in-repo to copy.
@@ -810,19 +810,19 @@ CREATE VIRTUAL TABLE chunk_fts USING fts5(
   tokenize = 'trigram')
 ```
 
-**Four columns.** `chunks.lance` has eleven (`store/lance.ts:12–26`). The seven with
+**Four columns.** `chunks.lance` has eleven (`store/lance.ts–26`). The seven with
 no SQLite home: `start_line`, `end_line`, `chunk_type`, `parent_symbol`,
 `is_exported`, `language`, `file_mtime`. There is no other candidate table —
 `symbols` is keyed by symbol, and `block`/markdown chunks have no symbol row.
 
-Hard consumers: `search/hybrid.ts:119–123` (`chunk_type` / `only_exported`
+Hard consumers: `search/hybrid.ts–123` (`chunk_type` / `only_exported`
 post-filters), `:135–154` (**every** `SearchResult` field but `match_score` /
-`match_snippet`, including line numbers), `search/potential-matches.ts:69`,
-`mcp/tools/exports.ts:23`, `graph/checker-resolver.ts:442`, `mcp/staleness.ts:80`.
+`match_snippet`, including line numbers), `search/potential-matches.ts`,
+`mcp/tools/exports.ts`, `graph/checker-resolver.ts`, `mcp/staleness.ts`.
 **Delete the table and `mast_search` cannot report a line number.**
 
 Two sub-points that *did* hold, both verified:
-- **Vectors need no colocation.** `searchVectors` (`store/lance.ts:181–190`) touches
+- **Vectors need no colocation.** `searchVectors` (`store/lance.ts–190`) touches
   only `VECTOR_TABLE`, returns `{chunk_id, model_version, _distance}`, no join.
 - **There is no ANN index.** `grep -rn 'createIndex|IvfPq|create_index' src/` →
   **zero hits** (confirmed). At ~5,030 chunks `table.search()` is a brute-force scan,
@@ -836,7 +836,7 @@ the 15 MB `graph.db`** (via `dbstat`) — most of the SQLite file.
 SQLite `chunks` table (11 columns, ~2 MB content), optionally making `chunk_fts` an
 external-content table over it to reclaim the 3.2 MB copy. This fixes M1 **at the
 root** — SQLite has no versioned manifests to prune. Corroborating in-repo evidence:
-`search/potential-matches.ts:25–33` records that per-symbol Lance round-trips measured
+`search/potential-matches.ts–33` records that per-symbol Lance round-trips measured
 *"50+ CPU-minutes on the kluster monorepo (10,733 symbols) without completing"* —
 Lance point lookup is already known to be the wrong shape for this access pattern.
 
@@ -853,8 +853,8 @@ Advice to "extend `eval/`" needs a prerequisite. Two defects:
   freezes 3,000 chunk ids, so ids from files touched since 2026-07-09 no longer
   resolve. Cross-time comparability is broken.
   **[R4] Mechanism corrected:** an earlier revision of this section said
-  `chunk_id = sha256 of content`. That is **wrong** — `ast/types.ts:28` and
-  `extractors/typescript.ts:288` define it as `sha256(file_path + ":" + start_line)`.
+  `chunk_id = sha256 of content`. That is **wrong** — `ast/types.ts` and
+  `extractors/typescript.ts` define it as `sha256(file_path + ":" + start_line)`.
   So ids break on **line drift** (any edit shifting a declaration's start line),
   not on content change. The conclusion — broken comparability — survives unchanged;
   the mechanism does not.
@@ -872,10 +872,10 @@ So E4 as scoped can **kill** vectors (if lexical still wins) but can **never jus
 them (a hybrid win proves nothing about real queries). Treating it as a two-way gate
 is an error. Either add ~15 lexically-normal queries first, or state the asymmetry.
 
-Cheaper than assumed, though: there is no lexical arm today (`run-model.mjs:161–163`
+Cheaper than assumed, though: there is no lexical arm today (`run-model.mjs–163`
 scores `pure_vector`, `hybrid_shipped`, `hybrid_thresh0`), and adding one is **a single
-argument** — `hybridSearch(db, lance, null, …)` falls to lexical at `hybrid.ts:72`;
-call site `score-only.mjs:52`. Cost is a 644 MB model re-download plus ~8.5 min of
+argument** — `hybridSearch(db, lance, null, …)` falls to lexical at `hybrid.ts`;
+call site `score-only.mjs`. Cost is a 644 MB model re-download plus ~8.5 min of
 embedding at the harness's own measured 5.88 chunks/s (~30–45 min total, not hours).
 
 ## 14.4 Metrics: numerators without denominators
@@ -903,7 +903,7 @@ rot exactly as the claims did. Cheaper mechanism, in two parts:
    resolution algorithm) — not contract claims. Quarantine mechanism prose into a
    labelled "Design intent — not a contract" appendix. That is deletion, not annotation.
 2. **Every claim that must stay normative is testable.** One
-   `spec-conformance.test.ts`, each assertion carrying a `// MAST_SPEC.md:824`
+   `spec-conformance.test.ts`, each assertion carrying a `// MAST_SPEC.md`
    citation. "Normative" then *means* "cited there," CI enforces it, and it grows one
    line per finding. It subsumes the lock-hold metric: the same instrument that
    measures hold duration asserts `< 50 ms`.
@@ -914,7 +914,7 @@ Minor: the on-disk `.history` format is `MM.DD.YY` (`06.02.26`, `07.21.26`), not
 ## 14.6 Testing: the gap is sampling and assertion strength, not oracles
 
 "Structurally impossible for unit tests to have oracle independence" is **too strong**.
-`graph/__tests__/verified-callers.test.ts:51–53` asserts hand-derived values, and
+`graph/__tests__/verified-callers.test.ts–53` asserts hand-derived values, and
 `:127–185` / `:233–243` are deliberate adversarial decoys (same-named symbol in another
 file; barrel re-export chain). Independence exists.
 
@@ -973,7 +973,7 @@ SQLite arm, 188 → 2,085 files:
 | **populateFile** (graph+FTS) | **0.58–0.65** | **1.91–2.00** | **3.1×** | **~70%** |
 | pass2Edges | 0.11–0.12 | 0.21–0.22 | 1.7× | ~5% |
 
-The superlinear term is `populateFile` (`graph/populate.ts:38–125`) — per-content-KB
+The superlinear term is `populateFile` (`graph/populate.ts–125`) — per-content-KB
 cost climbs 0.37→1.35 ms/KB *within a single run* and **still climbs with file order
 shuffled**, so it is genuinely index-size-dependent (almost certainly FTS5 trigram
 insert cost). That layer is byte-identical in both arms and survives the migration.
@@ -996,7 +996,7 @@ The two observed collisions have **different mechanisms**:
 - **`directus/app/src/shims.d.ts`** (the only real-world case): the same bodyless
   `declare module 'x';` emitted **twice**. tree-sitter parses it as
   `ambient_declaration` + `empty_statement` (the bare `;`), and both fall into
-  `emitChunksForNode`'s default block branch (`typescript.ts:379–397`);
+  `emitChunksForNode`'s default block branch (`typescript.ts–397`);
   `expandContent` then makes the `;` chunk byte-identical to the real one.
 
 Verified independently from a 2-line fixture: **4 chunks, 2 unique ids.** A
@@ -1009,10 +1009,10 @@ extractor bug.
 2. **Namespaced ordinal** for genuine same-line siblings, at **one chokepoint** in
    `extract.ts` (covers typescript + markdown). Do **not** use the raw preimage
    `file:start:n` — it can collide with existing sub-chunk ids
-   `sha256(file:startLine:subIndex)` (`typescript.ts:460`); namespace it
+   `sha256(file:startLine:subIndex)` (`typescript.ts`); namespace it
    (e.g. `file:start#dup:n`). **Reject content-hash ids** — they break the documented
-   "content edit keeps the chunk_id" contract that `vectorKey` (`embedder.ts:148`)
-   and `isFileUnchanged` (`indexer/index.ts:223–248`) depend on.
+   "content edit keeps the chunk_id" contract that `vectorKey` (`embedder.ts`)
+   and `isFileUnchanged` (`indexer/index.ts–248`) depend on.
 3. **Decide write-failure blast radius before migrating.** Today one bad chunk
    amputates the entire file from search *and* graph, with only a WARN and a
    `parse_errors` increment — silent at query time.
@@ -1033,7 +1033,7 @@ not a pre-committed alarm that tripped.
 ## 15.5 [R4] New defects found by the audit
 
 - **Pass-2 edge resolution is run-to-run nondeterministic.** `walkProject`
-  (`indexer/walker.ts:43–49`) never sorts — `fast-glob` returns readdir order, and
+  (`indexer/walker.ts–49`) never sorts — `fast-glob` returns readdir order, and
   barrel/star re-export machinery is built *during* Pass 2 in walk order. Measured:
   ±4 edges of 3,940 across identical rebuilds. Puts a ~0.1% nondeterminism floor
   under any between-arm content diff. **Fix: sort the walk output.**
@@ -1067,22 +1067,22 @@ Audit artifacts (rebuilt state dirs, edge diffs, `phase-timing.mjs`,
 Prerequisite for the §14.1 SQLite migration. Independently re-verified.
 
 **Changes:**
-- `ast/extractors/typescript.ts:379–402` — default block branch skips `empty_statement`
+- `ast/extractors/typescript.ts–402` — default block branch skips `empty_statement`
   and any node whose own source text is empty/whitespace-only. Removes the junk chunk
   at source rather than giving it a unique id.
-- `ast/extract.ts:56–150` — `dedupeChunkIds` + `remapIdentifierRows` at the single
+- `ast/extract.ts–150` — `dedupeChunkIds` + `remapIdentifierRows` at the single
   dispatch chokepoint (covers typescript *and* markdown). First chunk at a colliding
   id **keeps its id**; 2nd+ gets `sha256("${file_path}:${start_line}#dup:${n}")`.
   `#dup` namespaces the preimage away from the pre-existing sub-chunk scheme
-  `sha256(file:startLine:subIndex)` (`typescript.ts:460`).
+  `sha256(file:startLine:subIndex)` (`typescript.ts`).
 - `identifier_fts` rows are re-keyed to post-dedup ids (they are produced against
   pre-dedup ids) — otherwise `mast_callers`' potential set would point at ids that
   no longer exist.
 - New: `ast/extractors/__tests__/chunkIdCollisions.test.ts` (14 tests).
 
 **`chunkId()` itself is unchanged** — ids stay position-based, preserving the
-"content edit keeps the chunk_id" contract that `vectorKey` (`embedder.ts:148`) and
-`isFileUnchanged` (`indexer/index.ts:223–248`) depend on. Content-hash ids were
+"content edit keeps the chunk_id" contract that `vectorKey` (`embedder.ts`) and
+`isFileUnchanged` (`indexer/index.ts–248`) depend on. Content-hash ids were
 rejected for that reason; a `(file,start,end,type)` composite was rejected because it
 still collides on same-line siblings.
 

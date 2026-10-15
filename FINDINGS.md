@@ -52,8 +52,8 @@ question that may already be answerable without running anything.
 | `symbol_count` | all 8 journals | 255 | `e1-scan-score.mjs` and `e1-hoist-score`'s **Gate C** | **a correctness input**, not descriptive |
 | `edge_count` | all 8 journals | 255 | `e1-unread-fit.mjs` (ms/edge, edges/chunk), `e1-ladder-score`, `e1-scan-score` | partly read |
 | `measurement.wal_boundary`, `measurement.stderr_lines` | all 8 journals | 255 | nothing | diagnostics-grade; not a measurement series |
-| `excluded_docs`, `ranked_keys`, `excluded_files` (the doc share of the agents' candidate pool) | `eval/results/ab-runs/search-log.jsonl`, written at `eval/ab-search.mjs:114-117` | **147** calls (pool 6,765 slots) | **nothing** (`kept_keys` in the same rows is read by `ab-score.mjs:44`; these three are not) | **unread**, see 1.5 |
-| `arm_D_doc_share`, `arm_L_doc_count` (doc share of the top-10 window, per query set) | `eval/results/q1-reserve-decomp.json` `results.*.gate`, written at `eval/q1-reserve-decomp.mjs:271-272` | **3** query sets (11 + 28 + 20 = 59 queries) | **nothing** (the runner prints `arm_D_doc_share` at `:294` as it runs; no scorer reads the JSON; the counts are quoted in prose at `retrieval-q1/PLAN-EXCERPT.md:850-853`) | **unread**, see 1.5 |
+| `excluded_docs`, `ranked_keys`, `excluded_files` (the doc share of the agents' candidate pool) | `eval/results/ab-runs/search-log.jsonl`, written at `eval/ab-search.mjs` | **147** calls (pool 6,765 slots) | **nothing** (`kept_keys` in the same rows is read by `ab-score.mjs`; these three are not) | **unread**, see 1.5 |
+| `arm_D_doc_share`, `arm_L_doc_count` (doc share of the top-10 window, per query set) | `eval/results/q1-reserve-decomp.json` `results.*.gate`, written at `eval/q1-reserve-decomp.mjs` | **3** query sets (11 + 28 + 20 = 59 queries) | **nothing** (the runner prints `arm_D_doc_share` at `:294` as it runs; no scorer reads the JSON; the counts are quoted in prose at `retrieval-q1/PLAN-EXCERPT.md`) | **unread**, see 1.5 |
 
 > **[CORRECTION, 2026-08-18 — every row-count in the table above was stale, not just the one that
 > was being closed.]** The table was written when there were five journals and carried "all five
@@ -76,7 +76,7 @@ arithmetic alone could close. It is **descriptive, not registered** — no hypot
 verdict — and it adjudicates nothing. Its value is that six numbers this program had been quoting
 from prose are now reproduced by a script that fails loudly if they stop reproducing.
 
-**`file_count` is NOT in this register** — it is scored. `e1-score.mjs:220` fits
+**`file_count` is NOT in this register** — it is scored. `e1-score.mjs` fits
 `xFile = log(file_count)`, which *is* the `b_file` / `file_fit` in `e1-verdict.json` and
 `e1-verify-verdict.json`; `:173` validates it and `:254` aggregates it for trigger t4.
 `db_bytes` (trigger t3) and `parse_errors` (t4) are likewise read. An earlier revision of this
@@ -121,7 +121,7 @@ rows plus 1 `type:"void"` (G#T3#b1, tiling below floor) *and* a superseded dupli
 scores 30 (n=15 per arm). Cross-check any *n* against the matching `-verdict.json` before quoting it.
 
 **Not every journal keys runs the same way.** `e1-verify` rows have **no `tier` field** — the rung
-label is `corpus` (`T1`…`T9`), which `e1-verify-score.mjs:46` renames to `tier` at the seam before
+label is `corpus` (`T1`…`T9`), which `e1-verify-score.mjs` renames to `tier` at the seam before
 handing the runs to the shared scorer. Grouping its 27 runs by `tier` silently collapses all nine
 rungs into one bucket, and taking a median then returns T5's value while looking like a ladder-wide
 figure. Group by `corpus` or by `chunk_count` — both are stable, and `chunk_count` is identical
@@ -159,7 +159,7 @@ saying the estimators match.**
 
 ### 1.1 `potential_call_count` — recorded on 255 scoreable runs, read three ways
 
-Recorded by `readGraphCounts` (`eval/e1-common.mjs:688`) into all eight journals (255 scoreable
+Recorded by `readGraphCounts` (`eval/e1-common.mjs`) into all eight journals (255 scoreable
 rows, re-derived 2026-08-18; this section's heading said 144 while there were five). It appears in
 `e1-common.mjs`, `e1-p0-build.mjs`, `e1-run.mjs` and `e1-phase-run.mjs` — all **runners**. No
 scorer, no report, no verdict file references it.
@@ -191,10 +191,10 @@ rungs, then climbing.
 > inverted.**
 
 A stored `POTENTIAL_CALL` row is a **successfully resolved** call. The evidence is the code, not a
-column: `populate.ts:728-736` computes `to_id` from `callToMap` and then `if (to_id === undefined)
+column: `populate.ts` computes `to_id` from `callToMap` and then `if (to_id === undefined)
 return []` — an unresolved call produces **no row at all**. On the emit side the extractor pushes a
 `POTENTIAL_CALL` candidate only in the `edge_emitted` bucket, i.e. only when `resolveCall` already
-linked the callee (`src/ast/extractors/typescript.ts:1344-1360`). The edge type names the *class of
+linked the callee (`src/ast/extractors/typescript.ts`). The edge type names the *class of
 call that needs file-evidence resolution*, not a resolution failure.
 
 *(A `to_id IS NULL` count is **not** evidence here and was briefly mistaken for it: `edges.to_id` is
@@ -209,7 +209,7 @@ counter, and now for a sharper reason: it omits every *failed* resolution attemp
 time while leaving no trace. The count is a record of successes; the work includes the failures. It
 does not measure the phase's cost, and must not be presented as if it does.
 
-**CLOSED (2026-08-17).** Two readers, and the distinction matters. `eval/e1-unread-fit.mjs:178-179`
+**CLOSED (2026-08-17).** Two readers, and the distinction matters. `eval/e1-unread-fit.mjs`
 already fits it as `potential_call_share` and `potential_call_per_chunk` over e1-verify's 27 rows —
 both *ratios of counts*, which is a sound use. `eval/e1-scan-score.mjs` is the first to divide a
 **phase time** by it, as an explicitly labelled descriptive normaliser and never as a per-call cost.
@@ -265,9 +265,9 @@ E1-VERIFY re-fitted the ladder against the FTS delete guard and produced a total
 (`eval/results/e1-verify-verdict.json`). Its **per-phase** slopes were computed by hand during the
 session and survive only as prose and hardcoded constants:
 
-- `b_write = 1.1136` — `IMPLEMENTATION_PLAN.md:5551` (RESULT prose) **and** `vscode-build.mjs:63`.
+- `b_write = 1.1136` — `IMPLEMENTATION_PLAN.md` (RESULT prose) **and** `vscode-build.mjs`.
 - `b_duration = 1.0789`, `b_edges = 1.3949`, `b_walk = 0.6108`, `b_parse = 0.9929` — projection
-  constants in `eval/vscode-build.mjs:60-64`.
+  constants in `eval/vscode-build.mjs`.
 
 **The estimator is settled** (2026-08-17): per-rung **median**, OLS on the nine `(log chunks, log ms)`
 points. `e1-unread-fit.mjs` reproduces **all five constants**, largest deviation `4.9e-5` — pure
@@ -467,7 +467,7 @@ quadratically. The fix (`1dba79b`) skips the delete entirely when the file was n
   and it is now `eval/e1-fts-invariant.mjs`, which exits non-zero if it ever breaks.
 - T9: **538.6 s → 62.1 s**.
 - Write's share of T9 fell from **94.01%** to **51.3%**; parse is now **34.5%**.
-  (`IMPLEMENTATION_PLAN.md:5552` says 36.3% — that figure does not reproduce from the journal;
+  (`IMPLEMENTATION_PLAN.md` says 36.3% — that figure does not reproduce from the journal;
   per-rep T9 parse/duration is 34.04 / 34.49 / 34.48%. Corrected inline in the plan.)
 
 **Indexing scales.** Evidence: `IMPLEMENTATION_PLAN.md` §§ E1 / E1-PHASE / E1-AB / E1-FTS /
@@ -546,7 +546,7 @@ starts from.
 - vscode sits at 0.165 ms/edge with edges/chunk = **1.14** — 1.73× n8n's density. Most of vscode's
   +21.7% overshoot is edge *density*, not per-edge slowdown.
 - POTENTIAL_CALL rows per chunk rise 0.259 → 0.370, share 49.7% → 55.9% (§1.1).
-- `resolveCallTarget` is called at `src/graph/populate.ts:698`, declared at `:782`.
+- `resolveCallTarget` is called at `src/graph/populate.ts`, declared at `:782`.
 
 **The exponent decomposes, and the larger part is per-edge cost.** An exact identity, since
 `edges_ms = (ms/edge) × (edges/chunk) × chunks`:
@@ -570,7 +570,7 @@ separates per-edge cost from emission volume; it does not separate one mechanism
 
 #### The `files` prefix scan — a confirmed defect, an unconfirmed attribution
 
-`resolveInFileOrReExportChain` (`src/graph/populate.ts:954-959`) looks its target file up with
+`resolveInFileOrReExportChain` (`src/graph/populate.ts`) looks its target file up with
 `WHERE path LIKE '<resolvedPath>%' ORDER BY path ASC`. Against the shipped schema this is a **full
 scan**, and it is the *only* scan among the resolver's lookups:
 
@@ -585,7 +585,7 @@ scan**, and it is the *only* scan among the resolver's lookups:
 Measured with `EXPLAIN QUERY PLAN` against the real 152,969-chunk vscode database, 2026-08-17.
 The cause is SQLite's LIKE optimization, which is **disabled** when `case_sensitive_like` is off
 (the default, and this repo sets no such pragma) and the candidate index uses BINARY collation —
-which `files.path TEXT NOT NULL UNIQUE` (`src/graph/db.ts:234`) does. The function is on the
+which `files.path TEXT NOT NULL UNIQUE` (`src/graph/db.ts`) does. The function is on the
 `import` resolution path (`:812`), the qualified-receiver path (`:886`) and RE_EXPORTS resolution
 (`:723`), so it runs per unique `toName` per file.
 
@@ -645,8 +645,8 @@ the fix: it is a *bug fix requiring a semantics decision* (escape the pattern, o
 range query, and decide whether case-insensitive matching was ever intended), not a free swap.
 
 **There are two such scans, not one.** The second is in `insertReExportFiles`
-(`src/graph/populate.ts:1088-1092`), which runs **inside the `phase.edges` timing window**
-(`src/indexer/index.ts:475` opens it, `:486` closes it). Fixing only the resolver leaves an
+(`src/graph/populate.ts`), which runs **inside the `phase.edges` timing window**
+(`src/indexer/index.ts` both opens and closes it). Fixing only the resolver leaves an
 identical O(files) scan in the same measured phase. The two are not interchangeable: the resolver's
 LIKE is documented as defensive because the import resolver returns extension-inclusive paths,
 whereas `insertReExportFiles`' own comment (`:1086-1087`) says `resolved_path` **may lack an
@@ -703,14 +703,14 @@ more, both with the same two defects:
 
 | site | function | note |
 |---|---|---|
-| `graph/populate.ts:958` | `resolveInFileOrReExportChain` | the resolver; the measured `SCAN` |
-| `graph/populate.ts:1093` | `insertReExportFiles` | inside the `phase.edges` window |
-| `graph/queries.ts:485` | `resolveTypeContext` | **missed by the earlier census** |
-| `graph/queries.ts:569` | `queryProjectSkeleton` | **missed**; prefix is *caller-supplied*, so `%` or `_` in a directory argument silently widened the filter |
+| `graph/populate.ts` | `resolveInFileOrReExportChain` | the resolver; the measured `SCAN` |
+| `graph/populate.ts` | `insertReExportFiles` | inside the `phase.edges` window |
+| `graph/queries.ts` | `resolveTypeContext` | **missed by the earlier census** |
+| `graph/queries.ts` | `queryProjectSkeleton` | **missed**; prefix is *caller-supplied*, so `%` or `_` in a directory argument silently widened the filter |
 
 (Line numbers are post-fix — each row points at the `>=` bound that replaced the `LIKE`.)
 
-`search/fts.ts:55` also builds a LIKE pattern but is deliberately **left alone**: `globToLike`
+`search/fts.ts` also builds a LIKE pattern but is deliberately **left alone**: `globToLike`
 translates a user glob, where the wildcards are the point.
 
 Shipped as `graph/path-range.ts` (`pathPrefixUpperBound`) plus the four rewires, with nine tests in
@@ -814,7 +814,7 @@ so it skips 100% of them — which is why `fts_del` is 0 ms in all 27 E1-VERIFY 
 with the whole corpus. A changed file is by definition one already indexed, so this is the
 defining case of incremental work.
 
-`removeDeletedFiles` (now `populate.ts:1266`) ran the same two full-scan deletes per *deleted*
+`removeDeletedFiles` (now `populate.ts`) ran the same two full-scan deletes per *deleted*
 file, unconditionally. It must delete them explicitly — the FTS5 virtual tables do not participate
 in the foreign-key cascade — but it carried the same per-corpus cost. Stage 4.6 gives it the same
 block-driven delete, reading the block from `files` before that row is removed.
@@ -822,7 +822,7 @@ block-driven delete, reading the block from `files` before that row is removed.
 **The fact was already known in three places**; what was new on 2026-08-17 is the contradiction
 with Stage 4.5. `e1-fts-verdict.json`'s `what_this_is` says the guard "licenses nothing about the
 UPDATE path"; the CLI refuses `--unsafe-skip-fts-deletes` together with `--incremental`
-(`src/cli/index-cmd.ts:106`); and `src/graph/__tests__/fts-delete-guard.test.ts:93` pins the
+(`src/cli/index-cmd.ts`); and `src/graph/__tests__/fts-delete-guard.test.ts` pins the
 behaviour directly. None was connected to the "O(changed files)" claim.
 
 **Do not read E1-VERIFY's `fts_del = 0` as evidence that incremental is fixed.** It is evidence
@@ -878,7 +878,7 @@ store: it was deleted at `1522ef1` (Stage 7).
 | Q1/RESERVE | identifier decomposition is **HARMFUL**, not neutral — stop rule fired |
 | Q1/RESERVE-2 | decomposition doesn't survive; the shipped **TRIGRAM** tokenizer does real work |
 | Q1/OUTCOME | hybrid vs lexical is **outcome-neutral at k=12** |
-| Q1/ARM-V | V ≈ H everywhere; **F16** stays closed — F16 is the RRF-fusion lever (`IMPLEMENTATION_PLAN.md:6838`); both its hypotheses (`rrf_k` mis-tuning, then fusion itself) were **falsified**, and the finding is that **`rrf_k = 60` should not be changed** (`:6999`, reaffirmed `:8072`) |
+| Q1/ARM-V | V ≈ H everywhere; **F16** stays closed — F16 is the RRF-fusion lever (`IMPLEMENTATION_PLAN.md`); both its hypotheses (`rrf_k` mis-tuning, then fusion itself) were **falsified**, and the finding is that **`rrf_k = 60` should not be changed** (`:6999`, reaffirmed `:8072`) |
 | Q1/SCALE | lexical degrades with scale where hybrid does not — real, and **marginal** |
 | Q1/IDFUSE | **INERT-LEVER** — the bag ranker fails as a scale rescue and harms off-stratum |
 | Q1/DECLEX | **GAP CLOSED** (harm untested) — holds the identifier stratum flat at full scale; the S-ident scale caveat is **DISCHARGED** |
@@ -911,7 +911,7 @@ regression.
 | E1-SCAN's own **H3** — "removing the scan does not make edges linear" | Registered band [1.15, 1.55] on the post-fix T8→T9 slope; observed **1.1051**, missing low. The `POTENTIAL_CALL` floor the hypothesis rested on does not exist — see §1.1. |
 | **Something other than the scan is also super-linear** in the edges phase | Inferred from the two-term model's misfit (§2.3). E1-LADDER measured it instead: post-fix **b = 1.0184** over nine rungs, leave-one-out [0.9944, 1.0449]. The misfit was a property of the model, not of the code. |
 | E1-LADDER's own **H3** — "the fix postpones the knee rather than removing it" | Registered bar 1.30 on the max adjacent local slope; observed **1.5813** (T7→T8), so **refuted as registered**. But the bar was unresolvable: that statistic's width across rep pairings reaches **1.560**. A knee that unbends is not a knee — T8→T9 is **0.868**. See the caution below. |
-| Q1/RESERVE's pre-registered **"doc-magnet"** prediction — decomposition (arm D) over-returns `doc` chunks relative to the trigram FTS arm (L) | Gate 5 (`retrieval-q1/PLAN-EXCERPT.md:748`); falsified, "inverted" at `:850-853`. Re-derived from `eval/results/q1-reserve-decomp.json`: arm D doc share is **below** arm L on two of three sets — kluster-anti **26.1% vs 45.7%** (L 128/280 slots, if windows full), kluster-normal **11.8% vs 24.5%** (27/110) — and **not** on nest-external, where D is higher, **4.0% vs 2.0%** (L 4/200; D about 8/200). The "inverted" verdict is the kluster result; nest went the predicted direction by about four slots. Arm L is not the shipped pipeline (no ranker D), so this is no statement about doc share today. See §1.5. |
+| Q1/RESERVE's pre-registered **"doc-magnet"** prediction — decomposition (arm D) over-returns `doc` chunks relative to the trigram FTS arm (L) | Gate 5 (`retrieval-q1/PLAN-EXCERPT.md`); falsified, "inverted" at `:850-853`. Re-derived from `eval/results/q1-reserve-decomp.json`: arm D doc share is **below** arm L on two of three sets — kluster-anti **26.1% vs 45.7%** (L 128/280 slots, if windows full), kluster-normal **11.8% vs 24.5%** (27/110) — and **not** on nest-external, where D is higher, **4.0% vs 2.0%** (L 4/200; D about 8/200). The "inverted" verdict is the kluster result; nest went the predicted direction by about four slots. Arm L is not the shipped pipeline (no ranker D), so this is no statement about doc share today. See §1.5. |
 | A Bash hook nudge that steers a **recursive identifier grep/rg to `mast_search`** saves tokens (M8 class (a)) | Pre-registered kill K2 (`adr/proposals/bash-nudge/spikes/s01-grizzly-bash-replay/PREREGISTRATION.txt`). 150 grizzly calls replayed: `mast_search` at its default limit returned **2,626,993 chars against 373,169** from the shell (7.04x; medians 14,947 vs 1,675.5), smaller in 13 of 150 and in 0 of the 73 under 1,500 chars. Re-derived from the replay rows on 2026-10-15. Up to 10 chunk bodies against one line per hit. A leaner single-identifier output would be a `mast_search` change with its own registration, not a hook. Class (b) (`cat` of a large `.md` to `mast_outline`) is not killed and not proven |
 
 #### Do not register a bar finer than its statistic can resolve

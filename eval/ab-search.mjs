@@ -17,7 +17,7 @@
 //    would put the arm in every transcript and make "graded blind" a false
 //    claim. We strip mode / _stats / similarity_score / match_score from
 //    agent-visible output, identically in both arms.
-// 2. ARM-INTEGRITY LOG (AMENDMENT 1 #4). hybrid.ts:102-104 swallows embedder
+// 2. ARM-INTEGRITY LOG (AMENDMENT 1 #4). hybrid.ts swallows embedder
 //    failure and silently returns mode "lexical" — so arm H can decay into arm
 //    L mid-experiment and manufacture the null the reframe predicts. Every call
 //    logs its PRE-redaction mode; scoring voids any H-run containing a

@@ -30,7 +30,7 @@ reason, per §15.4's "the instrument was amended mid-experiment" finding.
 
 | arm | construction |
 |---|---|
-| **L** — lexical-only | `hybridSearch(db, null, …)` — falls to lexical at `hybrid.ts:72`. §14.3: adding it is a single argument; call site `score-only.mjs:52`. |
+| **L** — lexical-only | `hybridSearch(db, null, …)` — falls to lexical at `hybrid.ts`. §14.3: adding it is a single argument; call site `score-only.mjs`. |
 | **H** — hybrid | shipped RRF, rank-based vector inclusion (§7.3) |
 | **V** — pure vector | raw cosine; isolates the model. Already in the harness. |
 
@@ -64,7 +64,7 @@ Two sources were considered and one rejected:
 - **Adopted — this repo's own pre-existing task descriptions.** `IMPLEMENTATION_PLAN.md`
   task rows and `GITNEXUS_COMPARISON.md` findings are natural-language descriptions of
   code locations that **cite their own ground truth** (e.g. "`parseCallee`: unwrap
-  `await_expression` (`typescript.ts:1360`)"). They were written by a human, for a
+  `await_expression` (`typescript.ts`)"). They were written by a human, for a
   purpose unrelated to this experiment, before it was designed. That is materially
   better provenance than anything authored now.
 
@@ -96,8 +96,8 @@ query (identifiers included — that is what makes them *normal*), and the cited
 
 | site | symptom | severity |
 |---|---|---|
-| `build-corpus.mjs:38–39` | `LanceStore.chunkCount()` → reported `TOTAL CHUNKS = 0` **as success** | **false-green** — would have frozen an empty corpus and scored against it |
-| `verify-gold.mjs:11–12` | `LanceStore.getAllChunks()` → empty set, so all 43 targets read `(file not in corpus)` | false-red — a confident, wholly artifactual "GOLD SET INVALID" verdict |
+| `build-corpus.mjs–39` | `LanceStore.chunkCount()` → reported `TOTAL CHUNKS = 0` **as success** | **false-green** — would have frozen an empty corpus and scored against it |
+| `verify-gold.mjs–12` | `LanceStore.getAllChunks()` → empty set, so all 43 targets read `(file not in corpus)` | false-red — a confident, wholly artifactual "GOLD SET INVALID" verdict |
 
 The second failed *closed* (exit 1), so nothing was scored against bad data. The first
 did not — it printed a zero-chunk corpus as a successful build. Both now route through
@@ -119,10 +119,10 @@ Gate now prints `queries: 28  targets: 42  missing: 0  → gold set OK`.
 
 **A third and fourth Lance rot site were found while wiring the arms:**
 
-- `make-subset.mjs:20–21` — `LanceStore.getAllChunks()`. Would have frozen a subset
+- `make-subset.mjs–21` — `LanceStore.getAllChunks()`. Would have frozen a subset
   containing **zero gold needles**, silently crippling every vector-using arm while
   reporting "subset frozen: 3000 chunks".
-- `search/hybrid.ts:55` — `chunkStore: ChunkStore = lance`. The **shipped** default
+- `search/hybrid.ts` — `chunkStore: ChunkStore = lance`. The **shipped** default
   parameter still points at the retired Lance chunk table. Shipped call sites all pass
   it explicitly so production is unaffected, but any new caller that omits it gets zero
   results with no error. Left in place (out of M2's scope) but flagged: this is a
@@ -323,7 +323,7 @@ is exactly the trap the pre-registration exists to prevent.
 
 **Why L failed — root cause found, and it is not "BM25 is weak".** 6 of 20 queries
 returned **zero** FTS rows on a corpus that plainly contains the target symbol.
-`search/fts.ts:202`:
+`search/fts.ts`:
 
 ```js
 return tokens.map((t) => `"${t}"`).join(' ');   // FTS5: implicit AND
@@ -338,7 +338,7 @@ query: "precondition failed exception defines an http for type errors"
   OR            -> 5 rows
 ```
 
-`identifier_fts` at `fts.ts:147` already uses `.join(' OR ')`. Only `chunk_fts` — the
+`identifier_fts` at `fts.ts` already uses `.join(' OR ')`. Only `chunk_fts` — the
 BM25 path behind `mast_search` — ANDs.
 
 **This confounds Q1 on both corpora.** The "lexical arm" was never plain BM25; it was
@@ -365,7 +365,7 @@ semantic value. It also retroactively explains why §9's "zero-result assist"
 
 ### F15 — FTS OR-join (SHIPPED 2026-08-01) + Q1 re-run on both corpora
 
-**Fix**: `toFtsMatch` (`search/fts.ts:199`) now `.join(' OR ')` instead of `.join(' ')`,
+**Fix**: `toFtsMatch` (`search/fts.ts`) now `.join(' OR ')` instead of `.join(' ')`,
 plus `"`-escaping. TDD: `fts-query.test.ts` gained a red-first test
 ("matches when only SOME query terms occur in the chunk") and a BM25 ranking-order test.
 **Verification**: `pnpm -F mast test` **382 passed / 34 files** (baseline was 380 — the
@@ -502,7 +502,7 @@ an unembedded distractor. The plan's own dose-response (27% embedded → Δ=0.24
 
 **3. The bracketing premise was asserted, never measured — and the data suggest it is
 backwards.** Chunk content *includes* the leading TSDoc
-(`ast/extractors/typescript.ts:521,563,763`), and that same text is what gets embedded.
+(`ast/extractors/typescript.ts,563,763`), and that same text is what gets embedded.
 So a `symbol + TSDoc-first-sentence` query is a bag-of-words subset of the target's own
 embedded text — a self-retrieval task dense encoders ace. The tell: **pure vector scores
 its maximum anywhere on the supposedly "lexically rigged" sets** (0.7827 nest, 0.7624
@@ -523,7 +523,7 @@ halved the measured value of vectors, and the residual gap is only ~0.11.
 **Further accepted findings:**
 
 - **Arm V runs a different pipeline.** It calls `lance.searchVectors` directly, bypassing
-  `dedupShellMethodCollisions` (`hybrid.ts:139,201-253`), post-filters, and the candidate
+  `dedupShellMethodCollisions` (`hybrid.ts,201-253`), post-filters, and the candidate
   pipeline that L/H go through. Shells carry the same TSDoc + signatures as their methods,
   so on TSDoc-derived queries dedup can **delete the designated target from L/H's list**
   and score the surviving shell as a miss. This contaminates F16's "V beats H" headline —
@@ -541,10 +541,10 @@ halved the measured value of vectors, and the residual gap is only ~0.11.
 - **Query-set defects reduce effective n**: nest x17 is generated-file banner text
   (unanswerable by design), x01/x12/x13 are near-duplicate exception boilerplate
   (effective n≈17), and word-cap mangling leaves stop-word debris.
-- **F15's comment is wrong even though the fix is right.** `fts.ts:210` claims "bm25()
+- **F15's comment is wrong even though the fix is right.** `fts.ts` claims "bm25()
   already ranks by term coverage" — BM25 has **no coverage term**; high tf of one mid-IDF
   token can outrank full coverage. Tokens ≥3 chars now OR in stop-words ("the", "and"),
-  and `searchFts` truncates at `limit*2` **before** fusion (`fts.ts:92`), so a
+  and `searchFts` truncates at `limit*2` **before** fusion (`fts.ts`), so a
   full-coverage target can be pushed out of the top-80 by token-stuffed chunks in a way
   AND made impossible. Recall win is measured; precision and latency cost are not.
 
@@ -557,7 +557,7 @@ real-query harvest + the reserve arm — **not** A-vs-C. Ordered next steps:
    raise n toward ≈67 or accept that only large effects are detectable.
 4. Equalise the arms: run V through `hybridSearch`'s pipeline, and use one relevance
    matcher across corpora.
-5. Fix `fts.ts:210`'s incorrect BM25 claim; measure F15's precision/latency cost.
+5. Fix `fts.ts`'s incorrect BM25 claim; measure F15's precision/latency cost.
 6. **M2 stays BLOCKED.**
 
 ---
@@ -635,13 +635,13 @@ corpus before designing anything:
 |---|---|
 | `chunk_fts` is **trigram** → already substring-matches | `"project"` matches **1,688** chunks, **including `walkProject`'s own chunk** |
 | `identifier_fts` (unicode61) does **not** substring-match | `"project"` → 805 chunks; `"walkProject"` → 5; the former never retrieves the latter |
-| `extractIdentifiers` (`typescript.ts:1430`) is a bare `\b[A-Za-z_$][A-Za-z0-9_$]*\b` regex over full content | so `identifier_fts` is already a word-level bag-of-words **including prose**, camelCase unsplit |
+| `extractIdentifiers` (`typescript.ts`) is a bare `\b[A-Za-z_$][A-Za-z0-9_$]*\b` regex over full content | so `identifier_fts` is already a word-level bag-of-words **including prose**, camelCase unsplit |
 | `identifier_fts` coverage | **9,420 / 10,943** chunks — `doc` chunks excluded by design (§10.1) |
 
 **So the recall path already exists.** What decomposition actually adds is **word-boundary
 term statistics** (word-level IDF; `project` stops matching `projection`) plus *effective
 recall into the candidate window* — `searchFts` truncates at `limit*2 = 80` **after** BM25
-ordering (`fts.ts:92`), so a target ranked below 80 among 1,688 trigram matches never
+ordering (`fts.ts`), so a target ranked below 80 among 1,688 trigram matches never
 reaches fusion at all. This is a **weaker** premise than the Reserve assumed. Recorded
 before the run so it cannot be used post-hoc to explain away a null — and equally, so
 "the original recall lever was never testable here" is not available as an excuse either.
@@ -661,7 +661,7 @@ undecomposed baseline does not already have. This bounds *movement*, not gap clo
 This **falsified** the reviewer's round-1 claim that the anti set is structurally immune to
 decomposition (its round-2 challenge to the bound was itself falsified: its spot-checks
 read TSDoc from the *source file*, whereas chunks store the declaration plus only
-`context_lines: 3` backward — `splitIdentifierTerms`'s chunk is `fts.ts:170-184` and does
+`context_lines: 3` backward — `splitIdentifierTerms`'s chunk is `fts.ts` and does
 **not** contain the prose word "identifier"; the gain is real). Reviewer conceded its
 "mechanically cannot inject" phrasing was an overclaim.
 
@@ -688,9 +688,9 @@ arm's corpus by 1,523 chunks for a *call-graph* reason. Built into a separate da
 file; the authoritative state dirs are never opened for writing.
 
 **Knobs pinned before the run** (each is otherwise a post-hoc tuning knob): decomp pool =
-80 (mirrors `searchFts`'s `limit*2` at `candidateLimit=40`, `fts.ts:92`); vector pool = 40
-(`hybrid.ts:59`); ranker enumeration order (fts, decomp, vec) with stable sort;
-`chunkStore` passed explicitly at every call site (`hybrid.ts:55`'s default is the retired
+80 (mirrors `searchFts`'s `limit*2` at `candidateLimit=40`, `fts.ts`); vector pool = 40
+(`hybrid.ts`); ranker enumeration order (fts, decomp, vec) with stable sort;
+`chunkStore` passed explicitly at every call site (`hybrid.ts`'s default is the retired
 Lance table — the v1 `0.0000` pathology's cousin).
 
 **Equalisation** (fixes review finding 5, where arm V bypassed the pipeline and
@@ -1203,7 +1203,7 @@ dependency, ~7 h of embed, and 470 MB RAM at the 153k-chunk target?
 | arm | construction |
 |---|---|
 | **H** — hybrid | `hybridSearch(db, lance, embedder, …)` — shipped RRF, rank-based vector inclusion |
-| **L** — lexical | `hybridSearch(db, lance, **null**, …)` — the shipped, supported `--no-embeddings` configuration (§13.11); `mode` defaults to lexical at `hybrid.ts:75`, embedder gate at `hybrid.ts:78` |
+| **L** — lexical | `hybridSearch(db, lance, **null**, …)` — the shipped, supported `--no-embeddings` configuration (§13.11); `mode` defaults to lexical at `hybrid.ts`, embedder gate at `hybrid.ts` |
 
 The switch is one argument. Both arms are shipped code paths; neither is a reimplementation.
 
@@ -1212,7 +1212,7 @@ The switch is one argument. Both arms are shipped code paths; neither is a reimp
 No `mast search` CLI exists (D0 unshipped) and a subagent cannot be given its own MCP server
 config, so the arms are exposed through a thin eval wrapper, `eval/ab-search.mjs`, that
 replicates `src/mcp/tools/search.ts`'s call exactly — including passing `chunkStore`
-explicitly (the `hybrid.ts:55` loaded-gun default reads the **retired** Lance chunk table).
+explicitly (the `hybrid.ts` loaded-gun default reads the **retired** Lance chunk table).
 
 - **Limitation, stated up front:** agents will search via a Bash command rather than the
   `mast_search` MCP tool. Both arms share that surface, so **internal validity is preserved**;
@@ -1223,15 +1223,15 @@ explicitly (the `hybrid.ts:55` loaded-gun default reads the **retired** Lance ch
   `~/.cache/mast-eval/ab-state` before run 1, so index drift cannot differ between arms.
   `last_indexed`, `chunk_count`, and vector coverage are recorded into the results file.
 - **Blinding — and the defect that nearly broke it.** Naively replicating the MCP tool leaks
-  the arm into every response: `search.ts:35` serialises `mode`, `_stats` carries it
-  (`search.ts:43`), and `similarity_score` is non-null **only** in hybrid
-  (`hybrid.ts:153`). Transcripts would therefore have contained the arm, and "graded blind"
+  the arm into every response: `search.ts` serialises `mode`, `_stats` carries it
+  (`search.ts`), and `similarity_score` is non-null **only** in hybrid
+  (`hybrid.ts`). Transcripts would therefore have contained the arm, and "graded blind"
   would have been a false claim. The wrapper **redacts `mode`, `_stats`, and
   `similarity_score` from agent-visible output, identically in both arms**; the fidelity gate
   compares the *pre-redaction* payload. Arm comes from an env var the agent never sees;
   transcripts use opaque run-ids; the run-id → arm mapping is not opened until grading is
   committed.
-- **Arm-integrity assertion (per call, not per experiment).** `hybrid.ts:102–104` swallows
+- **Arm-integrity assertion (per call, not per experiment).** `hybrid.ts–104` swallows
   any embedder failure — `catch { /* Embedding failure is non-fatal */ }` — and silently
   returns `mode: "lexical"`. A mid-experiment model-load or memory failure would therefore
   turn arm H into arm L and manufacture exactly the null the reframe predicts. The wrapper
@@ -1444,14 +1444,14 @@ direction that would have produced a *false* result.
 |---|---|---|---|
 | 1 | **Bypass/ceiling fake null (SEV-0).** Source doc excluded from the *index* but still on disk; S-ident task text carries the target's identifiers, so one `grep` resolves the task. Both arms concord for reasons unrelated to the hypothesis. | Filesystem-level source-doc removal via worktree; `chunk_type: 'doc'` excluded in both arms; marginals validity gate (Gate 5). | **Toward a false SUPPORTED → toward deleting the vector store.** Anti-incumbent — i.e. toward my own new framing. |
 | 2 | **Missing spend gate.** No check that the arms disagree about anything the tasks depend on, before spending 24 agent runs. | **Gate 4** target-rank pre-check added — the cheapest test in the design, and standalone-informative. | Toward spending compute on an experiment guaranteed to be concordant. |
-| 3 | **Blinding was false.** `mode` (`search.ts:35`), `_stats` (`:43`) and `similarity_score` (`hybrid.ts:153`) all leak the arm into agent-visible output *and* into transcripts, so "graded blind" was untrue as written. | Redaction of all three, identically in both arms; fidelity gate compares pre-redaction payload. | Toward unblinded grading — direction unknowable, therefore worst kind. |
-| 4 | **Silent arm degradation.** `hybrid.ts:102–104` swallows embedder failure and returns `mode: "lexical"`; gates ran once, so arm H could become arm L mid-experiment. | Per-call `mode` assertion; any H-run with a non-hybrid call is void and re-run. | **Toward a false SUPPORTED.** Anti-incumbent. |
+| 3 | **Blinding was false.** `mode` (`search.ts`), `_stats` (`:43`) and `similarity_score` (`hybrid.ts`) all leak the arm into agent-visible output *and* into transcripts, so "graded blind" was untrue as written. | Redaction of all three, identically in both arms; fidelity gate compares pre-redaction payload. | Toward unblinded grading — direction unknowable, therefore worst kind. |
+| 4 | **Silent arm degradation.** `hybrid.ts–104` swallows embedder failure and returns `mode: "lexical"`; gates ran once, so arm H could become arm L mid-experiment. | Per-call `mode` assertion; any H-run with a non-hybrid call is void and re-run. | **Toward a false SUPPORTED.** Anti-incumbent. |
 | 5 | **Decision rule not fixed-significance.** `b − c ≥ 3` fires at one-sided p = 0.125–0.27; its `b ≥ 3` clause was redundant. | Exact McNemar p ≤ 0.05. | **Toward a false FALSIFIED → pro-incumbent**, this program's named failure mode. |
 | 6 | **Verdict rested on the admittedly-powerless statistic**, with effort demoted to a round-number override. | Retrieval effort promoted to **co-primary B** with a pre-registered Wilcoxon signed-rank test. | Toward under-detecting a real cost of lexical → anti-incumbent. |
 | 7 | **Power quoted only the best case** (b+c=0 pooled), while SUPPORTED fires at b+c ≤ 1, and the production-relevant stratum is n=6. | Three bounds tabulated: 22.1% / 34% / 39%. | Toward overstating the strength of a null. |
 | 8 | **"Authoring bias runs toward vectors" was unsupported** — trigram FTS matches prose, so identifier-free paraphrases can still be lexically hot. | Claim **retracted**; mandatory token-overlap audit against full chunk content; the asymmetric S-concept reading made conditional on it. | Unknown direction — which is exactly why the original claim was unsafe. |
 | 9 | **Scale gap:** cost priced at 153k chunks, benefit measured at 14.5k. | Registered as a scope limit that **blocks** a SUPPORTED verdict from licensing deletion at 153k. | Toward over-generalising a null. |
-| 10 | Stale citation `hybrid.ts:72`. | Corrected to `:75` / `:78`. | Cosmetic. |
+| 10 | Stale citation `hybrid.ts`. | Corrected to `:75` / `:78`. | Cosmetic. |
 
 Findings the reviewer checked and **withdrew** are recorded in its report: the frozen index
 does cover the target packages (993 workbench + 200 kluster-bt files), sibling roadmap docs
@@ -1534,7 +1534,7 @@ agent concludes. **The window moved; the outcome did not.**
 - **"The task set discriminated" is WITHDRAWN.** Gate 5 read `ok` on mechanical grading
   (8/12), but a referent audit of the four failures finds **three are ground-truth
   extraction artifacts**, not agent failures. The harvester takes the first
-  uniquely-resolving backticked identifier in a doc line (`ab-build-tasks.mjs:88-104`),
+  uniquely-resolving backticked identifier in a doc line (`ab-build-tasks.mjs`),
   which yields *a symbol the line mentions*, not *the symbol the line is about*:
   T06 (line is about the shared retry behaviour; both arms answered `retrySpawn`, arguably
   more correct than the recorded truth), T04 (the line's disjunction *is* the classifier
@@ -1585,13 +1585,13 @@ quietly fixed.
 
 | # | Error | Direction it ran |
 |---|---|---|
-| 1 | **Co-primary B scored on the wrong statistic.** Registered: search calls *before first correct sighting*, Wilcoxon primary / sign fallback. Scored: **total** calls, sign test only; Wilcoxon never implemented (`ab-score.mjs:97-99`). Registered metric gives p = 1.000 (11/12 ties); the reported 0.219 and the "direction runs against hybrid" remark are artifacts of the substitution. | The flourish **flattered the reframe** — my own framing. Corrected and withdrawn above. |
+| 1 | **Co-primary B scored on the wrong statistic.** Registered: search calls *before first correct sighting*, Wilcoxon primary / sign fallback. Scored: **total** calls, sign test only; Wilcoxon never implemented (`ab-score.mjs`). Registered metric gives p = 1.000 (11/12 ties); the reported 0.219 and the "direction runs against hybrid" remark are artifacts of the substitution. | The flourish **flattered the reframe** — my own framing. Corrected and withdrawn above. |
 | 2 | **Mechanism mischaracterised** as "re-querying". 0/147 queries were the task text, and lexical's first query already sighted the target on T03/T08/T10. | Overstated the reframe's story. Replaced with the 6/6 same-query/different-window analysis, which is stronger. |
 | 3 | **"The task set discriminated" unsupported** — 3 of 4 failures are extraction artifacts; regraded marginals 11/12 brush the Gate 5 ceiling. | Made the null look better-earned than it was. Withdrawn. |
 | 4 | **Noise-floor claim overstated** — 6 cells bound the flip rate at ≈39%, not "therefore not noise". | Pro-reframe. Softened. |
 | 5 | **McNemar registration/implementation mismatch:** the registered example (b=5,c=0 → p=0.031) is *one-sided*; the implementation is two-sided (0.0625). | Makes FALSIFIED **harder** → pro-reframe. Moot at b=c=0 (p=1 either way), logged for the next run. |
 | 6 | **The 12/12 identical-answers fact went unreported** — the strongest datum in the set, omitted in favour of a weaker three-task story. | Omission, not direction. Now headlined. |
-| 7 | `ab-score.mjs:40-45` comment says "ground-truth **chunk**"; the code matches **file** prefix. `sighted` is file-level, and would not be 30/30 at chunk level. | Comment/code mismatch; the metric used is file-level and is now labelled as such. |
+| 7 | `ab-score.mjs` comment says "ground-truth **chunk**"; the code matches **file** prefix. `sighted` is file-level, and would not be 30/30 at chunk level. | Comment/code mismatch; the metric used is file-level and is now labelled as such. |
 
 Reviewer criticisms checked and **withdrawn by the reviewer**: agents did not bypass the
 tool (all 147 calls logged, all `arm_intact: true`, every answered file appeared in that
@@ -1859,7 +1859,7 @@ Per query × tier × arm, through the wrapper at `limit = DEPTH = 200`, `WINDOW 
 than the window so "below window" is distinguishable from "unretrievable"; 200 not 100
 because censoring risk grows with corpus size):
 - **Hit definition, amended for dedup suppression (F4).** `hybridSearch` routes results
-  through `dedupShellMethodCollisions` (`hybrid.ts:139, 201–253`), which can suppress the
+  through `dedupShellMethodCollisions` (`hybrid.ts, 201–253`), which can suppress the
   target chunk itself in favour of its class shell (or a method over its shell) — the
   survivor's hint still names the target, so production treats this as a hit either way.
   Registered rule: a result counts as the target at rank r if it IS the target chunk, OR it
@@ -1969,7 +1969,7 @@ adversarial results review mandatory before the verdict is recorded).
    full index for the reason logged in Corpus-truth correction above; recorded here, not a
    new defect); (c) per-tier `vectors.lance` row count == tier chunk count; (d) an anti-join
    proves zero vectors whose `chunk_id` lies outside the tier's chunk set (out-of-tier vector
-   hits would die silently at `chunkStore.getChunksByIds` (`hybrid.ts:123`), eating H-only
+   hits would die silently at `chunkStore.getChunksByIds` (`hybrid.ts`), eating H-only
    candidate slots — an asymmetric arm distortion that nothing else in this design would
    catch).
 1. **Wilcoxon implemented and unit-tested BEFORE scoring, EXACT.** The registered Wilcoxon
@@ -1984,9 +1984,9 @@ adversarial results review mandatory before the verdict is recorded).
    against each tier's state, **0 mismatches required** (`q1-reserve2.mjs` precedent); H
    probes additionally assert `mode: "hybrid"`.
 3. **Arm integrity, per call** — `chunkStore` passed **explicitly** on every call
-   (`hybrid.ts:55` loaded-gun default reads the retired Lance chunk table); `mode` recorded
+   (`hybrid.ts` loaded-gun default reads the retired Lance chunk table); `mode` recorded
    per call, any H call not returning `mode: "hybrid"` voids that tier's H measurement
-   (`hybrid.ts:102-104` swallows embedder failure silently) — re-run after diagnosis, void
+   (`hybrid.ts` swallows embedder failure silently) — re-run after diagnosis, void
    counts reported.
 4. **Vector coverage** — `pending_embeddings == 0` in every tier state before that tier's H
    measurement is scored; reported per tier.

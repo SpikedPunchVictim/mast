@@ -15,7 +15,7 @@ recomputed independently from the raw jsonl and every one reproduced to 4 decima
 
 The measurement is sound — all 30 runs pass Gate A with the correct per-arm pragma echo in the raw
 journal, Gate P2's chunk counts are ground truth from `SELECT COUNT(*)` (not the pre-write stdout
-counter; `eval/e1-common.mjs:493-503`), `db_bytes` is byte-identical across arms at every rung, the
+counter; `eval/e1-common.mjs`), `db_bytes` is byte-identical across arms at every rung, the
 discard of the seven pre-AMENDMENT-3 runs is complete and verifiable by timestamp, and every number
 in the verdict JSON reproduces from the raw records. What does not fully survive is the
 *interpretation*. **Claim 2 stands and is the strongest result here** — the category-error concern
@@ -53,7 +53,7 @@ The raw T9 write times: A = 532,487 / 507,071 / 528,201 ms; B = 269,149 / 264,63
 D = 442,570 / 453,925 / 448,246 ms (`e1-ab-runs.jsonl`). **The control — the middle cache size — is
 the slowest arm at T9.** A monotone hit-rate story predicts cost non-increasing in cache size; a 2 MiB
 cache holding 0.47% of the file cannot have a lower miss volume than a 15.63 MiB cache holding 3.73%
-(the registration's own model, A4, IMPLEMENTATION_PLAN.md:4615-4618, which predicted
+(the registration's own model, A4, IMPLEMENTATION_PLAN.md, which predicted
 ρ_D(T9) ≈ 1.03 — measured 0.849, a ~18-point miss of the design's own in-sample model). So the T9
 response to cache size is U-shaped, and "cache residency" cannot be the whole channel behind
 ρ_B(T9) = 0.513.
@@ -79,7 +79,7 @@ Candidate mechanisms for ρ_D(T9) < 1, evaluated:
 - **Spill/commit dynamics (early small spills vs late large evictions under a full mid-size cache):
   consistent with the U-shape, but SPECULATION.** The run records contain no WAL frame counts, no
   spill counters, no checkpoint counts (`wal_boundary` is an end-state reading that is structurally
-  zero in this topology — `eval/e1-common.mjs:398-417`), and no RSS. **The data cannot discriminate.
+  zero in this topology — `eval/e1-common.mjs`), and no RSS. **The data cannot discriminate.
   Say so plainly in the RESULT**, and note the registered next step for mechanism work is already
   named at :4408-4410 (statement-level / `sqlite3_stmt_scanstatus` profiling).
 
@@ -125,7 +125,7 @@ This makes three observations cohere without contradicting the A1 analysis:
 
 **What should change:** the RESULT should report the tripwire as FIRED (as registered, "a finding in
 its own right… triggers a dedicated probe", :4527-4528) *and* record this reconciliation: the
-registered source basis (`e1-ab-score.mjs:301-302`) is not wrong, it is incomplete — its scope was
+registered source basis (`e1-ab-score.mjs`) is not wrong, it is incomplete — its scope was
 write-cursor fetches, and the contradiction dissolves once read-cursor traffic (FTS5 blob reads;
 any intra-write-phase SELECTs) is in the model. The "dedicated probe" has an obvious first target.
 This finding is constructive for the program and it would be a waste to report ρ_C only as "source
@@ -135,7 +135,7 @@ reading contradicted".
 
 **Attacks Claim 2's reporting; confirms its substance.** Categories (b) and (c).
 
-The registered classification (`e1-ab-score.mjs:186-190`; registered at :4571-4575) is
+The registered classification (`e1-ab-score.mjs`; registered at :4571-4575) is
 `b̂_write(B) ≤ b̂_write(A) − 0.20` for EXPONENT_REDUCED. Realized: 1.7127 vs 1.9331 − 0.20 = 1.7331 —
 **margin 0.0204**. Per-block paired differences (recomputed): 0.2204 / 0.2012 / 0.2334 — block 2
 clears the bar by 0.0012. A2's rationale called the 0.20 bar "~20σ" and "deliberately blunt"
@@ -148,7 +148,7 @@ On the priority question — **is comparing b_write(B) to E1's 1.35 a category e
 real: E1's 1.35 governed a 9-rung HC3-fitted slope of calibration-adjusted *total duration*
 (`e1-verdict.json`: b = 1.7529, CI [1.6599, 1.8458]); E1-AB's statistic is a 3-point within-block OLS
 of *write-only* time in which T5 carries 0.09% leverage — effectively a T1↔T9 chord — with no CI by
-registered design (`e1-ab-score.mjs:8-12`). Write-only slopes run systematically *above*
+registered design (`e1-ab-score.mjs`). Write-only slopes run systematically *above*
 total-duration slopes (parse is linear and dilutes), so judging b_write against a duration-calibrated
 threshold makes "still super-linear" easier to claim — a bias running toward the published Claim 2.
 Two recomputed cross-checks close it:
@@ -202,7 +202,7 @@ amendment's justification therefore rests — as its own text says (:4839-4844) 
 AMENDMENT 3 states "Seven runs existed when this was written — all of block 1's T1 and T5 cells"
 (:4779-4780). The quarantine README records more: the old schedule died at A/T9/b1 in a lock race,
 and "a re-run of the same cell completed normally in **540,136 ms**"
-(`eval/results/discarded-amendment3/README.md:40-45`) — a complete control-arm T9 timing on the
+(`eval/results/discarded-amendment3/README.md`) — a complete control-arm T9 timing on the
 current binary, observed before the restart, on top of the failed race run. The registration's own P0
 standard (:4440-4455) is that prior exposure is declared *in the registration text*, not findable in
 a side directory. No threshold could plausibly have been tuned by it — every decision statistic is a
@@ -226,7 +226,7 @@ as a purely design-motivated discard omits that a resume decision was needed reg
 **Attacks Claim 1's supporting arm and the AMENDMENT 3 narrative.** Category (b).
 
 The realized T5 orders (timestamps in the scored journal; generator
-`eval/e1-ab-schedule.mjs:133-136,155-170` with arms canonically A, B, D, C): b1 = A B D C,
+`eval/e1-ab-schedule.mjs,155-170` with arms canonically A, B, D, C): b1 = A B D C,
 b2 = B D C A, b3 = D C A B. Position sums: D = 6, B = 7, A = 8, **C = 9** — C drew the maximum of the
 forced multiset {6,7,8,9} (:4818-4824) and never runs first. The arm whose non-inert reading is the
 registered tripwire got the warmest slots in all three blocks. AMENDMENT 3's claim that the residual
@@ -248,20 +248,20 @@ pos 4) — the opposite sign to warm-up. Position effects at T5 are ≲3% agains
 - **ρ_D(T9) = 0.8486 ≤ 0.90.** A5 registered "ρ_D ≤ 0.90 (shrinking the cache HELPS)… reported
   anomaly" with no rung qualifier (:4639-4640); A4 demoted ρ_D(T9) to "a working-set probe…
   reported without a threshold" (:4623-4624). The scorer resolved the collision by keying
-  `D_HELPS_ANOMALY` to T1 only (`e1-ab-score.mjs:224`, `classifyMechanism` takes only `rhoD_T1`) —
+  `D_HELPS_ANOMALY` to T1 only (`e1-ab-score.mjs`, `classifyMechanism` takes only `rhoD_T1`) —
   a defensible reading of A4, but the net effect is that the most anomalous number in the experiment
   reaches the verdict record with no flag anywhere. The registered guard ("the CACHE-INERT cell may
   not be claimed while it holds") is moot here since the cell is CACHE_IMPLICATED. The RESULT must
   carry the anomaly manually (the stated intent does this — F1 argues it must do more).
 - **D/T1 `spread_finding: true`** (ratios 1.5664 / 1.1543 / 1.2123, spread 0.412 > 0.15) is present
   in the verdict JSON but the reporter prints only `mechanism.findings`
-  (`e1-ab-report.mjs:218`), so the console record reads clean. A4 keys the connectivity verdict on
+  (`e1-ab-report.mjs`), so the console record reads clean. A4 keys the connectivity verdict on
   exactly this cell. The verdict is nevertheless robust to the outlier: the median (1.2123) does not
   depend on block 1, and the *minimum* block ratio (1.1543) independently clears the 1.10 bar.
 - A drafting incoherence to record: A5's INTERFERENCE hole reads "ρ_X > 1.10 **on any arm**"
   (:4636-4638), under which ρ_D(T1) = 1.2123 is simultaneously "lever connected" (A4) and
   "INTERFERENCE" (A5). The scorer applies INTERFERENCE to arm B only
-  (`e1-ab-score.mjs:126-131,228-231`), which is the only coherent reading — but it is a post-hoc
+  (`e1-ab-score.mjs,228-231`), which is the only coherent reading — but it is a post-hoc
   resolution of registered text and should be recorded as such in the RESULT.
 
 ### F8 — MINOR — both Gate 3 retakes retained the warmer passing attempt, and both retention choices ran toward connectivity firing; no outcome flips, but the registered bias statement must quantify it
@@ -270,7 +270,7 @@ pos 4) — the opposite sign to warm-up. Position effects at T5 are ≲3% agains
 
 Two cells retook under Gate 3 (delta 544 ms > 500 ms allowance, both at T1): D/T1/b2 and A/T1/b3
 (`gate3_attempts` in the journal). `selectFitted` retains the *passing* attempt when a retake passes
-(`eval/e1-schedule.mjs:187-191`); "first-attempt retention" applies only when all attempts fail — as
+(`eval/e1-schedule.mjs`); "first-attempt retention" applies only when all attempts fail — as
 registered. But the retake is by construction warmer, and the realized substitutions both moved in
 the hypothesis-friendly direction:
 
@@ -295,7 +295,7 @@ stated in the RESULT, and the direction here is toward CACHE_IMPLICATED via its 
 - **The mechanism behind ρ_D(T9) < 1 and, symmetrically, how much of ρ_B is spill-policy rather than
   read-miss elimination.** The records carry no WAL frame counts, spill counts, checkpoint counts, or
   RSS (`wal_boundary` is end-state and structurally zero in this topology,
-  `eval/e1-common.mjs:398-417`). The U-shape interpretation in F1 beyond the quantitative kills is
+  `eval/e1-common.mjs`). The U-shape interpretation in F1 beyond the quantitative kills is
   SPECULATION and labelled so.
 - **Machine idleness across the 73-minute scored window.** No load telemetry exists. Indirect
   evidence is consistent with quiet (A/T9 block spread 5.0%, ratio spreads at T9 ≤ 0.064), but this
@@ -305,7 +305,7 @@ stated in the RESULT, and the direction here is toward CACHE_IMPLICATED via its 
   (5,863 / 5,760 / 5,987 db-bytes per chunk), which defuses the gross composition confound on the
   dose–response; I did not re-derive the manifest's selection ordering from its seed.
 - **The identity of the second lock holder in the pre-restart T9 lock race.** The README closes the
-  search "by decision" (`discarded-amendment3/README.md:44-45`); the pid follow-up is not done. It
+  search "by decision" (`discarded-amendment3/README.md`); the pid follow-up is not done. It
   touched no scored run.
 
 ## WHAT SURVIVED
@@ -315,14 +315,14 @@ Attacked and left standing:
 - **Gate A, on all 30 runs, from the raw journal.** Every run record's `pragmas` field matches its
   arm's registered pair exactly (A `{-16000,0}`, B `{-1048576,0}`, D `{-2048,0}`, C
   `{-16000,1073741824}`); `gate_a.ok` true on all 30; the gate runs *before* Gate 3's retake logic so
-  a wrong-arm run cannot be retaken into the record (`eval/e1-ab-run.mjs:148-158`). No silent flag
+  a wrong-arm run cannot be retaken into the record (`eval/e1-ab-run.mjs`). No silent flag
   failure exists in this data.
-- **Gate P2, and the pre-write-counter trap.** The trap (`eval/e1-common.mjs:486-492`) is not merely
+- **Gate P2, and the pre-write-counter trap.** The trap (`eval/e1-common.mjs`) is not merely
   documented — it is avoided: the run record's `chunk_count` comes from `readGraphCounts`'s
   `SELECT COUNT(*)` against the landed `graph.db` (`:493-503`, plain read-only open, not
   immutable-mode), spread into the record after the stdout meta. P2's identical counts (3,679 /
   16,529 / 73,359) are ground truth, `write_errors = 0` is asserted per run
-  (`eval/e1-ab-run.mjs:141-145`), and `db_bytes` is byte-identical across every run at each rung
+  (`eval/e1-ab-run.mjs`), and `db_bytes` is byte-identical across every run at each rung
   (21,569,536 / 95,203,328 / 439,140,352) — the arms demonstrably did identical work.
 - **The scorer's arithmetic, wholesale.** Every ratio, median, spread, slope, split-half and
   classification in `e1-ab-verdict.json` reproduced independently from the jsonl to 4 decimals,

@@ -46,7 +46,7 @@ SKIPs on required tags). §7 says what remains outside that even when all four h
 n8n buys *naturalness*, not *extremity* — recomputed rather than assumed:
 - n8n at the pin has **13,985 indexed files / 73,359 chunks** [measured:
   `eval/results/e1-p0.json`], which is **below** SQLite's 32,766-parameter ceiling — so the
-  D037 class (unbatched `IN` over the scoped path list, `src/search/fts.ts:76`) **cannot go
+  D037 class (unbatched `IN` over the scoped path list, `src/search/fts.ts`) **cannot go
   red on n8n**; a `language:` filter binds at most ~13,987 params.
 - Its largest file yields **404 chunks** [measured: query over
   `~/.cache/mast-eval/e1/p0-n8n-state/graph.db`, top file
@@ -72,10 +72,10 @@ layer).
 ### 1.1 Decision: reuse the eval pin; do not build a second corpus producer
 
 The pin is **`PINS.n8n` = `9d9e9bf97e8ae5382a930cd662637a9cf7046ef9`**
-(`eval/e1-common.mjs:51`), and the harness imports it from there rather than repeating the
+(`eval/e1-common.mjs`), and the harness imports it from there rather than repeating the
 string — S-05's second Ask applied at design time: eval *defines* the canonical pin, and an
 import forces agreement rather than letting two literals happen to match today.
-(`eval/paths.mjs:55`'s `CORPUS_SHA` is a **different** corpus — kluster — and is not
+(`eval/paths.mjs`'s `CORPUS_SHA` is a **different** corpus — kluster — and is not
 involved; naming this because the prompt's phrase "cached under ~/.cache/mast-eval/"
 conflates two pinning systems that merely share a cache root.)
 
@@ -104,7 +104,7 @@ run (the PLAN's own rule: "re-check `git rev-parse HEAD` against it on every cac
 
 1. **Existing eval worktree**, if `git rev-parse HEAD` equals the pin AND
    `git status --porcelain` is empty (the two checks `assertCorpusPinned`
-   performs, `eval/e1-common.mjs:332-348` — ported, not imported, because its failure mode
+   performs, `eval/e1-common.mjs` — ported, not imported, because its failure mode
    there is a hard eval-gate error and here it must be a fallthrough).
 2. **Harness-owned self-contained clone** at
    `~/.cache/mast-eval/integration-corpus/n8n-<sha12>`: `git init` + `git fetch --depth 1
@@ -128,12 +128,12 @@ resolution can touch the network, and only on a cache miss.
 ### 1.3 Working copies: hardlinks, and a mutation-safety fix that must land first
 
 Per-scenario working copies are materialised by **hardlink**, the `materialiseTier`
-precedent (`eval/e1-common.mjs:368-376`; "hardlinks copy no data — verified: same inode,
+precedent (`eval/e1-common.mjs`; "hardlinks copy no data — verified: same inode,
 nlink 2"). 26k links is seconds, not the 242 MB a copy costs [unmeasured, but bounded by
 the same machinery's E1 usage].
 
 **Blocking defect in the current mutation kinds:** `editFile`, `renameSymbol`, and
-`restoreFile` write via `writeFileSync` (`integration/lib/mutations.mjs:56-62, 42-53,
+`restoreFile` write via `writeFileSync` (`integration/lib/mutations.mjs, 42-53,
 72-78`), which writes **through** a hardlink to the shared inode — a scenario "editing its
 working copy" would silently corrupt the cached corpus for every later run, and the
 corruption survives the run (S-01: damage that leaves the exit code alone, pointed at the
@@ -162,7 +162,7 @@ All from committed artifacts, with the binary generation named, because the numb
 Two honest caveats. First, **no post-optimisation full-worktree number exists**: the ~60 s
 figure is the hardlink *tier* (which excludes 655 zero-chunk files — barrel re-exports,
 `.d.ts`, configs; `eval/results/e1-tiers.json` `logged_deviation`, quoted in
-`e1-build-tiers.mjs:164-183`); the full worktree on the current binary is a projection of
+`e1-build-tiers.mjs`); the full worktree on the current binary is a projection of
 ~60–80 s **[unmeasured]** and measuring it is build step 1's exit criterion, not an
 assumption. Second, the 2026-08-18 binary is not today's binary (D031–D037 landed
 2026-08-20); index-time cost is not expected to have moved materially [inferred: those
@@ -274,7 +274,7 @@ avoiding absolute expectations entirely:
   battery changes.
 - **Semantically-null mutation** (touch; or an edit strictly below every declaration —
   note a whitespace edit is *not* null, `chunk_id = sha256(path + start_line)` breaks on
-  line drift, `eval/paths.mjs:39-44`): `captureEquals` against the pre-mutation capture.
+  line drift, `eval/paths.mjs`): `captureEquals` against the pre-mutation capture.
 - **Delete a subtree:** `file_count` drops by exactly the subtree's indexable-file count
   (computed from git, §R4), and a **sentinel** symbol the harness itself added earlier
   (`addFile`) disappears — the one absence assertion that cannot name-collide, because the
@@ -288,7 +288,7 @@ and exactly the point.
 
 `git ls-files` intersected with the pinned config's `file_extensions` +
 `exclude_patterns`, compiled by **fast-glob** — the engine `walkProject` itself hands
-patterns to [inferred: `e1-common.mjs:362-364` records this; D033's row confirms
+patterns to [inferred: `e1-common.mjs` records this; D033's row confirms
 index-time exclusion is fast-glob's] — compared against the artifact's reported file
 count. Same-engine caveat stated: this cannot catch fast-glob's own bugs; it catches
 **mast losing files fast-glob would have delivered** (D034's class: parse/write failures
@@ -326,7 +326,7 @@ Anything else is the measured false-red replayed at 13,330-file scale.
 
 ## 3. New assertion kinds — closed vocabulary entries
 
-Each row extends `ASSERT_KINDS` (`integration/lib/assert.mjs:19-32`, currently 12 kinds)
+Each row extends `ASSERT_KINDS` (`integration/lib/assert.mjs`, currently 12 kinds)
 and `spec-validate`'s closed vocabulary. Per ADR 015 §6 — the rule that found D029 and
 killed two designed assertions — **each kind names the real output that must be captured
 and inspected before the kind is implemented.** None of these outputs has been captured
@@ -336,7 +336,7 @@ there, not patched after.
 | kind | required keys | asserts | real output needed before writing it |
 |---|---|---|---|
 | `signatureResolves` | `symbol`, `file` | `mast_signature` returns ≥1 declaration at `file` | a real n8n `mast_signature` hit; the not-found shape; the multi-candidate (overload/merge) shape; a `ClassName.methodName` qualified lookup |
-| `callersMatchRenameImpact` | `symbol` | verified-caller set equality across the two tools | both tools' JSON for one symbol — field names for callers differ across tools today? (`assert.mjs:50` already hedges with three fallbacks — resolve that hedge with a capture, don't inherit it) |
+| `callersMatchRenameImpact` | `symbol` | verified-caller set equality across the two tools | both tools' JSON for one symbol — field names for callers differ across tools today? (`assert.mjs` already hedges with three fallbacks — resolve that hedge with a capture, don't inherit it) |
 | `exportsMatchSkeleton` | `file` | export-list equality | one `mast_exports` + the skeleton subtree containing that file; the skeleton's `max_depth` and `potential_truncated` behaviour at n8n's depth |
 | `dependenciesResolveIndexed` | `file` | every `resolved_path` is indexed | `mast_dependencies` on a workspace-alias import (`@n8n/*`) and on a relative import; and the cheapest artifact-side membership probe (exports on that path? a files query?) — pick from output, not from memory |
 | `goldenCallers` / `goldenDeclaration` | `symbol`, `expected…` | audited answer, frozen | the full JSON for every audited symbol, captured at audit time and pasted into the scenario as provenance |
@@ -349,7 +349,7 @@ there, not patched after.
 
 **New machinery, one item:** an **`mcpSession` step** — one `mast serve` process, several
 ordered tool calls, then teardown. Required because `callMcpTool` spawns a fresh serve per
-call (`integration/lib/mcp-client.mjs:14-19` [measured: read]), which makes every
+call (`integration/lib/mcp-client.mjs` [measured: read]), which makes every
 session-scoped assertion (`mast_efficiency scope:'session'`, `mast_reindex`-then-query)
 structurally impossible today. Also the honest way to exercise `serve`'s startup ladder
 once and query it repeatedly.
@@ -433,17 +433,17 @@ combination).
 
 ## 6. Calibration — the load-bearing section
 
-The standing rule (ADR 015 §1, `run.mjs:137-155`): a green means nothing until the
+The standing rule (ADR 015 §1, `run.mjs`): a green means nothing until the
 scenario has been observed red, and a pinned-red scenario going green fails the whole run.
 Extending it to this family:
 
-**Extend `BREAKAGES`** (`integration/lib/install.mjs:28-36`) with ledger-revert patches
+**Extend `BREAKAGES`** (`integration/lib/install.mjs`) with ledger-revert patches
 where a one-string (or small multi-string — the table must grow a `patches: []` form,
 since D030's fix spans more than one statement) revert exists in the installed `dist/`:
 
 - `d030-stability-skip` — revert `isFileUnchanged`'s content/imports comparison. Pins:
   `n8n-move-leaf-dir`, the post-move golden. (The exact dist-level string must be derived
-  from the built output, not assumed from source — step 4's job; `install.mjs:107-112`
+  from the built output, not assumed from source — step 4's job; `install.mjs`
   already hard-fails when a breakage's `from` string no longer exists, which keeps these
   from rotting silently.)
 - `d023-miscased-import` — already exists; extends to `n8n-search-signature-closure` and
@@ -466,7 +466,7 @@ since D030's fix spans more than one statement) revert exists in the installed `
   status is stated in the README's status section, not silently equated with the others.
 
 Every run that exercises no pinned pair already says its green is uncalibrated
-(`run.mjs:150`); that behaviour extends unchanged to the new breakage names.
+(`run.mjs`); that behaviour extends unchanged to the new breakage names.
 
 ---
 
@@ -547,16 +547,16 @@ this one remains exactly as unverified as ADR 014 says.
 Filed here because an adversarial pass that only reviews its own additions is reviewing
 the wrong thing; none of these blocks the design, two shape it:
 
-1. **`writeSet` is accepted and enforced nowhere.** `spec-validate.mjs:15` lists it in
+1. **`writeSet` is accepted and enforced nowhere.** `spec-validate.mjs` lists it in
    `KNOWN_SCENARIO_KEYS`; no other line in `integration/` reads it [measured: grep]. A
    declared allowlist nothing checks is decoration (the S-B form), and
-   `spec-validate.mjs:72-74`'s own comment leans on the write-set's *absence* to justify
+   `spec-validate.mjs`'s own comment leans on the write-set's *absence* to justify
    another guard — the comment is right, the key is a trap for the next author who
    declares one and believes it. Either implement enforcement (the clone family raises
    the stakes: a 242 MB shared cache) or remove the key.
 2. **Content-writing mutations write through hardlinks** (§1.3) — latent today (the
    fixture materialises by copy), corrupting tomorrow.
-3. **`callMcpTool` spawns one serve per call** (`mcp-client.mjs:14-19`) — fine for the
+3. **`callMcpTool` spawns one serve per call** (`mcp-client.mjs`) — fine for the
    shipped scenarios, structurally incompatible with session-scoped assertions; §3's
    `mcpSession` is the fix.
 4. **The eval n8n cache's parent repo lives in `~/temp/`** (§1.2) — an eval-track
@@ -618,11 +618,11 @@ committed. What was checked, and what it found:
 
 | claim | check | result |
 |---|---|---|
-| `writeSet` is enforced nowhere | `grep -rn writeSet integration/` | one hit, `spec-validate.mjs:15`. Filed as **D041**. |
-| `callMcpTool` spawns one `serve` per call | read `lib/mcp-client.mjs:9-28` | confirmed — transport constructed inside the per-call function |
+| `writeSet` is enforced nowhere | `grep -rn writeSet integration/` | one hit, `spec-validate.mjs`. Filed as **D041**. |
+| `callMcpTool` spawns one `serve` per call | read `lib/mcp-client.mjs` | confirmed — transport constructed inside the per-call function |
 | the eval n8n cache's parent repo is in `~/temp/` | `cat ~/.cache/mast-eval/e1-wt/n8n/.git` | `gitdir: /Users/…/temp/enterprise-apps/n8n/.git/worktrees/n8n` |
-| content mutations use `writeFileSync` | read `lib/mutations.mjs:51,61,68,77` | confirmed; latent only because `lib/project.mjs` materialises by copy today |
-| `BREAKAGES` is a single `from`/`to` pair and hard-fails when `from` is absent | read `lib/install.mjs:28-36,104-116` | confirmed — so the `patches: []` form §6 asks for is genuinely required for D030 |
+| content mutations use `writeFileSync` | read `lib/mutations.mjs,61,68,77` | confirmed; latent only because `lib/project.mjs` materialises by copy today |
+| `BREAKAGES` is a single `from`/`to` pair and hard-fails when `from` is absent | read `lib/install.mjs,104-116` | confirmed — so the `patches: []` form §6 asks for is genuinely required for D030 |
 | n8n at the pin: 13,985 files / 73,359 chunks; 636.0 s on the 2026-08-12 binary | `eval/results/e1-p0.json` | `measurement.file_count 13985`, `chunk_count 73359`, `duration_ms 635996` — all three reproduce exactly |
 | the worktree is at the pin | `git rev-parse HEAD` in `~/.cache/mast-eval/e1-wt/n8n` | `9d9e9bf97e8ae5382a930cd662637a9cf7046ef9`, matching `PINS.n8n` |
 

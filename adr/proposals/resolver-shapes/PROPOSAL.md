@@ -115,7 +115,7 @@ binding places a wrong edge. Nothing found decides against reading by block.
   from `unjudged` to absent. `compare` exits 0.
 - n8n: 71,091 edges before, 71,092 after. None gone. The one added is
   `Code.execute -> PythonTaskRunnerSandbox.runUsingIncomingItems`
-  (`packages/nodes-base/nodes/Code/Code.node.ts:230`). Read by me: two blocks each declare
+  (`packages/nodes-base/nodes/Code/Code.node.ts`). Read by me: two blocks each declare
   `const sandbox`, the first with `new JsTaskRunnerSandbox`, and the old rule read the second
   by the first, found no such method and stored nothing. `nodes-base` is not a scored
   package, so the compiler has not judged this edge.
@@ -170,11 +170,11 @@ from the function to the block.
 - 17 of the 20 are in `packages/cli`, and the compiler has all 17 (`lacks -> agree` 16,
   `absent -> agree` 1). The other three are in `@n8n/agents` and `@n8n/mcp-browser`, which
   are not scored; read by me, each is a call of a name destructured from `await import()`
-  one or two lines above it (`model-token-counter.ts:9-10`, `connection.ts:209-210`,
-  `tabs.ts:98-99`).
+  one or two lines above it (`model-token-counter.ts`, `connection.ts`,
+  `tabs.ts`).
 - Where the 20 come from, by reading the sites: a dynamic import inside a nested function
   or callback, and a name two blocks of one function each take from a dynamic import
-  (`connection.ts:209` and `:220`). Both were left out on purpose by the earlier rule.
+  (`connection.ts` and `:220`). Both were left out on purpose by the earlier rule.
   I did not class all 20 one by one.
 - `n8n-core`: no key changed. This repository: the keys that changed are calls in the
   changed code.
@@ -554,7 +554,7 @@ a machine doing other work.
 with the built change: `["WithCtor","NoCtor","makeNo","makeWith"]`.
 
 **What the added callers are.** I read one n8n case in source. `N8nMemoryImpl`
-(`packages/cli/src/modules/agents/integrations/n8n-memory.ts:104`) declares a
+(`packages/cli/src/modules/agents/integrations/n8n-memory.ts`) declares a
 constructor and has a field holding arrow functions, one of which calls
 `this.acquireEpisodicMemoryTaskLock`. That call is stored from the class, and
 `N8nMemory.getImplementation` constructs the class, so it and its callers are now
@@ -788,7 +788,7 @@ three disagreeing was the defect.
   `new-function-rows.n8n.txt` and none is gone. Two of the six the grep finds are not
   among them; I did not look at why (not at top level, or not in an indexed file, are
   the likely reasons). Edge rows 71,126 to 71,128, both new edges are calls, none gone.
-  I read `locale/index.ts:15` and `HighLevel/v2/GenericFunctions.ts:195` in source: both
+  I read `locale/index.ts` and `HighLevel/v2/GenericFunctions.ts` in source: both
   are `export const … = function (`.
 - Shapes corpus: `named` in `dynamic-import-block/src/arrow.ts` is a row, and the call
   of it an edge that agrees with the compiler.
@@ -901,7 +901,7 @@ row carries the renames of its patterns.
 
 **Measured after** (`repro.after.txt`, `alias-diff.n8n.txt`): the seven repro rows are
 right. In n8n 19 import rows change, all dynamic imports gaining a rename (two read in
-source: `scaling.service.ts:60`, `vector-stores/postgres.ts:238`); n8n has no string
+source: `scaling.service.ts`, `vector-stores/postgres.ts`); n8n has no string
 name and no `__proto__`, so those two are measured on the repro and the tests alone. No
 n8n edge row changes; all four scorecard compares exit 0.
 

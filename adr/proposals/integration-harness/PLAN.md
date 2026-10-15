@@ -21,7 +21,7 @@ integration/
                          Invokes by ABSOLUTE path into the target's node_modules, never `$PATH`.
                          Sanitises the environment: NO_COLOR=1, drop FORCE_COLOR/CI/NODE_OPTIONS,
                          set ENABLE_MAST_PHASE_TIMING explicitly rather than inheriting it
-                         (eval/e1-common.mjs:484-498 already learned all of this — port it)
+                         (eval/e1-common.mjs already learned all of this — port it)
     install.mjs        — target `local` = pack the working tree, install the tarball, then PROVE it:
                          lockfile entry resolves `file:`, and sha256(installed dist/cli/index.js)
                          == sha256(working tree's). See ADR 015 §3a
@@ -56,7 +56,7 @@ way.
 ## Step vocabulary
 
 align's, unchanged: `install` · `run` (+ `expect`) · `mutate` · `mcpCall` (+ `expect`) · `assert`
-· `snapshot`. (`mutate` is already first-class in align — `spec-validate.mjs:13` lists it in
+· `snapshot`. (`mutate` is already first-class in align — `spec-validate.mjs` lists it in
 `KNOWN_STEP_ACTION_KEYS` and 20 scenarios use it. The first draft said otherwise.)
 
 Plus `expectFailOn` on the scenario object, and the calibration gate that fails the run when a
@@ -130,12 +130,12 @@ beyond in-process coverage, so that no scenario is presented as first coverage w
 | `move-file-preserves-symbols` | `git mv a.ts b.ts` → the symbol is found at the NEW path, and the old path returns nothing | **everything — untested at any layer** |
 | `rename-symbol-updates-callers` | rename `alpha`→`beta` across files → callers of `beta` are the updated sites, callers of `alpha` is empty | **everything — untested at any layer** |
 | `case-only-rename` | `git mv Foo.ts foo.ts` on a case-insensitive filesystem → callers survive | D023's class; **macOS only, invisible in the container** |
-| `symlinked-directory` | a symlinked source dir → the walker skips it, the resolver realpaths through it; no phantom, no silent empty | the walker/resolver disagreement `import-resolver.ts:130` already names |
+| `symlinked-directory` | a symlinked source dir → the walker skips it, the resolver realpaths through it; no phantom, no silent empty | the walker/resolver disagreement `import-resolver.ts` already names |
 | `crash-mid-index` | SIGKILL during index → a stale lock clears, no partial state reported as complete | D002's class — damage that leaves the exit code alone (S-01); only testable out of process |
 | `extension-change` | `a.ts` → `a.txt` → the symbol leaves the index rather than lingering | untested; silent if wrong |
 | `two-processes-one-state-dir` | a `serve` and a concurrent `index` → refuse rather than lose | lock tests are in-process only |
-| `delete-file-removes-symbols` | delete → search misses the symbol; no phantom caller; chunk count drops | the artifact and the transport (`cli.test.ts:363` covers the logic) |
-| `delete-then-restore` | `captureEquals` across the round trip | the artifact (`fts-delete-guard.test.ts:143` covers the logic) |
+| `delete-file-removes-symbols` | delete → search misses the symbol; no phantom caller; chunk count drops | the artifact and the transport (`cli.test.ts` covers the logic) |
+| `delete-then-restore` | `captureEquals` across the round trip | the artifact (`fts-delete-guard.test.ts` covers the logic) |
 | `edit-in-place-flags-staleness` | the staleness flag fires — F7, ADR 005 — on **both** surfaces | the artifact; and this scenario found D029 before it was written |
 | `mass-refactor` | move a whole directory → no orphaned edges, no phantom callers | scale of the above |
 | `add-file-with-imports` | cross-file resolution appears after an incremental index | the artifact |

@@ -76,7 +76,7 @@ Consequences, all already recorded in AMENDMENT 3 and unchanged by this confirma
   so no regrading can create a discordant pair.
 - Marginals regrade from 8/12 to ~11/12 in **both** arms, which brushes the registered
   Gate 5 ceiling rule. "The task set discriminated" stays **withdrawn**.
-- The instrument defect is in `ab-build-tasks.mjs:88-104` (first-uniquely-resolving
+- The instrument defect is in `ab-build-tasks.mjs` (first-uniquely-resolving
   identifier), not in the prompt.
 
 **Required before any repeat:** either (a) align the harvester with the prompt by selecting

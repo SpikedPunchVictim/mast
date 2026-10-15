@@ -34,12 +34,12 @@ on the modal path. Direction: unknowable, resolved post-hoc by the prior. Fix: d
 T1 trigger; register T4-ceiling-both-arms as trivial discharge with the all-n CI.
 
 ## Finding 4 (HIGH) — shipped dedup can suppress the target chunk itself
-dedupShellMethodCollisions (hybrid.ts:139, 201-253) drops a method when its shell is kept
+dedupShellMethodCollisions (hybrid.ts, 201-253) drops a method when its shell is kept
 (228-236) and vice versa (214-221); a suppressed target is absent at ANY depth → censored at
 201, though production surfaces the survivor with a hint naming the target. Suppression
 depends on relative shell/method ranking → differs by arm and tier → spurious D≠0 and
 censoring differentials in the decision-bearing contrast. Exposure: methods are 74,685 of
-138,440 chunks. ab-rank-check.mjs:50-54 dodged this via line-containment + file fallback;
+138,440 chunks. ab-rank-check.mjs dodged this via line-containment + file fallback;
 the SCALE metric has neither. Direction: unknowable, noise concentrated at the largest
 tiers. Fix: score pre-dedup rank, or count shell/method counterpart as a hit at the
 survivor's rank; log suppression per arm × tier.
@@ -72,7 +72,7 @@ threshold, deterministic tie-break, stopword handling stated.
 ## Finding 8 (MEDIUM) — no tier-integrity gate despite the design's own headline being an index-integrity trap
 Nothing asserts per-tier chunk count == frozen manifest, write_errors == 0 per tier build,
 or vector scoping (a T1 lance dir holding T4's vectors passes Gate 4; out-of-tier vector
-hits die at chunkStore.getChunksByIds (hybrid.ts:123), silently eating H-only candidate
+hits die at chunkStore.getChunksByIds (hybrid.ts), silently eating H-only candidate
 slots — an asymmetric arm distortion). Direction: missing chunks → false DISCHARGED;
 vector leakage → false CONFIRMED; both severity-zero class. Fix: Gate 0 per tier: chunk
 count == manifest; write_errors == 0; lance count == tier chunk count; anti-join zero

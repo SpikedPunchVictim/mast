@@ -5,7 +5,7 @@ Reviewer: independent adversarial pass. Every statistic below was recomputed fro
 ratios all reimplemented — nothing read from `e1-fts-verdict.json` was trusted). Source
 checked: `src/graph/populate.ts`, `src/indexer/index.ts`, `src/cli/index-cmd.ts`,
 `eval/e1-fts-{schedule,score,report,run}.mjs`, `eval/e1-phase-score.mjs`,
-`eval/e1-common.mjs`. Registration checked: IMPLEMENTATION_PLAN.md:5028–5357
+`eval/e1-common.mjs`. Registration checked: IMPLEMENTATION_PLAN.md–5357
 (base + AMENDMENTS 1–4). Claims attacked: the scoring commit `49972f3`, the
 registration text, and the scorer's own comments.
 
@@ -27,7 +27,7 @@ below can close:
 
 The fold is correct (30 retained runs; the superseded `A#T3#b1` and the voided
 `G#T3#b1` are excluded by `foldJournal`'s last-record-wins rule,
-`e1-fts-report.mjs:50-72`). All 30 retained runs have `gate3.ok === true`; recomputed
+`e1-fts-report.mjs`). All 30 retained runs have `gate3.ok === true`; recomputed
 tiling spans 0.9937–0.9994; the voided record's own spans tile to 0.9945, confirming
 AMENDMENT 3's account. The T3/b1 repair moves no adjudicating number by more than
 0.012 (details in S3). The causal core — deletes timed directly at 2.35 exponent,
@@ -47,13 +47,13 @@ are wrong as stated, and two more are licensed by weaker evidence than the text 
 Commit `49972f3` says "byte-identical"; the registration (line 5151) says
 "`db_bytes(G) == db_bytes(A)` ... is what makes arm G confound-free". What is actually
 measured: `db_bytes: statSync(join(stateDir, 'graph.db')).size`
-(`eval/e1-common.mjs:587`), compared for exact equality
-(`dbIdentityVerdict`, `e1-fts-schedule.mjs:177-196`). That is file SIZE. Two SQLite
+(`eval/e1-common.mjs`), compared for exact equality
+(`dbIdentityVerdict`, `e1-fts-schedule.mjs`). That is file SIZE. Two SQLite
 files of identical size can differ in content; SQLite sizes are quantized to whole
 pages, so differing row content that lands in the same page count passes this gate.
 
 Content identity was verified once, on the 56-file smoke corpus only:
-`src/graph/__tests__/write-spans.test.ts:198` (`expect(skipped).toEqual(await
+`src/graph/__tests__/write-spans.test.ts` (`expect(skipped).toEqual(await
 ftsContent(control))`). No run in the 30-run schedule had its content digested.
 
 Converging evidence makes identity very likely true: `chunk_count`, `symbol_count`,
@@ -69,7 +69,7 @@ unverified as claimed.
 
 ### W2 — "the intervention delta and the directly-timed span are the same quantity by two independent routes"
 
-(`e1-fts-score.mjs:149-151`; registration line 5177-5178 "two independent
+(`e1-fts-score.mjs`; registration line 5177-5178 "two independent
 measurements of the same quantity".) They are neither the same quantity nor
 independent, and the journal itself proves the first half.
 
@@ -125,7 +125,7 @@ inter-experiment evidence the design cannot produce.
 Two problems, one of them structural.
 
 **The interval is quoted after being disclaimed.** The scorer registers the HC3 CI as
-"context and not a bar" (`e1-fts-score.mjs:9-12`, `ci_is_context_only: true`), then
+"context and not a bar" (`e1-fts-score.mjs`, `ci_is_context_only: true`), then
 the commit quotes it as the instrument that excludes 2.02. You do not get to disclaim
 an interval for your conditions and deploy it for your model comparison.
 
@@ -200,7 +200,7 @@ Registration lines 5160-5171: the MECHANISM_IDENTIFIED clause reads "iff all fou
 hold" (no `b_rest`); the PARTIAL clause reads "iff (1-2) hold but `b_rest > 1.35`, or
 (3-4) fail". The case {all four hold ∧ b_rest > 1.35} is claimed by both. Resolving to
 PARTIAL adds a fifth blocking condition to the author's pre-declared expected outcome
-— strictly harder for the author, and `adjudicate()` (`e1-fts-score.mjs:198-240`)
+— strictly harder for the author, and `adjudicate()` (`e1-fts-score.mjs`)
 implements exactly that. The second ambiguity (median run vs median of shares) was
 fixed pre-run in code with both readings published; at T9 they differ (0.9169 vs
 0.9215) and the *lower* one adjudicated. Both resolutions verified clean.
@@ -224,7 +224,7 @@ ratio row would read median 1.942, not 1.835 (the unscored original pair's ratio
 
 ### S4 — AMENDMENT 4: real defect, correctly quarantined
 `orphanedAttempts`' per-key counting genuinely double-charges a repaired-and-resumed
-cell; `ftsOrphanedAttempts` (`e1-fts-report.mjs:231-256`) segments per terminal record
+cell; `ftsOrphanedAttempts` (`e1-fts-report.mjs`) segments per terminal record
 and is correct on this journal (0 interrupted). E1's scored instrument left unmodified
 — the right call.
 
@@ -237,10 +237,10 @@ produced by a constant-factor artefact" — is exactly right. (It does not exclu
 size-dependent artefacts; nothing was claimed about those.)
 
 ### S6 — The instrument
-`fts_del` brackets exactly the two DELETEs (`populate.ts:475-480`); arm G differs by
+`fts_del` brackets exactly the two DELETEs (`populate.ts`); arm G differs by
 exactly `skipFtsDeletes !== true`; the production path passes no accumulator and pays
-zero (`timed`, `populate.ts:151-163`); `--unsafe-skip-fts-deletes` refuses
-`--incremental` (`index-cmd.ts:99-110`); `arm_identity` asserts `fts_del === 0` in G.
+zero (`timed`, `populate.ts`); `--unsafe-skip-fts-deletes` refuses
+`--incremental` (`index-cmd.ts`); `arm_identity` asserts `fts_del === 0` in G.
 On the prompt's specific worry — the tiling gate CAN pass under cross-span
 misattribution (it checks only the sum) — the cross-brace is the intervention delta,
 and recomputing the validity check at the three unregistered rungs gives rel-err
@@ -314,9 +314,9 @@ registered (E1's 9-rung ladder, immutable 1.35 bar).
 4. **Arm-A span-exponent contamination** (U2/W2): `b_rest`, `b_commit`, `b_fts_ins`
    as published are upper bounds on intrinsic growth, not measurements of it.
 5. **Latent scorer defect**: `rungShares`' `?? cell[0]` fallback
-   (`e1-fts-score.mjs:130`) silently selects the first run when an even sample makes
+   (`e1-fts-score.mjs`) silently selects the first run when an even sample makes
    the median a non-member — the exact class of error `medianRun` in
-   `e1-phase-score.mjs:49-60` throws on. Unexercised at n=3, armed the moment a
+   `e1-phase-score.mjs` throws on. Unexercised at n=3, armed the moment a
    block is ever dropped.
 6. **The repair's 8-hour displacement** (S3): provably immaterial here (≤0.012 on any
    fit), but only because the margins were huge; the protocol has no registered bound

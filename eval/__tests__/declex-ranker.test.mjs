@@ -104,7 +104,7 @@ describe('searchRankerD — Gate B known-answer fixtures', () => {
   });
 
   /** Insert one chunk row the same shape the AST extractor produces
-   * (typescript.ts:280-330) — chunk_id, symbol_name, chunk_type, parent_symbol
+   * (typescript.ts) — chunk_id, symbol_name, chunk_type, parent_symbol
    * are the columns ranker D reads; the rest are filled with harmless values. */
   async function insertChunk(o) {
     await db.insertInto('chunks').values({

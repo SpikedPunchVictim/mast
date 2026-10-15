@@ -9,7 +9,7 @@
 // `normalInvCDF`. None of that math is re-derived here.
 //
 // What THIS scorer adds beyond idfuse-score.mjs's shape (a different,
-// AMENDED registration — grepped IMPLEMENTATION_PLAN.md:3616-3689; the two
+// AMENDED registration — grepped IMPLEMENTATION_PLAN.md; the two
 // tables are NOT the same):
 //   - A mandatory HARM gate (idfuse-score.mjs had none): per off-stratum
 //     (S-approx, S-prose), a fire-rate floor (>= 10%) gates whether that
@@ -67,7 +67,7 @@ export const HARM_FIRE_RATE_FLOOR = 0.10;
 
 /**
  * F-R2's post-hoc, unregistered projection (quoted verbatim, HANDOFF_Q1.md
- * §2 item 5 / IMPLEMENTATION_PLAN.md:3449-3452): "SYMBOL-GATED declaration-
+ * §2 item 5 / IMPLEMENTATION_PLAN.md): "SYMBOL-GATED declaration-
  * exact: T4 s_ident .9800, s_approx .8400 = L exactly, s_prose .8200 = L
  * exactly (zero harm)". Used ONLY inside `projection_provenance` (the F-9
  * firewall block) to compute the divergence delta against the ORIGINAL-400

@@ -43,7 +43,7 @@ const SETS = [
   { name: 'nest-external',  state: `${HOME}/.cache/mast-eval/base-state-nest`, idx: `${HOME}/.cache/mast-eval/decomp/nest-r2.db`,    file: './gold-set-nest.json',    oneDirectional: false },
 ];
 
-/** Shipped toFtsMatch, verbatim (fts.ts:214) — identical for every lexical arm. */
+/** Shipped toFtsMatch, verbatim (fts.ts) — identical for every lexical arm. */
 function toMatch(query) {
   const tokens = (query.match(/[A-Za-z0-9_]+/g) ?? []).filter((t) => t.length >= 3);
   if (tokens.length === 0) return null;

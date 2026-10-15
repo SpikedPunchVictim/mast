@@ -31,7 +31,7 @@ reading the plan's own list.
 | **GitNexus adoption** | PolyForm Noncommercial — unusable commercially. `impact` / `trace` / `rename` remain a **design study only** |
 | **F6** — batch Lance writes + version pruning | superseded by ADR 006; batching a store being removed is wasted work |
 | **E3** — Phase 2 embed manifest check | already answered: the embed path already batches |
-| **M5** — `edges` PK dedup | **withdrawn** — specified and tested intent (`verified-callers.test.ts:413–444`), not a defect |
+| **M5** — `edges` PK dedup | **withdrawn** — specified and tested intent (`verified-callers.test.ts–444`), not a defect |
 | **Per-chunk quarantine on write failure** | the decision was **loud failure**: a bad chunk fails its file loudly rather than being partially recovered |
 | **The A-vs-C backend benchmark** | **cancelled, not deferred** (ADR 003, condition 6). Re-entry runs it on the then-current corpus |
 | **Ranker D's escape variant** | measured **harmful as constructed** (ADR 004). Any escape-like extension needs a fresh pre-registration |
@@ -94,7 +94,7 @@ somewhere confident, and each would otherwise be re-derived by the next reader o
   passive checkpoint fully unobstructed. A 2.6×-over-threshold file is evidence of a past large
   transaction and nothing more.
 - **A10 — a review claim rejected after verification.** A review stated that `stdout_tail` would
-  drop the `files:` line once `pragmas:` printed. **False**: `e1-common.mjs:329` takes
+  drop the `files:` line once `pragmas:` printed. **False**: `e1-common.mjs` takes
   `slice(-3)` and a phase-timed run emits exactly three lines, so all three are retained —
   confirmed empirically against the real `dist` binary. Recorded explicitly *so it cannot
   recirculate*, which is the only reason a rejected review nit is worth writing down.

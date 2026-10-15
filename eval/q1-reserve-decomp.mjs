@@ -114,7 +114,7 @@ async function runArm({ db, lance, chunkStore, decompDb, embedder, query, ranker
   if (rankers.includes('vec')) {
     const m = new Map();
     if (embedder !== null) {
-      // Same embed path as hybrid.ts:81 — embed() over a wrapped chunk, NOT
+      // Same embed path as hybrid.ts — embed() over a wrapped chunk, NOT
       // embedRawUncached (which q1-final's arm V used). Differing here silently
       // breaks the self-check.
       const [qv] = await embedder.embed([queryAsChunk(query)]);

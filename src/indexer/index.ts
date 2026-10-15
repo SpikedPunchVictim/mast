@@ -226,7 +226,7 @@ export const BACKGROUND_EDGE_REPAIR_BUDGET_MS = 2_000;
  * for `file_manifest.json` bookkeeping (see invariant 1's note on why that
  * one doesn't need the same fix). Falls back to `fallbackSeconds` if the file
  * has vanished since it was walked — mirrors `walkProject`'s own
- * best-effort disappearance handling (walker.ts:63-65).
+ * best-effort disappearance handling (walker.ts).
  */
 function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): number {
   try {
@@ -247,8 +247,8 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  * run. The read-only walk and the CPU-bound parse phase never hold the lock
  * at all. Before this change the lock was held for the run's full duration
  * (measured max: 280,782 ms on a 1,335-file corpus — eval/baseline-locks.json),
- * which starved the JIT re-parse path (mcp/staleness.ts:56, 3 retries x
- * 100 ms) for minutes at a time — directly contradicting MAST_SPEC.md:822-826
+ * which starved the JIT re-parse path (mcp/staleness.ts, 3 retries x
+ * 100 ms) for minutes at a time — directly contradicting MAST_SPEC.md
  * ("lock holding is per-file-parse (10-50ms), not per-tool-call").
  *
  * Narrowing the lock's scope means a JIT re-parse can now interleave BETWEEN

@@ -5,7 +5,7 @@ import type { LockType } from './lock.js';
 // ---------------------------------------------------------------------------
 // Lock timing instrumentation — GITNEXUS_COMPARISON.md §13.7 step 0.
 //
-// MAST_SPEC.md:824 asserts lock holding is per-file-parse (10-50ms), not
+// MAST_SPEC.md asserts lock holding is per-file-parse (10-50ms), not
 // per-tool-call. `runIndex` (indexer/index.ts:46) violates this by wrapping
 // an entire index run in `withLock`. This module makes the violation
 // measurable: wait time before acquisition, whether acquisition ultimately
@@ -15,7 +15,7 @@ import type { LockType } from './lock.js';
 // `graph/db.ts` (src/telemetry/metrics.ts): those tables require an open
 // `Db` (a Kysely handle over better-sqlite3), and `store/lock.ts` has no
 // access to one — `runIndex` calls `withLock` *before* it opens the
-// database (indexer/index.ts:46-47), which is exactly the call site this
+// database (indexer/index.ts), which is exactly the call site this
 // instrumentation exists to observe. Threading a `Db` into `lock.ts` would
 // also invert the package's existing dependency direction: nothing under
 // `store/` currently imports from `graph/` (graph depends on store, not the

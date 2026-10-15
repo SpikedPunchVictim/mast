@@ -21,7 +21,7 @@
 // tokenizer case-folds AT MATCH TIME, so an unlowercased query token still
 // matches a lowercased indexed token; the indexed token is never sub-split, so
 // feeding it a camelCase-split term (the `splitIdentifierTerms` path) could
-// never match. See IMPLEMENTATION_PLAN.md:3038-3073 for the full "why not the
+// never match. See IMPLEMENTATION_PLAN.md for the full "why not the
 // two other natural candidates" argument (F1) this derivation is pinned by.
 
 import { sql } from 'kysely';
@@ -47,7 +47,7 @@ export const RANKER_I_POOL_MULTIPLIER = 4;
  * Split the RAW query into ranker-I input terms: a token-split by
  * `/[A-Za-z0-9_$]+/`, no camelCase splitting, no lowercasing, no length floor
  * (unlike `chunk_fts`'s trigram 3-char minimum, `identifier_fts` has no such
- * floor to respect — registration, IMPLEMENTATION_PLAN.md:3048-3049).
+ * floor to respect — registration, IMPLEMENTATION_PLAN.md).
  *
  * `Class.method` splits into two independently OR-matchable terms (the dot is
  * not in the character class, so it acts as a separator exactly as it does
@@ -64,7 +64,7 @@ export function deriveRankerITerms(query) {
  * (AMENDMENT 1, F7): a term qualifies if it contains an uppercase letter, an
  * underscore, a dollar sign, a dot, or a digit adjacent to a letter — applied
  * AFTER the `/[A-Za-z0-9_$]+/` split, per the registered mechanical
- * definition (IMPLEMENTATION_PLAN.md:3122-3126).
+ * definition (IMPLEMENTATION_PLAN.md).
  *
  * JUDGMENT CALL (flagged in the delivery report, not silently absorbed): the
  * registration's own criterion list includes "contains a dot," but the split

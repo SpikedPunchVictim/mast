@@ -23,7 +23,7 @@
 // - `evaluateVerdict` / `VERDICTS` / `trivialDischargeCheck` implement
 //   Q1/SCALE's OWN decision table, which is A DIFFERENT REGISTRATION: it has
 //   4 rows + a T4-ceiling trivial-discharge shortcut. Q1/IDFUSE's amended
-//   registration (IMPLEMENTATION_PLAN.md:3152-3227) has NO trivial-discharge
+//   registration (IMPLEMENTATION_PLAN.md) has NO trivial-discharge
 //   mechanism at all (grepped the registered text; absent) and a DIFFERENT,
 //   5-row verdict table gated by an efficacy 2x2 precondition the parent
 //   never had. Porting the parent's trivialDischargeCheck into this scorer
@@ -43,7 +43,7 @@ export const BOOTSTRAP_B = 10000;
 
 /**
  * The instrument's own precision floor at the registered stratum size (n=150,
- * realized p_nz ≈ 0.107): 5 percentage points (IMPLEMENTATION_PLAN.md:3191-3194).
+ * realized p_nz ≈ 0.107): 5 percentage points (IMPLEMENTATION_PLAN.md).
  * NOT the parent Q1/SCALE's 10pp floor — a different, tighter registered
  * threshold for a different track. If the F6 escalation to n=300 is
  * triggered, the registration recalculates this to ≈3.7pp (procedural, not
@@ -118,7 +118,7 @@ function computeDeltaLog2(rows, stratum, armA, armB) {
  * Efficacy precondition input: paired diff of RAW in_window@10 AT T4 ONLY
  * (not a T1-T4 D_loss) between L+I and L, S-ident — "Ranker I must actually
  * do something — L+I vs L at T4 on S-ident must show improvement"
- * (IMPLEMENTATION_PLAN.md:3159-3161). Positive = L+I better than L.
+ * (IMPLEMENTATION_PLAN.md). Positive = L+I better than L.
  */
 function computeEfficacyDiffsAtT4(rows, stratum) {
   const li = pairByQueryArmTier(rows, stratum, 'T4', 'L+I');
@@ -150,7 +150,7 @@ function meetsPlainClosureCriteria(wilcoxon, bcaDeltaCI) {
 /**
  * The base 5-row table on (wilcoxon, bcaDeltaCI) alone, BEFORE the efficacy
  * gate. Row order matches the registration's own table
- * (IMPLEMENTATION_PLAN.md:3181-3189):
+ * (IMPLEMENTATION_PLAN.md):
  *   1. not significant (or degenerate) AND CI upper <= 5pp -> GAP CLOSED
  *   2. significant, REVERSE direction (L+I degrades LESS) -> GAP CLOSED, a fortiori
  *   3. significant, L+I degrades MORE, CI upper > 5pp -> GAP SURVIVES

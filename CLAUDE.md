@@ -496,10 +496,33 @@ supporting output is not a comparison, even when both are correct in isolation.
 
 ### 11.7 Verify every citation you write
 
-`file:line`, commit SHAs, section numbers, test names, URLs. Cite it, then open it and confirm it
+Commit SHAs, section numbers, test names, URLs. Cite it, then open it and confirm it
 says what you claim. Citations decay, and a confidently wrong one costs a future reader more than
 no citation at all. This applies to citations handed to you by a tool, a subagent, or a reviewer —
 **verify borrowed citations before adopting them.**
+
+**A line number is not a citation.** Do not append one to a path — `src/graph/populate.ts` with
+`:2446` after it — in a committed document, neither in Markdown nor in a TSDoc or a code comment.
+Address the thing by name instead: a ledger row by its `D` number, a symbol by its class or
+function name, a passage by its heading, a file by its qualified path. Where a line number is
+genuinely the evidence — a verbatim quote of a program's own output, or the chunk id `chunkId`
+builds from a path and a line — keep it inside a fenced code block or a string literal, which is
+where data belongs.
+
+The reason is measured, not theoretical. The 0.6.0 tracker was assembled with nineteen `LEDGER.md`
+line citations and **all nineteen pointed at the wrong row within a day**, because rows are added
+at the top of that file: the row for `D260` sat at 49 and was cited at 43, which held `D265` (D270).
+`docs/defects/SHAPES.md` had already learned this the hard way and written it down — "the line
+numbers this row originally carried resolved to a blank line and an unrelated paragraph within a
+day" (D054) — and the lesson stayed in that one row for another 650 citations. A stale line number
+is worse than a missing one, because it resolves: the reader lands on a real paragraph and believes
+it is the one meant.
+
+Enforced, not trusted to memory: `src/__tests__/no-line-citations.test.ts` fails the gate over any
+tracked Markdown carrying a citation line number outside a fenced block, and the same sweep was run
+by hand once over code comments, which the test does not scan because a `path:line` inside a string
+literal is real data — a chunk id, an expected search hit, a line of `mast_outline` output. That
+distinction is the judgement the test cannot make and a reviewer can.
 
 ### 11.8 Switch stance before you finish, not after
 

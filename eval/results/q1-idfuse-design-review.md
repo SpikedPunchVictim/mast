@@ -1,14 +1,14 @@
 # Q1/IDFUSE adversarial design review (Fable, 2026-08-03, pre-measurement) — verbatim
-Reviewed: IMPLEMENTATION_PLAN.md:2975-3138 at commit 8db1672. CI arithmetic uses the normal
+Reviewed: IMPLEMENTATION_PLAN.md at commit 8db1672. CI arithmetic uses the normal
 approximation as a proxy for the seeded BCa (parent's realized BCa widths matched to ±0.1pp).
 
 ## F1 (HIGH) — Ranker I's term derivation from the query string is unregistered; the three natural choices produce three different experiments.
 The registration commits the match-expression builder (trim/filter, phrase-quote, OR-join;
-fts.ts:145-147) but not how the raw query becomes input terms. The only production caller
-feeds splitIdentifierTerms(query) (hybrid.ts:287,295), which camelCase-splits and lowercases
-(fts.ts:170-184) — but the indexed token is the UNSPLIT case-folded whole
-(extractIdentifiers regex, typescript.ts:1430-1438; unicode61 does not split case,
-db.ts:286-292). FTS5 unicode61 has no subword matching, so split terms (scan, code, chord)
+fts.ts) but not how the raw query becomes input terms. The only production caller
+feeds splitIdentifierTerms(query) (hybrid.ts,295), which camelCase-splits and lowercases
+(fts.ts) — but the indexed token is the UNSPLIT case-folded whole
+(extractIdentifiers regex, typescript.ts; unicode61 does not split case,
+db.ts). FTS5 unicode61 has no subword matching, so split terms (scan, code, chord)
 can never match indexed scancodechord: the natural code-reuse path builds a ranker
 STRUCTURALLY INERT on exactly the S-ident anchor. Whitespace-split instead breaks the
 36/150 dotted method targets (phrase "Scrollable.getFutureScrollPosition" = adjacent-token
@@ -58,7 +58,7 @@ escalation now — committed generator, pre-named seed, target n=300 (floor ~3.7
 
 ## F7 (MEDIUM-LOW) — "Exact-identifier semantics" overstated; a TSDoc-prose double-count channel exists (partial).
 extractIdentifiers sweeps ALL word tokens of context-expanded content (context_lines=3,
-config.ts:38, includes lines above the declaration); the generator reads TSDoc from lines
+config.ts, includes lines above the declaration); the generator reads TSDoc from lines
 above start_line — so the last ~2 TSDoc prose lines land in the identifier bag; rare query
 words from there get an exact-token I match that double-counts chunk_fts evidence — a
 channel real agent queries (0/147 reused question wording) do not get. Ranker I is a mixed
@@ -76,7 +76,7 @@ generalizes only to exactly-spelled identifier-bearing queries (no subword match
 vector help either on S-approx). The circular residue is F7's prose channel, not the anchor.
 
 ## F8 (LOW) — "Pool 4x limit per ranker" misdescribes shipped arms: chunk_fts is
-effectively 8x (hybrid.ts:59 candidateLimit=limit*4; fts.ts:92 limit*2 -> 1,600 rows);
+effectively 8x (hybrid.ts candidateLimit=limit*4; fts.ts limit*2 -> 1,600 rows);
 vectors 4x. Ranker I at 4x matches searchVectors. Negligible for top-10; correct the text.
 
 ## F9 (LOW) — Bootstrap on reused-vs-new pairing: moot if F3's full re-run is adopted.

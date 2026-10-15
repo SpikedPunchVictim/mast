@@ -46,12 +46,12 @@ parameter 24; a namespace import 17; declared in the file but not a symbol 7.
 The 7 edges on n8n, read by hand (3 files): all are right. Every one is a class taken from a
 dynamic import of a workspace package, which the extractor does not record as an import:
 
-- `packages/cli/src/modules/agents/json-config/from-json-config.ts:504`
+- `packages/cli/src/modules/agents/json-config/from-json-config.ts`
   `const { Memory } = await import('@n8n/agents')`, 4 edges to
-  `packages/@n8n/agents/src/sdk/memory.ts`; that package's `src/index.ts:130` re-exports `Memory`
+  `packages/@n8n/agents/src/sdk/memory.ts`; that package's `src/index.ts` re-exports `Memory`
   from there.
-- `create-workflow-from-code.tool.ts:263`, `update-workflow.tool.ts:927`,
-  `validate-workflow-code.tool.ts:131` under `packages/cli/src/modules/mcp/tools/workflow-builder/`:
+- `create-workflow-from-code.tool.ts`, `update-workflow.tool.ts`,
+  `validate-workflow-code.tool.ts` under `packages/cli/src/modules/mcp/tools/workflow-builder/`:
   `const { ParseValidateHandler, ... } = await import('@n8n/ai-workflow-builder')`, 3 edges to
   `packages/@n8n/ai-workflow-builder.ee/src/code-builder/handlers/parse-validate-handler.ts`.
 
