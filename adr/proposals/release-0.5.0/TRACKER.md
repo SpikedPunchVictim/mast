@@ -38,7 +38,7 @@ Status: `open`, `in progress`, `done` (with commit), `deferred` (with reason).
 | D192 | An overload a module augmentation adds to a function is not seen (S1). | done |
 | D203 | A scorecard run can build a smaller reference without saying so (S2). | done |
 | D203b | The product's checker pass (`src/graph/checker-resolver.ts`) builds its program from parsed options without `configFilePath`, as the scorecard did, so its `@types` may depend on the directory mast is launched from. Reproduced with the CLI and fixed as D221. | done |
-| D210 | `descriptors.SyncDescriptor0<T>` in a signature is not read; needs the named type's own file ("stage 9b") (S3). | open |
+| D210 | `descriptors.SyncDescriptor0<T>` in a signature is not read; needs the named type's own file ("stage 9b") (S3). | closed: already fixed by stage 9b (`244b8ee`, 2026-10-13; s48, vscode +420 agree, wrong unchanged). The tracker and ledger were not updated then; found 2026-10-14 |
 
 ## TypeScript — lacking edges on vscode (25,330 after D218)
 
