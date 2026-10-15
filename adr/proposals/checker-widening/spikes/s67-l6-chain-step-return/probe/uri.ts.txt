@@ -1,0 +1,11 @@
+export class URI {
+  static file(_p: string): URI { return new URI(); }
+  static parse(_p: string): URI { return new URI(); }
+  toString(): string { return ''; }
+  with(_: { path?: string }): URI { return this; }
+  get fsPath(): string { return ''; }
+}
+export class Other {
+  toString(): string { return ''; }
+  with(_: { path?: string }): Other { return this; }
+}

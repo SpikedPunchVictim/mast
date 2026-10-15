@@ -2590,6 +2590,11 @@ the identifier match still lands in `identifier_fts` and surfaces as
   generic erases at the resolver level.
 - **Chained calls on a function with no declared return type.**
   `getUserService().findById(id)` where `getUserService` does not say what it returns.
+- **A call of a property or a parameter whose annotation is a function type.**
+  `this.toUri(x).toString()` with `toUri: (x: string) => URI`, as a field, a constructor
+  parameter property or a property of an interface. The same call through a method declared
+  `toUri(x: string): URI` is caught. On vscode this shape covers 11 of the 663 lacking
+  `URI.toString` / `URI.with` pairs (s67).
 - **Dynamic dispatch.** `repos[name].findById(id)`.
 - **Re-exported types not yet resolved through the `re_export_files` chain at edge
   time.** Resolution can be deferred: edges are inserted on a second pass after all

@@ -1,0 +1,136 @@
+Spike s67 - L6: "D218's remaining 20: a chain step whose return type is not stored" (diagnosis only, no code)
+Date 2026-10-14.  Tree: HEAD 1dfb7d7 (main checkout's built dist, read and run, not rebuilt).  Corpus: vscode-ref ($T/vscode-ref).
+Labels: [measured] = a number or an edge computed in this session from the artifact named; [inferred] = from reading code/source;
+[unmeasured] = not done.
+
+RESULT
+  Nothing was fixed and no patch exists.  The 20 pairs could not be re-identified exactly (below).  What the pairs have in common is
+  measured: the callee is URI.toString / URI.with and the receiver is reached through a call.  The "return type is not stored"
+  cause is NOT one cause.  By probe, five distinct shapes lose the edge; four are documented limits or other tracker rows, and one
+  (a property of function type, called) is undocumented, pinned as "no edge" by an existing test, and was flagged "owner decision"
+  by s53 (its B4).  Per the brief ("better no edge than a wrong one", fix only a declared type mast fails to read) I stopped at the
+  diagnosis and put that one to the owner, with the yield, rather than invert a pinned test.
+
+1. THE 20 PAIRS: WHAT WAS AND WAS NOT RECOVERED
+  s54's "20" came from s53's chain.jsonl (a per-pair record of the extractor's `through=` chain).  That file, and the run directory
+  that wrote it, are not in the repository or under $T: only the scripts (chain-steps.mjs, classify.mjs) and their .out.txt are.  [measured: searched]
+  So the list of 20 is NOT written down and I could not rebuild it by the brief's second route either: l1-baseline.json's lacks hold
+  only "caller > callee" strings, with no site and no chain.
+  What I did instead [measured]:
+    - $T/s64/vscode.json (the HEAD-equivalent card), items['edge: POTENTIAL_CALL'].lacks filtered to callees URI.toString / URI.with:
+      663 pairs (src URI.toString 548, URI.with 63; copilot copy URI.toString 48, URI.with 4).  lacks-uri.txt.
+    - sites.mjs: the TypeScript checker finds, in each caller, the calls the compiler resolves to those two methods and describes
+      each receiver (directly, and through the initializer of a local const).  All 663 pairs were matched to a caller; 587 have a
+      site found, 76 do not (name of the caller in the card is not found by my qualified-name walk: constructors, arrow
+      properties, nested names.  Not diagnosed).
+    - Of the 587: 455 have a plain receiver (an identifier, `this`, an element access) with no call in it; 132 have a call in the
+      receiver chain, directly or in the initializer of the local const the receiver names.  classify.out.txt.
+  The brief's "20" is a subset of those 132.  I do not have the rule that selects it.  Number I can stand behind: 132, not 20.
+  The five steps named in s54 do appear among the 132 [inferred, by name and source]:
+      uri()            AgentSession.uri(..)                 a function in a namespace            (class N below)
+      toResource()     folder.toResource('..')              a property of function type          (class F)
+                       this.toResource(element)             a constructor parameter of function type (class F)
+      _pathToUri()     this._pathToUri(agent.path)          a constructor parameter, a type alias of a function type (class F)
+      widgetRef()      this.widgetRef()?.viewModel?.model.sessionResource  a constructor parameter of function type (class F)
+      getCanonicalUri() EditorResourceAccessor.getCanonicalUri(..)  a method of `new class {..}` held in a const  (class O, see 3)
+  So the "20" are mostly F, N and O.
+
+2. CAUSE TABLE OVER THE 132 (by reading the declaration of the step nearest the failing call; one class per pair, first match)
+  [measured for the count by class, from the checker's declaration of the step; the reading of what each class IS comes from the probe in 3]
+   30 V   the step is an imported function or a const-bound function: `joinPath(..)`, `parseSubagentSessionUri(..)`  (a name with no
+          declared return type on the name itself: `export const joinPath = extUri.joinPath`)   -> inferred; documented ("Factory
+          return types without annotation")
+   27 G   generic interface method returning its type parameter: IObservable<T>.get()/read(), Array.at()  -> documented ("Generic type parameters")
+   14 N   a function inside a namespace: AgentSession.uri, CellUri.parse/generateCellOutputUri..  -> namespace members are not
+          symbols that own member rows; the spec's "Through a namespace" list; same family as B2 of s53 (484 pairs)
+   13 E1  receiver root is a let/var: `let uri = URI.parse(url); uri = uri.with(..)`  -> a different cause, s53's E1 (508), not this tracker row
+   13 U   the step's declared return type is a union with something other than undefined (`URI | null`, `Foo | Bar`)  -> documented
+          ("A member whose type is a union of two ... stores nothing")
+   11 F   a property or constructor parameter of FUNCTION TYPE is called: `(p: string) => URI`, `() => IChatWidget | undefined`,
+          `PathToUri`  -> UNDOCUMENTED; pinned as no edge (member-call-chain-edges.test.ts: aFieldCalled, `m.fn().run()`); s53 B4
+    8+ D  the step is a class method with a declared single return type and the pair still lacks (`URI.parse`, `URI.file`,
+          `uri.with(..)`, `resourceFromOpenable`).  NOT a gap in the step: the receiver of THESE steps is a callback parameter
+          (runRecording `e.doc.id.toUri()`, openerService `uri`), a conditional initializer (trustedDomains `typeof url ===
+          'string' ? URI.parse(url) : url`), a top-level const (`TRUSTED_DOMAINS_URI`, probe h3), `super.create()` (probe), a
+          `that = this` in a closure, or an instance const (`FileAccess`, probe h4).  Each is another tracker row or
+          documented (L5, L7, "a constant set from ..."), so "step not stored" is wrong for them.
+    7  I   method with no declared return type (`asWebviewUri`, `_getSessionRepo`, `_resolveSession`)  -> inferred; documented
+    2  E9  receiver root is a destructured binding   -> documented (s53 E9)
+    7  mixed classes (G+D, I+U, P, and two more singletons)
+  Total 132 (30+27+14+13+13+11+8+7+2+7 = 132; one D has a V partner, counted in the "mixed" 7; see classify.out.txt for each row).
+  [measured] that the sum matches: tally printed by classify.mjs: 132 pairs.
+
+3. THE PROBE (probe/ ; indexed with the main dist; edges in edges.out.txt)  [measured]
+  Command: node dist/cli/index.js index <probe> --state-dir $T/l6/probe-state ; edges read with sqlite3 (edges.sh).
+  A class URI with toString/with/static file/parse.  Callers (use.ts, use2.ts); an edge to URI.toString (or URI.with) present = Y:
+   c1  this.declared().toString()                           method, declared return          Y  (control)
+   c2  const u = this.declared(); u.toString()              local const                      Y  (control)
+   f3c f.resolve('a').toString()   interface METHOD, declared   Y  (control)
+   p1/p2 plainFn('a').toString(), constFn('a').toString()   function / const arrow, declared return  Y
+   g2  this.getter.toString()                               getter                           Y
+   h1/h2 const local = URI.file(x); local.toString()        also inside a template in an object literal in a return   Y
+   f1  this.pathToUri('a').toString()      constructor parameter property of function type     N
+   f1b const u = this.pathToUri('a'); u.with({..})                                                   N
+   f2  this.fieldFn('a').toString()        field of function type                               N
+   f3  f.toResource('a').toString()        interface PROPERTY of function type                  N
+   f4  const r = this.widgetRef()?.vm?.model.res; r?.toString()                                      N
+   n1  AgentSession.uri('a').toString()    function in a namespace                              N
+   o1/o2 Accessor.getUri('a') / const r = Accessor.getCanonicalUri('a')   method of a const object literal   N
+   i1  this.inferred().toString()          no declared return type                              N (edge to the method itself only)
+   g1  this.session.get().resource.toString()   Obs<T>.get(): T                                 N
+   h3  TD.toString() with `const TD = URI.parse(..)` at top level, used in a method             N
+   h4  FileAccess.uriTo(u).toString() with `export const FileAccess = new Impl()`               N
+   h6  xs.forEach((e) => e.doc.id.toUri().toString())  callback parameter                       N
+   h7  const parsed = typeof url === 'string' ? URI.parse(url) : url; parsed.with(..).toString()   N
+   h8  let uri = URI.parse(url); uri = uri.with(..); uri.toString()                             N (only URI.parse)
+   --  super.create(o) then .with(..)                                                            N
+  So the control forms (a method with a declared return type, directly or through a const) work: "the step's return type is not
+  stored" is true only of F, N, O, I, G, h3, h4 - and for I, G, h6, h7, h8, h3 it is a documented limit or another row.
+
+4. THE ONE UNDOCUMENTED CAUSE: F, A MEMBER OF FUNCTION TYPE CALLED
+  What mast does [measured, f1-f4]: no edge to anything after the call.  Why [inferred from the extractor, typescript.ts ~4459-4471]:
+  a field or parameter property annotated with a function type stores nothing as a read type and nothing as a call type
+  (`isCall: true` rows come only from methods).  The spec's chain section lists "a field or an interface's property annotated with
+  one type" and "a method by its return type"; a property whose annotation is a function type is in neither.  The test
+  `stores no edge where the call on the way does not say one type` calls `m.fn()` (fn!: () => Tool) and asserts no edge:
+  a pin of the present behaviour, with no reason given beside it.
+  Yield if it were done [inferred from reading each of the 11 F rows, not measured by a change]: only pairs whose function type
+  says ONE class (or one class | undefined, which the spec already reads as that class) could gain, and the remaining chain after
+  the call must also be readable.  Of the 11: `=> URI` (toResource in abstractTaskService), `=> ChatModel` (createModel), and
+  the `| undefined` forms (widgetRef x2 with a further `?.viewModel?.model.sessionResource` walk, editCodeIntent, _resolveBackendSession x2) are candidates;
+  `=> URI | null` (dnd, outputLinkComputer) and `Promise<URI>` of a type alias are not.  Upper bound about 7 pairs of 663, plausibly 2-4.
+  Wider than vscode: s53 counted the same shape as B4 (133 IDisposable.dispose pairs, an `Event`-typed property whose type is an
+  object type with a call signature - NOT a function type literal, so that part would need more).
+  Risk to "better no edge than a wrong one": a declared function type with one signature fixes the return type exactly; the risks
+  are an overloaded call signature (an object type literal), a generic function type (`<T>(x: T) => T`, the type-parameter rule
+  already stores nothing), and an optional property called with `?.()`.  Not measured.
+  Why I did not do it: (a) it inverts a pinned test; (b) s53 left it as "owner decision"; (c) the yield on the tracked callee is
+  at most a handful of pairs.  A change would be: extractor stores `isCall: true` for a property or parameter property whose annotation is a
+  single function_type with a declared, non-generic return, reusing declaredTypeIn on the return; plus flipping `m.fn().run()`.
+  Not started.
+
+5. WHAT WAS NOT MEASURED
+  - The exact 20 (see 1).  No tally in this file is "the 20".
+  - 76 of the 663 pairs have no call site my walk could attach (see 1); 455 have a receiver with no call in it and were not
+    classified here (they are E1/E2/E3/E4-type receivers, parameters, `this.field`: other tracker rows or s53 groups).
+  - Whether mast's own index lacks each of the 663 pairs: a fresh index of the tree (main dist) has an edge for 8 of the 663 card
+    pairs, which is the card's `repeated_symbol_rows` / duplicate-name effect, not studied.  The class counts come from the card's
+    lacks list, not from the fresh index.
+  - Any code change, the gate, and the vscode scorecard compare (none made).
+  - A probe of an Event-typed property (object type with a call signature).
+  - Other corpora.
+
+6. PROPOSED TEXT (for the owner to place; none of these files was edited)
+  TRACKER L6 cell:  "diagnosed (s67): the 20 could not be re-identified (s53's chain.jsonl is gone); of 663 lacking URI.toString/with
+  pairs, 132 have a call in the receiver chain, and none of the five named steps is a store defect.  Documented limits: inferred
+  return (V 30, I 7), generic T (27), union (13), namespace function (14), let/var and destructured roots (15, other rows).  One
+  undocumented cause: a property or constructor parameter of function type, called (11, F; pinned as no edge by member-call-chain-edges
+  `aFieldCalled`; at most about 7 pairs would gain).  Decision wanted: read a single-signature function type's return as
+  what calling the member gives (extractor change, inverts the pin), or record it as a limit.  No code changed."
+  LEDGER: not a defect yet.  If the owner decides F is a gap and it is fixed, row: ID next, 2026-10-14, S3 (missing edge, no wrong
+  edge), instrument "a probe of each named step of s54's list (s67)", What "`this.toResource(x).toString()` with
+  `toResource: (p: string) => URI` stores no edge to URI.toString; `class.m(): URI` does", Shape S-02 or a new shape "a declared
+  type is read for one syntactic form of a member and not for an equivalent form", Check "member-call-chain-edges aFieldCalled pins the gap
+  instead of testing it", Fix OPEN, Conf measured.
+  SPEC: add to the "What the resolver does NOT catch" list: "A call of a property or parameter whose annotation is a function type:
+  `this.toUri(x).toString()` with `toUri: (x: string) => URI`.  The method form is caught."

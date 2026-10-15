@@ -1,0 +1,54 @@
+import { URI } from './uri.js';
+
+export interface Folder { toResource: (p: string) => URI; resolve(p: string): URI; readonly home: URI; }
+export interface Obs<T> { get(): T; }
+export interface Session { resource: URI; }
+
+export namespace AgentSession {
+  export function uri(_p: string): URI { return new URI(); }
+}
+export const Accessor = {
+  getCanonicalUri(_e: string): URI | undefined { return undefined; },
+  getUri(_e: string): URI { return new URI(); },
+};
+export function plainFn(_p: string): URI { return new URI(); }
+export const constFn = (_p: string): URI => new URI();
+
+export class Svc {
+  private readonly session!: Obs<Session>;
+  constructor(private readonly pathToUri: (p: string) => URI, private readonly widgetRef: () => { vm: { model: { res: URI } } } | undefined) {}
+  declared(): URI { return new URI(); }
+  inferred() { return new URI(); }
+  get getter(): URI { return new URI(); }
+  fieldFn!: (p: string) => URI;
+
+  // control: method with a declared return type
+  c1(): void { this.declared().toString(); }
+  // control: through a local const
+  c2(): void { const u = this.declared(); u.toString(); }
+  // cause F1: function-typed constructor parameter property
+  f1(): void { this.pathToUri('a').toString(); }
+  f1b(): void { const u = this.pathToUri('a'); u.with({ path: 'x' }); }
+  // cause F2: function-typed field
+  f2(): void { this.fieldFn('a').toString(); }
+  // cause F3: function-typed property of an interface
+  f3(f: Folder): void { f.toResource('a').toString(); }
+  // control: interface method with a declared return type
+  f3c(f: Folder): void { f.resolve('a').toString(); }
+  // cause F4: widgetRef()?.vm?.model.res (function-typed param, then a field walk)
+  f4(): void { const r = this.widgetRef()?.vm?.model.res; r?.toString(); }
+  // cause N1: function in a namespace
+  n1(): void { AgentSession.uri('a').toString(); }
+  // cause O1: method of a const object literal
+  o1(): void { Accessor.getUri('a').toString(); }
+  o2(): void { const r = Accessor.getCanonicalUri('a'); r?.toString(); }
+  // cause I1: method with an inferred return type
+  i1(): void { this.inferred().toString(); }
+  // cause G1: generic interface method (T)
+  g1(): void { this.session.get().resource.toString(); }
+  // cause G2: getter
+  g2(): void { this.getter.toString(); }
+  // cause P1: plain function with a declared return type
+  p1(): void { plainFn('a').toString(); }
+  p2(): void { constFn('a').toString(); }
+}

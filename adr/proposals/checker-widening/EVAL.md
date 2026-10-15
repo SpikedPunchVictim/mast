@@ -664,3 +664,12 @@ Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 212,899 (+1,228), wrong
 | `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored, compared with L1's card (`compare.out.txt`). |
 
 Result: `findings.txt`. POTENTIAL_CALL agree 211,671 → 211,736, wrong 249 → 249. 66 pairs moved lacks → agree, 65 of them among the 515 G07 pairs, and the one agree → lacks pair is D187's. About 350 of the 515 reach the literal through another declaration (a member of an interface, an alias, or a local set from a call), which would need the literal's members stored under an owner; that is not done.
+
+## s67 — L6, a chain step that is a call (`spikes/s67-l6-chain-step-return/`)
+
+| Instrument | What it does |
+|---|---|
+| `sites.mjs`, `classify.mjs` | Find the site of each lacking `URI.toString`/`URI.with` pair with the compiler (587 of 663), and sort the 132 whose receiver chain holds a call by the cause the compiler's declarations show. |
+| `probe/` + `edges.sh` | One case per shape, indexed with the build at the time (`edges.out.txt`). |
+
+Result: `findings.txt`. s54's 20 could not be re-identified: s53's per-pair `chain.jsonl` was not kept, a loss of empirical data worth noting. Of the 132, every class but one is a documented limit. The exception is calling a property whose annotation is a function type (11), which is now recorded as a limit in MAST_SPEC. No code changed.

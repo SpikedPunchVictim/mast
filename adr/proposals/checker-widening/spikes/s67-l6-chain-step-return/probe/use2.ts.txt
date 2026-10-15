@@ -1,0 +1,29 @@
+import { URI } from './uri.js';
+
+class Impl { uriTo(_u: URI): URI { return new URI(); } }
+export const FileAccess = new Impl();
+const TD = URI.parse('a:b');
+export class Base { create(_o: string): URI { return new URI(); } }
+export class Sub extends Base {
+  override create(o: string): URI { const uri = super.create(o); return uri.with({ path: 'x' }); }
+  linkToOpen(): URI { return new URI(); }
+  // H1: const from a static call, used in a template inside an object literal in a return
+  h1(uri: URI) {
+    const local = URI.file(uri.fsPath);
+    return { id: `file:${local.toString().toLowerCase()}`, local };
+  }
+  // H2: the same with the const used on its own line
+  h2(uri: URI) { const local = URI.file(uri.fsPath); return local.toString(); }
+  // H3: a top-level const from a static call, used in a method
+  h3(): string { return TD.toString(); }
+  // H4: a const instance of a class, its method's result
+  h4(u: URI): string { return FileAccess.uriTo(u).toString(); }
+  // H5: that = this
+  h5(): string { const that = this; const l = that.linkToOpen(); return l.toString(); }
+  // H6: a callback parameter
+  h6(xs: { doc: { id: { toUri(): URI } } }[]): void { xs.forEach((e) => { e.doc.id.toUri().toString(); }); }
+  // H7: conditional initializer
+  h7(url: string | URI): string { const parsed = typeof url === 'string' ? URI.parse(url) : url; return parsed.with({ path: 'x' }).toString(); }
+  // H8: let reassigned
+  h8(url: string): string { let uri = URI.parse(url); uri = uri.with({ path: 'y' }); return uri.toString(); }
+}

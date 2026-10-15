@@ -1,0 +1,26 @@
+== edges from use.ts (POTENTIAL_CALL, main dist at HEAD 1dfb7d7, symbol : target : resolution)
+Svc.c1|->|Svc.declared|this_method
+Svc.c1|->|URI.toString|this_method
+Svc.c2|->|Svc.declared|this_method
+Svc.c2|->|URI.toString|this_method
+Svc.f3c|->|Folder.resolve|parameter_type
+Svc.f3c|->|URI.toString|parameter_type
+Svc.i1|->|Svc.inferred|this_method
+Svc.g1|->|Obs.get|field_type
+Svc.g2|->|URI.toString|this_method
+Svc.p1|->|URI.toString|return_type
+Svc.p1|->|plainFn|same_file
+Svc.p2|->|URI.toString|return_type
+Svc.p2|->|constFn|same_file
+
+== edges from use2.ts (POTENTIAL_CALL, main dist at HEAD 1dfb7d7, symbol : target : resolution)
+Sub.create|->|Base.create|super_method
+Sub.h1|->|URI.file|static_method
+Sub.h1|->|URI.toString|static_method
+Sub.h2|->|URI.file|static_method
+Sub.h2|->|URI.toString|static_method
+Sub.h5|->|Sub.linkToOpen|this_method
+Sub.h5|->|URI.toString|this_method
+Sub.h7|->|URI.parse|static_method
+Sub.h8|->|URI.parse|static_method
+
