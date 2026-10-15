@@ -117,6 +117,9 @@ when the index was built by another schema version.
   function longer than one chunk, which had one symbol row per chunk (D097). A class with a method
   named `[Symbol.for('…')]` or `[Symbol('…')]` no longer hides every chained call that ends on
   it (D218).
+- A type alias whose union is written in parentheses, `type X = (\n  A\n  | B\n)` or
+  `(A | B) | C`, is read as the union it is, so a call on a value of that type has an edge to each
+  member's method. It had none (D223).
 - `mast index --checker` finds a project's `@types` beside its own tsconfig, not from the
   directory mast was launched in, so its verdicts no longer change with where you run it (D221).
 - A name imported with `import type` (or `import { type X }`) is no longer read as the class when

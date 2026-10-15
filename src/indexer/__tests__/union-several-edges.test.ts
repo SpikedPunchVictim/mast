@@ -375,6 +375,31 @@ export class Holder {
     ], ['POTENTIAL_CALL']);
   });
 
+  // D223: vscode writes `type ContextKeyExpression = (\n  A\n  | B\n)`. The
+  // parentheses wrap the union, and an alias read only as a bare union had no edge.
+  it('stores an edge to each when the union behind the alias is in parentheses (D223)', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `${TYPES}export type Paren = (
+  Exec
+  | Load
+);
+export type Grouped = (Exec | Load) | Hook;
+`,
+      'src/use.ts': `import type { Grouped, Paren } from './types.js';
+export function paren(c: Paren): void { c.own(); }
+export function grouped(c: Grouped): void { c.own(); }
+`,
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL (one of 3) src/use.ts:grouped -> src/types.ts:Exec.own',
+      'POTENTIAL_CALL (one of 3) src/use.ts:grouped -> src/types.ts:Hook.own',
+      'POTENTIAL_CALL (one of 3) src/use.ts:grouped -> src/types.ts:Load.own',
+      'POTENTIAL_CALL (one of 2) src/use.ts:paren -> src/types.ts:Exec.own',
+      'POTENTIAL_CALL (one of 2) src/use.ts:paren -> src/types.ts:Load.own',
+    ], ['POTENTIAL_CALL']);
+  });
+
   it('stores none through an alias when a member lacks the method, has no row, is written out, or the alias is more than a union', async () => {
     writeFiles(dir, {
       'src/types.ts': TYPES,

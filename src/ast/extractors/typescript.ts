@@ -2124,7 +2124,7 @@ interface AliasParts {
 function aliasPartsOf(aliasNode: SyntaxNode): AliasParts {
   const parts = { parents: [], members: new Set<string>() };
   const value = aliasNode.childForFieldName('value');
-  if (value !== null && nodeType(value) === 'union_type') return unionPartsOf(value);
+  if (value !== null && nodeType(unparenthesized(value)) === 'union_type') return unionPartsOf(unparenthesized(value));
   return { ...parts, isWhole: value !== null && readAliasParts(value, parts, true, 0), isUnion: false };
 }
 
@@ -2519,9 +2519,22 @@ function typesIn(node: SyntaxNode): SyntaxNode[] {
   return nodeNamedChildren(node).filter((child) => nodeType(child) !== 'comment');
 }
 
-/** The members of `A | B | C` or `A & B & C`, which the grammar nests two at a time. */
+/**
+ * The members of `A | B | C` or `A & B & C`, which the grammar nests two at a
+ * time. `(A | B) | C` is the same union, so a member in parentheses of the same
+ * kind is read through (D223); `(A | B) & C` keeps its union as one member.
+ */
 function membersOf(type: SyntaxNode): SyntaxNode[] {
-  return typesIn(type).flatMap((member) => (nodeType(member) === nodeType(type) ? membersOf(member) : [member]));
+  return typesIn(type).flatMap((member) => {
+    const inner = unparenthesized(member);
+    return nodeType(inner) === nodeType(type) ? membersOf(inner) : [member];
+  });
+}
+
+/** `type` with any parentheses around it taken off. */
+function unparenthesized(type: SyntaxNode): SyntaxNode {
+  const [inner] = nodeType(type) === 'parenthesized_type' ? typesIn(type) : [];
+  return inner === undefined ? type : unparenthesized(inner);
 }
 
 /** The members a value has: those of an instance of the class called `name`, or the class's statics. */
