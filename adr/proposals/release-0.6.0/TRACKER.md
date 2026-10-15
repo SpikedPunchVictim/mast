@@ -4,6 +4,11 @@ Assembled 2026-10-15 at HEAD `e5c1d00` (`chore(release): 0.5.0`). This is an **e
 plan: no priorities, estimates or order are set here. Where the spike that diagnosed an item ranked
 it, the ranking is quoted as the spike's, not as this file's.
 
+Every reference to a `LEDGER.md` row names the row's **ID** and not a line. Rows are added at the top
+of that file, so a line number is wrong within a day of being written: all nineteen this file was
+assembled with had drifted by 2026-10-15, and not one of them still pointed at the row it named — the
+row for D260 sat at 49 and was cited at 43, which held D265 (D270).
+
 > **Renumbered 2026-10-15, before any of it was built.** Every item below was deferred to "0.5.1",
 > and that is still how the decisions that deferred them read — `adr/022-2026-10-14-worktree-index.md:25`,
 > the `release-0.5.0` tracker, the s68 `findings.txt`. Those are dated records and are left as they
@@ -40,16 +45,16 @@ header says.
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| R-1 | D178 residual: a value the file declares is read as the type-only import of the same name. The extractor does not record type-only imports, and the writer does not say it either. | LEDGER.md:125, Fix cell "OPEN … Unpinned" | open (see §4) |
-| R-2 | D185 residual: an awaited receiver with no chain. The extractor drops the `await` before any type is known. | LEDGER.md:118 | open (see §4) |
-| R-3 | D186: a method a module augmentation in another file adds to a class is not seen. The walk reads the owner's rows in the owner's file only. | LEDGER.md:117 | open (see §4) |
-| R-4 | D187 residual: a destructured parameter annotated with an intersection, and a parameter or field typed that way. | LEDGER.md:116 | open (see §4) |
-| R-5 | D188 residual: a JSDoc cast written inside the chain itself, and a constant whose `@type` comment sits before its declaration. | LEDGER.md:115 | open (see §4) |
-| R-6 | D192: an overload a module augmentation adds to a function is not seen. | LEDGER.md:111, Fix cell "OPEN" | open (see §4) |
-| R-7 | D203 residual: the scorecard's reference size varies between runs over one corpus. Filed here because its fix sits in the same rule. | LEDGER.md:100, Fix cell "OPEN" | open (see §4) |
-| R-8 | D181 residual: `.mjs` and `.cjs` are not covered, since `languageFromExt` calls them TypeScript. | LEDGER.md:122, "(unpinned)" | open |
-| R-9 | D253: the D189 rowless check in `resolveThroughStarChain` is the arm of D242 that was not fixed. | LEDGER.md:50, Fix cell "OPEN"; 0.5.0 TRACKER R4 row says deferred to 0.5.1 by the user | open |
-| R-10 | D254: `mast_rename_impact` lists star barrels for a name they shadow (`queryBarrelExports`). | LEDGER.md:49, Fix cell "OPEN"; TRACKER R4 row | open |
+| R-1 | D178 residual: a value the file declares is read as the type-only import of the same name. The extractor does not record type-only imports, and the writer does not say it either. | LEDGER.md, D178, Fix cell "OPEN … Unpinned" | open (see §4) |
+| R-2 | D185 residual: an awaited receiver with no chain. The extractor drops the `await` before any type is known. | LEDGER.md, D185 | open (see §4) |
+| R-3 | D186: a method a module augmentation in another file adds to a class is not seen. The walk reads the owner's rows in the owner's file only. | LEDGER.md, D186 | open (see §4) |
+| R-4 | D187 residual: a destructured parameter annotated with an intersection, and a parameter or field typed that way. | LEDGER.md, D187 | open (see §4) |
+| R-5 | D188 residual: a JSDoc cast written inside the chain itself, and a constant whose `@type` comment sits before its declaration. | LEDGER.md, D188 | open (see §4) |
+| R-6 | D192: an overload a module augmentation adds to a function is not seen. | LEDGER.md, D192, Fix cell "OPEN" | open (see §4) |
+| R-7 | D203 residual: the scorecard's reference size varies between runs over one corpus. Filed here because its fix sits in the same rule. | LEDGER.md, D203, Fix cell "OPEN" | open (see §4) |
+| R-8 | D181 residual: `.mjs` and `.cjs` are not covered, since `languageFromExt` calls them TypeScript. | LEDGER.md, D181, "(unpinned)" | open |
+| R-9 | D253: the D189 rowless check in `resolveThroughStarChain` is the arm of D242 that was not fixed. | LEDGER.md, D253, Fix cell "OPEN"; 0.5.0 TRACKER R4 row says deferred to 0.5.1 by the user | open |
+| R-10 | D254: `mast_rename_impact` lists star barrels for a name they shadow (`queryBarrelExports`). | LEDGER.md, D254, Fix cell "OPEN"; TRACKER R4 row | open |
 | R-11 | L1 left: 17 inherited fields. Initializers that write a name in their arguments are deliberately not read. | 0.5.0 TRACKER, lacking-edges table, row L1 | open (no 0.5.1 decision recorded) |
 | R-12 | L2 left: 362 pairs, led by `IActiveCodeEditor.getSelections` / `getPosition` / `getSelection`. | 0.5.0 TRACKER, row L2 | open (no 0.5.1 decision recorded) |
 | R-13 | L3 left: 408 pairs. `this` and `super` of a local class (a product decision), generic returns, callback parameters. | 0.5.0 TRACKER, row L3 | open (no 0.5.1 decision recorded) |
@@ -78,7 +83,7 @@ Both were the same shape (S-05): D242's shadowing rule, applied to the resolver'
 and missing from the other arm of that walk and from the read tools' barrel listing.
 
 Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was fixed as D223 in
-0.5.0 (LEDGER.md:80).
+0.5.0 (LEDGER.md, D223).
 
 ## 2. Markdown
 
@@ -93,13 +98,13 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md:43, Fix cell "Still left behind after exit 0" | open |
+| S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md, D260, Fix cell "Still left behind after exit 0" | open |
 | S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021:125–127; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md:174` | open |
 | S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021:128–129. **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
 | S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7 (line 27); ADR 022, "Not decided here" (line 52) | open |
 | S-5 | M7, open: seeding a worktree's index by cloning the main checkout's needs a content-hash skip first. Measured on nest: 8.4 s against 6.5 s for a full index. "Deferred to 0.5.1 at the earliest." | ADR 022:22–25; 0.5.0 TRACKER, row M7 | open, deferred to 0.5.1 at the earliest |
 | S-6 | ADR 022, "Not decided": a state directory given as an absolute path, or one outside the worktree, makes the worktree's server index into another checkout's index. Not guarded. | ADR 022, "Not decided here" (line 55 onward) | open |
-| S-7 | D158 remainder: one open file per indexed file, so several servers on a large repository can fill the descriptor table again. Nothing counts or reports what a watch holds. One recursive watch is in reserve behind a spike. | LEDGER.md:145, Fix cell "Fixed in part … Still open" | open |
+| S-7 | D158 remainder: one open file per indexed file, so several servers on a large repository can fill the descriptor table again. Nothing counts or reports what a watch holds. One recursive watch is in reserve behind a spike. | LEDGER.md, D158, Fix cell "Fixed in part … Still open" | open |
 
 ## 4. Scorecard and eval-suite
 
@@ -107,18 +112,18 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 |---|---|---|---|
 | SC-1 | D248 remainder: a wrong middle hop. The `(1,3)` mutation (`src/index.ts:helper` goes straight to `lib.ts:helper`) is not a cycle, and a line item keyed on the end cannot see it. The scorer before D225 did not see it either. | LEDGER.md, D248, Fix cell. The 0.5.0 TRACKER R4 row says "D248 (the cycle part)" is fixed | **fixed 2026-10-15** — a new line item, `edge: RE_EXPORTS (one edge per marker)` |
 | SC-2 | D228: `replay-check` compares two dumps as sets, so an incremental run that leaves a row twice passes. | LEDGER.md, D228, Fix cell; TRACKER R4 row | **fixed 2026-10-15** — compared as multisets |
-| SC-3 | D229: `dumpGraph` reads a subset of the tables the tools read, while `replay-check` says it sees every stored row. | LEDGER.md:74, Fix cell "OPEN"; TRACKER R4 row | **fixed 2026-10-15** — the dump reads 16 tables and each line carries every column; `DUMPED_TABLES` and `TABLES_WITHOUT_LINES` name what is read and what is not, and the verdict fails over a schema table in neither. Still open, second arm: the unit fixture's `dumpGraph`/`dumpStoredRows` pair lists neither `module_augmentations` nor the two FTS tables |
+| SC-3 | D229: `dumpGraph` reads a subset of the tables the tools read, while `replay-check` says it sees every stored row. | LEDGER.md, D229, Fix cell "OPEN"; TRACKER R4 row | **fixed 2026-10-15** — the dump reads 16 tables and each line carries every column; `DUMPED_TABLES` and `TABLES_WITHOUT_LINES` name what is read and what is not, and the verdict fails over a schema table in neither. Still open, second arm: the unit fixture's `dumpGraph`/`dumpStoredRows` pair lists neither `module_augmentations` nor the two FTS tables |
 | SC-4 | D230: the Markdown check's reference reading shares its heading rule with the chunker it checks, so the check cannot disagree with it on that rule. | LEDGER.md, D230; TRACKER R4 row | **fixed 2026-10-15, in part, by user decision**: both readings now read CommonMark's ATX rule, the reference implemented independently of the chunker, and the chunker brought to it (three of the four departures fixed; the indent was the only one that occurs — 26 lines in 16 files of 5,505). `MAST_SPEC.md` §10.1 now states the rule. A `#` line inside an HTML comment is still a heading in the chunker, and the check now reports it rather than sharing it: the strict reading models CommonMark's HTML block type 2, so the departure shows as information instead of silence. No baseline rebuild follows from this: the scorecard scores TypeScript only, so markdown chunks do not enter `eval-suite/baselines/` |
-| SC-5 | D231: `eval-suite/GRAPH-SCORECARD.md` says a key with more than one row is `unjudged`. The edges are judged, under `key@line`. | LEDGER.md:72, Fix cell "OPEN"; TRACKER R4 row | **fixed 2026-10-15** — three places corrected, and `eval-suite/__tests__/graph-scorecard-baseline.test.mjs` now asserts the property against the committed shapes card |
+| SC-5 | D231: `eval-suite/GRAPH-SCORECARD.md` says a key with more than one row is `unjudged`. The edges are judged, under `key@line`. | LEDGER.md, D231, Fix cell "OPEN"; TRACKER R4 row | **fixed 2026-10-15** — three places corrected, and `eval-suite/__tests__/graph-scorecard-baseline.test.mjs` now asserts the property against the committed shapes card |
 | SC-6 | D232: two eval-suite checks are green over an empty set. `markdown-boundaries.mjs` on a directory with no `.md` prints `0 md files, 0 differ`. | LEDGER.md, D232, Fix cell; TRACKER R4 row | **fixed 2026-10-15** — both halves |
-| SC-7 | D203 residual: over the same `corpus_hash` and `scored_typescript_files` (1,281), one card had `program_source_files` 1,337 and reference 4,400, where three others had 1,451 and 4,403. The card does not show it. | LEDGER.md:100, Fix cell "OPEN". **See §4, item A-1**: TRACKER row D203 says `done` | open |
+| SC-7 | D203 residual: over the same `corpus_hash` and `scored_typescript_files` (1,281), one card had `program_source_files` 1,337 and reference 4,400, where three others had 1,451 and 4,403. The card does not show it. | LEDGER.md, D203, Fix cell "OPEN". **See §4, item A-1**: TRACKER row D203 says `done` | open |
 
 ## 5. Docs, config and unpinned fixes
 
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
-| DC-1 | D071 (fixed in part, ADR 018): a dot directory that nobody named is still invisible, and no tool response signals it. "OPEN by decision." | LEDGER.md:231 | open |
-| DC-2 | D068 (fixed for this repository, not in the product): mast still ignores `.gitignore`, so any project with a large ignored directory of source files has the same exposure. A design decision, not made. | LEDGER.md:235 | open (design decision not made) |
+| DC-1 | D071 (fixed in part, ADR 018): a dot directory that nobody named is still invisible, and no tool response signals it. "OPEN by decision." | LEDGER.md, D071 | open |
+| DC-2 | D068 (fixed for this repository, not in the product): mast still ignores `.gitignore`, so any project with a large ignored directory of source files has the same exposure. A design decision, not made. | LEDGER.md, D068 | open (design decision not made) |
 
 **Fixed, with no test that pins the fix** (listed separately, as the brief asks. Each row's Fix cell says
 so. These are residual gaps, not open defects):
@@ -153,11 +158,11 @@ Every item the brief named is recorded, at the locations shown:
 
 | Item | Where it is recorded |
 |---|---|
-| D228–D232 | LEDGER.md:71–75 (OPEN); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
+| D228–D232 | LEDGER.md, D228–D232 (five rows, all fixed 2026-10-15 — §4); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
 | D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. All four were **fixed 2026-10-15** (see R-9, R-10, MD-3, MD-4); the markdown pair's pins are in `src/ast/__tests__/markdown-outline.test.ts` and `src/mcp/tools/__tests__/doc-read-tools.test.ts` |
 | D268 | LEDGER.md, by ID. Found 2026-10-15, after this list was assembled — so it appears here and at R-31, not in §6 of the sweep above. See R-31 |
-| D248 remainder (a wrong intermediate re-export hop) | LEDGER.md:55, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
-| D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md:43, Fix cell. See S-1 |
+| D248 remainder (a wrong intermediate re-export hop) | LEDGER.md, D248, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
+| D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md, D260, Fix cell. See S-1 |
 | L7 callback parameters | 0.5.0 TRACKER, row L7 (line 57). See R-17 |
 | L8 unions | 0.5.0 TRACKER, row L8 (line 58). See R-18 |
 | L9 G23 "declared" | 0.5.0 TRACKER, row L9 (line 59). See R-19 |
@@ -167,8 +172,8 @@ Every item the brief named is recorded, at the locations shown:
 
 - **A-1. Tracker says `done`, ledger says `OPEN`.** The 0.5.0 TRACKER lists D178 (line 34), D185 (35),
   D186 (36), D187 (37), D188 (38), D192 (39) and D203 (40) under "TypeScript — open ledger rows" as
-  `done`. The ledger Fix cells for each say `OPEN` or name a residual: LEDGER.md:125, 118, 117, 116,
-  115, 111, 100. I treated the ledger as authoritative and listed each residual above (R-1 to R-7).
+  `done`. The ledger Fix cells for each say `OPEN` or name a residual: LEDGER.md, D178, D185, D186, D187, D188,
+  D192, D203. I treated the ledger as authoritative and listed each residual above (R-1 to R-7).
   The 0.5.0 tracker was not changed, and that is for the user to decide.
 - **A-2. ADR 021 "Not decided" item on worktrees may be already answered.** It says the worktree
   runs "without a watcher" is "a separate change". M7 built exactly that in `e592ea1` (ADR 022). I
