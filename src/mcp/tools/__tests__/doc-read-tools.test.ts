@@ -89,6 +89,16 @@ describe('mast_outline', () => {
     ].join('\n') + '\n');
   });
 
+  // D241: an empty outline read the same as "no Markdown here" for a directory the walk leaves out.
+  it('reports a directory with no walked Markdown file as an error, not an empty outline (D241)', async () => {
+    const response = await call('mast_outline', { paths: ['node_modules/pkg'] });
+
+    expect(response['errors']).toEqual([{
+      path: 'node_modules/pkg',
+      error: 'no .md file under this directory is in the walk; a directory the walk leaves out (node_modules, an exclude pattern, a dot directory not in include_dot_dirs) is not listed, so name its files one by one',
+    }]);
+  });
+
   it('caps directory lines at limit and reports the real total', async () => {
     const response = await call('mast_outline', { paths: ['docs'], limit: 2 });
 

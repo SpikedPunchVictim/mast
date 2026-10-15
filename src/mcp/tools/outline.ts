@@ -14,6 +14,10 @@ import { isMarkdownPath, readMarkdownFile, resolveInsideRoot } from './_markdown
 // of 73 reads of files of 6,000 chars or more, and larger in 10 of 16 under
 // 3,000. That assumes one median section was then needed; s03 could not see
 // which parts were actually used.
+const NO_WALKED_MARKDOWN =
+  'no .md file under this directory is in the walk; a directory the walk leaves out (node_modules, an exclude pattern, ' +
+  'a dot directory not in include_dot_dirs) is not listed, so name its files one by one';
+
 const DESCRIPTION =
   'Outline Markdown without reading it. For a .md file: every heading with its line range and size in characters, ' +
   'plus front matter. For a directory: one line per .md file under it, with its title and status fields. ' +
@@ -51,6 +55,12 @@ export function registerOutlineTool(server: McpServer, ctx: AppContext): void {
             .map((entry) => entry.relativePath)
             .filter((path) => isMarkdownPath(path));
           const files = markdownFiles.filter((path) => path.startsWith(prefix));
+          // An empty outline would read the same for a directory with no Markdown and for one
+          // the walk leaves out, whose files are still outlined when named (D241).
+          if (files.length === 0) {
+            errors.push({ path: requested, error: NO_WALKED_MARKDOWN });
+            continue;
+          }
           directoryFiles += files.length;
           for (const path of files) {
             if (directoryLines >= limit) {
