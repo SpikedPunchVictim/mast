@@ -41,6 +41,7 @@ hypotheses, and unread measurements — and the only one of these files edited i
 | [019](019-2026-10-08-schema-rebuild.md) | 2026-10-08 | An index another version built is rebuilt in place, or refused |
 | [020](020-2026-10-09-resolver-shapes.md) | 2026-10-09 | What a name, a member and an import mean to the call resolver (D115 to D124) |
 | [021](021-2026-10-14-writer-lease.md) | 2026-10-14 | One writer per index, any number of readers |
+| [022](022-2026-10-14-worktree-index.md) | 2026-10-14 | A git worktree gets its own index and no watcher |
 
 ## Reading order — which is not the numbering
 

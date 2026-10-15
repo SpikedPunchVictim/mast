@@ -22,6 +22,10 @@ when the index was built by another schema version.
 
 ### Added
 
+- No file watcher in a git worktree. `mast serve` started in a checkout made by
+  `git worktree add` builds and serves an index of its own but does not watch, even with
+  `--watch`, so a repository with several worktrees runs one watcher instead of one each.
+  Call `mast_reindex` after creating or renaming files there.
 - One writer per index. Only one `mast serve` per state directory runs the startup reindex and
   the file watcher. The others answer reads, run `mast_reindex` when asked, and poll for the
   writer lease every 5 s. When a waiting server takes the lease it catches up with an incremental

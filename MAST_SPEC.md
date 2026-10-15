@@ -1010,6 +1010,14 @@ watcher is closed on stdin close, SIGTERM, and SIGINT; a watcher startup failure
 logs a warning and the server continues without watch — which is what makes the
 default safe: it cannot prevent the server from starting.
 
+**In a git worktree the watcher is off** (M7), with or without `--watch`. A checkout made
+by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `commondir`
+file (a submodule's does not). Such a server still builds and serves an index of its own,
+in its own state directory, and holds that directory's writer lease (ADR 021); only the
+watcher is left out, so a repository with several worktrees runs one watcher, not one per
+worktree. A file created in a worktree is invisible until `mast_reindex` runs, and
+`mast_search` reports it as `unindexed_files` until then.
+
 ---
 
 ### `mast walk [path] [options]`

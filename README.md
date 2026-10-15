@@ -503,6 +503,10 @@ so without a watcher a file created during a session stays invisible to every re
 until something reindexes — and nothing does. A watcher failure (EMFILE, permissions) logs
 a warning and the server keeps serving, so the default cannot stop `serve` from starting.
 
+In a git worktree (`git worktree add`) the watcher is off, even with `--watch`: each
+worktree gets its own index, but a repository runs one watcher, not one per worktree.
+Call `mast_reindex` after creating or renaming files in a worktree.
+
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
 ---

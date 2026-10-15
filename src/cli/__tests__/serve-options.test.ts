@@ -12,11 +12,11 @@ import type { ServeOptions } from '../../mcp/server.js';
 import { registerServeCommand } from '../serve.js';
 
 /** Parse `mast serve <argv>` and return the ServeOptions the command would run. */
-async function parseServe(argv: readonly string[]): Promise<ServeOptions> {
+async function parseServe(argv: readonly string[], inWorktree = false): Promise<ServeOptions> {
   let captured: ServeOptions | null = null;
   const program = new Command();
   program.exitOverride();
-  registerServeCommand(program, async (options) => { captured = options; });
+  registerServeCommand(program, async (options) => { captured = options; }, () => inWorktree);
 
   await program.parseAsync(['node', 'mast', 'serve', ...argv]);
 
@@ -41,6 +41,23 @@ describe('mast serve — watch', () => {
     const options = await parseServe(['--watch']);
 
     expect(options.watch).toBe(true);
+  });
+});
+
+// M7: one watcher per repository, not one per worktree. `--watch` does not
+// override it: the flag is documented as selecting the default, and a config
+// committed with it is shared by every worktree of the repository.
+describe('mast serve — watch in a linked worktree', () => {
+  it('does not watch in a worktree by default', async () => {
+    const options = await parseServe([], true);
+
+    expect(options.watch).toBe(false);
+  });
+
+  it('does not watch in a worktree even when --watch is passed', async () => {
+    const options = await parseServe(['--watch'], true);
+
+    expect(options.watch).toBe(false);
   });
 });
 
