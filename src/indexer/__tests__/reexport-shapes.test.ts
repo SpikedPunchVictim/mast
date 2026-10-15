@@ -1,7 +1,10 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'vitest';
+import { openDatabase } from '../../graph/db.js';
+import { queryBarrelExports, querySymbolByName } from '../../graph/queries.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  configFor,
   editFile,
   expectEdges,
   expectGraphEqualsFullIndex,
@@ -1039,5 +1042,88 @@ describe('a name the stars export with no row of its own', () => {
     });
 
     await expectEdges(dir, []);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D254 — the same rule in the read tools. `queryBarrelExports` lists every file
+// that transitively stars the declaring file without asking whether a file
+// between declares the name, so a barrel that shadows the name is reported as
+// needing an update it does not need, and the files behind it inherit the
+// claim.
+// ---------------------------------------------------------------------------
+
+describe('a star barrel that shadows the name it stars', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('barrel-shadow');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The `Client` rows of the given file, and the id of the one a rename would move. */
+  const clientOf = async (database: ReturnType<typeof openDatabase>, path: string) => {
+    const rows = (await querySymbolByName(database, 'Client')).filter((r) => r.file_path === path);
+    return { ids: rows.map((r) => r.id), fileId: rows[0]?.file_id ?? -1 };
+  };
+
+  it('is not listed, and nothing behind it is either', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': 'export class Client { send(): void {} }\n',
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export class Client { other(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/a-deep.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('leaves a chain that does not shadow the name alone', async () => {
+    writeFiles(dir, {
+      'src/c-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/d-star.ts': STAR('./c-leaf.js'),
+      'src/e-star.ts': STAR('./d-star.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/c-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels.map((b) => `${b.file_path} ${b.via}`)).toEqual([
+        'src/d-star.ts star',
+        'src/e-star.ts star',
+      ]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('stops at a file that re-exports the name by name, not only at a declaration', async () => {
+    writeFiles(dir, {
+      'src/h-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/i-other.ts': 'export class Client { other(): void {} }\n',
+      'src/j-named.ts': `${STAR('./h-leaf.js')}export { Client } from './i-other.js';\n`,
+      'src/k-top.ts': STAR('./j-named.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/h-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
   });
 });

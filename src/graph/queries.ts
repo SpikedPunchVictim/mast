@@ -334,18 +334,36 @@ export async function queryBarrelExports(
     via: 'named' as const,
   }));
 
-  // Star chain: every file that (transitively) `export *`s the declaring file.
+  // Star chain: every file that (transitively) `export *`s the declaring file
+  // and so carries the name on to its own consumers.
+  //
+  // The walk stops at a file that exports the name itself — by declaring it, or
+  // by re-exporting it by name. Such a file's own export shadows what its stars
+  // bring (the rule `resolveThroughStarChain` applies, D242), so it is not a
+  // barrel for the declaring file's name, and nothing behind it inherits that
+  // name from here either (D254). Blocking the file rather than only omitting
+  // it is what stops the propagation.
+  const exportsTheNameItself = () =>
+    db
+      .selectFrom('symbols as s')
+      .select('s.file_id')
+      .where('s.name', '=', symbolName)
+      // A marker row is a named re-export; `is_exported` covers a declaration.
+      .where((eb) => eb.or([eb('s.is_exported', '=', 1), eb('s.kind', '=', 'export')]));
+
   const starRows = await db
     .withRecursive('star_chain', (qb) =>
       qb
         .selectFrom('re_export_files')
         .select('from_file_id as id')
         .where('to_file_id', '=', declaringFileId)
+        .where('from_file_id', 'not in', exportsTheNameItself())
         .union(
           qb
             .selectFrom('re_export_files as rf')
             .innerJoin('star_chain', 'star_chain.id', 'rf.to_file_id')
-            .select('rf.from_file_id as id'),
+            .select('rf.from_file_id as id')
+            .where('rf.from_file_id', 'not in', exportsTheNameItself()),
         ),
     )
     .selectFrom('files as f')
