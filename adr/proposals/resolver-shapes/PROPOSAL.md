@@ -24,6 +24,11 @@ Looked for in `adr/`, `MAST_SPEC.md`, `FINDINGS.md`, `.history/` and the ledger 
    of another version is rebuilt (ADR 019). A column added under 1.4.0 reaches every user
    through that rebuild.
 
+   *(Corrected 2026-10-15, D267: 1.4.0 shipped in 0.5.0 — tag `v0.5.0` on `49ad454`, and its
+   binary reports `schema_version: 1.4.0`. The premise held when this was written and the
+   reasoning still turns on the rebuild; only the tense is now wrong. Left in place rather
+   than rewritten, because a proposal is a record of what was believed at the time.)*
+
 ## D115 — a field with the name of a method above it
 
 **The defect.** `this.m()`, or `c.m()` on a receiver typed as the class, where the class

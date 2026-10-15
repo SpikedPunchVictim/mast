@@ -64,8 +64,13 @@ running `pnpm up`. When a release bumps the schema:
 
 - say so in the release notes, in terms of what the user will experience (a one-off
   reindex, and roughly how long for a large repository);
-- remember that `mast upgrade` reads this and warns automatically, but only for users who
-  run it before upgrading.
+- and do **not** rely on `mast upgrade` to carry it. That check compares the schema of the
+  binary the user is *running* with the schema their index was built under, so a user who
+  has not upgraded yet is told nothing — the binary that would warn them is the one they do
+  not have. It can only warn someone who upgraded first and ran it before serving, which is
+  the wrong way round for the step that matters (D266). The release notes are the only
+  channel that reaches a user before they upgrade, so the first bullet is the load-bearing
+  one.
 
 ## Checklist
 
