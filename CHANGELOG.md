@@ -30,7 +30,9 @@ when the index was built by another schema version.
   the file watcher. The others answer reads, run `mast_reindex` when asked, and poll for the
   writer lease every 5 s. When a waiting server takes the lease it catches up with an incremental
   reindex before it starts watching; a writer that loses the lease stops watching and waits
-  again. Several sessions on one repository no longer run several watchers. `mast_status` names
+  again. A server started with `--no-watch` (or in a worktree) holds the lease only for its
+  startup reindex and never polls for it, so it cannot keep a watching server from watching
+  (D247). Several sessions on one repository no longer run several watchers. `mast_status` names
   the writer (`writer`: pid, start time, versions, and whether the answering server is it),
   from `writer.json` in the state directory. See ADR 021.
 - `mast_outline` and `mast_section`, two MCP tools for reading large Markdown files in parts.
@@ -123,6 +125,11 @@ when the index was built by another schema version.
 
 ### Fixed
 
+- `mast serve` stopped by SIGTERM or SIGINT exited 1 at once (D246). A handler in the lock code
+  ended the process before the server's own shutdown ran, cutting off any index run in flight
+  and leaving `writer.json` and an uncheckpointed `graph.db-wal` behind. A signal now ends the
+  server the way closing stdin does: it waits for the run, releases the lease, closes the
+  database and exits 0. That holds with `--no-watch` too.
 - An index that never read fresh again (D224). A file that left the walk without being deleted
   (an exclude added, a dot directory dropped) and was missing from `file_manifest.json` kept its
   rows, and its symbols, through every incremental run, while `mast status` counted it deleted.

@@ -177,6 +177,20 @@ describe('writer role', () => {
       .toEqual({ starts: ['takeover'], warned: true });
   });
 
+  // D247: a server that will not watch calls stop() before start(). It must make
+  // its one attempt and then never poll, or a later takeover would hold the lease
+  // with no watcher.
+  it('a server stopped before start() makes one attempt and never polls', async () => {
+    const h = harness();
+    h.role.stop();
+
+    await h.role.start();
+    h.lease.available = true;
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+
+    expect({ starts: h.starts, attempts: h.lease.attempts }).toEqual({ starts: [], attempts: 1 });
+  });
+
   it('gives back a lease that a poll acquires after stop() was called', async () => {
     const h = harness();
     await h.role.start();

@@ -11,6 +11,7 @@ import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js'
 import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
 import { leaveWhenWorkIsDone } from './shutdown.js';
+import { deferSignalExitToOwner } from '../store/lock.js';
 import { bootstrapState } from './startup.js';
 import { readIndexStamp } from '../store/index-stamp.js';
 import type { AppContext } from './context.js';
@@ -215,6 +216,31 @@ export interface ServeOptions {
 /** Default interval between writer-lease attempts (ADR 021, decision 3). */
 export const DEFAULT_LEASE_RETRY_MS = 5_000;
 
+/** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
+export interface StartupLeaseOptions {
+  /** `watch` as serve() resolved it: `false` only for an explicit `--no-watch`, or a worktree. */
+  readonly watch: boolean;
+  /** The startup work. Must settle whether or not it succeeded. */
+  readonly startup: Promise<void>;
+  /** Gives the writer lease back for good. Never rejects (see `WriterRole.release`). */
+  readonly release: () => Promise<void>;
+}
+
+/**
+ * A server that will not watch holds the writer lease only for its startup work
+ * (D247). The lease is what decides which server watches (ADR 021), so a
+ * non-watching server that kept it would stop every later watching server from
+ * ever watching, and nothing would index files created after that point.
+ *
+ * Both outcomes release. `startStartupReindex` reports its own failure, and a
+ * failed run is no reason to keep the lease: it is what blocks a watcher. A
+ * watching server is untouched and keeps the lease.
+ */
+export function releaseLeaseAfterStartupIfNotWatching(options: StartupLeaseOptions): void {
+  if (options.watch) return;
+  void options.startup.then(() => options.release(), () => options.release());
+}
+
 /**
  * Run the MAST MCP server.
  *
@@ -320,19 +346,28 @@ export async function serve(options: ServeOptions): Promise<void> {
 
   // ── Step 4: background reindex ────────────────────────────────────────────
 
-  const startStartupReindex = (): void => {
-    void (async () => {
-      try {
-        // Measured AFTER the reindex, in the same background task: a probe run
-        // before it would race the indexer and cache a count that the very next
-        // moment invalidates. On the failure path the correction is the more
-        // important half — the index is behind and nothing else will say so —
-        // which is why it lives in `reindexAndRemeasure`'s `finally`.
-        await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
-      } catch (err) {
-        process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
-      }
-    })();
+  // Resolves once the run has finished, and never rejects: a failure is reported here.
+  const startStartupReindex = async (): Promise<void> => {
+    try {
+      // Measured AFTER the reindex, in the same background task: a probe run
+      // before it would race the indexer and cache a count that the very next
+      // moment invalidates. On the failure path the correction is the more
+      // important half — the index is behind and nothing else will say so —
+      // which is why it lives in `reindexAndRemeasure`'s `finally`.
+      await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
+    } catch (err) {
+      process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
+    }
+  };
+
+  // The startup work of a server that did not take over: the reindex, or
+  // under --no-startup-reindex only a measurement of the drift the user chose to keep.
+  const startStartup = (): Promise<void> => {
+    if (options.noStartupReindex) {
+      freshness.refresh();
+      return Promise.resolve();
+    }
+    return startStartupReindex();
   };
 
   // A server that takes the lease after startup missed every change made while
@@ -362,11 +397,12 @@ export async function serve(options: ServeOptions): Promise<void> {
       if (source === 'takeover') {
         process.stderr.write('[mast] writer: took the writer lease, catching up before watching\n');
         await catchUpAfterTakeover();
-      } else if (options.noStartupReindex) {
-        // No reindex is coming, so measure the drift the user has chosen to keep.
-        freshness.refresh();
       } else {
-        startStartupReindex();
+        releaseLeaseAfterStartupIfNotWatching({
+          watch: options.watch !== false,
+          startup: startStartup(),
+          release: () => writerRole.release(),
+        });
       }
       startWatcher();
     },
@@ -383,34 +419,41 @@ export async function serve(options: ServeOptions): Promise<void> {
   // Attached once, here, rather than when a watcher starts: a takeover's catch-up
   // reindex can be running before any watcher exists, and a client that leaves
   // then must still be waited for, not left to a process that never exits.
-  if (options.watch !== false) {
-    let leaveStarted = false;
-    const leave = (): void => {
-      if (leaveStarted) return;
-      leaveStarted = true;
-      leaving = true;
-      void leaveWhenWorkIsDone({
-        // The role stops polling first, so no attempt takes the lease during the
-        // wait for an index run. The lease is released last, in `closeIndex`, so
-        // no other server starts writing while this one's run is still in flight.
-        stopWatching: async () => {
-          writerRole.stop();
-          await stopWatcher();
-        },
-        isIndexing: isIndexRunInFlight,
-        wait: () => new Promise((resolve) => { setTimeout(resolve, 50); }),
-        closeIndex: async () => {
-          await writerRole.release();
-          await db.destroy();
-        },
-        warn: (message) => process.stderr.write(`${message}\n`),
-        exit: (code) => process.exit(code),
-      });
-    };
-    process.stdin.on('close', leave);
-    process.once('SIGTERM', leave);
-    process.once('SIGINT', leave);
-  }
+  // Attached whether or not the server watches: its startup run is writer work
+  // too, and it must end the same way (D246).
+  let leaveStarted = false;
+  const leave = (): void => {
+    if (leaveStarted) return;
+    leaveStarted = true;
+    leaving = true;
+    void leaveWhenWorkIsDone({
+      // The role stops polling first, so no attempt takes the lease during the
+      // wait for an index run. The lease is released last, in `closeIndex`, so
+      // no other server starts writing while this one's run is still in flight.
+      stopWatching: async () => {
+        writerRole.stop();
+        await stopWatcher();
+      },
+      isIndexing: isIndexRunInFlight,
+      wait: () => new Promise((resolve) => { setTimeout(resolve, 50); }),
+      closeIndex: async () => {
+        await writerRole.release();
+        await db.destroy();
+      },
+      warn: (message) => process.stderr.write(`${message}\n`),
+      exit: (code) => process.exit(code),
+    });
+  };
+  // This leave ends the process in order, so the signal handler in lock.ts must
+  // not exit it first (D246).
+  deferSignalExitToOwner();
+  process.stdin.on('close', leave);
+  process.once('SIGTERM', leave);
+  process.once('SIGINT', leave);
 
+  // A server that will not watch makes one attempt for the lease and never polls.
+  // A poll that later took it would hold it with no watcher, the failure D247
+  // describes. stop() before start() still allows that one attempt.
+  if (options.watch === false) writerRole.stop();
   await writerRole.start();
 }

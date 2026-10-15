@@ -1,0 +1,87 @@
+// SIGTERM/SIGINT while a process holds the structure lock (D246). Kept in its own
+// file because the signal handler is process-wide and installs once per module
+// instance: each test loads a fresh copy of lock.ts, and listeners added during a
+// test are removed afterwards so one test's handler cannot answer another's signal.
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const OPTS = { maxRetries: 3, retryIntervalMs: 20 } as const;
+
+/** Thrown by the mocked process.exit so a test can see the exit without ending the worker. */
+class ExitStub extends Error {}
+
+let dir: string;
+let listenersBefore: { SIGTERM: NodeJS.SignalsListener[]; SIGINT: NodeJS.SignalsListener[] };
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'mast-lock-signal-'));
+  const { initLockMarkers } = await import('../lock.js');
+  initLockMarkers(dir);
+  listenersBefore = { SIGTERM: process.listeners('SIGTERM'), SIGINT: process.listeners('SIGINT') };
+});
+
+afterEach(() => {
+  for (const listener of process.listeners('SIGTERM')) {
+    if (!listenersBefore.SIGTERM.includes(listener)) process.removeListener('SIGTERM', listener);
+  }
+  for (const listener of process.listeners('SIGINT')) {
+    if (!listenersBefore.SIGINT.includes(listener)) process.removeListener('SIGINT', listener);
+  }
+  vi.restoreAllMocks();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/**
+ * Emits `signal` in-process while `withLock` holds the lock, and reports what
+ * happened. `owner` says whether another part of the process owns shutdown.
+ * `process.emit` runs the registered listeners without sending a real signal.
+ */
+async function signalWhileHeld(signal: 'SIGTERM' | 'SIGINT', owner: boolean): Promise<{
+  readonly exitCodes: ReadonlyArray<Parameters<typeof process.exit>[0]>;
+  readonly lockHeldAtSignal: boolean;
+}> {
+  // A cached module keeps its installed-once handler, which the afterEach has removed.
+  vi.resetModules();
+  const { withLock, deferSignalExitToOwner } = await import('../lock.js');
+  const exit = vi.spyOn(process, 'exit').mockImplementation((): never => { throw new ExitStub(); });
+  let lockHeldAtSignal = false;
+  try {
+    await withLock(dir, 'structure', OPTS, async () => {
+      if (owner) deferSignalExitToOwner();
+      try {
+        process.emit(signal);
+      } catch (err) {
+        if (!(err instanceof ExitStub)) throw err;
+      }
+      lockHeldAtSignal = existsSync(join(dir, 'structure.lock'));
+    });
+  } catch {
+    // In the no-owner case the handler removed the lock directory, so withLock's
+    // own release fails. That process was being ended at this point anyway.
+  }
+  return { exitCodes: exit.mock.calls.map(([code]) => code), lockHeldAtSignal };
+}
+
+describe('signal shutdown when another owner ends the process (D246)', () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)(
+    'on %s, neither exits nor removes the held lock directory',
+    async (signal) => {
+      const result = await signalWhileHeld(signal, true);
+
+      expect(result).toEqual({ exitCodes: [], lockHeldAtSignal: true });
+    },
+  );
+});
+
+describe('signal shutdown with no other owner (D246, existing behaviour)', () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)(
+    'on %s, removes the held lock directory and exits 1',
+    async (signal) => {
+      const result = await signalWhileHeld(signal, false);
+
+      expect(result).toEqual({ exitCodes: [1], lockHeldAtSignal: false });
+    },
+  );
+});

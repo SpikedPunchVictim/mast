@@ -184,10 +184,32 @@ export async function acquireLock(
 const heldLockDirs = new Set<string>();
 let signalHandlerInstalled = false;
 
+// Set by an owner that ends the process itself after releasing its locks in
+// order (`mast serve`, via `deferSignalExitToOwner`).
+let signalExitDeferred = false;
+
+/**
+ * Hands SIGTERM/SIGINT shutdown to an owner that releases its locks in order
+ * and then ends the process. Call it before the owner's signal listener can
+ * fire; `mast serve` calls it when it registers its own.
+ *
+ * Why an explicit flag and not `process.listenerCount(signal)`: serve's
+ * listener is a `process.once`, which removes itself before it runs, and it is
+ * registered before this module's handler. By the time this handler runs the
+ * count is zero whether or not an owner exists, so the count cannot tell them apart.
+ */
+export function deferSignalExitToOwner(): void {
+  signalExitDeferred = true;
+}
+
 function installSignalHandlerOnce(): void {
   if (signalHandlerInstalled) return;
   signalHandlerInstalled = true;
-  const onSignal = (): never => {
+  const onSignal = (): void => {
+    // An owner is ending the process and will release these locks itself. A
+    // synchronous exit here would pre-empt it, and removing the directories
+    // would leave its run with no lock while it still writes.
+    if (signalExitDeferred) return;
     // release() is async and can't be awaited in a signal handler, so remove
     // every held lock directory synchronously as a best-effort fallback.
     for (const dir of heldLockDirs) {
