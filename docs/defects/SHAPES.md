@@ -45,7 +45,7 @@ is the per-emit-site duplication CLAUDE.md §5.6 explicitly rejects. It stays a 
 
 ## S-02 — A guard whose condition is right for the case it was written for
 
-**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201, D204, D205, D206, D208, D209, D212, D213, D214, D215, D216, D217, D218, D222, D223, D226, D235, D237, D242, D243, D246, D247, D248, D255, D258, D264. **Rung**: brief — declined for promotion 2026-09-01, reason below.
+**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201, D204, D205, D206, D208, D209, D212, D213, D214, D215, D216, D217, D218, D222, D223, D226, D235, D237, D242, D243, D246, D247, D248, D255, D258, D264, D269. **Rung**: brief — declined for promotion 2026-09-01, reason below.
 
 Not a guard in the wrong *place* — a guard whose predicate is correct for the situation its author
 had in mind and silently wrong for the general one. D019's FTS guard fires on *was this file ever
@@ -56,7 +56,10 @@ everywhere else. D047's probe order is correct for an extensionless `./routes` a
 slash-terminated `./routes/`, where it hands back a sibling file instead of the directory the
 author explicitly asked for. D048's `initialised` guard is correct for "no index here" and blind to
 "an index for a different tree", which produces the same user confusion the guard was written to
-end.
+end. D269 is D019's shape one layer down: the guard that removes a file's FTS rows fires on
+*is there a `files` row*, which is right for every ordinary re-write and skips the one case where
+the row is missing while the rows it must delete are not — the heal path, whose whole purpose is
+that case.
 
 All of them shipped green. In D006 every existing test exercised the half of the input space where
 the guard was correct — the suite was not weak, it was *aimed* at the author's case, because the
@@ -331,7 +334,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".

@@ -516,6 +516,24 @@ async function writePopulatedFileRows(
     .where('path', '=', data.filePath)
     .executeTakeFirst());
 
+  // Whether this file has rows in the index already, which a missing `files` row does not
+  // settle. `chunk_fts` and `identifier_fts` are FTS5 virtual tables: the cascade that
+  // removes `symbols`/`edges`/`imports` with the `files` row does not touch them, so an
+  // index written before D034 could hold a file's FTS rows with no `files` row at all —
+  // the hole `failed-file-retry.test.ts` heals. Their blocks live on the `files` row, so
+  // with no row the only way to find them is `deleteFtsRowidBlock`'s scan of the whole
+  // table. `chunks` carries `file_path` on an index and survives the same cascade, so it
+  // answers for the price of one lookup — but only while it still holds the file's OLD
+  // rows, which is why this is read here and not at the delete below: the chunk write
+  // between them replaces those rows, and after it every new file of a cold index would
+  // answer yes and scan `chunk_fts`.
+  const hasStoredRows = existing !== undefined || (await timed(spans, 'rest', () => trx
+    .selectFrom('chunks')
+    .select('chunk_id')
+    .where('file_path', '=', data.filePath)
+    .limit(1)
+    .executeTakeFirst())) !== undefined;
+
   if (existing !== undefined && existing.mtime > data.mtime) {
     // Logged at WARN, not ERROR — this is a correctly-refused stale write,
     // not a failure (contrast the write-failure ERROR log below). Still
@@ -678,20 +696,27 @@ async function writePopulatedFileRows(
   // can insert FTS rows between them — the same atomicity argument F12 already
   // relies on for the monotonic guard.
   //
+  // `hasStoredRows` rather than `existing !== undefined`: a file with no `files` row but
+  // FTS rows of its own is exactly the hole above, and skipping the delete there left the
+  // old rows to be found beside the new ones — one chunk with two `chunk_fts` rows, which
+  // is the duplication D228 is about and which the dump could not see until D229 (D269).
+  // With no row the block is unknown, and `deleteFtsRowidBlock` falls back to the scan it
+  // was written for.
+  //
   // `skipFtsDeletes` is E1-FTS's arm G, retained because it is the instrument of
   // a completed experiment. It is unconditional and unsafe outside a cold build.
   // Tests `existing` directly rather than via a named boolean so that
   // TypeScript narrows it — the recorded block is read from it below.
-  if (options.skipFtsDeletes !== true && existing !== undefined) {
+  if (options.skipFtsDeletes !== true && hasStoredRows) {
     await timed(spans, 'fts_del', async () => {
       await deleteFtsRowidBlock(
         trx, 'chunk_fts',
-        { lo: existing.chunk_fts_lo, hi: existing.chunk_fts_hi },
+        { lo: existing?.chunk_fts_lo ?? null, hi: existing?.chunk_fts_hi ?? null },
         data.filePath,
       );
       await deleteFtsRowidBlock(
         trx, 'identifier_fts',
-        { lo: existing.ident_fts_lo, hi: existing.ident_fts_hi },
+        { lo: existing?.ident_fts_lo ?? null, hi: existing?.ident_fts_hi ?? null },
         data.filePath,
       );
     });
