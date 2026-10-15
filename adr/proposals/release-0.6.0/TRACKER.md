@@ -70,6 +70,12 @@ header says.
 | R-28 | s68 §4 rank 10, L7-O/P: object-literal argument, and `then()`. | s68 §4, rank 10 (218 / 145, "med") | open |
 | R-29 | s68 §4, not recommended: L7-G/V/N2 generic callbacks and `accessor.get(IFoo)`, about 634 pairs, "high" risk, "not recommended before a generics design". | s68 §4 | open, not recommended by the spike |
 | R-30 | s68 §4, deliberate refusals: L9-LETVAR (685) and L8 narrowing (570). Listed only so the reader knows they are not in the plan. | s68 §4 | not a work item |
+| R-31 | D268: the other caller of `filesBehindStars`, `constantOfTheName`, flattens the star closure and takes a constant thereunder only when the name has exactly one exporter among all the files behind the stars — no depth, no shadowing, so a constant the nearer file exports resolves to nothing. Found 2026-10-15 while fixing D253; `constantTypeOf` shares the helper and the shape. | LEDGER.md, D268 (added 2026-10-15; not in the assembly sweep) | open, added to 0.6.0 by user decision 2026-10-15 |
+
+D253 and D254, listed at R-9 and R-10, were **fixed 2026-10-15** — see their rows in
+`docs/defects/LEDGER.md` for the pins, which are in `src/indexer/__tests__/reexport-shapes.test.ts`.
+Both were the same shape (S-05): D242's shadowing rule, applied to the resolver's candidate query
+and missing from the other arm of that walk and from the read tools' barrel listing.
 
 Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was fixed as D223 in
 0.5.0 (LEDGER.md:80).
@@ -148,7 +154,8 @@ Every item the brief named is recorded, at the locations shown:
 | Item | Where it is recorded |
 |---|---|
 | D228–D232 | LEDGER.md:71–75 (OPEN); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
-| D253, D254, D255, D257 | LEDGER.md:50, 49, 48, 46 (OPEN); 0.5.0 TRACKER R4 row: deferred to 0.5.1 by the user |
+| D253, D254, D255, D257 | LEDGER.md, by ID; the 0.5.0 TRACKER R4 row deferred them to 0.5.1 by user decision. D253 and D254 were **fixed 2026-10-15** (see R-9, R-10); D255 and D257 are still open |
+| D268 | LEDGER.md, by ID. Found 2026-10-15, after this list was assembled — so it appears here and at R-31, not in §6 of the sweep above. See R-31 |
 | D248 remainder (a wrong intermediate re-export hop) | LEDGER.md:55, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
 | D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md:43, Fix cell. See S-1 |
 | L7 callback parameters | 0.5.0 TRACKER, row L7 (line 57). See R-17 |
