@@ -1,0 +1,175 @@
+# 0.5.1 — work deferred from 0.5.0, and what is still open
+
+Assembled 2026-10-15 at HEAD `e5c1d00` (`chore(release): 0.5.0`). This is an **enumeration**, not a
+plan: no priorities, estimates or order are set here. Where the spike that diagnosed an item ranked
+it, the ranking is quoted as the spike's, not as this file's.
+
+## How the list was assembled
+
+Every line below was found by one of these, and each hit was opened:
+
+1. `grep -rn "0\.5\.1" adr docs FINDINGS.md CHANGELOG.md README.md MAST_SPEC.md`. Hits are only in
+   `adr/` (ADR 022; `release-0.5.0/TRACKER.md`; `checker-widening/EVAL.md:698`; the s68 `findings.txt`).
+   `FINDINGS.md`, `CHANGELOG.md`, `README.md`, `MAST_SPEC.md` and `docs/` contain no 0.5.1 text, so
+   nothing is recorded there as deferred.
+2. Every `docs/defects/LEDGER.md` row, its "Fix + pin" cell (column 9) read with `awk` on `|`, and
+   checked for `OPEN`, `in part`, `still open` and `unpinned`. Ten rows have escaped `\|` in a cell
+   and so do not split cleanly; they were checked by whole-line grep, which found D199 and D202
+   (both fixed, unpinned) and nothing else open.
+3. ADR 021 "Not decided here" (lines 123–129), and ADR 022 "Not decided here" (from line 50), read in full.
+4. The known items the brief names, each located (see the "Confirmed present" column).
+5. The ranked 0.5.1 plan in `checker-widening/spikes/s68-l7-l9-diagnosis/findings.txt` §4 (lines
+   249–279), read in full, because the 0.5.0 tracker summarises it and drops some ranks.
+
+The shell was zsh, where unquoted `--include=` globs fail; the greps were run under `bash -c`.
+
+Status values: `open` (nothing in the tree closes it). For the "fixed, unpinned" table, `open` means
+the fix exists and no test pins it. Items listed as `open` with a note that a 0.5.0 tracker row says
+`done` are in §4 as conflicts; the ledger is treated as authoritative, as the 0.5.0 tracker's own
+header says.
+
+## 1. Resolver (TypeScript)
+
+| # | Item | Confirmed present in | Status |
+|---|---|---|---|
+| R-1 | D178 residual: a value the file declares is read as the type-only import of the same name. The extractor does not record type-only imports, and the writer does not say it either. | LEDGER.md:125, Fix cell "OPEN … Unpinned" | open (see §4) |
+| R-2 | D185 residual: an awaited receiver with no chain. The extractor drops the `await` before any type is known. | LEDGER.md:118 | open (see §4) |
+| R-3 | D186: a method a module augmentation in another file adds to a class is not seen. The walk reads the owner's rows in the owner's file only. | LEDGER.md:117 | open (see §4) |
+| R-4 | D187 residual: a destructured parameter annotated with an intersection, and a parameter or field typed that way. | LEDGER.md:116 | open (see §4) |
+| R-5 | D188 residual: a JSDoc cast written inside the chain itself, and a constant whose `@type` comment sits before its declaration. | LEDGER.md:115 | open (see §4) |
+| R-6 | D192: an overload a module augmentation adds to a function is not seen. | LEDGER.md:111, Fix cell "OPEN" | open (see §4) |
+| R-7 | D203 residual: the scorecard's reference size varies between runs over one corpus. Filed here because its fix sits in the same rule. | LEDGER.md:100, Fix cell "OPEN" | open (see §4) |
+| R-8 | D181 residual: `.mjs` and `.cjs` are not covered, since `languageFromExt` calls them TypeScript. | LEDGER.md:122, "(unpinned)" | open |
+| R-9 | D253: the D189 rowless check in `resolveThroughStarChain` is the arm of D242 that was not fixed. | LEDGER.md:50, Fix cell "OPEN"; 0.5.0 TRACKER R4 row says deferred to 0.5.1 by the user | open |
+| R-10 | D254: `mast_rename_impact` lists star barrels for a name they shadow (`queryBarrelExports`). | LEDGER.md:49, Fix cell "OPEN"; TRACKER R4 row | open |
+| R-11 | L1 left: 17 inherited fields. Initializers that write a name in their arguments are deliberately not read. | 0.5.0 TRACKER, lacking-edges table, row L1 | open (no 0.5.1 decision recorded) |
+| R-12 | L2 left: 362 pairs, led by `IActiveCodeEditor.getSelections` / `getPosition` / `getSelection`. | 0.5.0 TRACKER, row L2 | open (no 0.5.1 decision recorded) |
+| R-13 | L3 left: 408 pairs. `this` and `super` of a local class (a product decision), generic returns, callback parameters. | 0.5.0 TRACKER, row L3 | open (no 0.5.1 decision recorded) |
+| R-14 | L4 remainder: about 350 pairs reach an object type literal through another declaration and need its members stored under an owner. `{…} \| undefined` is not read. | 0.5.0 TRACKER, row L4: "Both are left for 0.5.1" | open, deferred to 0.5.1 |
+| R-15 | L5: a top-level constant's initializer (G06), 836 pairs, 817 of them `createDecorator`. Needs a symbol kind for a constant, which the tracker calls too wide for 0.5.0. | 0.5.0 TRACKER, row L5; user decision 2026-10-14 | open, deferred to 0.5.1 |
+| R-16 | L6 remainder: 20 pairs. Calling a property whose annotation is a function type (11 pairs, at most about 7 gained). | 0.5.0 TRACKER, row L6: "a 0.5.1 candidate" | open |
+| R-17 | L7, callback parameters: 3,620 pairs. Needs function-typed parameter signatures and `Event` type arguments stored. Generic inference stays out. | 0.5.0 TRACKER, row L7; s68 `findings.txt` §5 | open, deferred to 0.5.1 |
+| R-18 | L8, unions: 1,197 pairs where a union is reached through a property, an element or a declared union return (F2). 570 sit under a narrowing test and stay lacking by design. | 0.5.0 TRACKER, row L8; s68 §5 | open, deferred to 0.5.1 |
+| R-19 | L9, G23 "declared": 3,857 pairs. Named causes listed in the tracker; about 415 unexplained. | 0.5.0 TRACKER, row L9; s68 §5 | open, deferred to 0.5.1 |
+| R-20 | s68 §4 rank 2, L9-THIS: `const that = this` used across a function boundary. | s68 `findings.txt` §4, rank 2 (158 pairs, risk "low") | open |
+| R-21 | s68 §4 rank 3, L9-CAST: `const x = e as C` constants. | s68 §4, rank 3 (124 pairs, "low") | open |
+| R-22 | s68 §4 rank 4, L7-E: `Event<X>` listener callback parameter. | s68 §4, rank 4 (492, "low") | open |
+| R-23 | s68 §4 rank 5, L8-F2: a union at the end of a chain (declared union return, property, local constant from a call). | s68 §4, rank 5 (1,197, "low-med") | open |
+| R-24 | s68 §4 rank 6, L9-NS: namespace imports, `ns.T`, `ns.Cls.m()`, `Ns.flag.m()`. Shares work with G09. | s68 §4, rank 6 (564, "low") | open |
+| R-25 | s68 §4 rank 7, L7-D: callback parameter of a method or function that declares a concrete function-typed parameter. | s68 §4, rank 7 (439 + 161, "low-med") | open |
+| R-26 | s68 §4 rank 8, L7-A: array-style callbacks with a written array outer receiver. | s68 §4, rank 8 (506; 1,455 if the outer receiver is itself resolved through chains) | open |
+| R-27 | s68 §4 rank 9, L9-ELEM/FOROF: element-access and for-of receivers. | s68 §4, rank 9 (861, "low") | open |
+| R-28 | s68 §4 rank 10, L7-O/P: object-literal argument, and `then()`. | s68 §4, rank 10 (218 / 145, "med") | open |
+| R-29 | s68 §4, not recommended: L7-G/V/N2 generic callbacks and `accessor.get(IFoo)`, about 634 pairs, "high" risk, "not recommended before a generics design". | s68 §4 | open, not recommended by the spike |
+| R-30 | s68 §4, deliberate refusals: L9-LETVAR (685) and L8 narrowing (570). Listed only so the reader knows they are not in the plan. | s68 §4 | not a work item |
+
+Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was fixed as D223 in
+0.5.0 (LEDGER.md:80).
+
+## 2. Markdown
+
+| # | Item | Confirmed present in | Status |
+|---|---|---|---|
+| MD-1 | M5: a pointer-sized answer for doc lookups in `mast_search`. A `locate` answer is larger than the shell's grep in 131 of 137 calls of 300–1,000 chars and wins only above about 4K. Redesign from s03 (context lines, broad searches only). | 0.5.0 TRACKER, row M5 (line 25): deferred to 0.5.1 by user decision 2026-10-14 | open, deferred to 0.5.1 |
+| MD-2 | M8: a `PreToolUse` nudge on Bash, narrow. Spike first, to measure whether it saves time or tokens at all. Built only if the spike shows a saving. | 0.5.0 TRACKER, row M8 (line 28): deferred 2026-10-15 | open, deferred to 0.5.1 |
+| MD-3 | D257: a heading whose text starts with `#` cannot be fetched by that text (`findHeading`). | LEDGER.md:46, Fix cell "OPEN"; 0.5.0 TRACKER R4 row | open, deferred to 0.5.1 |
+| MD-4 | D255: the D237 ambiguity hint can name the request that was just ambiguous, or one that the tool cannot resolve. | LEDGER.md:48, Fix cell "OPEN"; 0.5.0 TRACKER R4 row | open, deferred to 0.5.1 |
+
+## 3. Serve, writer lease and worktrees
+
+| # | Item | Confirmed present in | Status |
+|---|---|---|---|
+| S-1 | D260 remainder: after exit 0, a `--no-watch` server that lost the lease leaves `writer.json` (naming the pid) and `writer.lock` behind. The lost holder no longer owns them and does not remove them. | LEDGER.md:43, Fix cell "Still left behind after exit 0" | open |
+| S-2 | ADR 021, "Not decided": a writer running old code (the pid 31197 case) keeps the lease. A guard that makes such a writer stand down is a follow-up. | ADR 021:125–127; the pid case also in `adr/proposals/graph-reference/spikes/RESULTS.md:174` | open |
+| S-3 | ADR 021, "Not decided": worktrees get their own state directory and so their own lease. That they run without a watcher is "a separate change". | ADR 021:128–129. **See §4, item A-2**: M7 built the no-watch worktree in `e592ea1` | ambiguous, see §4 |
+| S-4 | M7, open: a subagent that Claude Code puts in a worktree uses its parent's server, which points at the main checkout (inferred from how MCP servers are configured, not measured). | 0.5.0 TRACKER, row M7 (line 27); ADR 022, "Not decided here" (line 52) | open |
+| S-5 | M7, open: seeding a worktree's index by cloning the main checkout's needs a content-hash skip first. Measured on nest: 8.4 s against 6.5 s for a full index. "Deferred to 0.5.1 at the earliest." | ADR 022:22–25; 0.5.0 TRACKER, row M7 | open, deferred to 0.5.1 at the earliest |
+| S-6 | ADR 022, "Not decided": a state directory given as an absolute path, or one outside the worktree, makes the worktree's server index into another checkout's index. Not guarded. | ADR 022, "Not decided here" (line 55 onward) | open |
+| S-7 | D158 remainder: one open file per indexed file, so several servers on a large repository can fill the descriptor table again. Nothing counts or reports what a watch holds. One recursive watch is in reserve behind a spike. | LEDGER.md:145, Fix cell "Fixed in part … Still open" | open |
+
+## 4. Scorecard and eval-suite
+
+| # | Item | Confirmed present in | Status |
+|---|---|---|---|
+| SC-1 | D248 remainder: a wrong middle hop. The `(1,3)` mutation (`src/index.ts:helper` goes straight to `lib.ts:helper`) is not a cycle, and a line item keyed on the end cannot see it. The scorer before D225 did not see it either. | LEDGER.md:55, Fix cell "Still open". The 0.5.0 TRACKER R4 row says "D248 (the cycle part)" is fixed | open |
+| SC-2 | D228: `replay-check` compares two dumps as sets, so an incremental run that leaves a row twice passes. | LEDGER.md:75, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
+| SC-3 | D229: `dumpGraph` reads a subset of the tables the tools read, while `replay-check` says it sees every stored row. | LEDGER.md:74, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
+| SC-4 | D230: the Markdown check's reference reading shares its heading rule with the chunker it checks, so the check cannot disagree with it on that rule. | LEDGER.md:73, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
+| SC-5 | D231: `eval-suite/GRAPH-SCORECARD.md` says a key with more than one row is `unjudged`. The edges are judged, under `key@line`. | LEDGER.md:72, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
+| SC-6 | D232: two eval-suite checks are green over an empty set. `markdown-boundaries.mjs` on a directory with no `.md` prints `0 md files, 0 differ`. | LEDGER.md:71, Fix cell "OPEN"; TRACKER R4 row | open, deferred to 0.5.1 |
+| SC-7 | D203 residual: over the same `corpus_hash` and `scored_typescript_files` (1,281), one card had `program_source_files` 1,337 and reference 4,400, where three others had 1,451 and 4,403. The card does not show it. | LEDGER.md:100, Fix cell "OPEN". **See §4, item A-1**: TRACKER row D203 says `done` | open |
+
+## 5. Docs, config and unpinned fixes
+
+| # | Item | Confirmed present in | Status |
+|---|---|---|---|
+| DC-1 | D071 (fixed in part, ADR 018): a dot directory that nobody named is still invisible, and no tool response signals it. "OPEN by decision." | LEDGER.md:231 | open |
+| DC-2 | D068 (fixed for this repository, not in the product): mast still ignores `.gitignore`, so any project with a large ignored directory of source files has the same exposure. A design decision, not made. | LEDGER.md:235 | open (design decision not made) |
+
+**Fixed, with no test that pins the fix** (listed separately, as the brief asks. Each row's Fix cell says
+so. These are residual gaps, not open defects):
+
+| ID | What is unpinned (quoted from its Fix cell) | Ledger line | Status |
+|---|---|---|---|
+| D039 | "The CLI print line is unpinned" | 264 | open (no test) |
+| D046 | "nothing tests README prose" | 257 | open (no test) |
+| D047 | residual "unpinned and named" | 256 | open (no test) |
+| D050 | "Unpinned, and the gap is named" | 253 | open (no test) |
+| D057 | "Unpinned — a documented figure remains unchecked" | 246 | open (no test) |
+| D059 | "Unpinned prose" | 244 | open (no test) |
+| D099 | "nothing checks a section reference inside the spec" | 204 | open (no test) |
+| D136 | "nothing reads a spec sentence against the behaviour" | 167 | open (no test) |
+| D147 | "Unpinned by a test of its own" | 156 | open (no test) |
+| D160 | "nothing compares the watcher's rule with" | 143 | open (no test) |
+| D161 | "the time itself, since no test watches a …" | 142 | open (no test) |
+| D181 | `.mjs` and `.cjs` not covered (see R-8) | 122 | open (no test) |
+| D196 | star lookups: "fixed, unpinned" (three parameters, no test with that many files) | 107 | open (no test) |
+| D199 | "no test times it" (found by whole-line grep) | 104 | open (no test) |
+| D202 | "nothing tests a test's limit" (found by whole-line grep) | 101 | open (no test) |
+| D220 | "a comment has no test" | 83 | open (no test) |
+| D235 | "The older-index wording is unpinned" (the newer-index branch is pinned) | 68 | open (no test) |
+| D238 | "nothing compares README's config table …" | 65 | open (no test) |
+| D239 | text-only fix, "Unpinned" | 64 | open (no test) |
+| D261 | documentation, "Unpinned: documentation" | 42 | open (no test) |
+| D262 | documentation, "Unpinned: documentation" | 41 | open (no test) |
+
+## 6. Known items, checked
+
+Every item the brief named is recorded, at the locations shown:
+
+| Item | Where it is recorded |
+|---|---|
+| D228–D232 | LEDGER.md:71–75 (OPEN); 0.5.0 TRACKER R4 row (line 160): deferred to 0.5.1 |
+| D253, D254, D255, D257 | LEDGER.md:50, 49, 48, 46 (OPEN); 0.5.0 TRACKER R4 row: deferred to 0.5.1 by the user |
+| D248 remainder (a wrong intermediate re-export hop) | LEDGER.md:55, Fix cell "Still open": the `(1,3)` mutation. See SC-1 |
+| D260 remainder (`writer.json` and `writer.lock` after a lost lease) | LEDGER.md:43, Fix cell. See S-1 |
+| L7 callback parameters | 0.5.0 TRACKER, row L7 (line 57). See R-17 |
+| L8 unions | 0.5.0 TRACKER, row L8 (line 58). See R-18 |
+| L9 G23 "declared" | 0.5.0 TRACKER, row L9 (line 59). See R-19 |
+| ADR 021 "Not decided here" | ADR 021:123–129. See S-2 and S-3 |
+
+## 7. Conflicts and ambiguities
+
+- **A-1. Tracker says `done`, ledger says `OPEN`.** The 0.5.0 TRACKER lists D178 (line 34), D185 (35),
+  D186 (36), D187 (37), D188 (38), D192 (39) and D203 (40) under "TypeScript — open ledger rows" as
+  `done`. The ledger Fix cells for each say `OPEN` or name a residual: LEDGER.md:125, 118, 117, 116,
+  115, 111, 100. I treated the ledger as authoritative and listed each residual above (R-1 to R-7).
+  The 0.5.0 tracker was not changed, and that is for the user to decide.
+- **A-2. ADR 021 "Not decided" item on worktrees may be already answered.** It says the worktree
+  runs "without a watcher" is "a separate change". M7 built exactly that in `e592ea1` (ADR 022). I
+  did not check whether the ADR author meant something beyond it. S-3 is listed as ambiguous, not open.
+- **A-3. Leftover pairs with no release decision.** L1, L2 and L3 record what is left (17, 362 and 408),
+  but no decision in the tracker says whether they go to 0.5.1. I did not assign them.
+- **A-4. The s68 plan's ranks are not reconciled with the tracker.** The tracker's L7–L9 rows summarise
+  the plan; R-20 to R-29 are the items it drops or merges. I did not verify the pair counts, which
+  the spike marks as upper bounds with inferred risk.
+- **A-5. Stale statement in a proposal.** `adr/proposals/resolver-shapes/PROPOSAL.md:23` says "Schema
+  1.4.0 is not released". It was released in 0.5.0. Not an item for 0.5.1; left as a dated proposal.
+
+## 8. Not checked
+
+- Whether any row in the ledger that I marked `Fixed` is wrong. This file lists only what the rows say
+  is open, partial or unpinned.
+- The 0.5.0 tracker's own statements, beyond the rows cited (for example the R1 accepted pairs).
+- `FINDINGS.md` §1 and §3, which the repo's CLAUDE.md says to read before any pre-registration. This
+  file is not a pre-registration, and I did not read them.
