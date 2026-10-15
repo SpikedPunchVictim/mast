@@ -27,10 +27,40 @@ import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
 export type InstallKind = 'local' | 'global' | 'source';
 export type PackageManager = 'pnpm' | 'npm' | 'yarn';
 
+/** Just the part of a `Response` this module reads, so a test can supply one without a cast. */
+export interface RegistryResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+}
+
+/**
+ * Just the part of `fetch` this module uses, injected for the same reason `LatestVersionLookup`
+ * is: a test must be able to drive the request *and* its reply. Stubbing only the reply is how
+ * the request went unchecked for a whole release (D265). `headers` is a plain mutable record
+ * rather than `readonly` because that is what `HeadersInit` accepts.
+ */
+export type RegistryFetch = (
+  url: string,
+  init: { headers: Record<string, string>; signal: AbortSignal },
+) => Promise<RegistryResponse>;
+
+/**
+ * What the registry said about the latest release. The three cases are kept apart because two of
+ * them call for opposite responses: `unreachable` is the user's network and theirs to fix,
+ * `refused` is a request mast built wrong and ours to fix. Collapsing them into one `null` is
+ * what made D265 invisible — every user was told their network was down, on every run (S-11).
+ */
+export type LatestVersion =
+  | { readonly kind: 'version'; readonly version: string }
+  | { readonly kind: 'unreachable' }
+  /** The registry answered, and the answer carried no version. `status` is what to report. */
+  | { readonly kind: 'refused'; readonly status: number };
+
 export interface UpgradeFacts {
   readonly current: string;
-  /** `null` when the registry could not be reached — never conflated with "current". */
-  readonly latest: string | null;
+  /** What the registry said. Never conflated with "current" — see `LatestVersion`. */
+  readonly latest: LatestVersion;
   readonly installKind: InstallKind;
   readonly packageManager: PackageManager;
   readonly currentSchema: string;
@@ -85,13 +115,20 @@ export function upgradeCommandFor(kind: InstallKind, pm: PackageManager): string
 export function buildUpgradeReport(f: UpgradeFacts): string {
   const out: string[] = [`${PACKAGE_NAME} ${f.current}`, ''];
 
-  if (f.latest === null) {
+  if (f.latest.kind === 'unreachable') {
     out.push('Could not reach the npm registry, so the latest version is unknown.',
              `When you do upgrade:  ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
-  } else if (compareVersions(f.current, f.latest) >= 0) {
-    out.push(`Up to date — ${f.latest} is the latest release.`, '');
+  } else if (f.latest.kind === 'refused') {
+    // D265. The registry answered, so this is not the user's network and not something they can
+    // work around by waiting. Naming it as ours is the difference between a bug report and a
+    // mystery, and the status is the one fact that makes the next occurrence diagnosable.
+    out.push(`The npm registry answered HTTP ${f.latest.status} to the version lookup, so the latest version is unknown.`,
+             'That is a bug in mast rather than a problem on your machine: the request it builds is one this registry refuses. Please report it.',
+             `When you do upgrade:  ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
+  } else if (compareVersions(f.current, f.latest.version) >= 0) {
+    out.push(`Up to date — ${f.latest.version} is the latest release.`, '');
   } else {
-    out.push(`${f.current} → ${f.latest} available`, '',
+    out.push(`${f.current} → ${f.latest.version} available`, '',
              `  installed as:  ${f.installKind === 'local' ? 'project dependency' : f.installKind === 'global' ? 'global install' : 'source checkout'} (${f.packageManager})`,
              `  run:           ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
   }
@@ -140,21 +177,36 @@ function afterUpgradingLines(i: InstalledArtifacts): string[] {
 }
 
 /** Registry lookup, injected so tests never depend on the network. */
-export type LatestVersionLookup = () => Promise<string | null>;
+export type LatestVersionLookup = () => Promise<LatestVersion>;
 
-export const fetchLatestFromNpm: LatestVersionLookup = async () => {
+const LATEST_URL = `https://registry.npmjs.org/${PACKAGE_NAME}/latest`;
+
+/**
+ * The registry answers `/latest` with a single version manifest. The abbreviated packument type
+ * (`application/vnd.npm.install-v1+json`) is accepted on the *full packument* URL, and npmjs.org
+ * answers **406** to it on this path — which is what D265 was: the lookup read that 406 as an
+ * unreachable registry and said so on every run.
+ */
+export const fetchLatestFromNpm = async (doFetch: RegistryFetch = fetch): Promise<LatestVersion> => {
+  let res: RegistryResponse;
   try {
-    const res = await fetch(`https://registry.npmjs.org/${PACKAGE_NAME}/latest`, {
-      headers: { accept: 'application/vnd.npm.install-v1+json' },
+    res = await doFetch(LATEST_URL, {
+      headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return null;
-    return (await res.json() as { version?: string }).version ?? null;
   } catch {
-    // Offline, proxied, or unpublished. The report handles null honestly; a thrown
-    // error here would make `mast upgrade` useless exactly when it is most wanted.
-    return null;
+    // Offline, proxied, DNS, or the 5s cap — no answer from the registry. A thrown error here
+    // would make `mast upgrade` useless exactly when it is most wanted, so it is a value.
+    return { kind: 'unreachable' };
   }
+  // An answer, but not one carrying a version: a refused request, a registry fault, or a body
+  // that is not what it claims. All are reported with their status rather than guessed at.
+  if (!res.ok) return { kind: 'refused', status: res.status };
+  const body: unknown = await res.json().catch(() => null);
+  if (typeof body === 'object' && body !== null && 'version' in body && typeof body.version === 'string') {
+    return { kind: 'version', version: body.version };
+  }
+  return { kind: 'refused', status: res.status };
 };
 
 function detectPackageManager(): PackageManager {

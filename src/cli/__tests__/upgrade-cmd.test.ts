@@ -6,8 +6,8 @@ import { findInstalledArtifacts, NO_INSTALLED_ARTIFACTS, type InstalledArtifacts
 import { BEGIN_MARKER } from '../skill-install.js';
 import { readFileOrNull } from '../installed-artifacts.js';
 import {
-  detectInstallKind, upgradeCommandFor, compareVersions, buildUpgradeReport,
-  type InstallKind, type UpgradeFacts,
+  detectInstallKind, upgradeCommandFor, compareVersions, buildUpgradeReport, fetchLatestFromNpm,
+  type InstallKind, type UpgradeFacts, type RegistryResponse,
 } from '../upgrade-cmd.js';
 
 describe('compareVersions', () => {
@@ -52,13 +52,13 @@ describe('upgradeCommandFor', () => {
 });
 
 const FACTS = (over: Partial<UpgradeFacts> = {}): UpgradeFacts => ({
-  current: '0.1.0', latest: '0.2.0', installKind: 'local', packageManager: 'pnpm',
+  current: '0.1.0', latest: { kind: 'version', version: '0.2.0' }, installKind: 'local', packageManager: 'pnpm',
   currentSchema: '1.3.0', indexedSchema: '1.3.0', chunkCount: 152969, installed: NO_INSTALLED_ARTIFACTS, ...over,
 });
 
 describe('buildUpgradeReport', () => {
   it('says so plainly when already current', () => {
-    expect(buildUpgradeReport(FACTS({ latest: '0.1.0' }))).toMatch(/up to date|current/i);
+    expect(buildUpgradeReport(FACTS({ latest: { kind: 'version', version: '0.1.0' } }))).toMatch(/up to date|current/i);
   });
 
   it('shows both versions and the command when behind', () => {
@@ -112,9 +112,84 @@ describe('buildUpgradeReport', () => {
    * check failed would be a lie in the dangerous direction.
    */
   it('reports an unknown latest version as unknown, never as up to date', () => {
-    const out = buildUpgradeReport(FACTS({ latest: null }));
+    const out = buildUpgradeReport(FACTS({ latest: { kind: 'unreachable' } }));
     expect(out).toMatch(/could not|unknown|unavailable/i);
     expect(out).not.toMatch(/up to date/i);
+  });
+});
+
+const REPLY = (status: number, body: unknown): RegistryResponse => ({
+  ok: status >= 200 && status < 300, status, json: async () => body,
+});
+
+/**
+ * D265. The abbreviated packument type is valid for the full packument URL, and npmjs.org
+ * answers **406** to it on `/latest` (measured 2026-10-15: `/@spikedpunch/mast/latest` with
+ * `application/vnd.npm.install-v1+json` → 406, empty body; the same URL with `application/json`
+ * → 200). The lookup read that 406 as "the registry is unreachable", so the release-notes
+ * warning and the whole reason this command exists were dead on every run, for every user.
+ *
+ * These tests drive the *request* as well as the reply. Stubbing only the reply is what let
+ * this ship (S-09: a fixture no real server would ever answer).
+ */
+describe('fetchLatestFromNpm', () => {
+  it('asks /latest for JSON, not for the abbreviated packument type the registry refuses (D265)', async () => {
+    const sent: { url?: string; accept?: string } = {};
+    await fetchLatestFromNpm(async (url, init) => {
+      sent.url = url;
+      sent.accept = init.headers['accept'];
+      return REPLY(200, { version: '0.5.0' });
+    });
+
+    expect(sent.url).toBe('https://registry.npmjs.org/@spikedpunch/mast/latest');
+    expect(sent.accept).toBe('application/json');
+  });
+
+  it('reads the version out of the reply', async () => {
+    expect(await fetchLatestFromNpm(async () => REPLY(200, { version: '0.5.0' }))).toEqual({
+      kind: 'version', version: '0.5.0',
+    });
+  });
+
+  /**
+   * D265, the half that made it invisible: `!res.ok` collapsed "the registry refused the
+   * request we built" (ours to fix) into "we could not reach the registry" (the user's
+   * network). Opposite actions, one message — S-11. A non-OK status must be reported as
+   * what it is, status and all, so the next refusal is a bug report rather than a mystery.
+   */
+  it('reports a non-OK status as the registry refusing, not as unreachable (D265)', async () => {
+    expect(await fetchLatestFromNpm(async () => REPLY(406, {}))).toEqual({
+      kind: 'refused', status: 406,
+    });
+  });
+
+  it('reports a thrown transport error as unreachable', async () => {
+    expect(await fetchLatestFromNpm(async () => { throw new Error('ENOTFOUND'); })).toEqual({
+      kind: 'unreachable',
+    });
+  });
+
+  it('reports a 200 carrying no version as refused rather than inventing one', async () => {
+    expect(await fetchLatestFromNpm(async () => REPLY(200, { nope: true }))).toEqual({
+      kind: 'refused', status: 200,
+    });
+  });
+});
+
+describe('buildUpgradeReport: a registry that answered', () => {
+  it('does not blame the user\'s network when the registry refused the request (D265)', async () => {
+    const latest = await fetchLatestFromNpm(async () => REPLY(406, {}));
+
+    const out = buildUpgradeReport({ ...FACTS(), latest });
+
+    expect(out).not.toMatch(/could not reach the npm registry/i);
+    expect(out).toContain('406');
+  });
+
+  it('says the unknown version is mast\'s own bug, not something to work around (D265)', async () => {
+    const latest = await fetchLatestFromNpm(async () => REPLY(500, {}));
+
+    expect(buildUpgradeReport({ ...FACTS(), latest })).toMatch(/bug in mast/i);
   });
 });
 
