@@ -3,15 +3,11 @@ import { cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ResolvedConfig } from '../store/config.js';
 import { writeStateConfig } from '../store/config.js';
-import { initLockMarkers, withLock } from '../store/lock.js';
-import { markIndexCleared } from '../indexer/index.js';
+import { initLockMarkers } from '../store/lock.js';
 import { NewerIndexError, readIndexStamp } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 
 export { clearDerivedState };
-
-/** Startup must not hang on a busy index: one attempt, then leave it to the reindex. */
-const STARTUP_CLEAR_LOCK = { maxRetries: 0, retryIntervalMs: 100, caller: 'startup-clear' } as const;
 
 /** Default location of the Docker-baked seed index (§13.8). */
 const DEFAULT_SEED_PATH = '/opt/mast-seed';
@@ -73,9 +69,8 @@ export interface BootstrapResult {
  *   (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion", decision 3).
  * Step 2 — enforce the schema-version guard: if the on-disk `index.json` was
  *   written by an older `schema_version` (including a seed baked against an
- *   old schema, §13.8.2) or cannot be read, empty the index inside `graph.db`
- *   and request a full rebuild. The stamp keeps the old version's name until
- *   that rebuild writes its own.
+ *   old schema, §13.8.2) or cannot be read, request a full rebuild. The index
+ *   is left as it is: the writer's rebuild empties it (D243).
  *
  * @throws NewerIndexError when `index.json` names a newer schema version; the
  * index is left as it is.
@@ -99,24 +94,15 @@ export async function bootstrapState(
   // the only thing that ever clears these orphans.
   cleanupOrphanedVectorState(config.resolved_state_dir);
 
-  // Step 2.
+  // Step 2. Only the writer may empty the index, and startup runs in every
+  // server before the role is decided: a reader that emptied it here did so
+  // under a writer rebuilding it (D243). The writer's startup run, which a
+  // full reindex request makes, empties it under the structure lock itself
+  // (`runIndex`), and until then every read refuses the rows
+  // (`assertIndexOfThisVersion`).
   const stamp = readIndexStamp(config.resolved_state_dir);
   if (stamp.kind === 'newer') throw new NewerIndexError(config.resolved_state_dir, stamp.meta.schema_version);
-  if (stamp.kind === 'older' || stamp.kind === 'unreadable') {
-    try {
-      await withLock(config.resolved_state_dir, 'structure', STARTUP_CLEAR_LOCK, () => {
-        clearDerivedState(config.resolved_state_dir);
-        if (stamp.kind === 'older') markIndexCleared(config.resolved_state_dir, stamp.meta);
-        return Promise.resolve();
-      });
-    } catch (err) {
-      // Another process holds the lock or is writing. The index stays as the
-      // old version left it, and so does its stamp, so the reindex this
-      // return value asks for clears it under the lock itself.
-      process.stderr.write(`[mast] startup: could not empty the index another version built: ${String(err)}\n`);
-    }
-    return { needsFullReindex: true };
-  }
+  if (stamp.kind === 'older' || stamp.kind === 'unreadable') return { needsFullReindex: true };
 
   return { needsFullReindex: false };
 }

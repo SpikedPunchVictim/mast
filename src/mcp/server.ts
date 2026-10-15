@@ -12,6 +12,7 @@ import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUD
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
 import { leaveWhenWorkIsDone } from './shutdown.js';
 import { bootstrapState } from './startup.js';
+import { readIndexStamp } from '../store/index-stamp.js';
 import type { AppContext } from './context.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
 import { registerAllTools } from './register-tools.js';
@@ -95,6 +96,9 @@ function isNeverIndexed(config: ResolvedConfig): boolean {
  * tool) covers the legitimate empty window this function deliberately
  * leaves alone.
  *
+ * The same holds for an index an older schema built: nothing at startup
+ * empties it (D243), every read refuses it, and nothing would rebuild it.
+ *
  * @throws NeverIndexedError naming the state dir and suggesting `mast init`
  * / `mast index`, or dropping `--no-startup-reindex`.
  */
@@ -103,6 +107,17 @@ export function assertServableIndex(
   options: { readonly noStartupReindex?: boolean },
 ): void {
   if (options.noStartupReindex !== true) return;
+  // Startup no longer empties an index another schema built (D243); every read
+  // refuses its rows, and with no startup reindex nothing would rebuild it.
+  const stamp = readIndexStamp(config.resolved_state_dir);
+  if (stamp.kind === 'older') {
+    throw new NeverIndexedError(
+      `mast serve: the index in state directory "${config.resolved_state_dir}" was built by schema ` +
+      `${stamp.meta.schema_version} and this mast reads ${CURRENT_SCHEMA_VERSION}, and --no-startup-reindex ` +
+      'disables the startup reindex that would rebuild it. Run `mast index` against this state directory ' +
+      'first, or drop --no-startup-reindex.',
+    );
+  }
   if (!isNeverIndexed(config)) return;
   throw new NeverIndexedError(
     `mast serve: state directory "${config.resolved_state_dir}" has never been indexed, and ` +
@@ -214,9 +229,9 @@ export async function serve(options: ServeOptions): Promise<void> {
   const { config } = options;
 
   // ── Steps 1–2: bootstrap state dir + schema-version guard ─────────────────
-  // On a schema-version change this empties the index inside graph.db and
-  // removes file_manifest.json, plus any orphaned lance/embed_cache/ left
-  // behind by a pre-Stage-7 state dir, before any of it is read. See §7.4.
+  // On a schema-version change this asks for a full reindex, which the writer's
+  // run makes after emptying the index under the lock (D243). Any orphaned
+  // lance/embed_cache/ left by a pre-Stage-7 state dir is removed here. See §7.4.
 
   const { needsFullReindex } = await bootstrapState(config);
 

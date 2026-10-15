@@ -724,13 +724,12 @@ startup
   │    ├─ if index.json names a NEWER schema_version: refuse to start,
   │    │    naming both versions; the index is left as it is
   │    ├─ if index.json names an OLDER schema_version, or cannot be read:
-  │    │    under structure.lock: empty the index inside graph.db (the
-  │    │    metrics tables are kept), remove file_manifest.json and any
-  │    │    remaining orphaned state
-  │    │    set needs_full_reindex = true
-  │    │    rewrite index.json: the old schema_version, nothing indexed
-  │    │    (the rebuild writes the new one when it finishes; an
-  │    │    unreadable index.json is left as it is until then)
+  │    │    set needs_full_reindex = true and leave the index as it is.
+  │    │    Only the writer empties it, in its Step 4 run (`runIndex`,
+  │    │    below); until then every read refuses its rows. This step runs
+  │    │    in every server before the writer is known, and a reader that
+  │    │    emptied the index here did so under the writer rebuilding it
+  │    │    (D243)
   │    ├─ open graph.db (better-sqlite3, WAL mode)
   │    └─ verify chunk_fts and identifier_fts tables exist (created on first init)
   │
@@ -774,7 +773,7 @@ only that unrecoverable case, `mast serve` calls `assertServableIndex`
 (`mcp/server.ts`) after Step 1 and before Step 2 opens `graph.db`: if
 `--no-startup-reindex` was passed AND the state dir is never-indexed
 (`graph.db` absent, or `index.json` reports `chunk_count: 0` with
-`last_indexed` null/absent), the process exits with an error naming the state
+`last_indexed` null/absent) or holds an index an older schema built (D243), the process exits with an error naming the state
 dir and suggesting `mast init`/`mast index` or dropping the flag. A state dir
 indexed over a genuinely empty file set (`last_indexed` set, `chunk_count: 0`)
 is NOT refused — see §9.0's "Empty-index signal" for how that legitimate
@@ -4249,8 +4248,8 @@ This makes "why does the index look stale?" debuggable without opening
 
 **Schema-bump invalidation.** On startup (§7.4 Step 2), if
 `index.json.schema_version != CURRENT_SCHEMA_VERSION`, both the runtime state
-AND the seed are considered invalid. The index is emptied and a full reindex runs
-in the background (Step 4). A seed of a newer version than the binary is refused
+AND the seed are considered invalid. The writer's background reindex (Step 4)
+empties the index and runs in full. A seed of a newer version than the binary is refused
 like any other newer index. The seed in `/opt/mast-seed` is not re-built —
 that's the next image build's job — but it is ignored on this run.
 

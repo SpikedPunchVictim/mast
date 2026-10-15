@@ -155,7 +155,11 @@ describe('bootstrapState — schema-version guard', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('empties the index and flags a full reindex on schema mismatch', async () => {
+  // D243: startup runs in every server, and only the writer may empty the
+  // index. A reader that started while the writer rebuilt emptied it under the
+  // writer's run. The writer's own run empties it under the lock (`runIndex`,
+  // schema-guard.test.ts), and every read refuses the old rows until it has.
+  it('flags a full reindex on schema mismatch and leaves the index to the writer (D243)', async () => {
     const config = resolveConfig({ projectRoot: tmpDir });
     await runIndex(config, { incremental: false });
     const stateDir = config.resolved_state_dir;
@@ -167,30 +171,10 @@ describe('bootstrapState — schema-version guard', () => {
     const db = openDatabase(stateDir);
     const files = await db.selectFrom('files').select('path').execute();
     await db.destroy();
-    expect(files).toEqual([]);
-    expect(existsSync(join(stateDir, 'file_manifest.json'))).toBe(false);
+    expect(files).toEqual([{ path: 'math.ts' }]);
   });
 
-  it('leaves a stamp that names the old version and says nothing is indexed', async () => {
-    // The stamp of this version is written by the run that builds the index.
-    // Until then the old name makes the next run rebuild, and the empty counts
-    // are what `assertServableIndex` refuses under `--no-startup-reindex`.
-    const config = resolveConfig({ projectRoot: tmpDir });
-    await runIndex(config, { incremental: false });
-    const stateDir = config.resolved_state_dir;
-    writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '0.0.1' });
-
-    await bootstrapState(config, NO_SEED);
-
-    expect(loadIndexMeta(stateDir)).toEqual({
-      schema_version: '0.0.1',
-      last_indexed: null,
-      file_count: 0,
-      chunk_count: 0,
-    });
-  });
-
-  it('empties the index when index.json cannot be read (D128)', async () => {
+  it('flags a full reindex when index.json cannot be read, and leaves the index to the writer (D128, D243)', async () => {
     const config = resolveConfig({ projectRoot: tmpDir });
     await runIndex(config, { incremental: false });
     const stateDir = config.resolved_state_dir;
@@ -202,7 +186,7 @@ describe('bootstrapState — schema-version guard', () => {
     const db = openDatabase(stateDir);
     const files = await db.selectFrom('files').select('path').execute();
     await db.destroy();
-    expect(files).toEqual([]);
+    expect(files).toEqual([{ path: 'math.ts' }]);
   });
 
   it('is a no-op (no wipe, no reindex) when the schema matches', async () => {
@@ -375,6 +359,24 @@ describe('assertServableIndex — M6 Part A', () => {
 
       expect(() => assertServableIndex(config, {})).not.toThrow();
       expect(() => assertServableIndex(config, { noStartupReindex: false })).not.toThrow();
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  // Before D243 the startup clear emptied such an index and the check above
+  // refused it as never indexed. Nothing clears it at startup now, and with no
+  // startup reindex nothing would rebuild it, so it is refused as it stands.
+  it('refuses an index an older schema built when --no-startup-reindex is set (D243)', async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'mast-older-no-reindex-'));
+    try {
+      writeFileSync(join(tmpDir, 'math.ts'), MATH_SRC);
+      const config = resolveConfig({ projectRoot: tmpDir });
+      await runIndex(config, { incremental: false });
+      writeIndexMeta(config.resolved_state_dir, { ...loadIndexMeta(config.resolved_state_dir)!, schema_version: '0.0.1' });
+      await bootstrapState(config, NO_SEED);
+
+      expect(() => assertServableIndex(config, { noStartupReindex: true })).toThrow(/schema 0\.0\.1/);
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

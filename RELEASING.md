@@ -55,7 +55,7 @@ built binary reports the version being released, and publishes with provenance.
 ## Bumping the index schema
 
 `CURRENT_SCHEMA_VERSION` in `src/store/config.ts` is independent of the package version.
-Changing it makes every existing index invalid: `bootstrapState` discards derived state
+Changing it makes every existing index invalid: `runIndex` discards derived state
 and reindexes from scratch on the next `serve` or `index`.
 
 That is the correct behaviour — the index is derived state and rebuilding is cheap

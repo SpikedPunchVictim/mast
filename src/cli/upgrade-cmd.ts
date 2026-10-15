@@ -17,9 +17,9 @@ import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
  * containers.
  *
  * What the package manager *cannot* do is the reason this command exists at all:
- * upgrading across a schema-version change makes `bootstrapState` and `runIndex` empty the
- * index and reindex from scratch (`mcp/startup.ts`, `indexer/index.ts`), and until one of
- * them has run every read refuses the old index (ADR 019). On a 150k-chunk monorepo that is minutes of
+ * upgrading across a schema-version change makes `runIndex` empty the index and reindex
+ * from scratch (`indexer/index.ts`; a server's writer does it at startup, D243), and until
+ * it has run every read refuses the old index (ADR 019). On a 150k-chunk monorepo that is minutes of
  * silence on the next `serve`, and `pnpm up` will never mention it. Telling the user
  * before they upgrade is this command's whole job.
  */
