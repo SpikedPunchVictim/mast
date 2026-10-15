@@ -823,7 +823,8 @@ in the ordinary case, so read it, don't test for it.
 | `stale` | per result of `mast_search`, `mast_implementors` | this result's file changed on disk since it was indexed. The content and line numbers shown may be out of date; no re-parse was attempted (see [JIT Staleness Checks](#jit-staleness-checks)) |
 | `file_busy_returning_stale_cache` | `mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact` | a re-parse *was* attempted and lost to a concurrent writer, so the previous chunk was returned. Contended, not wrong by design — retry shortly |
 | `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched |
-| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found |
+| `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found. The count is re-measured in the background when a call finds it older than 30 seconds, and no call waits for it, so it lags by 30 seconds or more: a file created moments ago is not in it yet, and an absent field means "none measured", not "none". After creating files, call `mast_reindex` |
+| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget). The answer may miss an entry from one of those files. Run `mast_reindex`, then ask again |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
@@ -1001,7 +1002,7 @@ The headings of a Markdown file with each one's line range and size, or one line
 }
 ```
 
-**Returns:** `{ outline, errors?, files_truncated?, _stats }`, where `outline` is plain text: `1-9 75c # Guide` per heading, at every level.
+**Returns:** `{ outline, errors?, files_truncated?, _stats }`, where `outline` is plain text: `1-9 75c # Guide` per heading, at every level. A directory lists only the `.md` files the index walks; one with none under it (including one the walk leaves out, such as `node_modules` or a dot directory not in `include_dot_dirs`) is reported in `errors`, and its files can still be named one by one.
 
 **Why:** On a large Markdown file an agent usually needs one part. Replaying grizzly's recorded whole-file reads (spike s03), outline + one section was no larger in 66 of 73 reads of files of 6,000 characters or more, and larger in 10 of 16 under 3,000 — so the tool description tells agents to use it only above about 6,000. The replay assumes one section was needed after the outline.
 
@@ -1050,9 +1051,21 @@ Health snapshot of the index.
 // no inputs
 ```
 
-**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, index_fresh, freshness_cause, seed_commit? }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category.
+**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors` and `mast_rename_impact` may miss an edge from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
 
-`index_fresh` is `true` only when `stale_files = 0`, the index has been run at least once, and `index_schema_version` (the version that built the index) equals `schema_version` (this binary's). `freshness_cause` is `"phase1_stale"` when stale files remain, `"index_version"` when another mast version built the index, `null` when fresh. The read tools return an error over an index of another version; `mast_reindex` rebuilds an older one. `stale_files` counts changed files, files on disk that are not in the index at all, and indexed files that are gone from disk — the same number `mast status` reports, from the same producer.
+`index_fresh` is `true` only when the index has been run at least once, `index_schema_version` (the version that built the index) equals `schema_version` (this binary's), `stale_files = 0` and `pending_edge_repairs = 0`. `freshness_cause` is `null` when fresh, and otherwise one of:
+
+| `freshness_cause` | Meaning |
+| --- | --- |
+| `"index_version"` | `index.json` names another schema version. Decided before any count. |
+| `"stamp_unreadable"` | `index.json` is there and cannot be read, so the version that built the index is not known. |
+| `"root_mismatch"` | Most files on disk are not in the index and most indexed files are not on disk: the index was built for another project root. |
+| `"phase1_stale"` | Indexed files changed since they were indexed. |
+| `"unindexed_files"` | Files on disk that the index has never seen. |
+| `"deleted_files"` | Files the index still lists that are gone from disk. |
+| `"edge_repair_pending"` | Every file is current, and only `pending_edge_repairs` is above zero. |
+
+When several apply, the first in this order is given; `stale_breakdown` carries the exact split. The tools that read the index return an error over an index of another version; `mast_reindex` rebuilds an older one. `stale_files` counts changed files, files on disk that are not in the index at all, and indexed files that are gone from disk — the same number `mast status` reports, from the same producer.
 
 **Why:** Before a long agentic workflow that depends on accurate code navigation, an assistant can call `mast_status` to confirm the index is fresh, or surface the number of stale files to the user if not.
 
@@ -1079,13 +1092,13 @@ The `counterfactual` field is a human-readable sentence: *"Would have cost ~14,2
 
 ## Configuration
 
-MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. Priority order (highest to lowest): CLI flag → `MAST_STATE_DIR` env var → `mast.config.json` → built-in defaults.
+MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)).
 
 | Key                       | Default                                                                     | Description                                                                 |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------|
 | `state_dir`                | `.mast`                                                                     | Directory for all index state (relative to project root)                   |
 | `file_extensions`          | `.ts,.tsx,.js,.jsx,.md`                                                     | Source file extensions to index                                            |
-| `exclude_patterns`         | `node_modules/**`, `dist/**`, `coverage/**`, `.kluster/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip                                     |
+| `exclude_patterns`         | `**/node_modules/**`, `**/dist/**`, `**/build/**`, `**/coverage/**`, `**/.next/**`, `**/.turbo/**`, `.mast/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip. A list you set replaces this one, so copy the entries you still want into it. |
 | `include_dot_dirs`         | `[]`                                                                        | Dot directories to walk, as paths relative to the project root. Dot directories are skipped unless named here; see [Using MAST in a monorepo](#using-mast-in-a-monorepo). |
 | `rrf_k`                    | `60`                                                                        | Reciprocal Rank Fusion constant (higher = flatter ranking)                 |
 | `declaration_exact_ranker` | `true`                                                                      | Fuse ranker D (declaration-exact match) into `mast_search`. Set `false` to restore BM25-only ranking without a code change. |
@@ -1098,7 +1111,7 @@ MAST reads configuration from `mast.config.json` in the project root, environmen
 ```json
 {
   "state_dir": ".mast",
-  "exclude_patterns": ["node_modules/**", "dist/**", "**/*.test.ts"],
+  "exclude_patterns": ["**/node_modules/**", "**/dist/**", "**/build/**", ".mast/**", "**/*.test.ts", "**/fixtures/**"],
   "declaration_exact_ranker": true,
   "context_lines": 5
 }

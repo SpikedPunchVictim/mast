@@ -1014,8 +1014,12 @@ by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `co
 file (a submodule's does not). Such a server still builds and serves an index of its own,
 in its own state directory, and holds that directory's writer lease (ADR 021); only the
 watcher is left out, so a repository with several worktrees runs one watcher, not one per
-worktree. A file created in a worktree is invisible until `mast_reindex` runs, and
-`mast_search` reports it as `unindexed_files` until then.
+worktree. A file created in a worktree is invisible until `mast_reindex` runs. `mast_search`
+counts it in `unindexed_files` once the freshness probe has measured it, and not before:
+the probe re-measures in the background, at most once per 30 s TTL, and a search returns the
+last measurement without waiting for the next one. A search made soon after the file was
+created can therefore omit the field, and an omitted field is not evidence that nothing is
+unindexed (D239). After creating files, call `mast_reindex` rather than waiting for the signal.
 
 ---
 
@@ -2018,12 +2022,17 @@ fm: title=Guide status=active
   `<path> | <title> | status=… epic=… depends_on=…` (title from front matter, else
   the first `#` heading). The files are those `walkProject` returns, so a directory
   outline leaves out exactly what the index leaves out. `limit` caps the lines
-  (default 50); `files_truncated` then carries the real count.
+  (default 50); `files_truncated` then carries the real count. A directory with no
+  walked `.md` file under it, whether it holds none or the walk leaves it out, is
+  reported in `errors` rather than as an empty outline (D241); its files are still
+  outlined when named one by one.
 - Headings are found by the scan the doc chunker uses (`scanMarkdown`, §10.1):
   fences, front matter, a byte-order mark and CRLF are handled identically.
 - The file is read from disk on each call, so the answer is current whatever the
   index state; the tool does not consult the index and is not refused over another
-  schema version.
+  schema version. That holds for a server. Through the CLI, `mast query mast_outline`
+  opens the state directory first and stops with `no index found` when there is none
+  (D241).
 - A path outside the project root (by `..` or through a symlink), a missing path,
   or a file that is not `.md` is reported in `errors` with the path it named; the
   other paths are still answered.

@@ -39,7 +39,8 @@ when the index was built by another schema version.
   fields. `mast_section` returns parts of `.md` files, several per call, by heading
   (`"Install"`, or `"Guide > Install"` when the name repeats) or by exact line range. A heading
   that names more than one section is reported with its candidates rather than guessed. Both read
-  the file from disk, so they answer whatever the index state. Their descriptions say to use
+  the file from disk, so a server answers them whatever the index state (`mast query` still
+  needs an index to exist), and a directory with no walked `.md` file is reported as an error. Their descriptions say to use
   them only for a file of about 6,000 characters or more that would otherwise be read whole:
   replaying a project's recorded reads, the pair was no larger than the whole file in 66 of 73
   such reads, and larger for most files under 3,000 characters.
@@ -65,7 +66,8 @@ when the index was built by another schema version.
   - `this.m()` of a method the class inherits from its direct parent, and a call of an
     inherited member that lands on the class that declares it;
   - a method called through an interface (`store.get()` with `store: Store`); each method of an
-    interface now has a symbol, `Interface.method` (D168);
+    interface now has a symbol, `Interface.method`, and a member that a second declaration of
+    the receiver's type declares as a property stops the walk to an inherited method (D168);
   - a call through a namespace import, or through a namespace another file exports (D167);
   - a call nested in a function, a default value or a field initializer (D098, D101), and an
     awaited call with type arguments (D103);
@@ -92,9 +94,14 @@ when the index was built by another schema version.
 - `mast_signature` gives type context for a type imported under an alias or through a
   re-export, and for a type name however it is spelled (D114, D149).
 - `mast_search`'s description, the server instructions, `mast prime` and the skill say how to
-  control Markdown in results: `language: 'typescript'` leaves docs out (and `.js`/`.jsx`),
-  `language: 'markdown'` returns docs only, and `chunk_type: 'doc'` filters after ranking, so it
-  can return fewer than `limit`. Search itself is unchanged.
+  control Markdown in results: `language: 'typescript'` leaves docs out (and `.js`/`.jsx`), and
+  `language: 'markdown'` returns docs only. The description adds that `chunk_type: 'doc'` filters
+  after ranking, so it can return fewer than `limit`. Search itself is unchanged.
+- `pending_edge_repairs`: when a background index run stops at its time budget with some files'
+  call and inheritance edges not yet resolved again, `mast_callers`, `mast_implementors` and
+  `mast_rename_impact` carry the count and a `pending_edge_repairs_hint` (run `mast_reindex`, then
+  ask again). `mast_status` and `mast status` report it, `index_fresh` is false while it is above
+  zero, and `freshness_cause` is `edge_repair_pending` when it is the only thing behind.
 - `mast serve` leaves quickly when its client goes away: 22 to 25 s on nest became 9 to 16 ms
   (D161).
 
