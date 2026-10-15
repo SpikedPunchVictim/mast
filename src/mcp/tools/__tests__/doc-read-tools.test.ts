@@ -20,6 +20,12 @@ type Handler = (args: Record<string, unknown>) => Promise<{ content: [{ type: st
 
 const GUIDE = '# Guide\nIntro.\n## Install\nRun it.\n### macOS\nbrew.\n## Notes\n### macOS\nmore.\n';
 
+// Two heading layouts a request can be ambiguous across in the way D255 is
+// about: a text holding `>` that a path also spells, and that text twice under
+// two different ancestors.
+const GT_TEXT = '## Foo\na\n### Bar\nb\n## Foo > Bar\nc\n';
+const GT_ANCESTOR = '# X\n## A > B\na\n# Y\n## A > B\nb\n';
+
 let root: string;
 let outside: string;
 let db: ReturnType<typeof openDatabase>;
@@ -39,6 +45,8 @@ beforeAll(async () => {
   mkdirSync(join(root, 'node_modules', 'pkg'), { recursive: true });
   writeFileSync(join(root, 'docs', 'guide.md'), GUIDE);
   writeFileSync(join(root, 'repeat.md'), '# Guide\n## Install\na\n## Usage\nb\n## Install\nc\n');
+  writeFileSync(join(root, 'gt-text.md'), GT_TEXT);
+  writeFileSync(join(root, 'gt-ancestor.md'), GT_ANCESTOR);
   writeFileSync(join(root, 'docs', 'tasks', 'T-2.md'), '---\ntitle: Second\nstatus: open\n---\nbody\n');
   writeFileSync(join(root, 'docs', 'tasks', 'T-1.md'), '# First task\n');
   writeFileSync(join(root, 'docs', 'code.ts'), 'export const x = 1;\n');
@@ -149,6 +157,28 @@ describe('mast_section', () => {
       error: 'heading is ambiguous; ask by start_line and end_line from the candidates',
       candidates: ['2-3 repeat.md > Guide > Install', '6-7 repeat.md > Guide > Install'],
     })]);
+  });
+
+  it('does not suggest the very path it was asked for (D255)', async () => {
+    const response = await call('mast_section', { sections: [{ file_path: 'gt-text.md', heading: 'Foo > Bar' }] });
+
+    expect(response['errors']).toEqual([{
+      file_path: 'gt-text.md',
+      heading: 'Foo > Bar',
+      error: 'heading is ambiguous; ask by start_line and end_line from the candidates',
+      candidates: ['3-4 gt-text.md > Foo > Bar', '5-6 gt-text.md > Foo > Bar'],
+    }]);
+  });
+
+  it('does not suggest an ancestor path that names no heading (D255)', async () => {
+    const response = await call('mast_section', { sections: [{ file_path: 'gt-ancestor.md', heading: 'A > B' }] });
+
+    expect(response['errors']).toEqual([{
+      file_path: 'gt-ancestor.md',
+      heading: 'A > B',
+      error: 'heading is ambiguous; ask by start_line and end_line from the candidates',
+      candidates: ['2-3 gt-ancestor.md > X > A > B', '5-6 gt-ancestor.md > Y > A > B'],
+    }]);
   });
 
   it.each([
