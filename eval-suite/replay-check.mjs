@@ -85,22 +85,42 @@ export function outPathOf({ out, name, cwd }) {
   return path;
 }
 
-/** The lines each dump holds that the other does not, sorted, each counted once. */
+/**
+ * The lines each dump holds more of than the other, sorted, one entry per surplus copy.
+ *
+ * Counted, not compared as sets: a row an incremental run left behind twice is a line the
+ * replayed dump holds one more of, and two sets cannot see it — nor can a set of either
+ * side tell a row that vanished from one that was never written (D228).
+ */
 export function diffDumps(replayed, full) {
-  const inReplayed = new Set(replayed);
-  const inFull = new Set(full);
-  return {
-    missing: [...inFull].filter((line) => !inReplayed.has(line)).sort(),
-    extra: [...inReplayed].filter((line) => !inFull.has(line)).sort(),
+  const countsIn = (rows) => {
+    const counts = new Map();
+    for (const row of rows) counts.set(row, (counts.get(row) ?? 0) + 1);
+    return counts;
   };
+  const replayedCounts = countsIn(replayed);
+  const fullCounts = countsIn(full);
+  const missing = [];
+  const extra = [];
+  for (const line of new Set([...replayedCounts.keys(), ...fullCounts.keys()])) {
+    const surplusInFull = (fullCounts.get(line) ?? 0) - (replayedCounts.get(line) ?? 0);
+    for (let copy = 0; copy < surplusInFull; copy++) missing.push(line);
+    for (let copy = 0; copy > surplusInFull; copy--) extra.push(line);
+  }
+  return { missing: missing.sort(), extra: extra.sort() };
 }
 
 const lines = (n) => (n === 1 ? '1 line' : `${n} lines`);
 
 /** Pass or fail, with every reason for a fail. */
-export function verdictOf({ missing, extra, pendingRepairs, staleFiles, steps }) {
+export function verdictOf({ missing, extra, pendingRepairs, staleFiles, steps, runsThatWroteAFile }) {
   const reasons = [];
   if (steps === 0) reasons.push('no commit was replayed');
+  // A replay in which no run wrote a file compared a full index with a full index: the
+  // incremental path was never exercised, so an agreement proves nothing. The count was
+  // reported and left out of the verdict (D232). Absent, it fails too rather than reading
+  // as a pass — for a check, silence is the wrong way to be wrong.
+  if (!runsThatWroteAFile) reasons.push('no run of the replay wrote a file, so the incremental path was never exercised');
   if (missing > 0) reasons.push(`${lines(missing)} of the full index ${missing === 1 ? 'is' : 'are'} missing after the replay`);
   if (extra > 0) reasons.push(`${lines(extra)} after the replay ${extra === 1 ? 'is' : 'are'} not in the full index`);
   if (pendingRepairs > 0) reasons.push(`${pendingRepairs} edge repairs were still pending when the graphs were compared`);
@@ -281,15 +301,16 @@ async function main() {
     const replayed = await dumpGraph(mast, replayState);
     const full = await dumpGraph(mast, fullState);
     const diff = diffDumps(replayed, full);
+    const written = filesWritten.filter((n) => n !== null).sort((a, b) => a - b);
     const verdict = verdictOf({
       missing: diff.missing.length,
       extra: diff.extra.length,
       pendingRepairs: status.pending_edge_repairs ?? 0,
       staleFiles: status.stale_files ?? 0,
       steps: commits.length - 1,
+      runsThatWroteAFile: written.filter((n) => n > 0).length,
     });
 
-    const written = filesWritten.filter((n) => n !== null).sort((a, b) => a - b);
     const result = {
       instrument: 'eval-suite/replay-check.mjs',
       name: args.name,
@@ -301,7 +322,9 @@ async function main() {
       files_written_per_run: { max: written[written.length - 1] ?? null, total: written.reduce((a, b) => a + b, 0), unparsed_runs: filesWritten.length - written.length },
       files_skipped_per_run: { min: Math.min(...filesSkipped.filter((n) => n !== null)), max: Math.max(...filesSkipped.filter((n) => n !== null)) },
       status_after_replay: { stale_files: status.stale_files, pending_edge_repairs: status.pending_edge_repairs, index_fresh: status.index_fresh },
-      lines: { after_replay: new Set(replayed).size, full_index: new Set(full).size },
+      // Rows, not distinct lines: two dumps whose rows are the same but counted
+      // differently are the drift this check exists to catch (D228).
+      rows: { after_replay: replayed.length, full_index: full.length },
       missing_after_replay: diff.missing,
       extra_after_replay: diff.extra,
       verdict,

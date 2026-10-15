@@ -24,10 +24,18 @@ describe('diffDumps', () => {
     expect(diff).toEqual({ missing: [], extra: ['stale'] });
   });
 
-  it('counts a repeated line once', () => {
+  // D228: compared as sets, a row an incremental run left twice was a line the
+  // replayed dump held one more of, and a set could not see it.
+  it('reports a row the replayed graph holds twice as extra (D228)', () => {
+    const diff = diffDumps(['a', 'b', 'b'], ['a', 'b']);
+
+    expect(diff).toEqual({ missing: [], extra: ['b'] });
+  });
+
+  it('reports a row the full index holds twice as missing, once per copy (D228)', () => {
     const diff = diffDumps(['a'], ['a', 'b', 'b']);
 
-    expect(diff.missing).toEqual(['b']);
+    expect(diff).toEqual({ missing: ['b', 'b'], extra: [] });
   });
 });
 
@@ -69,7 +77,7 @@ describe('linesOf', () => {
 });
 
 describe('verdictOf', () => {
-  const clean = { missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3 };
+  const clean = { missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3, runsThatWroteAFile: 3 };
 
   it('passes when nothing differs and nothing is left waiting', () => {
     expect(verdictOf(clean)).toEqual({ pass: true, reasons: [] });
@@ -104,6 +112,20 @@ describe('verdictOf', () => {
       '1 line of the full index is missing after the replay',
       '1 line after the replay is not in the full index',
     ]);
+  });
+
+  // D232: every run rewriting nothing compares a full index with a full index, so
+  // the check proves nothing. It was reported and left out of the verdict.
+  it('fails when no run of the replay wrote a file', () => {
+    const verdict = verdictOf({ ...clean, runsThatWroteAFile: 0 });
+
+    expect(verdict.pass).toBe(false);
+    expect(verdict.reasons).toEqual(['no run of the replay wrote a file, so the incremental path was never exercised']);
+  });
+
+  // A count nobody passed is not a pass: for a check, the silent reading is the wrong one.
+  it('fails rather than passing when the count of runs that wrote a file is absent', () => {
+    expect(verdictOf({ missing: 0, extra: 0, pendingRepairs: 0, staleFiles: 0, steps: 3 }).pass).toBe(false);
   });
 });
 

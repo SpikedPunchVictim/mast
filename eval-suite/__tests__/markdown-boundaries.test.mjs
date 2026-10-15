@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { referenceHeadingLines } from '../markdown-boundaries-lib.mjs';
-import { checkRoot, parseArgs, outPathOf, UsageError } from '../markdown-boundaries.mjs';
+import { checkRoot, exitCodeFor, parseArgs, outPathOf, UsageError } from '../markdown-boundaries.mjs';
 
 const SUITE = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -195,5 +195,21 @@ describe('outPathOf', () => {
 
   it('resolves a relative path against the working directory', () => {
     expect(outPathOf({ out: 'r.json', cwd: '/tmp/w' })).toBe('/tmp/w/r.json');
+  });
+});
+
+// D232: a root with no Markdown under it printed `0 md files, 0 differ` and exited
+// 0, so a check that had read nothing was indistinguishable from one that agreed.
+describe('exitCodeFor', () => {
+  it('fails a root with no Markdown file in it, which the check cannot have read', () => {
+    expect(exitCodeFor([{ files: 0, differ: [], strictOnly: [] }])).toBe(1);
+  });
+
+  it('passes a root whose two readings agree over files it did read', () => {
+    expect(exitCodeFor([{ files: 3, differ: [], strictOnly: [] }])).toBe(0);
+  });
+
+  it('fails a root whose readings differ', () => {
+    expect(exitCodeFor([{ files: 3, differ: [{ file: 'a.md' }], strictOnly: [] }])).toBe(1);
   });
 });
