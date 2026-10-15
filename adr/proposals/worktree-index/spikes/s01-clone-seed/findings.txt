@@ -1,0 +1,20 @@
+s01: does cloning the main checkout's index seed a worktree's index cheaply?  2026-10-14.  [measured, n=1 corpus, one run each]
+Corpus: nest-ref (copy in $T), 1,334 indexed files. Built CLI from dist/ at f1672be. Script: spike.sh; raw output: spike.out.txt.
+
+  A  full index of the main checkout                  6.8 s   (1,334 indexed)
+  B  git worktree add (detached HEAD)                 0.25 s
+  C  cp -c -R of the 18M state dir (APFS clonefile)   0.009 s
+  D  incremental index of the worktree from clone C   8.4 s   (344 indexed, 990 skipped as stable, 664 re-resolved)
+  E  full index of the worktree                       6.5 s
+  F  graph of D vs graph of E (replay-check lines)    21,306 vs 21,306, 0 missing, 0 extra
+
+Findings
+  1. Correct: clone-then-catch-up leaves the same graph as a full index (F). No path of the main checkout appears in
+     the cloned state's JSON files (grep in spike.sh printed nothing), so the state is portable between checkouts.
+  2. Not cheaper: the catch-up (D, 8.4 s) is slower than a full index (E, 6.5 s). Checkout gives every file a new mtime,
+     so the incremental run re-parses all 1,334 files; the stability skip (src/indexer/index.ts, isFileUnchanged)
+     avoids only the writes, and 344 files were rewritten anyway, then 664 re-resolved.
+  3. So seeding by clone pays only with a skip that avoids the parse when the bytes are unchanged (a stored content
+     hash per file). Not built; its saving is inferred, not measured: hashing 1,334 files should cost well under a
+     second, against 6-8 s of parsing here.
+Not measured: vscode or grizzly scale; why 344 files failed the stability skip; wall-clock of a hash pass.

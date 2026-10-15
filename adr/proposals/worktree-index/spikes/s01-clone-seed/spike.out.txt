@@ -1,0 +1,22 @@
+== A full index of main checkout
+files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 6212ms
+TIME 6.7799999713897705s rc=0 :: node <mast>/dist/cli/index.js index $T/nest-ref --state-dir $T/m7/nest-main
+== B worktree add
+TIME 0.24800014495849609s rc=0 :: git -C $T/nest-ref worktree add -q $T/m7/nest-wt HEAD --detach
+== C clonefile copy of state
+TIME 0.0090000629425048828s rc=0 :: cp -c -R $T/m7/nest-main $T/m7/nest-wt-clone
+ 18M	$T/m7/nest-main
+== absolute paths of main checkout inside cloned state (text files)
+file_manifest.json
+graph.db
+index.json
+lock-metrics.jsonl
+structure
+== D incremental catch-up in worktree from clone
+files: 344 indexed, 990 skipped  chunks: +1779 -1779  duration: 7943ms  re_resolved: 664
+TIME 8.4259998798370361s rc=0 :: node <mast>/dist/cli/index.js index $T/m7/nest-wt --incremental --state-dir $T/m7/nest-wt-clone
+== E full index of worktree
+files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 5990ms
+TIME 6.4749999046325684s rc=0 :: node <mast>/dist/cli/index.js index $T/m7/nest-wt --state-dir $T/m7/nest-wt-full
+== F diff D (clone+catch-up) vs E (full)
+lines A 21306 B 21306 | in B not A (missing) 0 | in A not B (extra) 0
