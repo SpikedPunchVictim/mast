@@ -116,6 +116,12 @@ when the index was built by another schema version.
 
 ### Fixed
 
+- An index that never read fresh again (D224). A file that left the walk without being deleted
+  (an exclude added, a dot directory dropped) and was missing from `file_manifest.json` kept its
+  rows, and its symbols, through every incremental run, while `mast status` counted it deleted.
+  Every run now removes such rows, and an incremental run repairs the edges that went through
+  them, as it does for a deleted file. Seen on this repository as `deleted: 85` that
+  `mast_reindex` did not clear.
 - Wrong or missing answers after an incremental run. Several ways an incremental run left the
   graph different from a full index, with `stale_files: 0`, are closed: editing a callee dropped
   its callers' edges (D081); a file that re-exports, or changes where a re-export points, was

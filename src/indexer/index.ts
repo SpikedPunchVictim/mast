@@ -422,6 +422,8 @@ async function runIndexCounted(
   // which other files hold an edge into each file, and what each exported
   // (D081, D084). A full run re-writes every file, so it collects nothing.
   const repairMemo = newEdgeRepairMemo();
+  // Rows the purge below removes; edge repair treats them as deleted (D224).
+  let outOfWalk: string[] = [];
 
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
     if (options.incremental) await rememberBeforeRemoval(db, repairMemo, deleted);
@@ -430,19 +432,19 @@ async function runIndexCounted(
     if (deleted.length > 0) countCheckerResultsRemoved(await removeCheckerResults(db));
     chunksRemoved += await removeDeletedFiles(db, deleted);
 
-    // Full reindex: also purge DB entries for files no longer in the current
-    // walk (e.g. dist/ files left over from a previous indexing configuration
-    // that predates the current exclude_patterns). These are invisible to the
-    // manifest-diff above because they were never written to file_manifest.json
-    // under the current config.
-    if (!options.incremental) {
-      const currentPaths = new Set(currentFiles.map((e) => e.relativePath));
-      const dbRows = await db.selectFrom('files').select('path').execute();
-      const orphans = dbRows.map((r) => r.path).filter((p) => !currentPaths.has(p));
-      if (orphans.length > 0) {
-        countCheckerResultsRemoved(await removeCheckerResults(db));
-        chunksRemoved += await removeDeletedFiles(db, orphans);
-      }
+    // Also purge rows for files no longer in the current walk (e.g. dist/ files
+    // left over from a configuration that predates the current exclude_patterns).
+    // The manifest diff above cannot see them when file_manifest.json does not
+    // list them. This ran on full runs only until D224: `measureFreshness` counts
+    // such a row deleted from the rows alone, so an index holding one never read
+    // fresh however often it was incrementally reindexed.
+    const currentPaths = new Set(currentFiles.map((e) => e.relativePath));
+    const dbRows = await db.selectFrom('files').select('path').execute();
+    outOfWalk = dbRows.map((r) => r.path).filter((p) => !currentPaths.has(p));
+    if (outOfWalk.length > 0) {
+      if (options.incremental) await rememberBeforeRemoval(db, repairMemo, outOfWalk);
+      countCheckerResultsRemoved(await removeCheckerResults(db));
+      chunksRemoved += await removeDeletedFiles(db, outOfWalk);
     }
   });
 
@@ -701,7 +703,7 @@ async function runIndexCounted(
     const repaired = await repairEdgesAfterWrites(db, {
       memo: repairMemo,
       written: edgeData,
-      deleted,
+      deleted: [...deleted, ...outOfWalk],
       canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
       readRecords: (path) => {
         const entry = walkedByPath.get(path);
