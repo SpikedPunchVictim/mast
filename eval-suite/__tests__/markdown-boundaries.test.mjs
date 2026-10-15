@@ -102,6 +102,34 @@ describe('referenceHeadingLines: unclosed openers and the strict reading', () =>
   });
 });
 
+describe('referenceHeadingLines: HTML comments, which only the strict reading models', () => {
+  const COMMENTED = '# A\n\n<!--\n# not a heading\n-->\n\n# B\n';
+
+  // CommonMark's HTML block type 2: a line opening `<!--` runs to the first line holding
+  // `-->`, and no ATX heading starts inside it. The chunker reads one, measured 2026-10-15 —
+  // `COMMENTED` gives it `x.md > A | x.md > not a heading | x.md > B` — which is why the
+  // model is on the strict side, where CommonMark lives, and is reported rather than failed.
+  it('reads no heading inside an HTML comment', () => {
+    expect(at(COMMENTED, { strict: true })).toEqual([1, 7]);
+  });
+
+  it('reads the heading inside it by default, which is what the chunker reads', () => {
+    expect(at(COMMENTED)).toEqual([1, 4, 7]);
+  });
+
+  it('closes on a --> on the opener\'s own line, and the rest of that line is still the block', () => {
+    expect(at('# A\n\n<!-- # not a heading -->\n\n# B\n', { strict: true })).toEqual([1, 5]);
+  });
+
+  it('runs to the end of the file when the comment never closes', () => {
+    expect(at('# A\n\n<!--\n# not a heading\n', { strict: true })).toEqual([1]);
+  });
+
+  it('does not open a comment on a <!-- inside a fence', () => {
+    expect(at('# A\n\n```\n<!--\n```\n\n# B\n', { strict: true })).toEqual([1, 7]);
+  });
+});
+
 describe('referenceHeadingLines: line endings, byte-order mark, tabs', () => {
   it('reads fences in a file with CRLF line endings', () => {
     expect(at('# A\r\n\r\n```bash\r\n# inside\r\n```\r\n\r\n# B\r\n')).toEqual([1, 7]);

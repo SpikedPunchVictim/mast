@@ -23,7 +23,10 @@
  *
  * `--strict` also lists, as information only and without changing the exit code, the
  * files where strict CommonMark would read differently from the chunker, that is, where
- * the chunker's one departure (an unclosed fence opener is text) decides the outcome.
+ * one of the chunker's two departures decides the outcome: an unclosed fence opener is
+ * text rather than running to the end of the file, and a `#` line inside an HTML comment
+ * is a heading, no HTML block being modelled. Neither turned up in the nine corpora this
+ * was last run over (5,505 files, 2026-10-15), so a count here is worth reading.
  *
  * Writes the result to `--out`, or to `eval-suite/out/markdown-boundaries.json` (ignored
  * by git) without it. It refuses a path inside `eval/results/`, which holds published

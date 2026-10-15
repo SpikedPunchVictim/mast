@@ -2504,8 +2504,9 @@ Rules:
   included, is not a heading. Four spaces make indented code. Of the four, only
   the indent occurs: 26 lines in 16 files of 5,505 across nine corpora, all of
   them backstage changelogs, measured 2026-10-15. A `#` line inside an HTML
-  comment is read as a heading, on both the chunker's side and the check's: no
-  HTML block is modelled, and none of the 5,505 files had one.
+  comment is read as a heading: no HTML block is modelled, and none of the 5,505
+  files had one. The check's reading of a file states the same departure as its
+  own, and reads it the CommonMark way under `--strict`.
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
   headings (`===`/`---` underlines) are not recognised. Spike s55 of
   `adr/proposals/checker-widening/` counted 11 underlines in 4 of 4,488 files
