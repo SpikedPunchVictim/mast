@@ -110,6 +110,27 @@ describe('a call that runs one of several declarations, asked about through the 
     ]);
   });
 
+  // D233: the one-of sites were attached only to chunks that identifier search
+  // found for the name, and a parameter typed with an alias of the union never
+  // writes the member's owner, so the call was in neither list.
+  it.each(['mast_callers', 'mast_rename_impact'])('%s lists to review a call on a value typed with an alias of the union (D233)', async (tool) => {
+    writeFiles(dir, {
+      'src/alias.ts': `import type { Exec, Load } from './types.js';
+type Either = Exec | Load;
+export function viaAlias(c: Either): void {
+  c.own();
+}
+`,
+    });
+    await indexFull(dir);
+
+    const answer = await call(tool, { symbol: 'Exec.own', file_path: 'src/types.ts' });
+
+    expect(answer.potential_matches.filter((m) => m.file_path === 'src/alias.ts')).toEqual([
+      { file_path: 'src/alias.ts', line: 3, context: 'viaAlias', reason: 'one_of_several_targets', one_of: 2 },
+    ]);
+  });
+
   it('mast_callers does not walk through it to the callers of the caller', async () => {
     const answer = await call('mast_callers', { symbol: 'Load.own', file_path: 'src/types.ts', transitive: true, include_potential: false });
 

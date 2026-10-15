@@ -204,12 +204,14 @@ export async function collectPotentialMatches(
   for (const v of verdicts) verdictByKey.set(`${v.file_path}:${v.call_site_line}`, v.verdict);
 
   const matches: PotentialMatch[] = [];
+  const listedOneOf = new Set<OneOfCallSite>();
   let checkerClassifiedNonCallSite = 0;
   let checkerClassifiedDifferentDeclaration = 0;
   for (const c of candidates) {
     const several = oneOf.find((site) =>
       site.file_path === c.file_path &&
       (site.caller_line === c.start_line || (site.caller_symbol === c.chunk_symbol_name && site.line >= c.start_line && site.line <= c.end_line)));
+    if (several !== undefined) listedOneOf.add(several);
     // A stored one-of edge is looked at before the verdicts. The checker pass
     // judges such a call `resolves_to_queried` and its edge does not replace
     // the marked row, so the verdict is not a verified caller here (D197).
@@ -223,6 +225,13 @@ export async function collectPotentialMatches(
       context: c.chunk_symbol_name ?? '',
       ...(several === undefined ? { reason: 'identifier_match_no_resolved_edge' as const } : { reason: 'one_of_several_targets' as const, one_of: several.one_of }),
     });
+  }
+  // A stored one-of edge is a site to review whether or not identifier search
+  // found its chunk. A receiver typed with an alias of the union never writes
+  // the member's owner, so its chunk was never a candidate (D233).
+  for (const site of oneOf) {
+    if (listedOneOf.has(site)) continue;
+    matches.push({ file_path: site.file_path, line: site.caller_line, context: site.caller_symbol, reason: 'one_of_several_targets', one_of: site.one_of });
   }
   return truncatedMatchCount !== undefined
     ? { matches, checkerClassifiedNonCallSite, checkerClassifiedDifferentDeclaration, truncatedMatchCount }
