@@ -6,8 +6,12 @@ import { chunkId, sha256 } from './typescript.js';
 // Markdown extractor — heading-based doc chunking (§10.1)
 // ---------------------------------------------------------------------------
 
-/** ATX heading: 1–6 `#` followed by whitespace and the heading text. */
-const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+/**
+ * ATX heading: 1–6 `#` followed by whitespace and the heading text. A closing
+ * `#` run is dropped only after whitespace, as CommonMark has it, so `## Learn
+ * C#` keeps its `#` (D245).
+ */
+const HEADING_RE = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 
 /**
  * Fence line: up to three spaces (a tab makes indented code, CommonMark counts it as four

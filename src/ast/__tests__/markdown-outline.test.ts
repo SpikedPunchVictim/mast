@@ -89,6 +89,32 @@ describe('findHeading', () => {
   it('does not take a `#` line inside a fence for a heading', () => {
     expect(findHeading(scan, 'not a heading').kind).toBe('missing');
   });
+
+  // D244: the request was split on every `>`, so a heading whose text holds one
+  // could not be named, or named another heading instead, silently.
+  it('finds a heading whose own text holds `>` by that text (D244)', () => {
+    const result = findHeading(scanMarkdown('# Types\n## Map<K> > V\ntext\n'), 'Map<K> > V');
+
+    expect(result.kind === 'found' ? result.heading.line : 0).toBe(2);
+  });
+
+  it('reports both headings when a path and another heading\'s own text read the same (D244)', () => {
+    const result = findHeading(scanMarkdown('## Foo\n### Bar\nx\n## Foo > Bar\ny\n'), 'Foo > Bar');
+
+    expect(result.kind === 'ambiguous' ? result.candidates.map((h) => h.line) : []).toEqual([2, 4]);
+  });
+});
+
+// D245: a trailing `#` run was stripped whether or not a space came before it.
+// CommonMark strips a closing sequence only after a space.
+describe('heading text', () => {
+  it('keeps a `#` that ends a word', () => {
+    expect(scanMarkdown('## Learn C#\n').headings.map((h) => h.text)).toEqual(['Learn C#']);
+  });
+
+  it('drops a closing sequence written after a space', () => {
+    expect(scanMarkdown('## Usage ##\n').headings.map((h) => h.text)).toEqual(['Usage']);
+  });
 });
 
 describe('renderSubtree', () => {

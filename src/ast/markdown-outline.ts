@@ -55,11 +55,18 @@ export function renderDirectoryLine(path: string, scan: MarkdownScan): string {
  * The heading a `>`-separated path names. The last part is the heading's own
  * text and any parts before it are its nearest ancestors, so `macOS` and
  * `Install > macOS` both name `### macOS` under `## Install`. Leading `#`s on a
- * part are ignored. More than one match is reported, never chosen between.
+ * part are ignored. A heading whose text holds `>` is named by that text; an
+ * ancestor whose text holds one cannot be named in a path. More than one match
+ * is reported, never chosen between.
  */
 export function findHeading(scan: MarkdownScan, headingPath: string): HeadingLookup {
   const parts = headingPath.split('>').map((part) => part.trim().replace(/^#+\s*/, ''));
-  const candidates = scan.headings.filter((heading) => endsWith([...heading.ancestors, heading.text], parts));
+  // A heading's own text may hold `>`, so the whole request is also read as one
+  // heading's text. Both readings are kept, so a request that is a path to one
+  // heading and the text of another is reported as ambiguous (D244).
+  const whole = headingPath.trim().replace(/^#+\s*/, '');
+  const candidates = scan.headings.filter((heading) =>
+    heading.text === whole || endsWith([...heading.ancestors, heading.text], parts));
   const [only] = candidates;
   if (only === undefined) return { kind: 'missing' };
   return candidates.length === 1 ? { kind: 'found', heading: only } : { kind: 'ambiguous', candidates };
