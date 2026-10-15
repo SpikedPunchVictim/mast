@@ -696,3 +696,13 @@ Result: `findings.txt`. s54's 20 could not be re-identified: s53's per-pair `cha
 | `probe/` + `edges.out.txt` | One case per shape, indexed with the build of the time; the stored edges. The compiler was not run on the probes. |
 
 Result: `findings.txt`, with a ranked 0.5.1 plan in its section 4. No production code. Its first-ranked item, a union alias written in parentheses, was a defect; the author reproduced it and fixed it as D223. Sizes are measured rule counts; gains and wrong-edge risks are inferred, none measured.
+
+## s69 — D223, a union alias in parentheses (`spikes/s69-d223-paren-union/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/union-several-edges.test.ts` › '… in parentheses (D223)' | The multi-line form and `(A \| B) \| C`; red on the source before the fix (0 of 5 edges). |
+| `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix (`compare.out.txt`, against a card without L3, so its delta is not D223's). |
+| `attrib.mjs` | Pairs agreeing with the fix that agree in neither the L3 nor the L4 card (`attrib.out.txt`). |
+
+Result: `findings.txt`. 128 pairs lacks → agree, all `ContextKey*Expr` methods; wrong 249, 0 new; nothing the L3 card agreed on is lost.
