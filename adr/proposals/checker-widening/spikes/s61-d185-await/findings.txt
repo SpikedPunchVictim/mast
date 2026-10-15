@@ -1,0 +1,65 @@
+s61 - D185 (a receiver with no chain, awaited) and its suspected sibling D222
+=============================================================================
+$T = scratch root of this job, $R = $T/vscode-ref (read only), worktree = $T/wt/d185 on efc281e.
+
+Question
+  `(await x).m()` where nothing is chained in front of x stored an edge to the method
+  of x's declared type. Awaiting a value whose type has a `then` gives what the `then`
+  passes on, so the edge was wrong when the type, or one above it, has a `then`.
+
+Reproduced (measured, in-tree tests against a real index; red before the change)
+  awaited-receiver-edges.test.ts, before the change, edges stored that the compiler does not have:
+    direct(x: Thenable)             -> Thenable.run   (compiler: Tool.run)     D185
+    below(x: Below)                 -> Thenable.run   (Below extends Thenable)
+    lost(x: Lost)                   -> Lost.run       (Lost extends a class with no row)
+    deferred(x: Deferred)           -> Deferred.run   (Deferred extends Promise<Tool>)
+    const t = new Thenable(); (await t).run()   -> Thenable.run
+    (await this.field).run()        field!: Thenable  -> Thenable.run
+    (await this.made).run()         made = new Thenable() -> Thenable.run
+    (await this.f).run()            f = this.make() (older field-source path)  -> Thenable.run   D222
+  Control (kept, no `then` anywhere above): Plain, Under extends Plain, new Plain(), this.field: Plain.
+
+D222 verdict: REPRODUCED. resolveFieldSource reaches resolveCallSite for a source that
+  is a chain on `this` (`this.make()`), and only the new `returned` branch (L1) carries
+  the isOnAnAwaited guard. Not the only unguarded arm: the same hole was open for a
+  parameter, a constructed local, a declared field, `this.x = new X()` fields and
+  nested-function parameters (the first five lines above), so D222 is one arm of D185's
+  class, not a separate mechanism.
+
+Fix
+  The extractor marks every call written on `(await x)` (receiverAwaited, in-memory
+  EdgeRecord field, no schema change) instead of guarding arm by arm. populate.ts asks the
+  receiver's value for `.then` as the edge is stored: a receiver with no chain is walked as a
+  chain of zero steps (valueThroughChain, through = []), a chain asks at its last value. The
+  walk's own rules give "no edge" for a type, or a parent with no row, that may declare one
+  ('stop'), the same as the chain-step check. callKey carries the mark. The extractor's
+  existing guards stay (they are stricter or equal).
+  Resolving to Tool.run (the bonus) was not attempted: nothing stored names what a `then`
+  passes on.
+
+Enumeration per SHAPES S-E: every place an `await` is read away before a type is known
+  (inferred from code, then probed with scratch tests where marked)
+  1. receiverString / unwrapAwaitedReceiver, `(await x).m()` ........ GUARDED NOW (receiverAwaited, all resolutions)
+       open before: parameter_type, field_type, new_expression, static_method, nested params, fieldSources
+  2. same, `(await this.f).m()` through the thisField fallback ....... GUARDED NOW
+  3. isOnAnAwaited in resolveReturned-source field path (L1) ......... guarded (efc281e)
+  4. isOnAnAwaited at declared.from (constant source) ................ guarded (D185 partial)
+  5. isOnAnAwaited at paramSources (destructured parameter) .......... guarded (D185 partial)
+  6. parseChain await step (`(await a.b()).m()`) ..................... guarded (step.awaited, then-check; member-call-chain-edges)
+  7. `const y = await mk(); y.m()` / `(await mk()).m()` ............... guarded (RETURNED step awaited); measured: stored edges are mk only
+  8. `const y = await x; y.m()`, `const y = (await x)` ................ not read at all (parseChain breaks at a bare identifier); measured: no edge
+  9. `((await x)).m()`, `(await x)!.m()`, `(await x as T).m()` ....... not read (measured no edge for the first two; `as` is not unwrapped)
+ 10. `await f<T>(x)` read by the grammar as `(await f)<T>(x)` (D103) .. the await is on the callee, not a receiver; not a type question
+ 11. dynamic `await import()` destructuring .......................... a module, not a type
+ 12. declared `Promise<T>` return/field types (awaited flag) ......... guarded (walk stops unless the caller awaits; then-check on the awaited step)
+ 13. a name written as an argument, `keep(await x)` ................. NOT EXAMINED (namesWrittenIn; no receiver is read from it that I traced)
+ Not checked: `for await`, `.then(cb)` callback parameters (untyped), `await using`.
+
+vscode (measured)
+  index: 10180 files indexed. scorecard label D185 vs $T/l1-baseline.json (HEAD's resolver):
+  POTENTIAL_CALL agree 211,671 / wrong 249 / lacks 24,429 / unjudged 5,636 on both; PASS.
+  moved.mjs: 0 pairs change bucket (all five buckets compared pair by pair).
+  Context: awaited-sites.txt lists the 14 source lines of src/ written `(await name).m(` (grep, a
+  floor of the shape, not the set of awaited receivers: `(await a.b).m(` and other forms are not in it).
+  Whether any of the 14 had an edge was not traced: the scorecard moved 0 pairs, so on this corpus the
+  change loses no lucky-right edge and removes no wrong one. The defect is not counted on a corpus.

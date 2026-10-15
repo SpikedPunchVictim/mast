@@ -2407,6 +2407,7 @@ function emitCallEdges(
         toName: callee,
         ...(union === null ? {} : { oneOf: union }),
         ...(isTested ? { receiverTested: true as const } : {}),
+        ...(isOnAnAwaited(call) ? { receiverAwaited: true as const } : {}),
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
         ...(resolved.through === undefined ? {} : { through: resolved.through }),

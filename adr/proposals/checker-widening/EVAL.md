@@ -636,3 +636,12 @@ Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pai
 | `eval-suite/graph-scorecard.mjs` | vscode re-indexed and re-scored with the fix, then compared with L1's card (`compare.out.txt`). |
 
 Result: `findings.txt`. wrong 249 → 249, agree 211,671 → 211,670 (D187's pair only). vscode has 184 `declare module` blocks; 118 rows were stored, all naming the `'vscode'` shim, and no scored call was placed through them. The change does nothing on vscode by measurement; the tests are the evidence.
+
+## s61 — D185 and D222, an awaited receiver with no chain (`spikes/s61-d185-await/`)
+
+| Instrument | What it does |
+|---|---|
+| `src/indexer/__tests__/awaited-receiver-edges.test.ts` | Seven receivers whose type, or a type above it, has a `then`, a control with none, D222's field, and three incremental runs each compared with a full index. |
+| `eval-suite/graph-scorecard.mjs` + `spikes/s61-d185-await/moved.mjs` | vscode re-indexed and re-scored with the fix on L1's code, compared with L1's card (`compare.out.txt`); `moved.mjs` lists every pair that changes bucket. |
+
+Result: `findings.txt`. 0 pairs move in any bucket; wrong 249 → 249. `awaited-sites.txt` lists the 14 `(await name).m(` sites in vscode's `src`, not traced one by one. The change does nothing on vscode by measurement; the tests are the evidence. It was scored on L1's code, before D186–D188 were merged.

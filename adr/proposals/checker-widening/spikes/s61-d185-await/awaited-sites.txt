@@ -1,0 +1,14 @@
+$R/src/vs/platform/agentHost/test/node/agentService.test.ts:1896:			const listed = (await listing).find(item => item.session.toString() === session.to
+$R/src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts:570:			(await handle).dispose();
+$R/src/vs/workbench/contrib/tasks/common/problemCollectors.ts:179:				return !!this.openModels[(await result.resource).toString()];
+$R/src/vs/workbench/contrib/tasks/common/problemCollectors.ts:181:				return !this.openModels[(await result.resource).toString()];
+$R/src/vs/workbench/contrib/chat/test/browser/widget/chatContentParts/chatInlineAnchorWidget.test.ts:78:		assert.strictEqual((await opened.p).toString
+$R/src/vs/workbench/contrib/search/browser/searchActionsFind.ts:401:				filesToInclude: (await resolvedResources).join(', '),
+$R/src/vs/workbench/contrib/search/browser/searchActionsFind.ts:408:				filesToExclude: (await resolvedResources).join(', '),
+$R/src/vs/workbench/contrib/search/browser/anythingQuickAccess.ts:740:		const isAbsolutePathQuery = (await this.pathService.path).isAbsolute(detildifi
+$R/src/vs/workbench/contrib/search/browser/anythingQuickAccess.ts:776:		const isAbsolutePathQuery = (await this.pathService.path).isAbsolute(query.ori
+$R/src/vs/workbench/api/browser/mainThreadTunnelService.ts:157:		return (await this.tunnelService.tunnels).map(tunnel => {
+$R/src/vs/workbench/api/common/extHostTreeViews.ts:209:			(await existingTransferOperation)?.forEach((value, key) => {
+$R/src/vs/workbench/services/configuration/browser/configurationService.ts:1041:		await (await this.configurationEditing).writeConfiguration(editableC
+$R/src/vs/workbench/services/dialogs/browser/abstractFileDialogService.ts:129:			const isPreferredHomeCandidateAbsolute = preferLocal ? localPathIsAbs
+$R/src/vs/workbench/services/dialogs/browser/abstractFileDialogService.ts:131:				const preferredHomeNormalized = preferLocal ? localPathNormalize(pre

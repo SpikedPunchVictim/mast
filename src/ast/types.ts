@@ -371,6 +371,14 @@ export interface EdgeRecord {
    */
   readonly receiverTested?: true;
   /**
+   * On a call written on `(await x)`: what the call is on is what awaiting the
+   * receiver gives, which is the receiver's own type only when neither it nor a
+   * type above it has a `then` (D185). The extractor reads the `await` away
+   * before any type is known, so the type is asked for when the edge is stored:
+   * no edge when it has a `then`, or a parent with no row that may declare one.
+   */
+  readonly receiverAwaited?: true;
+  /**
    * On a call whose receiver is a chain (`a.b.c.m()`): the members read, in
    * order, between the receiver `toName` begins with and the method it ends
    * with (`b` and `c`). The receiver is placed as the rule places it, and each

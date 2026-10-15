@@ -1184,7 +1184,7 @@ async function insertEdgesReportingUnresolved(
   // different symbols (the constructor, the class), and a receiver declared
   // `x: X` reads a type alias `X` where `new X()` names the value (D175).
   const callKey = (e: EdgeRecord): string =>
-    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${chainKey(e)}`;
+    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${e.receiverAwaited === true ? 'awaited::' : ''}${chainKey(e)}`;
   const callEdgesByKey = new Map<string, EdgeRecord>();
   for (const e of edges) {
     if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByKey.has(callKey(e))) {
@@ -1205,6 +1205,10 @@ async function insertEdgesReportingUnresolved(
   for (const [key, edge] of callEdgesByKey) {
     const placer = importPlacerFor(imports, edge.importModule);
     if (edge.resolution === 'new_expression' && !(await constructsAClass(db, fromFile.id, placer, edge.toName))) continue;
+    // `(await x).m()` with nothing chained in front of `x` (D185): a chain asks
+    // for the `then` of its last value as it ends; a receiver on its own is
+    // asked here, and the edge is kept only for a type placed that has none.
+    if (edge.receiverAwaited === true && edge.through === undefined && (await valueThroughChain(db, fromFile.id, imports, edge, [], chainReads)) === null) continue;
     // The rows this call was placed by, kept apart from the other calls' so
     // that a block adding to one of them drops this call alone.
     const reads = new Map<number, number>();
@@ -2103,7 +2107,7 @@ async function resolveThroughChain(
 }
 
 /** What a chain starts at: the part of an edge that says so, and of a call written as an argument. */
-type ChainRoot = Pick<EdgeRecord, 'toName' | 'resolution' | 'importModule' | 'inStaticMethod'>;
+type ChainRoot = Pick<EdgeRecord, 'toName' | 'resolution' | 'importModule' | 'inStaticMethod' | 'receiverAwaited'>;
 
 /**
  * The value the members `through` lead to from the class `edge.toName`
@@ -2152,8 +2156,9 @@ async function valueThroughChain(
     current = constant;
     side = 'instance';
   } else {
-    // A call with no chain comes here only for a constant.
-    if (through.length === 0) return null;
+    // A call with no chain comes here only for a constant, and for a receiver
+    // that is awaited, whose type is asked for its `then`.
+    if (through.length === 0 && edge.receiverAwaited !== true) return null;
     // As for a call with no chain: a type alias is read for a receiver declared
     // with it, and is not the value that `X.a`, `new X()` and `this` name.
     const isDeclaredType = edge.resolution === 'field_type' || edge.resolution === 'parameter_type';
@@ -2215,6 +2220,9 @@ async function valueThroughChain(
       if ((await ask(parts, 'instance', methodProbe(db, '.then', 'instance'))) !== null) return null;
     }
   }
+  // The call is written on the awaited value (`(await a.b).m()`, `(await x).m()`):
+  // the same question, whatever step the value ended at.
+  if (edge.receiverAwaited === true && parts.length > 0 && (await ask(parts, side, methodProbe(db, '.then', side))) !== null) return null;
   return parts.length === 0 ? null : parts;
 }
 
