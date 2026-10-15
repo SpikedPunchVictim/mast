@@ -9,7 +9,7 @@ Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which 
 wrong and what output it gave. The index schema is versioned apart from the package, and only
 0.5.0 changed it (see below).
 
-## [0.5.0] - Unreleased
+## [0.5.0] - 2026-10-15
 
 **Upgrading rebuilds your index once.** The index schema goes from 1.3.0 to 1.4.0. The first
 `mast serve` or `mast index` after the upgrade empties the existing index and builds it again
@@ -308,7 +308,7 @@ version.
 First release after mast was split out of the kluster monorepo on 2026-08-19 (see
 `docs/provenance/`). No earlier tag exists, so earlier changes are not recorded here.
 
-[0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...HEAD
+[0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.2.0...v0.3.0
