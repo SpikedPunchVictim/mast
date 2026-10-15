@@ -15,7 +15,7 @@
 // the compromise is detected `fn` is mid-execution, and stopping it needs an
 // AbortSignal threaded through `withLock`. See `LockCompromisedError`'s doc.
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
@@ -94,5 +94,44 @@ describe('withLock, when nothing goes wrong', () => {
 
     const release = await acquireLock(stateDir, 'structure', OPTS);
     await release();
+  });
+});
+
+// D275: the release skips the library call once the compromise is *reported*, and
+// the report comes from the library's refresh timer (`stale / 2`). A run that lost
+// the lock and released inside that window removed the successor's directory —
+// proper-lockfile's `unlock` removes whatever sits at the lock path, and a third
+// run then took a lock whose only job is to keep it out.
+//
+// The marker is where the holder says who it is. The lock directory cannot carry
+// the token: the library makes it with `mkdir` and removes it with a plain `rmdir`,
+// so a file inside would make the next server's stale take-over fail `ENOTEMPTY`.
+describe('a structure lock that a successor has taken (D275)', () => {
+  it('writes the holder into the marker, and clears it on release', async () => {
+    const stateDir = seed();
+    const release = await acquireLock(stateDir, 'structure', OPTS);
+
+    expect(readFileSync(join(stateDir, 'structure'), 'utf-8')).toBe(String(process.pid));
+
+    await release();
+
+    expect(readFileSync(join(stateDir, 'structure'), 'utf-8')).toBe('');
+  });
+
+  it('does not remove the lock a successor holds', async () => {
+    const stateDir = seed();
+    const release = await acquireLock(stateDir, 'structure', OPTS);
+
+    // The successor holds the lock now: its directory at this path, and the
+    // marker naming another process. Released before our compromise is reported.
+    rmSync(join(stateDir, 'structure.lock'), { recursive: true, force: true });
+    mkdirSync(join(stateDir, 'structure.lock'));
+    writeFileSync(join(stateDir, 'structure'), '4242');
+
+    await release();
+
+    expect(existsSync(join(stateDir, 'structure.lock'))).toBe(true);
+    // And it is still a lock: a third run is refused while the successor holds it.
+    await expect(acquireLock(stateDir, 'structure', OPTS)).rejects.toThrow(/Could not acquire/);
   });
 });

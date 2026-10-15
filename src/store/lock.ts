@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.js';
@@ -62,11 +62,60 @@ function markerPath(stateDir: string, type: LockType): string {
 /**
  * Ensure the marker files required by proper-lockfile exist in `stateDir`.
  * Must be called during `mast init` before any lock can be acquired.
+ *
+ * The marker is also where the holder records its pid — see
+ * {@link writeHolderPid}. Appending an empty string creates the file if it is
+ * absent and leaves any pid already in it alone, which is what `mast init` wants:
+ * it prepares the directory, and it does not hold the lock.
  */
 export function initLockMarkers(stateDir: string): void {
   mkdirSync(stateDir, { recursive: true });
   for (const type of ['structure'] as const) {
     writeFileSync(markerPath(stateDir, type), '', { flag: 'a' });
+  }
+}
+
+/**
+ * Records this process as the holder, in the marker the lock sits beside.
+ *
+ * The lock directory itself cannot carry this. proper-lockfile creates it with
+ * `mkdir` and takes it over — or removes it — with a plain `rmdir`, so anything
+ * written inside it makes the next server's stale take-over fail `ENOTEMPTY`,
+ * breaking take-over outright. The marker is a file the library only ever uses
+ * to derive the lock directory's path, so its contents are free.
+ *
+ * Best effort: a marker that cannot be written costs the ownership test below,
+ * and a release that cannot prove ownership leaves the lock to go stale rather
+ * than risk removing someone else's.
+ */
+function writeHolderPid(marker: string): void {
+  try {
+    writeFileSync(marker, String(process.pid));
+  } catch {
+    // Best effort — see above.
+  }
+}
+
+/**
+ * True while the marker still names this process. Another server is another
+ * process, so a marker naming a different pid means that process holds the lock
+ * now. A marker that is absent, unreadable or empty answers false: the question
+ * is "may I act on this lock", and nothing readable is not permission.
+ */
+function markerNamesThisProcess(marker: string): boolean {
+  try {
+    return readFileSync(marker, 'utf-8').trim() === String(process.pid);
+  } catch {
+    return false;
+  }
+}
+
+/** Withdraws this process's claim, leaving the marker present and empty. */
+function clearHolderPid(marker: string): void {
+  try {
+    writeFileSync(marker, '');
+  } catch {
+    // Best effort — see {@link writeHolderPid}.
   }
 }
 
@@ -149,6 +198,7 @@ export async function acquireLock(
         onCompromised: (err: unknown) => { compromise = err; },
       });
       sink.record({ kind: 'acquired', type, caller, waitMs: Date.now() - attemptStartMs, timestamp: Date.now() });
+      writeHolderPid(marker);
 
       const acquiredAtMs = Date.now();
       return async () => {
@@ -156,7 +206,22 @@ export async function acquireLock(
         // its registry BEFORE calling the handler (`setLockAsCompromised`), so
         // calling `release()` now only yields `ERELEASED` — there is nothing
         // left of ours to release.
-        if (compromise === null) await release();
+        //
+        // That reasoning does not cover the window BEFORE the handler runs, and
+        // this is where that window bites: `onCompromised` fires from the
+        // library's refresh timer (`stale / 2`), so a caller can release a lock
+        // another process has already taken. Releasing it removes that process's
+        // directory — `unlock` removes whatever sits at the path, not the lock
+        // the handle came from — and a third caller then holds a lock whose only
+        // job is to keep it out. Measured with a stale take-over: the next
+        // `acquireLock` returned successfully while the successor still held it.
+        //
+        // So the marker decides, and it decides first: a release that cannot
+        // prove the lock is still ours leaves the directory alone, to go stale
+        // on its own.
+        const mine = markerNamesThisProcess(marker);
+        if (mine) clearHolderPid(marker);
+        if (compromise === null && mine) await release();
         // Recorded either way: the hold duration is real, and losing it would
         // make the metrics under-report exactly the runs worth looking at.
         sink.record({ kind: 'released', type, caller, holdMs: Date.now() - acquiredAtMs, timestamp: Date.now() });
