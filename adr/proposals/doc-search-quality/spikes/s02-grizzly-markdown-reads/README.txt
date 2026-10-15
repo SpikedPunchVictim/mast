@@ -21,3 +21,22 @@ RE-DERIVED BY THE SESSION FROM calls.jsonl (not copied from the agent's report)
 
 An earlier draft of the gap analysis (gap.txt, gap2.txt) gave different subagent and worktree shares;
 it was dropped, and summary.txt is the final version.
+
+CORRECTION, 2026-10-14 (the same day, after the user asked why the gap was so large)
+  The replay's "mast 8-34K vs shell 52-350" does not compare like with like. replay.py runs the shell
+  side through bash in a Python subprocess, so rtk condensed nothing there. Re-run read-only on
+  $GRIZZLY/grizzly-sv:
+    S4  grep -rl "^status: ready"  -> 1 file, a design doc that mentions the phrase, not a list of
+        tasks. mast's side was an FTS query for "status ready", which cannot anchor `^status:`.
+        A different question: invalid.
+    S8  grep -n "^| D"  -> 2 table header rows ("| Date | Doc | ..."), no decision row. mast's side
+        was a vague query. Invalid.
+    S2  3 matching lines, clipped (347 chars): a pointer that a session then follows with sed -n.
+    S3, S6  head -12 (front matter) and ls (id to path): complete answers, cheaper than mast by
+        design.
+  Valid comparisons, where the session wants a section's content: S1 shell 4,892 vs mast 4,014, and
+  S7 shell 2,275 vs mast 1,983. There mast is the same size or smaller, and saves the follow-up
+  call. What the replay does show: mast has no small answer for a pointer or a single-value lookup.
+  That is M5's case. M5 does not rest on mast being many times larger than the shell.
+  rtk does affect the transcript totals: result chars are what sessions received after any
+  condensing, so the raw output the commands produced was larger.
