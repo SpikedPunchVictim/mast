@@ -15,10 +15,12 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 `mast serve` or `mast index` after the upgrade empties the existing index and builds it again
 from scratch, and says so in one line. Until then `mast search` and `mast query` stop with an
 error naming both versions, rather than answering from rows the old version wrote. Usage
-metrics are kept. Nothing is lost that cannot be rebuilt. For scale: one measured full index of
-vscode (10,180 files) took 364 s. Rows that a `mast serve` of an older version, left running,
-writes into the rebuilt index are read again rather than trusted (D142). `mast upgrade` reports
-when the index was built by another schema version.
+metrics are kept. Nothing is lost that cannot be rebuilt. For scale: three full indexes of
+vscode (10,180 files) recorded while 0.5.0 was built took 364 s, 421 s and 509 s. When several
+servers share the state directory, the writer's startup run does the emptying (D243). Rows that
+a `mast serve` of an older version, left running, writes into the rebuilt index are read again
+rather than trusted (D142). `mast upgrade` reports when the index was built by another schema
+version.
 
 ### Added
 
@@ -31,10 +33,11 @@ when the index was built by another schema version.
   writer lease every 5 s. When a waiting server takes the lease it catches up with an incremental
   reindex before it starts watching; a writer that loses the lease stops watching and waits
   again. A server started with `--no-watch` (or in a worktree) holds the lease only for its
-  startup reindex and never polls for it, so it cannot keep a watching server from watching
-  (D247). Several sessions on one repository no longer run several watchers. `mast_status` names
-  the writer (`writer`: pid, start time, versions, and whether the answering server is it),
-  from `writer.json` in the state directory. See ADR 021.
+  startup reindex, polling for it until it has had it once and never after, so it cannot keep
+  a watching server from watching (D247, D258). Several sessions on one repository no longer
+  run several watchers. `mast_status` names the writer (`writer`: pid, start time, versions,
+  and whether the answering server is it), from `writer.json` in the state directory. See
+  ADR 021.
 - `mast_outline` and `mast_section`, two MCP tools for reading large Markdown files in parts.
   `mast_outline` gives every heading of a `.md` file with its line range and size in characters,
   and its front matter, or one line per `.md` file under a directory with its title and status
@@ -42,14 +45,15 @@ when the index was built by another schema version.
   (`"Install"`, or `"Guide > Install"` when the name repeats) or by exact line range. A heading
   that names more than one section is reported with its candidates rather than guessed. Both read
   the file from disk, so a server answers them whatever the index state (`mast query` still
-  needs an index to exist), and a directory with no walked `.md` file is reported as an error. Their descriptions say to use
-  them only for a file of about 6,000 characters or more that would otherwise be read whole:
-  replaying a project's recorded reads, the pair was no larger than the whole file in 66 of 73
-  such reads, and larger for most files under 3,000 characters.
+  needs an index to exist), and a directory with no walked `.md` file is reported as an error.
+  Their descriptions say to use them only for a file of about 6,000 characters or more that would otherwise be read whole:
+  estimated from one project's recorded whole-file reads, the pair was no larger than the whole
+  file in 66 of 73 such reads, and larger in 10 of 16 reads of files under 3,000 characters.
 - `include_dot_dirs` in `mast.config.json`: dot directories (`.agents`, `.storybook`) were never
   indexed and no setting could change that. List them as paths relative to the project root
-  (not globs); each is walked recursively. It is opt-in because a dot directory often holds
-  editor history or a second checkout of your source (D071).
+  (not globs); each is walked recursively, but a dot directory inside one is skipped unless it is
+  listed too. It is opt-in because a dot directory often holds editor history or a second
+  checkout of your source (D071).
 - `mast walk [path]` shows which directories and files the config makes mast walk, without an
   index, so a config change can be checked before paying for an index run. Options: `--depth`,
   `--files`, `--state-dir`, `--json`. It flags an `include_dot_dirs` entry that matched
@@ -62,8 +66,9 @@ when the index was built by another schema version.
 - Call edges, so `mast_callers`, `mast_rename_impact` and transitive caller walks find more real
   callers. The new edges are those the TypeScript compiler agrees with, measured on n8n, nest
   and vscode (the per-rule counts are in the commit messages). A call is now linked when it is:
-  - `new X()` (stored against the class), and a caller of `X` now includes the callers of its
-    constructor (so a class constructed everywhere no longer shows no callers);
+  - `new X()` (stored against the class, or against its constructor when it declares one), and
+    a caller of `X` now includes the callers of its constructor (so a class constructed
+    everywhere no longer shows no callers);
   - a static call, `X.make()`;
   - `this.m()` of a method the class inherits from its direct parent, and a call of an
     inherited member that lands on the class that declares it;
@@ -76,7 +81,7 @@ when the index was built by another schema version.
   - a decorator written as a call (D157, D159);
   - a method called on a receiver typed `X | null`, `= new X()`, `readonly`, a type alias, or a
     union whose members share one declaration, or several declarations (an edge to each
-    declaration a call may run, D197);
+    declaration a call may run, D197, D233);
   - a method called through a chain of fields, on `new X()`, on a local or exported constant,
     on what a function or a generic call returns, on a member typed with an intersection, or
     on a class passed as an argument or by `InstanceType` (the fixed rows among
@@ -104,6 +109,13 @@ when the index was built by another schema version.
   `mast_rename_impact` carry the count and a `pending_edge_repairs_hint` (run `mast_reindex`, then
   ask again). `mast_status` and `mast status` report it, `index_fresh` is false while it is above
   zero, and `freshness_cause` is `edge_repair_pending` when it is the only thing behind.
+  `mast_reindex` and `mast index` report the count that remains.
+- The `--checker` pass's results do not outlive the tree. The next index run that writes or deletes
+  a file removes every `checker` edge and verdict; `mast index` says so on stderr, and `mast index`
+  and `mast_reindex` report `checker_edges_removed` and `checker_verdicts_removed`. A `--checker`
+  pass that finds a file indexed again while it works stores nothing, says so and exits 1. The
+  pass builds each program from the files its project is given, so it finishes on n8n, where it ran
+  out of memory before (D150, D151, D153).
 - `mast serve` leaves quickly when its client goes away: 22 to 25 s on nest became 9 to 16 ms
   (D161).
 
@@ -115,11 +127,19 @@ when the index was built by another schema version.
   on stderr naming both versions. The readers (`mast_search`, `mast_callers` and the other tools that
   answer from stored rows) refuse such an index with an error naming both versions (D113, D129,
   D138). An index built by a newer mast is never emptied; the older one stops and says to upgrade.
-- Every command prints a rejected config as one line, `mast: <message>`, exit 1. `mast index` and
-  `mast init` refuse a project path that does not exist or is not a directory, where they
-  previously indexed it as empty and created a state directory there (D075).
-- `mast prime` says a stale index is still usable, gives the stale count as a share of the
-  index, and names up to three files per category.
+- A rejected config is printed as one line and the command exits 1: `mast: <message>`, except
+  that `mast search`, `mast query` and `mast upgrade` print the message without the prefix and
+  `mast walk` prefixes it `mast walk:`. Every key of `mast.config.json` is now type-checked,
+  and a wrong one (`"exclude_patterns": "**/docs/**"`) names the file and the key; before,
+  `mast index` exited 0 having indexed `node_modules`, and a string `file_extensions` threw a
+  stack trace (D236).
+  `mast index` and `mast init` refuse a project path that does not exist or is not a directory,
+  where they previously indexed it as empty and created a state directory there (D075).
+  `mast metrics` on a project that was never indexed says `no index found` and exits 1, instead of
+  creating an empty database (D077).
+- `mast prime` says a stale index is still usable, gives the stale count beside the indexed
+  count, and names up to three files per category (D234). `mast upgrade` and `mast prime` over an
+  index a newer mast built say it is left as it is and to use the newer mast (D235).
 - README: states that dot directories are skipped unless named, and documents `mast walk` and
   the schema rebuild.
 
@@ -129,7 +149,26 @@ when the index was built by another schema version.
   ended the process before the server's own shutdown ran, cutting off any index run in flight
   and leaving `writer.json` and an uncheckpointed `graph.db-wal` behind. A signal now ends the
   server the way closing stdin does: it waits for the run, releases the lease, closes the
-  database and exits 0. That holds with `--no-watch` too.
+  database and exits 0. That holds with `--no-watch` too. While it waits it says so on stderr,
+  and a second signal leaves at once with exit code 1, releasing the lease (D259).
+- A `--no-watch` server started within 10 s of a killed writer never indexed (D258), a
+  regression from the D247 fix in this release. Its one attempt at the lease found the dead
+  writer's lock still fresh, and it never tried again: an empty index, nothing on stderr. It
+  now polls until it has held the lease once. A `--no-watch` server that loses the lease no
+  longer says it is waiting for it again (D260).
+- `chunk_split_threshold` of 0 or less passed the config check and `mast index` ran out of
+  memory (exit 134). It must now be a whole number of 1 or more (D264).
+- A heading made only of a closing sequence (`### ###`) kept it as its text instead of being
+  empty, a regression from D245 in this release (D256).
+- `mast upgrade` said every `mast query` tool stops over an index of another schema;
+  `mast_status` and `mast_outline` still answer, and it now says so (D263).
+- The graph scorecard (`eval-suite/`), the instrument behind the release regression checks:
+  a re-export marker whose edge leads back to itself or into its own chain was hidden by the
+  D225 fix (D248); a card with no `meta` passed every comparison (D250); an empty first card
+  was refused for the wrong reason (D252); a file mast stopped indexing, or a key gaining a
+  repeated symbol row, passed against a baseline of an older corpus (D249); and when mast
+  dropped a file the comparison blamed the reference and hid the losses (D251). Cards now
+  record the files scored and the repeated keys, and a card without them is refused.
 - An index that never read fresh again (D224). A file that left the walk without being deleted
   (an exclude added, a dot directory dropped) and was missing from `file_manifest.json` kept its
   rows, and its symbols, through every incremental run, while `mast status` counted it deleted.
@@ -147,9 +186,10 @@ when the index was built by another schema version.
 - Wrong edges removed. A call was linked to a declaration it does not call when: a local name
   hid an imported one (D104, D117, D123, D163); the first `new` bound a name for a whole
   function (D116); a field or a static member of one name hid or was confused with a method
-  (D115, D118, D179); a barrel re-exported a name it does not export (D120); a re-export was
-  stored on a private declaration of the same name (D146); or two declarations in a file shared
-  a name (D121).
+  (D115, D118, D179); a barrel re-exported a name it does not export (D120); a barrel's own
+  export of a name was replaced by a declaration of that name behind its `export *` (D242); a
+  re-export was stored on a private declaration of the same name (D146); or two declarations in
+  a file shared a name (D121).
 - Missing edges added. Names were not found through: an aliased import (D106); an import then
   exported (D108); `export { a as b }` (D124); a default import or default export (D130, D148,
   D164); `export * as ns from` (D096); a path alias in a package's own `tsconfig.json` (D087); a
@@ -200,7 +240,8 @@ when the index was built by another schema version.
 - Markdown: YAML comments in front matter are no longer heading chunks, a fence closes only on a
   bare fence of the same character at least as long as its opener, a leading byte-order mark no
   longer hides front matter or a first-line heading, and a tab-indented ``` is no longer read
-  as a fence, as in CommonMark (D215, D216, D217).
+  as a fence, as in CommonMark (D215, D216, D217, D219). A heading that ends in `#` (`## Learn C#`)
+  keeps it in its chunk name (D245).
 
 ## [0.4.1] - 2026-10-04
 
