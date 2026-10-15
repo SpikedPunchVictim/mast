@@ -25,3 +25,13 @@ Result: `findings.txt`. Over 1,191 queries naming a declaration, 0 targets were 
 | `replay.py` | Eight lookups modelled on real ones: shell result size against `mast_search` result size on a copy of each `arch/`. |
 
 Result: `summary.txt`. Arch reads are 5.0–10.3% (pl) and 6.1–11.3% (sv) of all tool-result chars, between the lower and upper bounds. 98% of them go through Bash and none through Grep or Glob, and 72–78% of the chars come from subagents. 34% of the chars are `sed -n` line ranges after a find. mast has no headings listing for a document. When a session wants a section, a mast hit costs about what the shell does and saves the follow-up call; for a pointer or a single value, mast has no small answer (the 8–34K vs 52–350 in `replay.out` is not like for like; see the README correction). Ranked changes: a Markdown outline tool, a size cap on doc hits, steering for the Bash path, and indexing `.agents/` with `include_dot_dirs`.
+
+## s03 — backtest of M4 and M5 on grizzly's recorded reads (`spikes/s03-m4-m5-backtest/`)
+
+| Instrument | What it does |
+|---|---|
+| `ops.py` | Parses each recorded shell chain over `arch/` into read operations (sed/head/tail ranges, greps, whole-file reads, listings). |
+| `mdparse.py` | Builds the outline, sections and locate hits the proposed tools would return, from the file as of the last commit before the call. |
+| `estimate.py` | Replays every fully parsed chain (927 calls, 592 chains) as the proposed tools, by class and under ten variants; `estimate.out.txt`, re-run by the coordinator as `rerun.out.txt`. |
+
+Result: `findings.txt`. As designed, M4 and M5 return 74.6% more chars than the shell did on the replayable 26.5% of result chars, and no chain needs fewer calls (strict API −219% calls; with list arguments −40%). Sessions read a median 32-line window around a hit, and only 89 of 655 range reads match a section, so rounding to a section costs more in 321 of 331 single `sed` reads. Whole-file reads are the one gain: +54% chars, and a rule of "outline then a section only for files of 6,000 chars or more" nets 14.1% of the replayable chars. `section` taking an exact line range brings the total to +1.4%. Tokens, wall-clock and changed agent behaviour are not measured.

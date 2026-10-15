@@ -1,0 +1,135 @@
+arch read rows 4873 result chars 17504687
+chains 1913  (same session+agent+chain id as extract.py; arch read rows only)
+
+== A. parse coverage of the arch read calls
+  unparsed+trunc     calls  2948  chars   8528222 (48.7% of arch read chars)
+  ok                 calls   955  chars   4784150 (27.3% of arch read chars)
+  unparsed           calls   856  chars   3733823 (21.3% of arch read chars)
+  ok+trunc           calls   114  chars    458492 (2.6% of arch read chars)
+  unparsed reasons (calls): [('foreign', 1338), ('write-or-heredoc', 870), ('tool:git', 766), ('shlex', 176), ('missing', 125), ('tool:for', 82), ('awk-prog', 69), ('no-ops', 41), ('grep-stdin', 39), ('tool:python3', 20), ('tool:node', 17), ('tool:readlink', 16), ('var', 15), ('tool:rm', 14)]
+  excluded calls while building chains: {'not-computable': 3918, 'drift-beyond': 12, 'drift-nomatch': 16}
+  doc content source for ops: historical commit 4129 | fell back to working tree 543
+  COMPUTABLE: 927 calls (19.0% of arch read calls), 4633228 result chars (26.5%), in 592 chains (restricted to their computable calls; 2193 calls in those chains in total)
+
+== B. headline (base: outline all levels; section = best of covering-subtree vs intersecting-own-sections; locate 2 lines, limit 10; whole-file = outline + sections read later else one median H2 section)
+
+-- regime A: one mast call per op (strict API): 592 chains
+class                           n act calls act chars cf calls  cf chars chars sav calls sav win/lose/tie | per-chain med act->cf | p90 act->cf
+headings->section              97       216   1190450      683   2241295    -88.3%   -216.2% 4/93/0 | 8193->12241 | 24464->40367
+whole-file read               123       157   1175325      421    539881     54.1%   -168.2% 94/29/0 | 9439->2012 | 18344->9435
+direct range (no discovery)   153       170   1019795      850   1605391    -57.4%   -400.0% 6/147/0 | 5326->8242 | 12133->20894
+term grep->section             85       213    812293      583   2373599   -192.2%   -173.7% 11/74/0 | 7170->14248 | 23103->71018
+range + side lookup            52        81    253874      285    869286   -242.4%   -251.9% 3/49/0 | 3394->9060 | 9117->35498
+pointer/value lookup           82        90    181491      133    458631   -152.7%    -47.8% 31/51/0 | 1349->1954 | 3932->4629
+TOTAL                         592       927   4633228     2955   8088083    -74.6%   -218.8%
+   oracle per chain (mast only where smaller; needs foresight, upper bound): cf chars 3724068 = 19.6% saved
+   per-chain saved chars: median -1352 p10 -15564 p90 6577 | chains with cf calls > act: 503, equal: 89, fewer: 0
+
+-- regime B: same-kind ops in one Bash call batched into one mast call (requires list/multi-path args): 592 chains
+class                           n act calls act chars cf calls  cf chars chars sav calls sav win/lose/tie | per-chain med act->cf | p90 act->cf
+headings->section              97       216   1190450      295   2241295    -88.3%    -36.6% 4/93/0 | 8193->12241 | 24464->40367
+whole-file read               123       157   1175325      299    539881     54.1%    -90.4% 94/29/0 | 9439->2012 | 18344->9435
+direct range (no discovery)   153       170   1019795      170   1605391    -57.4%      0.0% 6/147/0 | 5326->8242 | 12133->20894
+term grep->section             85       213    812293      298   2373599   -192.2%    -39.9% 11/74/0 | 7170->14248 | 23103->71018
+range + side lookup            52        81    253874      135    869286   -242.4%    -66.7% 3/49/0 | 3394->9060 | 9117->35498
+pointer/value lookup           82        90    181491      104    458631   -152.7%    -15.6% 31/51/0 | 1349->1954 | 3932->4629
+TOTAL                         592       927   4633228     1301   8088083    -74.6%    -40.3%
+   oracle per chain (mast only where smaller; needs foresight, upper bound): cf chars 3724068 = 19.6% saved
+   per-chain saved chars: median -1352 p10 -15564 p90 6577 | chains with cf calls > act: 287, equal: 305, fewer: 0
+
+== C. sensitivity (computable chains; A = strict, B = batched)
+  base                                                 chains  592 calls   927 act  4633228 | A: cf  8088083 chars  -74.6% calls -218.8% | B: chars  -74.6% calls  -40.3%
+  outline depth<=3                                     chains  592 calls   927 act  4633228 | A: cf  8086407 chars  -74.5% calls -218.8% | B: chars  -74.5% calls  -40.3%
+  section: covering subtree only                       chains  592 calls   927 act  4633228 | A: cf 12366983 chars -166.9% calls -206.7% | B: chars -166.9% calls  -40.3%
+  section: intersecting own-sections only (excl. subsections) chains  592 calls   927 act  4633228 | A: cf  8112805 chars  -75.1% calls -230.7% | B: chars  -75.1% calls  -40.3%
+  section: accepts an exact line range (no heading rounding) chains  592 calls   927 act  4633228 | A: cf  4568153 chars    1.4% calls  -81.7% | B: chars    1.4% calls  -40.3%
+  locate 1 line per hit                                chains  592 calls   927 act  4633228 | A: cf  8005585 chars  -72.8% calls -218.8% | B: chars  -72.8% calls  -40.3%
+  locate limit 5                                       chains  592 calls   927 act  4633228 | A: cf  7936488 chars  -71.3% calls -218.8% | B: chars  -71.3% calls  -40.3%
+  locate limit 20                                      chains  592 calls   927 act  4633228 | A: cf  8172957 chars  -76.4% calls -218.8% | B: chars  -76.4% calls  -40.3%
+  whole-file: the whole file is needed (bound)         chains  592 calls   927 act  4633228 | A: cf  8975154 chars  -93.7% calls -199.9% | B: chars  -93.7% calls  -25.4%
+  include calls whose cmd was truncated at 300 chars   chains  656 calls  1036 act  5058924 | A: cf 16725276 chars -230.6% calls -760.7% | B: chars -230.6% calls  -40.3%
+  drop calls whose file changed in history after the call chains   51 calls    69 act   374546 | A: cf   703794 chars  -87.9% calls -205.8% | B: chars  -87.9% calls  -34.8%
+  drop calls where any file had no commit before the call chains  558 calls   870 act  4525894 | A: cf  7453278 chars  -64.7% calls -219.0% | B: chars  -64.7% calls  -37.7%
+  CONTENT = working tree today instead of history      chains  606 calls   946 act  4709986 | A: cf 10823243 chars -129.8% calls -322.5% | B: chars -129.8% calls  -40.0%
+
+== D. per-call: where the features lose (calls of one op-kind combination; regime A; base cfg)
+ops in call                     n  act med  cf med  act sum   cf sum cf<act cf>act  cf>act among act<500 | act>=500
+RANGE                         331     5042    8830  2132721  4205831     10    321  20/20 | 301/311
+WHOLE                         114     8040    1662   968299   212826     92     22  15/15 | 7/99
+GREP+RANGE                     99     3050    6133   390621  1618151     10     89  7/7 | 82/92
+GREP                          153     1075    1926   348459   338070     56     97  32/39 | 65/114
+HEAD+SECTION_NAME              13     6167    7476    78330   111182      0     13  0/0 | 13/13
+LIST+WHOLE                      9     5361    2662    67756    45946      6      3  0/0 | 3/9
+GREP+WHOLE                     10     3944    3528    58769    34836      5      5  1/1 | 4/9
+GREP+LIST                      21     1612    5157    52387   126655      1     20  4/4 | 16/17
+SIZE+WHOLE                      7     5294    1713    51338    12097      6      1  0/0 | 1/7
+HEAD+RANGE                     15     2585    6660    43529   329249      0     15  1/1 | 14/14
+RANGE+SIZE                      6     6894    8093    40092    48719      0      6  0/0 | 6/6
+GREP+HEAD                       9     1393    2999    39454    37131      2      7  1/1 | 6/8
+SECTION_NAME                   10     4334    4576    38463    53923      1      9  2/2 | 7/8
+RANGE+WHOLE                     9     2556    3841    35465    81088      1      8  0/0 | 8/9
+HEAD+SIZE                      29      615    1050    24660    41903      0     29  11/11 | 18/18
+LIST+RANGE                      4     5236    7679    22178    39947      0      4  0/0 | 4/4
+  by actual result size (all computable calls): bucket n act-sum cf-sum cf>act
+    act 0-300: n 69 act 12081 cf 234898 cf>act 64
+    act 300-1000: n 137 act 81020 cf 660820 cf>act 131
+    act 1000-3000: n 226 act 432442 cf 1308267 cf>act 195
+    act 3000-8000: n 291 act 1469244 cf 3367073 cf>act 221
+    act 8000-1000000000: n 204 act 2638441 cf 2517025 cf>act 112
+
+== E. op flags: {'grep': 390, 'range': 655, 'aligned': 89, 'whole': 175, 'whole_L': 175, 'unaligned': 566, 'locate_truncated': 56, 'named_merged': 8, 'ctx_section': 14, 'byname': 38, 'grep_dirscope_current_content': 29, 'fm_or_list': 72}
+  RANGE ops (sed/head/tail/Read-with-range) whose start is a heading line and whose end is within 1 line of that section end: 89 of 655
+  single-op whole-file calls by file size (chars at call time): bucket n act-sum cf-sum cf>act
+    file 0-3000: n 16 act 24079 cf 15964 cf>act 10
+    file 3000-6000: n 9 act 30672 cf 10938 cf>act 2
+    file 6000-12000: n 45 act 382924 cf 79383 cf>act 3
+    file 12000-1000000000: n 28 act 416237 cf 64402 cf>act 4
+
+== F. drift
+  computable chains with >=1 op file that changed in history after the recorded call: 564 of 592 (share of act chars 93.9%)
+  computable calls with such a file: 858 of 927
+  RANGE ops starting after line 1: 508; start lands on a heading line: historical content 189, working tree 48
+
+== G. output format sizes (all md files touched by computable chains, content at call time)
+  distinct file versions 5738: chars med 7742 p90 26877; headings med 8 p90 19 max 139
+  outline(file) chars: med 509 p90 1246 max 20363; depth<=3: med 509 p90 1236; size ratio to file median 0.076
+  for files >=12000 chars (n 1806): outline med 967 p90 2368
+  section(subtree) chars: H2 med 1112 p90 4725 (n 35509); H3 med 1110 p90 3131 (n 14093)
+  directory-mode outline line: med 156 p90 237 chars
+  front matter keys (files containing key): [('status', 3142), ('title', 3112), ('depends_on', 2239), ('epic', 2120), ('blocked_by', 2120), ('tags', 486), ('backlog_id', 470), ('raised', 454), ('migrated', 356), ('needs', 350)] of 5738 file versions; with any front matter: 3395
+  locate per single-grep call: n 109 cf chars med 1520 p90 3818 | grep result med 1032 p90 5403; locate truncated at limit 10 in 56 ops of 390
+
+== H. replay validation (does the parsed op + content-at-call-time reproduce the recorded result size?) single-op calls without a pipe; ratio = recorded result chars / replayed chars
+  RANGE: n 154 | content at call time: exact(+-3%) 89, median ratio 1.00, p10 1.00, p90 1.06 | working tree today: exact 52, median 0.99, p10 0.40, p90 1.05
+  WHOLE: n 86 | content at call time: exact(+-3%) 26, median ratio 1.02, p10 0.14, p90 1.05 | working tree today: exact 0, median 0.37, p10 0.13, p90 0.83
+  GREP: n 6 | content at call time: exact(+-3%) 2, median ratio 0.68, p10 0.00, p90 0.99 | working tree today: exact 2, median 0.68, p10 0.00, p90 0.99
+
+== I. per-kind size buckets (single-kind calls, regime A, base cfg): bucket by recorded result chars -> n, act sum, cf sum, cf>act
+  GREP
+    act 0-500: n 39 act 8819 cf 50636 cf>act 32
+    act 500-1500: n 50 act 46349 cf 97913 cf>act 41
+    act 1500-4000: n 41 act 97315 cf 101879 cf>act 22
+    act 4000-10000: n 18 act 110647 cf 64921 cf>act 2
+    act 10000-1000000000: n 5 act 85329 cf 22721 cf>act 0
+  RANGE
+    act 0-500: n 20 act 4799 cf 196335 cf>act 20
+    act 500-1500: n 31 act 31742 cf 207114 cf>act 31
+    act 1500-4000: n 79 act 221964 cf 914673 cf>act 78
+    act 4000-10000: n 138 act 899837 cf 1393044 cf>act 133
+    act 10000-1000000000: n 63 act 974379 cf 1494665 cf>act 59
+  WHOLE
+    act 0-500: n 15 act 4550 cf 21491 cf>act 15
+    act 500-1500: n 2 act 1269 cf 3558 cf>act 2
+    act 1500-4000: n 13 act 32072 cf 21829 cf>act 4
+    act 4000-10000: n 46 act 345051 cf 82975 cf>act 1
+    act 10000-1000000000: n 38 act 585357 cf 82973 cf>act 0
+
+== J. steering-rule simulation (regime A, computable calls): use mast only where the rule says, shell elsewhere
+  rule 1, whole-file read of a file >= 6000 chars -> outline + one section: net chars saved 655376 = 14.1% of computable chars (calls +1 each)
+  rule 2, single-file grep whose shell result was >= 1500 chars -> locate: net chars saved 96393 = 2.1% (oracle-flavoured: the size is known only after the shell call)
+
+== K. potential call savings not modelled above: grep followed by a small range read (a locate with a context option could answer in one call) [inferred, not measured]
+  RANGE ops that follow a GREP in grep->section chains: 157; window lines median 21 p90 72; <=10 lines: 34, <=20 lines: 75, <=40 lines: 114
+  all bounded RANGE ops: 608; window lines median 32 p90 140
+
+HIST-source counters {'hist': 92914, 'cur_fallback': 10561}
