@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreSets, countsOf, compareScorecards, formatComparison, sourceBesideDeclaration } from '../scorecard-lib.mjs';
+import { scoreSets, countsOf, compareScorecards, formatComparison, sourceBesideDeclaration, reExportEnds } from '../scorecard-lib.mjs';
 
 const card = (items) => ({ items });
 const meta = (m) => ({ root: 'r', tsconfig: 'tsconfig.json', prefix: '', scored_typescript_files: 3, ...m });
@@ -114,6 +114,38 @@ describe('compareScorecards', () => {
 
     expect(result.refused).toEqual([expect.stringContaining('no file')]);
     expect(result.pass).toBe(false);
+  });
+
+  // D227: \`run\` writes the card and exits 2 when the tsconfig has errors, and
+  // compare passed the card. Its exit code is not seen by whoever reads compare.
+  it.each([['first', 'before'], ['second', 'after']])('refuses when the %s scorecard\'s tsconfig had errors (D227)', (_label, side) => {
+    const bad = meta({ config_errors: ["Unknown compiler option 'notAnOption'."] });
+    const before = { meta: side === 'before' ? bad : meta({}), items: {} };
+    const after = { meta: side === 'after' ? bad : meta({}), items: {} };
+
+    const result = compareScorecards(before, after);
+
+    expect(result.refused).toEqual([expect.stringContaining('tsconfig errors')]);
+    expect(result.pass).toBe(false);
+  });
+
+  // D226: a third getter row was let through, because the listing of repeated
+  // keys leaves out a declared accessor pair, and the row count was not read.
+  it('fails when more symbol rows repeat a key over the same corpus (D226)', () => {
+    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1 }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 2 }), items: {} };
+
+    const result = compareScorecards(before, after);
+
+    expect(result.repeatedRowsRose).toEqual({ before: 1, after: 2 });
+    expect(result.pass).toBe(false);
+  });
+
+  it('does not fail on more repeated rows when the corpus changed', () => {
+    const before = { meta: meta({ corpus_hash: 'h', repeated_symbol_rows: 1 }), items: {} };
+    const after = { meta: meta({ corpus_hash: 'k', repeated_symbol_rows: 2 }), items: {} };
+
+    expect(compareScorecards(before, after).pass).toBe(true);
   });
 
   // D203: one run of four over the same corpus built a program of 1337 files where the
@@ -245,5 +277,29 @@ describe('sourceBesideDeclaration', () => {
 
   it('does not pair a `.d.mts` with a `.js`', () => {
     expect(sourceBesideDeclaration('src/lib.d.mts', has('src/lib.js'))).toBe('src/lib.d.mts');
+  });
+});
+
+// D225: the walk read RE_EXPORTS through a Map keyed by the marker, so a marker
+// with two edges kept the one stored last, and a wrong edge was hidden or the
+// right one reported as lacking, by row order.
+describe('reExportEnds', () => {
+  const symbols = new Map([
+    [1, { kind: 'export' }],
+    [2, { kind: 'function' }],
+    [3, { kind: 'function' }],
+    [4, { kind: 'export' }],
+  ]);
+
+  it('follows every edge of a marker, whichever was stored first', () => {
+    const ends = reExportEnds([{ from_id: 1, to_id: 2 }, { from_id: 1, to_id: 3 }], symbols);
+
+    expect(ends.map((e) => [e.fromId, e.endId])).toEqual([[1, 2], [1, 3]]);
+  });
+
+  it('follows a marker that leads to a marker to the declaration at the end', () => {
+    const ends = reExportEnds([{ from_id: 1, to_id: 4 }, { from_id: 4, to_id: 3 }], symbols);
+
+    expect(ends.filter((e) => e.fromId === 1).map((e) => e.endId)).toEqual([3]);
   });
 });

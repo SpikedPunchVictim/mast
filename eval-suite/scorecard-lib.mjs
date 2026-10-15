@@ -75,7 +75,11 @@ function stateOfEachKey(buckets) {
  *   - `newUnverified`: a key that arrives in `unjudged` or `extra`, which is something
  *     mast stores and the reference does not confirm
  *   - `refused`: the two scorecards are not of the same corpus (`meta.root`, `tsconfig`,
- *     `prefix`), or the second scored no file. Checked only when both carry `meta`.
+ *     `prefix`), the second scored no file, or either was built over a tsconfig with
+ *     errors. Checked only when both carry `meta`.
+ *   - `repeatedRowsRose`: over the same corpus, more symbol rows share a key than before
+ *     (`meta.repeated_symbol_rows`). The line item for repeated keys leaves out a declared
+ *     accessor pair, so a third row of one passed without this (D226).
  */
 export function compareScorecards(before, after) {
   const refused = refusalsOf(before.meta, after.meta);
@@ -106,8 +110,16 @@ export function compareScorecards(before, after) {
     }
     rows.push({ item, before: wasCounts, after: nowCounts, delta, moves });
   }
-  const pass = refused.length === 0 && lostAgree.length === 0 && newWrong.length === 0 && newUnverified.length === 0;
-  return { rows, lostAgree, newWrong, newUnverified, refused, pass };
+  const repeatedRowsRose = isSameCorpus ? repeatedRowsRise(before.meta, after.meta) : null;
+  const pass = refused.length === 0 && lostAgree.length === 0 && newWrong.length === 0 && newUnverified.length === 0 && repeatedRowsRose === null;
+  return { rows, lostAgree, newWrong, newUnverified, refused, repeatedRowsRose, pass };
+}
+
+/** The two counts of repeated symbol rows when the second is higher, otherwise null. */
+function repeatedRowsRise(before, after) {
+  const was = before?.repeated_symbol_rows;
+  const now = after?.repeated_symbol_rows;
+  return typeof was === 'number' && typeof now === 'number' && now > was ? { before: was, after: now } : null;
 }
 
 /** Why two scorecards cannot be compared, from their `meta`. Empty when either has none. */
@@ -118,6 +130,11 @@ function refusalsOf(before, after) {
     if (before[field] !== after[field]) reasons.push(`${field} differs: ${JSON.stringify(before[field])} and ${JSON.stringify(after[field])}`);
   }
   if (after.scored_typescript_files === 0) reasons.push('the second scorecard scored no file');
+  // `run` writes the card and exits 2 over tsconfig errors; the exit code is not
+  // what an operator reading the comparison sees (D227).
+  for (const [label, card] of [['first', before], ['second', after]]) {
+    if ((card.config_errors ?? []).length > 0) reasons.push(`the ${label} scorecard was built over tsconfig errors: ${card.config_errors.join(' ')}`);
+  }
   reasons.push(...programRefusalsOf(before, after));
   return reasons;
 }
@@ -193,7 +210,7 @@ export function formatComparison(comparison, { keysPerMove = 20 } = {}) {
       ? 'PASS: nothing that agreed was lost, and nothing new is wrong or unconfirmed.'
       : (comparison.refused ?? []).length > 0
         ? `FAIL: not comparable: ${comparison.refused.join('; ')}.`
-        : `FAIL: ${comparison.lostAgree.length} that agreed no longer do, ${comparison.newWrong.length} newly wrong, ${(comparison.newUnverified ?? []).length} newly unjudged or extra.`,
+        : `FAIL: ${comparison.lostAgree.length} that agreed no longer do, ${comparison.newWrong.length} newly wrong, ${(comparison.newUnverified ?? []).length} newly unjudged or extra${comparison.repeatedRowsRose ? `, symbol rows sharing a key rose from ${comparison.repeatedRowsRose.before} to ${comparison.repeatedRowsRose.after}` : ''}.`,
   );
   return lines.join('\n');
 }
@@ -212,4 +229,39 @@ export function sourceBesideDeclaration(path, hasFile) {
     return scripts.map((extension) => stem + extension).find(hasFile) ?? path;
   }
   return path;
+}
+
+/** Hops followed from a marker before the walk gives up, as a cycle of markers would never end. */
+const MAX_RE_EXPORT_HOPS = 8;
+
+/**
+ * Every declaration a RE_EXPORTS marker reaches, following an edge that ends on
+ * another marker on to that marker's edges. `edges` are `{from_id, to_id}`
+ * RE_EXPORTS rows; `symbolById` maps an id to a row with `kind`. One entry per
+ * end reached: `{ fromId, endId }`, where the end is a marker when the chain
+ * stops on one.
+ *
+ * Every edge of a marker is followed: a Map keyed by the marker kept the edge
+ * stored last, so a wrong second edge was hidden or the right one reported as
+ * lacking, depending on row order (D225).
+ */
+export function reExportEnds(edges, symbolById) {
+  const next = new Map();
+  for (const e of edges) (next.get(e.from_id) ?? next.set(e.from_id, []).get(e.from_id)).push(e.to_id);
+  const ends = [];
+  for (const [fromId, targets] of next) {
+    const seen = new Set();
+    const walk = (id, hops) => {
+      const row = symbolById.get(id);
+      if (row === undefined || seen.has(id)) return;
+      seen.add(id);
+      if (row.kind === 'export' && next.has(id) && hops < MAX_RE_EXPORT_HOPS) {
+        for (const to of next.get(id)) walk(to, hops + 1);
+        return;
+      }
+      ends.push({ fromId, endId: id });
+    };
+    for (const to of targets) walk(to, 1);
+  }
+  return ends;
 }

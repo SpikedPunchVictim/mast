@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { workspacePackageDirs } from './workspace-packages.mjs';
 import { programOptions } from './program-options.mjs';
-import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, scoreSets, sourceBesideDeclaration } from './scorecard-lib.mjs';
+import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, reExportEnds, scoreSets, sourceBesideDeclaration } from './scorecard-lib.mjs';
 
 const SUITE_DIR = dirname(fileURLToPath(import.meta.url));
 const PUBLISHED = resolve(SUITE_DIR, '..', 'eval', 'results');
@@ -649,14 +649,12 @@ function runScore({ flags }) {
   items['edge: IMPLEMENTS'] = scoreEdges(storedPairs('IMPLEMENTS'), ref.heritage.IMPLEMENTS, (e) => e.from);
 
   // A marker's edge may reach another marker; what is compared is the declaration at the end.
-  const reExportNext = new Map(edgeRows.filter((e) => e.edge_type === 'RE_EXPORTS').map((e) => [e.from_id, e.to_id]));
+  // Every edge of a marker is followed, not one per marker (D225).
   const reExportPairs = [];
-  for (const [fromId] of reExportNext) {
+  for (const { fromId, endId } of reExportEnds(edgeRows.filter((e) => e.edge_type === 'RE_EXPORTS'), symbolById)) {
     const from = symbolById.get(fromId);
     if (from === undefined || !scoredPaths.has(from.path)) continue;
-    let end = symbolById.get(reExportNext.get(fromId));
-    for (let hop = 0; hop < 8 && end !== undefined && end.kind === 'export' && reExportNext.has(end.id); hop++) end = symbolById.get(reExportNext.get(end.id));
-    if (end === undefined) continue;
+    const end = symbolById.get(endId);
     if (end.kind === 'export') note('RE_EXPORTS chain that ends on a marker');
     reExportPairs.push({ source: rowKeyOf(from), key: pairKey(rowKeyOf(from), rowKeyOf(end)) });
   }
