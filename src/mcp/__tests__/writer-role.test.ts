@@ -62,7 +62,7 @@ interface Harness {
   readonly role: ReturnType<typeof createWriterRole>;
 }
 
-function harness(): Harness {
+function harness(options: { readonly acquireOnce?: boolean } = {}): Harness {
   const lease = new FakeLease();
   const starts: string[] = [];
   const warnings: string[] = [];
@@ -70,6 +70,7 @@ function harness(): Harness {
   const role = createWriterRole({
     lease,
     retryMs: RETRY_MS,
+    acquireOnce: options.acquireOnce === true,
     onWriterStart: (source) => { starts.push(source); },
     onWriterStop: () => { counts.stops++; },
     warn: (message) => { warnings.push(message); },
@@ -204,5 +205,57 @@ describe('writer role', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect({ starts: h.starts, releases: h.lease.releases }).toEqual({ starts: [], releases: 1 });
+  });
+
+  // D258, D260: a server that does not watch polls until it has held the lease
+  // once. It then never polls and never re-acquires, so a lone --no-watch server
+  // that finds the lease held by a killed writer still runs its startup work.
+  describe('when it does not watch (acquireOnce)', () => {
+    it('acquires on a later poll after a failed first attempt, and starts as a startup', async () => {
+      const h = harness({ acquireOnce: true });
+      await h.role.start();
+
+      h.lease.available = true;
+      await vi.advanceTimersByTimeAsync(RETRY_MS);
+
+      expect(h.starts).toEqual(['startup']);
+    });
+
+    it('after it has held the lease once, never polls or re-acquires', async () => {
+      const h = harness({ acquireOnce: true });
+      await h.role.start();
+      h.lease.available = true;
+      await vi.advanceTimersByTimeAsync(RETRY_MS);
+      const attemptsAtHold = h.lease.attempts;
+
+      await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+
+      expect({ starts: h.starts, attempts: h.lease.attempts }).toEqual({ starts: ['startup'], attempts: attemptsAtHold });
+    });
+
+    it('a lost lease stops its writer work and is not polled for again', async () => {
+      const h = harness({ acquireOnce: true });
+      h.lease.available = true;
+      await h.role.start();
+      h.lease.loseIt();
+      const attemptsAtLoss = h.lease.attempts;
+      h.lease.available = true;
+
+      await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+
+      expect({ starts: h.starts, stops: h.counts.stops, attempts: h.lease.attempts })
+        .toEqual({ starts: ['startup'], stops: 1, attempts: attemptsAtLoss });
+    });
+
+    it('stop() before a poll succeeds prevents any later acquisition', async () => {
+      const h = harness({ acquireOnce: true });
+      await h.role.start();
+      h.role.stop();
+
+      h.lease.available = true;
+      await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+
+      expect({ starts: h.starts, attempts: h.lease.attempts }).toEqual({ starts: [], attempts: 1 });
+    });
   });
 });

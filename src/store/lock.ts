@@ -193,10 +193,11 @@ let signalExitDeferred = false;
  * and then ends the process. Call it before the owner's signal listener can
  * fire; `mast serve` calls it when it registers its own.
  *
- * Why an explicit flag and not `process.listenerCount(signal)`: serve's
- * listener is a `process.once`, which removes itself before it runs, and it is
- * registered before this module's handler. By the time this handler runs the
- * count is zero whether or not an owner exists, so the count cannot tell them apart.
+ * Why an explicit flag and not `process.listenerCount(signal)`: this module's
+ * handler is a `process.once`, so it removes itself before it runs. Whether
+ * or not an owner exists, the count it would see is then decided by the
+ * owner's listener alone, and nothing else in the process tells the two cases
+ * apart reliably.
  */
 export function deferSignalExitToOwner(): void {
   signalExitDeferred = true;

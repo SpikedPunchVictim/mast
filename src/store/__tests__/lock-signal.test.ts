@@ -75,6 +75,32 @@ describe('signal shutdown when another owner ends the process (D246)', () => {
   );
 });
 
+describe('a second signal when another owner ends the process (D259)', () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)(
+    'on a second %s, still neither exits nor removes the held lock directory',
+    async (signal) => {
+      vi.resetModules();
+      const { withLock, deferSignalExitToOwner } = await import('../lock.js');
+      const exit = vi.spyOn(process, 'exit').mockImplementation((): never => { throw new ExitStub(); });
+      let lockHeldAfterSecond = false;
+
+      await withLock(dir, 'structure', OPTS, async () => {
+        deferSignalExitToOwner();
+        // Stands in for serve's persistent `process.on` listener (D259). Without
+        // it, the second emit reaches only signal-exit, which re-raises the
+        // signal and kills this worker, as the live server did before the fix.
+        process.on(signal, () => {});
+        process.emit(signal);
+        process.emit(signal);
+        lockHeldAfterSecond = existsSync(join(dir, 'structure.lock'));
+      });
+
+      expect({ exitCodes: exit.mock.calls.map(([code]) => code), lockHeldAfterSecond })
+        .toEqual({ exitCodes: [], lockHeldAfterSecond: true });
+    },
+  );
+});
+
 describe('signal shutdown with no other owner (D246, existing behaviour)', () => {
   it.each(['SIGTERM', 'SIGINT'] as const)(
     'on %s, removes the held lock directory and exits 1',

@@ -2,7 +2,7 @@
 // (D247). serve() itself opens a stdio transport and a real database, so this
 // tests the policy it applies, at the layer where it lives (see serve-freshness-wiring.test.ts).
 import { describe, it, expect } from 'vitest';
-import { releaseLeaseAfterStartupIfNotWatching } from '../server.js';
+import { lostWriterLeaseMessage, releaseLeaseAfterStartupIfNotWatching } from '../server.js';
 
 /** A promise the test settles by hand, so "before" and "after" the startup run can be asserted. */
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -55,5 +55,19 @@ describe('releaseLeaseAfterStartupIfNotWatching (D247)', () => {
     await Promise.resolve();
 
     expect(releases).toBe(0);
+  });
+});
+
+describe('lostWriterLeaseMessage (D260)', () => {
+  it('a server that does not watch says it does not wait for the lease again', () => {
+    expect(lostWriterLeaseMessage(false)).toBe(
+      '[mast] writer: lost the writer lease; this server does not watch, so it does not wait for it again',
+    );
+  });
+
+  it('a watching server keeps saying it waits for the lease again', () => {
+    expect(lostWriterLeaseMessage(true)).toBe(
+      '[mast] writer: lost the writer lease, stopped watching and waiting for it again',
+    );
   });
 });

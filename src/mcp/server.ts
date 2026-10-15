@@ -10,7 +10,7 @@ import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
-import { leaveWhenWorkIsDone } from './shutdown.js';
+import { leaveNowOnSecondSignal, leaveWhenWorkIsDone, signalHandler } from './shutdown.js';
 import { deferSignalExitToOwner } from '../store/lock.js';
 import { bootstrapState } from './startup.js';
 import { readIndexStamp } from '../store/index-stamp.js';
@@ -216,6 +216,17 @@ export interface ServeOptions {
 /** Default interval between writer-lease attempts (ADR 021, decision 3). */
 export const DEFAULT_LEASE_RETRY_MS = 5_000;
 
+/**
+ * What a server says when it loses the writer lease. A server that does not
+ * watch never waits for the lease again (ADR 021, decision 8), so saying it
+ * "waits" would be false (D260).
+ */
+export function lostWriterLeaseMessage(watches: boolean): string {
+  return watches
+    ? '[mast] writer: lost the writer lease, stopped watching and waiting for it again'
+    : '[mast] writer: lost the writer lease; this server does not watch, so it does not wait for it again';
+}
+
 /** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
 export interface StartupLeaseOptions {
   /** `watch` as serve() resolved it: `false` only for an explicit `--no-watch`, or a worktree. */
@@ -393,6 +404,9 @@ export async function serve(options: ServeOptions): Promise<void> {
       identity: { mast_version: CLI_VERSION, schema_version: CURRENT_SCHEMA_VERSION },
     }),
     retryMs: options.leaseRetryMs ?? DEFAULT_LEASE_RETRY_MS,
+    // A server that does not watch polls only until its one hold (D258), and it
+    // is not a takeover when it gets the lease from a poll: that hold is its startup work.
+    acquireOnce: options.watch === false,
     onWriterStart: async (source) => {
       if (source === 'takeover') {
         process.stderr.write('[mast] writer: took the writer lease, catching up before watching\n');
@@ -407,7 +421,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       startWatcher();
     },
     onWriterStop: () => {
-      process.stderr.write('[mast] writer: lost the writer lease, stopped watching and waiting for it again\n');
+      process.stderr.write(`${lostWriterLeaseMessage(options.watch !== false)}\n`);
       void stopWatcher();
     },
     warn: (message) => process.stderr.write(`${message}\n`),
@@ -448,12 +462,24 @@ export async function serve(options: ServeOptions): Promise<void> {
   // not exit it first (D246).
   deferSignalExitToOwner();
   process.stdin.on('close', leave);
-  process.once('SIGTERM', leave);
-  process.once('SIGINT', leave);
+  // `on`, not `once`: a second signal must still reach this handler. It was
+  // `once`, so the second one fell through to signal-exit, which killed the
+  // process by the signal and left writer.json and a WAL behind (D259).
+  const onSignal = signalHandler({
+    first: leave,
+    second: () => {
+      void leaveNowOnSecondSignal({
+        releaseLease: () => writerRole.release(),
+        warn: (message) => process.stderr.write(`${message}\n`),
+        exit: (code) => process.exit(code),
+      });
+    },
+  });
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
 
-  // A server that will not watch makes one attempt for the lease and never polls.
-  // A poll that later took it would hold it with no watcher, the failure D247
-  // describes. stop() before start() still allows that one attempt.
-  if (options.watch === false) writerRole.stop();
+  // A server that does not watch polls for the lease until it has held it once
+  // (acquireOnce, D258). stop() before start() is not used: that would make its
+  // one attempt the only one.
   await writerRole.start();
 }

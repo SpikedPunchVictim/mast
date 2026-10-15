@@ -1004,16 +1004,20 @@ state dir (including one indexed over a genuinely empty file set).
 
 Watching is **on by default** as of 2026-09-03 (§11.4); `--no-watch` opts out and
 is what the SDD container passes (§3). `--watch` is still accepted and selects
-the default, so existing MCP client configurations keep working unchanged. The
-watcher is closed on stdin close, SIGTERM, and SIGINT; a watcher startup failure
+the default, so existing MCP client configurations keep working unchanged. On
+stdin close, SIGTERM or SIGINT the watcher's work stops and the server exits once
+an index run in flight has finished, saying so on stderr; the OS watches are not
+closed, as closing them cost 22 to 25 s on nest (D161). A second SIGTERM or SIGINT
+leaves at once with exit code 1, cutting the run off (D259). A watcher startup failure
 logs a warning and the server continues without watch — which is what makes the
 default safe: it cannot prevent the server from starting.
 
 **In a git worktree the watcher is off** (M7), with or without `--watch`. A checkout made
 by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `commondir`
 file (a submodule's does not). Such a server still builds and serves an index of its own,
-in its own state directory, and holds that directory's writer lease (ADR 021); only the
-watcher is left out, so a repository with several worktrees runs one watcher, not one per
+in its own state directory, and takes that directory's writer lease for its startup
+reindex only, waiting for it if another server holds it, then gives it back (ADR 021,
+decision 8, and D258); only the watcher is left out, so a repository with several worktrees runs one watcher, not one per
 worktree. A file created in a worktree is invisible until `mast_reindex` runs. `mast_search`
 counts it in `unindexed_files` once the freshness probe has measured it, and not before:
 the probe re-measures in the background, at most once per 30 s TTL, and a search returns the
@@ -2152,7 +2156,9 @@ Index health snapshot.
 `schema_version`, and `is_this_server`, which is true when the answering server is
 that process. It is `null` when no server holds the writer lease, whatever
 `writer.json` says: a writer that is killed leaves the file behind. Only one server per state
-directory holds the writer lease; every other server answers reads and waits for it.
+directory holds the writer lease; every other server answers reads and waits for it. A
+server that does not watch (`--no-watch`, a worktree) holds it only for its startup reindex,
+and after that neither holds it nor waits for it, so its own `writer` is usually `null`.
 `writer` is absent from `mast status` (the CLI), which reports the index only.
 
 `schema_version` is `CURRENT_SCHEMA_VERSION` **as compiled into the running
@@ -3900,7 +3906,9 @@ Behaviour:
 - **Degradation:** watcher construction failure (EMFILE, permissions) or
   runtime watcher errors log a warning and the server keeps serving without
   watch. `--watch` can never take down MCP serving.
-- Shutdown: the watcher closes on stdin close, SIGTERM, and SIGINT.
+- Shutdown: on stdin close, SIGTERM or SIGINT the watcher's work stops and the server
+  exits once an index run in flight has finished; the OS watches are left open (D161). A
+  second signal exits 1 at once (D259).
 
 ---
 

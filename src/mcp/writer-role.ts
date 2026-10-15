@@ -20,6 +20,18 @@ export interface WriterRoleOptions {
   readonly onWriterStop: () => void;
   /** Reports a failed attempt. Polling continues after it. */
   readonly warn: (message: string) => void;
+  /**
+   * `true` for a server that does not watch (`--no-watch`, a worktree). It
+   * polls until it has held the lease once, and its first hold runs the
+   * startup work, not a takeover. After that it never polls and never
+   * re-acquires: a lost lease stops its writer work and is not waited for.
+   *
+   * Why it polls at all: a lone non-watching server must still run its startup
+   * reindex when a killed writer's `writer.lock` is fresh (D258). Why it stops
+   * after one hold: a lease it kept would stop every watching server from ever
+   * watching (ADR 021, decision 8).
+   */
+  readonly acquireOnce?: boolean;
 }
 
 /**
@@ -98,7 +110,8 @@ class WriterRoleController implements WriterRole {
     }
     this.held = true;
     this.clearTimer();
-    await this.notifyStart('takeover');
+    // A non-watching server's first hold is its startup work (ADR 021, decision 8).
+    await this.notifyStart(this.options.acquireOnce === true ? 'startup' : 'takeover');
   }
 
   /** One attempt. A failure is reported and read as "not acquired", so polling carries on. */
@@ -132,6 +145,12 @@ class WriterRoleController implements WriterRole {
     if (!this.held) return;
     this.held = false;
     this.options.onWriterStop();
+    if (this.options.acquireOnce === true) {
+      // Its one hold is gone and it does not watch, so it does not wait for the
+      // lease again. stop() also refuses any later acquisition.
+      this.stop();
+      return;
+    }
     this.startPolling();
   }
 }
