@@ -17,7 +17,7 @@
  * repository (`.agents/review-feedback/scripts/`), which has run it over that
  * repo's whole tree since 2026-09-18. Its reasoning is kept with it: the cheap
  * tests are all wrong here — a line starting `*` is usually a block-comment body
- * but can be a multiplication continuation, a trailing `// see Foo.ts:12` is a
+ * but can be a multiplication continuation, a trailing `// see Foo.ts:N` is a
  * comment on a line of code, and a `//` inside a string literal opens nothing.
  * See `docs/provenance/`.
  */
@@ -29,12 +29,14 @@
  *
  * The first was the only one the original sweep matched, which is why the other
  * two survived it (D272): a check written against the form in front of you
- * reports a clean tree as soon as the author writes it a second way.
+ * reports a clean tree as soon as the author writes it a second way. Each is
+ * spelled here as a shape and not as an instance, since an instance in this file
+ * would be a citation this file reports.
  */
 export const CITATION = /[A-Za-z0-9_./-]+\.(?:ts|tsx|mjs|mts|cts|js|jsx|md|json|sql|sh):\d+(?:-\d+)?(?:,\d+)*/g;
-/** Prose: `(line 25)`, `(lines 123–129)`, `(from line 50)`. */
+/** Prose: `(line N)`, `(lines N–M)`, `(from line N)`. */
 export const PROSE_CITATION = /\((?:from )?lines? \d+/g;
-/** A document cited by line where there is no extension to match on: `ADR 021:125`. */
+/** A document cited by line where there is no extension to match on: `ADR NNN:N`. */
 export const REFERENCE_CITATION = /\b[A-Z][A-Z0-9_-]+ \d+:\d+/g;
 
 /** The three, in the order the checks report them. */

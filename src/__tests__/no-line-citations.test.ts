@@ -148,6 +148,17 @@ describe('documentation cites no line numbers', () => {
 
       expect(offences).toEqual([]);
     });
+
+    // The corpus is `git ls-files` — the index, which is what a commit would carry. A file
+    // that has never been added is therefore not checked, and on 2026-10-16 this check
+    // reported zero while the two files it was written alongside sat untracked, each
+    // holding five citations. Stage before you gate. Asserted rather than described because
+    // the failure is a silent green over exactly the work in progress.
+    it('checks the files this check is written in, once they are staged', () => {
+      expect(code).toContain('src/__tests__/comment-citations.ts');
+      expect(code).toContain('src/__tests__/comment-citations.test.ts');
+      expect(code).toContain('src/__tests__/no-line-citations.test.ts');
+    });
   });
 
   // The readers below are the whole check, so each is given a case that must fail and one that must
