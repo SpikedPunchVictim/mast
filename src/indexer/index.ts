@@ -1071,6 +1071,11 @@ export function loadIndexMeta(stateDir: string): IndexMeta | null {
  * name of the version that built the old index, so a rebuild that dies is
  * started again by the next run, and it says nothing is indexed, which is
  * true and is what `assertServableIndex` refuses to serve without a reindex.
+ *
+ * It carries no `mast_version`, deliberately. The schema name is kept for the
+ * retry above; a build name would be a claim about an index that has nothing in
+ * it, and `mast_status` would report a build beside a zero file count. Absent is
+ * what the stamp means: no build wrote what is here.
  */
 export function markIndexCleared(stateDir: string, stamped: IndexMeta): void {
   writeIndexMeta(stateDir, {
