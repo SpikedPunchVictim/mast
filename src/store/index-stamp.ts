@@ -59,6 +59,9 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 // later version may add keys this one does not know.
 const StampSchema = z.looseObject({
   schema_version: z.string().regex(VERSION),
+  // Absent on every stamp written before S-2's field existed, which is most of
+  // them; a stamp without it names a schema and not a build.
+  mast_version: z.string().optional(),
   last_indexed: z.string().nullable().default(null),
   file_count: z.number().default(0),
   chunk_count: z.number().default(0),
@@ -101,9 +104,10 @@ export function readIndexStamp(stateDir: string): IndexStamp {
   const parsed = StampSchema.safeParse(raw);
   if (!parsed.success) return { kind: 'unreadable' };
 
-  const { schema_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit } = parsed.data;
+  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit } = parsed.data;
   const meta: IndexMeta = {
     schema_version,
+    ...(mast_version !== undefined ? { mast_version } : {}),
     last_indexed,
     file_count,
     chunk_count,
@@ -170,6 +174,19 @@ export function assertIndexOfThisVersion(stateDir: string): void {
 /** The schema version that built the index, or null when the stamp does not say. */
 export function stampedVersion(stamp: IndexStamp): string | null {
   return stamp.kind === 'absent' || stamp.kind === 'unreadable' ? null : stamp.meta.schema_version;
+}
+
+/**
+ * The build that wrote the index, or null when the stamp does not say — an
+ * absent or unreadable stamp, or one written before the field existed.
+ *
+ * Read beside `stampedVersion`, never instead of it: they answer different
+ * questions ("what shape are these rows" and "which code wrote them"), and a
+ * caller shown one of the two cannot see a divergence in it (D138).
+ */
+export function stampedMastVersion(stamp: IndexStamp): string | null {
+  if (stamp.kind === 'absent' || stamp.kind === 'unreadable') return null;
+  return stamp.meta.mast_version ?? null;
 }
 
 /**

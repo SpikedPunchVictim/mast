@@ -2,9 +2,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.js';
 import type { StatusResult } from '../../ast/types.js';
 import { freshnessCause } from '../../indexer/index.js';
-import { readIndexStamp, stampedVersion, stampFreshnessCause } from '../../store/index-stamp.js';
+import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../../store/index-stamp.js';
 import { measureFreshness, stalePathsSample } from '../../indexer/freshness.js';
 import { CURRENT_SCHEMA_VERSION } from '../../store/config.js';
+import { CLI_VERSION } from '../../cli/version.js';
 import { readWriterRecord } from '../../store/writer-lease.js';
 
 export function registerStatusTool(server: McpServer, ctx: AppContext): void {
@@ -28,6 +29,7 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         // From the binary, never from index.json — see StatusResult.schema_version.
         schema_version: CURRENT_SCHEMA_VERSION,
         index_schema_version: stampedVersion(stamp),
+        index_mast_version: stampedMastVersion(stamp),
         last_indexed:   meta?.last_indexed ?? null,
         indexed_files:  meta?.file_count ?? 0,
         chunk_count:    meta?.chunk_count ?? 0,
@@ -50,9 +52,17 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         // Compared by pid alone: the pid is what a user can match against `ps`.
         // A pid reused by a later process would read as this server; the record
         // does not carry enough to tell, and nothing here relies on it.
+        // `runs_this_version` is the other half, and the one a user acts on: a
+        // writer that is another process is ordinary, a writer running another
+        // build is the shape D080's index churn came from, and the schema
+        // version cannot show it (S-2).
         writer: writerRecord === null
           ? null
-          : { ...writerRecord, is_this_server: writerRecord.pid === process.pid },
+          : {
+              ...writerRecord,
+              is_this_server: writerRecord.pid === process.pid,
+              runs_this_version: writerRecord.mast_version === CLI_VERSION,
+            },
       };
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
     },

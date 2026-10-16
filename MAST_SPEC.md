@@ -197,6 +197,7 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 {
   "schema_version": "1.4.0",
   "index_schema_version": "1.4.0",
+  "index_mast_version": "0.5.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
   "chunk_count": 1840
@@ -1073,6 +1074,7 @@ state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
 schema_version: 1.4.0
 index_schema_version: 1.4.0
+index_mast_version: 0.5.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
 chunk_count:    1840
@@ -1111,6 +1113,14 @@ lines naming both versions and the command that rebuilds. When `index.json` is
 there and cannot be read, the line reads `unknown (index.json could not be read)`
 and the cause is `stamp_unreadable`; that state is an index, and is not reported
 as "not initialised" (D138).
+
+`index_mast_version` is the build that wrote the index, printed under
+`index_schema_version`, and `unrecorded` when the stamp does not name one. It
+differs from the running binary's version whenever another mast wrote this index —
+after an upgrade, that is the ordinary case and the next index run settles it. It
+is printed because `index_schema_version` cannot show a writer running old code at
+the current schema, which is what produced this repository's three-day edge loss
+(D080, S-2).
 
 ---
 
@@ -2154,7 +2164,11 @@ Index health snapshot.
 `writer` names the server that writes the index in the background, from
 `<state dir>/writer.json` (ADR 021): `pid`, `started_at`, `mast_version`,
 `schema_version`, and `is_this_server`, which is true when the answering server is
-that process. It is `null` when no server holds the writer lease, whatever
+that process. `runs_this_version` is reported beside it and answers a different
+question: whether that holder runs the same `mast_version` as the answering server. A
+writer that is another process is ordinary and expected; a writer that is another
+*build* is the case worth acting on, and nothing on disk shows it — `schema_version`
+is the same for both. Either field alone is ambiguous, which is why both are there. It is `null` when no server holds the writer lease, whatever
 `writer.json` says: a writer that is killed leaves the file behind. Only one server per state
 directory holds the writer lease; every other server answers reads and waits for it. A
 server that does not watch (`--no-watch`, a worktree) holds it only for its startup reindex,
@@ -2172,6 +2186,19 @@ that, because it only runs at startup. Until 2026-10-08 only the binary's value 
 reported, so the difference could not be seen from the response (D138). See
 `adr/proposals/measurement-harness/PLAN-EXCERPT.md` § "D8 result" for the incident
 that motivated the first field.
+
+`index_mast_version` is the `mast_version` `index.json` says wrote the index, or
+`null` when the stamp does not say: no stamp, an unreadable one, or one written
+before the field existed. It is reported beside `index_schema_version` because
+neither subsumes the other. Two builds of one schema are interchangeable as far as
+the schema version is concerned, and one of them can be wrong: a server running old
+code at the current schema wrote this index for three days in 2026-10-07, losing
+`import` edges the whole time, while every version comparison in the tree agreed
+with itself (D080, S-2 in `docs/defects/SHAPES.md`). `mast_status`'s `writer` object
+answers the same question for a writer that is still running, and this field is what
+remains after it exits; `writer.mast_version` is the holder's build, and
+`runs_this_version` beside `is_this_server` says whether that build is the one
+answering.
 
 `parse_errors` is the count of files skipped during the last index run due to tree-sitter
 parse failures; `write_errors` is the count skipped due to a chunk/graph/FTS write

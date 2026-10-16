@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import type { ResolvedConfig } from '../store/config.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
+// The package version, from the one module that reads it out of the manifest —
+// the same source `mcp/server.ts` gives the writer lease as its identity.
+import { CLI_VERSION } from '../cli/version.js';
 import { NewerIndexError, readIndexStamp, rebuildNotice } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 import { initLockMarkers, withLock } from '../store/lock.js';
@@ -754,6 +757,9 @@ async function runIndexCounted(
     const chunkCount = await chunkStore.chunkCount();
     const meta: IndexMeta = {
       schema_version: CURRENT_SCHEMA_VERSION,
+      // The same constant the writer lease records as its identity, so the two
+      // surfaces that name a build cannot drift apart (S-05).
+      mast_version: CLI_VERSION,
       last_indexed: new Date().toISOString(),
       file_count: currentFiles.length,
       chunk_count: chunkCount,

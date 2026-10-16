@@ -82,6 +82,17 @@ describe('mast status on an index another schema version built', () => {
     });
   });
 
+  // S-2, the CLI half. See the MCP case in `tools/__tests__/index-version.test.ts`.
+  it('names the build that wrote the index, not the schema alone', async () => {
+    const { dir, stamp } = await indexedProject();
+    const built = JSON.parse(readFileSync(stamp, 'utf8')) as Record<string, unknown>;
+    writeFileSync(stamp, JSON.stringify({ ...built, mast_version: '0.0.1-old' }));
+
+    const status = await buildStatus({ path: dir });
+
+    expect(status).toMatchObject({ index_mast_version: '0.0.1-old' });
+  });
+
   // It used to say NOT INITIALISED, nothing has been indexed, over a full database.
   it('says the stamp could not be read, not that nothing was indexed', async () => {
     const { dir, stamp } = await indexedProject();

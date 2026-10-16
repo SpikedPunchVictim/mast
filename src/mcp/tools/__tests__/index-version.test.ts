@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../../../store/config.js';
+import { CLI_VERSION } from '../../../cli/version.js';
 import { runIndex } from '../../../indexer/index.js';
 import { openDatabase } from '../../../graph/db.js';
 import { SqliteChunkStore } from '../../../store/sqliteChunkStore.js';
@@ -159,7 +160,31 @@ describe('mast_status over an index another schema version built', () => {
     const status = await call('mast_status');
 
     expect(status).toMatchObject({
-      index_schema_version: null, index_fresh: false, freshness_cause: 'stamp_unreadable',
+      index_schema_version: null, index_mast_version: null, index_fresh: false, freshness_cause: 'stamp_unreadable',
     });
+  });
+});
+
+// S-2. `index_schema_version` cannot tell two builds of one schema apart, so a
+// server running old code over an index of its own schema was invisible to every
+// check in the tree — which is the shape D080 caused damage in.
+describe('mast_status over an index another build wrote', () => {
+  it('names the build that wrote it, beside the schema it wrote', async () => {
+    writeFileSync(stampPath(), JSON.stringify({ ...JSON.parse(builtStamp), mast_version: '0.0.1-old' }));
+
+    const status = await call('mast_status');
+
+    expect(status).toMatchObject({
+      index_schema_version: CURRENT_SCHEMA_VERSION,
+      index_mast_version: '0.0.1-old',
+    });
+  });
+
+  it('names this build when this build wrote it', async () => {
+    writeFileSync(stampPath(), builtStamp);
+
+    const status = await call('mast_status');
+
+    expect(status).toMatchObject({ index_mast_version: CLI_VERSION });
   });
 });

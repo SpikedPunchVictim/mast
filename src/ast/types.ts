@@ -475,6 +475,18 @@ export interface MastConfig {
 
 export interface IndexMeta {
   schema_version: string;
+  /**
+   * The `mast_version` of the build that wrote this stamp, or absent when the
+   * build did not record one — every stamp written before this field existed.
+   *
+   * Recorded because `schema_version` cannot tell two builds of one schema
+   * apart, and that is the case that did the damage: D080's index churn was a
+   * server running old code at the current schema, where every version
+   * comparison in the tree agreed with itself (S-2). Unlike the writer record,
+   * which `mast_status` believes only while a lease is held, this survives the
+   * process that wrote it.
+   */
+  mast_version?: string;
   last_indexed: string | null;   // ISO 8601, null when never indexed
   file_count: number;
   chunk_count: number;
@@ -1293,6 +1305,18 @@ export interface StatusResult {
    * a divergence can only be seen with both in the response (D138).
    */
   readonly index_schema_version: string | null;
+  /**
+   * The `mast_version` that wrote the index, or null when the stamp does not
+   * say — it is absent from `index.json` or unreadable, or the index was written
+   * before the field existed.
+   *
+   * Reported because `index_schema_version` cannot show a server running old
+   * code at the current schema, and that is the case that has done damage here:
+   * D080's index churn, where every version comparison in the tree agreed with
+   * itself (S-2). Unlike `writer`, below, this outlives the process that wrote
+   * the index.
+   */
+  readonly index_mast_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number;
   readonly chunk_count: number;
@@ -1341,6 +1365,14 @@ export interface StatusResult {
      * for a stray server checks this, and `pid`, to find which process it is.
      */
     readonly is_this_server: boolean;
+    /**
+     * True when the holder runs the same mast_version as the server answering.
+     * Separate from `is_this_server`, which compares processes: a writer that is
+     * another process is ordinary, and a writer running another build is the one
+     * worth acting on. It is the pair that distinguishes them, which is why both
+     * are reported rather than a single "this is fine" flag.
+     */
+    readonly runs_this_version: boolean;
   } | null;
 }
 

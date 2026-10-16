@@ -589,8 +589,8 @@ export function readWalBoundary(stateDir) {
  * The FITTED clock: `runIndex`'s own `durationMs` (`indexer/index.ts:173` -> `:414`).
  *
  * It is parsed from stdout because that is the ONLY place it surfaces: `IndexMeta`
- * (`index.json`) carries schema_version / last_indexed / file_count / chunk_count /
- * parse_errors / write_errors and **no duration** (`indexer/index.ts:386-392`); the value
+ * (`index.json`) carries schema_version / mast_version / last_indexed / file_count /
+ * chunk_count / parse_errors / write_errors and **no duration** (`indexer/index.ts:386-392`); the value
  * exists solely on `runIndex`'s return, which the CLI prints at `cli/index-cmd.ts:48`.
  *
  * This does NOT contradict the registration's "ground truth is SELECT COUNT(*), never

@@ -4,7 +4,7 @@ import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { freshnessCause } from '../indexer/index.js';
-import { readIndexStamp, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
+import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
 import { measureFreshness, stalePathsSample, type IndexFreshness } from '../indexer/freshness.js';
 import { openDatabase } from '../graph/db.js';
 
@@ -24,6 +24,8 @@ export interface StatusReport {
   readonly schema_version: string;
   /** See `StatusResult.index_schema_version`. */
   readonly index_schema_version: string | null;
+  /** See `StatusResult.index_mast_version`. */
+  readonly index_mast_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number | null;
   readonly chunk_count: number | null;
@@ -76,6 +78,7 @@ export async function buildStatus(
       initialised: false,
       schema_version: CURRENT_SCHEMA_VERSION,
       index_schema_version: null,
+      index_mast_version: null,
       last_indexed: null,
       indexed_files: null,
       chunk_count: null,
@@ -110,6 +113,7 @@ export async function buildStatus(
     // From the binary, never from index.json — see StatusResult.schema_version.
     schema_version: CURRENT_SCHEMA_VERSION,
     index_schema_version: stampedVersion(stamp),
+    index_mast_version: stampedMastVersion(stamp),
     last_indexed: meta?.last_indexed ?? null,
     indexed_files: meta?.file_count ?? null,
     chunk_count: meta?.chunk_count ?? null,
@@ -180,6 +184,7 @@ export function registerStatusCommand(program: Command): void {
         `project_root:   ${status.project_root}`,
         `schema_version: ${status.schema_version}`,
         `index_schema_version: ${status.index_schema_version ?? 'unknown (index.json could not be read)'}`,
+        `index_mast_version: ${status.index_mast_version ?? 'unrecorded'}`,
         `last_indexed:   ${status.last_indexed ?? 'never'}${ago}`,
         `indexed_files:  ${String(status.indexed_files)}`,
         `chunk_count:    ${String(status.chunk_count)}`,
