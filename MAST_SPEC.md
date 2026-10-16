@@ -63,6 +63,10 @@ be known before its own persisted config can be loaded from inside it):
 2. `state_dir` key in `mast.config.json` in the project root
 3. Default: `<project_root>/.mast`
 
+Any of the three may name a directory outside the checkout. In a git worktree that is
+refused for writes, with an error naming the route that supplied the path; the
+`mast serve` section says why (D279).
+
 Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `rrf_k`,
 `declaration_exact_ranker`, `chunk_split_threshold`, `context_lines`,
 `markdown_heading_depth`) is then resolved in this priority order, highest first:
@@ -1025,6 +1029,17 @@ the probe re-measures in the background, at most once per 30 s TTL, and a search
 last measurement without waiting for the next one. A search made soon after the file was
 created can therefore omit the field, and an omitted field is not evidence that nothing is
 unindexed (D239). After creating files, call `mast_reindex` rather than waiting for the signal.
+
+**A worktree writes only its own index.** When the state directory resolves outside the
+checkout — through `--state-dir`, `MAST_STATE_DIR`, or a `mast.config.json` whose
+`state_dir` is absolute and so shared by every worktree of the repository — the writes are
+refused, with an error naming the route that supplied the path. `mast index`, `mast init`,
+`mast_reindex` and the startup reindex all fail and write nothing; exit 1. The server still
+starts and answers reads, because the damage is the write and refusing to start would leave
+the session with no mast tools at all, which is the option ADR 021 rejected for a
+reader-only server. Nothing on disk can tell the two indexes apart afterwards:
+`freshness_cause`'s `root_mismatch` counts content rather than comparing roots, and a
+worktree shares almost every file with its main checkout, so most paths match (D279).
 
 ---
 

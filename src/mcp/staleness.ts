@@ -4,6 +4,7 @@ import type { Db } from '../graph/db.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { extractFile } from '../ast/extract.js';
 import { populateFile, withBoundedWriteWait } from '../graph/populate.js';
+import { isStateDirOutsideWorktree, stateDirOutsideWorktreeMessage } from '../store/worktree.js';
 import {
   newEdgeRepairMemo,
   rememberBeforeRemoval,
@@ -158,6 +159,18 @@ export interface StalenessCheckResult {
 }
 
 /**
+ * Said once per process. This condition holds for the whole session and this
+ * function runs per read, and a line per read is a line nobody reads.
+ */
+let warnedStateDirOutsideWorktree = false;
+
+function warnStateDirOutsideWorktreeOnce(config: ResolvedConfig): void {
+  if (warnedStateDirOutsideWorktree) return;
+  warnedStateDirOutsideWorktree = true;
+  process.stderr.write(`[mast] not refreshing from disk: ${stateDirOutsideWorktreeMessage(config)}\n`);
+}
+
+/**
  * Check `filePath` for staleness by comparing disk mtime against
  * `storedMtime`. If stale, re-parse and persist it via {@link populateFile}
  * (10–50ms per spec §9.0).
@@ -211,6 +224,16 @@ export async function checkAndRefreshIfStale(
   }
 
   if (diskMtime <= storedMtime) return { refreshed: false, busy: false };
+
+  // A worktree writes only its own index (D279). This path bypasses `runIndex` —
+  // it writes through `populateFile` directly — so it needs its own guard, or a
+  // read that refreshes one file is the write that corrupts another checkout's
+  // index. The read itself goes ahead from the stored rows, which is the point of
+  // refusing the write rather than the command.
+  if (isStateDirOutsideWorktree(config)) {
+    warnStateDirOutsideWorktreeOnce(config);
+    return { refreshed: false, busy: false };
+  }
 
   // File is stale — re-parse and persist it. No lock acquisition here (F11,
   // see this function's doc comment) — `populateFile`'s own `BEGIN IMMEDIATE`

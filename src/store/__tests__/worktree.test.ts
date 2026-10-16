@@ -7,8 +7,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it, expect, afterEach } from 'vitest';
-import { isLinkedWorktree } from '../worktree.js';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import {
+  isLinkedWorktree,
+  isStateDirOutsideWorktree,
+  StateDirOutsideWorktreeError,
+  stateDirOutsideWorktreeMessage,
+} from '../worktree.js';
+import { resolveConfig } from '../config.js';
 
 let dir: string | undefined;
 afterEach(() => {
@@ -64,5 +70,69 @@ describe('isLinkedWorktree', () => {
     dir = mkdtempSync(join(tmpdir(), 'mast-worktree-'));
 
     expect(isLinkedWorktree(dir)).toBe(false);
+  });
+});
+
+// D279. A worktree writes only its own index. A state directory outside it — an
+// absolute path from the flag, the environment variable, or a committed
+// `mast.config.json` shared by every worktree — points its writes at another
+// checkout's index, and the outcome is this package's severity zero: measured,
+// the main checkout answered `[]` over a file that was on disk, carrying no
+// signal in the response. Nothing downstream could tell, because `root_mismatch`
+// counts content and a worktree shares almost every file with its main checkout.
+describe('a state directory outside the worktree (D279)', () => {
+  it('is refused, and the refusal names the layer that supplied the path', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    const elsewhere = join(dir as string, 'main', '.mast');
+    const config = resolveConfig({ projectRoot: root, stateDirOverride: elsewhere });
+
+    const error = new StateDirOutsideWorktreeError(config);
+
+    expect(isStateDirOutsideWorktree(config)).toBe(true);
+    expect(error).toBeInstanceOf(StateDirOutsideWorktreeError);
+    expect(error.message).toContain('--state-dir');
+    expect(error.message).toContain(root);
+    expect(error.message).toContain(elsewhere);
+  });
+
+  it('is refused when the environment variable supplied it', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    vi.stubEnv('MAST_STATE_DIR', join(dir as string, 'main', '.mast'));
+    try {
+      const config = resolveConfig({ projectRoot: root });
+
+      expect(isStateDirOutsideWorktree(config)).toBe(true);
+      expect(stateDirOutsideWorktreeMessage(config)).toContain('MAST_STATE_DIR');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('is refused when the config file supplied it, which is the shared case', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    writeFileSync(join(root, 'mast.config.json'), JSON.stringify({ state_dir: join(dir as string, 'main', '.mast') }));
+
+    const config = resolveConfig({ projectRoot: root });
+
+    expect(isStateDirOutsideWorktree(config)).toBe(true);
+    expect(stateDirOutsideWorktreeMessage(config)).toContain('mast.config.json');
+  });
+
+  it("is allowed when the directory is the worktree's own", () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+
+    const config = resolveConfig({ projectRoot: root });
+
+    expect(config.resolved_state_dir).toBe(join(root, '.mast'));
+    expect(isStateDirOutsideWorktree(config)).toBe(false);
+  });
+
+  it('is allowed in a main checkout, where the rule does not apply', () => {
+    dir = mkdtempSync(join(tmpdir(), 'mast-worktree-'));
+    mkdirSync(join(dir, '.git'));
+
+    const config = resolveConfig({ projectRoot: dir, stateDirOverride: join(dir, 'elsewhere', '.mast') });
+
+    expect(isStateDirOutsideWorktree(config)).toBe(false);
   });
 });

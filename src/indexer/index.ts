@@ -9,6 +9,7 @@ import { CLI_VERSION } from '../cli/version.js';
 import { NewerIndexError, readIndexStamp, rebuildNotice } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 import { initLockMarkers, withLock } from '../store/lock.js';
+import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
 import type { LockMetricsSink } from '../store/lockMetrics.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { openDatabase, readPragmaValue, type OpenDatabaseOptions } from '../graph/db.js';
@@ -325,6 +326,12 @@ export function isIndexRunInFlight(): boolean {
 }
 
 export async function runIndex(config: ResolvedConfig, requested: IndexOptions): Promise<IndexResult> {
+  // Before the run touches anything at all: a worktree writes only its own index
+  // (D279). This is the one place every coarse write passes through — `mast
+  // index`, `mast_reindex`, `mast init`, the `--reindex` read path, serve's
+  // startup run and the watcher — so the guard is here rather than at each of
+  // them, where the next one added would be missing it.
+  if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
   indexRunsInFlight++;
   try {
     return await runIndexCounted(config, requested);

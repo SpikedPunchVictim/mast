@@ -79,6 +79,16 @@ export interface ResolvedConfig extends MastConfig {
   readonly resolved_state_dir: string;
   /** Absolute path to the project root. */
   readonly resolved_project_root: string;
+  /**
+   * Which layer supplied `resolved_state_dir`, as a phrase for an error message:
+   * the flag, the environment variable, the config file by name, or the default.
+   *
+   * A path key like the two above, and recorded for the same reason: a state
+   * directory that turns out to be unusable is only actionable if the reader is
+   * told where it came from, and the precedence chain that produced it is not
+   * visible from the value (D279).
+   */
+  readonly state_dir_source: string;
 }
 
 export interface ResolveConfigOptions {
@@ -280,6 +290,17 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
   const { MAST_STATE_DIR: envStateDir } = ConfigEnvSchema.parse(process.env);
   const stateDir = options.stateDirOverride ?? envStateDir ?? fileConfig.state_dir ?? DEFAULTS.state_dir;
   const resolvedStateDir = resolve(resolvedProjectRoot, stateDir);
+  // Which layer won, said the way an error message would say it. Recorded rather
+  // than recomputed by a caller: the chain is one place, and a second reader of
+  // it would be a second producer of the same answer (D279).
+  const stateDirSource =
+    options.stateDirOverride !== undefined
+      ? 'the --state-dir flag'
+      : envStateDir !== undefined
+        ? 'the MAST_STATE_DIR environment variable'
+        : fileConfig.state_dir !== undefined
+          ? `the state_dir key in ${configFile}`
+          : 'the built-in default (.mast)';
 
   const stateConfig = pickStateConfigCustomization(loadStateConfig(resolvedStateDir));
 
@@ -313,6 +334,7 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
     state_dir: stateDir,
     project_root: resolvedProjectRoot,
     resolved_state_dir: resolvedStateDir,
+    state_dir_source: stateDirSource,
     resolved_project_root: resolvedProjectRoot,
   };
 }

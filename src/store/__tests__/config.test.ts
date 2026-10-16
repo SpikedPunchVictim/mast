@@ -94,6 +94,7 @@ function fixtureResolvedConfig(overrides: Partial<ResolvedConfig>): ResolvedConf
     markdown_heading_depth: 2,
     resolved_state_dir: '/nonexistent',
     resolved_project_root: '/nonexistent',
+    state_dir_source: 'this test fixture',
     ...overrides,
   };
 }
