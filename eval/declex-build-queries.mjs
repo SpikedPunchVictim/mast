@@ -8,7 +8,7 @@
 // anchor-rate report below — the anchor rate is a STRUCTURAL string
 // comparison against `chunks.symbol_name`/`parent_symbol`, matching the
 // design review's own methodology ("no search/ranking/FTS operation ran",
-// `eval/results/q1-declex-design-review.md:4`), consistent with the hard
+// `eval/results/q1-declex-design-review.md`), consistent with the hard
 // pre-scoring constraint.
 //
 // PROVENANCE (task instruction: reuse `scale-build-queries.mjs`'s own

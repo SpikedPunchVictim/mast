@@ -45,7 +45,7 @@ describe('withLock', () => {
 // Lock metrics — step 0 instrumentation for the whole-run-hold P0
 // (GITNEXUS_COMPARISON.md §13.7 step 0). Covers both entry points:
 // `withLock` (index/embed/checker-resolver) and `acquireLock` used directly
-// by the JIT staleness path (`mcp/staleness.ts:56`), which is the exact path
+// by the JIT staleness path (`mcp/staleness.ts`), which is the exact path
 // where the P0 symptom appears.
 // ---------------------------------------------------------------------------
 describe('lock metrics', () => {

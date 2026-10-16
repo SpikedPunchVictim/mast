@@ -494,7 +494,7 @@ export async function runColdIndex({ projectRoot, stateDir, extraArgs = [] }) {
   const env = { ...inherited, ENABLE_MAST_PHASE_TIMING: 'true' };
 
   const externalStart = Date.now();
-  // spawnSync, not execFileSync: `cli/index-cmd.ts:58` sets `process.exitCode = 1` when
+  // spawnSync, not execFileSync: `cli/index-cmd.ts` sets `process.exitCode = 1` when
   // write_errors > 0, so execFileSync THROWS on exactly the trigger-2 case — discarding the
   // run record and the stdout needed to diagnose it. The status is inspected explicitly.
   const proc = spawnSync(process.execPath, args, {
@@ -534,7 +534,7 @@ export async function runColdIndex({ projectRoot, stateDir, extraArgs = [] }) {
     write_errors: meta.write_errors ?? 0,
     exit_status: proc.status,
     stdout_tail: stdout.trim().split('\n').slice(-3),
-    // A4-C4: parse-error FILE NAMES go to stderr (`indexer/index.ts:286`) while the record
+    // A4-C4: parse-error FILE NAMES go to stderr (`indexer/index.ts`) while the record
     // keeps only a count. Trigger 4 requires the rate be discussed before the verdict is
     // recorded, and reps 1-2's state dirs are deleted, so without this the diagnosis has
     // nothing to work from.
@@ -586,16 +586,17 @@ export function readWalBoundary(stateDir) {
 }
 
 /**
- * The FITTED clock: `runIndex`'s own `durationMs` (`indexer/index.ts:173` -> `:414`).
+ * The FITTED clock: `runIndex`'s own `durationMs` (`indexer/index.ts`) — the value it
+ * takes at its start and returns at its end.
  *
  * It is parsed from stdout because that is the ONLY place it surfaces: `IndexMeta`
  * (`index.json`) carries schema_version / mast_version / last_indexed / file_count /
- * chunk_count / parse_errors / write_errors and **no duration** (`indexer/index.ts:386-392`); the value
- * exists solely on `runIndex`'s return, which the CLI prints at `cli/index-cmd.ts:48`.
+ * chunk_count / parse_errors / write_errors and **no duration** (`indexer/index.ts`); the value
+ * exists solely on `runIndex`'s return, which the CLI prints at `cli/index-cmd.ts`.
  *
  * This does NOT contradict the registration's "ground truth is SELECT COUNT(*), never
  * stdout" rule, and the distinction matters. That rule exists because `chunksAdded` is
- * incremented PRE-write (`index.ts:282`), so a stdout count can include chunks a failed
+ * incremented PRE-write (`index.ts`), so a stdout count can include chunks a failed
  * write never persisted — the defect that cost Q1/SCALE 14,529 chunks. `durationMs` is
  * `Date.now() - startMs` evaluated at return; it has no pre-write-counting analogue, and
  * there is no database row to check it against. Counts come from `graph.db`; the clock
@@ -677,7 +678,7 @@ export function readIndexMeta(stateDir) {
  * GROUND TRUTH — counts read from `graph.db`, never from stdout.
  *
  * Q1/SCALE's headline count was the CLI stdout counter and was wrong by 14,529 chunks.
- * `chunksAdded` is incremented pre-write (`indexer/index.ts:282`), so stdout can report
+ * `chunksAdded` is incremented pre-write (`indexer/index.ts`), so stdout can report
  * chunks that a failed write never persisted.
  */
 export function readGraphCounts(stateDir) {

@@ -174,7 +174,7 @@ export function validateResultRow(row) {
 // ---------------------------------------------------------------------------
 
 export async function reconstructWithRankerI({ db, lance, chunkStore, embedder, query, limit, arm }) {
-  const candidateLimit = limit * 4; // hybrid.ts:59
+  const candidateLimit = limit * 4; // hybrid.ts
 
   const ftsRows = await searchFts(db, query, { limit: candidateLimit, filePattern: null, language: null });
   const ftsMap = new Map();
@@ -226,7 +226,7 @@ export async function reconstructWithRankerI({ db, lance, chunkStore, embedder, 
 /** Reshape deduped `{chunk, related}` entries (dedupShellMethodCollisions's
  * own return shape, hybrid.ts) into the SearchResult-like objects
  * `findRank` (scale-rank-check.mjs) expects — mirrors hybridSearch's own
- * `results` mapping (hybrid.ts:141-160), presentation fields only. */
+ * `results` mapping (hybrid.ts), presentation fields only. */
 function toSearchResults(deduped) {
   return deduped.map(({ chunk, related }) => ({
     file_path: chunk.file_path,
@@ -282,9 +282,9 @@ export async function measureIdfuseCall({ db, lance, chunkStore, embedder, targe
  * Read the raw content at `[startLine, endLine]` (1-indexed, inclusive) from
  * the pinned source checkout — needed to distinguish the declaration's OWN
  * tokens from the context-expansion prefix (`context_lines: 3`,
- * `src/store/config.ts:38`) baked into the chunk's indexed `identifiers` bag.
+ * `src/store/config.ts`) baked into the chunk's indexed `identifiers` bag.
  * Chunk records' own `start_line`/`end_line` are AST boundaries, NOT the
- * expanded region (`src/ast/extractors/typescript.ts:1007-1010`), so this
+ * expanded region (`src/ast/extractors/typescript.ts`), so this
  * slice is strictly narrower than what `identifier_fts` indexed for the chunk.
  */
 function readDeclarationSource(projectRoot, filePath, startLine, endLine) {

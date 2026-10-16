@@ -31,7 +31,7 @@ function hasSqliteCode(err: unknown): err is SqliteCodedError {
  *
  * Originally (F13): F12's monotonic-guard `SELECT` turned `populateFile`'s
  * transaction into a read-then-write shape, which — under Kysely's deferred
- * `BEGIN` (`sqlite-driver.js:32-34`) — could make the transaction's snapshot
+ * `BEGIN` (`sqlite-driver.js`) — could make the transaction's snapshot
  * go stale if another writer committed in between; a fresh transaction takes
  * a fresh snapshot and usually succeeds (E7-r2, `eval/e7-round2.json`, 52
  * occurrences across 23/32 real runs).

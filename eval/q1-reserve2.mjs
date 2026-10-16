@@ -33,7 +33,7 @@ import { MODEL_CACHE_DIR, RESULTS_DIR } from './paths.mjs';
 const MODEL = 'jinaai/jina-embeddings-v2-base-code';
 const LIMIT = 10;
 const RRF_K = 60;
-const CANDIDATE_LIMIT = LIMIT * 4; // 40 — hybrid.ts:59
+const CANDIDATE_LIMIT = LIMIT * 4; // 40 — hybrid.ts
 const LEXICAL_POOL = LIMIT * 8;    // 80 — searchFts's own limit*2 at candidateLimit=40
 const HOME = process.env.HOME;
 

@@ -31,7 +31,7 @@ const LIMIT = 10;
 const RRF_K = 60;
 // PINNED PRE-RUN (registration § "Knobs pinned"). Changing either after seeing a score
 // is tuning, not fixing.
-const CANDIDATE_LIMIT = LIMIT * 4; // 40 — hybrid.ts:59
+const CANDIDATE_LIMIT = LIMIT * 4; // 40 — hybrid.ts
 const LEXICAL_POOL = LIMIT * 8;    // 80 — searchFts's own limit*2 at candidateLimit=40
 const HOME = process.env.HOME;
 

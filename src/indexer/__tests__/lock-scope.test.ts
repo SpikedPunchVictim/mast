@@ -12,14 +12,14 @@ import type { LockEvent, LockMetricsSink } from '../../store/lockMetrics.js';
 // ---------------------------------------------------------------------------
 // F1 — structure.lock scope: whole-run -> per-batch (indexer/index.ts).
 //
-// GITNEXUS_COMPARISON.md §13.2 / MAST_SPEC.md:822-826: `runIndex` used to wrap
+// GITNEXUS_COMPARISON.md §13.2 / MAST_SPEC.md: `runIndex` used to wrap
 // its ENTIRE run in one `withLock(...'structure'...)`, measured to hold for
 // 280,782ms on a 1,335-file corpus (eval/baseline-locks.json) — starving the
 // JIT re-parse path (mcp/staleness.ts, 3 retries x 100ms) for the whole
 // run. These tests assert the decisive behaviour the fix must produce: a JIT
 // re-parse succeeds while a multi-file reindex is in flight, and neither
 // `files.mtime` (the DB column staleness detection reads —
-// mcp/tools/_helpers.ts:50,66) nor `file_manifest.json` (the next run's
+// mcp/tools/_helpers.ts) nor `file_manifest.json` (the next run's
 // incremental-diff input) regress backward for a file JIT touched mid-run.
 // ---------------------------------------------------------------------------
 

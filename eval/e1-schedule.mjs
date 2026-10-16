@@ -61,7 +61,7 @@ export const CLOCK_PCT = 0.05;
  * and AMENDMENT 4 (A4-C1, A4-C2) corrects them here rather than leaving the wrong version
  * copied into the harness:
  *
- *  - `startMs` is `runIndex`'s FIRST statement (`indexer/index.ts:173`) and `openDatabase`
+ *  - `startMs` is `runIndex`'s FIRST statement (`indexer/index.ts`) and `openDatabase`
  *    is at `:188` — INSIDE the fitted clock, and therefore inside `c`, exactly as the
  *    registration's calibration paragraph says. Only process boot, commander and
  *    `resolveConfig` are genuinely outside; they run in `cli/index-cmd.ts` before

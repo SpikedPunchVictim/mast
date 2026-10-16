@@ -244,7 +244,7 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  * Walk the project, parse changed files into chunks, populate the graph
  * database and FTS indexes.
  *
- * F1 (GITNEXUS_COMPARISON.md §13.2, MAST_SPEC.md:822-826): `structure.lock`
+ * F1 (GITNEXUS_COMPARISON.md §13.2, MAST_SPEC.md): `structure.lock`
  * is acquired and released separately for each write phase — deleted-file
  * cleanup, each `LANCE_BATCH`-sized write batch, each edge-insertion batch,
  * and the final manifest/index.json write — instead of once for the whole

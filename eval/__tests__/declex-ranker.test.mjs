@@ -1,11 +1,11 @@
 // Gate B — Q1/DECLEX ranker D known-answer fixtures (IMPLEMENTATION_PLAN.md
 // § "Q1/DECLEX ... PRE-REGISTRATION" + AMENDMENT 1, Gate B, commit dd10796).
 // Fixture db uses the REAL product schema/writer path: `openDatabase` builds
-// the same `chunks` table shipped code uses (`src/graph/db.ts:263-273`), and
+// the same `chunks` table shipped code uses (`src/graph/db.ts`), and
 // rows are inserted with the SAME column shape the AST extractor produces
 // (`chunk_id, file_path, start_line, end_line, content, chunk_type,
 // symbol_name, parent_symbol, is_exported, language, file_mtime` —
-// `typescript.ts:280-330`), not a hand-rolled shape. No real DB/lance/embedder
+// `typescript.ts`), not a hand-rolled shape. No real DB/lance/embedder
 // assets touched; no scored query set touched (probes/fixtures only, per the
 // hard rule).
 //

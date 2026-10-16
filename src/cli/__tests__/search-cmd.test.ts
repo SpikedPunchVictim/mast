@@ -99,7 +99,7 @@ describe('formatSearchResults', () => {
    * difference between "no callers" and "the index could not tell you".
    *
    * NOTE the input: a TOP-LEVEL busy flag. `mast_search` does not emit one —
-   * `mcp/tools/search.ts:33` reserves that name for the other tools — so this
+   * `mcp/tools/search.ts` reserves that name for the other tools — so this
    * test passed for two days while the real signals below were all dropped
    * (defect D029). Kept because the formatter is shared-shaped and the branch
    * is real, but it is not evidence about `mast search`; the three tests after

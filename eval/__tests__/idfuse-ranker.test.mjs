@@ -2,10 +2,10 @@
 // § "Q1/IDFUSE ... PRE-REGISTRATION + AMENDMENT 1", Gate B, extended per F1).
 // Fixture db uses the REAL product schema/writer path: `openDatabase` builds
 // the same `identifier_fts` FTS5 table shipped code uses
-// (`src/graph/db.ts:287-292`), and rows are inserted with the SAME shape
-// `populate.ts:205-213` uses (`{ identifiers, chunk_id, file_path }`), with
+// (`src/graph/db.ts`), and rows are inserted with the SAME shape
+// `populate.ts` uses (`{ identifiers, chunk_id, file_path }`), with
 // `identifiers` computed via the REAL `extractIdentifiers`
-// (`src/ast/extractors/typescript.ts:1430-1438`) — not a hand-rolled
+// (`src/ast/extractors/typescript.ts`) — not a hand-rolled
 // tokenizer. No real DB/lance/embedder assets touched; no scored query set
 // touched (probes/fixtures only, per the hard rule).
 //

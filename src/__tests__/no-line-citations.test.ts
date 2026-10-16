@@ -3,19 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { citationsInCodeComments, CITATION, PROSE_CITATION, REFERENCE_CITATION } from './comment-citations.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-/**
- * The three spellings a line citation takes in this repository. The first was the only one the
- * original sweep matched, which is why the other two survived it (D272): a check written against
- * the form in front of you reports a clean tree as soon as the author writes it a second way.
- */
-const CITATION = /[A-Za-z0-9_./-]+\.(?:ts|tsx|mjs|mts|cts|js|jsx|md|json|sql|sh):\d+(?:-\d+)?/g;
-/** Prose: `(line 25)`, `(lines 123–129)`, `(from line 50)`. */
-const PROSE_CITATION = /\((?:from )?lines? \d+/g;
-/** A document cited by line where there is no extension to match on: `ADR 021:125`. */
-const REFERENCE_CITATION = /\b[A-Z][A-Z0-9_-]+ \d+:\d+/g;
 
 /**
  * Line numbers that are not citations but the evidence itself, and so are left alone. A quote that
@@ -37,7 +27,7 @@ const NOT_A_CITATION = [
 
 /**
  * The append-only records. A line number in one of these is an observation made about a document
- * at a version — "the registration (line 5151) says" — not an address the reader is meant to
+ * at a version — "the registration (line N) says" — not an address the reader is meant to
  * follow, and rewriting it would falsify a record of what was read. CLAUDE.md names these as
  * append-only, or as committed published artifacts. The rule binds every other document; these
  * are the same category as a stack trace.
@@ -58,6 +48,16 @@ function isDatedRecord(path: string): boolean {
 /** The tracked Markdown, which is this repository's documentation. */
 function markdownFiles(): string[] {
   return execFileSync('git', ['ls-files', '*.md'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    .split('\n')
+    .filter((line) => line !== '');
+}
+
+/** The tracked code, whose comments are held to the same rule as the documents. */
+function codeFiles(): string[] {
+  return execFileSync('git', ['ls-files', '*.ts', '*.mts', '*.cts', '*.js', '*.mjs'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  })
     .split('\n')
     .filter((line) => line !== '');
 }
@@ -89,9 +89,12 @@ function citationsIn(path: string, source: string): string[] {
  * The rule is enforced here rather than trusted to memory because the failure mode is silence:
  * nothing goes red when a citation rots, it simply starts pointing at a different paragraph.
  *
- * Markdown only. A `path:line` inside a code comment is swept by hand — in a string literal the
- * same text is usually real data (a chunk id, an expected search hit, a parsed tool response) and
- * a regex cannot tell the two apart. That distinction stays a reviewer's judgement.
+ * Markdown and code comments both. Code was swept by hand until 2026-10-16, on the argument that
+ * a `path:line` in a string literal is usually real data — a chunk id, an expected search hit, a
+ * parsed tool response — and nothing can tell the two apart. The first half is true and the check
+ * keeps it: `comment-citations.ts` reports a citation only when it lies wholly inside a comment.
+ * The second half was false. A regex cannot tell them apart; a character-level comment scanner
+ * can, and the sweep that stood in for it removed 51 coordinates and left 73 (D272, D280).
  */
 describe('documentation cites no line numbers', () => {
   const files = markdownFiles();
@@ -118,6 +121,33 @@ describe('documentation cites no line numbers', () => {
     );
 
     expect(offences).toEqual([]);
+  });
+
+  describe('in a code comment', () => {
+    // The same rule, over the same spellings, in the other half of the tree. It reads only
+    // comments, so a `path:line` in a literal — a chunk id, an expected search hit, a fixture's
+    // tool output — is left alone, which is what the hand sweep feared it could not do.
+    const code = codeFiles();
+    const livingCode = code.filter((path) => !isDatedRecord(path));
+
+    it('finds the code this checks', () => {
+      expect(code).toContain('src/graph/populate.ts');
+      expect(code).toContain('eval/e1-common.mjs');
+      expect(code.length).toBeGreaterThan(300);
+    });
+
+    it('leaves the dated records aside here too', () => {
+      expect(livingCode).toContain('src/graph/populate.ts');
+      expect(livingCode.length).toBeGreaterThan(code.length / 2);
+    });
+
+    it('has no comment citing a line number', () => {
+      const offences = livingCode.flatMap((path) =>
+        citationsInCodeComments(path, readFileSync(join(REPO_ROOT, path), 'utf8')),
+      );
+
+      expect(offences).toEqual([]);
+    });
   });
 
   // The readers below are the whole check, so each is given a case that must fail and one that must

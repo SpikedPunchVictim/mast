@@ -4,10 +4,10 @@
 // idfuse-rank-check.mjs's header for the measurement-phase boundary).
 //
 // Ranker I adds ONE new, explicitly-ordered query over the shipped
-// `identifier_fts` FTS5 table (unicode61, `src/graph/db.ts:287-292` —
+// `identifier_fts` FTS5 table (unicode61, `src/graph/db.ts` —
 // unchanged, no schema/tokenizer edit): the same term-derivation +
 // match-expression-building pattern already shipped for the near-miss assist
-// (`searchIdentifierNearMiss`, `src/search/fts.ts:140-154`), plus an explicit
+// (`searchIdentifierNearMiss`, `src/search/fts.ts`), plus an explicit
 // `ORDER BY bm25(identifier_fts) ASC` neither shipped identifier_fts function
 // has (`searchIdentifiers`/`searchIdentifierNearMiss` both rely on FTS5's
 // default rowid order — safe at their own call sites, wrong for an RRF input).
@@ -16,7 +16,7 @@
 // review found the "natural" path, `splitIdentifierTerms`, is structurally
 // inert on the S-ident anchor): a token split of the RAW query by
 // `/[A-Za-z0-9_$]+/` — the same character class `extractIdentifiers`
-// (`src/ast/extractors/typescript.ts:1430-1438`) indexes against — with NO
+// (`src/ast/extractors/typescript.ts`) indexes against — with NO
 // camelCase splitting and NO lowercasing. `identifier_fts`'s unicode61
 // tokenizer case-folds AT MATCH TIME, so an unlowercased query token still
 // matches a lowercased indexed token; the indexed token is never sub-split, so
@@ -31,7 +31,7 @@ import { sql } from 'kysely';
  * matching `searchVectors`'s pool convention (AMENDMENT 1, F8): the
  * registration corrects the original draft's claim of a uniform "4x per
  * ranker" pool — `chunk_fts` is actually 8x by shipped code
- * (`hybrid.ts:59` candidateLimit=limit*4, then `fts.ts:92` limit*2), while
+ * (`hybrid.ts` candidateLimit=limit*4, then `fts.ts` limit*2), while
  * `searchVectors` and ranker I both take the caller's already-multiplied
  * `candidateLimit` directly with no further internal multiplication.
  * Exported so the wrapper (idfuse-rank-check.mjs) and its tests share one
@@ -104,7 +104,7 @@ export function deriveSymbolOnlyTerms(query) {
  * nothing to RRF" (registration's explicit empty-match rule).
  *
  * PROVENANCE: this is the identical phrase-quote + OR-join expression built
- * inline inside `searchIdentifierNearMiss` (`src/search/fts.ts:140-154`,
+ * inline inside `searchIdentifierNearMiss` (`src/search/fts.ts`,
  * expression itself at line 147: ``cleaned.map((t) => `"${t.replace(/"/g,
  * '""')}"`).join(' OR ')``). It is REPLICATED here, not imported, because
  * `searchIdentifierNearMiss` bundles this expression-building step together

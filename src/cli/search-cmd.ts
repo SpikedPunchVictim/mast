@@ -46,7 +46,7 @@ interface SearchHit {
   readonly chunk_type?: string;
   readonly is_exported?: boolean;
   readonly content?: string;
-  // PER-RESULT, not top-level — `mcp/tools/search.ts:43` spreads it into each hit
+  // PER-RESULT, not top-level — `mcp/tools/search.ts` spreads it into each hit
   // whose file has changed since indexing. The formatter's top-level signal scan
   // therefore cannot see it, which is the whole of defect D029.
   readonly stale?: boolean;
@@ -83,7 +83,7 @@ export function formatSearchResults(responseText: string): string {
   const lines: string[] = [];
 
   // Top-level flags. `mast_search` emits none of these — it reserves
-  // `file_busy_returning_stale_cache` for the other tools (mcp/tools/search.ts:33) —
+  // `file_busy_returning_stale_cache` for the other tools (mcp/tools/search.ts) —
   // so this branch is kept for shape compatibility and is NOT what protects search.
   // The three signals search really emits are handled below.
   const signals = Object.keys(res).filter(

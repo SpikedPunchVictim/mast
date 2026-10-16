@@ -21,7 +21,7 @@ export const PHASE_TIERS = ['T1', 'T3', 'T5', 'T7', 'T9'];
 export const PHASE_TOTAL_RUNS = PHASE_TIERS.length * REPS;
 
 /**
- * The phase names emitted by `runIndex` (`indexer/index.ts:288`), in execution order.
+ * The phase names emitted by `runIndex` (`indexer/index.ts`), in execution order.
  *
  * Order is load-bearing for H2's monotonicity report and for every table this instrument
  * prints; it is not alphabetical and must not be sorted.

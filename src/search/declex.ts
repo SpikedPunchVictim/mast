@@ -110,7 +110,7 @@ interface ChunkMatchCandidate {
  * case-insensitively (full-name match) OR whose `symbol_name` ends with
  * `.` + `token` case-insensitively (segment match — the only chunk type with
  * a dot in `symbol_name` is `method`, `symbol_name = `${className}.${methodName}``,
- * `typescript.ts:324`; a chunk with no dot can only ever full-name-match, per
+ * `typescript.ts`; a chunk with no dot can only ever full-name-match, per
  * the registration's "no segment logic needed for class_shell").
  *
  * Full-name equality is a plain parameterized `=` (no wildcard risk). Segment

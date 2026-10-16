@@ -8,7 +8,7 @@
 // the same `chunks` table shipped code uses (`src/graph/db.ts`), and rows are
 // inserted with the SAME column shape the AST extractor produces (`chunk_id,
 // file_path, start_line, end_line, content, chunk_type, symbol_name,
-// parent_symbol, is_exported, language, file_mtime` — `typescript.ts:280-330`),
+// parent_symbol, is_exported, language, file_mtime` — `typescript.ts`),
 // not a hand-rolled shape.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';

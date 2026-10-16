@@ -155,7 +155,7 @@ describe('proven and assumed are distinguishable', () => {
 
 describe('regressions found by attacking the classifier', () => {
   it('catches a literal path into eval/results/ that is not quote-anchored', () => {
-    // ab-score.mjs:146 writes './eval/results/ab-outcome.json'. The first draft anchored
+    // ab-score.mjs writes './eval/results/ab-outcome.json'. The first draft anchored
     // its results token on the opening quote and reported this script as safe to re-run.
     const result = classify(
       'ab-score.mjs',

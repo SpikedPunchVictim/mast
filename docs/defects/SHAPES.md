@@ -167,7 +167,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -185,6 +185,12 @@ because the person best placed to check it is the person who wrote it.
 
 > **Ask**: does the proposed explanation for this wrong value actually *reproduce* the wrong value?
 > If it does not, it is a story, not a diagnosis.
+
+> **Ask**: this check, or this doc, names a limit. Is it a property of the problem or of the approach
+> that was taken? Name the approach that was tried, and the one that was not. An impossibility
+> asserted from a single attempt is what licenses the weaker instrument standing in for the check —
+> and a claim that something cannot be done is falsified by nothing already in the tree, so it
+> survives indefinitely (D280).
 
 ### A sub-shape, and a partial promotion (2026-08-20)
 

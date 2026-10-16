@@ -27,7 +27,7 @@ const SOURCES = [
   'packages/mast/eval/GITNEXUS_COMPARISON.md',
 ];
 
-// `foo/bar.ts:123` or `bar.ts:123` — the cited ground truth.
+// `foo/bar.ts:NNN` or `bar.ts:NNN` — the cited ground truth.
 const CITE = /`?([\w./-]+\.(?:ts|tsx|js|mjs))[`]?:(\d+)/g;
 
 function mulberry32(a) {

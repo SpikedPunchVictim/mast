@@ -2284,7 +2284,7 @@ function objectTypesOf(type: SyntaxNode): SyntaxNode[] {
  * a `context` string with no parentheses at all (e.g. the trimmed text
  * `program`), violating `EdgeRecord.context`'s "source text of the
  * call-site line" contract. Found by the D7 self-oracle test running over
- * mast's own `src/` corpus (`cli/index-cmd.ts:9`, `program.command(...)`);
+ * mast's own `src/` corpus (`cli/index-cmd.ts`, `program.command(...)`);
  * see IMPLEMENTATION_PLAN.md's D7 result for the finding.
  */
 function calleeLine(call: SyntaxNode): number {

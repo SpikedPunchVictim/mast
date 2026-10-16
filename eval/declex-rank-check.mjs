@@ -159,7 +159,7 @@ export function validateResultRow(row) {
 // ---------------------------------------------------------------------------
 
 export async function reconstructWithRankerD({ db, lance, chunkStore, embedder, query, limit, arm, escapeCap = DEFAULT_ESCAPE_CAP }) {
-  const candidateLimit = limit * 4; // hybrid.ts:59
+  const candidateLimit = limit * 4; // hybrid.ts
 
   const ftsRows = await searchFts(db, query, { limit: candidateLimit, filePattern: null, language: null });
   const ftsMap = new Map();

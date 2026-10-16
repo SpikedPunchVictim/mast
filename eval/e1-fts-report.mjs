@@ -209,7 +209,7 @@ export function dbIdentityRows(runs) {
 /**
  * Attempts that started and never produced a terminal record — REPAIR-AWARE.
  *
- * E1's `orphanedAttempts` (`eval/e1-schedule.mjs:135-157`) counts every
+ * E1's `orphanedAttempts` (`eval/e1-schedule.mjs`) counts every
  * `attempt_start` for a key across the whole journal and subtracts the attempt
  * count of the LAST terminal record. That is correct for a schedule each cell
  * runs once. It is wrong for one with repairs: a cell that ran twice — once on

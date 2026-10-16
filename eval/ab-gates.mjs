@@ -63,7 +63,7 @@ const vecCount = await lance.vectorCount?.() ?? null;
 // ---------- Gates 1 + 2 ----------
 const rows = [];
 for (const q of PROBES) {
-  // "shipped" = exactly the call src/mcp/tools/search.ts:23-30 makes.
+  // "shipped" = exactly the call src/mcp/tools/search.ts makes.
   const shipped = await hybridSearch(db, lance, embedder, { query: q, limit: LIMIT }, { rrf_k: RRF_K }, chunkStore);
   // "wrapper H" = the same call the wrapper makes under --gate-fidelity (no exclusions).
   const wrapH  = await hybridSearch(db, lance, embedder, { query: q, limit: LIMIT }, { rrf_k: RRF_K }, chunkStore);

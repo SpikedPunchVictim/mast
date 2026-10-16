@@ -5,7 +5,7 @@
 // is OFF even though the product default in `MastConfig` is ON).
 //
 // The fusion under test must byte-match the measured reconstruction in
-// `eval/declex-rank-check.mjs`'s `reconstructWithRankerD` (lines 161-211):
+// `eval/declex-rank-check.mjs`'s `reconstructWithRankerD`:
 // `searchRankerD(db, query, { limit: candidateLimit })` feeds a third
 // rank map into the same RRF sum FTS and vectors already feed.
 //
@@ -14,7 +14,7 @@
 // with the shape the AST extractor produces. Unlike `declex.test.ts` (which
 // calls `searchRankerD` directly and never touches FTS), these tests also
 // need to control FTS discoverability per chunk, so a second helper inserts
-// the matching `chunk_fts` row (shape taken from `graph/populate.ts:187-203`)
+// the matching `chunk_fts` row (shape taken from `graph/populate.ts`)
 // only for chunks that must be reachable by BM25 — a chunk that skips this
 // helper is, by construction, an FTS miss, which is exactly the "content
 // doesn't contain the query tokens" condition these tests need to isolate
@@ -74,7 +74,7 @@ async function insertChunk(o: {
   }).execute();
 }
 
-/** Insert the matching `chunk_fts` row (graph/populate.ts:187-203's own
+/** Insert the matching `chunk_fts` row (graph/populate.ts's own
  * insert shape) — call only for chunks that must be FTS-discoverable. */
 async function insertFts(o: {
   chunk_id: string;

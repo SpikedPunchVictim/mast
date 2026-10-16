@@ -12,8 +12,8 @@
 // 🔴 THREE REGISTERED SAFEGUARDS ARE IMPLEMENTED HERE — do not "simplify" them away:
 //
 // 1. REDACTION (AMENDMENT 1 #3). A naive replication leaks the arm into every
-//    response: search.ts:35 serialises `mode`, :43 puts it in `_stats`, and
-//    hybrid.ts:153 makes `similarity_score` non-null only under hybrid. That
+//    response: search.ts serialises `mode` and puts it in `_stats`, and
+//    hybrid.ts makes `similarity_score` non-null only under hybrid. That
 //    would put the arm in every transcript and make "graded blind" a false
 //    claim. We strip mode / _stats / similarity_score / match_score from
 //    agent-visible output, identically in both arms.
@@ -88,7 +88,7 @@ const { mode, results, suggestions } = await hybridSearch(
   embedder,
   { query, limit: fetchLimit },
   { rrf_k: RRF_K },
-  chunkStore, // explicit: hybrid.ts:55's default is the RETIRED Lance chunk table
+  chunkStore, // explicit: hybrid.ts's default is the RETIRED Lance chunk table
 );
 
 const kept = keepDocs
