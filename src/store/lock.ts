@@ -101,6 +101,13 @@ function writeHolderPid(marker: string): void {
  * process, so a marker naming a different pid means that process holds the lock
  * now. A marker that is absent, unreadable or empty answers false: the question
  * is "may I act on this lock", and nothing readable is not permission.
+ *
+ * A pid is enough here for the same reason as in `writer-lease.ts`, and a recycled
+ * one is the case that decides it: the comparison is against this process's own
+ * pid, which no other running process holds, and a lock here is reclaimed by the
+ * clock (`STALE_MS`) rather than by probing whether an owner is alive — so nothing
+ * ever has to interpret a dead pid. See that file's note for the project that
+ * probed, and lost an exclusive lease permanently to one recycled pid.
  */
 function markerNamesThisProcess(marker: string): boolean {
   try {

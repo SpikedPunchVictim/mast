@@ -204,6 +204,17 @@ class FileWriterLease implements WriterLease {
    *
    * False for absent, unreadable and foreign alike: the question it answers is
    * "may I act on this record", and an unreadable file is not permission.
+   *
+   * Why a pid is enough, including a recycled one. The comparison is against this
+   * process's own pid, and while this process runs no other process has it, so a
+   * record naming another pid names a server that is running now. A *stale* record
+   * naming a pid since recycled to somebody else's process is the case that looks
+   * like it should break that, and does not: a lease here is reclaimed by the clock
+   * (`STALE_MS`), never by asking whether an owner is alive, so nothing has to
+   * decide what a dead pid means. grepmax's reader lease does ask, treats a probe
+   * it cannot interpret as "still held", and lost its exclusive lease permanently
+   * to a single recycled pid that had landed on a system daemon owned by another
+   * user (`docs/known-limitations.md`, their measurement, 2026-08-25).
    */
   private recordNamesThisProcess(): boolean {
     let parsed: unknown;
