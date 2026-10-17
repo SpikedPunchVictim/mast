@@ -212,6 +212,28 @@ effect — and that was wrong. The tree was passed to the watcher through `/var`
 root is realpath'd now, and the anomaly above is what survived three runs. The same symlink
 produced a defect and a near-miss elsewhere the same day (D279).
 
+### Two workarounds this would remove, and one it would not
+
+Measured on the same probe, 2026-10-17:
+
+- **`unsubscribe` costs 4 ms on nest**, and 2 ms on n8n. `close()` on a chokidar watch of nest
+  costs 23 to 59 s (D161), which is why `WatchHandle.stop()` exists and why `mast serve` ends by
+  `process.exit` with the OS watches deliberately left open. With a backend whose close is free,
+  `stop()` and `close()` collapse into one method and the reason for that whole path goes with
+  it. The measured cost of leaving watches open — a process that cannot exit — is not paid here.
+- **A symlinked directory is not watched at all.** Changes to eight files behind a link to a
+  directory outside the root produced no event, and neither did a new file created through it,
+  where chokidar follows the link, watches what it finds and holds a descriptor per file (D160,
+  nine open files for one indexed file). mast's per-path `lstat` in `isIgnored` exists to blunt
+  that; with a backend that does not follow links it may be removable — which is a change to a
+  guard, so it needs its own measurement before it goes, not this one's word.
+- **What it would not remove**: `getWatched()`. chokidar answers "which paths am I watching",
+  and that answer is what `findUnwatchedEntries` reconciles against (D067) and what
+  `watchedPathCount` reports (S-7). `@parcel/watcher` has no such call — it hands back events and
+  nothing else — so the reconciliation pass needs a new mechanism, and that is the design work
+  this swap really is. Parcel's own `writeSnapshot` / `getEventsSince` pair is the obvious
+  candidate and is not the same thing; it is measured next, or it is not adopted.
+
 ### Linux, measured in a container
 
 `spikes/s4-parcel/linux-probe.mjs`, a `node:24-slim` container, a tree generated inside it, and
