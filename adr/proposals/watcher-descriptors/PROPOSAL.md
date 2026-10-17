@@ -140,6 +140,50 @@ and 4.3 s (`serve-exit-early.nest.out.txt`).
 - Linux and Windows. Whether closing a watch costs anything there is not known.
 - No test times an exit. The numbers above are the two scripts' and need a large tree.
 
+## Stage 1 (ADR 023): what replaces `getWatched()` — first results
+
+`spikes/s4-parcel/stage1.mjs` on a 20,000-file tree, macOS, 2026-10-17.
+
+**The gap D067's reconciliation exists for is real with this backend, so the pass cannot simply
+be dropped.** A file created while the subscription was being established produced no event on
+a fresh tree, where one created in the same tick as `subscribe` resolving did — so the window
+is between "mast has walked the tree" and "the subscription is delivering", which is the window
+reconciliation covers.
+
+**Two things parcel does that chokidar does not, both tied to how recently the tree was
+written.** Same probe, same tree, two states:
+
+| | `subscribe` resolved | creates delivered | dropped-event errors |
+|---|---|---|---|
+| tree built seconds earlier | +16 ms | **~1,952** — files that already existed | **13** |
+| tree built twenty minutes earlier | +3 ms | 5, of the 5 the probe wrote | 0 |
+
+The 1,952 are the tree's own files announced as `create` when nothing about them changed, and
+the errors are `Events were dropped by the FSEvents client. File system must be re-scanned.`
+They arrive **in the subscribe callback's `err`**, so they are handleable — the first one seen
+today killed a process instead, because it arrived after `unsubscribe`, when no handler was
+left. Neither effect appears on a tree written long enough ago, which points at FSEvents'
+recent-history window rather than at parcel's bookkeeping; no persisted state file for it was
+found, and the mechanism is **not established**. What a controlled experiment would need to
+settle it is a tree aged by a known interval, which is the next thing to run.
+
+Three consequences for ADR 023, and the first is the one that matters:
+
+1. **Gap recovery is a prerequisite of the swap, not a neighbouring idea.** When the client
+   drops events it says so, and until something re-scans, the index is silently stale — which is
+   the failure the watcher exists to prevent. This is the bulk of grepmax's
+   `watcher-manager.ts`, and it is no longer optional work.
+2. **A burst of creates at subscribe must be tolerated.** On a project that has just checked
+   out or rebased, subscribing may replay thousands of creates. mast's filter and incremental
+   batch make that converge rather than corrupt, but it is work the current backend does not
+   create, and it needs a bound.
+3. **`writeSnapshot` / `getEventsSince` is not yet a candidate: it was measured and the
+   measurement is nonsense.** It returned in 0 ms and wrote 30 bytes for a 20,000-file tree,
+   which is not a listing of it; `getEventsSince` then reported no changes, which is the answer
+   a broken snapshot would give. Either the call is wrong or the API does not do what its name
+   says, and neither is worth deciding on. It needs its own investigation before it can stand
+   beside the alternatives.
+
 ## Step 2, done: the holding is reported
 
 Step 1 left the second half of the problem untouched: nothing counted or reported what a

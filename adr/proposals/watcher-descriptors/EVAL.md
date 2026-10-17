@@ -10,6 +10,8 @@ Nothing here writes into `eval/results/` or into the project it watches.
 |---|---|
 | `probe.mjs <root> chokidar\|parcel <label>` | The open files a watch holds, by `lsof` type, for mast's chokidar watch or for a `@parcel/watcher` subscription on the same tree. The instrument that sees a native addon's handles, where `getActiveResourcesInfo` sees only libuv's. Read-only against the tree; state directory in a temp dir |
 | `delivery.mjs` | What a `@parcel/watcher` subscription delivers — create, change, delete, rename, a directory two deep — and what its `ignore` option suppresses, per form of pattern. Scratch tree only |
+| `stage1.mjs <root> <label>` | The reconciliation question: a file written before, during, at, and after `subscribe` — which of them reaches the callback — and a `writeSnapshot`/`getEventsSince` round trip against a plain walk |
+| `gap.mjs <root> [fresh]` | The same question for a freshly written tree: the create burst and the dropped-event errors a subscription answers with, and whether they reach the callback |
 | `linux-probe.mjs` | The same comparison on Linux, in a container: inotify watches, instances and open files read from `/proc/self/fdinfo`, on a tree generated inside the container. The run recipe is in its header |
 
 Both need `@parcel/watcher` resolvable from where they run; install it in a scratch directory and

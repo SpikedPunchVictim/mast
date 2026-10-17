@@ -47,15 +47,20 @@ files.** Everything in the table follows from it.
    guards, so each gets its own measurement before it goes — this ADR authorises the backend,
    not the deletion of a guard on the strength of one column of a table.
 
-3. **The reconciliation pass is the real work, and its mechanism is not decided here.**
-   `getWatched()` has three consumers, all in `src/indexer/watcher.ts`: `findUnwatchedEntries`
-   (the reconciliation that recovers files the OS watch never reported, D067),
-   `watchedPathCount` (what a watch holds, S-7), and the `add(paths)` call that hands the
-   recovered files back. `@parcel/watcher` has no equivalent call — it returns events and
-   nothing else — so all three need a new source. Stage 1 below settles it by measurement; the
-   candidates are a mast-side record of what exists, parcel's own `writeSnapshot` /
-   `getEventsSince` pair, and dropping the pass for this backend if the gap it exists for turns
-   out not to exist.
+3. **The reconciliation pass is the real work, and it grew when it was measured.** `getWatched()`
+   has three consumers, all in `src/indexer/watcher.ts`: `findUnwatchedEntries` (the
+   reconciliation that recovers files the OS watch never reported, D067), `watchedPathCount`
+   (what a watch holds, S-7), and the `add(paths)` call that hands the recovered files back.
+   `@parcel/watcher` has no equivalent call — it returns events and nothing else — so all three
+   need a new source.
+
+   Stage 1, run 2026-10-17, found the pass is needed *and* that a second mechanism is needed
+   beside it: on a freshly written 20,000-file tree the subscription delivered ~1,952 `create`
+   events for files that had not changed, and then thirteen `Events were dropped by the FSEvents
+   client. File system must be re-scanned.` errors in the subscribe callback. Dropped events are
+   the failure mode the watcher exists to prevent — the index goes quietly stale — so
+   **a re-scan response to that error is a prerequisite of this swap, not an adjacent idea**,
+   and it is what the bulk of grepmax's `watcher-manager.ts` is for. Stage 2 below carries it.
 
 4. **`chokidar` is deleted in the last stage, not kept as a fallback.** A second backend is a
    second event set to test and a second set of failure modes, and mast already degrades
@@ -77,14 +82,22 @@ stage 3 flips the default, and stage 1 changes no production behaviour at all.
 deliver an event for a file created (a) before `subscribe` resolves, (b) in the same tick, (c)
 after? On macOS and in the container. What does a `writeSnapshot` / `getEventsSince` round trip
 cost on nest and n8n, against the walk mast does now? Then choose: a mast-side record, parcel's
-snapshot, or no pass at all for this backend — and write the answer into this ADR.
+snapshot, or no pass at all for this backend — and write the answer into this ADR. **Partly
+answered 2026-10-17** (`spikes/s4-parcel/stage1.mjs`): the pass cannot be dropped, and the
+snapshot round trip returned a 30-byte file for a 20,000-file tree, so that candidate is
+unmeasured rather than rejected. Still open: what a create during the subscribe window does on
+a tree that is not freshly written, and whether the replay is FSEvents' history window, which
+needs a tree aged by a known interval.
 
-**Stage 2 — a parcel-backed `FsWatcher` behind the existing seam.** `startWatchMode` already
-takes a `watcherFactory`, so this is an implementation beside the current one, selectable and
-reversible. `watchedPathCount` and the reconciliation take whatever stage 1 chose. Acceptance is
-the existing `src/indexer/__tests__/watcher.test.ts` suite — 57 tests, including the fake-factory
-ones — passing against the new backend, plus the `drive-watch` scenarios in
-`spikes/s1-open-files/`.
+**Stage 2 — a parcel-backed `FsWatcher` behind the existing seam, with gap recovery.**
+`startWatchMode` already takes a `watcherFactory`, so this is an implementation beside the
+current one, selectable and reversible. Three pieces: the event mapping, the source for
+`watchedPathCount` and the reconciliation, and **a re-scan response to the dropped-events
+error**, which stage 1 made a prerequisite. Acceptance is the existing
+`src/indexer/__tests__/watcher.test.ts` suite — 57 tests, including the fake-factory ones —
+passing against the new backend, plus the `drive-watch` scenarios in
+`spikes/s1-open-files/`, plus a fixture that raises the error and asserts the index is walked
+again rather than trusted.
 
 **Stage 3 — parcel becomes the default; chokidar goes.** Delete the dependency and the
 `add`/`getWatched` members of the seam; collapse `stop` into `close` and re-measure the exit
@@ -102,9 +115,12 @@ R1–R5 release checks, whose baselines the tracker already records as stale.
   argued. It is a bigger change than this one and a separate decision; nothing here forecloses
   it, and a backend that costs one handle per tree makes it cheaper.
 - **The FSEvents gap.** grepmax detects a gap in event delivery, falls back to polling and
-  climbs back to native events. mast's own `StartWatchModeOptions` doc says it cannot prove
-  liveness at all. Stage 1's measurement of (a) and (b) is adjacent to this and will say
-  something about it; closing it is not this ADR's decision.
+  climbs back to native events. **Stage 1 found the gap is real here** — thirteen dropped-event
+  errors on a freshly written 20,000-file tree — so this is no longer adjacent to the decision
+  but part of it, and decision 3 and stage 2 carry it. What is *not* decided is how mast should
+  respond beyond re-scanning: grepmax's poll-mode fallback and climb-back are one answer, and a
+  re-walk on the error alone may be enough here, because mast's index is correct without a
+  watcher and its freshness surfaces already report staleness.
 - **Linux load behaviour, and any kernel whose `fs.inotify.max_user_watches` differs from the
   Docker Desktop VM's.** Exceeding that ceiling fails with `ENOSPC`, which mast's degradation
   path appears to cover because it is written generically, and which has not been tested.
