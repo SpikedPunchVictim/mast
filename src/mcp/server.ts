@@ -355,8 +355,8 @@ export async function serve(options: ServeOptions): Promise<void> {
     const handle = watchHandle;
     if (handle === null) return;
     watchHandle = null;
-    // `stop` never rejects (see `WatchHandle.stop`), so this cannot end serving.
-    await handle.stop();
+    // `close` never rejects (see `WatchHandle.close`), so this cannot end serving.
+    await handle.close();
   };
 
   // ── Step 4: background reindex ────────────────────────────────────────────
@@ -431,9 +431,11 @@ export async function serve(options: ServeOptions): Promise<void> {
     warn: (message) => process.stderr.write(`${message}\n`),
   });
 
-  // Once the client is gone (stdin close) or a signal arrives, a running watcher
-  // or writer would keep the process alive, so the process is ended. It is ended
-  // by `process.exit` and not by closing the watcher: see `leaveWhenWorkIsDone`.
+  // Once the client is gone (stdin close) or a signal arrives, the process is ended
+  // in order: the watcher is closed, an index run in flight is waited for, the index
+  // is closed, and then `process.exit`. The exit is explicit rather than left to the
+  // event loop — on a signal the MCP transport is still open. See
+  // `leaveWhenWorkIsDone`.
   // Attached once, here, rather than when a watcher starts: a takeover's catch-up
   // reindex can be running before any watcher exists, and a client that leaves
   // then must still be waited for, not left to a process that never exits.
@@ -448,7 +450,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       // The role stops polling first, so no attempt takes the lease during the
       // wait for an index run. The lease is released last, in `closeIndex`, so
       // no other server starts writing while this one's run is still in flight.
-      stopWatching: async () => {
+      closeWatcher: async () => {
         writerRole.stop();
         await stopWatcher();
       },

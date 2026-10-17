@@ -811,9 +811,11 @@ describe('startWatchMode with a watcher that loses events', () => {
     return handle;
   }
 
-  // D161: closing a directory watch blocks for about 45 ms on macOS, so a server
-  // that is leaving stops the work and leaves the watches to the exit.
-  it('stop() waits for the batch in flight and closes no OS watch', async () => {
+  // D161: closing a chokidar watch of a large tree blocked for 23 to 59 s, so the
+  // handle had two ways out — one that left the watches open and one that closed
+  // them. The backend holds one subscription and releases it in milliseconds, so
+  // there is one way out: end the work, wait for it, release the watch.
+  it('close() waits for the batch in flight, then releases the watch', async () => {
     const fake = new FakeWatcher();
     const batch = deferred();
     const started = deferred();
@@ -824,20 +826,23 @@ describe('startWatchMode with a watcher that loses events', () => {
     fake.changed = [join(dir, 'changed.ts')];
     fake.emitReady();
     await started.promise;
-    let stopped = false;
-    const stopping = handle.stop().then(() => { stopped = true; });
+    let closed = false;
+    const closing = handle.close().then(() => { closed = true; });
 
     await new Promise((resolve) => setTimeout(resolve, 30));
-    const stoppedWhileRunning = stopped;
+    // Nothing is released while a run is still reading the tree it reports on.
+    const whileRunning = { closed, releases: fake.closeCount };
     batch.resolve();
-    await stopping;
+    await closing;
 
-    expect({ stoppedWhileRunning, stopped, closed: fake.closeCount }).toEqual({
-      stoppedWhileRunning: false, stopped: true, closed: 0,
+    expect({ whileRunning, closed, releases: fake.closeCount }).toEqual({
+      whileRunning: { closed: false, releases: 0 },
+      closed: true,
+      releases: 1,
     });
   });
 
-  it('stop() starts no batch for a change that was waiting', async () => {
+  it('close() starts no batch for a change that was waiting', async () => {
     const fake = new FakeWatcher();
     let batches = 0;
     const handle = startWithFake(fake, { settleMs: 0, debounceMs: 40, runBatch: async () => { batches++; } });
@@ -847,22 +852,36 @@ describe('startWatchMode with a watcher that loses events', () => {
     fake.emitReady();
     await ready.promise;
 
-    await handle.stop();
+    await handle.close();
     await new Promise((resolve) => setTimeout(resolve, 120));
 
     expect(batches).toBe(0);
   });
 
-  it('stop() cancels the readiness announcement', async () => {
+  it('close() cancels the readiness announcement', async () => {
     const fake = new FakeWatcher();
     let announced = false;
     const handle = startWithFake(fake, { settleMs: 30, onReady: () => { announced = true; } });
     fake.emitReady();
 
-    await handle.stop();
+    await handle.close();
     await new Promise((resolve) => setTimeout(resolve, 80));
 
     expect(announced).toBe(false);
+  });
+
+  it('reports a watch that cannot be released, and does not reject', async () => {
+    const fake = new FakeWatcher();
+    fake.close = async () => { throw new Error('the subscription could not be released'); };
+    const warnings: string[] = [];
+    const handle = startWithFake(fake, { settleMs: 0, onWarn: (m) => warnings.push(m) });
+
+    // `serve` reaches this from a floating promise — `void stopWatcher()` when the
+    // writer lease is lost — so a rejection here ends the process by unhandled
+    // rejection rather than being reported. The sink is `onWarn`, as it is for
+    // every other watcher failure.
+    await expect(handle.close()).resolves.toBeUndefined();
+    expect(warnings.join('\n')).toContain('the subscription could not be released');
   });
 
   it('does not announce readiness before settleMs has elapsed', async () => {

@@ -1,0 +1,7 @@
+# The control, on the same machine and day as the two above: `fs.watch` on nest, no mast in the loop.
+{"what":"directories","handles":159,"open_ms":5,"close_ms":1323,"close_each_ms":{"first":9.3,"median":6.32,"last":1.17,"max":40.14}}
+{"what":"files","handles":159,"open_ms":10,"close_ms":0,"close_each_ms":{"first":0.01,"median":0,"last":0,"max":0.03}}
+{"what":"directories","handles":318,"open_ms":21,"close_ms":3521,"close_each_ms":{"first":20.61,"median":8.43,"last":0.06,"max":48.5}}
+{"what":"files","handles":318,"open_ms":9,"close_ms":1,"close_each_ms":{"first":0.01,"median":0,"last":0,"max":0.01}}
+{"what":"directories","handles":636,"open_ms":28,"close_ms":10155,"close_each_ms":{"first":53.79,"median":14.95,"last":0.18,"max":104.75}}
+{"what":"files","handles":636,"open_ms":17,"close_ms":6,"close_each_ms":{"first":0.01,"median":0,"last":0,"max":0.08}}

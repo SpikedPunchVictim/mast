@@ -399,21 +399,22 @@ export interface FsWatcherOptions {
 export type FsWatcherFactory = (root: string, options: FsWatcherOptions) => FsWatcher;
 
 export interface WatchHandle {
-  /** Stops the work and closes the watch, so nothing is left holding the tree. Never rejects. */
-  close(): Promise<void>;
   /**
-   * Stops the work and leaves the watch open: no batch starts after it, readiness is
-   * not announced after it, and it resolves once the batch in flight, if any, has
-   * settled. Never rejects.
+   * Stops the work and releases the watch: no batch starts after it, readiness is not
+   * announced after it, a batch already running is waited for, and then the
+   * subscription is closed. Never rejects — a watch that cannot be released is
+   * reported through `onWarn`, because both callers are on their way out of the
+   * process and one of them reaches this from a floating promise.
    *
-   * Its reason was chokidar's: closing a watch of a large tree cost 23 to 59 s, and a
-   * process that exits with the OS watches open is gone in 0.1 s, so `mast serve`
-   * ended by exiting rather than by closing (D161). chokidar is deleted in this stage
-   * and `@parcel/watcher` releases a subscription in milliseconds, so this is a
-   * property of a backend that no longer exists rather than of this one — it is the
-   * next guard to be re-measured and retired (ADR 023 stage 3, commit 2).
+   * Until ADR 023 stage 3 this was two methods. `stop` ended the work and left the
+   * watch open, because closing a chokidar watch of a large tree blocked the process
+   * for 23 to 59 s and a process that exits with the OS watches open is gone in
+   * 0.1 s (D161); `close` did the thing a server about to leave would not do. The
+   * backend holds one subscription now and releases it in milliseconds — measured on
+   * nest, 10 to 13 ms end to end including the exit — so there is nothing left to
+   * defer, and a handle with two ways out is a handle with a way to get it wrong.
    */
-  stop(): Promise<void>;
+  close(): Promise<void>;
   /**
    * How much this watch holds, in the sense D158 is about: the per-path cost that
    * filled a file table. Six servers of 0.4.0, which watched one path per file and
@@ -637,19 +638,23 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     });
   });
 
-  const stop = async (): Promise<void> => {
+  /**
+   * Ends the work and releases the watch. The batch in flight settles first, so a run
+   * that is reading the tree is not cut off by the thing that reports changes to it.
+   */
+  const close = async (): Promise<void> => {
     closing.abort();
     scheduler.close();
     await scheduler.whenIdle();
+    try {
+      await watcher.close();
+    } catch (err) {
+      options.onWarn(`[mast] watch: the watch could not be released: ${String(err)}`);
+    }
   };
 
   return {
-    close: async () => {
-      closing.abort();
-      scheduler.close();
-      await watcher.close();
-    },
-    stop,
+    close,
     watchedPathCount: () => watcher.watchedPathCount(),
   };
 }

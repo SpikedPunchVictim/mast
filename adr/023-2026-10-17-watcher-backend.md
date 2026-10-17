@@ -182,13 +182,30 @@ not, so the measurement each retirement needs comes before the retirement itself
    review pass of this commit found *in this commit* — the rewrite had replaced a test that read a
    path's kind from the disk with one that wrote the kind by hand, so removing the `isBelowRoot`
    qualifier from the symbolic-link guard left all 63 cases green (S-09). Both are fixed here.
-2. **Collapse `stop` into `close`, and re-measure what D161 and D259 pin.** `WatchHandle.stop`
-   exists for one reason — closing a chokidar watch of a large tree cost 23 to 59 s, so `serve`
-   ended by `process.exit` with the watches open — and parcel's `unsubscribe` was measured at 4 ms
-   per subscription. Before the collapse: re-run `spikes/s2-close/serve-exit.mjs` on nest against
-   the shipped build, and `raw-fs-watch.mjs`, so the exit time is measured rather than assumed;
-   then `shutdown.ts`'s `stopWatching` becomes a close, and the D246/D258/D259 machinery around it
-   is re-read for anything that existed only to leave the watches open.
+2. **Collapse `stop` into `close`, and re-measure what D161 and D259 pin. DONE 2026-10-17.**
+   `WatchHandle.stop` existed for one reason: closing a chokidar watch of a large tree blocked the
+   process for 23 to 59 s, so `serve` ended by exiting with the OS watches open (D161). It and
+   `close` are now one method — end the work, wait for the batch in flight, release the
+   subscription — and it never rejects, because `serve` reaches it from a floating promise when the
+   writer lease is lost.
+
+   Measured on nest (1,334 indexed files) with `stop` still shipped: leaving took **10 to 13 ms**
+   over nine rounds across stdin close, SIGTERM and SIGINT, every one `code 0`. After the collapse,
+   the same nine rounds: **9 to 20 ms**, with the watch actually closed. The control is
+   `raw-fs-watch.mjs` on the same tree and day — 636 `fs.watch` *directory* handles still take
+   **10,155 ms** to close (median 15 ms each) while 636 file handles take 6 ms — so D161's
+   mechanism is intact and simply is not the one this backend pays. Instruments and outputs:
+   `spikes/s2-close/serve-exit.parcel.nest.out.txt`, `serve-exit.parcel-close.nest.out.txt`,
+   `raw-fs-watch.parcel-era.nest.out.txt`. The signal paths exit 0 where the D161-era record read
+   `code 1`; that is D246, found later and already fixed.
+
+   Re-reading D246, D258 and D259 for machinery that existed only to leave the watches open found
+   one thing to keep and nothing to delete. `leaveWhenWorkIsDone` still ends by `process.exit` — not
+   because of the watches, which are closed on its first line now, but because on a signal the MCP
+   transport is still open and the loop would not drain; the exit code stays this function's to
+   choose. `leaveNowOnSecondSignal` (D259) is about an index run being cut off, not a watch, and is
+   unchanged, as is D246's `deferSignalExitToOwner`. `ShutdownDeps.stopWatching` is renamed
+   `closeWatcher`, so the field says what now happens.
 3. **Re-measure the symlink guard (D160) before removing it.** The per-path `lstat` exists because
    chokidar followed symlinks and the walk does not. Parcel does not follow them at all, and
    reports a link's canonical target, so the guard has no caller left — but that is measured, not

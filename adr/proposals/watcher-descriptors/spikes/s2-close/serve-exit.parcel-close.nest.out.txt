@@ -1,0 +1,10 @@
+# c013733 + the working tree of stage 3 commit 2: `stop` collapsed into `close`. Same tree, same state dir, v24.18.0, load {  12.35 9.06 6.50  }
+{"how":"stdin","round":1,"ready_ms":1752,"exit_ms":9,"code":0,"signal":null}
+{"how":"stdin","round":2,"ready_ms":1490,"exit_ms":11,"code":0,"signal":null}
+{"how":"stdin","round":3,"ready_ms":1614,"exit_ms":20,"code":0,"signal":null}
+{"how":"SIGTERM","round":1,"ready_ms":1791,"exit_ms":13,"code":0,"signal":null}
+{"how":"SIGTERM","round":2,"ready_ms":1484,"exit_ms":10,"code":0,"signal":null}
+{"how":"SIGTERM","round":3,"ready_ms":1454,"exit_ms":15,"code":0,"signal":null}
+{"how":"SIGINT","round":1,"ready_ms":1460,"exit_ms":11,"code":0,"signal":null}
+{"how":"SIGINT","round":2,"ready_ms":1480,"exit_ms":19,"code":0,"signal":null}
+{"how":"SIGINT","round":3,"ready_ms":1500,"exit_ms":11,"code":0,"signal":null}

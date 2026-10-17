@@ -1,0 +1,10 @@
+# c013733: chokidar deleted, `WatchHandle.stop` still shipped. nest (1,334 indexed files), v24.18.0, load {  12.35 9.06 6.50  }
+{"how":"stdin","round":1,"ready_ms":1678,"exit_ms":11,"code":0,"signal":null}
+{"how":"stdin","round":2,"ready_ms":1444,"exit_ms":10,"code":0,"signal":null}
+{"how":"stdin","round":3,"ready_ms":1445,"exit_ms":13,"code":0,"signal":null}
+{"how":"SIGTERM","round":1,"ready_ms":1468,"exit_ms":11,"code":0,"signal":null}
+{"how":"SIGTERM","round":2,"ready_ms":1444,"exit_ms":11,"code":0,"signal":null}
+{"how":"SIGTERM","round":3,"ready_ms":1464,"exit_ms":11,"code":0,"signal":null}
+{"how":"SIGINT","round":1,"ready_ms":1460,"exit_ms":10,"code":0,"signal":null}
+{"how":"SIGINT","round":2,"ready_ms":1447,"exit_ms":10,"code":0,"signal":null}
+{"how":"SIGINT","round":3,"ready_ms":1458,"exit_ms":11,"code":0,"signal":null}

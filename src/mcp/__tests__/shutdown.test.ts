@@ -9,12 +9,12 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
 }
 
 describe('leaveWhenWorkIsDone', () => {
-  it('exits only after the watcher has stopped and no index run is left', async () => {
+  it('exits only after the watcher is closed and no index run is left', async () => {
     const events: string[] = [];
-    const stopped = deferred();
+    const released = deferred();
     let runs = 2;
     const leaving = leaveWhenWorkIsDone({
-      stopWatching: async () => { await stopped.promise; events.push('stopped'); },
+      closeWatcher: async () => { await released.promise; events.push('closed'); },
       isIndexing: () => runs > 0,
       wait: async () => { events.push(`waited with ${runs} run(s)`); runs--; },
       closeIndex: async () => { events.push('index closed'); },
@@ -23,14 +23,14 @@ describe('leaveWhenWorkIsDone', () => {
     });
 
     await Promise.resolve();
-    const beforeStop = [...events];
-    stopped.resolve();
+    const beforeClose = [...events];
+    released.resolve();
     await leaving;
 
-    expect({ beforeStop, events }).toEqual({
-      beforeStop: [],
+    expect({ beforeClose, events }).toEqual({
+      beforeClose: [],
       events: [
-        'stopped',
+        'closed',
         '[mast] shutdown: waiting for the index run under way to finish; a second signal leaves at once',
         'waited with 2 run(s)',
         'waited with 1 run(s)',
@@ -40,11 +40,11 @@ describe('leaveWhenWorkIsDone', () => {
     });
   });
 
-  it('still exits, and says why, when stopping the watcher and closing the index both fail', async () => {
+  it('still exits, and says why, when closing the watcher and the index both fail', async () => {
     const events: string[] = [];
 
     await leaveWhenWorkIsDone({
-      stopWatching: async () => { throw new Error('stop failed'); },
+      closeWatcher: async () => { throw new Error('release failed'); },
       isIndexing: () => false,
       wait: async () => {},
       closeIndex: async () => { throw new Error('close failed'); },
@@ -53,7 +53,7 @@ describe('leaveWhenWorkIsDone', () => {
     });
 
     expect(events).toEqual([
-      '[mast] shutdown: the watcher did not stop: Error: stop failed',
+      '[mast] shutdown: the watcher did not close: Error: release failed',
       '[mast] shutdown: the index did not close: Error: close failed',
       'exit 0',
     ]);
@@ -66,7 +66,7 @@ describe('leaveWhenWorkIsDone: the wait is announced (D259)', () => {
     let runs = 3;
 
     await leaveWhenWorkIsDone({
-      stopWatching: async () => {},
+      closeWatcher: async () => {},
       isIndexing: () => runs > 0,
       wait: async () => { runs--; },
       closeIndex: async () => {},
@@ -83,7 +83,7 @@ describe('leaveWhenWorkIsDone: the wait is announced (D259)', () => {
     const warnings: string[] = [];
 
     await leaveWhenWorkIsDone({
-      stopWatching: async () => {},
+      closeWatcher: async () => {},
       isIndexing: () => false,
       wait: async () => {},
       closeIndex: async () => {},
