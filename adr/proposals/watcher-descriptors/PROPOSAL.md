@@ -175,8 +175,54 @@ rather than after.
 
 ## In reserve: one watch for the tree
 
-Step 1 still costs one open file per indexed file, so several servers on a large repository
-can fill the table again: n8n has 13,985 indexed files. `fs.watch(root, { recursive: true })`
-would hold none per file on macOS. It replaces chokidar on that platform and needs its own
-spike (what it reports for a rename, a new directory, an excluded subtree; Linux) before any
-code.
+Step 2 still costs one path per file — a watch of n8n holds 17,182 — so several servers on a
+large repository can still fill the file table. The reserve option is one watch for the whole
+tree, and the spike that would open it has largely been run, against a library rather than
+`fs.watch` directly.
+
+**`@parcel/watcher` 2.6.0**, which grepmax runs in production, holds **one** open file for a
+whole tree where mast's chokidar watch holds one per file. `spikes/s4-parcel/probe.mjs`, `lsof`
+against the process, with no ignore patterns at all — an upper bound, since mast's rule would
+prune subtrees and this prunes none:
+
+| tree | files | dirs | mast's watch (chokidar) | `@parcel/watcher` |
+|---|---|---|---|---|
+| nest | 2,228 | 678 | 1,334 open files; 1,965 paths; 15.6 s to ready | **1** open file; 2.1 s |
+| n8n | 32,760 | 7,154 | 17,182 OS watches; 9.2 min to ready | **1** open file; 2.6 s |
+
+The nest column reproduces `s1-open-files`' own figure for that tree exactly — 1,334 regular
+files, none of them directories — which is the cross-check that the two instruments agree.
+
+**What it delivers** (`spikes/s4-parcel/delivery.mjs`, on a scratch tree): a create, a change, a
+delete, a rename as create + delete, and a directory two deep as create for the directory, the
+subdirectory and the file. Every one arrives.
+
+**What it filters**: the `ignore` option works for a directory path — the whole subtree goes
+quiet — for a file path, for a glob over relative paths, and for an absolute path, which is what
+its README says. One anomaly, unverified: a RegExp suppressed a name at the root and not the
+same name one directory down. It does not bear on the decision, because a recursive watch can
+only prune at a *directory*: nothing finer than a subtree can be filtered before the event
+arrives, and mast's rule is a predicate over a path *and its entry type*, which globs cannot
+express in any case. **mast would keep filtering every event itself**, as it already does and as
+chokidar's ignore never spared it either.
+
+An earlier run of this measurement recorded the opposite — that only a directory path had any
+effect — and that was wrong. The tree was passed to the watcher through `/var`, a symlink to
+`/private/var`, and the patterns were compared against paths spelled the other way. The fixture
+root is realpath'd now, and the anomaly above is what survived three runs. The same symlink
+produced a defect and a near-miss elsewhere the same day (D279).
+
+**Not measured**: Linux, where the backend is inotify and the cost is a watch rather than a
+descriptor; whether the single held file is the FSEvents client's; and behaviour under load,
+which is the next section's subject.
+
+## A gap the watcher cannot see, and what grepmax does about it
+
+mast's own doc for `StartWatchModeOptions` says what its readiness signal does not mean:
+"nothing here proves liveness. Each directory has its own OS watch, so a sentinel file would
+prove one directory only." grepmax has built the missing half, and it is the reason to read their
+source rather than their README: `src/lib/daemon/watcher-manager.ts` detects an FSEvents gap
+(`isFSEventsGap`, `FSEvents_GAP_SCAN_INTERVAL_MS`), falls back to polling, and tries periodically
+to "climb back to native FSEvents" after the kernel refuses — which their comment attributes to
+"FSEvents slots stuck after a prior `kill -9`". Read from their source, not measured here, and
+not a work item: a different problem from the descriptor cost, and a larger one than a swap.

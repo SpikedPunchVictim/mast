@@ -4,6 +4,17 @@
 
 Nothing here writes into `eval/results/` or into the project it watches.
 
+## s4 — the reserve option, measured (`spikes/s4-parcel/`)
+
+| File | What it is |
+|---|---|
+| `probe.mjs <root> chokidar\|parcel <label>` | The open files a watch holds, by `lsof` type, for mast's chokidar watch or for a `@parcel/watcher` subscription on the same tree. The instrument that sees a native addon's handles, where `getActiveResourcesInfo` sees only libuv's. Read-only against the tree; state directory in a temp dir |
+| `delivery.mjs` | What a `@parcel/watcher` subscription delivers — create, change, delete, rename, a directory two deep — and what its `ignore` option suppresses, per form of pattern. Scratch tree only |
+
+Both need `@parcel/watcher` resolvable from where they run; install it in a scratch directory and
+run them from there. Results in `PROPOSAL.md` are from 2.6.0 on macOS, whose default backend is
+`fs-events`.
+
 ## s3 — what a watch holds, counted in-process (`spikes/s3-in-process/`)
 
 | File | What it is |
