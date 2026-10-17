@@ -12,6 +12,9 @@ Nothing here writes into `eval/results/` or into the project it watches.
 | `delivery.mjs` | What a `@parcel/watcher` subscription delivers — create, change, delete, rename, a directory two deep — and what its `ignore` option suppresses, per form of pattern. Scratch tree only |
 | `stage1.mjs <root> <label>` | The reconciliation question: a file written before, during, at, and after `subscribe` — which of them reaches the callback — and a `writeSnapshot`/`getEventsSince` round trip against a plain walk |
 | `gap.mjs <root> [fresh]` | The same question for a freshly written tree: the create burst and the dropped-event errors a subscription answers with, and whether they reach the callback |
+| `aged.mjs <age seconds> <files>` | The replay burst and the dropped-event errors against a tree aged by a known interval — one age per process, so a previous subscription cannot suppress them |
+| `snapshot.mjs <root>` | The snapshot route on macOS: snapshot, change one file each way, ask what changed since. The snapshot is the event-id bookmark |
+| `snap-linux.mjs [files]` | The same route on Linux, in a container, where the snapshot is the traversal — measured against a plain recursive readdir |
 | `linux-probe.mjs` | The same comparison on Linux, in a container: inotify watches, instances and open files read from `/proc/self/fdinfo`, on a tree generated inside the container. The run recipe is in its header |
 
 Both need `@parcel/watcher` resolvable from where they run; install it in a scratch directory and

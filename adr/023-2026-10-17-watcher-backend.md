@@ -54,12 +54,22 @@ files.** Everything in the table follows from it.
    `@parcel/watcher` has no equivalent call — it returns events and nothing else — so all three
    need a new source.
 
-   Stage 1, run 2026-10-17, found the pass is needed *and* that a second mechanism is needed
-   beside it: on a freshly written 20,000-file tree the subscription delivered ~1,952 `create`
-   events for files that had not changed, and then thirteen `Events were dropped by the FSEvents
-   client. File system must be re-scanned.` errors in the subscribe callback. Dropped events are
-   the failure mode the watcher exists to prevent — the index goes quietly stale — so
-   **a re-scan response to that error is a prerequisite of this swap, not an adjacent idea**,
+   **Stage 1 answered 2026-10-17.** The pass stays, because the window it exists for exists
+   here too: a file created while the subscription is being established produces no event. What
+   replaces `getWatched()` as its *input* is mast's own walk, kept — it is needed anyway to build
+   the index, and it costs one traversal on both platforms where parcel's snapshot pair costs one
+   on Linux too (15 + 21 ms against 3 ms) and a state file of about fifty bytes per file. The
+   snapshot pair is *not* rejected: on macOS it is 30 bytes of event ids and either call is
+   milliseconds whatever the tree's size, so it is taken **as the bound on the catch-up** — a
+   snapshot at the start of the startup walk, `getEventsSince` after `subscribe` resolves, and a
+   handful of paths rather than a second walk.
+
+   And a second mechanism is needed beside the pass: a subscription made within about half a
+   minute of a large write answers with a burst of `create` events for files that already
+   existed, and with `Events were dropped by the FSEvents client. File system must be re-scanned.`
+   errors — 769 creates and 9 errors on a tree written seconds earlier, and none at all on the
+   same tree half a minute later. Dropped events are the failure the watcher exists to prevent,
+   so **a re-scan response to that error is a prerequisite of this swap, not an adjacent idea**,
    and it is what the bulk of grepmax's `watcher-manager.ts` is for. Stage 2 below carries it.
 
 4. **`chokidar` is deleted in the last stage, not kept as a fallback.** A second backend is a
@@ -78,16 +88,15 @@ files.** Everything in the table follows from it.
 Each stage ends with `pnpm gate` green and its own commit. The swap is reversible until
 stage 3 flips the default, and stage 1 changes no production behaviour at all.
 
-**Stage 1 — the reconciliation mechanism, by measurement. No production change.** Does parcel
-deliver an event for a file created (a) before `subscribe` resolves, (b) in the same tick, (c)
-after? On macOS and in the container. What does a `writeSnapshot` / `getEventsSince` round trip
-cost on nest and n8n, against the walk mast does now? Then choose: a mast-side record, parcel's
-snapshot, or no pass at all for this backend — and write the answer into this ADR. **Partly
-answered 2026-10-17** (`spikes/s4-parcel/stage1.mjs`): the pass cannot be dropped, and the
-snapshot round trip returned a 30-byte file for a 20,000-file tree, so that candidate is
-unmeasured rather than rejected. Still open: what a create during the subscribe window does on
-a tree that is not freshly written, and whether the replay is FSEvents' history window, which
-needs a tree aged by a known interval.
+**Stage 1 — the reconciliation mechanism, by measurement. No production change. DONE.** The
+pass stays and mast's own walk feeds it; the snapshot pair is taken only to bound the catch-up
+after `subscribe`, where on macOS it is 30 bytes of event ids and either call is milliseconds at
+any tree size, and on Linux it is the traversal itself. The replay and the dropped-event errors
+were tied to a tree written within about half a minute, by running the probe against the same
+20,000-file tree at three ages. Instruments: `spikes/s4-parcel/stage1.mjs`, `gap.mjs`,
+`aged.mjs`, and `snap-linux.mjs` in the container. One earlier reading of this — that the
+snapshot route was broken because it wrote 30 bytes — was wrong, and is corrected in the
+proposal rather than deleted.
 
 **Stage 2 — a parcel-backed `FsWatcher` behind the existing seam, with gap recovery.**
 `startWatchMode` already takes a `watcherFactory`, so this is an implementation beside the

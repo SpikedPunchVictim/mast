@@ -140,49 +140,71 @@ and 4.3 s (`serve-exit-early.nest.out.txt`).
 - Linux and Windows. Whether closing a watch costs anything there is not known.
 - No test times an exit. The numbers above are the two scripts' and need a large tree.
 
-## Stage 1 (ADR 023): what replaces `getWatched()` — first results
+## Stage 1 (ADR 023): what replaces `getWatched()` — answered
 
-`spikes/s4-parcel/stage1.mjs` on a 20,000-file tree, macOS, 2026-10-17.
+`spikes/s4-parcel/stage1.mjs`, `gap.mjs` and `aged.mjs`, on 20,000-file trees, macOS, 2026-10-17.
 
-**The gap D067's reconciliation exists for is real with this backend, so the pass cannot simply
-be dropped.** A file created while the subscription was being established produced no event on
-a fresh tree, where one created in the same tick as `subscribe` resolving did — so the window
-is between "mast has walked the tree" and "the subscription is delivering", which is the window
-reconciliation covers.
+### The reconciliation pass cannot be dropped
 
-**Two things parcel does that chokidar does not, both tied to how recently the tree was
-written.** Same probe, same tree, two states:
+A file created while the subscription was being established produced no event, where one created
+in the same tick as `subscribe` resolving did. So the window is between "mast has walked the tree"
+and "the subscription is delivering" — which is the window D067's reconciliation covers, and it
+exists with this backend too.
 
-| | `subscribe` resolved | creates delivered | dropped-event errors |
-|---|---|---|---|
-| tree built seconds earlier | +16 ms | **~1,952** — files that already existed | **13** |
-| tree built twenty minutes earlier | +3 ms | 5, of the 5 the probe wrote | 0 |
+### Two behaviours the swap inherits, and how short-lived they are
 
-The 1,952 are the tree's own files announced as `create` when nothing about them changed, and
-the errors are `Events were dropped by the FSEvents client. File system must be re-scanned.`
-They arrive **in the subscribe callback's `err`**, so they are handleable — the first one seen
-today killed a process instead, because it arrived after `unsubscribe`, when no handler was
-left. Neither effect appears on a tree written long enough ago, which points at FSEvents'
-recent-history window rather than at parcel's bookkeeping; no persisted state file for it was
-found, and the mechanism is **not established**. What a controlled experiment would need to
-settle it is a tree aged by a known interval, which is the next thing to run.
+Against a tree written seconds earlier, a subscription answers with a burst of `create` events for
+files that already existed, and with `Events were dropped by the FSEvents client. File system must
+be re-scanned.` errors. Both are gone by the time the tree is half a minute old:
 
-Three consequences for ADR 023, and the first is the one that matters:
+| age of the tree at `subscribe` | creates replayed | dropped-event errors |
+|---|---|---|
+| 0 s | 769 | 9 |
+| 30 s | 0 | 0 |
+| twenty minutes | 0 | 0 |
 
-1. **Gap recovery is a prerequisite of the swap, not a neighbouring idea.** When the client
-   drops events it says so, and until something re-scans, the index is silently stale — which is
-   the failure the watcher exists to prevent. This is the bulk of grepmax's
-   `watcher-manager.ts`, and it is no longer optional work.
-2. **A burst of creates at subscribe must be tolerated.** On a project that has just checked
-   out or rebased, subscribing may replay thousands of creates. mast's filter and incremental
-   batch make that converge rather than corrupt, but it is work the current backend does not
-   create, and it needs a bound.
-3. **`writeSnapshot` / `getEventsSince` is not yet a candidate: it was measured and the
-   measurement is nonsense.** It returned in 0 ms and wrote 30 bytes for a 20,000-file tree,
-   which is not a listing of it; `getEventsSince` then reported no changes, which is the answer
-   a broken snapshot would give. Either the call is wrong or the API does not do what its name
-   says, and neither is worth deciding on. It needs its own investigation before it can stand
-   beside the alternatives.
+So neither is a property of a busy repository. Both belong to subscribing **within about half a
+minute of a large write** — a fresh clone, a `git checkout`, a `rebase` — and in that case the
+files really were just written and mast's startup walk is about to read them anyway. The burst is
+redundant work, not a wrong answer. The errors arrive in the subscribe callback's `err`, so they
+are handleable; the first one seen today killed a process instead, because it arrived after
+`unsubscribe`, when no handler was left.
+
+### The mechanism: mast keeps its own walk, and the snapshot bounds the catch-up
+
+`writeSnapshot` / `getEventsSince` is the candidate that looked like a replacement for the
+reconcile walk, and it works — measured on both platforms, and its cost is a different shape on
+each:
+
+| | macOS | Linux |
+|---|---|---|
+| what the snapshot holds | **30 bytes**: an FSEvents device id and event id | a listing: **258,392 bytes** for 5,111 files |
+| `writeSnapshot` | 1 ms | 15 ms |
+| `getEventsSince` | 17 ms, and it reports exactly the changes made since | 21 ms, likewise |
+| mast's own recursive readdir walk, same tree | — | 3 ms |
+
+So on macOS a snapshot is a bookmark into the event stream and costs nothing however large the
+tree is; on Linux it is the traversal itself, writing about fifty bytes per file into the state
+directory. The README says as much — FSEvents and Watchman are cached, everything else is
+"brute force" — and it is now measured.
+
+**Chosen: keep mast's own reconcile walk, which is needed anyway to build the index and costs one
+walk on both platforms, and use the snapshot pair only to bound the catch-up** — taken as the
+startup walk begins, so that after `subscribe` resolves `getEventsSince` answers "what changed
+while we were walking" with a handful of paths rather than a second full walk. Rejected on the
+measurement: replacing the walk with the snapshot pair, which on Linux costs five times a walk
+(15 + 21 ms against 3 ms) and a state file proportional to the tree, to answer a question mast's
+walk already answers.
+
+### Corrected: the snapshot route was called broken and is not
+
+An earlier reading of this measurement, committed the same day, said the snapshot wrote "30 bytes
+for a 20,000-file tree, which is not a listing of it", and withdrew the route as nonsense. The 30
+bytes are `5792934592\n1792227147663634000` — an FSEvents device id and event id, which is
+exactly what a bookmark should be, and which is why nothing is proportional to the tree on macOS.
+`getEventsSince` reported no changes because nothing had changed between the two calls: the first
+test took a snapshot and asked immediately, without touching the tree. The route was working
+throughout, and the misreading was mine.
 
 ## Step 2, done: the holding is reported
 
