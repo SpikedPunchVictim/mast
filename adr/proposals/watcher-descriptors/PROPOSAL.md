@@ -212,9 +212,39 @@ effect — and that was wrong. The tree was passed to the watcher through `/var`
 root is realpath'd now, and the anomaly above is what survived three runs. The same symlink
 produced a defect and a near-miss elsewhere the same day (D279).
 
-**Not measured**: Linux, where the backend is inotify and the cost is a watch rather than a
-descriptor; whether the single held file is the FSEvents client's; and behaviour under load,
-which is the next section's subject.
+### Linux, measured in a container
+
+`spikes/s4-parcel/linux-probe.mjs`, a `node:24-slim` container, a tree generated inside it, and
+`/proc/self/fdinfo` rather than `lsof`: every inotify watch is one `inotify wd:` line on the
+instance's fd, so the lines count watches. Inotify is not recursive, and that is the whole
+difference.
+
+A tree of 32,760 files in 7,204 directories:
+
+| watcher | inotify watches | instances | open files | ready |
+|---|---|---|---|---|
+| chokidar@5 | **39,965** (files + directories) | 1 | 1 | 2,039 ms |
+| `@parcel/watcher` 2.6.0 | **7,205** (directories) | 1 | 5 | 202 ms |
+
+**D158 is a macOS phenomenon.** On Linux neither watcher holds a descriptor per file, so the
+resource that runs out is not the file table but the *watch ceiling*,
+`fs.inotify.max_user_watches` — one watch per file for chokidar against one per directory for
+parcel, which is parcel's headroom. The limits inside this container are the Docker Desktop VM's,
+`max_user_watches` 1,048,576 and `max_user_instances` 8,192; a desktop kernel is commonly 8,192
+on older systems and 65,536 on many current ones, and against the 65,536 a 32,760-file tree wants
+39,965 watches from chokidar and 7,205 from parcel. The operator's question is `sysctl
+fs.inotify.max_user_watches`, and on a machine that has never raised it, the tree mast is
+watching is what decides.
+
+Exceeding it fails with `ENOSPC` — a watch ceiling, not a descriptor — and mast's degradation
+path is written generically: it catches any watcher error, warns, and serves on without a watch,
+naming EMFILE only as an example. Whether an `ENOSPC` reaches that path is **untested here**,
+because lowering the ceiling means writing to the shared VM's kernel, which this measurement did
+not do.
+
+**Still not measured**: whether the single file macOS holds is the FSEvents client's; behaviour
+under load, which is the next section's subject; and any of this on a kernel whose limits differ
+from this VM's.
 
 ## A gap the watcher cannot see, and what grepmax does about it
 
