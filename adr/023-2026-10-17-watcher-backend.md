@@ -68,7 +68,7 @@ files.** Everything in the table follows from it.
    minute of a large write answers with a burst of `create` events for files that already
    existed, and with `Events were dropped by the FSEvents client. File system must be re-scanned.`
    errors — 769 creates and 9 errors on a tree written seconds earlier, and none at all on the
-   same tree half a minute later. Dropped events are the failure the watcher exists to prevent,
+   same tree at 30 seconds, at 120 seconds, or at twenty minutes. Dropped events are the failure the watcher exists to prevent,
    so **a re-scan response to that error is a prerequisite of this swap, not an adjacent idea**,
    and it is what the bulk of grepmax's `watcher-manager.ts` is for. Stage 2 below carries it.
 

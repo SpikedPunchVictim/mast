@@ -161,6 +161,7 @@ be re-scanned.` errors. Both are gone by the time the tree is half a minute old:
 |---|---|---|
 | 0 s | 769 | 9 |
 | 30 s | 0 | 0 |
+| 120 s | 0 | 0 |
 | twenty minutes | 0 | 0 |
 
 So neither is a property of a busy repository. Both belong to subscribing **within about half a
