@@ -133,15 +133,41 @@ the adapter through an injected API for the states a native module will not prod
 and `drive-watch.mjs` answers all eight scenarios identically on both backends. Full evidence
 in `proposals/watcher-descriptors/PROPOSAL.md`.
 
-**Stage 3 — parcel becomes the default; chokidar goes.** Delete the dependency and the
-`add`/`getWatched` members of the seam; collapse `stop` into `close` and re-measure the exit
-paths D161 and D259 pinned; re-measure the symlink guard before removing it, with a fixture of
-its own; re-run `spikes/s4-parcel/probe.mjs` on nest and n8n against the shipped build. And
-decide what `watched_paths` means on this backend: it reports one subscription where the field's
-own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every file and directory
-under the project root", and on Linux the OS still holds one inotify watch per directory beneath
-it. `MAST_SPEC.md` §11.4, File Watching, is where the backend itself is described, and stage 4
-writes it.
+**Stage 3 — parcel becomes the default; chokidar goes.** Four commits, in this order, each with
+`pnpm gate` green. The order matters: the deletion is mechanical and the guard retirements are
+not, so the measurement each retirement needs comes before the retirement itself.
+
+1. **Flip the default and delete chokidar.** `factoryFor`'s default becomes the parcel factory;
+   `WatchBackend`, `options.backend` and the `chokidar` dependency go; the seam loses `add`
+   (nothing to add to), `watchedPathCount` stays, and `FsWatcherOptions.ignored` goes with the
+   only backend that asked about a path before reading its type. `isIgnored` stays — the rescan's
+   walk uses it — but it stops being handed to a backend as a predicate, which means a pure
+   `isIgnoredPath(filter, abs, isFile, isSymbolicLink)` exported from `watcher.ts` and the 13
+   tests in `watcher.test.ts`'s dot-scope block rewritten against it directly instead of through a
+   factory's option. `countWatchedPaths` and `ReconciliationInput`'s `watched` kind go too.
+2. **Collapse `stop` into `close`, and re-measure what D161 and D259 pin.** `WatchHandle.stop`
+   exists for one reason — closing a chokidar watch of a large tree cost 23 to 59 s, so `serve`
+   ended by `process.exit` with the watches open — and parcel's `unsubscribe` was measured at 4 ms
+   per subscription. Before the collapse: re-run `spikes/s2-close/serve-exit.mjs` on nest against
+   the shipped build, and `raw-fs-watch.mjs`, so the exit time is measured rather than assumed;
+   then `shutdown.ts`'s `stopWatching` becomes a close, and the D246/D258/D259 machinery around it
+   is re-read for anything that existed only to leave the watches open.
+3. **Re-measure the symlink guard (D160) before removing it.** The per-path `lstat` exists because
+   chokidar followed symlinks and the walk does not. Parcel does not follow them at all, and
+   reports a link's canonical target, so the guard has no caller left — but that is measured, not
+   inferred: `spikes/s1-open-files/symlink-fixture.sh` and `drive-links.mjs` again, with a fixture
+   of its own, and the result recorded before the `lstat` comes out.
+4. **Re-run the probe on nest and n8n against the shipped build.** `probe.mjs` against the parcel
+   build, which is the ADR's own table re-measured on the code that ships: the open files, the time
+   to ready, and the count a watch holds. Its chokidar arm is historical from commit 1 onward, and
+   so are `count.mjs`'s and `drive-watch.mjs`'s — the instruments stay as the record of what was
+   measured, and `EVAL.md` says which rows can no longer be reproduced from this build.
+
+Then the field meaning, which is a decision rather than a measurement: `watched_paths` reports one
+subscription where its own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every
+file and directory under the project root", and on Linux the OS still holds one inotify watch per
+directory beneath it. `MAST_SPEC.md` §11.4, File Watching, is where the backend itself is
+described, and stage 4 writes it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
 it retires; `MAST_SPEC.md` §11.4 and the state-directory layout; the 0.6.0 CHANGELOG; and the
