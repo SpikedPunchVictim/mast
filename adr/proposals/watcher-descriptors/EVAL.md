@@ -16,6 +16,9 @@ Nothing here writes into `eval/results/` or into the project it watches.
 | `snapshot.mjs <root>` | The snapshot route on macOS: snapshot, change one file each way, ask what changed since. The snapshot is the event-id bookmark |
 | `snap-linux.mjs [files]` | The same route on Linux, in a container, where the snapshot is the traversal — measured against a plain recursive readdir |
 | `linux-probe.mjs` | The same comparison on Linux, in a container: inotify watches, instances and open files read from `/proc/self/fdinfo`, on a tree generated inside the container. The run recipe is in its header |
+| `prune-map.mjs` | Which `ignore` entries prune a directory subtree and which leave the files under it watched: glob, bare string, absolute path, a RegExp, and a RegExp carrying a flag. Six shapes, one write each. Stage 2 |
+| `catchup.mjs` | Whether the D067 window is recoverable from the snapshot pair: snapshot, write, subscribe, write — then what the subscription delivered against what `getEventsSince` reports. Stage 2 |
+| `path-spelling.mjs` | What spelling a subscription reports paths in, subscribed with `/var/…` and with `/private/var/…`. The instrument for D282 |
 
 Both need `@parcel/watcher` resolvable from where they run; install it in a scratch directory and
 run them from there. Results in `PROPOSAL.md` are from 2.6.0 on macOS, whose default backend is
@@ -34,7 +37,7 @@ run them from there. Results in `PROPOSAL.md` are from 2.6.0 on macOS, whose def
 | `count.mjs` | Starts the watch `mast serve` starts on a project root and counts the open files it holds, by `lsof` type |
 | `mast-before.json`, `nest-before.json` | This repository and nest `c3bc75c97`, by the build before the change |
 | `mast-after.json`, `nest-after.json` | The same, by the build with the change |
-| `drive-watch.mjs`, `drive-watch.out.txt` | The built watcher driven through changes, creates and a rename in a temporary project |
+| `drive-watch.mjs`, `drive-watch.out.txt` | The built watcher driven through changes, creates and a rename in a temporary project. `node drive-watch.mjs [chokidar|parcel]`: `drive-watch.out.txt` and `drive-watch.parcel.out.txt` are the same eight scenarios answered by each backend, identical line for line |
 | `symlink-fixture.sh`, `symlink-links-not-followed.json` | A project with a link to a directory outside it, and the open files a watch of it holds when chokidar is told not to follow links (D160; not the shipped behaviour) |
 | `drive-linked-root.mjs`, `drive-linked-root.out.txt` | The built watcher on a root that is a real path and on one that is a link. The output kept is of the attempt with `followSymlinks: false`; the shipped build gives batches for both |
 | `drive-links.mjs`, `drive-links.out.txt` | The shipped watcher on the link fixture: which changes start a batch, and the time from start to ready with and without asking the disk about each path |

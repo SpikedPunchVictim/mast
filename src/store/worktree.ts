@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from './config.js';
+import { canonicalPath } from './paths.js';
 
 const GITDIR_LINE = /^gitdir:\s*(.+?)\s*$/m;
 
@@ -52,34 +53,8 @@ function nearestDotGit(start: string): string | null {
  */
 export function isStateDirOutsideWorktree(config: ResolvedConfig): boolean {
   if (!isLinkedWorktree(config.resolved_project_root)) return false;
-  const rel = relative(canonical(config.resolved_project_root), canonical(config.resolved_state_dir));
+  const rel = relative(canonicalPath(config.resolved_project_root), canonicalPath(config.resolved_state_dir));
   return rel !== '' && (rel.startsWith('..') || isAbsolute(rel));
-}
-
-/**
- * `realpath` of the nearest ancestor that exists, with the segments below it
- * appended unchanged.
- *
- * A state directory usually does not exist yet — it is created by the run being
- * guarded — and plain `realpathSync` fails on it. Falling back to `resolve` there
- * is not enough: `/var` and `/tmp` are symlinks on macOS, so the *root* would come
- * back canonicalised and the state directory not, and a directory inside the
- * worktree would read as outside it. Measured while writing this: that fallback
- * refused a worktree's own default `.mast`.
- */
-function canonical(path: string): string {
-  const absolute = resolve(path);
-  const missing: string[] = [];
-  for (let head = absolute; ; head = dirname(head)) {
-    try {
-      const real = realpathSync(head);
-      return missing.length === 0 ? real : join(real, ...missing.reverse());
-    } catch {
-      // Nothing on this path exists, not even its root: leave it as written.
-      if (dirname(head) === head) return absolute;
-      missing.push(basename(head));
-    }
-  }
 }
 
 /**

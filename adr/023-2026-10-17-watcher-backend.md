@@ -98,20 +98,44 @@ were tied to a tree written within about half a minute, by running the probe aga
 snapshot route was broken because it wrote 30 bytes — was wrong, and is corrected in the
 proposal rather than deleted.
 
-**Stage 2 — a parcel-backed `FsWatcher` behind the existing seam, with gap recovery.**
-`startWatchMode` already takes a `watcherFactory`, so this is an implementation beside the
-current one, selectable and reversible. Three pieces: the event mapping, the source for
-`watchedPathCount` and the reconciliation, and **a re-scan response to the dropped-events
-error**, which stage 1 made a prerequisite. Acceptance is the existing
-`src/indexer/__tests__/watcher.test.ts` suite — 57 tests, including the fake-factory ones —
-passing against the new backend, plus the `drive-watch` scenarios in
-`spikes/s1-open-files/`, plus a fixture that raises the error and asserts the index is walked
-again rather than trusted.
+**Stage 2 — a parcel-backed `FsWatcher` behind the existing seam, with gap recovery. DONE.**
+`src/indexer/parcel-watcher.ts` is that backend; `startWatchMode({ backend })` selects it and
+chokidar remains the default until stage 3. The seam's `getWatched()` became
+`reconciliation()`, because the two backends can answer it in exactly two ways and neither
+can answer the other's: `{kind: 'watched'}` (chokidar knows every path it holds) or
+`{kind: 'changed'}` (a subscription over one directory knows only what changed since it was
+built). `onGap()` is the recovery: any error from parcel's delivery callback means the batch
+is not to be trusted, so mast walks the project and queues every file in scope, reusing
+`findUnwatchedEntries` rather than writing a second walker. `watchedPathCount()` reports 1 —
+one subscription, which on macOS is one FSEvents stream, which is what the field exists to
+say (D158).
+
+Three things were measured before they were written, and one of them was a defect.
+`prune-map.mjs` showed that only an **absolute path** prunes a directory subtree — a glob does
+not, `**/*.png` leaves a *directory* named `icons.png` watched — so the ignore list is
+`stateDir` and `.git` only, and scope stays in the event filter, where a mistake costs a
+discarded event rather than a missed one. `catchup.mjs` showed the window is real (a file
+written between the snapshot and the subscription going live produced no event) and that the
+snapshot pair recovers it (2/2 runs). `path-spelling.mjs` found that **parcel reports the
+canonical spelling whatever it is subscribed with**, so on a root reached through a symlink
+every event failed the scope test — a watch announcing readiness and delivering nothing
+(D282). Fixed by canonicalising the root and the state directory once at `startWatchMode`'s
+boundary, with D279's canonicaliser moved to `src/store/paths.ts`; reverting it fails the
+parcel case and leaves the chokidar case green, which is why nothing had caught it before.
+
+Pinned: the real-backend suite in `src/indexer/__tests__/watcher.test.ts` runs through both,
+74 tests, with the counts differing deliberately; `parcel-watcher.test.ts`, 20 tests, drives
+the adapter through an injected API for the states a native module will not produce on demand;
+and `drive-watch.mjs` answers all eight scenarios identically on both backends. Full evidence
+in `proposals/watcher-descriptors/PROPOSAL.md`.
 
 **Stage 3 — parcel becomes the default; chokidar goes.** Delete the dependency and the
 `add`/`getWatched` members of the seam; collapse `stop` into `close` and re-measure the exit
 paths D161 and D259 pinned; re-measure the symlink guard before removing it, with a fixture of
-its own; re-run `spikes/s4-parcel/probe.mjs` on nest and n8n against the shipped build.
+its own; re-run `spikes/s4-parcel/probe.mjs` on nest and n8n against the shipped build. And
+decide what `watched_paths` means on this backend: it reports one subscription where
+`MAST_SPEC.md` §11.4 says "every file and directory under the project root", and on Linux the
+OS still holds one inotify watch per directory beneath it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
 it retires; `MAST_SPEC.md` §11.4 and the state-directory layout; the 0.6.0 CHANGELOG; and the
@@ -139,3 +163,9 @@ R1–R5 release checks, whose baselines the tracker already records as stale.
 Nothing yet: this ADR is the decision and the plan. Every number in the table above is measured
 and its instrument is committed under `proposals/watcher-descriptors/spikes/`, including the
 Linux container recipe.
+
+Stage 2 adds no decision to this list, and changes no shipped behaviour: chokidar is still what
+`mast serve` builds unless `backend: 'parcel'` is passed, which nothing in the shipped CLI does.
+What it does add is the evidence that the swap is a swap — the same suite, 74 tests, run through
+both backends; eight driven scenarios answering identically; and the four measurements named in
+stage 2 above.

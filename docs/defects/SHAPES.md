@@ -582,3 +582,34 @@ flake it is meant to prevent. It stays a brief.
 Taken up in part the same day (D202): two more tests failed by the default in the next two gate
 runs, a different one each time, so the default itself was replaced with a limit chosen for the
 suite. The check described above is still declined.
+
+## S-13 — One directory, two spellings, compared as strings
+
+**Instances**: D279, D282. **Rung**: brief — promotion of the decidable half described below.
+
+A symlink makes two strings for one directory, and both are correct: the one a user configured, and
+the one anything that calls `realpath` will answer with. Every check that decides *inside or outside*,
+*same or different*, *prefix or not* is a string comparison, so it is a comparison of spellings unless
+both sides were put in one spelling first — and the two sides usually arrive from different producers.
+D282's two sides were a project root from the config and an event path from a native watcher, which
+canonicalises; D279's were a worktree root that existed and a state directory that did not yet, so
+`realpathSync` failed on one of them and the fallback left it unresolved. Both defects looked like a
+missing guard and were in fact a guard whose two inputs were never the same kind of address.
+
+What keeps this shape alive is that the code is *correct* at every site where both sides come from one
+producer — which is almost all of them, and every test. The mismatch only appears when a new producer
+is introduced: a second backend, a subprocess, a config read from a different layer, a path that does
+not exist yet.
+
+> **Ask**: list every comparison in this change that decides something from two paths. For each, name
+> the producer of each side. Where the two can differ — a config versus an event stream, a path that
+> exists versus one that does not yet, this process versus another — which spelling does this code
+> assume, and what happens on the other? Then: does any test build an input whose spelling the code
+> itself would replace?
+
+**Promotion**: the decidable half is a fixture rule rather than a production invariant — a test that
+builds a project root from `mkdtemp` hands the code a path its own canonicaliser will replace, and
+`tempProjectDir` in `indexer/__tests__/watcher.test.ts` is that rule written once. It is not promoted
+to a check yet because the shape's instances are all in the *production* call sites, and "canonicalise
+before comparing" has no machine-decidable statement at the level of a whole file; each fix so far has
+been to stop having two spellings in the comparison rather than to tolerate both.

@@ -1,14 +1,20 @@
+// The scenarios `mast serve --watch` is expected to act on, driven through the built
+// watcher. `node drive-watch.mjs [chokidar|parcel]` — the backend argument is ADR 023
+// stage 2's, and the two outputs committed beside this script are the same scenarios
+// answered by each.
 import { mkdtempSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const R = new URL('../../../../../', import.meta.url).pathname;
 const { startWatchMode } = await import(join(R,'dist/indexer/watcher.js'));
 const { resolveConfig } = await import(join(R,'dist/store/config.js'));
+const backend = process.argv[2] ?? 'chokidar';
+console.log(`backend: ${backend}`);
 const dir = mkdtempSync(join(tmpdir(),'mast-drive-'));
 mkdirSync(join(dir,'src')); writeFileSync(join(dir,'src','old.ts'),'export const a=1;\n'); writeFileSync(join(dir,'src','logo.png'),'x'); writeFileSync(join(dir,'src','notes.txt'),'x');
 process.env.MAST_STATE_DIR = mkdtempSync(join(tmpdir(),'mast-drive-state-'));
 const batches=[]; const ready=Promise.withResolvers();
-const h = startWatchMode({ config: resolveConfig({projectRoot:dir}), debounceMs:200, runBatch: async (paths)=>{ batches.push(paths); }, onWarn:(m)=>console.log('warn',m), onReady:()=>ready.resolve() });
+const h = startWatchMode({ config: resolveConfig({projectRoot:dir}), backend, debounceMs:200, runBatch: async (paths)=>{ batches.push(paths); }, onWarn:(m)=>console.log('warn',m), onReady:()=>ready.resolve() });
 await ready.promise;
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
 const step=async(label,fn)=>{ const n=batches.length; fn(); await wait(1500); console.log(label, '->', batches.length>n ? 'batch' : 'no batch'); };

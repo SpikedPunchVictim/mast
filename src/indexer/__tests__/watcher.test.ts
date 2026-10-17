@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { resolveConfig } from '../../store/config.js';
 import {
-  WatchScheduler, shouldWatchPath, startWatchMode, findUnwatchedEntries,
+  WatchScheduler, shouldWatchPath, startWatchMode, findUnwatchedEntries, countWatchedPaths,
   type WatchPathFilter, type WatchHandle, type StartWatchModeOptions,
-  type FsWatcher, type FsWatcherOptions, type ListedEntry,
+  type FsWatcher, type FsWatcherOptions, type ListedEntry, type ReconciliationInput,
 } from '../watcher.js';
 
 // ---------------------------------------------------------------------------
@@ -14,6 +14,18 @@ import {
 // ---------------------------------------------------------------------------
 
 const DEBOUNCE = 500;
+
+/**
+ * A temp directory, canonicalised, because `startWatchMode` canonicalises the
+ * project root it is given. On macOS `tmpdir()` is under `/var`, a symlink to
+ * `/private/var`, so a fixture left unresolved is a different string from the root
+ * the watcher actually watches and every path built from it would read as outside
+ * the project. That is the spelling hazard the canonicalisation exists for
+ * (`store/paths.ts`), and a fixture must not be the thing that trips it.
+ */
+function tempProjectDir(prefix: string): string {
+  return realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+}
 
 /** A promise and the function that resolves it. */
 function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
@@ -429,8 +441,27 @@ describe('findUnwatchedEntries', () => {
 });
 
 // ---------------------------------------------------------------------------
-// startWatchMode — the chokidar wiring itself (D061)
+// startWatchMode — the wiring itself (D061), against both backends
 // ---------------------------------------------------------------------------
+
+/**
+ * ADR 023 stage 2 puts a second backend behind the seam. Both run through
+ * everything below rather than the new one being covered separately, because the
+ * question is not "does parcel deliver events" — `spikes/s4-parcel/delivery.mjs`
+ * answers that — but "does `startWatchMode` still mean what its `onReady` contract
+ * says when the thing underneath it is a different kind of watch". Stage 3 deletes
+ * the first.
+ */
+const BACKENDS = ['chokidar', 'parcel'] as const;
+type Backend = (typeof BACKENDS)[number];
+
+/**
+ * What `watchedPathCount` reports, and it deliberately differs. chokidar holds one
+ * OS watch per file and directory, so the tree is the cost (D158); a subscription
+ * over the root holds one whatever the size of the tree, which is the whole point
+ * of the backend (ADR 023 decision 1).
+ */
+const HELD_PATHS: Record<Backend, number> = { chokidar: 5, parcel: 1 };
 
 /**
  * Until now this function had no test: `WatchScheduler` and `shouldWatchPath`
@@ -441,12 +472,12 @@ describe('findUnwatchedEntries', () => {
  * pre-existing and fires no event at all. Silence covered three different
  * states: watching, not watching yet, and failed to start.
  */
-describe('startWatchMode', () => {
+describe.each(BACKENDS)('startWatchMode (%s)', (backend) => {
   let dir: string;
   let handles: WatchHandle[];
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'mast-watch-ready-'));
+    dir = tempProjectDir('mast-watch-ready-');
     writeFileSync(join(dir, 'seed.ts'), 'export const seed = 1;\n');
     handles = [];
   });
@@ -457,11 +488,18 @@ describe('startWatchMode', () => {
   });
 
   function start(options: Partial<StartWatchModeOptions> = {}): WatchHandle {
+    const config = resolveConfig({ projectRoot: dir });
+    // The parcel backend keeps its snapshot in the state directory, which a real
+    // server has by the time it watches — `bootstrapState` runs before the watcher.
+    // Created here rather than by the adapter: the state directory belongs to the
+    // store, and a watcher that made one would be making a directory it does not own.
+    mkdirSync(config.resolved_state_dir, { recursive: true });
     const handle = startWatchMode({
-      config: resolveConfig({ projectRoot: dir }),
+      config,
       runBatch: async () => {},
       onWarn: () => {},
       debounceMs: 20,
+      backend,
       ...options,
     });
     handles.push(handle);
@@ -484,7 +522,7 @@ describe('startWatchMode', () => {
   // machine stopped being able to open files. On macOS each watched path is one OS
   // watch for the life of the server, so this number is that cost.
   describe('what it holds (D158)', () => {
-    it('counts the paths it is watching, once the scan has settled', async () => {
+    it('counts what the watch holds, once the scan has settled', async () => {
       mkdirSync(join(dir, 'src'), { recursive: true });
       writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 1;\n');
       writeFileSync(join(dir, 'src', 'b.ts'), 'export const b = 1;\n');
@@ -495,10 +533,11 @@ describe('startWatchMode', () => {
 
       await ready;
 
-      // The root as chokidar records it, `seed.ts`, `src/`, and the two files under
-      // it. Directories are in the number rather than subtracted: on this platform
-      // each watched path is one OS watch, which is the cost being counted.
-      expect(handle.watchedPathCount()).toBe(5);
+      // chokidar: the root as it records it, `seed.ts`, `src/`, and the two files
+      // under it. Directories are in the number rather than subtracted: on this
+      // platform each watched path is one OS watch, which is the cost being counted.
+      // parcel: one subscription, whatever is beneath it.
+      expect(handle.watchedPathCount()).toBe(HELD_PATHS[backend]);
     }, 20_000);
 
     // The claim the doc makes — that this number is the number of OS watches libuv
@@ -550,6 +589,45 @@ describe('startWatchMode', () => {
     }, { timeout: 45_000, interval: 50 });
   }, 60_000);
 
+  /**
+   * The spelling hazard, pinned on both backends. A project root may be reached
+   * through a symbolic link, and a backend reports the canonical path *whatever* it
+   * was subscribed with — measured, `spikes/s4-parcel/path-spelling.mjs`. Before
+   * `startWatchMode` canonicalised the root, every event of such a project failed
+   * the scope test as "outside the project": a watch that announced readiness and
+   * then delivered nothing, with nothing said (D282).
+   */
+  it('delivers events for a project root reached through a symbolic link', async () => {
+    const real = join(dir, 'real-root');
+    mkdirSync(real);
+    writeFileSync(join(real, 'seed.ts'), 'export const seed = 1;\n');
+    const link = join(dir, 'link-root');
+    symlinkSync(real, link);
+
+    const batches: string[][] = [];
+    const config = resolveConfig({ projectRoot: link });
+    mkdirSync(config.resolved_state_dir, { recursive: true });
+    const ready = new Promise<void>((resolve) => {
+      const handle = startWatchMode({
+        config,
+        backend,
+        debounceMs: 20,
+        runBatch: async (paths) => { batches.push([...paths]); },
+        onWarn: () => {},
+        onReady: resolve,
+      });
+      handles.push(handle);
+    });
+    await ready;
+
+    // Written through the link, which is the spelling a user would use.
+    writeFileSync(join(link, 'created-through-the-link.ts'), 'export const l = 1;\n');
+
+    await vi.waitFor(() => {
+      expect(batches.flat().some((p) => p.endsWith('created-through-the-link.ts'))).toBe(true);
+    }, { timeout: 45_000, interval: 50 });
+  }, 60_000);
+
   it('is optional — a caller that does not want the signal still watches', async () => {
     const batches: string[][] = [];
     start({ runBatch: async (paths) => { batches.push([...paths]); } });
@@ -576,14 +654,32 @@ class FakeWatcher implements FsWatcher {
   readonly added: string[][] = [];
   closeCount = 0;
   private readyListeners: Array<() => void> = [];
+  private gapListeners: Array<(message: string) => void> = [];
 
   onFileEvent(): void {}
   onError(): void {}
+  onGap(listener: (message: string) => void): void { this.gapListeners.push(listener); }
   onReady(listener: () => void): void { this.readyListeners.push(listener); }
-  getWatched(): Record<string, string[]> { return this.watched; }
+  reconciliation = async (): Promise<ReconciliationInput> => ({ kind: 'watched', watched: this.watched });
   add(paths: readonly string[]): void { this.added.push([...paths]); }
+  watchedPathCount(): number { return countWatchedPaths(this.watched); }
   async close(): Promise<void> { this.closeCount++; }
   emitReady(): void { for (const l of this.readyListeners) l(); }
+  /** As `@parcel/watcher` reports lost events, through its subscribe callback. */
+  emitGap(message: string): void { for (const l of this.gapListeners) l(message); }
+}
+
+/**
+ * A backend that cannot say what it holds, only what changed since it was built —
+ * the second of the two answers in `ReconciliationInput`, and the one
+ * `createParcelWatcher` gives.
+ */
+class ChangingFakeWatcher extends FakeWatcher {
+  changed: string[] = [];
+  override reconciliation = async (): Promise<ReconciliationInput> => ({
+    kind: 'changed',
+    paths: this.changed,
+  });
 }
 
 /**
@@ -596,7 +692,7 @@ describe('startWatchMode — which directories it asks chokidar to ignore', () =
   let handle: WatchHandle | undefined;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'mast-watch-dot-'));
+    dir = tempProjectDir('mast-watch-dot-');
   });
 
   afterEach(async () => {
@@ -740,7 +836,7 @@ describe('startWatchMode with a watcher that loses events', () => {
   let handles: WatchHandle[];
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'mast-watch-gap-'));
+    dir = tempProjectDir('mast-watch-gap-');
     writeFileSync(join(dir, 'seed.ts'), 'export const seed = 1;\n');
     handles = [];
   });
@@ -912,5 +1008,230 @@ describe('startWatchMode with a watcher that loses events', () => {
       expect(batches.flat().map((p) => p.split('/').pop())).toEqual(['inside.ts']);
     }, { timeout: 3_000, interval: 10 });
     expect(fake.added).toEqual([[join(dir, 'newdir')]]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The two questions ADR 023 stage 2 added to the seam: what a backend can say
+// about what it missed, and what mast does when it says it lost events
+// ---------------------------------------------------------------------------
+
+describe('startWatchMode with a backend that cannot say what it holds', () => {
+  let dir: string;
+  let handles: WatchHandle[];
+
+  beforeEach(() => {
+    dir = tempProjectDir('mast-watch-changed-');
+    writeFileSync(join(dir, 'seed.ts'), 'export const seed = 1;\n');
+    handles = [];
+  });
+
+  afterEach(async () => {
+    for (const h of handles) await h.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function startWith(fake: FakeWatcher, options: Partial<StartWatchModeOptions> = {}): WatchHandle {
+    const handle = startWatchMode({
+      config: resolveConfig({ projectRoot: dir }),
+      runBatch: async () => {},
+      onWarn: () => {},
+      debounceMs: 5,
+      settleMs: 100,
+      watcherFactory: () => fake,
+      ...options,
+    });
+    handles.push(handle);
+    return handle;
+  }
+
+  /** Runs one start, announces readiness, and returns the batches it produced. */
+  async function batchesAfterReconcile(fake: ChangingFakeWatcher): Promise<string[][]> {
+    const batches: string[][] = [];
+    const ready = new Promise<void>((resolve) => {
+      startWith(fake, {
+        runBatch: async (paths) => { batches.push([...paths]); },
+        onReady: resolve,
+      });
+    });
+    fake.emitReady();
+    await ready;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return batches;
+  }
+
+  it('queues what changed while the watch was being established', async () => {
+    const fake = new ChangingFakeWatcher();
+    // The window D067's pass exists for, answered by the event source instead of by
+    // an account of what the watch holds: a file written between the snapshot and
+    // the subscription going live arrives as a change nobody watched happen.
+    fake.changed = [join(dir, 'in-the-window.ts')];
+
+    const batches = await batchesAfterReconcile(fake);
+
+    expect(batches.flat().map((p) => basename(p))).toEqual(['in-the-window.ts']);
+  });
+
+  it('queues only what is in scope, whatever the backend reported', async () => {
+    const fake = new ChangingFakeWatcher();
+    // The backend reports every path its event source touched, directories and
+    // extensions included, and it is not asked to pre-filter: which of these mast
+    // indexes is decided by the same rule the events go through.
+    fake.changed = [
+      join(dir, 'src', 'a.ts'),
+      join(dir, 'logo.png'),
+      join(dir, '.git', 'config.ts'),
+      join(dir, 'src'),
+    ];
+
+    const batches = await batchesAfterReconcile(fake);
+
+    expect(batches.flat().map((p) => basename(p))).toEqual(['a.ts']);
+  });
+
+  it('drops the state directory from it, so the catch-up cannot trigger itself', async () => {
+    const fake = new ChangingFakeWatcher();
+    fake.changed = [join(resolveConfig({ projectRoot: dir }).resolved_state_dir, 'index.ts')];
+
+    const batches = await batchesAfterReconcile(fake);
+
+    expect(batches).toEqual([]);
+  });
+
+  it('hands nothing to the watch, and needs nothing handed to it', async () => {
+    const fake = new ChangingFakeWatcher();
+    fake.changed = [];
+
+    await batchesAfterReconcile(fake);
+
+    // The D067 pass hands chokidar the directories it did not know about, because
+    // chokidar watches a directory only once told to. There is no equivalent here:
+    // the subscription covers the root, so the pass has nothing to hand over.
+    expect(fake.added).toEqual([]);
+  });
+});
+
+describe('startWatchMode when the backend says it lost events', () => {
+  let dir: string;
+  let handles: WatchHandle[];
+
+  beforeEach(() => {
+    dir = tempProjectDir('mast-watch-lost-');
+    writeFileSync(join(dir, 'seed.ts'), 'export const seed = 1;\n');
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 1;\n');
+    handles = [];
+  });
+
+  afterEach(async () => {
+    for (const h of handles) await h.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function startWith(fake: FakeWatcher, options: Partial<StartWatchModeOptions> = {}): WatchHandle {
+    const handle = startWatchMode({
+      config: resolveConfig({ projectRoot: dir }),
+      runBatch: async () => {},
+      onWarn: () => {},
+      debounceMs: 5,
+      settleMs: 100,
+      watcherFactory: () => fake,
+      ...options,
+    });
+    handles.push(handle);
+    return handle;
+  }
+
+  /** A started watch, past readiness, with its batches and warnings. */
+  async function started(overrides: Partial<StartWatchModeOptions> = {}): Promise<{
+    fake: FakeWatcher;
+    batches: string[][];
+    warnings: string[];
+  }> {
+    const fake = new FakeWatcher();
+    fake.watched = { [dir]: ['seed.ts', 'src'] };
+    const batches: string[][] = [];
+    const warnings: string[] = [];
+    const ready = new Promise<void>((resolve) => {
+      startWith(fake, {
+        runBatch: async (paths) => { batches.push([...paths]); },
+        onWarn: (m) => warnings.push(m),
+        onReady: resolve,
+        ...overrides,
+      });
+    });
+    fake.emitReady();
+    await ready;
+    return { fake, batches, warnings };
+  }
+
+  it('walks the project and queues every file in scope', async () => {
+    const { fake, batches } = await started();
+
+    fake.emitGap('Events were dropped by the FSEvents client. File system must be re-scanned.');
+
+    await vi.waitFor(() => {
+      expect(batches.flat().map((p) => basename(p)).sort()).toEqual(['a.ts', 'seed.ts']);
+    }, { timeout: 3_000, interval: 10 });
+  });
+
+  it('queues a file created while the events were being lost, which no event covers', async () => {
+    const { fake, batches } = await started();
+    // Written with no event emitted for it at all, which is the state the gap leaves
+    // the index in: the only way to find this file is to read the tree.
+    writeFileSync(join(dir, 'src', 'during-the-gap.ts'), 'export const g = 1;\n');
+
+    fake.emitGap('the delivery layer reported a dropped batch');
+
+    await vi.waitFor(() => {
+      expect(batches.flat().map((p) => basename(p))).toContain('during-the-gap.ts');
+    }, { timeout: 3_000, interval: 10 });
+  });
+
+  it('queues nothing the scope rules exclude', async () => {
+    const { fake, batches } = await started();
+    writeFileSync(join(dir, 'src', 'logo.png'), 'not indexed');
+    writeFileSync(join(dir, '.env.ts'), 'export const e = 1;\n');
+
+    fake.emitGap('dropped');
+
+    await vi.waitFor(() => {
+      expect(batches.flat().map((p) => basename(p)).sort()).toEqual(['a.ts', 'seed.ts']);
+    }, { timeout: 3_000, interval: 10 });
+  });
+
+  it('warns with what the backend reported', async () => {
+    const { fake, warnings } = await started();
+
+    fake.emitGap('Events were dropped by the FSEvents client. File system must be re-scanned.');
+
+    await vi.waitFor(() => {
+      expect(warnings.join('\n')).toContain('File system must be re-scanned');
+    }, { timeout: 3_000, interval: 10 });
+    expect(warnings.join('\n')).toContain('re-walking');
+  });
+
+  it('starts no walk and no batch when it is closed before the gap', async () => {
+    const { fake, batches } = await started();
+
+    await Promise.all(handles.map((h) => h.close()));
+    fake.emitGap('dropped');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(batches).toEqual([]);
+  });
+
+  it('reports a walk that fails rather than going quiet', async () => {
+    const { fake, warnings, batches } = await started();
+    // A project root that has gone: the walk throws rather than answering empty, and
+    // a lost batch plus a failed recovery is not a state to leave unreported.
+    rmSync(dir, { recursive: true, force: true });
+
+    fake.emitGap('dropped');
+
+    await vi.waitFor(() => {
+      expect(warnings.join('\n')).toContain('re-walk');
+    }, { timeout: 3_000, interval: 10 });
+    expect(batches).toEqual([]);
   });
 });
