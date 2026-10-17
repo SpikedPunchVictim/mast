@@ -292,12 +292,18 @@ export async function serve(options: ServeOptions): Promise<void> {
   // real answer rather than `null`.
   const freshness = createFreshnessProbe(config, db);
 
+  // Declared here rather than beside the watcher below because `ctx` reads it: what
+  // a watch holds is only knowable while one is held, and `mast_status` asks at call
+  // time (D158).
+  let watchHandle: WatchHandle | null = null;
+
   const ctx: AppContext = {
     db,
     chunkStore,
     config,
     sessionId: randomUUID(),
     freshness,
+    watch: { watchedPathCount: () => watchHandle?.watchedPathCount() ?? null },
   };
 
   const server = createMastServer();
@@ -314,10 +320,8 @@ export async function serve(options: ServeOptions): Promise<void> {
   // correctness; watch mode only keeps the FTS/graph index fresh between reads.
   // Only the writer runs it (ADR 021): see the writer role below.
 
-  let watchHandle: WatchHandle | null = null;
   // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
   let leaving = false;
-
   const startWatcher = (): void => {
     if (options.watch === false || leaving || watchHandle !== null) return;
     try {

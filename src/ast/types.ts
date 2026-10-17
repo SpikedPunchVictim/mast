@@ -1329,6 +1329,21 @@ export interface StatusResult {
    * one question and computed it differently until 2026-08-20
    * (`docs/defects/LEDGER.md` D035).
    */
+  /**
+   * How many paths this server's file watch is responsible for — every file and
+   * directory under the project root — or null when the server answering holds no
+   * watch: a `--no-watch` server, a worktree, one whose watcher has stopped, or a
+   * one-shot `mast query`, which never has one.
+   *
+   * On macOS each is one OS watch held for as long as the server runs, which is
+   * what filled this machine's file table on 2026-10-09, six servers holding
+   * 94,528 of 122,880 between them and every process on the machine failing to
+   * open files (D158). Nothing reported it then; this is where it is reported.
+   *
+   * It is this process's watch, not the machine's: several servers on one
+   * repository each report their own.
+   */
+  readonly watched_paths: number | null;
   readonly stale_files: number;
   /** `stale_files` split into the three categories it sums. */
   readonly stale_breakdown: StaleBreakdown;

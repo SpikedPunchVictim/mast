@@ -478,6 +478,49 @@ describe('startWatchMode', () => {
     expect(readyCount).toBe(1);
   }, 20_000);
 
+  // D158. What a watch holds was counted by hand with `lsof` for as long as the
+  // hazard has been known, and reported nowhere: six servers of 0.4.0 held 94,528
+  // of this machine's 122,880 file handles between them, and every process on the
+  // machine stopped being able to open files. On macOS each watched path is one OS
+  // watch for the life of the server, so this number is that cost.
+  describe('what it holds (D158)', () => {
+    it('counts the paths it is watching, once the scan has settled', async () => {
+      mkdirSync(join(dir, 'src'), { recursive: true });
+      writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 1;\n');
+      writeFileSync(join(dir, 'src', 'b.ts'), 'export const b = 1;\n');
+      const ready = new Promise<void>((resolve) => {
+        start({ onReady: () => { resolve(); } });
+      });
+      const handle = handles[handles.length - 1] as WatchHandle;
+
+      await ready;
+
+      // The root as chokidar records it, `seed.ts`, `src/`, and the two files under
+      // it. Directories are in the number rather than subtracted: on this platform
+      // each watched path is one OS watch, which is the cost being counted.
+      expect(handle.watchedPathCount()).toBe(5);
+    }, 20_000);
+
+    // The claim the doc makes — that this number is the number of OS watches libuv
+    // holds — is measured, not asserted here: `process.getActiveResourcesInfo()` is
+    // process-wide, and this file's other tests are closing their own watchers
+    // alongside, so the delta is not a stable instrument inside a shared test
+    // process. Measured out of band twice with the built watcher: a fixture of 43
+    // paths holds 43 `FSEventWrap` resources, and 9 paths hold 9. The script is
+    // `spikes/s3-in-process/count.mjs` in the proposal that filed this.
+    it('counts nothing after the watch is closed', async () => {
+      const ready = new Promise<void>((resolve) => {
+        start({ onReady: () => { resolve(); } });
+      });
+      const handle = handles[handles.length - 1] as WatchHandle;
+      await ready;
+
+      await handle.close();
+
+      expect(handle.watchedPathCount()).toBe(0);
+    }, 20_000);
+  });
+
   /**
    * The point of the signal, not just its existence: an observer that waits for
    * it can create a file and rely on the event arriving. A readiness callback

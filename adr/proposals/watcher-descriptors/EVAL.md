@@ -4,6 +4,12 @@
 
 Nothing here writes into `eval/results/` or into the project it watches.
 
+## s3 — what a watch holds, counted in-process (`spikes/s3-in-process/`)
+
+| File | What it is |
+|---|---|
+| `count.mjs <root> <label>` | Starts the same watch and counts both the OS watches libuv is holding for this process and the paths the watch reports, so the two can be compared without `lsof`. Read-only against the tree; state directory in a temp dir |
+
 ## s1 — open files (`spikes/s1-open-files/`)
 
 | File | What it is |

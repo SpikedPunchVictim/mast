@@ -2190,6 +2190,16 @@ server that does not watch (`--no-watch`, a worktree) holds it only for its star
 and after that neither holds it nor waits for it, so its own `writer` is usually `null`.
 `writer` is absent from `mast status` (the CLI), which reports the index only.
 
+`watched_paths` is what this server's file watch is responsible for: every file and
+directory under the project root, or `null` when the server answering holds no watch — a
+`--no-watch` server, a worktree, one whose watcher has stopped, or a one-shot `mast query`,
+which never has one. It is `null` and never `0`: zero would read as a watch holding nothing.
+On macOS each path is one OS watch for as long as the server runs, which is what filled this
+machine's file table on 2026-10-09, six servers holding 94,528 of 122,880 between them and
+every process on the machine failing to open files; until this field there was nothing to
+read that would have shown it (D158). It is this process's watch, not the machine's, so
+several servers on one repository each report their own.
+
 `schema_version` is `CURRENT_SCHEMA_VERSION` **as compiled into the running
 binary**, not the value stored in `index.json`. `index_schema_version` is the value
 stored in `index.json`, or `null` when there is no stamp or it cannot be read.

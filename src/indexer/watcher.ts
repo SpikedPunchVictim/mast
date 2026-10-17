@@ -323,6 +323,20 @@ export interface WatchHandle {
    * process stays alive after `stop()` until something ends it.
    */
   stop(): Promise<void>;
+  /**
+   * How many paths this watch is responsible for: every file and directory
+   * chokidar is watching under the project root.
+   *
+   * On macOS that is one OS watch held for as long as the server runs, measured:
+   * a fixture of 43 paths holds 43, and `FSEventWrap` accounts for exactly them.
+   * It is the number that filled this machine's file table in D158 — six servers
+   * holding 94,528 of 122,880 between them — and until this existed nothing
+   * counted or reported it, on any surface.
+   *
+   * What it is not: an open-file count on Linux, where the handle is an inotify
+   * watch rather than a file descriptor, and the two are bounded differently.
+   */
+  watchedPathCount(): number;
 }
 
 export interface StartWatchModeOptions {
@@ -534,5 +548,18 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
       await watcher.close();
     },
     stop,
+    watchedPathCount: () => countWatchedPaths(watcher.getWatched()),
   };
+}
+
+/**
+ * The paths in chokidar's `getWatched()`: it maps a directory to the names of its
+ * children, and chokidar watches each of those — so the paths it holds are those
+ * names, counted over every directory. Measured against libuv's own accounting:
+ * a fixture of 43 such paths reports exactly 43 `FSEventWrap` resources.
+ */
+export function countWatchedPaths(watched: Record<string, readonly string[]>): number {
+  let total = 0;
+  for (const children of Object.values(watched)) total += children.length;
+  return total;
 }

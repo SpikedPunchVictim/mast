@@ -30,6 +30,9 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         schema_version: CURRENT_SCHEMA_VERSION,
         index_schema_version: stampedVersion(stamp),
         index_mast_version: stampedMastVersion(stamp),
+        // This process's watch, or null when it holds none — never zero, which
+        // would read as "a watch holding nothing" (D158).
+        watched_paths: ctx.watch?.watchedPathCount() ?? null,
         last_indexed:   meta?.last_indexed ?? null,
         indexed_files:  meta?.file_count ?? 0,
         chunk_count:    meta?.chunk_count ?? 0,

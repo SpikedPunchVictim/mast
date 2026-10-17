@@ -140,6 +140,39 @@ and 4.3 s (`serve-exit-early.nest.out.txt`).
 - Linux and Windows. Whether closing a watch costs anything there is not known.
 - No test times an exit. The numbers above are the two scripts' and need a large tree.
 
+## Step 2, done: the holding is reported
+
+Step 1 left the second half of the problem untouched: nothing counted or reported what a
+watch holds, on any surface. `mast_status` now answers with `watched_paths` — every file and
+directory the watch is responsible for, or `null` when the server answering holds none, which
+is never rendered as `0`.
+
+The number is chokidar's own `getWatched()`, counted over every directory it names. That it is
+also the OS cost is measured, not assumed: with the built watcher, a fixture of 43 paths holds
+43 `FSEventWrap` resources, and one of 9 holds 9 (`spikes/s3-in-process/count.mjs`). A watch of
+nest holds **1,965** where the watch before step 1 held 2,228 files, and `lsof` and this count
+agree on it. The two instruments are separate: `count.mjs` in `s1` counts open files with
+`lsof`, and this one asks libuv what it is holding.
+
+Measured on n8n as well, and this is the number the reserve option is sized against: a watch
+of it holds **17,182** paths, took **9.2 minutes** from start to ready, and reported **5,575
+directories it could not list** during reconciliation — of the 7,155 the tree has. The cause of
+those failures is not established, and two things are known about the state they occurred in:
+`ulimit -n` was 1,048,576, so it is not a per-process descriptor limit, and the machine's file
+table stood at 75,736 of 122,880 with seven `mast serve` processes running, five of them days
+old. What was not done is the measurement that would settle it: re-running the watch would have
+added some 17,000 handles to a table already at 62%, which is the configuration in which the
+original outage happened, on a machine somebody is working on. Until it is settled, the failures
+are recorded as an observation and not as a defect.
+
+Nor is the number an open-file count on Linux, where the watch is an inotify watch rather than a
+descriptor.
+
+It is this process's watch and not the machine's, which is stated in the tool's own doc rather
+than solved: six servers each report their own holding, and a user who wants the total still
+adds them up. What the field buys is that the holding is visible at all, before the table fills
+rather than after.
+
 ## In reserve: one watch for the tree
 
 Step 1 still costs one open file per indexed file, so several servers on a large repository
