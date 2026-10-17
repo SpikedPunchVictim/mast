@@ -1,4 +1,3 @@
-import { lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
 import { createParcelWatcherFactory } from './parcel-watcher.js';
@@ -174,21 +173,6 @@ export function watchPathFilter(config: ResolvedConfig): WatchPathFilter {
 }
 
 /**
- * What is known about a path, for the rules that need more than its name.
- *
- * `isFile` false covers three things at once — a directory, a symbolic link, and a
- * path nothing has read yet — and that is deliberate: `false` is what "not a file"
- * means to every rule below, and only a path known to be a regular file may be
- * judged by its extension, because a *directory* can be named `icons.png`.
- */
-export interface PathKind {
-  /** True only for a regular file. False for a directory, a symbolic link, or an unread path. */
-  readonly isFile: boolean;
-  /** The path itself is a symbolic link, whatever it points at. */
-  readonly isSymbolicLink: boolean;
-}
-
-/**
  * True when a filesystem event for `absPath` should feed the scheduler.
  * Mirrors the walker's allowlist/denylist so watch mode indexes exactly the
  * set of files a manual `mast index` run would.
@@ -206,24 +190,23 @@ export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boole
 }
 
 /**
- * True when a path the walk has found should not be read at all — the rules that
- * decide what the walk descends into and what it reports, applied to each entry.
+ * True when a path the walk has found should not be read at all — the rules that decide
+ * what the walk reports, applied to each entry.
  *
- * `shouldWatchPath` is the same question asked of an event, which is a path of an
- * unknown type; this one is asked of a directory entry, whose type is in hand. The
- * difference matters in one direction only, and it is the dangerous one: a rule that
- * reads extensions is right for a file and wrong for a directory of the same name,
- * and a wrong "prune" here costs *every* event under that directory, not one.
+ * `shouldWatchPath` is the same question asked of an event, which is a path of an unknown
+ * type; this one is asked of a directory entry, whose type is in hand. The difference
+ * matters in one direction only, and it is the dangerous one: a rule that reads extensions
+ * is right for a file and wrong for a directory of the same name, and a wrong "prune" here
+ * costs *every* event under that directory, not one. `isFile` false therefore covers a
+ * directory, a link and an unread path alike — only a path known to be a regular file is
+ * judged by its extension. Symbolic links are not this function's business: the walk skips
+ * them before it asks (see `findFilesInScope`), because not following them is a fact about
+ * how the tree is read rather than about what is in scope.
  */
-export function isIgnoredPath(filter: WatchPathFilter, absPath: string, kind: PathKind): boolean {
+export function isIgnoredPath(filter: WatchPathFilter, absPath: string, isFile: boolean): boolean {
   const rel = relative(filter.projectRoot, absPath);
   const isBelowRoot = rel !== '' && !leavesRoot(rel);
-  // The walk follows no symbolic link, so nothing reached through one is indexed,
-  // and a watch that descended into them would hold those files open for nothing
-  // (D160). The root itself may be a link and is still the project: this is "a link
-  // reached from inside the tree", not "a link anywhere".
-  if (isBelowRoot && kind.isSymbolicLink) return true;
-  if (kind.isFile) return !shouldWatchPath(filter, absPath);
+  if (isFile) return !shouldWatchPath(filter, absPath);
   if (isInStateDir(filter, absPath)) return true;
   if (!isBelowRoot) return false;
   // A dot directory nobody named is pruned like an excluded one. Before ADR 018 the
@@ -243,6 +226,8 @@ export interface ListedEntry {
   readonly isDirectory: boolean;
   /** False for a directory and for a symbolic link, whatever the link points at. */
   readonly isFile: boolean;
+  /** The entry is itself a symbolic link, whatever it points at. */
+  readonly isSymbolicLink: boolean;
 }
 
 export interface WalkInScopeInput {
@@ -293,6 +278,13 @@ export async function findFilesInScope(input: WalkInScopeInput): Promise<InScope
       return;
     }
     for (const entry of entries) {
+      // Not read and not followed: the watch used to follow links where the walker did
+      // not, so the files of a linked directory were held open and indexed from nothing
+      // (D160). The listing already says which entries are links, which is what makes
+      // this a property of the walk rather than a rule needing an `lstat` per path —
+      // that syscall was what the retired backend's predicate needed, before it had a
+      // directory entry in hand (ADR 023 stage 3).
+      if (entry.isSymbolicLink) continue;
       const abs = join(directory, entry.name);
       if (input.isIgnored(abs, entry.isFile)) continue;
       if (entry.isDirectory) {
@@ -309,7 +301,12 @@ export async function findFilesInScope(input: WalkInScopeInput): Promise<InScope
 
 async function listDirectoryOnDisk(directory: string): Promise<readonly ListedEntry[]> {
   const entries = await readdir(directory, { withFileTypes: true });
-  return entries.map((e) => ({ name: e.name, isDirectory: e.isDirectory(), isFile: e.isFile() }));
+  return entries.map((e) => ({
+    name: e.name,
+    isDirectory: e.isDirectory(),
+    isFile: e.isFile(),
+    isSymbolicLink: e.isSymbolicLink(),
+  }));
 }
 
 /** Resolves true after `ms`, or false at once if `signal` aborts first. */
@@ -485,21 +482,6 @@ export interface StartWatchModeOptions {
   readonly settleMs?: number;
   /** Test seam; production builds the `@parcel/watcher` backend. */
   readonly watcherFactory?: FsWatcherFactory;
-  /** Whether a path is itself a symbolic link. Production asks the disk. */
-  readonly isSymbolicLink?: (absPath: string) => boolean;
-}
-
-/**
- * True when `absPath` is itself a symbolic link. A path that cannot be read is not
- * one: an entry can vanish between the listing that found it and this call, and the
- * rules that follow this one still apply to it.
- */
-function isSymbolicLinkOnDisk(absPath: string): boolean {
-  try {
-    return lstatSync(absPath).isSymbolicLink();
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -516,11 +498,8 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     onWarn: options.onWarn,
   });
 
-  const isSymbolicLink = options.isSymbolicLink ?? isSymbolicLinkOnDisk;
-  const isIgnored = (absPath: string, isFile: boolean): boolean => {
-    const abs = resolve(absPath);
-    return isIgnoredPath(filter, abs, { isFile, isSymbolicLink: isSymbolicLink(abs) });
-  };
+  const isIgnored = (absPath: string, isFile: boolean): boolean =>
+    isIgnoredPath(filter, resolve(absPath), isFile);
 
   // The directories the backend may prune whole, which it cannot derive from
   // `isIgnored`: a predicate over paths cannot be inverted into the set of directories

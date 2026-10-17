@@ -206,11 +206,35 @@ not, so the measurement each retirement needs comes before the retirement itself
    choose. `leaveNowOnSecondSignal` (D259) is about an index run being cut off, not a watch, and is
    unchanged, as is D246's `deferSignalExitToOwner`. `ShutdownDeps.stopWatching` is renamed
    `closeWatcher`, so the field says what now happens.
-3. **Re-measure the symlink guard (D160) before removing it.** The per-path `lstat` exists because
-   chokidar followed symlinks and the walk does not. Parcel does not follow them at all, and
-   reports a link's canonical target, so the guard has no caller left — but that is measured, not
-   inferred: `spikes/s1-open-files/symlink-fixture.sh` and `drive-links.mjs` again, with a fixture
-   of its own, and the result recorded before the `lstat` comes out.
+3. **Re-measure the symlink guard (D160), then retire what the measurement retires. DONE
+   2026-10-17.** The plan's premise was that the guard had no caller left, because parcel does not
+   follow links and reports a link's canonical target. The measurement says otherwise, and it is
+   wrong in an instructive way: a fact about the *event* path was used to retire a guard on the
+   *walk* path. Events never consulted the guard — `shouldWatchPath` has no link logic and never
+   had — so delivery was never the guard's to give.
+
+   Measured on a fixture of `symlink-fixture.sh` plus a link to a `.ts` file and a link to a
+   directory. `mast index` indexes **1 file** on it: the walker's rule is that a symlink is never
+   indexed, whether it points at a file or at a directory. The recovery's walk, as shipped,
+   reported the three links as well — `linked`, `src/linked-dir`, `src/linkfile.ts` — and only an
+   `lstat` per path narrowed that to the one real file. So the guard had a caller, and the caller
+   was right: without it the gap re-walk would queue paths the run will never index. Delivery is
+   unchanged either way — the five scenarios answer exactly as `drive-links.out.txt` recorded them
+   on chokidar in 2026-10-09.
+
+   So the *rule* stays and the *syscall* goes. `readdir` already reports which entries are links —
+   measured, `isSymbolicLink=true isFile=false isDirectory=false` for all three — and the walk has
+   that entry in hand, so `findFilesInScope` skips a link before it asks anything else. The `lstat`
+   was what the retired backend's predicate needed, before it had a directory entry to read.
+   `PathKind`, `StartWatchModeOptions.isSymbolicLink` and `isSymbolicLinkOnDisk` go with it, and
+   `isIgnoredPath` takes a plain `isFile` again. If a filesystem ever reports a link as a non-link,
+   the entry is treated as a file and queued — which is the harmless direction, and the only
+   difference the removed guard bought.
+
+   Instruments: `walk-links.mjs` with `walk-links.before.out.txt` and `walk-links.after.out.txt`,
+   `drive-links.parcel.out.txt`, and `mast index` on the same fixture. `drive-links.mjs` loses its
+   timing arm, which measured the cost of the `lstat`: the timing rows in `drive-links.out.txt` are
+   a record now rather than something this build reproduces.
 4. **Re-run the probe on nest and n8n against the shipped build.** `probe.mjs` against the parcel
    build, which is the ADR's own table re-measured on the code that ships: the open files, the time
    to ready, and the count a watch holds. Its chokidar arm is historical from commit 1 onward, and

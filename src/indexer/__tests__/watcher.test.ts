@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { lstatSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { resolveConfig } from '../../store/config.js';
 import {
   WatchScheduler, shouldWatchPath, startWatchMode, findFilesInScope, isIgnoredPath, watchPathFilter,
-  type PathKind, type WatchPathFilter, type WatchHandle, type StartWatchModeOptions,
+  type WatchPathFilter, type WatchHandle, type StartWatchModeOptions,
   type FsWatcher, type ListedEntry, type ReconciliationInput,
 } from '../watcher.js';
 
@@ -334,18 +334,6 @@ describe('watchPathFilter', () => {
 // isIgnoredPath — the rules the walk applies to what it finds
 // ---------------------------------------------------------------------------
 
-/**
- * What the disk says about a path, in the two facts `isIgnoredPath` is asked for.
- * This is the test's stand-in for the two places production reads them — the walk's
- * `readdir` Dirent for `isFile`, and the `lstat` beside the walk for `isSymbolicLink`
- * — and it reads them the same way: `lstat` does not follow a link, so a symbolic
- * link is never a file even when it points at one.
- */
-function pathKind(absPath: string): PathKind {
-  const stat = lstatSync(absPath);
-  return { isFile: stat.isFile(), isSymbolicLink: stat.isSymbolicLink() };
-}
-
 describe('isIgnoredPath', () => {
   let dir: string;
 
@@ -363,63 +351,60 @@ describe('isIgnoredPath', () => {
     return watchPathFilter(resolveConfig({ projectRoot: dir }));
   }
 
-  const aDirectory: PathKind = { isFile: false, isSymbolicLink: false };
-  const aFile: PathKind = { isFile: true, isSymbolicLink: false };
-
   it('ignores a dot directory that include_dot_dirs does not name', () => {
     const filter = filterFor(['.agents']);
 
-    expect(isIgnoredPath(filter, join(dir, '.git'), aDirectory)).toBe(true);
+    expect(isIgnoredPath(filter, join(dir, '.git'), false)).toBe(true);
   });
 
   it('descends into a dot directory that include_dot_dirs names', () => {
     const filter = filterFor(['.agents']);
 
-    expect(isIgnoredPath(filter, join(dir, '.agents'), aDirectory)).toBe(false);
-    expect(isIgnoredPath(filter, join(dir, '.agents', 'notes', 'plan.md'), aFile)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, '.agents'), false)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, '.agents', 'notes', 'plan.md'), true)).toBe(false);
   });
 
   it('descends into the dot-leading parent of a named subdirectory', () => {
     const filter = filterFor(['.github/workflows']);
 
-    expect(isIgnoredPath(filter, join(dir, '.github'), aDirectory)).toBe(false);
-    expect(isIgnoredPath(filter, join(dir, '.github', 'actions'), aDirectory)).toBe(true);
+    expect(isIgnoredPath(filter, join(dir, '.github'), false)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, '.github', 'actions'), false)).toBe(true);
   });
 
   it('descends into a named directory whose name starts with two dots', () => {
     const filter = filterFor(['..scratch']);
 
-    expect(isIgnoredPath(filter, join(dir, '..scratch'), aDirectory)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, '..scratch'), false)).toBe(false);
   });
 
   it('ignores a directory whose name starts with two dots when it is not named', () => {
     const filter = filterFor([]);
 
-    expect(isIgnoredPath(filter, join(dir, '..scratch'), aDirectory)).toBe(true);
+    expect(isIgnoredPath(filter, join(dir, '..scratch'), false)).toBe(true);
   });
 
   it('descends into the project when the state directory is the project root', () => {
     const filter = filterFor([], { state_dir: '.' });
 
-    expect(isIgnoredPath(filter, join(dir, 'src'), aDirectory)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, 'src'), false)).toBe(false);
   });
 
   it('ignores a state directory below the root whose name has no leading dot', () => {
     const filter = filterFor([], { state_dir: 'mast-state' });
 
-    expect(isIgnoredPath(filter, join(dir, 'mast-state'), aDirectory)).toBe(true);
+    expect(isIgnoredPath(filter, join(dir, 'mast-state'), false)).toBe(true);
   });
 
   it('ignores a file whose extension is not indexed', () => {
     const filter = filterFor([]);
 
-    expect(isIgnoredPath(filter, join(dir, 'src', 'logo.png'), aFile)).toBe(true);
+    expect(isIgnoredPath(filter, join(dir, 'src', 'logo.png'), true)).toBe(true);
   });
 
   it('watches a file whose extension is indexed', () => {
     const filter = filterFor([]);
 
-    expect(isIgnoredPath(filter, join(dir, 'src', 'index.ts'), aFile)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, 'src', 'index.ts'), true)).toBe(false);
   });
 
   it('descends into a directory whose name ends like a file that is not indexed', () => {
@@ -428,54 +413,34 @@ describe('isIgnoredPath', () => {
     // The reason the predicate is told which entries are files: a directory named
     // `icons.png` is not a `.png` file, and pruning it would cost every event of
     // every file inside it.
-    expect(isIgnoredPath(filter, join(dir, 'icons.png'), aDirectory)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, 'icons.png'), false)).toBe(false);
   });
 
-  // D160: the walk follows no symbolic link, so nothing reached through one is
-  // indexed, and a watch that followed them would hold those files open for nothing.
-  it('ignores a symbolic link to a directory', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'mast-watch-outside-'));
-    symlinkSync(outside, join(dir, 'linked'));
-    const filter = filterFor([]);
+  // D160's guard is not here: a link is not a scope question, and the walk skips one
+  // before it asks (`findFilesInScope`, pinned in that block). What this function decides
+  // is what mast indexes, and a link is never indexed by either the walker or the watch.
 
-    expect(isIgnoredPath(filter, join(dir, 'linked'), pathKind(join(dir, 'linked')))).toBe(true);
-    rmSync(outside, { recursive: true, force: true });
-  });
-
-  it('ignores a symbolic link to a file with an indexed extension', () => {
-    writeFileSync(join(dir, 'real.ts'), 'export const a = 1;\n');
-    symlinkSync(join(dir, 'real.ts'), join(dir, 'link.ts'));
-    const filter = filterFor([]);
-
-    expect(isIgnoredPath(filter, join(dir, 'link.ts'), pathKind(join(dir, 'link.ts')))).toBe(true);
-  });
-
-  it('does not ignore the project itself when its root is a symbolic link', () => {
+  it('does not ignore the project itself when its root is reached through a link', () => {
     const real = join(dir, 'real-root');
     mkdirSync(join(real, 'src'), { recursive: true });
     const link = join(dir, 'link-root');
     symlinkSync(real, link);
     const filter = watchPathFilter(resolveConfig({ projectRoot: link }));
 
-    // The root may be a link and is still the project, so the third of these — the
-    // root the user named, spelled through the link, *and* a symbolic link on disk —
-    // must not be ignored. That is the case the `isBelowRoot` qualifier exists for and
-    // the only one it decides: without it, a root reached through a link reads as a
-    // link reached from inside the tree, and every event of such a project is
-    // discarded. The other three are false for reasons of their own, which is why this
-    // one is asked with a `PathKind` from the disk rather than with a hand-written one.
+    // `watchPathFilter` gives the canonical spelling, so the root under these rules is
+    // the directory the link points at, and neither it nor a child of it is ignored.
+    // That is what makes a symlinked project watchable at all (D282). Links *inside*
+    // the tree never reach this function: the walk skips them before it asks.
     expect([
-      isIgnoredPath(filter, real, aDirectory),
-      isIgnoredPath(filter, join(real, 'src'), aDirectory),
-      isIgnoredPath(filter, link, pathKind(link)),
-      isIgnoredPath(filter, join(link, 'src'), aDirectory),
-    ]).toEqual([false, false, false, false]);
+      isIgnoredPath(filter, filter.projectRoot, false),
+      isIgnoredPath(filter, join(filter.projectRoot, 'src'), false),
+    ]).toEqual([false, false]);
   });
 
   it('still descends into ordinary directories', () => {
     const filter = filterFor([]);
 
-    expect(isIgnoredPath(filter, join(dir, 'src'), aDirectory)).toBe(false);
+    expect(isIgnoredPath(filter, join(dir, 'src'), false)).toBe(false);
   });
 });
 
@@ -494,8 +459,9 @@ describe('findFilesInScope', () => {
       return entries;
     };
   }
-  const file = (name: string): ListedEntry => ({ name, isDirectory: false, isFile: true });
-  const dir = (name: string): ListedEntry => ({ name, isDirectory: true, isFile: false });
+  const file = (name: string): ListedEntry => ({ name, isDirectory: false, isFile: true, isSymbolicLink: false });
+  const dir = (name: string): ListedEntry => ({ name, isDirectory: true, isFile: false, isSymbolicLink: false });
+  const link = (name: string): ListedEntry => ({ name, isDirectory: false, isFile: false, isSymbolicLink: true });
   const notIgnored = (): boolean => false;
 
   it('reports every file under the root, at any depth', async () => {
@@ -516,16 +482,37 @@ describe('findFilesInScope', () => {
     const result = await findFilesInScope({
       projectRoot: root,
       listDirectory: fakeDisk({
-        '/proj': [file('logo.png'), dir('icons.png'), { name: 'link.png', isDirectory: false, isFile: false }],
+        '/proj': [file('logo.png'), dir('icons.png'), link('link.png')],
         '/proj/icons.png': [file('inside.ts')],
       }),
       isIgnored: (p, isFile) => isFile && p.endsWith('.png'),
     });
 
-    // `logo.png` is a file and goes; `icons.png` is a directory of the same name and
-    // is walked into; `link.png` is neither, and a rule that reads extensions is not
-    // applied to it — which is how a directory named like a file survives.
-    expect(result.files).toEqual(['/proj/icons.png/inside.ts', '/proj/link.png']);
+    // `logo.png` is a file and goes; `icons.png` is a directory of the same name and is
+    // walked into — a rule that read extensions without the type would prune it and cost
+    // every event beneath it. `link.png` is a link, and is not reported at all.
+    expect(result.files).toEqual(['/proj/icons.png/inside.ts']);
+  });
+
+  it('skips a symbolic link, whether it points at a file or at a directory', async () => {
+    const result = await findFilesInScope({
+      projectRoot: root,
+      listDirectory: fakeDisk({
+        '/proj': [link('link.ts'), link('linked'), file('real.ts')],
+        // No entry for /proj/linked: descending into it would reject and be recorded as a
+        // failure, which is how this test would notice the walk following a link.
+      }),
+      isIgnored: notIgnored,
+    });
+
+    // The indexer's own rule, measured: `mast index` on a project of one `.ts` file, a
+    // link to a directory of eight outside it and a link to a `.ts` file indexes one file
+    // (`walk-links.mjs`). The recovery reports the same set, so what it queues names
+    // nothing the run will not index — which is the whole content of D160's guard.
+    expect({ files: result.files, failures: result.failures.length }).toEqual({
+      files: ['/proj/real.ts'],
+      failures: 0,
+    });
   });
 
   it('skips ignored entries, and does not descend into an ignored directory', async () => {
