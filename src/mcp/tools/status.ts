@@ -54,7 +54,10 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         seed_commit:    meta?.seed_commit,
         // Compared by pid alone: the pid is what a user can match against `ps`.
         // A pid reused by a later process would read as this server; the record
-        // does not carry enough to tell, and nothing here relies on it.
+        // does not carry enough to tell, and nothing here relies on it. This
+        // report is the one place that does not: the writer lease and the
+        // structure lock both act on a pid, and say there why a recycled one
+        // cannot make either act on somebody else's lock (D281).
         // `runs_this_version` is the other half, and the one a user acts on: a
         // writer that is another process is ordinary, a writer running another
         // build is the shape D080's index churn came from, and the schema
