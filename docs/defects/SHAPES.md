@@ -167,7 +167,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281, D283.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -418,7 +418,7 @@ itself have to admit the key) — the same rung, the same file.
 
 ## S-09 — Tests that use inputs no user would produce
 
-**Instances**: D002, D004, D023, D047, D070, D097, D098, D100, D101, D102, D103, D105, D109, D120, D121, D124, D139, D140, D144, D145, D146, D149, D153, D158, D161, D162, D165, D191, D210, D215, D216, D217, D244, D245, D256, D257, D265. **Rung**: brief.
+**Instances**: D002, D004, D023, D047, D070, D097, D098, D100, D101, D102, D103, D105, D109, D120, D121, D124, D139, D140, D144, D145, D146, D149, D153, D158, D161, D162, D165, D191, D210, D215, D216, D217, D244, D245, D256, D257, D265, D284. **Rung**: brief.
 
 The first three S0s in this ledger share it, and D047 — filed 2026-09-01, and the first slash-terminated import specifier any fixture in this package has ever contained — is the fourth. (The ledger now holds ten S0s; the six from the 2026-08-20 bug hunt have not been assessed against this shape.) D004's four sites had tests, and not one used a path containing
 an underscore or two paths differing only by case — in a package that indexes real repositories,

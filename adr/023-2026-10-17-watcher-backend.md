@@ -137,14 +137,51 @@ in `proposals/watcher-descriptors/PROPOSAL.md`.
 `pnpm gate` green. The order matters: the deletion is mechanical and the guard retirements are
 not, so the measurement each retirement needs comes before the retirement itself.
 
-1. **Flip the default and delete chokidar.** `factoryFor`'s default becomes the parcel factory;
-   `WatchBackend`, `options.backend` and the `chokidar` dependency go; the seam loses `add`
-   (nothing to add to), `watchedPathCount` stays, and `FsWatcherOptions.ignored` goes with the
-   only backend that asked about a path before reading its type. `isIgnored` stays — the rescan's
-   walk uses it — but it stops being handed to a backend as a predicate, which means a pure
-   `isIgnoredPath(filter, abs, isFile, isSymbolicLink)` exported from `watcher.ts` and the 13
-   tests in `watcher.test.ts`'s dot-scope block rewritten against it directly instead of through a
-   factory's option. `countWatchedPaths` and `ReconciliationInput`'s `watched` kind go too.
+1. **Flip the default and delete chokidar. DONE 2026-10-17.** `StartWatchModeOptions.backend`,
+   `WatchBackend`, `factoryFor` and the `chokidar` dependency are gone, and `@parcel/watcher` is
+   what `mast serve` builds. The seam lost `add` (a subscription over the root covers directories
+   created after it), `FsWatcherOptions.ignored` and `FsWatcherOptions.ignoreInitial` — parcel has
+   no initial scan to suppress — `countWatchedPaths`, and `ReconciliationInput`'s `watched` kind.
+   `watchedPathCount` stays and reports one.
+
+   The `watched` kind's other half followed it out. `getWatched()` was the only thing that could
+   say which directories the watch did not know, so `findUnwatchedEntries` — whose one remaining
+   caller always asked for the whole tree — became `findFilesInScope`, a walk from the root
+   reporting the in-scope files and the directories it could not read. `roots`, `directories` and
+   `isInsideRoot` went with the caller that needed them: chokidar records the project root as a
+   child of its *parent*, and that parent is not mast's to scan.
+
+   The rules are now two exported pure functions over one value built from config.
+   `watchPathFilter(config)` canonicalises both roots and compiles the patterns once;
+   `shouldWatchPath(filter, abs)` is the event rule; `isIgnoredPath(filter, abs, kind)` is the
+   walk's, and it takes a `PathKind` because a file and a directory of the same name are different
+   answers and only one of the two mistakes is cheap. `startWatchMode` is the wiring.
+
+   `watcher.test.ts` paid for it. The dot-scope block's tests go direct against `isIgnoredPath`
+   instead of through a factory's option — **15, not the 13 this plan said**, a figure written
+   before it was counted (S-03) — and 14 after one is merged into another, now that "a path
+   nothing has read" is not a distinct case. The file's total falls from 76 cases to 63, and the
+   thirteen are:
+
+   - **6** — the two-backend `describe.each` collapsed, halving its 12 parameterised cases to 6;
+   - **4** — the `findUnwatchedEntries` block became `findFilesInScope`, 9 cases to 5: five carried
+     over, one absorbed into a kept test, and three gone with the `watched` input they tested;
+   - **2** — the two lost-events tests that existed only because chokidar watches a directory once
+     told to, which a subscription does not need told;
+   - **1** — the dot-scope merge above;
+   - **1** — "refuses a backend name", a test of a choice that no longer exists;
+   - **−1** — `watchPathFilter`'s canonicalisation test, which is new.
+
+   Measured on this tree: `pnpm gate` exit 0, 196 files, 3,281 tests. The suite's pre-commit total
+   is deliberately not quoted: it would be derived from this one rather than measured here, and
+   the only test file whose case count changed is this one.
+
+   Two defects were filed on the way, both by the same instruments this repo asks to be counted.
+   One is D283: the re-walk test's comment claimed the walk throws, and its assertion could not
+   tell a throwing walk from a recording one (S-04). The other is D284, which the adversarial
+   review pass of this commit found *in this commit* — the rewrite had replaced a test that read a
+   path's kind from the disk with one that wrote the kind by hand, so removing the `isBelowRoot`
+   qualifier from the symbolic-link guard left all 63 cases green (S-09). Both are fixed here.
 2. **Collapse `stop` into `close`, and re-measure what D161 and D259 pin.** `WatchHandle.stop`
    exists for one reason — closing a chokidar watch of a large tree cost 23 to 59 s, so `serve`
    ended by `process.exit` with the watches open — and parcel's `unsubscribe` was measured at 4 ms
@@ -161,7 +198,10 @@ not, so the measurement each retirement needs comes before the retirement itself
    build, which is the ADR's own table re-measured on the code that ships: the open files, the time
    to ready, and the count a watch holds. Its chokidar arm is historical from commit 1 onward, and
    so are `count.mjs`'s and `drive-watch.mjs`'s — the instruments stay as the record of what was
-   measured, and `EVAL.md` says which rows can no longer be reproduced from this build.
+   measured, and `EVAL.md` says which rows can no longer be reproduced from this build. The arms
+   themselves must be made to *refuse* the retired name rather than ignore it: `startWatchMode` no
+   longer reads a `backend`, so `drive-watch.mjs chokidar` would build the parcel backend and print
+   a run labelled chokidar, which is the one output worse than no output.
 
 Then the field meaning, which is a decision rather than a measurement: `watched_paths` reports one
 subscription where its own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every
@@ -170,8 +210,19 @@ directory beneath it. `MAST_SPEC.md` §11.4, File Watching, is where the backend
 described, and stage 4 writes it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
-it retires; `MAST_SPEC.md` §11.4 and the state-directory layout; the 0.6.0 CHANGELOG; and the
-R1–R5 release checks, whose baselines the tracker already records as stale.
+it retires; the 0.6.0 CHANGELOG; and the R1–R5 release checks, whose baselines the tracker already
+records as stale.
+
+The prose that names the retired backend, in one sweep rather than in each commit that retires a
+piece of it, because a living document is not a thing any single commit owns: `MAST_SPEC.md`'s
+`watched_paths` passage, its File Watching section (§11.4) and its dependencies table; the
+state-directory layout, which gains the `watch-snapshot` file the parcel backend keeps its bookmark
+in; `README.md`; `integration/README.md` and the three `integration/lib` and `integration/scenarios`
+comments that explain why the harness polls; and the two living ADRs (016, 018) that reach their
+conclusions through a mechanism that no longer exists. Dated records — `LEDGER.md`, the
+`PLAN-EXCERPT.md` shards, `eval/results/`, the spike outputs, `.history/` — keep every mention, on
+the same argument that exempts them from the no-line-citations rule: they are observations about a
+version, not claims about this one.
 
 ## What this does not decide
 
@@ -201,3 +252,10 @@ Stage 2 adds no decision to this list, and changes no shipped behaviour: chokida
 What it does add is the evidence that the swap is a swap — the same suite, 74 tests, run through
 both backends; eight driven scenarios answering identically; and the four measurements named in
 stage 2 above.
+
+Stage 3 commit 1 is where shipped behaviour changes for the first time: `mast serve` watches with
+`@parcel/watcher`, and `chokidar` is no longer a dependency. The parity figure above therefore
+becomes historical rather than falsified — there is one backend left to run a suite against, and
+the two-backend `describe.each` that produced the comparison is gone with it. What is *not* yet
+re-measured on the code that ships is the reason the swap was made at all: the open files, the time
+to ready and the count a watch holds, on nest and n8n, which is commit 4.

@@ -340,15 +340,14 @@ describe('createParcelWatcher — the reconciliation input', () => {
     expect(await h.watcher.reconciliation()).toEqual({ kind: 'none' });
   });
 
-  it('has nothing to add to, and makes no call for it', async () => {
+  it('makes no call beyond the snapshot and the subscription', async () => {
     const h = makeWatcher();
     await flush();
 
-    // The D067 pass hands chokidar the directories it missed, because chokidar
-    // watches a directory only once told to. A subscription over the root already
-    // covers everything beneath it, including directories created later, so there
-    // is nothing to hand over.
-    expect(h.watcher.add(['/project/newdir'])).toBeUndefined();
+    // A subscription over the root covers everything beneath it, including
+    // directories created later — a write two directories deep in a directory created
+    // after `subscribe` arrives like any other (`spikes/s4-parcel/delivery.mjs`) — so
+    // there is nothing for the catch-up to hand over and no call to make for it.
     expect(h.api.calls).toEqual(['writeSnapshot', 'subscribe']);
   });
 });

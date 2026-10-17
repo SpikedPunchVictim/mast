@@ -237,13 +237,6 @@ export function createParcelWatcher(root: string, deps: ParcelWatcherDeps): FsWa
       }
     },
 
-    // Nothing to add to. chokidar watches a directory only once told to, which is
-    // why the D067 pass hands it the directories it missed; a subscription over the
-    // root covers everything beneath it, including directories created later — a
-    // write two directories deep in a directory created after `subscribe` arrives
-    // like any other (`spikes/s4-parcel/delivery.mjs`).
-    add: () => {},
-
     // One, and it is not the tree: on macOS the whole project is one FSEvents
     // stream, so one is the number that says what this watch could add to the file
     // table. What the tree holds is a different question, answered by the walk.

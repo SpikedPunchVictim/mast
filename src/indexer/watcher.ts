@@ -1,16 +1,14 @@
 import { lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
-import { watch as chokidarWatch } from 'chokidar';
 import { createParcelWatcherFactory } from './parcel-watcher.js';
 import { canonicalPath } from '../store/paths.js';
-import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { globToRegex } from './walker.js';
 import { isDirectoryInDotScope, isFileInDotScope, stateDirBelowRoot } from './scope.js';
 
 // ---------------------------------------------------------------------------
-// Debounced single-flight batch scheduler (chokidar-free — unit-testable)
+// Debounced single-flight batch scheduler (backend-free — unit-testable)
 // ---------------------------------------------------------------------------
 
 export interface WatchSchedulerOptions {
@@ -118,13 +116,13 @@ export class WatchScheduler {
 }
 
 // ---------------------------------------------------------------------------
-// Path filtering
+// Path filtering — the rules, as pure functions over a filter built from config
 // ---------------------------------------------------------------------------
 
 export interface WatchPathFilter {
-  /** Absolute project root. */
+  /** Absolute project root, canonically spelled. */
   readonly projectRoot: string;
-  /** Absolute state directory — never watched (self-triggering loop hazard). */
+  /** Absolute state directory, canonically spelled — never watched (self-triggering loop hazard). */
   readonly stateDir: string;
   /** Watched file extensions (e.g. ['.ts', '.md']). */
   readonly extensions: readonly string[];
@@ -155,9 +153,48 @@ function isInStateDir(filter: WatchPathFilter, absPath: string): boolean {
 }
 
 /**
+ * The project's scope rules, built from config in one place — so that the events
+ * and the walk are two consumers of one value rather than two derivations of it.
+ *
+ * Both roots are canonicalised here, once, and nothing downstream may compare an
+ * uncanonicalised path against the result. The rules decide "inside the project"
+ * by string comparison, and a backend reports the canonical path *whatever* it was
+ * subscribed with — measured, `spikes/s4-parcel/path-spelling.mjs`. A root that was
+ * not canonicalised had every event rejected as outside the project: a watch that
+ * announced itself and delivered nothing (D282).
+ */
+export function watchPathFilter(config: ResolvedConfig): WatchPathFilter {
+  return {
+    projectRoot: canonicalPath(config.resolved_project_root),
+    stateDir: canonicalPath(config.resolved_state_dir),
+    extensions: config.file_extensions,
+    excludeRegexes: config.exclude_patterns.map(globToRegex),
+    dotDirs: config.include_dot_dirs,
+  };
+}
+
+/**
+ * What is known about a path, for the rules that need more than its name.
+ *
+ * `isFile` false covers three things at once — a directory, a symbolic link, and a
+ * path nothing has read yet — and that is deliberate: `false` is what "not a file"
+ * means to every rule below, and only a path known to be a regular file may be
+ * judged by its extension, because a *directory* can be named `icons.png`.
+ */
+export interface PathKind {
+  /** True only for a regular file. False for a directory, a symbolic link, or an unread path. */
+  readonly isFile: boolean;
+  /** The path itself is a symbolic link, whatever it points at. */
+  readonly isSymbolicLink: boolean;
+}
+
+/**
  * True when a filesystem event for `absPath` should feed the scheduler.
  * Mirrors the walker's allowlist/denylist so watch mode indexes exactly the
  * set of files a manual `mast index` run would.
+ *
+ * `absPath` must be absolute; the caller resolves it once, because the same string
+ * is also given to whatever decides the `PathKind`.
  */
 export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boolean {
   if (isInStateDir(filter, absPath)) return false;
@@ -168,11 +205,39 @@ export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boole
   return !filter.excludeRegexes.some((rx) => rx.test(rel));
 }
 
+/**
+ * True when a path the walk has found should not be read at all — the rules that
+ * decide what the walk descends into and what it reports, applied to each entry.
+ *
+ * `shouldWatchPath` is the same question asked of an event, which is a path of an
+ * unknown type; this one is asked of a directory entry, whose type is in hand. The
+ * difference matters in one direction only, and it is the dangerous one: a rule that
+ * reads extensions is right for a file and wrong for a directory of the same name,
+ * and a wrong "prune" here costs *every* event under that directory, not one.
+ */
+export function isIgnoredPath(filter: WatchPathFilter, absPath: string, kind: PathKind): boolean {
+  const rel = relative(filter.projectRoot, absPath);
+  const isBelowRoot = rel !== '' && !leavesRoot(rel);
+  // The walk follows no symbolic link, so nothing reached through one is indexed,
+  // and a watch that descended into them would hold those files open for nothing
+  // (D160). The root itself may be a link and is still the project: this is "a link
+  // reached from inside the tree", not "a link anywhere".
+  if (isBelowRoot && kind.isSymbolicLink) return true;
+  if (kind.isFile) return !shouldWatchPath(filter, absPath);
+  if (isInStateDir(filter, absPath)) return true;
+  if (!isBelowRoot) return false;
+  // A dot directory nobody named is pruned like an excluded one. Before ADR 018 the
+  // watch descended into all of them (`.git` included) and every event there started
+  // an index run that walked none of those files.
+  if (!isDirectoryInDotScope(rel, filter.dotDirs)) return true;
+  return filter.excludeRegexes.some((rx) => rx.test(rel) || rx.test(`${rel}/`));
+}
+
 // ---------------------------------------------------------------------------
-// Chokidar adapter (thin — logic above is what's unit-tested)
+// The walk — what is on disk, in scope
 // ---------------------------------------------------------------------------
 
-/** One directory entry, reduced to what reconciliation needs. */
+/** One directory entry, reduced to what the walk decides on. */
 export interface ListedEntry {
   readonly name: string;
   readonly isDirectory: boolean;
@@ -180,27 +245,11 @@ export interface ListedEntry {
   readonly isFile: boolean;
 }
 
-export interface UnwatchedEntries {
-  /** Every unknown file, including those inside unknown directories. */
-  readonly files: readonly string[];
-  /** Every unknown directory, at any depth. */
-  readonly directories: readonly string[];
-  /**
-   * The unknown entries whose parent the watcher already knows: handing these to
-   * the watcher is enough, because it descends into a directory by itself.
-   */
-  readonly roots: readonly string[];
-  /** Directories that could not be listed (vanished, EACCES); the rest was still scanned. */
-  readonly failures: ReadonlyArray<{ readonly directory: string; readonly error: unknown }>;
-}
-
-export interface FindUnwatchedInput {
-  /** chokidar's `getWatched()`: absolute directory -> names of its children, files and directories alike. */
-  readonly watched: Readonly<Record<string, readonly string[]>>;
+export interface WalkInScopeInput {
   readonly projectRoot: string;
   readonly listDirectory: (directory: string) => Promise<readonly ListedEntry[]>;
   /**
-   * The same rule the watcher was constructed with, applied to files and directories.
+   * The same rule the events go through, applied to files and directories.
    * `isFile` is the entry's own type, so a file can be out of scope by its extension
    * while a directory or a link of the same name is not.
    */
@@ -209,70 +258,53 @@ export interface FindUnwatchedInput {
   readonly signal?: AbortSignal;
 }
 
-function isInsideRoot(projectRoot: string, directory: string): boolean {
-  const rel = relative(projectRoot, directory);
-  return rel === '' || !leavesRoot(rel);
+export interface InScopeEntries {
+  /** Every file the scope rules accept, at any depth. */
+  readonly files: readonly string[];
+  /** Directories that could not be listed (vanished, EACCES); the rest was still walked. */
+  readonly failures: ReadonlyArray<{ readonly directory: string; readonly error: unknown }>;
 }
 
 /**
- * Finds what is on disk but unknown to the watcher (D067). Pure over its inputs:
- * `watched` is a snapshot and `listDirectory` is the only I/O.
+ * Every file under `projectRoot` that mast would index. The recovery from a lost
+ * batch reads the tree with this rather than trusting a set of events it was told
+ * it could not trust, and the answer is the same one a manual `mast index` would
+ * reach, because the rules are the same object (`isIgnored`).
  *
- * Only directories at or under `projectRoot` are listed: chokidar records the root
- * itself as a child of the root's parent, and that parent is not ours to scan.
- * A file the watcher learns about between the snapshot and the listing is reported
- * too; that is a redundant notification, which the incremental reindex absorbs.
- * Symbolic links are listed as files and never followed, so a link cycle cannot loop.
+ * One directory at a time, deliberately. The listing a directory would open is one
+ * descriptor per entry, in parallel, which on a tree of this size is the resource
+ * the watcher exists to stop spending (D158).
+ *
+ * A file the walk cannot list under is not reported, and the directory is, so the
+ * caller can say which part of the tree went unread rather than reporting an empty
+ * answer for the whole of it.
  */
-export async function findUnwatchedEntries(input: FindUnwatchedInput): Promise<UnwatchedEntries> {
+export async function findFilesInScope(input: WalkInScopeInput): Promise<InScopeEntries> {
   const files: string[] = [];
-  const directories: string[] = [];
-  const roots: string[] = [];
   const failures: Array<{ directory: string; error: unknown }> = [];
 
-  const list = async (directory: string): Promise<readonly ListedEntry[]> => {
+  const walk = async (directory: string): Promise<void> => {
+    if (input.signal?.aborted === true) return;
+    let entries: readonly ListedEntry[];
     try {
-      return await input.listDirectory(directory);
+      entries = await input.listDirectory(directory);
     } catch (error) {
       failures.push({ directory, error });
-      return [];
+      return;
     }
-  };
-
-  // Everything below an unknown directory is unknown too, so it is walked in full.
-  const walkUnknown = async (directory: string): Promise<void> => {
-    if (input.signal?.aborted === true) return;
-    for (const entry of await list(directory)) {
+    for (const entry of entries) {
       const abs = join(directory, entry.name);
       if (input.isIgnored(abs, entry.isFile)) continue;
       if (entry.isDirectory) {
-        directories.push(abs);
-        await walkUnknown(abs);
+        await walk(abs);
       } else {
         files.push(abs);
       }
     }
   };
 
-  for (const [directory, children] of Object.entries(input.watched)) {
-    if (input.signal?.aborted === true) break;
-    if (!isInsideRoot(input.projectRoot, directory)) continue;
-    const known = new Set(children);
-    for (const entry of await list(directory)) {
-      if (known.has(entry.name)) continue;
-      const abs = join(directory, entry.name);
-      if (input.isIgnored(abs, entry.isFile)) continue;
-      roots.push(abs);
-      if (entry.isDirectory) {
-        directories.push(abs);
-        await walkUnknown(abs);
-      } else {
-        files.push(abs);
-      }
-    }
-  }
-
-  return { files, directories, roots, failures };
+  await walk(input.projectRoot);
+  return { files, failures };
 }
 
 async function listDirectoryOnDisk(directory: string): Promise<readonly ListedEntry[]> {
@@ -290,18 +322,17 @@ function delay(ms: number, signal: AbortSignal): Promise<boolean> {
   });
 }
 
+// ---------------------------------------------------------------------------
+// The seam
+// ---------------------------------------------------------------------------
+
 /**
  * What a watch can tell the reconciliation pass about what it may have missed.
  *
- * The two answers are the two things a filesystem watch can know about itself, and
- * which one it can give is a property of the backend rather than a preference:
- * a watch that holds one OS handle per path knows every path it holds, and a
- * subscription over one directory cannot say what it has seen — it can only report
- * what changed since it was built.
+ * A subscription over one directory cannot say what it has seen; it can only report
+ * what changed since it was built, so that is the only positive answer there is.
  */
 export type ReconciliationInput =
-  /** Every path the watch holds, as a directory -> the names of its children. */
-  | { readonly kind: 'watched'; readonly watched: Readonly<Record<string, readonly string[]>> }
   /** Paths that changed since the watch was constructed. */
   | { readonly kind: 'changed'; readonly paths: readonly string[] }
   /**
@@ -315,9 +346,10 @@ export type ReconciliationInput =
   | { readonly kind: 'none' };
 
 /**
- * What `startWatchMode` asks of a filesystem watch. Two implementations:
- * `chokidarWatcherFactory` (one OS watch per path) and `createParcelWatcher`
- * (`@parcel/watcher`, one subscription over the root). See ADR 023.
+ * What `startWatchMode` asks of a filesystem watch. One implementation:
+ * `createParcelWatcher` (`@parcel/watcher`, one subscription over the root), and a
+ * second is a thing to build rather than a thing that exists — chokidar was one
+ * until ADR 023 stage 3 deleted it. See ADR 023.
  */
 export interface FsWatcher {
   onFileEvent(event: 'add' | 'change' | 'unlink', listener: (path: string) => void): void;
@@ -328,45 +360,38 @@ export interface FsWatcher {
    * delivered everything, with a message naming what it reported. The response is
    * a re-walk — see the gap handler in `startWatchMode`.
    *
-   * A backend that cannot lose events in this way never fires it: chokidar emits an
-   * event per OS watch and has no batch to drop, `@parcel/watcher` delivers the
-   * `err` of its subscribe callback, which is where FSEvents reports that the file
-   * system must be re-scanned.
+   * `@parcel/watcher` fires it from the `err` of its subscribe callback, which is
+   * where FSEvents reports that the file system must be re-scanned. A backend with
+   * no batch to drop would never fire it.
    */
   onGap(listener: (message: string) => void): void;
   /** What the reconciliation pass should compare the disk against. */
   reconciliation(): Promise<ReconciliationInput>;
   /**
-   * Hands paths the watch does not hold yet to the watch. A no-op for a backend
-   * whose subscription already covers them (`createParcelWatcher` documents why).
-   */
-  add(paths: readonly string[]): void;
-  /**
-   * How many paths this watch is responsible for, in the sense D158 counts:
-   * `chokidarWatcherFactory` reports one per file and directory, because on macOS
-   * each is one OS watch for the life of the server; `createParcelWatcher` reports
-   * one per subscription, because the whole tree is one stream.
+   * How many paths this watch is responsible for, in the sense D158 counts: one per
+   * subscription, because the whole tree is one stream. What the tree holds is a
+   * different question, answered by the walk.
    */
   watchedPathCount(): number;
   close(): Promise<void>;
 }
 
+/**
+ * One optional member, because there is one backend. `@parcel/watcher` delivers only
+ * what changes from the moment of subscription, so there is no initial scan to
+ * suppress: it has no `ignoreInitial`, where chokidar emitted an `add` for every file
+ * it found and had to be told not to.
+ */
 export interface FsWatcherOptions {
-  readonly ignoreInitial: true;
   /**
-   * chokidar asks about a path before it has read its type and again after;
-   * `stats` is absent the first time.
-   */
-  readonly ignored: (path: string, stats?: { isFile(): boolean }) => boolean;
-  /**
-   * Absolute directories a directory-based backend may prune wholesale. A
-   * performance hint, and deliberately not the scope rule: what is indexed is
-   * decided by `ignored` applied to the delivered events, because mast's rules
-   * distinguish a file from a directory of the same name and parcel's matcher
-   * cannot — measured, `**\/*.png` suppresses the `.png` files and leaves a
-   * *directory* named `icons.png` watched (`spikes/s4-parcel/prune-map.mjs`).
-   * Pruning too little costs discarded events; pruning too much costs events mast
-   * needed, which is a stale index, so only paths mast is certain about are here.
+   * Absolute directories the backend may prune wholesale. A performance hint, and
+   * deliberately not the scope rule: what is indexed is decided by the event filter
+   * and by `isIgnoredPath`, because mast's rules distinguish a file from a directory
+   * of the same name and parcel's matcher cannot — measured, `**\/*.png` suppresses
+   * the `.png` files and leaves a *directory* named `icons.png` watched
+   * (`spikes/s4-parcel/prune-map.mjs`). Pruning too little costs discarded events;
+   * pruning too much costs events mast needed, which is a stale index, so only paths
+   * mast is certain about are here.
    */
   readonly prunePaths?: readonly string[];
 }
@@ -374,38 +399,33 @@ export interface FsWatcherOptions {
 export type FsWatcherFactory = (root: string, options: FsWatcherOptions) => FsWatcher;
 
 export interface WatchHandle {
-  /** Stops the work and closes every OS watch. Slow on a large tree: see `stop`. */
+  /** Stops the work and closes the watch, so nothing is left holding the tree. Never rejects. */
   close(): Promise<void>;
   /**
-   * Stops the work and leaves the OS watches open: no batch starts after it,
-   * readiness is not announced after it, and it resolves once the batch in
-   * flight, if any, has settled. Never rejects.
+   * Stops the work and leaves the watch open: no batch starts after it, readiness is
+   * not announced after it, and it resolves once the batch in flight, if any, has
+   * settled. Never rejects.
    *
-   * For a process that is about to exit. Closing an `fs.watch` on a directory
-   * blocks for about 45 ms on macOS (Node v24.18.0). `close()` held a server
-   * watching nest for 22 to 25 s after its client had gone, and a process that
-   * exits with the watches open is gone in 0.1 s (D161). The
-   * process stays alive after `stop()` until something ends it.
+   * Its reason was chokidar's: closing a watch of a large tree cost 23 to 59 s, and a
+   * process that exits with the OS watches open is gone in 0.1 s, so `mast serve`
+   * ended by exiting rather than by closing (D161). chokidar is deleted in this stage
+   * and `@parcel/watcher` releases a subscription in milliseconds, so this is a
+   * property of a backend that no longer exists rather than of this one — it is the
+   * next guard to be re-measured and retired (ADR 023 stage 3, commit 2).
    */
   stop(): Promise<void>;
   /**
    * How much this watch holds, in the sense D158 is about: the per-path cost that
-   * filled a file table. The number differs by backend and means the same thing in
-   * both readings — what this watch is responsible for at the OS level.
+   * filled a file table. Six servers of 0.4.0, which watched one path per file and
+   * directory, held 94,528 of this machine's 122,880 file handles between them and
+   * every process on the machine stopped being able to open files; until this existed
+   * nothing counted or reported it, on any surface.
    *
-   * The chokidar backend holds one OS watch per path, so it reports every file and
-   * directory under the project root. On macOS that is one OS watch held for as long
-   * as the server runs, measured: a fixture of 43 paths holds 43, and `FSEventWrap`
-   * accounts for exactly them. It is the number that filled this machine's file
-   * table in D158 — six servers holding 94,528 of 122,880 between them — and until
-   * this existed nothing counted or reported it, on any surface.
-   *
-   * The parcel backend holds one subscription over the root, so it reports one,
-   * whatever the tree's size; that is the whole point of the backend (ADR 023
-   * decision 1). What that number is *not* on Linux: the OS still holds one inotify
-   * watch per directory beneath the subscription, which this cannot count without a
-   * walk, and a descriptor is not a watch on either platform, so neither backend's
-   * number is an open-file count.
+   * One, whatever the tree's size: the whole project is one subscription, which on
+   * macOS is one FSEvents stream (ADR 023 decision 1). What that number is *not*: on
+   * Linux the OS still holds one inotify watch per directory beneath the subscription,
+   * which this cannot count without a walk, and a descriptor is not a watch on either
+   * platform, so it is not an open-file count either.
    */
   watchedPathCount(): number;
 }
@@ -417,46 +437,39 @@ export interface StartWatchModeOptions {
   readonly onWarn: (message: string) => void;
   /**
    * Called once, after the backend reports it is live, a settle period of
-   * `settleMs`, and one reconciliation pass (D067). It means: every file that
-   * existed when the pass ran has been accounted for — queued for reindex if the
-   * watch had not seen it — and the OS watch has had `settleMs` to go live. It is
-   * never called after `close()`.
+   * `settleMs`, and one reconciliation pass. It means: every file that existed when
+   * the pass ran has been accounted for — queued for reindex if the watch had not
+   * seen it — and the OS watch has had `settleMs` to go live. It is never called
+   * after `close()`.
    *
    * What it does not mean: a backend's own readiness fires before its OS watch is
-   * delivering, and a file created in that gap produces no event at all. What the
-   * pass recovers differs by backend and is not a proof of liveness either way.
-   * chokidar knows every path it holds, so the pass compares the disk against that
-   * account and recovers files created up to the moment it ran, at any depth. A
-   * subscription over one directory — the parcel backend — can only say what
-   * changed since its snapshot, so the pass queues those paths and the window it
-   * covers is bounded by when the snapshot was taken rather than by a walk; it is
-   * the only mechanism that recovers a file written while the subscription was
-   * being established (measured, `proposals/watcher-descriptors/spikes/s4-parcel/catchup.mjs`).
-   * Neither backend proves the watch is live: a watch that goes live later than
-   * `settleMs` after its readiness is still a gap.
+   * delivering, and a file created in that gap produces no event at all. The pass
+   * queues the paths that changed since the subscription's snapshot, which is the
+   * only mechanism that recovers a file written while the subscription was being
+   * established (measured, `proposals/watcher-descriptors/spikes/s4-parcel/catchup.mjs`);
+   * it is not proof of liveness, so a watch that goes live later than `settleMs`
+   * after its readiness is still a gap.
    *
-   * And a file is missed by both mechanisms on both backends when it is written
-   * between the startup index run and the watch being constructed: chokidar's
-   * initial scan records it, so the pass counts it as known and queues nothing,
-   * while a file written before the parcel snapshot is not in `getEventsSince`
-   * either. That is D067's class, pre-existing rather than introduced here, and JIT
-   * staleness handling (§9.0) is what corrects a read of it — but it is the limit of
-   * the sentence above, so it belongs here rather than only in the ledger.
+   * And a file is missed when it is written between the startup index run and the
+   * snapshot being taken: it is in neither the index nor `getEventsSince`. That is
+   * D067's class, pre-existing rather than introduced here, and JIT staleness
+   * handling (§9.0) is what corrects a read of it — but it is the limit of the
+   * sentence above, so it belongs here rather than only in the ledger.
    *
    * Before D067 this fired straight from chokidar's `ready`, and under CPU load 12
    * of 550 files written immediately after it were lost, against 0 of 400 written
    * 300 ms after it.
    *
-   * The watcher starts AFTER `serve` accepts MCP connections, and it is
-   * constructed with `ignoreInitial: true` — correct, since the startup ladder
-   * has already indexed the tree, but it means a file created before the scan
+   * The watcher starts AFTER `serve` accepts MCP connections, and the backend
+   * delivers nothing for files that already existed — correct, since the startup
+   * ladder has already indexed the tree, but it means a file created before the scan
    * finishes is treated as pre-existing and fires no event at all. Without this
    * callback nothing outside the process could tell that window apart from
-   * "watching, nothing has changed" or from "the watcher failed to start": the
-   * EMFILE path warns, and the success path was silent, so silence meant three
-   * different things (D061). A parcel backend that cannot load its native module
-   * reports through `onWarn` and never reaches this callback, so the same silence
-   * still has one meaning per backend.
+   * "watching, nothing has changed" or from "the watcher failed to start": the EMFILE
+   * path warns, and the success path was silent, so silence meant three
+   * different things (D061). A backend that cannot load its native module reports
+   * through `onWarn` and never reaches this callback, so the same silence has one
+   * meaning.
    *
    * Optional. A caller that does not want the signal still gets a watcher.
    */
@@ -469,22 +482,16 @@ export interface StartWatchModeOptions {
    * 300 ms after `ready`; 1000 ms is a margin over that, not a measured bound.
    */
   readonly settleMs?: number;
-  /** Test seam; production builds whichever `backend` names. */
+  /** Test seam; production builds the `@parcel/watcher` backend. */
   readonly watcherFactory?: FsWatcherFactory;
-  /**
-   * Which backend to build. Default `chokidar` until ADR 023 stage 3, where parcel
-   * becomes the default and chokidar is deleted; until then both are selectable so
-   * the second one is exercised by the same suite as the first.
-   */
-  readonly backend?: WatchBackend;
   /** Whether a path is itself a symbolic link. Production asks the disk. */
   readonly isSymbolicLink?: (absPath: string) => boolean;
 }
 
 /**
- * True when `absPath` is itself a symbolic link. A path that cannot be read is
- * not one: chokidar asks about paths that have just been deleted, and the
- * rules that follow this one still apply to them.
+ * True when `absPath` is itself a symbolic link. A path that cannot be read is not
+ * one: an entry can vanish between the listing that found it and this call, and the
+ * rules that follow this one still apply to it.
  */
 function isSymbolicLinkOnDisk(absPath: string): boolean {
   try {
@@ -494,53 +501,13 @@ function isSymbolicLinkOnDisk(absPath: string): boolean {
   }
 }
 
-/** Which backend `startWatchMode` builds. See ADR 023; parcel becomes the default in stage 3. */
-export type WatchBackend = 'chokidar' | 'parcel';
-
-const chokidarWatcherFactory: FsWatcherFactory = (root, opts) => {
-  const fsw = chokidarWatch(root, opts);
-  return {
-    onFileEvent: (event, listener) => { fsw.on(event, listener); },
-    onReady: (listener) => { fsw.on('ready', listener); },
-    // chokidar reports a failed `fs.watch` here and keeps the rest of the tree
-    // watched, which is why it degrades one path at a time rather than as a whole
-    // (the EMFILE path this file's degradation story is written around).
-    onError: (listener) => { fsw.on('error', listener); },
-    // Never fires: chokidar is handed one event per OS watch, so it has no batch
-    // to drop. The member is here because the seam has one question, and this is
-    // this backend's answer to it.
-    onGap: () => {},
-    reconciliation: async () => ({ kind: 'watched', watched: fsw.getWatched() }),
-    add: (paths) => { fsw.add([...paths]); },
-    watchedPathCount: () => countWatchedPaths(fsw.getWatched()),
-    close: () => fsw.close(),
-  };
-};
-
 /**
- * Start `--watch` mode: a chokidar watcher over the project feeding the
- * debounced scheduler. May throw on construction (e.g. EMFILE) — callers must
- * catch and degrade to serving without watch, never crash the server.
+ * Start watch mode: one subscription over the project feeding the debounced
+ * scheduler. May throw on construction (e.g. EMFILE) — callers must catch and
+ * degrade to serving without watch, never crash the server.
  */
 export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
-  const { config } = options;
-  // One spelling of the project for every path compared below, and it is not the
-  // one the user typed when a symlink is involved. The scope rules decide "inside
-  // the project" by string comparison, so the root they compare against has to be
-  // spelled the way the backend spells its events — and `@parcel/watcher` reports
-  // the canonical path *whatever* it was subscribed with, measured
-  // (`spikes/s4-parcel/path-spelling.mjs`). A root that was not canonicalised had
-  // every event rejected as outside the project: a watch that announced itself and
-  // delivered nothing, which is D279's class of bug one layer over.
-  const projectRoot = canonicalPath(config.resolved_project_root);
-  const stateDir = canonicalPath(config.resolved_state_dir);
-  const filter: WatchPathFilter = {
-    projectRoot,
-    stateDir,
-    extensions: config.file_extensions,
-    excludeRegexes: config.exclude_patterns.map(globToRegex),
-    dotDirs: config.include_dot_dirs,
-  };
+  const filter = watchPathFilter(options.config);
 
   const scheduler = new WatchScheduler({
     debounceMs: options.debounceMs ?? 500,
@@ -548,46 +515,20 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     onWarn: options.onWarn,
   });
 
-  // Prune ignored subtrees at the directory level so chokidar never descends
-  // into node_modules/ or the state dir. `rel + '/'` lets patterns like
-  // `**/node_modules/**` match the directory itself, not just its contents.
-  // Shared with reconciliation so both agree on what is out of scope.
-  //
-  // A file that would never be indexed is out of scope too (D158): chokidar
-  // holds an open file for every file it watches, for as long as it runs, and
-  // a watch of this repository held 1,026 of them for 219 indexed files. Only
-  // a path known to be a file is judged by its extension, because a directory
-  // can be named `icons.png`.
   const isSymbolicLink = options.isSymbolicLink ?? isSymbolicLinkOnDisk;
-  const isIgnored = (path: string, isFile: boolean): boolean => {
-    const abs = resolve(path);
-    const rel = relative(filter.projectRoot, abs);
-    const isBelowRoot = rel !== '' && !leavesRoot(rel);
-    // The walk follows no symbolic link, so nothing reached through one is
-    // indexed, and chokidar follows them all: the files of a linked directory
-    // were watched and held open for nothing (D160). The root itself may be a
-    // link and is still the project. chokidar's own `followSymlinks: false`
-    // is not the fix: a root that is a link is then watched as a link, and no
-    // change under it is seen.
-    if (isBelowRoot && isSymbolicLink(abs)) return true;
-    if (isFile) return !shouldWatchPath(filter, abs);
-    if (isInStateDir(filter, abs)) return true;
-    if (!isBelowRoot) return false;
-    // A dot directory nobody named is pruned like an excluded one. Before
-    // ADR 018 chokidar descended into all of them (`.git` included) and every
-    // event there started an index run that walked none of those files.
-    if (!isDirectoryInDotScope(rel, filter.dotDirs)) return true;
-    return filter.excludeRegexes.some((rx) => rx.test(rel) || rx.test(`${rel}/`));
+  const isIgnored = (absPath: string, isFile: boolean): boolean => {
+    const abs = resolve(absPath);
+    return isIgnoredPath(filter, abs, { isFile, isSymbolicLink: isSymbolicLink(abs) });
   };
 
-  // The directories a directory-based backend may prune whole, which it cannot
-  // derive from `isIgnored`: a predicate over paths cannot be inverted into the set
-  // of directories it rejects. Both are paths mast is certain of without walking,
-  // and both are canonical — the matcher compares them against the paths the
-  // backend reports, which are canonical.
+  // The directories the backend may prune whole, which it cannot derive from
+  // `isIgnored`: a predicate over paths cannot be inverted into the set of directories
+  // it rejects. Both are paths mast is certain of without walking, and both are
+  // canonical — the matcher compares them against the paths the backend reports, which
+  // are canonical.
   const prunePaths: string[] = [];
   if (stateDirBelowRoot(filter.projectRoot, filter.stateDir) !== null) {
-    prunePaths.push(stateDir);
+    prunePaths.push(filter.stateDir);
   }
   // `.git` unless the config names it. Not dot directories generally: mast's rule is
   // an allowlist (`include_dot_dirs`), and "every dot directory except the named
@@ -596,31 +537,26 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
   // missed one.
   if (!filter.dotDirs.includes('.git')) prunePaths.push(resolve(filter.projectRoot, '.git'));
 
-  const watcher = (options.watcherFactory ?? factoryFor(options.backend ?? 'chokidar', stateDir))(
-    projectRoot,
-    {
-      // The startup ladder already reindexed — only future changes matter.
-      ignoreInitial: true,
-      ignored: (path, stats) => isIgnored(path, stats?.isFile() === true),
-      // The two directories mast is certain of without walking: the state directory,
-      // which it must never watch however it is named (a self-triggering loop), and
-      // `.git`, which churns constantly and is never indexed unless the config names
-      // it. Everything else — node_modules, an excluded subtree — is left to the
-      // event filter, because turning a config pattern into a prune would mean
-      // deciding which of mast's rules parcel's matcher can express, and the ones it
-      // cannot are the ones whose failure is a missed event.
-      prunePaths,
-    },
+  const watcher = (options.watcherFactory ?? createParcelWatcherFactory({ stateDir: filter.stateDir }))(
+    filter.projectRoot,
+    { prunePaths },
   );
 
   // Aborted by `close()` and `stop()`; cancels the settle wait and the reconciliation walk.
   const closing = new AbortController();
 
+  /**
+   * The catch-up. A subscription cannot say what it holds, only what changed while it
+   * was being established, so this queues those paths — the window D067's pass exists
+   * for, recovered from the event source instead of from a per-path account of it.
+   */
   const reconcile = async (): Promise<void> => {
     let input: ReconciliationInput;
     try {
       input = await watcher.reconciliation();
     } catch (err) {
+      // The seam says a backend may fail here, and a pass that did not run is a fact
+      // the caller is owed: `onReady` is reached either way.
       options.onWarn(`[mast] watch: reconciliation failed (continuing): ${String(err)}`);
       return;
     }
@@ -630,71 +566,24 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     // closed. Not the same as a watch that saw nothing.
     if (input.kind === 'none') return;
 
-    // A directory-based backend cannot say what it holds, only what changed while
-    // the watch was being established — the same window D067's pass exists for,
-    // recovered from the event source instead of from a per-path account of it.
-    if (input.kind === 'changed') {
-      for (const path of input.paths) {
-        const abs = resolve(path);
-        if (shouldWatchPath(filter, abs)) scheduler.notify(abs);
-      }
-      return;
+    for (const path of input.paths) {
+      const abs = resolve(path);
+      if (shouldWatchPath(filter, abs)) scheduler.notify(abs);
     }
-
-    let found: UnwatchedEntries;
-    try {
-      found = await findUnwatchedEntries({
-        watched: input.watched,
-        projectRoot: filter.projectRoot,
-        listDirectory: listDirectoryOnDisk,
-        isIgnored,
-        signal: closing.signal,
-      });
-    } catch (err) {
-      options.onWarn(`[mast] watch: reconciliation failed (continuing): ${String(err)}`);
-      return;
-    }
-    if (closing.signal.aborted) return;
-    for (const failure of found.failures) {
-      options.onWarn(
-        `[mast] watch: reconciliation could not list ${failure.directory} (continuing): ${String(failure.error)}`,
-      );
-    }
-    for (const file of found.files) {
-      if (shouldWatchPath(filter, file)) scheduler.notify(file);
-    }
-    // `add` under `ignoreInitial: true` emits no `add` events (chokidar handler.js:
-    // `_addToNodeFs(path, !_internal, ...)` makes this an initial add), so the files
-    // notified above are not delivered twice. It is what makes later changes inside
-    // a missed directory visible.
-    if (found.roots.length > 0) watcher.add(found.roots);
   };
 
   /**
    * The recovery from a lost batch: walk the project and queue every file in scope,
    * so the next incremental run diffs the manifest against a tree mast has read
    * rather than against a set of events it was told it could not trust.
-   *
-   * The D067 pass is reused rather than a second walk written: handing it
-   * "the watch holds only the root, with no children" makes every in-scope file on
-   * disk a candidate, which is exactly the state a dropped batch leaves behind, and
-   * it applies the same `isIgnored` rules the watcher and the walker use.
    */
   const rescanAfterLostEvents = async (): Promise<void> => {
-    if (closing.signal.aborted) return;
-    let found: UnwatchedEntries;
-    try {
-      found = await findUnwatchedEntries({
-        watched: { [filter.projectRoot]: [] },
-        projectRoot: filter.projectRoot,
-        listDirectory: listDirectoryOnDisk,
-        isIgnored,
-        signal: closing.signal,
-      });
-    } catch (err) {
-      options.onWarn(`[mast] watch: re-walk after lost events failed (continuing): ${String(err)}`);
-      return;
-    }
+    const found = await findFilesInScope({
+      projectRoot: filter.projectRoot,
+      listDirectory: listDirectoryOnDisk,
+      isIgnored,
+      signal: closing.signal,
+    });
     if (closing.signal.aborted) return;
     for (const failure of found.failures) {
       options.onWarn(
@@ -718,13 +607,13 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
   watcher.onFileEvent('add', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
   watcher.onFileEvent('change', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
   watcher.onFileEvent('unlink', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
-  // chokidar's `ready` only says its initial scan finished; the OS watch may not be
-  // delivering yet, and a file created in that gap fires no event (D067). So
+  // The backend's readiness only says its subscription is live; the OS watch may not
+  // be delivering yet, and a file created in that gap fires no event (D067). So
   // readiness is announced after a settle period and a reconciliation pass, see
-  // `onReady`. A construction failure (EMFILE, permissions) throws out of the
-  // factory above and never reaches this line, so `onReady` cannot announce a
-  // watcher that failed to start. A runtime `error` after a successful scan does
-  // not un-fire it: the signal is not "the watcher is healthy".
+  // `onReady`. A construction failure (EMFILE, permissions) throws out of the factory
+  // above and never reaches this line, so `onReady` cannot announce a watcher that
+  // failed to start. A runtime `error` after a successful subscription does not
+  // un-fire it: the signal is not "the watcher is healthy".
   watcher.onReady(() => {
     announceReadiness().catch((err: unknown) => {
       options.onWarn(`[mast] watch: readiness announcement failed: ${String(err)}`);
@@ -738,7 +627,9 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
   // A lost batch is the one watcher failure that is neither an error to serve
   // through nor a reason to stop: the events are gone, and the only way to know
   // what happened is to read the tree again. Nothing here assumes the batch was
-  // small, and `scheduler.notify` coalesces the whole walk into one run.
+  // small, and `scheduler.notify` coalesces the whole walk into one run. A re-walk
+  // that itself fails is reported here rather than left to the unhandled-rejection
+  // path, which would end the process.
   watcher.onGap((message) => {
     options.onWarn(`[mast] watch: events may have been lost (${message}); re-walking the project`);
     rescanAfterLostEvents().catch((err: unknown) => {
@@ -761,28 +652,4 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     stop,
     watchedPathCount: () => watcher.watchedPathCount(),
   };
-}
-
-/** The factory for a backend name. Built here so the state directory is read in one place. */
-function factoryFor(backend: WatchBackend, stateDir: string): FsWatcherFactory {
-  if (backend === 'parcel') return createParcelWatcherFactory({ stateDir });
-  if (backend === 'chokidar') return chokidarWatcherFactory;
-  // Refused rather than defaulted: `WatchBackend` is a compile-time type, so this
-  // is reachable only from JavaScript or from a string a CLI passes through, and a
-  // silent fallback would watch with whichever backend this function happens to
-  // name last — a wrong answer that looks like a working watch. It throws out of
-  // `startWatchMode`, where `serve` already catches and reports it.
-  throw new UserError(`unknown watch backend: ${String(backend)}`);
-}
-
-/**
- * The paths in chokidar's `getWatched()`: it maps a directory to the names of its
- * children, and chokidar watches each of those — so the paths it holds are those
- * names, counted over every directory. Measured against libuv's own accounting:
- * a fixture of 43 such paths reports exactly 43 `FSEventWrap` resources.
- */
-export function countWatchedPaths(watched: Record<string, readonly string[]>): number {
-  let total = 0;
-  for (const children of Object.values(watched)) total += children.length;
-  return total;
 }

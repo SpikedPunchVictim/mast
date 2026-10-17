@@ -95,8 +95,9 @@ describe('globToRegex — parity with fast-glob', () => {
 });
 
 describe('globToRegex — the directory forms watch mode depends on', () => {
-  // `watcher.ts` tests both `rel` and `rel + '/'` against these so chokidar can
-  // prune an excluded subtree without descending into it.
+  // `watcher.ts` tests both `rel` and `rel + '/'` against these, so a rule aimed at
+  // an excluded subtree's contents also names the subtree itself: the walk reads a
+  // directory as pruned rather than descending into it and discarding every file.
   it.each([
     ['**/node_modules/**', 'node_modules/'],
     ['**/node_modules/**', 'node_modules/pkg/index.ts'],
