@@ -8,7 +8,7 @@ Nothing here writes into `eval/results/` or into the project it watches.
 
 | File | What it is |
 |---|---|
-| `probe.mjs <root> chokidar\|parcel <label>` | The open files a watch holds, by `lsof` type, for mast's chokidar watch or for a `@parcel/watcher` subscription on the same tree. The instrument that sees a native addon's handles, where `getActiveResourcesInfo` sees only libuv's. Read-only against the tree; state directory in a temp dir |
+| `probe.mjs <root> mast\|parcel <label>`, `probe.mast.nest.out.txt`, `probe.mast.n8n.out.txt` | The open files a watch holds, by `lsof` type. **From ADR 023 stage 3 the `mast` arm measures the shipped watcher** and `chokidar` is refused, not ignored: the dependency is gone and accepting the word would label a parcel run as chokidar |
 | `delivery.mjs` | What a `@parcel/watcher` subscription delivers — create, change, delete, rename, a directory two deep — and what its `ignore` option suppresses, per form of pattern. Scratch tree only |
 | `stage1.mjs <root> <label>` | The reconciliation question: a file written before, during, at, and after `subscribe` — which of them reaches the callback — and a `writeSnapshot`/`getEventsSince` round trip against a plain walk |
 | `gap.mjs <root> [fresh]` | The same question for a freshly written tree: the create burst and the dropped-event errors a subscription answers with, and whether they reach the callback |
@@ -28,7 +28,7 @@ run them from there. Results in `PROPOSAL.md` are from 2.6.0 on macOS, whose def
 
 | File | What it is |
 |---|---|
-| `count.mjs <root> <label>` | Starts the same watch and counts both the OS watches libuv is holding for this process and the paths the watch reports, so the two can be compared without `lsof`. Read-only against the tree; state directory in a temp dir |
+| `count.mjs <root> <label>`, `count.mast.nest.out.txt`, `count.mast.n8n.out.txt` | Starts the same watch and counts both the OS watches libuv is holding for this process and the paths the watch reports, so the two can be compared without `lsof`. Read-only against the tree; state directory in a temp dir. **On the shipped backend libuv holds 0 against 1 reported**, so `agree` is false: the number is a constant of the backend rather than an observation about the OS (ADR 023 stage 3) | Starts the same watch and counts both the OS watches libuv is holding for this process and the paths the watch reports, so the two can be compared without `lsof`. Read-only against the tree; state directory in a temp dir |
 
 ## s1 — open files (`spikes/s1-open-files/`)
 
@@ -37,6 +37,7 @@ run them from there. Results in `PROPOSAL.md` are from 2.6.0 on macOS, whose def
 | `count.mjs` | Starts the watch `mast serve` starts on a project root and counts the open files it holds, by `lsof` type |
 | `mast-before.json`, `nest-before.json` | This repository and nest `c3bc75c97`, by the build before the change |
 | `mast-after.json`, `nest-after.json` | The same, by the build with the change |
+| `drive-watch.mast.out.txt` | The same eight scenarios on the shipped watcher, five runs. The variation is real: two watched-extension steps printed "no batch" once in five each, which the 1.5 s window cannot distinguish from a late delivery (D286) |
 | `drive-watch.mjs`, `drive-watch.out.txt` | The built watcher driven through changes, creates and a rename in a temporary project. `node drive-watch.mjs [chokidar|parcel]`: `drive-watch.out.txt` and `drive-watch.parcel.out.txt` are the same eight scenarios answered by each backend — the eight *scenario* lines are identical, and the first two lines differ on purpose (the backend, and `watched_path_count`: 3 against 1 for the same tree), because identical scenario lines alone would not evidence which backend ran |
 | `symlink-fixture.sh`, `symlink-links-not-followed.json` | A project with a link to a directory outside it, and the open files a watch of it holds when chokidar is told not to follow links (D160; not the shipped behaviour) |
 | `drive-linked-root.mjs`, `drive-linked-root.out.txt` | The built watcher on a root that is a real path and on one that is a link. The output kept is of the attempt with `followSymlinks: false`; the shipped build gives batches for both |

@@ -1,19 +1,25 @@
 #!/usr/bin/env node
 /**
- * What a watch holds: chokidar as mast ships it, against `@parcel/watcher` (the reserve
- * option, D158).
+ * What a watch holds: the watcher mast ships, and `@parcel/watcher` on its own.
  *
- *   node probe.mjs <project root> chokidar <label>
- *   node probe.mjs <project root> parcel   <label>
+ *   node probe.mjs <project root> mast   <label>   the shipped watcher, from `dist/`
+ *   node probe.mjs <project root> parcel <label>   the module alone, with mast's rules off
  *
- * Read-only against the tree; the mast watcher's state directory is a temp dir. Counts
- * this process's open files with `lsof`, which is the instrument that can see a native
- * addon's handles — `process.getActiveResourcesInfo()` only sees libuv's, so it reports
- * nothing at all for a backend that runs its own FSEvents client.
+ * Read-only against the tree; the mast watcher's state directory is a temp dir.
+ * Counts this process's open files with `lsof`, which is the instrument that can see a
+ * native addon's handles — `process.getActiveResourcesInfo()` only sees libuv's, so it
+ * reports nothing at all for a backend that runs its own FSEvents client (D158).
  *
- * Needs `@parcel/watcher` resolvable from where it runs: install it in a scratch
- * directory and run this file from there. The numbers in the proposal were produced that
- * way, with `@parcel/watcher` 2.6.0.
+ * `chokidar` is *refused*, not ignored. Until ADR 023 stage 3 this arm built a chokidar
+ * watch; the dependency is gone and `startWatchMode` no longer reads a backend name, so
+ * accepting the word would run this backend and print it under a label that has measured
+ * something else entirely. The chokidar figures its arm produced are in
+ * `proposals/watcher-descriptors/PROPOSAL.md`, which is where a comparison with them is
+ * to be read from.
+ *
+ * Needs `@parcel/watcher` resolvable from where it runs. The numbers in the proposal were
+ * produced that way, with `@parcel/watcher` 2.6.0; the module is a dependency of mast now,
+ * so running from the repo resolves it.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
@@ -23,7 +29,19 @@ import { join, resolve } from 'node:path';
 const MAST = resolve(process.env.MAST_REPO ?? join(import.meta.dirname, '..', '..', '..', '..', '..'));
 const [root, library, label] = process.argv.slice(2);
 if (!root || !library || !label) {
-  console.error('usage: probe.mjs <project root> chokidar|parcel <label>');
+  console.error('usage: probe.mjs <project root> mast|parcel <label>');
+  process.exit(2);
+}
+if (library === 'chokidar') {
+  console.error(
+    'probe.mjs: chokidar was deleted in ADR 023 stage 3 commit 1. This arm cannot reproduce its\n' +
+    'figures, and running it would label a parcel measurement as chokidar. The comparison is in\n' +
+    'proposals/watcher-descriptors/PROPOSAL.md; use `mast` to measure what ships now.',
+  );
+  process.exit(2);
+}
+if (library !== 'mast' && library !== 'parcel') {
+  console.error(`probe.mjs: unknown arm '${library}'; use mast or parcel`);
   process.exit(2);
 }
 // Resolved, so the labels this prints are comparable with lsof's own and with each other.
@@ -55,7 +73,7 @@ const started = Date.now();
 let held = null;
 let stop = async () => {};
 
-if (library === 'chokidar') {
+if (library === 'mast') {
   const state = mkdtempSync(join(tmpdir(), 'mast-probe-'));
   process.env.MAST_STATE_DIR = state;
   const { startWatchMode } = await import(join(MAST, 'dist', 'indexer', 'watcher.js'));

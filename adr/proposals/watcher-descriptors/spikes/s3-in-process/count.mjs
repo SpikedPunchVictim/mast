@@ -7,8 +7,15 @@
  * `s1-open-files/count.mjs` counted the process's open files with `lsof`, which is
  * macOS-only and needs a second process. This counts libuv's own accounting of the
  * OS watches it holds, so it needs neither, and it reports the number the watch is
- * responsible for beside it — the two are the same number, which is what licenses
- * `mast_status` reporting the paths rather than a descriptor count.
+ * responsible for beside it.
+ *
+ * It was written when those two were the same number — one OS watch per path — and that
+ * equality is what licensed `mast_status` reporting the paths rather than a descriptor
+ * count. ADR 023 replaced the backend with one that runs its own FSEvents client outside
+ * libuv, so `os_watches_held` is 0 and `agree` is false: measured on nest and on n8n, at
+ * `count.mast.nest.out.txt` and `count.mast.n8n.out.txt`. The script still prints both
+ * numbers, because the distance between them is the open question about what
+ * `watched_paths` should report rather than a fault in the instrument.
  *
  * Starts the watch `mast serve` starts, from the built `dist/`, with a state
  * directory outside the project, so it indexes nothing and writes nothing in the

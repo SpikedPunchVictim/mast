@@ -1,20 +1,24 @@
 // The scenarios `mast serve --watch` is expected to act on, driven through the built
-// watcher. `node drive-watch.mjs [chokidar|parcel]` — the backend argument is ADR 023
-// stage 2's, and the two outputs committed beside this script are the same scenarios
-// answered by each.
+// watcher. The committed outputs beside this script are the same scenarios answered by
+// each backend ADR 023 stage 2 could select; there is one now, so the argument is gone and
+// `chokidar` is refused rather than printed above a run it did not perform — the same
+// refusal, for the same reason, as `s4-parcel/probe.mjs`.
 import { mkdtempSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const R = new URL('../../../../../', import.meta.url).pathname;
 const { startWatchMode } = await import(join(R,'dist/indexer/watcher.js'));
 const { resolveConfig } = await import(join(R,'dist/store/config.js'));
-const backend = process.argv[2] ?? 'chokidar';
-console.log(`backend: ${backend}`);
+if (process.argv[2] === 'chokidar') {
+  console.error('drive-watch.mjs: chokidar was deleted in ADR 023 stage 3 commit 1, so this script\ncannot label a run with it. Run it with no argument to drive the watcher that ships.');
+  process.exit(2);
+}
+console.log('backend: parcel (the shipped watcher)');
 const dir = mkdtempSync(join(tmpdir(),'mast-drive-'));
 mkdirSync(join(dir,'src')); writeFileSync(join(dir,'src','old.ts'),'export const a=1;\n'); writeFileSync(join(dir,'src','logo.png'),'x'); writeFileSync(join(dir,'src','notes.txt'),'x');
 process.env.MAST_STATE_DIR = mkdtempSync(join(tmpdir(),'mast-drive-state-'));
 const batches=[]; const ready=Promise.withResolvers();
-const h = startWatchMode({ config: resolveConfig({projectRoot:dir}), backend, debounceMs:200, runBatch: async (paths)=>{ batches.push(paths); }, onWarn:(m)=>console.log('warn',m), onReady:()=>ready.resolve() });
+const h = startWatchMode({ config: resolveConfig({projectRoot:dir}), debounceMs:200, runBatch: async (paths)=>{ batches.push(paths); }, onWarn:(m)=>console.log('warn',m), onReady:()=>ready.resolve() });
 await ready.promise;
 // What the watch holds, printed as well as the scenarios: the two backends answer
 // the eight lines below identically, so those lines alone do not evidence which one

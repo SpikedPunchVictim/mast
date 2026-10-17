@@ -235,20 +235,38 @@ not, so the measurement each retirement needs comes before the retirement itself
    `drive-links.parcel.out.txt`, and `mast index` on the same fixture. `drive-links.mjs` loses its
    timing arm, which measured the cost of the `lstat`: the timing rows in `drive-links.out.txt` are
    a record now rather than something this build reproduces.
-4. **Re-run the probe on nest and n8n against the shipped build.** `probe.mjs` against the parcel
-   build, which is the ADR's own table re-measured on the code that ships: the open files, the time
-   to ready, and the count a watch holds. Its chokidar arm is historical from commit 1 onward, and
-   so are `count.mjs`'s and `drive-watch.mjs`'s — the instruments stay as the record of what was
-   measured, and `EVAL.md` says which rows can no longer be reproduced from this build. The arms
-   themselves must be made to *refuse* the retired name rather than ignore it: `startWatchMode` no
-   longer reads a `backend`, so `drive-watch.mjs chokidar` would build the parcel backend and print
-   a run labelled chokidar, which is the one output worse than no output.
+4. **Re-run the probe on nest and n8n against the shipped build. DONE 2026-10-17.** `probe.mjs`
+   gained a `mast` arm — the shipped watcher, from `dist/` — and its old `chokidar` arm now refuses
+   with the path to the figures it can no longer produce. Measured on the code that ships:
+
+   | | this ADR's chokidar column, measured 2026-10-17 | the shipped build |
+   |---|---|---|
+   | nest, 2,228 files / 678 dirs | 1,334 open files; 1,965 paths; 15.6 s to ready | **1 open file; 1 reported path; 1.4–1.5 s** |
+   | n8n, 32,760 files / 7,154 dirs | 17,182 OS watches; 9.2 min to ready | **1 open file; 1 reported path; 2.0–2.1 s** |
+
+   `to_ready_ms` is the `onReady` callback, which is a 1,000 ms settle plus one catch-up, so the
+   watched work is about half each figure. The open-file count is `lsof`'s `REG` delta across the
+   start, and it is one — the state directory's snapshot — not one per path.
+
+   `count.mjs` answers a second question, and no longer answers it the way it did when written:
+   libuv's own accounting shows **0** OS watches on both trees against **1** reported, so `agree`
+   is false. That is not a fault in the instrument; it is the measurement the `watched_paths`
+   decision below needs.
+
+   `drive-watch.mjs` refuses `chokidar` too, and its five-run record qualifies the "identical on
+   both backends" claim stage 2 made from one run per side: two watched-extension steps have each
+   printed "no batch" once in five, which the script cannot distinguish from an event arriving
+   after its 1.5 s window (D286, S-12). The steps that fluttered are `change notes.md` and
+   `change the new .ts`; the rest have not.
 
 Then the field meaning, which is a decision rather than a measurement: `watched_paths` reports one
 subscription where its own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every
 file and directory under the project root", and on Linux the OS still holds one inotify watch per
-directory beneath it. `MAST_SPEC.md` §11.4, File Watching, is where the backend itself is
-described, and stage 4 writes it.
+directory beneath it. Measured with `count.mjs` on both trees: libuv's accounting holds none of it
+and the field reports 1 on each, so the number is a constant of the backend rather than an
+observation about the operating system — which is what puts the question, and not a defect, in
+front of whoever owns the field's meaning. `MAST_SPEC.md` §11.4, File Watching, is where the
+backend itself is described, and stage 4 writes it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
 it retires; the 0.6.0 CHANGELOG; and the R1–R5 release checks, whose baselines the tracker already
@@ -284,9 +302,9 @@ version, not claims about this one.
 
 ## Verified
 
-Nothing yet: this ADR is the decision and the plan. Every number in the table above is measured
-and its instrument is committed under `proposals/watcher-descriptors/spikes/`, including the
-Linux container recipe.
+Nothing is left unverified in the decision itself. Every number in the first table was measured and
+its instrument is committed under `proposals/watcher-descriptors/spikes/`, including the Linux
+container recipe.
 
 Stage 2 adds no decision to this list, and changes no shipped behaviour: chokidar is still what
 `mast serve` builds unless `backend: 'parcel'` is passed, which nothing in the shipped CLI does.
@@ -297,6 +315,9 @@ stage 2 above.
 Stage 3 commit 1 is where shipped behaviour changes for the first time: `mast serve` watches with
 `@parcel/watcher`, and `chokidar` is no longer a dependency. The parity figure above therefore
 becomes historical rather than falsified — there is one backend left to run a suite against, and
-the two-backend `describe.each` that produced the comparison is gone with it. What is *not* yet
-re-measured on the code that ships is the reason the swap was made at all: the open files, the time
-to ready and the count a watch holds, on nest and n8n, which is commit 4.
+the two-backend `describe.each` that produced the comparison is gone with it.
+
+The reason the swap was made at all has now been re-measured on the code that ships, which was
+commit 4: one open file and 1.4–1.5 s to ready on nest against 1,334 open files and 15.6 s; one
+open file and 2.0–2.1 s on n8n against 17,182 OS watches and 9.2 min. Those are `probe.mjs`'s
+`mast` arm at `probe.mast.nest.out.txt` and `probe.mast.n8n.out.txt`.
