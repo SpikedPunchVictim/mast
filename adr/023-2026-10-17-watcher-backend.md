@@ -259,14 +259,17 @@ not, so the measurement each retirement needs comes before the retirement itself
    after its 1.5 s window (D286, S-12). The steps that fluttered are `change notes.md` and
    `change the new .ts`; the rest have not.
 
-Then the field meaning, which is a decision rather than a measurement: `watched_paths` reports one
-subscription where its own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every
-file and directory under the project root", and on Linux the OS still holds one inotify watch per
-directory beneath it. Measured with `count.mjs` on both trees: libuv's accounting holds none of it
-and the field reports 1 on each, so the number is a constant of the backend rather than an
-observation about the operating system — which is what puts the question, and not a defect, in
-front of whoever owns the field's meaning. `MAST_SPEC.md` §11.4, File Watching, is where the
-backend itself is described, and stage 4 writes it.
+**The field meaning was a decision, and it was made 2026-10-17: `watched_paths` keeps reporting the
+OS cost.** It says how many OS watches this server's file watch holds — one for the whole project
+now — and `null`, never `0`, when it holds none. The field exists for D158, where the count that
+filled a file table was one per path; it still answers that question, with a constant, which is the
+honest reading of a backend that does not spend a handle per path, and the size of the project is
+`indexed_files`. Measured with `count.mjs` on both trees: libuv's accounting holds none of it and
+the field reports 1, so the number is a property of the backend rather than an observation about
+the operating system. The documentation said "every file and directory under the project root",
+which the chokidar backend made true and this one does not; the `mast_status` passage of
+`MAST_SPEC.md` and `StatusResult.watched_paths`' TSDoc are rewritten to match. `MAST_SPEC.md`
+§11.4, File Watching, describes the backend itself, and stage 4 writes it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
 it retires; the 0.6.0 CHANGELOG; and the R1–R5 release checks, whose baselines the tracker already

@@ -1330,15 +1330,21 @@ export interface StatusResult {
    * (`docs/defects/LEDGER.md` D035).
    */
   /**
-   * How many paths this server's file watch is responsible for — every file and
-   * directory under the project root — or null when the server answering holds no
-   * watch: a `--no-watch` server, a worktree, one whose watcher has stopped, or a
-   * one-shot `mast query`, which never has one.
+   * How many OS watches this server's file watch holds — one for the whole project
+   * on the current backend — or null when the server answering holds no watch: a
+   * `--no-watch` server, a worktree, one whose watcher has stopped, or a one-shot
+   * `mast query`, which never has one.
    *
-   * On macOS each is one OS watch held for as long as the server runs, which is
-   * what filled this machine's file table on 2026-10-09, six servers holding
-   * 94,528 of 122,880 between them and every process on the machine failing to
-   * open files (D158). Nothing reported it then; this is where it is reported.
+   * The field exists for D158: on 2026-10-09 six servers of 0.4.0 held 94,528 of this
+   * machine's 122,880 file handles between them — one per watched path — and every
+   * process on the machine stopped being able to open files, with nothing readable
+   * that would have shown it. The watch is one subscription now, so this reports a
+   * constant while a watch exists: it says that this server is watching, and a
+   * backend that went back to a handle per path would say so here again. The size of
+   * the project is `indexed_files`, not this.
+   *
+   * On Linux the OS still holds one inotify watch per directory beneath the
+   * subscription, which this cannot count without a walk.
    *
    * It is this process's watch, not the machine's: several servers on one
    * repository each report their own.
