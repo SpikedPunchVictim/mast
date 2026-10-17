@@ -4,6 +4,7 @@ import { extname, join, relative, resolve } from 'node:path';
 import { watch as chokidarWatch } from 'chokidar';
 import { createParcelWatcherFactory } from './parcel-watcher.js';
 import { canonicalPath } from '../store/paths.js';
+import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { globToRegex } from './walker.js';
 import { isDirectoryInDotScope, isFileInDotScope, stateDirBelowRoot } from './scope.js';
@@ -302,7 +303,16 @@ export type ReconciliationInput =
   /** Every path the watch holds, as a directory -> the names of its children. */
   | { readonly kind: 'watched'; readonly watched: Readonly<Record<string, readonly string[]>> }
   /** Paths that changed since the watch was constructed. */
-  | { readonly kind: 'changed'; readonly paths: readonly string[] };
+  | { readonly kind: 'changed'; readonly paths: readonly string[] }
+  /**
+   * There is no watch to reconcile against — it failed to start, or it has been
+   * closed. Distinct from `changed` with no paths, and it has to be: "nothing
+   * changed" and "nothing is watching" are the two states a reader most needs to
+   * tell apart, and a backend that answers both with an empty list makes every
+   * caller decide which one it is holding. A1 in the review of `df27550` was
+   * exactly that confusion, with the module loaded and no subscription.
+   */
+  | { readonly kind: 'none' };
 
 /**
  * What `startWatchMode` asks of a filesystem watch. Two implementations:
@@ -424,6 +434,14 @@ export interface StartWatchModeOptions {
    * being established (measured, `proposals/watcher-descriptors/spikes/s4-parcel/catchup.mjs`).
    * Neither backend proves the watch is live: a watch that goes live later than
    * `settleMs` after its readiness is still a gap.
+   *
+   * And a file is missed by both mechanisms on both backends when it is written
+   * between the startup index run and the watch being constructed: chokidar's
+   * initial scan records it, so the pass counts it as known and queues nothing,
+   * while a file written before the parcel snapshot is not in `getEventsSince`
+   * either. That is D067's class, pre-existing rather than introduced here, and JIT
+   * staleness handling (§9.0) is what corrects a read of it — but it is the limit of
+   * the sentence above, so it belongs here rather than only in the ledger.
    *
    * Before D067 this fired straight from chokidar's `ready`, and under CPU load 12
    * of 550 files written immediately after it were lost, against 0 of 400 written
@@ -608,6 +626,10 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
     }
     if (closing.signal.aborted) return;
 
+    // No watch to reconcile against: the backend failed to start, or it has been
+    // closed. Not the same as a watch that saw nothing.
+    if (input.kind === 'none') return;
+
     // A directory-based backend cannot say what it holds, only what changed while
     // the watch was being established — the same window D067's pass exists for,
     // recovered from the event source instead of from a per-path account of it.
@@ -743,7 +765,14 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
 
 /** The factory for a backend name. Built here so the state directory is read in one place. */
 function factoryFor(backend: WatchBackend, stateDir: string): FsWatcherFactory {
-  return backend === 'parcel' ? createParcelWatcherFactory({ stateDir }) : chokidarWatcherFactory;
+  if (backend === 'parcel') return createParcelWatcherFactory({ stateDir });
+  if (backend === 'chokidar') return chokidarWatcherFactory;
+  // Refused rather than defaulted: `WatchBackend` is a compile-time type, so this
+  // is reachable only from JavaScript or from a string a CLI passes through, and a
+  // silent fallback would watch with whichever backend this function happens to
+  // name last — a wrong answer that looks like a working watch. It throws out of
+  // `startWatchMode`, where `serve` already catches and reports it.
+  throw new UserError(`unknown watch backend: ${String(backend)}`);
 }
 
 /**

@@ -16,6 +16,10 @@ process.env.MAST_STATE_DIR = mkdtempSync(join(tmpdir(),'mast-drive-state-'));
 const batches=[]; const ready=Promise.withResolvers();
 const h = startWatchMode({ config: resolveConfig({projectRoot:dir}), backend, debounceMs:200, runBatch: async (paths)=>{ batches.push(paths); }, onWarn:(m)=>console.log('warn',m), onReady:()=>ready.resolve() });
 await ready.promise;
+// What the watch holds, printed as well as the scenarios: the two backends answer
+// the eight lines below identically, so those lines alone do not evidence which one
+// ran. This does — one OS watch per path against one subscription (ADR 023 stage 2).
+console.log('watched_path_count:', h.watchedPathCount());
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
 const step=async(label,fn)=>{ const n=batches.length; fn(); await wait(1500); console.log(label, '->', batches.length>n ? 'batch' : 'no batch'); };
 await step('change an existing .ts', ()=>writeFileSync(join(dir,'src','old.ts'),'export const a=2;\n'));

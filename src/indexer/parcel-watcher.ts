@@ -6,7 +6,8 @@ import type { FsWatcher, FsWatcherFactory, ReconciliationInput } from './watcher
 //
 // One subscription over the project root, where chokidar takes one OS watch per
 // path: measured at one open file for a 32,760-file tree against 39,965 inotify
-// watches for the same tree watched per path (`spikes/s4-parcel/probe.mjs`).
+// watches for the same tree watched per path in a Linux container
+// (`spikes/s4-parcel/linux-probe.mjs`; `probe.mjs` is the macOS instrument).
 //
 // The API is injected rather than imported by this module. Two reasons, and both
 // are the seam's: the module is native, so the states that matter (a module that
@@ -209,17 +210,29 @@ export function createParcelWatcher(root: string, deps: ParcelWatcherDeps): FsWa
     onGap: (listener) => { gapListeners.push(listener); },
 
     reconciliation: async (): Promise<ReconciliationInput> => {
-      const held = api;
-      if (held === null || closed) return { kind: 'changed', paths: [] };
+      // Gated on the *subscription*, not on the module having loaded: the module
+      // arrives before the snapshot is written and before `subscribe` is called, so
+      // a watch that failed at either step would otherwise answer this question from
+      // a snapshot it does not hold, reporting a stale file set as changes to catch
+      // up on (A1 in the review of `df27550`).
+      const held = subscription === null || closed ? null : api;
+      if (held === null) return { kind: 'none' };
       try {
         // The same `ignore` as the subscription, so the state directory's own churn
         // is not reported as a change to catch up on.
         const events = await held.getEventsSince(root, deps.snapshotPath, { ignore: [...ignore] });
         return { kind: 'changed', paths: events.map((event) => event.path) };
       } catch (err) {
-        // Reported and empty, never silent: the pass then queues nothing, and the
-        // index leans on JIT staleness handling (§9.0) until the next event.
+        // A gap, not a quiet nothing. This is the only recovery for the window
+        // between the snapshot and the subscription going live, so a snapshot that
+        // cannot be read leaves that window covered by nothing at all — the same
+        // failure the delivery callback reports, and it gets the same answer (a
+        // re-walk) rather than an empty list that a caller cannot tell from "no
+        // changes". JIT staleness handling (§9.0) is still the backstop.
         report(new Error(`the watch snapshot could not be read, so no catch-up ran: ${String(err)}`));
+        for (const listener of gapListeners) {
+          listener(`the watch snapshot could not be read: ${String(err)}`);
+        }
         return { kind: 'changed', paths: [] };
       }
     },

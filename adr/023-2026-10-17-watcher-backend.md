@@ -111,10 +111,14 @@ one subscription, which on macOS is one FSEvents stream, which is what the field
 say (D158).
 
 Three things were measured before they were written, and one of them was a defect.
-`prune-map.mjs` showed that only an **absolute path** prunes a directory subtree — a glob does
-not, `**/*.png` leaves a *directory* named `icons.png` watched — so the ignore list is
-`stateDir` and `.git` only, and scope stays in the event filter, where a mistake costs a
-discarded event rather than a missed one. `catchup.mjs` showed the window is real (a file
+`prune-map.mjs` showed which forms prune a directory subtree: an absolute path and the bare
+string that resolves to one do, a glob does only when it names the directory (`**/node_modules/**`
+prunes, `**/node_modules` does not), and a glob aimed at a *file* extension does not prune a
+*directory* of that name at all — `**/*.png` left a directory called `icons.png` watched. That
+last one is why the ignore list is `stateDir` and `.git` and nothing else: the forms that
+reliably prune are the ones whose paths mast already knows, and a pattern it would have to
+translate is a pattern whose failure mode is a missing event. Scope therefore stays in the event
+filter, where a mistake costs a discarded event rather than a missed one. `catchup.mjs` showed the window is real (a file
 written between the snapshot and the subscription going live produced no event) and that the
 snapshot pair recovers it (2/2 runs). `path-spelling.mjs` found that **parcel reports the
 canonical spelling whatever it is subscribed with**, so on a root reached through a symlink
@@ -123,8 +127,8 @@ every event failed the scope test — a watch announcing readiness and deliverin
 boundary, with D279's canonicaliser moved to `src/store/paths.ts`; reverting it fails the
 parcel case and leaves the chokidar case green, which is why nothing had caught it before.
 
-Pinned: the real-backend suite in `src/indexer/__tests__/watcher.test.ts` runs through both,
-74 tests, with the counts differing deliberately; `parcel-watcher.test.ts`, 20 tests, drives
+Pinned: the real-backend block in `src/indexer/__tests__/watcher.test.ts` runs through both,
+6 tests each, with the counting expectation differing between them deliberately; `parcel-watcher.test.ts`, 20 tests, drives
 the adapter through an injected API for the states a native module will not produce on demand;
 and `drive-watch.mjs` answers all eight scenarios identically on both backends. Full evidence
 in `proposals/watcher-descriptors/PROPOSAL.md`.
@@ -133,9 +137,11 @@ in `proposals/watcher-descriptors/PROPOSAL.md`.
 `add`/`getWatched` members of the seam; collapse `stop` into `close` and re-measure the exit
 paths D161 and D259 pinned; re-measure the symlink guard before removing it, with a fixture of
 its own; re-run `spikes/s4-parcel/probe.mjs` on nest and n8n against the shipped build. And
-decide what `watched_paths` means on this backend: it reports one subscription where
-`MAST_SPEC.md` §11.4 says "every file and directory under the project root", and on Linux the
-OS still holds one inotify watch per directory beneath it.
+decide what `watched_paths` means on this backend: it reports one subscription where the field's
+own documentation (the `mast_status` section of `MAST_SPEC.md`) says "every file and directory
+under the project root", and on Linux the OS still holds one inotify watch per directory beneath
+it. `MAST_SPEC.md` §11.4, File Watching, is where the backend itself is described, and stage 4
+writes it.
 
 **Stage 4 — the record and the release.** Ledger rows for what this changes and for every guard
 it retires; `MAST_SPEC.md` §11.4 and the state-directory layout; the 0.6.0 CHANGELOG; and the

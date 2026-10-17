@@ -44,6 +44,8 @@ class FakeParcelApi implements ParcelWatcherApi {
 
   /** Set to hold `subscribe` open, so a close can land while it is in flight. */
   subscribeGate: Promise<void> | null = null;
+  /** Set to hold the module load open, so a close can land before anything is called. */
+  loadGate: Promise<void> | null = null;
 
   async writeSnapshot(dir: string, snapshot: string, opts?: ParcelOptions): Promise<string> {
     this.calls.push('writeSnapshot');
@@ -101,6 +103,7 @@ function makeWatcher(overrides: { loadError?: Error; prunePaths?: readonly strin
     snapshotPath: SNAPSHOT,
     prunePaths: overrides.prunePaths ?? [],
     loadApi: async () => {
+      if (api.loadGate !== null) await api.loadGate;
       if (api.loadError !== null) throw api.loadError;
       return api;
     },
@@ -292,10 +295,49 @@ describe('createParcelWatcher — the reconciliation input', () => {
 
     const input = await h.watcher.reconciliation();
 
-    // Empty and reported, never silent: the pass then queues nothing, and JIT
-    // staleness handling (§9.0) is what keeps reads correct.
+    // Empty, because the snapshot is the only thing that could have answered; and a
+    // gap, because a snapshot that cannot be read leaves the window between it and
+    // the subscription covered by nothing at all — the same failure the delivery
+    // callback reports, answered the same way rather than with a list a caller
+    // cannot tell apart from "no changes".
     expect(input).toEqual({ kind: 'changed', paths: [] });
     expect(h.errors.join(' ')).toContain('ENOENT');
+    expect(h.gaps).toHaveLength(1);
+  });
+
+  it('says there is no watch when the subscription never arrived', async () => {
+    const h = makeWatcher();
+    h.api.snapshotError = new Error('the state directory is not writable');
+    await flush();
+
+    // The module has loaded and there is no subscription, which is the state A1 in
+    // the review of `df27550` reported as a set of changes to catch up on. Not the
+    // same answer as a watch that saw nothing.
+    expect(await h.watcher.reconciliation()).toEqual({ kind: 'none' });
+    expect(h.api.since).toEqual([]);
+  });
+
+  it('says there is no watch while the subscription is still in flight', async () => {
+    const h = makeWatcher();
+    let release = (): void => {};
+    h.api.subscribeGate = new Promise<void>((resolve) => { release = resolve; });
+    await flush();
+
+    expect(await h.watcher.reconciliation()).toEqual({ kind: 'none' });
+
+    release();
+    await flush();
+    h.api.eventsSince = [{ path: '/project/a.ts', type: 'update' }];
+    expect(await h.watcher.reconciliation()).toEqual({ kind: 'changed', paths: ['/project/a.ts'] });
+  });
+
+  it('says there is no watch once it has been closed', async () => {
+    const h = makeWatcher();
+    await flush();
+
+    await h.watcher.close();
+
+    expect(await h.watcher.reconciliation()).toEqual({ kind: 'none' });
   });
 
   it('has nothing to add to, and makes no call for it', async () => {
@@ -312,6 +354,22 @@ describe('createParcelWatcher — the reconciliation input', () => {
 });
 
 describe('createParcelWatcher — closing', () => {
+  it('does not subscribe when it is closed while the module is still loading', async () => {
+    let releaseLoad = (): void => {};
+    const h = makeWatcher();
+    h.api.loadGate = new Promise<void>((resolve) => { releaseLoad = resolve; });
+
+    // Closed inside the init's first await, before anything has been called: the
+    // earliest a caller can abandon a watch, and it must leave nothing behind.
+    await h.watcher.close();
+    releaseLoad();
+    await flush();
+
+    expect(h.api.calls).toEqual([]);
+    expect(h.api.unsubscribeCount).toBe(0);
+    expect(h.readyCount()).toBe(0);
+  });
+
   it('unsubscribes once, and reports holding nothing afterwards', async () => {
     const h = makeWatcher();
     await flush();

@@ -240,10 +240,13 @@ watch and has no batch to drop; parcel reports a delivery failure through its su
 | a RegExp | unreliable (matched against a relative path) | — |
 | a RegExp carrying a flag | throws: `RegExp ignore patterns must not have flags` | — |
 
-Only the absolute-path form prunes a directory reliably, and a glob aimed at an extension does not
-prune a *directory* of that name — which is the `icons.png` case mast's own test guards, because the
-walk enters a directory named like a file it would not index. So the mapping passes **absolute paths
-only**: the state directory, and `.git` unless `include_dot_dirs` names it. Everything else stays
+So the forms that prune a directory reliably are the two that name it as a path, and a glob prunes
+only when the pattern names the directory itself. What no form can express is mast's own rule, which
+is per *file*: an entry that suppresses a `.png` file must not touch a directory called `icons.png`,
+and a glob aimed at an extension does exactly that. Measured, `**/*.png` left the directory watched,
+so this particular mistake is not reachable by the glob route — but the two mechanisms are still not
+interchangeable, and only the paths mast already knows are safe to hand over. So the mapping passes
+**absolute paths only**: the state directory, and `.git` unless `include_dot_dirs` names it. Everything else stays
 where it already was, in the event filter — and that is the safe direction, because the two mistakes
 are not equal. An event filter that disagrees costs a discarded event; an ignore list that prunes too
 much costs events mast needed, which is an index that is quietly stale. The filter also distinguishes
@@ -290,6 +293,23 @@ rather than a second walker written beside it. Any error from parcel's delivery 
 a gap: classifying by message would be a string match against a native error, and a spurious re-walk
 costs one walk where a mis-classified lost event costs a stale index.
 
+### Unmeasured, and named as such
+
+The catch-up's cost in the shipped path: what the replay burst becomes once it has been through
+`shouldWatchPath` and the 500 ms debounce, on a real tree at server start. The burst itself is
+measured (stage 1), and the filter's effect on it is not — this is the one figure the rest of this
+proposal would normally carry, and it needs a server started against a freshly cloned repository
+rather than a spike.
+
+The symlink rule (D160) on the parcel event path: `isIgnored`'s symlink check is consulted by
+chokidar's `ignored` predicate, and parcel's event path and its catch-up go through `shouldWatchPath`
+alone. Measured while reviewing `df27550`, this is benign for the cases that were driven — a link to a
+file and a link to a directory outside the root both delivered the *canonical* target and nothing for
+the link or for anything reached through it, and the target is the path the walker indexes too. What
+is not driven: a *dangling* link, and a link whose target is itself inside the project. Both are
+bounded by the same property — the paths a batch is handed are informational and the run rescans the
+manifest — so neither can make the index wrong, which is why this is recorded rather than fixed.
+
 ### What is carried forward, not decided here
 
 - **What `watched_paths` means for this backend.** It reports **1** — one subscription, which on
@@ -305,11 +325,24 @@ costs one walk where a mis-classified lost event costs a stale index.
 
 ### Evidence that the two backends are interchangeable here
 
-- `src/indexer/__tests__/watcher.test.ts` runs its real-backend suite through both: 74 tests, with the
-  backend-parameterised block named `startWatchMode (chokidar)` and `startWatchMode (parcel)`. The two
-  counting expectations differ deliberately and are stated in the test (`HELD_PATHS`).
-- `spikes/s1-open-files/drive-watch.mjs` takes the backend as an argument; all eight scenarios give
-  the same answer on both, byte for byte (`drive-watch.out.txt`, `drive-watch.parcel.out.txt`).
+- `src/indexer/__tests__/watcher.test.ts` runs `startWatchMode`'s own block through both backends,
+  `describe.each` over `['chokidar', 'parcel']`: **6 tests each**, of the file's 76. The counting
+  expectation differs between them deliberately and is stated in the test (`HELD_PATHS`). The other
+  64 are pure (`WatchScheduler`, `shouldWatchPath`, `findUnwatchedEntries`) or drive a fake, and
+  never construct a backend — so the parameterised block is the whole of the parity evidence in the
+  suite, and quoting the file's total as a parity figure would overstate it. Corrected after the
+  review of `df27550`.
+- `spikes/s1-open-files/drive-watch.mjs` takes the backend as an argument and prints what it was
+  given, `watchedPathCount()` at readiness, and one line per scenario. All eight scenario lines are
+  the same on both (`drive-watch.out.txt`, `drive-watch.parcel.out.txt`); the two files differ in
+  their first two lines, and saying "byte for byte" about them was wrong when it was written — the
+  chokidar file also predated the banner, so the pair came from two versions of the script. Both were
+  re-run from one version for this. The count is what makes the pair evidence: on the same tree it is
+  **3** on chokidar (the root as chokidar records it under its parent, `src/`, and `old.ts`) against
+  **1** on parcel, so each file says which backend produced it rather than relying on the argument it
+  printed. The review of `df27550` reported this as 4 against 1; deriving it from the committed
+  output gives 3, because the `.png` and `.txt` in the fixture are ignored by extension and never
+  watched at all — the D158 rule, visible in the count.
 - `src/indexer/__tests__/parcel-watcher.test.ts`, 20 tests, drives the adapter through an injected API
   for the states a native module will not produce on demand: a module that will not load, a snapshot
   that cannot be written, a subscription closed before it goes live, a dropped batch.

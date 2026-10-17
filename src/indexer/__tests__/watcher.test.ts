@@ -623,6 +623,11 @@ describe.each(BACKENDS)('startWatchMode (%s)', (backend) => {
     // Written through the link, which is the spelling a user would use.
     writeFileSync(join(link, 'created-through-the-link.ts'), 'export const l = 1;\n');
 
+    // The 45 s budget is the one the delivery test above argues for, inherited rather
+    // than measured here: this test's own observation is a parcel delivery in the
+    // tens of milliseconds, and the reason the budget is far larger than that is
+    // D064's — a limit tight enough to fail under load asserts a latency the test
+    // never meant to. It is a deliberate copy, not a default (S-12).
     await vi.waitFor(() => {
       expect(batches.flat().some((p) => p.endsWith('created-through-the-link.ts'))).toBe(true);
     }, { timeout: 45_000, interval: 50 });
@@ -1233,5 +1238,59 @@ describe('startWatchMode when the backend says it lost events', () => {
       expect(warnings.join('\n')).toContain('re-walk');
     }, { timeout: 3_000, interval: 10 });
     expect(batches).toEqual([]);
+  });
+});
+
+describe('startWatchMode with a backend that holds no watch', () => {
+  let dir: string;
+  let handles: WatchHandle[];
+
+  beforeEach(() => {
+    dir = tempProjectDir('mast-watch-none-');
+    writeFileSync(join(dir, 'seed.ts'), 'export const seed = 1;\n');
+    handles = [];
+  });
+
+  afterEach(async () => {
+    for (const h of handles) await h.close().catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('queues nothing, and reads nothing, when the backend says it holds no watch', async () => {
+    const fake = new FakeWatcher();
+    fake.watched = {};
+    fake.reconciliation = async (): Promise<ReconciliationInput> => ({ kind: 'none' });
+    const batches: string[][] = [];
+    const ready = new Promise<void>((resolve) => {
+      handles.push(startWatchMode({
+        config: resolveConfig({ projectRoot: dir }),
+        runBatch: async (paths) => { batches.push([...paths]); },
+        onWarn: () => {},
+        debounceMs: 5,
+        settleMs: 0,
+        watcherFactory: () => fake,
+        onReady: resolve,
+      }));
+    });
+
+    fake.emitReady();
+    await ready;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // A backend whose watch failed to start must not be read as a backend that
+    // watched and saw nothing: the pass queues nothing either way, but only one of
+    // the two means the index is being kept up.
+    expect(batches).toEqual([]);
+  });
+
+  it('refuses a backend name it does not know rather than choosing one', () => {
+    expect(() => startWatchMode({
+      config: resolveConfig({ projectRoot: dir }),
+      runBatch: async () => {},
+      onWarn: () => {},
+      // Reachable from JavaScript and from whatever a CLI passes through: a silent
+      // fallback would watch with the other backend and look like a working watch.
+      backend: 'parcel2' as unknown as 'parcel',
+    })).toThrow(/unknown watch backend/);
   });
 });

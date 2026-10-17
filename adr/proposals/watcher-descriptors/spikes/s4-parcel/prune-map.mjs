@@ -83,10 +83,8 @@ await probe('absolute state dir', [join(ROOT, 'mast-state')]);
 await probe('**/*.png  (directory-named bug?)', ['**/*.png']);
 await probe('**/.git  (dot directory)', ['**/.git']);
 await probe('a RegExp (no flags)', [/\/mast-state\//]);
-try {
-  await probe('a RegExp with /i', [/MAST-STATE/i]);
-} catch (err) {
-  console.log(`a RegExp with /i${' '.repeat(24)} -> THREW ${String(err).split('\n')[0]}`);
-}
+// Throws rather than matching, and `probe` catches that itself — which is the
+// finding: a flag on a RegExp ignore entry is rejected outright by the wrapper.
+await probe('a RegExp with /i', [/MAST-STATE/i]);
 
 rmSync(ROOT, { recursive: true, force: true });

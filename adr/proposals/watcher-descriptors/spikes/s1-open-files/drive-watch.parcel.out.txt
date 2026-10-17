@@ -1,4 +1,5 @@
 backend: parcel
+watched_path_count: 1
 change an existing .ts -> batch
 create a new .ts -> batch
 change the new .ts -> batch
