@@ -193,6 +193,9 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 ├── index.json               # Index metadata: last_indexed, file_count, schema_version
 ├── file_manifest.json       # {path: mtime} snapshot from last index run
 ├── structure.lock              # Advisory write lock for coarse writers (index, mast_reindex, manifest)
+├── watch-snapshot           # The file watch's own bookmark, in the event source's format. Meaningless
+                           # after a restart and overwritten at every start; it is what lets the watch
+                           # report the files written while the subscription was being established (§11.4)
 └── graph.db                 # Knowledge graph, chunks, and FTS5 index (SQLite, WAL mode)
 ```
 
@@ -3936,26 +3939,40 @@ tree does not change under the server and the fd cost buys nothing.
 Behaviour:
 
 - **Readiness is announced.** The watcher starts *after* the MCP transport is
-  accepting calls, and chokidar's initial scan runs with `ignoreInitial: true`
-  — correct, because the startup ladder has already indexed the tree, but it
-  means a file created before that scan completes is treated as pre-existing
-  and fires **no event at all**. When the scan finishes, `mast serve` writes
+  accepting calls, and the backend delivers only what changes from the moment it
+  subscribes — it does not replay files that already existed, which is correct
+  because the startup ladder has already indexed the tree. What that leaves is a
+  window of its own: a file written while the subscription is being established
+  fires **no event at all**. So the watch writes a snapshot of the event source
+  (`watch-snapshot`) before subscribing, asks that snapshot what changed once the
+  subscription is live, and queues the answer — a handful of paths rather than a
+  second walk. A settle period follows (1 s), and then `mast serve` writes
   `[mast] watch: watching for changes` to stderr, once. Before this existed
   (D061) silence covered three different states — watching, not watching yet,
   and watcher failed to start — because only the failure paths wrote anything.
   A tool or operator that must not miss a change waits for this line.
-- A chokidar watcher covers `file_extensions` under the project root,
-  respecting `exclude_patterns` **and the state directory itself** — watching
-  the state dir would self-trigger on every index write. A dot directory that
-  `include_dot_dirs` does not name is not watched, matching the walk. A file
-  of any other extension is not watched at all: chokidar holds one open file
-  for every file it watches, for as long as the server runs, so the server's
-  cost in open files is the number of files it indexes and not the number
-  under the root. A symbolic link below the root is not watched either,
-  whatever it points at, because the walk follows none (D160); the root
-  itself may be a link. Until D158 only the
-  events were filtered, and every file under a watched directory was held
-  open (1,026 for this repository's 219 indexed files).
+- The watch is **one subscription over the project root** (`@parcel/watcher`;
+  ADR 023), covering `file_extensions` and respecting `exclude_patterns` **and
+  the state directory itself** — watching the state dir would self-trigger on
+  every index write. A dot directory that `include_dot_dirs` does not name is not
+  watched, matching the walk. Events for files the index would never read are
+  discarded by the same rules the walk applies, so a `.png` change starts no run.
+  The state directory and `.git` are pruned at the backend, which is the only
+  place mast's rules can be expressed before an event arrives. A symbolic link
+  below the root is neither indexed nor followed (D160), and the subscription
+  does not follow links. A project root that is itself a link is still the
+  project: the root is canonicalised once before anything compares it (D282).
+  What the whole tree costs is one OS watch rather than one per path, which is
+  what D158 needed: measured on n8n's 32,760 files, 17,182 OS watches and 9.2
+  minutes to ready became one open file and 2 seconds.
+- **A dropped batch is re-walked.** The backend reports lost events through the
+  subscription's error callback — on FSEvents, that the file system must be
+  re-scanned. Any error there means the batch is not to be trusted, so the events
+  are dropped rather than half-applied and the project is walked, every in-scope
+  file queued for one incremental run. A snapshot that cannot be read at the
+  catch-up gets the same treatment. Measured: a subscription made within about
+  half a minute of a large write answers with a burst of creates and those
+  errors, and with neither on the same tree at thirty seconds or older.
 - Events are debounced (~500ms) and coalesced: rapid saves of one file collapse
   to a single entry; distinct files within the window share one batch.
 - Each batch runs the existing **incremental indexer** (§7.1) (acquiring
@@ -3971,9 +3988,9 @@ Behaviour:
 - **Degradation:** watcher construction failure (EMFILE, permissions) or
   runtime watcher errors log a warning and the server keeps serving without
   watch. `--watch` can never take down MCP serving.
-- Shutdown: on stdin close, SIGTERM or SIGINT the watcher's work stops and the server
-  exits once an index run in flight has finished; the OS watches are left open (D161). A
-  second signal exits 1 at once (D259).
+- Shutdown: on stdin close, SIGTERM or SIGINT the watcher is closed — no batch starts, one in
+  flight is waited for, and the subscription is released — and the server exits once an index
+  run in flight has finished. A second signal exits 1 at once (D259).
 
 ---
 
@@ -4048,7 +4065,7 @@ TypeScript (Node.js LTS). Rationale:
 | Locking | `proper-lockfile` | PID-based advisory lock; set `stale: 10000` (10s) to handle abrupt container exits |
 | CLI | `commander` | Standard TS CLI |
 | File walking | `fast-glob` | Glob pattern support for `exclude_patterns` |
-| File watching | `chokidar` | Powers `mast serve`'s watcher (§11.4, default on; `--no-watch` opts out) |
+| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4, default on; `--no-watch` opts out) |
 | Token counting | `@anthropic-ai/tokenizer` | Counts `tokens_returned`/`tokens_full_file_upper_bound` for `_stats` (§14.5) |
 | Identifiers | `uuid` | Per-`mast serve`-session `session_id` for metrics attribution |
 
@@ -4085,7 +4102,7 @@ packages/mast/
 │   ├── indexer/
 │   │   ├── index.ts                 # orchestrates the single indexing pass (§7.1)
 │   │   ├── walker.ts                # file discovery, exclude pattern matching, manifest diff
-│   │   ├── watcher.ts               # chokidar-backed `mast serve` watcher (§11.4)
+│   │   ├── watcher.ts               # `@parcel/watcher`-backed `mast serve` watcher (§11.4)
 │   │   └── import-resolver.ts       # tsconfig paths + pnpm workspace resolution (§13.7)
 │   ├── graph/
 │   │   ├── db.ts                    # better-sqlite3 + Kysely connection, schema init

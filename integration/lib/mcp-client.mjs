@@ -13,7 +13,7 @@ export async function callMcpTool(installRoot, workingDir, tool, args) {
 
   const transport = new StdioClientTransport({
     command: process.execPath,
-    // `--no-watch` because `serve` watches by default as of 2026-09-03: a chokidar watcher over
+    // `--no-watch` because `serve` watches by default as of 2026-09-03: a file watcher over
     // a 26k-file corpus would reindex underneath a running scenario and make its assertions
     // nondeterministic. The harness drives indexing explicitly, step by step.
     // NO positional argument. `mast serve` (`src/cli/serve.ts`) registers `--state-dir`,
@@ -44,7 +44,7 @@ export async function listMcpTools(installRoot, workingDir) {
   const { StdioClientTransport } = await import(require.resolve('@modelcontextprotocol/sdk/client/stdio.js'));
   const transport = new StdioClientTransport({
     command: process.execPath,
-    // `--no-watch` because `serve` watches by default as of 2026-09-03: a chokidar watcher over
+    // `--no-watch` because `serve` watches by default as of 2026-09-03: a file watcher over
     // a 26k-file corpus would reindex underneath a running scenario and make its assertions
     // nondeterministic. The harness drives indexing explicitly, step by step.
     // NO positional argument. `mast serve` (`src/cli/serve.ts`) registers `--state-dir`,
@@ -138,7 +138,7 @@ export async function openMcpSession(installRoot, workingDir, serveArgs = []) {
      * The string is `serve`'s watcher-ready line (`src/mcp/server.ts`, via `startWatchMode`'s
      * `onReady`). Coupling a test to a log line is normally the wrong move — CLAUDE.md §5.6 —
      * and the exception is exact: this line IS the readiness contract for an out-of-process
-     * observer, because chokidar's initial scan finishes long after the MCP transport starts
+     * observer, because the watch's subscription goes live long after the MCP transport starts
      * accepting calls and there is no other way to observe it. It replaces a fixed sleep that
      * was flaky under load (D061).
      */

@@ -53,9 +53,9 @@ export async function runScenario(scenario, ctx) {
         const args = step.serve.args ?? [];
         log(`  step ${i}: serve ${args.join(' ') || '(defaults)'}`);
         session = await openMcpSession(installRoot, workingDir, args);
-        // `mast serve` accepts MCP calls before its watcher is delivering events: chokidar's
-        // initial scan runs after the transport connects, and with `ignoreInitial: true` a file
-        // created inside that window is treated as pre-existing and fires nothing. A scenario
+        // `mast serve` accepts MCP calls before its watcher is delivering events: the
+        // subscription goes live after the transport connects and delivers only what changes
+        // from then on, so a file created inside that window fires nothing. A scenario
         // that mutates too early therefore tests nothing and reports FAIL — observed exactly
         // that, passing alone and failing after the 26k-file n8n scenario, purely from load.
         // This waits for the server's own readiness line rather than sleeping for a guess
@@ -74,7 +74,7 @@ export async function runScenario(scenario, ctx) {
       } else if (step.mcpCall !== undefined) {
         const via = session !== null ? 'session' : 'one-shot';
         log(`  step ${i}: mcpCall ${step.mcpCall.tool} (${via})`);
-        // `retry` exists because a watcher's effect is asynchronous BY DESIGN: chokidar debounces,
+        // `retry` exists because a watcher's effect is asynchronous BY DESIGN: the watcher debounces,
         // the batch takes `structure.lock`, and the reindex takes as long as it takes. A fixed
         // sleep would either be flaky or slow, and — worse — a sleep long enough to be safe
         // would hide a watcher that had regressed to "eventually, after 30s". Polling an
@@ -153,7 +153,7 @@ export async function runScenario(scenario, ctx) {
       steps,
     };
   } finally {
-    // A `mast serve` left running holds a chokidar watcher and keeps the harness alive; a
+    // A `mast serve` left running holds a file watcher and keeps the harness alive; a
     // scenario that throws mid-session must not leak one into the next scenario's working copy.
     if (session !== null) await session.close().catch(() => {});
   }
