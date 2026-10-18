@@ -2403,7 +2403,12 @@ function emitCallEdges(
       : {}),
   };
 
-  for (const site of collectCallSites(bodyNode, paramsNode)) {
+  const sites = collectCallSites(bodyNode, paramsNode);
+  // A function passed as an argument is read a second time with the parameters
+  // the declaration it is passed to writes for it (R-25). Only when there are
+  // any: the walk is the one the loop below makes otherwise.
+  const callbackParameters = callbackParametersIn(env, sites, names);
+  for (const site of callbackParameters.size === 0 ? sites : collectCallSites(bodyNode, paramsNode, callbackParameters)) {
     const { call } = site;
     const isConstruction = nodeType(call) === 'new_expression';
     const parsed = isConstruction ? parseConstructed(call) : parseCallee(call);
@@ -3470,8 +3475,16 @@ const NESTED_CLASS_TYPES = new Set(['class_declaration', 'abstract_class_declara
  * each one changes on the way down, see {@link CallSite}. It does not descend
  * into a parameter's decorators, which `emitDecoratorEdges` reads as a scope
  * of their own.
+ *
+ * `callbackParameters` gives the parameters a function nested in the body
+ * takes from the declaration the call around it reaches (R-25), by the node of
+ * that function; `callbackParametersIn` is what finds them.
  */
-function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = null): CallSite[] {
+function collectCallSites(
+  bodyNode: SyntaxNode,
+  paramsNode: SyntaxNode | null = null,
+  callbackParameters: ReadonlyMap<number, readonly (string | null)[]> = new Map(),
+): CallSite[] {
   const sites: CallSite[] = [];
   const consider = (node: SyntaxNode, ownThis: boolean, nestedParams: ReadonlyMap<string, string | null>): void => {
     const t = nodeType(node);
@@ -3486,7 +3499,16 @@ function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = 
       innerOwnThis = true;
     } else if (NESTED_FUNCTION_TYPES.has(t)) {
       innerOwnThis = ownThis || t !== 'arrow_function';
-      innerParams = new Map([...nestedParams, ...declaredParams(node)]);
+      const declared = new Map([...nestedParams, ...declaredParams(node)]);
+      // A parameter the function does not annotate is what the declaration of
+      // the function it is passed to writes for it (R-25): the two parameter
+      // lists are matched by position. A parameter that declares a type of its
+      // own keeps it, and a name this function does not declare is not bound.
+      const supplied = callbackParameters.get(node.id);
+      if (supplied !== undefined) {
+        for (const [name, type] of bindCallbackParameters(node, supplied, declared)) declared.set(name, type);
+      }
+      innerParams = declared;
     } else if (t === 'call_expression' || t === 'new_expression') {
       sites.push({ call: node, ownThis, nestedParams });
     }
@@ -3547,6 +3569,204 @@ function declaredParamNames(fn: SyntaxNode): Set<string> {
     for (const name of pattern === null ? [] : namesBoundBy(pattern)) names.add(name);
   }
   return names;
+}
+
+/**
+ * The parameters a declaration writes, in the order a call gives arguments to
+ * them, or null when two declarations of one name write different ones.
+ */
+type WrittenParameters = readonly SyntaxNode[] | null;
+
+/** What a file's own declarations write for their parameters, and the names it imports. */
+interface FileDeclarations {
+  /** By the name a call reaches the declaration by: `withTool`, `Runner.runAll`, `Runnable.each`. */
+  readonly parameters: ReadonlyMap<string, WrittenParameters>;
+  readonly imported: ReadonlySet<string>;
+}
+
+const fileDeclarations = new WeakMap<Tree, FileDeclarations>();
+
+/**
+ * What the file `at` is written in declares, by the name a call reaches each
+ * declaration. Read once per parse: every call site that passes a function asks
+ * for it.
+ */
+function declarationsOfFile(at: SyntaxNode): FileDeclarations {
+  const known = fileDeclarations.get(at.tree);
+  if (known !== undefined) return known;
+  const topLevel = nodeChildren(at.tree.rootNode);
+  const parameters = new Map<string, WrittenParameters>();
+  for (const node of topLevel) {
+    const declaration = topLevelDeclaration(node);
+    if (declaration !== null) recordWrittenParameters(declaration, parameters);
+  }
+  const read: FileDeclarations = {
+    parameters,
+    imported: new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]),
+  };
+  fileDeclarations.set(at.tree, read);
+  return read;
+}
+
+/** The parameters `declaration` writes, recorded under the name a call reaches it by. */
+function recordWrittenParameters(declaration: SyntaxNode, into: Map<string, WrittenParameters>): void {
+  const t = nodeType(declaration);
+  if (t === 'function_declaration' || t === 'generator_function_declaration' || t === 'function_signature') {
+    recordParameters(declaration.childForFieldName('name')?.text ?? null, declaration.childForFieldName('parameters'), into);
+    return;
+  }
+  if (t === 'lexical_declaration' || t === 'variable_declaration') {
+    const declarator = findChildByType(declaration, 'variable_declarator');
+    const value = declarator?.childForFieldName('value') ?? null;
+    // An annotation on the constant is what a call of it sees, and says the
+    // parameters itself; only a function written as the value is read here.
+    if (declarator === null || value === null || !isFunctionValue(value) || findChildByType(declarator, 'type_annotation') !== null) return;
+    recordParameters(declarator.childForFieldName('name')?.text ?? null, value.childForFieldName('parameters'), into);
+    return;
+  }
+  if (t === 'class_declaration' || t === 'abstract_class_declaration') {
+    const name = declaration.childForFieldName('name')?.text;
+    const body = declaration.childForFieldName('body') ?? findChildByType(declaration, 'class_body');
+    if (name === undefined || body === null) return;
+    for (const member of nodeNamedChildren(body)) {
+      const mt = nodeType(member);
+      const isMethod = mt === 'method_definition' || METHOD_SIGNATURE_TYPES.has(mt);
+      if (!isMethod || nodeChildren(member).some((child) => nodeType(child) === 'get' || nodeType(child) === 'set')) continue;
+      recordParameters(`${name}.${member.childForFieldName('name')?.text ?? ''}`, member.childForFieldName('parameters'), into);
+    }
+    return;
+  }
+  if (t === 'interface_declaration') {
+    const name = declaration.childForFieldName('name')?.text;
+    if (name === undefined) return;
+    for (const member of interfaceMethodsOf(declaration)) {
+      recordParameters(`${name}.${member.childForFieldName('name')?.text ?? ''}`, member.childForFieldName('parameters'), into);
+    }
+  }
+}
+
+function recordParameters(name: string | null, list: SyntaxNode | null, into: Map<string, WrittenParameters>): void {
+  if (name === null || list === null) return;
+  // An overload set or two merged declarations of one name may write different
+  // parameters: neither is read, rather than one that may not be the one called.
+  if (into.has(name)) {
+    into.set(name, null);
+    return;
+  }
+  into.set(name, writtenParameters(list));
+}
+
+/** The parameters of a parameter list, in the order arguments are given to them. */
+function writtenParameters(list: SyntaxNode): readonly SyntaxNode[] {
+  const parameters: SyntaxNode[] = [];
+  for (const param of nodeNamedChildren(list)) {
+    // A `this` parameter takes no argument, and anything else in the list is
+    // not a parameter (a comment).
+    if (isThisParameter(param)) continue;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    parameters.push(param);
+  }
+  return parameters;
+}
+
+/**
+ * The parameters a callback written at `param` has, by position: `param` is
+ * annotated with a function type, and each parameter of that type names one
+ * class, or null. A parameter the type gives no class — a union, an array, a
+ * type parameter with no constraint — is null, and so is one destructured.
+ */
+function callbackParameterTypes(param: SyntaxNode): readonly (string | null)[] | null {
+  const annotation = findChildByType(param, 'type_annotation');
+  const written = annotation === null ? undefined : typesIn(annotation)[0];
+  if (written === undefined || nodeType(written) !== 'function_type') return null;
+  const list = written.childForFieldName('parameters');
+  if (list === null) return null;
+  const types: (string | null)[] = [];
+  for (const each of nodeNamedChildren(list)) {
+    if (!PARAMETER_TYPES.has(nodeType(each))) continue;
+    const pattern = each.childForFieldName('pattern') ?? findChildByType(each, 'identifier');
+    types.push(pattern !== null && nodeType(pattern) === 'identifier' ? annotationTypeName(each) : null);
+  }
+  return types;
+}
+
+/**
+ * The parameters of `fn` that the call it is passed to gives a type, as name
+ * to type: the function's own parameter list and the function type the
+ * declaration writes, matched by position. A parameter that writes a type of
+ * its own keeps it, and one destructured binds no name.
+ */
+function bindCallbackParameters(
+  fn: SyntaxNode,
+  supplied: readonly (string | null)[],
+  declared: ReadonlyMap<string, string | null>,
+): [string, string][] {
+  const bound: [string, string][] = [];
+  // Only a name this function declares, and only one it does not annotate.
+  const take = (pattern: SyntaxNode | null, type: string | null): void => {
+    if (pattern === null || nodeType(pattern) !== 'identifier' || type === null) return;
+    if (declared.get(pattern.text) !== null) return;
+    bound.push([pattern.text, type]);
+  };
+  // `x => …` writes its one parameter in place of a list.
+  const single = fn.childForFieldName('parameter');
+  if (single !== null) {
+    take(single, supplied[0] ?? null);
+    return bound;
+  }
+  const list = fn.childForFieldName('parameters');
+  let position = 0;
+  for (const param of list === null ? [] : nodeNamedChildren(list)) {
+    // A `this` parameter takes no argument.
+    if (isThisParameter(param)) continue;
+    const at = position++;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    take(param.childForFieldName('pattern') ?? findChildByType(param, 'identifier'), supplied[at] ?? null);
+  }
+  return bound;
+}
+
+/**
+ * The parameters each function passed as an argument is given by the
+ * declaration the call reaches, by the node of that function (R-25).
+ *
+ * Only a declaration of this file is read. Another file's parameter list is
+ * not in the tree this pass has, and a call whose declaration is not here binds
+ * nothing: no edge rather than one guessed from a name. A call written with a
+ * type argument, through a chain, or with a spread is not read either — its
+ * positions are not the ones written.
+ */
+function callbackParametersIn(
+  env: LocalTypeEnvironment,
+  sites: readonly CallSite[],
+  names: ScopeNames,
+): ReadonlyMap<number, readonly (string | null)[]> {
+  const bound = new Map<number, readonly (string | null)[]>();
+  for (const site of sites) {
+    const { call } = site;
+    if (nodeType(call) !== 'call_expression') continue;
+    const list = call.childForFieldName('arguments');
+    if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) continue;
+    const written = typesIn(list);
+    if (!written.some(isFunctionValue) || written.some((each) => nodeType(each) === 'spread_element')) continue;
+    const parsed = parseCallee(call);
+    if (parsed === null || parsed.through !== undefined) continue;
+    const resolved = resolveCallSite(env, site, parsed, names);
+    if (resolved === null || resolved.through !== undefined || resolved.importModule !== undefined) continue;
+    const file = declarationsOfFile(call);
+    // A name the file imports is the module's declaration, and is not read here.
+    const root = resolved.callee.split('.')[0] ?? resolved.callee;
+    if (file.imported.has(root)) continue;
+    const parameters = file.parameters.get(resolved.callee);
+    if (parameters === undefined || parameters === null) continue;
+    for (const [position, argument] of written.entries()) {
+      if (!isFunctionValue(argument)) continue;
+      const parameter = parameters[position];
+      const types = parameter === undefined ? null : callbackParameterTypes(parameter);
+      if (types !== null && types.some((type) => type !== null)) bound.set(argument.id, types);
+    }
+  }
+  return bound;
 }
 
 /** The parameters in a parameter list: name to annotated type, or null. */

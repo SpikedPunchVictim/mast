@@ -9,6 +9,17 @@ Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which 
 wrong and what output it gave. The index schema is versioned apart from the package, and only
 0.5.0 changed it (see below).
 
+## [Unreleased]
+
+### Added
+
+- **A callback parameter with no annotation is read from the declaration it is passed to.**
+  `withTool(t, (x) => x.run())` stores the call to `Tool.run` when `withTool` declares
+  `done: (t: Tool) => void`: a parameter the function writes no type for takes the one the
+  callee writes for the argument at that position. The declaration has to be in the same file.
+  Another file's parameter list is not in the tree the extractor has, so those calls store no
+  edge rather than a guessed one (D314).
+
 ## [0.6.0] - 2026-10-18
 
 **The file watcher is one subscription over your project, where it used to be one OS watch per

@@ -44,6 +44,14 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the callback parameters (D314): all four.** `shapes` gains the new
+`callback-parameter` package — 28 agreeing `POTENTIAL_CALL` pairs and 5 `PARENT_OF`, with 3
+`lacks` by design: a callee in another module, a generic callee's type parameter and a union
+annotation. `mast` gains 34 pairs, all calls among the extractor's new helpers. `packages/core`
+moved no scored pair. `packages/cli` gains 4, `lacks -> agree`, each a call written inside a
+callback passed to a method of a class in the same file. Nothing that agreed was lost and
+nothing is newly wrong on any of the four.
+
 **Regenerated 2026-10-18 at `0e73344` for 0.6.0: all four.** `mast` and `shapes` were compared
 against the cards they replace. `shapes` passed: nothing that agreed was lost and nothing was
 newly wrong. Its delta is the two shape packages the resolver work added — `this-constant` (three

@@ -1,7 +1,9 @@
 # callback-parameters — L7, the parameter whose type the caller says
 
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
-2026-10-18). No code written. This file states the design and the evidence it rests on.
+2026-10-18). Stage 1 (D) landed for declarations in the same file on 2026-10-18 — see "What landed"
+below, which records why no storage was needed for it and what the cross-file half still needs. This
+file states the design and the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -97,6 +99,30 @@ to know what the arrow's property is.
 F2), needs no schema decision, and is deleted with its row. If a later stage needs to query by
 parameter type, that is the evidence F3 asks for and does not have yet. `CURRENT_SCHEMA_VERSION`
 does not move for this work.
+
+## What landed on 2026-10-18
+
+Stage 1's **same-file half**, as D314, pinned by `callback-parameter-edges.test.ts` and the
+`callback-parameter` package in `fixtures/resolver-shapes`.
+
+The extractor has no store: `extractEdges` is given one file's tree and nothing else. A
+declaration in that file is therefore read directly (`declarationsOfFile`, once per parse), and
+`callbackParametersIn` matches each function-valued argument to the parameter at its position.
+`collectCallSites` seeds that function's parameters through `bindCallbackParameters`, by position
+and only where the function writes no type of its own. **No storage was needed for this half**, so
+F1's `params` key is not written yet. Writing it without a reader would be unpaid-for code; it
+belongs to the cross-file increment, which is the increment that can read it — at write time, in
+`populate.ts`, where the DB is open and where `through` chains and `receiverAwaited` are already
+settled.
+
+Measured on the four baselines (the accepted cards are the ones committed with D314): `shapes` +28
+agreeing `POTENTIAL_CALL`, +5 `PARENT_OF`, 3 `lacks` by design; `mast` +34, all among the new
+helpers; `packages/core` unchanged; `packages/cli` +4 `lacks -> agree`. Nothing lost, nothing
+newly wrong.
+
+Not read by this half, and named in D314's row: a declaration in another file, a type parameter
+the callee infers (G/V/N-generic, out of scope), a union or object-type annotation, a destructured
+or defaulted callback parameter, and `Promise.then` (P).
 
 ## Instrumentation and bars
 
