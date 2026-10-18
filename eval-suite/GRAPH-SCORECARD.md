@@ -39,22 +39,33 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
-**Regenerated 2026-10-17 for 0.6.0, for `mast` and `shapes` only.** Both were compared against their
+**Regenerated 2026-10-17 for 0.6.0: all four.** `mast` and `shapes` were compared against their
 predecessors first and both passed: nothing that agreed was lost and nothing was newly wrong. On
 `mast` the delta was exactly three added files (`src/indexer/parcel-watcher.ts`, `src/store/paths.ts`,
-`src/__tests__/comment-citations.ts`), nothing removed.
+`src/__tests__/comment-citations.ts`), nothing removed. The two n8n cards went through the
+experiment described below before they were replaced.
 
-The two n8n baselines were **not** regenerated, because their comparison could not be made and the
-reason is not the scorecard's. A prepared corpus is needed for them and none was on this machine, so
-`9d9e9bf9` was materialised from a checkout that had it — and the program the reference then built
-differs from the one behind the 2026-10-15 baselines by 42 files (`core`) and 5 (`cli`). `compare`
-refuses over that, correctly. What the run did surface, and what has to be settled before those two
-can be regenerated: **14 `POTENTIAL_CALL` edges in `packages/cli` that agreed now disagree** — 13
-stored at a target the compiler puts elsewhere, one no longer scored; `agree` falls 23,141 to 23,127,
-`wrong` rises 0 to 13, `lacks` holds at 1,069. Whether the resolver moved or the reference did is not
-established, and the experiment that would settle it is a scorecard from the build at `v0.5.0` over
-this same prepared corpus. Regenerating a baseline over unexplained `wrong` keys would accept them,
-which is the one thing this check exists to prevent.
+The two n8n baselines were regenerated too, but only after the question the first run raised was
+settled, so their cards are the last to be replaced rather than the first.
+
+The prepared corpus is `9d9e9bf9` again, and its `corpus_hash` is **identical** to the 2026-10-15
+cards'. What differs is the reference: the compiler program holds 9,475 files against 9,480
+(`cli`) and 3,006 against 3,048 (`core`). D203's rule refuses that comparison, and the run
+surfaced what the refusal was protecting: **14 `POTENTIAL_CALL` edges in `packages/cli` that
+agreed now disagreed** — 13 stored at a target the compiler puts elsewhere, one no longer scored;
+`agree` 23,141 to 23,127, `wrong` 0 to 13, `lacks` held at 1,069.
+
+The experiment that settles it is the build at `v0.5.0` over the same corpus, scored with the same
+scorecard. It answers cleanly: **the program is the same one — `program_files_hash`
+`d289ad40…` on both sides — and so is the result.** The v0.5.0 build scores 23,127 agree and the
+same 13 wrong; the 0.6.0 build scores 23,127 and 13. `compare` between the two passes, with
+nothing lost and nothing newly wrong. The moves were the reference's, not the resolver's, and the
+0.5.0 cards are not comparable to any run on this machine — the same refusal, with the same
+numbers, comes back for the v0.5.0 build as for the release build. So both n8n baselines were
+regenerated from the release build's index over `n8n-ref`. `n8n-cli`'s card now carries those 13
+`wrong` keys by name, which is what the baseline is for: they are a property of this reference,
+identical under both builds, and any later run is measured against them rather than being allowed
+to re-discover them as new.
 
 `fixtures/resolver-shapes/` is a corpus of shapes the call resolver gets wrong, one
 directory under `packages/` for each. The three real corpora had none of them stored as a

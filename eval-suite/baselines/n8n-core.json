@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-15T16:03:29.605Z",
+  "ran_at": "2026-10-18T01:11:46.687Z",
   "typescript": "5.9.3",
-  "label": "0.5.0 release (graph code as at 65159e1)",
+  "label": "0.6.0 build (2c3c8da), n8n 9d9e9bf9 packages/core",
   "root": "n8n-ref",
   "tsconfig": "packages/core/tsconfig.json",
   "prefix": "packages/core/",
@@ -170,12 +170,12 @@
   ],
   "tsconfig_files": 246,
   "corpus_hash": "198b715210b0497e0055446c9b802e30e539d7ece7fe5f2653f11ee9d10f0273",
-  "program_source_files": 3048,
-  "program_files_hash": "51c5c98b1e83b5a7dbe02987c574dbd97ac2be94e273ec8881962539ec0c316d",
+  "program_source_files": 3006,
+  "program_files_hash": "9ef490a504580b5d46afb170bd4809371ac5c9a001e99d72fcfdc10d3b65f003",
   "repeated_symbol_rows": 0,
   "repeated_symbol_keys": {},
-  "wall_ms": 4006,
-  "peak_rss_mb": 798
+  "wall_ms": 4348,
+  "peak_rss_mb": 721
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 62,
@@ -2026,6 +2026,13 @@
     "packages/core/src/nodes-loader/lazy-package-directory-loader.ts:LazyPackageDirectoryLoader.loadAll > packages/@n8n/backend-common/src/logging/logger.ts:Logger.debug",
     "packages/core/src/nodes-loader/package-directory-loader.ts:PackageDirectoryLoader.loadAll > packages/@n8n/backend-common/src/logging/logger.ts:Logger.debug"
    ],
+   "extra": [],
+   "unjudged": []
+  },
+  "edge: RE_EXPORTS (one edge per marker)": {
+   "agree": [],
+   "wrong": [],
+   "lacks": [],
    "extra": [],
    "unjudged": []
   },
