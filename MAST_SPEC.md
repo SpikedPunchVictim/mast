@@ -3135,12 +3135,18 @@ from a parameter annotated with one type (`function f({ repo }: Ctx)`), is read 
 same way from that type. The extractor writes the call out with the chain it stands
 for; nothing more is stored, and the walk is the one above.
 
+A constant set from a cast is the type the cast names: `const x = e as C; x.m()`
+stores `C.m`, placed by the same file evidence a written annotation gets
+(resolution `cast_type`). The cast is the evidence — the compiler names `C`'s member
+whatever `e` was declared as. A cast to a union, to `any` or `unknown`, to a
+primitive, or to a name with no declaration stores no edge (R-21).
+
 No edge is stored through a `let` or a `var`, which may hold something else at the
 call; through a constant that is annotated, which has the type the annotation says
 (`const q: Base = this.sub()`), or that has a JSDoc `@type` before its declaration
 or before its value (D188); through a name with a default, a rest, an element of an
 array pattern, or a name under a computed or a quoted key; through a value of another
-form (a conditional, `a ?? b`, a cast, a call of a function); through a destructured
+form (a conditional, `a ?? b`, a call of a function); through a destructured
 parameter annotated with an intersection (D187); or for `(await t).m()` on such a
 name (D185). The name the expression starts at has to be the same declaration where
 the call is as where the constant is: the expression is read where the call is, and a

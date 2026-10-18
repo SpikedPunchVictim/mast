@@ -3554,6 +3554,7 @@ const CHAIN_ROOT_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set<CallerReso
   'new_expression',
   'static_method',
   'return_type',
+  'cast_type',
 ]);
 
 /**
@@ -3631,6 +3632,14 @@ const MAX_LOCAL_SOURCES = 4;
 function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: LocalSource, method: string, names: ScopeNames, depth: number): ResolvedCall | null {
   if (depth >= MAX_LOCAL_SOURCES) return null;
   const value = unwrapValue(source.value);
+  // `const x = e as C`: the declaration states the constant's type, so the
+  // call is on a `C` however `e` was typed (R-21). `as any` and a cast to a
+  // union, an anonymous type or a primitive state no class to read.
+  const cast = castTypeName(value);
+  if (cast !== null) {
+    const through = source.path.map((member) => ({ member }));
+    return { callee: `${cast}.${method}`, resolution: 'cast_type', ...(through.length === 0 ? {} : { through }) };
+  }
   const t = nodeType(value);
   const parsed = t === 'identifier' || t === 'this' ? { receiver: value.text, method } : parseReceiver(value, method);
   if (parsed === null) return null;
@@ -3967,6 +3976,25 @@ const JSDOC_CAST = /@(?:type|satisfies)\b/;
  * it before the statement). Any comment with the tag counts, and the type it
  * names is not read: no edge is better than one to the class of `a`.
  */
+/**
+ * The name a TypeScript cast states, for `const x = e as C` (R-21): the type
+ * node the grammar writes last, when it is a single identifier that names
+ * something. `as any`, `as unknown`, a primitive and a union state no one class,
+ * and a qualified `ns.C` is a namespace rule rather than this one.
+ */
+function castTypeName(node: SyntaxNode): string | null {
+  if (nodeType(node) !== 'as_expression') return null;
+  const type = node.namedChildren[node.namedChildren.length - 1];
+  if (type === undefined || nodeType(type) !== 'type_identifier') return null;
+  return UNCASTABLE_TYPES.has(type.text) ? null : type.text;
+}
+
+/** The names a cast to them says nothing about what the value is a member of. */
+const UNCASTABLE_TYPES: ReadonlySet<string> = new Set([
+  'any', 'unknown', 'never', 'string', 'number', 'boolean', 'object', 'symbol', 'bigint',
+  'void', 'undefined', 'null', 'Function', 'Object',
+]);
+
 function isJsDocCast(node: SyntaxNode): boolean {
   if (nodeType(node) !== 'parenthesized_expression' || !javaScriptTrees.has(node.tree)) return false;
   let at: SyntaxNode = node;

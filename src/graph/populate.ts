@@ -1684,6 +1684,9 @@ async function resolveCallTarget(
     case 'field_type':
     case 'parameter_type':
     case 'new_expression':
+    // `const x = e as C` states the type as an annotation does, so the name is
+    // placed by the same file evidence (R-21).
+    case 'cast_type':
       // toName is `TypeName.methodName` — the receiver's type must be
       // file-scoped first, then the qualified method name resolved within
       // that file (or its re-export chain). No edge when `typeName` has no

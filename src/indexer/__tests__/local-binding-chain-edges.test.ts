@@ -369,3 +369,44 @@ export function cycle(m: Maker): void { const a: any = b; const b = a2; const a2
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// R-21 (L9-CAST). `const x = e as C` states the constant's type: the compiler
+// names C's member, and the s68 diagnosis measured 124 such pairs with no edge
+// in mast. The cast was not unwrapped, so the constant had no source to read.
+// ---------------------------------------------------------------------------
+describe('a constant set from a TypeScript cast (R-21)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('cast-constant');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is read as the type the cast names', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import { Other } from './types.js';
+export function fromUnknown(e: unknown): void { const x = e as Other; x.run(); }
+export function fromACastOfACast(e: unknown): void { const x = e as unknown as Other; x.run(); }
+export async function awaited(e: unknown): Promise<void> { const x = (await e) as Other; x.run(); }
+export function toAUnion(e: unknown): void { const x = e as Other | undefined; x!.run(); }
+export function toAPrimitive(n: unknown): void { const x = n as number; x.toFixed(); }
+export function toAnUnsafeCast(h: unknown): void { const y = h as any; y.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/use.ts:fromUnknown -> src/types.ts:Other.run',
+        'POTENTIAL_CALL src/use.ts:fromACastOfACast -> src/types.ts:Other.run',
+        'POTENTIAL_CALL src/use.ts:awaited -> src/types.ts:Other.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+});

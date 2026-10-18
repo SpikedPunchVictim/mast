@@ -866,6 +866,15 @@ export type CallerResolution =
    * type `f` declares it returns, with any members read on the way.
    */
   | 'return_type'
+  /**
+   * `const x = e as C`: a constant whose declaration states its type with
+   * TypeScript's cast. The cast is the evidence — the compiler names `C`'s
+   * member whatever `e` was typed as — so the edge is `C.method`, placed by
+   * the file evidence a written annotation gets. A cast to a union, a
+   * primitive or a type written with a name that has no declaration is not
+   * read (R-21).
+   */
+  | 'cast_type'
   | 'same_file'
   /**
    * Additive (Stage 1.2, `mast index --checker`): the tree-sitter heuristic
