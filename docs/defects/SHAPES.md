@@ -167,7 +167,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281, D283, D285, D287, D293, D298, D300, D301, D302, D305.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281, D283, D285, D287, D293, D298, D300, D301, D302, D305, D308.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -262,7 +262,7 @@ the code and confirm — stays first.
 
 ## S-05 — Two producers of one value, drifting apart
 
-**Instances**: D014, D016, D023, D024, D043, D066, D072, D074, D076, D077, D079, D080, D089, D113, D122, D125, D126, D130, D133, D138, D155, D176, D190, D204, D207, D221, D224, D230, D234, D253, D254, D268, D278, D295, D296. **Rung**: **promoted in part — see below.**
+**Instances**: D014, D016, D023, D024, D043, D066, D072, D074, D076, D077, D079, D080, D089, D113, D122, D125, D126, D130, D133, D138, D155, D176, D190, D204, D207, D221, D224, D230, D234, D253, D254, D268, D278, D295, D296, D307. **Rung**: **promoted in part — see below.**
 
 The same quantity computed in two places, by two authors, drifting apart. Renamed from "two
 implementations of one statistic" when D023 arrived: the value that disagreed there was a **file

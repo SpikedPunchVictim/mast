@@ -21,7 +21,11 @@ import { getImportResolver } from '../../indexer/import-resolver.js';
  */
 export class TypeScriptExtractor implements LanguageExtractor {
   readonly language = 'typescript';
-  readonly extensions = ['.ts', '.tsx', '.js', '.jsx'] as const;
+  // `.mjs`/`.cjs` are not in `DEFAULT_FILE_EXTENSIONS`, so a project opts into
+  // them; without them here, naming one made every such file a parse error
+  // ("No extractor registered for extension"), which is a worse answer than
+  // "not indexed" (D181).
+  readonly extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'] as const;
 
   extract(src: string, filePath: string, fileMtime: number, options: ExtractorOptions): FileExtraction {
     const extension = extname(filePath);
@@ -1548,7 +1552,10 @@ export function chunkId(filePath: string, startLine: number): string {
 
 /** Determine language from extension. */
 export function languageFromExt(ext: string): Language {
-  return ext === '.js' || ext === '.jsx' ? 'javascript' : 'typescript';
+  // A module file is JavaScript: `checkJs` semantics apply to it as they do to a
+  // `.js` one, and the rules that depend on that (a JSDoc cast, a member a
+  // `this.name = …` declares) were being skipped for it (D181).
+  return ext === '.js' || ext === '.jsx' || ext === '.mjs' || ext === '.cjs' ? 'javascript' : 'typescript';
 }
 
 /**
