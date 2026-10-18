@@ -2,8 +2,9 @@
 
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
-written and read — see "What landed" below. Stages A, E, P and O remain. This file states the design
-and the evidence it rests on.
+written and read — and stage 2 (A) landed the same day as D315, reading the element type an array
+method's receiver writes. Stages E, P and O remain. This file states the design and the evidence it
+rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -133,6 +134,27 @@ Measured against the 0.6.0 cards: `shapes` +29 agreeing `POTENTIAL_CALL`, +5 `PA
 Not read yet, and named in D314's row: a type parameter the callee infers (G/V/N-generic, out of
 scope), a union or object-type annotation, a destructured or defaulted callback parameter, and
 `Promise.then` (P).
+
+**In an array method's callback (A, R-26), as D315.** `elementCallbackTypes` reads the element type
+the receiver's annotation writes — the same four forms `elementTypeOf` reads (R-27) — for a
+parameter, a field or a constructor parameter property, and binds the function passed at argument 0
+for the methods whose first callback parameter is one element (the `forEach`/`map`/`filter`/`some`/
+`every`/`find` family and `sort`). `reduce` is excluded, because its first parameter is the
+accumulator and a call may pass an initial value of another type; `Map.forEach` and `Set.forEach`
+are excluded because their first parameter is the stored value, which is E's type argument.
+
+The rule runs *before* the resolved callee, and the measurement is why: `xs: Array<T>` binds the
+receiver to the head name `Array`, so the call resolves to `Array.map` — a name no file in the
+corpus declares — and the declaration the call "reaches" is the library's. The same ordering is
+what lets `this.tools.forEach(…)` and `readonly Tool[]` be read, since the first resolves through
+the field member and the second resolves at all only by element.
+
+Measured on the four cards: `shapes` +6 agreeing `POTENTIAL_CALL`, one `lacks` by design
+(`Set<Tool>.forEach`); `mast` +3 agreeing; n8n `packages/core` and `packages/cli` moved no scored
+pair. The n8n sweep explains the zero rather than leaving it unexplained: its element callbacks are
+on call results (`this.resourceRegistry.getAll().map((registered) => registered.getResourceUrl())`)
+or on arrays of strings, whose element names no class — two of the cases A's own section already
+names as the second hop it does not reach.
 
 ## Instrumentation and bars
 

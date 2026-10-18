@@ -22,6 +22,14 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   helper, a method of an imported class and an imported interface's method all resolve. A chain
   from the parameter (`x.make().run()`) still stores nothing, because what the first call
   returns is not known here (D314).
+- **A callback parameter passed to an array method takes the array's element type.**
+  `tools.forEach((t) => t.run())` stores the call to `Tool.run` when `tools` is a `Tool[]`,
+  `readonly Tool[]`, `Array<Tool>` or `ReadonlyArray<Tool>` — the four forms the element rule
+  already reads for `tools[i]` and `for (const t of tools)` — whether the array is a parameter, a
+  field or a constructor parameter property. It covers the methods whose first callback
+  parameter is one element (`forEach`, `map`, `filter`, `some`, `every`, `find`, `sort` and their
+  relatives). `reduce` is left alone, because its first parameter is the accumulator, and so is
+  a `Set` or `Map`, whose first parameter is a value no annotation here names (D315).
 
 ## [0.6.0] - 2026-10-18
 

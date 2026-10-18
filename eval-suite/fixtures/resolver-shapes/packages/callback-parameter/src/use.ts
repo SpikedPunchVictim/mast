@@ -40,3 +40,26 @@ function twoCallbacks(a: (t: Tool) => void, b: (t: Other) => void): void { a(new
 export function annotatedWins(): void { twoCallbacks((t) => t.run(), (t: Other) => t.run()); }
 
 export function aHolder(h: Holder): void { withTool(h.tool, (t) => t.run()); }
+
+// An array method's callback parameter takes the element type the receiver's
+// annotation writes, in each of the four written array forms (R-26).
+export function fromAParameter(tools: Tool[]): void { tools.forEach((t) => t.run()); }
+export function aReadonlyParameter(tools: readonly Tool[]): void { tools.some((t) => t.run() !== undefined); }
+export function anArrayOfName(tools: Array<Tool>): void { tools.every((t) => t.run() !== undefined); }
+export function aReadonlyArrayOfName(tools: ReadonlyArray<Tool>): void { tools.find((t) => t.run() !== undefined); }
+
+// A field and a constructor parameter property are the other two places the
+// element type is written.
+export class Toolbox {
+  tools: Tool[] = [];
+  each(): void { this.tools.forEach((t) => t.run()); }
+}
+
+export class ToolBag {
+  constructor(private readonly tools: Tool[]) {}
+  each(): void { this.tools.forEach((t) => t.run()); }
+}
+
+// No edge: a Set's callback parameter is the value it holds, which is the type
+// argument E carries and this reads nowhere (R-22).
+export function aSet(tools: Set<Tool>): void { tools.forEach((t) => t.run()); }

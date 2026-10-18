@@ -3831,6 +3831,16 @@ function callbackParametersIn(
     if (!written.some(isFunctionValue) || written.some((each) => nodeType(each) === 'spread_element')) continue;
     const parsed = parseCallee(call);
     if (parsed === null || parsed.through !== undefined) continue;
+    // An array method's declaration is the library's, so it is never one this
+    // build stores, and `xs: Array<T>` binds the receiver to the head name
+    // `Array` first. The element type the annotation writes is what the first
+    // parameter of the function passed takes (R-26).
+    const elementTypes = elementCallbackTypes(env, site, parsed, names);
+    const elementArgument = written[0];
+    if (elementTypes !== null && elementArgument !== undefined && isFunctionValue(elementArgument)) {
+      bound.set(elementArgument.id, elementTypes);
+      continue;
+    }
     const resolved = resolveCallSite(env, site, parsed, names);
     if (resolved === null || resolved.through !== undefined) continue;
     const file = declarationsOfFile(call);
@@ -3858,6 +3868,40 @@ function callbackParametersIn(
     }
   }
   return { bound, deferred };
+}
+
+/**
+ * The array methods whose first callback parameter is one element of the
+ * receiver, as `Array.prototype` declares them: `xs.forEach((x) => …)` gives
+ * `x` the element type. `reduce` is deliberately absent — its first parameter
+ * is the accumulator, and a call may pass an initial value of another type.
+ * `Map.forEach` is absent too: its first parameter is the map's value, which
+ * is the type argument E carries and this reads nowhere (R-22).
+ */
+const ELEMENT_CALLBACK_METHODS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'forEach', 'map', 'some', 'sort', 'toSorted']);
+
+/**
+ * The parameter types an array method's callback takes from the receiver, or
+ * null when the call is not one: `tools.forEach((t) => …)` makes its first
+ * parameter one element of `tools` (R-26). Only a receiver whose element type
+ * is written on it — a parameter, a field or a constructor parameter property
+ * of an array type (R-27) — and only where no local or nested parameter of the
+ * name shadows it.
+ */
+function elementCallbackTypes(
+  env: LocalTypeEnvironment,
+  site: CallSite,
+  parsed: ParsedCallee,
+  names: ScopeNames,
+): readonly (string | null)[] | null {
+  const { receiver, method } = parsed;
+  if (receiver === null || parsed.element === true || parsed.constructed !== undefined || parsed.through !== undefined) return null;
+  if (!ELEMENT_CALLBACK_METHODS.has(method)) return null;
+  const root = receiver.split('.')[0] ?? receiver;
+  if (site.ownThis && root === 'this') return null;
+  if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+  const element = env.elementOf(receiver);
+  return element === null ? null : [element.type];
 }
 
 /**

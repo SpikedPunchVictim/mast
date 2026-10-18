@@ -44,6 +44,15 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the element callback parameters (D315): all four.** Measured against
+the cards of the D314 commit. `shapes` gains 6 agreeing `POTENTIAL_CALL` pairs — the four written
+array forms, plus a field and a constructor parameter property — and one `lacks` by design
+(`Set<Tool>.forEach`, whose first callback parameter is the stored value, which is E's type
+argument). `mast` gains 3 agreeing. `packages/core` and `packages/cli` moved no scored pair; the
+sweep behind that zero finds element callbacks on call results
+(`this.resourceRegistry.getAll().map(…)`) or on arrays of strings, both outside the rule. Nothing
+that agreed was lost, and nothing is newly wrong on any of the four.
+
 **Regenerated 2026-10-18 for the callback parameters (D314): all four.** Measured against the
 cards of `7f3c207`, `shapes` gains 29 agreeing `POTENTIAL_CALL` pairs and 5 `PARENT_OF`, with 2
 `lacks` by design (a generic callee's type parameter and a union annotation); `mast` gains 52,

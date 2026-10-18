@@ -63,6 +63,15 @@ export class LocalTypeEnvironment {
   }
 
   /**
+   * The element type written for `receiver` (`xs: Foo[]` → `Foo`), or null.
+   * An array method's callback parameter is one element of what it is called
+   * on (R-26).
+   */
+  elementOf(receiver: string): { readonly type: string; readonly resolution: CallerResolution } | null {
+    return this.elementTypes.get(receiver) ?? null;
+  }
+
+  /**
    * The element of `receiver`, as `resolveCall` reads the receiver itself:
    * `xs[i].m()` and `for (const x of xs) x.m()` are calls on `Foo.m`.
    */
