@@ -129,7 +129,7 @@ applies by name.
 
 ## S-03 — A number that travelled through prose
 
-**Instances**: D008, D017, D018, D141, D054, D270, D271. **Rung**: brief.
+**Instances**: D008, D017, D018, D141, D054, D270, D271, D289. **Rung**: brief.
 
 A figure enters a plan, a comment, or a summary; it is then re-quoted, reasoned from, and built on,
 without anyone returning to the artifact it came from. D008's "~2 MB page cache" was wrong by 8×
@@ -613,3 +613,25 @@ builds a project root from `mkdtemp` hands the code a path its own canonicaliser
 to a check yet because the shape's instances are all in the *production* call sites, and "canonicalise
 before comparing" has no machine-decidable statement at the level of a whole file; each fix so far has
 been to stop having two spellings in the comparison rather than to tolerate both.
+
+---
+
+## S-14 — An edit that leaves a copy of the text it replaced
+
+**Instances**: D288. **Rung**: brief — a candidate shape on its first instance.
+
+When a paragraph is rewritten, the hunk that adds the new sentence can leave a fragment of the old
+one behind, and the result still parses as prose: the orphan reads as an emphasis or a summary line
+rather than as debris. The diff is where it would be obvious, but a diff reviewed for its *claim* is
+read for the changed lines, not as the paragraph they joined. D288's orphan was the second half of a
+sentence that had already completed one line above it, and it outlived the reviews that checked the
+regex it describes.
+
+> **Ask**: for every comment, doc paragraph or message this change rewrote, read the passage end to
+> end as a reader would, not the changed lines alone. Does every line advance exactly one sentence,
+> or is one a leftover from the version before?
+
+**Not promoted, and why**: the decidable half — a comment line whose text recurs within one line of
+itself — was scanned over the 194 files of the release diff and found five legitimate adjacent pairs
+for the one defect (D288). A check at that sensitivity would need a prose model to separate
+`schema_version` from `index_schema_version`, so it stays a review question.

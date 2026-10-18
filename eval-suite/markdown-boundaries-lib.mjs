@@ -18,7 +18,6 @@
  * with no text, which made a bare `##` nothing at all. Only the line is read here, never
  * the text, so the closing `#` run that D245 and D256 settled on the chunker's side is
  * not restated.
- * D245 and D256 settled on the chunker's side is not restated.
  */
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]|$)/;
 // Up to three SPACES: a tab counts as four columns in CommonMark, which makes indented code.

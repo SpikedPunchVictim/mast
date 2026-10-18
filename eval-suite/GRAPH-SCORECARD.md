@@ -39,7 +39,7 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
-**Regenerated 2026-10-18 for 0.6.0, for `mast` and `shapes` only.** Both were compared against their
+**Regenerated 2026-10-17 for 0.6.0, for `mast` and `shapes` only.** Both were compared against their
 predecessors first and both passed: nothing that agreed was lost and nothing was newly wrong. On
 `mast` the delta was exactly three added files (`src/indexer/parcel-watcher.ts`, `src/store/paths.ts`,
 `src/__tests__/comment-citations.ts`), nothing removed.
