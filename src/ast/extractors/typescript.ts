@@ -3651,6 +3651,13 @@ type WrittenParameters = readonly SyntaxNode[] | null;
 interface FileDeclarations {
   /** By the name a call reaches the declaration by: `withTool`, `Runner.runAll`, `Runnable.each`. */
   readonly parameters: ReadonlyMap<string, WrittenParameters>;
+  /**
+   * The type an `Event<X>`-typed member hands the listener it is called with,
+   * by the name a call reaches the member by: `Emitter.onEvent` → `[Tool]`
+   * (R-22). Another file's member has no entry: the type argument is stored
+   * nowhere yet.
+   */
+  readonly events: ReadonlyMap<string, readonly (string | null)[]>;
   readonly imported: ReadonlySet<string>;
 }
 
@@ -3666,16 +3673,71 @@ function declarationsOfFile(at: SyntaxNode): FileDeclarations {
   if (known !== undefined) return known;
   const topLevel = nodeChildren(at.tree.rootNode);
   const parameters = new Map<string, WrittenParameters>();
+  const events = new Map<string, readonly (string | null)[]>();
   for (const node of topLevel) {
     const declaration = topLevelDeclaration(node);
-    if (declaration !== null) recordWrittenParameters(declaration, parameters);
+    if (declaration === null) continue;
+    recordWrittenParameters(declaration, parameters);
+    recordEventTypes(declaration, events);
   }
   const read: FileDeclarations = {
     parameters,
+    events,
     imported: new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]),
   };
   fileDeclarations.set(at.tree, read);
   return read;
+}
+
+/**
+ * The type each `Event<X>`-typed member declares for its listener, recorded
+ * under the name a call reaches the member by (R-22). Only `Event` is read:
+ * its call signature hands the listener one `X`, and another generic name makes
+ * no claim this resolver can check.
+ */
+function recordEventTypes(declaration: SyntaxNode, into: Map<string, readonly (string | null)[]>): void {
+  const t = nodeType(declaration);
+  if (t !== 'class_declaration' && t !== 'abstract_class_declaration' && t !== 'interface_declaration') return;
+  const name = declaration.childForFieldName('name')?.text;
+  const body = declaration.childForFieldName('body') ?? findChildByType(declaration, t === 'interface_declaration' ? 'interface_body' : 'class_body');
+  if (name === undefined || body === null) return;
+  for (const member of nodeNamedChildren(body)) {
+    const mt = nodeType(member);
+    if (mt !== 'public_field_definition' && mt !== 'property_signature') continue;
+    const memberName = member.childForFieldName('name')?.text;
+    const listener = eventListenerType(findChildByType(member, 'type_annotation'));
+    if (memberName === undefined || listener === null) continue;
+    into.set(`${name}.${memberName}`, [listener]);
+  }
+  if (t === 'interface_declaration') return;
+  // A constructor parameter property is a member too.
+  for (const member of nodeNamedChildren(body)) {
+    if (nodeType(member) !== 'method_definition' || member.childForFieldName('name')?.text !== 'constructor') continue;
+    const params = member.childForFieldName('parameters');
+    for (const param of params === null ? [] : nodeNamedChildren(params)) {
+      if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
+      const paramName = findChildByType(param, 'identifier')?.text;
+      const listener = eventListenerType(findChildByType(param, 'type_annotation'));
+      if (paramName !== undefined && listener !== null) into.set(`${name}.${paramName}`, [listener]);
+    }
+  }
+}
+
+/**
+ * The one class an `Event<X>` annotation names for the listener, or null.
+ * `Event<Tool | Other>` names two, `Event<Tool[]>` none, and a type parameter
+ * says nothing the resolver can place.
+ */
+function eventListenerType(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  const written = typesIn(annotation)[0];
+  if (written === undefined || nodeType(written) !== 'generic_type') return null;
+  if (written.childForFieldName('name')?.text !== 'Event') return null;
+  const args = written.childForFieldName('type_arguments');
+  const only = args === null ? [] : typesIn(args);
+  if (only.length !== 1) return null;
+  const listener = instanceNameOf(only[0], false);
+  return listener === null || listener.includes(UNION_SEPARATOR) ? null : listener;
 }
 
 /** The parameters `declaration` writes, recorded under the name a call reaches it by. */
@@ -3851,9 +3913,17 @@ function callbackParametersIn(
     // Two declarations of the name in this file write parameters neither of which
     // may be the one called: no binding at all, not a deferred one.
     if (parameters === null) continue;
+    // A member this file declares `Event<X>` hands the listener passed at the
+    // first position one `X` (R-22). A member of another file keeps no type
+    // argument, so only a member declared here is read.
+    const listener = parameters === undefined && resolved.importModule === undefined ? file.events.get(resolved.callee) : undefined;
     for (const [position, argument] of written.entries()) {
       if (!isFunctionValue(argument)) continue;
       if (parameters === undefined) {
+        if (listener !== undefined && position === 0) {
+          bound.set(argument.id, listener);
+          continue;
+        }
         // The declaration is another file's: the call is written for that file's
         // row to place, and stores no edge when it names no class (R-25).
         deferred.set(argument.id, {

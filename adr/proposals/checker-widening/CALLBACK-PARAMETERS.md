@@ -2,9 +2,9 @@
 
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
-written and read — and stage 2 (A) landed the same day as D315, reading the element type an array
-method's receiver writes. Stages E, P and O remain. This file states the design and the evidence it
-rests on.
+written and read — stage 2 (A) landed the same day as D315, and stage 3 (E) as D316, which reads an
+`Event<X>` listener in the same file only. Stages P and O remain. This file states the design and
+the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -155,6 +155,24 @@ pair. The n8n sweep explains the zero rather than leaving it unexplained: its el
 on call results (`this.resourceRegistry.getAll().map((registered) => registered.getResourceUrl())`)
 or on arrays of strings, whose element names no class — two of the cases A's own section already
 names as the second hop it does not reach.
+
+**The listener of an `Event<X>` member (E, R-22), as D316 — the same-file half only.**
+`recordEventTypes` reads the type argument off the member's own annotation (a field, an interface
+property signature or a constructor parameter property) once per parse, and `callbackParametersIn`
+binds the listener's first parameter to it.
+
+The cross-file half is **not** what this file's plan says it is, and the difference is worth
+recording rather than discovering later. The section above says the type argument can ride on the
+`TYPED_AS` edge's `member` metadata because `edges.context` is JSON. It cannot: `insertMemberTypes`
+normalises every `TYPED_AS` record into `member_types` columns, and `insertEdgesReportingUnresolved`
+explicitly skips `TYPED_AS`, so no raw record with the argument survives the write. Carrying it for
+a member declared in another file therefore needs a `type_args` column on `member_types` — a schema
+bump, which is the user's decision and has not been taken. Cross-file `Event<X>` stays unread, and
+D316's row names it.
+
+Measured: `shapes` +5 agreeing `POTENTIAL_CALL` (the five positive shapes), nothing wrong or newly
+lacking; `mast` +9, the new code's own calls; n8n `packages/core` and `packages/cli` moved no scored
+pair, because that corpus declares no `Event<X>` member.
 
 ## Instrumentation and bars
 

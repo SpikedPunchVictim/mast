@@ -44,6 +44,12 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the `Event<X>` listener (D316): all four.** `shapes` gains 5
+agreeing `POTENTIAL_CALL` pairs, the five positive shapes of the new `event-listener` package, and
+nothing is newly wrong or newly lacking. `mast` gains 9, all from the new code's own calls.
+`packages/core` and `packages/cli` moved no scored pair: that corpus declares no `Event<X>` member.
+Nothing that agreed was lost on any of the four.
+
 **Regenerated 2026-10-18 for the element callback parameters (D315): all four.** Measured against
 the cards of the D314 commit. `shapes` gains 6 agreeing `POTENTIAL_CALL` pairs — the four written
 array forms, plus a field and a constructor parameter property — and one `lacks` by design

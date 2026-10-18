@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-18T18:55:34.398Z",
+  "ran_at": "2026-10-18T19:08:59.487Z",
   "typescript": "5.9.3",
-  "label": "R-26 element callback parameters, n8n cli",
+  "label": "R-22 Event listener parameters, n8n cli",
   "root": "n8n-ref",
   "tsconfig": "packages/cli/tsconfig.json",
   "prefix": "packages/cli/",
@@ -1781,8 +1781,8 @@
    "method packages/cli/src/modules/insights/database/entities/insights-raw.ts:InsightsRaw.type": 1,
    "method packages/cli/src/modules/source-control.ee/source-control-preferences.service.ee.ts:SourceControlPreferencesService.sourceControlPreferences": 1
   },
-  "wall_ms": 30130,
-  "peak_rss_mb": 1029
+  "wall_ms": 23955,
+  "peak_rss_mb": 1150
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 4965,

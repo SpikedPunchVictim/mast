@@ -30,6 +30,13 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   parameter is one element (`forEach`, `map`, `filter`, `some`, `every`, `find`, `sort` and their
   relatives). `reduce` is left alone, because its first parameter is the accumulator, and so is
   a `Set` or `Map`, whose first parameter is a value no annotation here names (D315).
+- **A listener passed to an `Event<X>` member takes the event's type.**
+  `this.onEvent((e) => e.run())` stores the call to `Tool.run` when `onEvent` is declared
+  `Event<Tool>`: `Event`'s call signature hands the listener one `X`, so the member's own
+  annotation names the callback parameter's type. It reads a field, an interface property and a
+  constructor parameter property declared in the same file. A member declared in another file is
+  not read yet: what it writes is stored nowhere, and carrying the type argument needs a column
+  the member table does not have, which is a schema decision (D316).
 
 ## [0.6.0] - 2026-10-18
 
