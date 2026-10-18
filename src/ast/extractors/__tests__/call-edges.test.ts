@@ -886,11 +886,11 @@ describe('extractEdges — a call through a namespace import', () => {
     `)).toEqual([]);
   });
 
-  it('stores nothing for a call of a member of something the namespace holds', () => {
+  it('reads a call of a member of something the namespace holds as a call on that name', () => {
     expect(calls(`
       import * as dom from './dom';
       export function go(): void { dom.Widget.create(); }
-    `)).toEqual([]);
+    `)).toEqual(['go -> ./dom:Widget.create (static_method)']);
   });
 
   it('stores nothing for `new a.B()` when `a` is a named import', () => {

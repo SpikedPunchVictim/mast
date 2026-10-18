@@ -2693,8 +2693,14 @@ the indexer.
 11. **Calls through a namespace import.** `import * as dom from './dom'; dom.append()` →
     `append` as `./dom` exports it, as `import { append } from './dom'; append()` is
     (stored with `resolution` `import`), and `new dom.Widget()` as `new Widget()` is
-    (`construction`). A local or a parameter called `dom` is not the namespace, and there
-    is then no edge by this rule.
+    (`construction`). A member read after the name is a name the module exports, and the
+    call is on it (R-24): `dom.Widget.create()` is `Widget.create` of that module (a
+    static method), `new dom.Widget().build()` and `const w = new dom.Widget();
+    w.build()` are `Widget.build`, and `dom.holder.tool.run()` is the chain from the
+    constant `holder` the module exports (`resolution` `static_method`, placed by the
+    namespace's module). A first member that is called or awaited is the module's
+    function, and a chain from what it returns is not read. A local or a parameter
+    called `dom` is not the namespace, and there is then no edge by this rule.
 12. **Calls through a namespace another file exports.** `import { dom } from './index';
     dom.append()`, where `index` has `export * as dom from './dom'` or `import * as dom
     from './dom'; export { dom }` (under that name or another) → `append` as `./dom`
@@ -3116,8 +3122,8 @@ the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>(
 not read. A computed member (`a[k]`) whose array writes no element type (below), a
 call of anything but a member or a function named where it is called
 (`a.b()().m()`, `(x ? f : g)().m()`), an `await` of what the chain starts at, a
-chain that starts at a namespace import, and a receiver declared with a union are
-not read.
+chain that starts at a namespace import whose first member is called or awaited,
+and a receiver declared with a union are not read.
 
 **An element of an array.** `a[i].m()` and `for (const x of xs) x.m()` are calls on
 the element an annotation writes for the array: `xs: Foo[]`, `readonly Foo[]`,

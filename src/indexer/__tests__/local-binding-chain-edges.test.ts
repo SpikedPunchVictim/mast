@@ -542,6 +542,75 @@ function make(): Tool[] { return []; }
 });
 
 // ---------------------------------------------------------------------------
+// R-24 (L9-NS), the half the s68 diagnosis calls NS-H: a chain whose head is a
+// namespace import. `ns.T` read as an annotation already resolved; `ns.Tool.s()`,
+// `new ns.Tool().run()` and `ns.holder.tool.run()` did not, because a chain was
+// not allowed to start at a module and `new ns.X()` named no class to a local.
+// ---------------------------------------------------------------------------
+describe('a chain whose head is a namespace import (R-24)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('namespace-chain');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads the first member as a name of the module and the call as one on it', async () => {
+    writeFiles(dir, {
+      'src/mod.ts': `export class Tool {
+  static create(): Tool { return new Tool(); }
+  run(): void {}
+}
+export class Holder { tool: Tool = new Tool(); }
+export const holder: Holder = new Holder();
+export const flag: Tool = new Tool();
+`,
+      'src/use.ts': `import * as ns from './mod.js';
+export function aStaticMethod(): void { ns.Tool.create(); }
+export function aNewChain(): void { new ns.Tool().run(); }
+export function aNewConstant(): void { const t = new ns.Tool(); t.run(); }
+export function aConstantChain(): void { ns.holder.tool.run(); }
+export function aConstantOfTheModule(): void { ns.flag.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/mod.ts:Holder -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/mod.ts:Tool.create -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aConstantChain -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aConstantOfTheModule -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aNewChain -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aNewChain -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aNewConstant -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aNewConstant -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aStaticMethod -> src/mod.ts:Tool.create',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where the name is not the namespace import at the call', async () => {
+    writeFiles(dir, {
+      'src/mod.ts': `export class Tool { run(): void {} }
+`,
+      'src/use.ts': `import * as ns from './mod.js';
+interface Fake { Tool: { run(): void } }
+export function shadowedByAParameter(ns: Fake): void { ns.Tool.run(); }
+export function shadowedByALocal(): void { const ns = { Tool: { run(): void {} } }; ns.Tool.run(); }
+export function shadowedInACallback(): void { [1].forEach((ns: Fake) => { ns.Tool.run(); }); }
+export function aNameTheModuleDoesNotExport(): void { ns.missing.run(); }
+`,
+    });
+
+    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // R-21 (L9-CAST). `const x = e as C` states the constant's type: the compiler
 // names C's member, and the s68 diagnosis measured 124 such pairs with no edge
 // in mast. The cast was not unwrapped, so the constant had no source to read.

@@ -2521,8 +2521,11 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
       const name = member.childForFieldName('name')?.text ?? null;
       // With no annotation, a field set from `new X()` is an X: what the value
       // `X` constructs, as for a local set that way, and not a type of the name (D206).
+      // `new ns.X()` names a class of another module, which a `this.field`
+      // binding cannot say (R-24), so it says nothing.
       const isAnnotated = findChildByType(member, 'type_annotation') !== null;
-      const type = isAnnotated ? annotationTypeName(member) : constructionIn(member.childForFieldName('value'))?.className ?? null;
+      const constructed = constructionIn(member.childForFieldName('value'));
+      const type = isAnnotated ? annotationTypeName(member) : constructed !== null && constructed.qualifier === undefined ? constructed.className : null;
       if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: isAnnotated ? 'field_type' : 'new_expression', isStatic: isStaticMember(member) });
       // `tools!: Foo[]` also says what `this.tools[i]` and a for-of over it are.
       const element = isAnnotated ? elementTypeOf(findChildByType(member, 'type_annotation')) : null;
@@ -2811,6 +2814,8 @@ interface ParameterSource {
 interface Construction {
   readonly className: string;
   readonly at: SyntaxNode;
+  /** `new ns.X()`: the local name an `import * as` bound, which places `X` (R-24). */
+  readonly qualifier?: string;
 }
 
 /** The names a declaration's own code can declare over the file's. */
@@ -3160,11 +3165,20 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
   return found;
 }
 
-/** `new X()` as a construction, or null for any other expression and for `new a.B()`. */
+/** `new X()` as a construction, and `new ns.X()` as one placed by that namespace import. */
 function constructionIn(value: SyntaxNode | null): Construction | null {
   if (value === null || nodeType(value) !== 'new_expression') return null;
   const ctor = value.childForFieldName('constructor') ?? value.namedChildren[0] ?? null;
-  return ctor !== null && nodeType(ctor) === 'identifier' ? { className: ctor.text, at: value } : null;
+  if (ctor === null) return null;
+  if (nodeType(ctor) === 'identifier') return { className: ctor.text, at: value };
+  // `new ns.X()`: a class named through a namespace import, which is a class of
+  // the module and not of this file (R-24).
+  const object = ctor.childForFieldName('object');
+  const property = ctor.childForFieldName('property');
+  if (nodeType(ctor) === 'member_expression' && object !== null && property !== null && nodeType(object) === 'identifier' && WRITTEN_MEMBER_NAMES.has(nodeType(property))) {
+    return { className: property.text, at: value, qualifier: object.text };
+  }
+  return null;
 }
 
 /**
@@ -3613,6 +3627,18 @@ function resolveCallSite(
   depth = 0,
 ): ResolvedCall | null {
   const { through } = parsed;
+  // `ns.member…m()`: a chain whose head is a namespace import starts at a name
+  // the module exports — a class for a static method, a constant for a value —
+  // and the call is on it (R-24). A first step that is called or awaited is the
+  // module's function, and a chain from what it returns is not read.
+  if (through !== undefined && through.length > 0 && parsed.receiver !== null && parsed.returned !== true && parsed.constructed === undefined && parsed.element !== true) {
+    const module = namespaceReceiver(env, site, parsed.receiver, names);
+    const [first] = through;
+    if (module !== undefined && first !== undefined && first.called !== true && first.awaited !== true) {
+      const rest = through.slice(1).map((step) => withArgumentsRead(env, site, step, names, depth));
+      return { callee: `${first.member}.${parsed.method}`, resolution: 'static_method', importModule: module, ...(rest.length === 0 ? {} : { through: rest }) };
+    }
+  }
   if (through !== undefined) {
     const literal = literalRootOf(site, parsed, through, names);
     if (literal !== null) return resolveThroughLiteral(env, site, parsed.method, literal, names, depth);
@@ -3740,6 +3766,19 @@ function isSameDeclaration(names: ScopeNames, name: string, a: SyntaxNode, b: Sy
   return atA.scope.startIndex === atB.scope.startIndex && atA.scope.endIndex === atB.scope.endIndex;
 }
 
+/**
+ * The module an `import * as` bound `receiver`, when the name is that import
+ * where it is written at `at`: not a local, a nested function's parameter, or
+ * the scope's own parameter, and not `this` in a function of its own.
+ */
+function namespaceReceiver(env: LocalTypeEnvironment, site: CallSite, receiver: string, names: ScopeNames, at: SyntaxNode = site.call): string | undefined {
+  const root = receiver.split('.')[0] ?? receiver;
+  if (receiver !== root) return undefined;
+  if (site.ownThis && root === 'this') return undefined;
+  const isShadowed = visibleDeclaration(names.declarations, root, at) !== null || site.nestedParams.has(root) || names.ownParams.has(root);
+  return isShadowed ? undefined : env.namespaceModule(root);
+}
+
 /** `resolveCallSite` for the receiver as the existing rules read it, before any chain. */
 function resolveReceiver(
   env: LocalTypeEnvironment,
@@ -3750,7 +3789,7 @@ function resolveReceiver(
   depth = 0,
 ): ResolvedCall | null {
   const { receiver, method } = parsed;
-  if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
+  if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names, env, site);
   if (receiver === null) return resolveName(env, method, site.call, names);
   // `a[i].m()` and `for (const x of xs) x.m()`: a call on the element type the
   // array's annotation writes (R-27). A local or a nested function's parameter
@@ -3769,8 +3808,7 @@ function resolveReceiver(
   // `ns.f()` and `new ns.C()` through `import * as ns` name `f` and `C` of the
   // module, as a named import of them would. A local or a parameter called
   // `ns` is not the namespace.
-  const isShadowed = declared !== null || site.nestedParams.has(root) || names.ownParams.has(root);
-  const namespaceModule = receiver === root && !isShadowed ? env.namespaceModule(root) : undefined;
+  const namespaceModule = namespaceReceiver(env, site, receiver, names);
   if (namespaceModule !== undefined) return { callee: method, resolution: 'import', importModule: namespaceModule };
   // `new a.B()` is read through a namespace and through nothing else: the
   // rules below are for a method called on `a`, which `B` is not.
@@ -3782,7 +3820,7 @@ function resolveReceiver(
     if (declared.imported !== null) {
       return { callee: `${declared.imported.exported}.${method}`, resolution: 'static_method', importModule: declared.imported.module };
     }
-    if (declared.constructed !== null) return methodOfConstructed(declared.constructed, method, names);
+    if (declared.constructed !== null) return methodOfConstructed(declared.constructed, method, names, env, site);
     // `(await t).m()` is not read through a constant: what `await` gives is
     // not what the constant holds when that has a `then` (D185).
     return declared.from === undefined || isOnAnAwaited(site.call) ? null : resolveLocalSource(env, site, declared.from, method, names, depth);
@@ -3811,9 +3849,15 @@ function resolveReceiver(
  * `method` of the class a `new` constructed. The class is the name as the
  * `new` reads it, which a local or a parameter can be (D123). A name the file
  * does not know is kept: whether it is a class is settled when the edge is
- * stored.
+ * stored. One named through `import * as ns` is placed in the namespace's
+ * module (R-24).
  */
-function methodOfConstructed({ className, at }: Construction, method: string, names: ScopeNames): ResolvedCall | null {
+function methodOfConstructed(construction: Construction, method: string, names: ScopeNames, env: LocalTypeEnvironment, site: CallSite): ResolvedCall | null {
+  const { className, at, qualifier } = construction;
+  if (qualifier !== undefined) {
+    const module = namespaceReceiver(env, site, qualifier, names, at);
+    return module === undefined ? null : { callee: `${className}.${method}`, resolution: 'new_expression', importModule: module };
+  }
   const classDeclared = visibleDeclaration(names.declarations, className, at);
   if (classDeclared !== null && classDeclared.imported !== null) {
     return { callee: `${classDeclared.imported.exported}.${method}`, resolution: 'new_expression', importModule: classDeclared.imported.module };
@@ -4742,7 +4786,10 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       const annotation = findChildByType(member, 'type_annotation');
       if (annotation !== null) push(name, declaredTypeIn(annotation), { isStatic, isCall: false });
       else {
-        const made = constructionIn(member.childForFieldName('value'))?.className ?? null;
+        // `new ns.X()` names a class of another module, which a member type
+        // stored by name cannot say, so it says nothing (R-24).
+        const construction = constructionIn(member.childForFieldName('value'));
+        const made = construction !== null && construction.qualifier === undefined ? construction.className : null;
         push(name, made === null ? null : { name: made, awaited: false, more: [] }, { isStatic, isCall: false, constructed: true });
       }
     } else if (mt === 'method_definition' && name?.text === 'constructor') {
