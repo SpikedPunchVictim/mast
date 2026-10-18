@@ -252,9 +252,11 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  * at all. Before this change the lock was held for the run's full duration
  * (measured max: 280,782 ms on a 1,335-file corpus — eval/baseline-locks.json),
  * which starved the JIT re-parse path (mcp/staleness.ts, 3 retries x
- * 100 ms) for minutes at a time — directly contradicting MAST_SPEC.md
- * §7.6 Write Locking, whose `structure.lock` covers "coarse writers only"
- * and gives the JIT re-parse path "no `structure.lock` acquisition at all".
+ * 100 ms) for minutes at a time. MAST_SPEC.md §7.6 Write Locking gives that
+ * path "no `structure.lock` acquisition at all" and scopes the lock to the
+ * coarse writers it names — so the hold is correct in what it covers and was
+ * wrong only in how long it covered it, keeping a path that never asks for the
+ * lock waiting behind one that holds it.
  *
  * Narrowing the lock's scope means a JIT re-parse can now interleave BETWEEN
  * phases of an in-flight run. Two invariants keep that safe:

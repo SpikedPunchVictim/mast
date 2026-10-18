@@ -1013,9 +1013,11 @@ state dir (including one indexed over a genuinely empty file set).
 Watching is **on by default** as of 2026-09-03 (§11.4); `--no-watch` opts out and
 is what the SDD container passes (§3). `--watch` is still accepted and selects
 the default, so existing MCP client configurations keep working unchanged. On
-stdin close, SIGTERM or SIGINT the watcher's work stops and the server exits once
-an index run in flight has finished, saying so on stderr; the OS watches are not
-closed, as closing them cost 22 to 25 s on nest (D161). A second SIGTERM or SIGINT
+stdin close, SIGTERM or SIGINT the watcher's work stops, the subscription is
+released — measured on nest at 10 to 13 ms end to end including the exit
+(ADR 023 stage 3), against the 22 to 25 s the per-path chokidar watches cost to
+close (D161) — and the server exits once an index run in flight has finished,
+saying so on stderr. A second SIGTERM or SIGINT
 leaves at once with exit code 1, cutting the run off (D259). A watcher startup failure
 logs a warning and the server continues without watch — which is what makes the
 default safe: it cannot prevent the server from starting.
@@ -3944,10 +3946,11 @@ Behaviour:
   because the startup ladder has already indexed the tree. What that leaves is a
   window of its own: a file written while the subscription is being established
   fires **no event at all**. So the watch writes a snapshot of the event source
-  (`watch-snapshot`) before subscribing, asks that snapshot what changed once the
-  subscription is live, and queues the answer — a handful of paths rather than a
-  second walk. A settle period follows (1 s), and then `mast serve` writes
-  `[mast] watch: watching for changes` to stderr, once. Before this existed
+  (`watch-snapshot`) before subscribing, waits for the subscription to go live,
+  lets a settle period of 1 s pass, and then asks that snapshot what changed and
+  queues the answer — a handful of paths rather than a second walk. Only after
+  that catch-up pass does `mast serve` write `[mast] watch: watching for changes`
+  to stderr, once. Before this existed
   (D061) silence covered three different states — watching, not watching yet,
   and watcher failed to start — because only the failure paths wrote anything.
   A tool or operator that must not miss a change waits for this line.

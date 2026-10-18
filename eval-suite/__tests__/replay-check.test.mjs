@@ -59,12 +59,14 @@ describe('linesOf', () => {
     chainReads: [{ f: 'a.ts', tf: 'b.ts', tn: 'T', tl: 7 }],
   };
   // One changed column per case: the lines must differ, or the replay cannot see it (D134).
-  // Every column of every dumped table is here but `files.mtime` and the four `files` FTS
-  // bounds, which two indexes of one tree measured differently on, and the ids.
+  // Every column of every dumped table is here but the ids, `chunks.file_mtime`, and
+  // `files.mtime` with the four `files` FTS bounds — the last two because two indexes of one
+  // tree measured differently on them (D134).
   const changes = [
     ['the language of a file', 'files', { l: 'markdown' }],
     ['the version that wrote a file', 'files', { w: '0.5.0' }],
     ['the line of a call', 'edges', { cl: 9 }],
+    ['the context of a call', 'edges', { cx: 'other' }],
     ['whether an edge is one of several', 'edges', { oo: 1 }],
     ['an import alias', 'imports', { a: null }],
     ['the name an import is exported as', 'imports', { ea: '["ns"]' }],
@@ -82,17 +84,21 @@ describe('linesOf', () => {
     ['the end of a chunk', 'chunks', { el: 5 }],
     ['a chunk id', 'chunks', { id: 'other' }],
     ['a chunk language', 'chunks', { lg: 'javascript' }],
+    ['the symbol a chunk belongs to', 'chunks', { n: 'h' }],
     ['the symbol name of an FTS row', 'chunkFts', { n: 'h' }],
     ['the text an FTS row indexes', 'chunkFts', { t: 'function h() {}' }],
     ['an identifier index row', 'identifierFts', { i: 'g h' }],
     ['the member a stored type is for', 'memberTypes', { m: 'close' }],
+    ['whether a stored member type was awaited', 'memberTypes', { aw: 1 }],
     ['a stored member type argument', 'memberTypes', { ta: 1 }],
     ['a constant type', 'constantTypes', { ty: 'b.ts:U@7' }],
     // A row whose type was deleted is a row all the same, and reads as itself.
     ['a constant type that has gone', 'constantTypes', { ty: '(a type that is gone)' }],
     ['what makes a constant', 'madeConstants', { mn: 'build' }],
+    ['whether a made constant is exported', 'madeConstants', { x: 0 }],
     ['the member a constant is bound to', 'boundConstants', { m: 'stop' }],
     ['an augmented module', 'moduleAugmentations', { m: './c' }],
+    ['the type an augmentation names', 'moduleAugmentations', { n: 'U' }],
     ['a chain read', 'chainReads', { tn: 'U' }],
   ];
 

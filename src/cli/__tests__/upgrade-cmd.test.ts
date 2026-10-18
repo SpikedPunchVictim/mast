@@ -61,6 +61,23 @@ describe('buildUpgradeReport', () => {
     expect(buildUpgradeReport(FACTS({ latest: { kind: 'version', version: '0.1.0' } }))).toMatch(/up to date|current/i);
   });
 
+  // D297. The refusal branch named every non-OK status as "a bug in mast". A 500 is
+  // the registry failing, and a 403 or 429 is about the caller or the rate, not the
+  // request mast builds — telling a user to file a bug for those sends them to the
+  // wrong place and hides a real outage behind our tracker.
+  it.each([[500], [503], [403], [429]])('does not blame mast for HTTP %i (D297)', (status) => {
+    const out = buildUpgradeReport(FACTS({ latest: { kind: 'refused', status } }));
+
+    expect(out).toContain(`HTTP ${status}`);
+    expect(out).not.toContain('bug in mast');
+  });
+
+  it('names a 406 as the request mast builds being refused (D297)', () => {
+    const out = buildUpgradeReport(FACTS({ latest: { kind: 'refused', status: 406 } }));
+
+    expect(out).toContain('bug in mast');
+  });
+
   it('shows both versions and the command when behind', () => {
     const out = buildUpgradeReport(FACTS());
     expect(out).toContain('0.1.0');
@@ -186,10 +203,22 @@ describe('buildUpgradeReport: a registry that answered', () => {
     expect(out).toContain('406');
   });
 
+  // The request this registry refuses is the 406 below (D265). A 5xx is the registry
+  // failing and must not be reported as ours — it was, because this case used a 500 as
+  // its stand-in for a refusal (D297).
   it('says the unknown version is mast\'s own bug, not something to work around (D265)', async () => {
-    const latest = await fetchLatestFromNpm(async () => REPLY(500, {}));
+    const latest = await fetchLatestFromNpm(async () => REPLY(406, {}));
 
     expect(buildUpgradeReport({ ...FACTS(), latest })).toMatch(/bug in mast/i);
+  });
+
+  it('reports a 500 as the registry failing, with its status (D297)', async () => {
+    const latest = await fetchLatestFromNpm(async () => REPLY(500, {}));
+
+    const out = buildUpgradeReport({ ...FACTS(), latest });
+    expect(out).toContain('500');
+    expect(out).toMatch(/registry failing/i);
+    expect(out).not.toMatch(/bug in mast/i);
   });
 });
 

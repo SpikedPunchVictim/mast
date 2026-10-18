@@ -1321,15 +1321,6 @@ export interface StatusResult {
   readonly indexed_files: number;
   readonly chunk_count: number;
   /**
-   * Files whose on-disk state the index does not reflect: content changed
-   * since it was indexed, plus files present on disk but absent from the index
-   * (never indexed, or lost to a failed run), plus files the index still knows
-   * about that are gone from disk. Produced by `indexer/freshness.ts`
-   * `measureFreshness`, which `mast status` shares — the two surfaces answer
-   * one question and computed it differently until 2026-08-20
-   * (`docs/defects/LEDGER.md` D035).
-   */
-  /**
    * How many OS watches this server's file watch holds — one for the whole project
    * on the current backend — or null when the server answering holds no watch: a
    * `--no-watch` server, a worktree, one whose watcher has stopped, or a one-shot
@@ -1350,6 +1341,15 @@ export interface StatusResult {
    * repository each report their own.
    */
   readonly watched_paths: number | null;
+  /**
+   * Files whose on-disk state the index does not reflect: content changed
+   * since it was indexed, plus files present on disk but absent from the index
+   * (never indexed, or lost to a failed run), plus files the index still knows
+   * about that are gone from disk. Produced by `indexer/freshness.ts`
+   * `measureFreshness`, which `mast status` shares — the two surfaces answer
+   * one question and computed it differently until 2026-08-20
+   * (`docs/defects/LEDGER.md` D035).
+   */
   readonly stale_files: number;
   /** `stale_files` split into the three categories it sums. */
   readonly stale_breakdown: StaleBreakdown;

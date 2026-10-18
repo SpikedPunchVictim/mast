@@ -119,11 +119,17 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
     out.push('Could not reach the npm registry, so the latest version is unknown.',
              `When you do upgrade:  ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
   } else if (f.latest.kind === 'refused') {
-    // D265. The registry answered, so this is not the user's network and not something they can
-    // work around by waiting. Naming it as ours is the difference between a bug report and a
-    // mystery, and the status is the one fact that makes the next occurrence diagnosable.
+    // D265. The registry answered, so this is not the user's network, and the status is the one
+    // fact that makes the next occurrence diagnosable. Which status it is decides who acts:
+    // 406 is this registry refusing the request mast builds (measured, D265) and therefore ours;
+    // 5xx is the registry failing and 401/403/429 are about credentials or rate, so blaming mast
+    // for those sends a report nowhere and hides an outage (D297).
     out.push(`The npm registry answered HTTP ${f.latest.status} to the version lookup, so the latest version is unknown.`,
-             'That is a bug in mast rather than a problem on your machine: the request it builds is one this registry refuses. Please report it.',
+             f.latest.status === 406
+               ? 'That is a bug in mast rather than a problem on your machine: the request it builds is one this registry refuses. Please report it.'
+               : f.latest.status >= 500
+                 ? 'That is the registry failing at its end, not a problem on your machine and not one mast can work around. Try again later.'
+                 : 'The registry refused the request. That is about the request or the caller rather than your network; try again later, and report it if it persists.',
              `When you do upgrade:  ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
   } else if (compareVersions(f.current, f.latest.version) >= 0) {
     out.push(`Up to date — ${f.latest.version} is the latest release.`, '');

@@ -129,7 +129,7 @@ applies by name.
 
 ## S-03 — A number that travelled through prose
 
-**Instances**: D008, D017, D018, D141, D054, D270, D271, D289. **Rung**: brief.
+**Instances**: D008, D017, D018, D141, D054, D270, D271, D289, D303. **Rung**: brief.
 
 A figure enters a plan, a comment, or a summary; it is then re-quoted, reasoned from, and built on,
 without anyone returning to the artifact it came from. D008's "~2 MB page cache" was wrong by 8×
@@ -167,7 +167,7 @@ checked. This is CLAUDE.md §11.6 as a defect rather than as advice.
 
 ## S-04 — A confident claim about code nobody opened
 
-**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281, D283, D285, D287, D293.
+**Instances**: D004, D005, D009, D020, D039, D040, D041, D044, D046, D052, D054, D056, D058, D059, D123, D126, D131, D136, D138, D195, D211, D219, D220, D231, D238, D240, D261, D262, D263, D266, D267, D273, D280, D281, D283, D285, D287, D293, D298, D300, D301, D302, D305.
 **Rung**: brief, plus **two partial promotions** (2026-08-20 and 2026-09-03) recorded below.
 
 The richest family here, and the one that produced this package's only two S0s. D009 had two
@@ -353,7 +353,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -442,7 +442,7 @@ exactly where real input stops being any of those.
 
 ## S-10 — The check you ran is not the check that governs
 
-**Instances**: D021, D022, D053, D062, D065, D229, D272, D294. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
+**Instances**: D021, D022, D053, D062, D065, D229, D272, D294, D306. **Rung**: **executable invariant** (promoted 2026-09-04), plus the briefs below for the part that stays a judgement. *(Added 2026-08-19.)*
 
 A green result is reported, and it is real — it just came from a narrower instrument than the one
 that decides. D021 ran `tsc --noEmit`, the first half of a `typecheck` script whose second half
@@ -520,7 +520,7 @@ the mechanical half — that local and CI run the same list.
 
 ## S-11 — One message for two causes that demand opposite responses
 
-**Instances**: D061, D063, D225, D228, D232, D239, D241, D251, D252, D259, D260. **Rung**: brief, with one clause promotable (below). *(Added 2026-09-04.)*
+**Instances**: D061, D063, D225, D228, D232, D239, D241, D251, D252, D259, D260, D297. **Rung**: brief, with one clause promotable (below). *(Added 2026-09-04.)*
 
 A signal is emitted faithfully and read correctly, and still tells the reader nothing, because more
 than one state produces it and those states call for opposite actions. D061 is the silent form:
@@ -618,7 +618,7 @@ been to stop having two spellings in the comparison rather than to tolerate both
 
 ## S-14 — An edit that leaves a copy of the text it replaced
 
-**Instances**: D288. **Rung**: brief — a candidate shape on its first instance.
+**Instances**: D288, D299. **Rung**: brief — a candidate shape on its first instance.
 
 When a paragraph is rewritten, the hunk that adds the new sentence can leave a fragment of the old
 one behind, and the result still parses as prose: the orphan reads as an emphasis or a summary line

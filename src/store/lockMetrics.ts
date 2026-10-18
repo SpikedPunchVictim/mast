@@ -6,11 +6,13 @@ import type { LockType } from './lock.js';
 // Lock timing instrumentation — GITNEXUS_COMPARISON.md §13.7 step 0.
 //
 // MAST_SPEC.md §7.6 Write Locking scopes `structure.lock` to "coarse
-// writers only", so lock holding is per-run, not per-tool-call. `runIndex`
-// (indexer/index.ts) violates this by wrapping
-// an entire index run in `withLock`. This module makes the violation
-// measurable: wait time before acquisition, whether acquisition ultimately
-// failed, and how long the lock was actually held.
+// writers only" and names the phases it covers (`mast index`, the startup
+// reindex, `mast_reindex`, and the manifest/`index.json` write). `runIndex`
+// (indexer/index.ts) holds it across those phases, which is that scope and not
+// a departure from it. This module makes the hold measurable: wait time before
+// acquisition, whether acquisition ultimately failed, and how long the lock was
+// actually held — the numbers that showed a run-length hold starving the JIT
+// path, and then showed the narrower phasing in F1.
 //
 // WHY a JSONL file sink instead of the `metrics`/`metrics_daily` tables in
 // `graph/db.ts` (src/telemetry/metrics.ts): those tables require an open

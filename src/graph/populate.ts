@@ -403,16 +403,6 @@ export async function populateFile(
 }
 
 /**
- * The actual delete-and-replace statement sequence, run against `trx` — a
- * `db.connection()`-bound `Db` sitting inside {@link populateFile}'s
- * already-open `BEGIN IMMEDIATE`. Split out of `populateFile` so that
- * function's `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` bracketing has a
- * single call to wrap, including the monotonic write-guard's early "nothing
- * to write" return — that path still needs the transaction committed
- * (nothing was mutated, but the write reservation `BEGIN IMMEDIATE` took
- * must still be released), not treated as an error.
- */
-/**
  * Inclusive bounds of the contiguous rowid block a file owns in one FTS5
  * virtual table. `null` bounds mean no block was ever recorded: the `files`
  * row predates the columns, or there is no row.
@@ -494,6 +484,16 @@ async function deleteFtsRowidBlock(
   }
 }
 
+/**
+ * The actual delete-and-replace statement sequence, run against `trx` — a
+ * `db.connection()`-bound `Db` sitting inside {@link populateFile}'s
+ * already-open `BEGIN IMMEDIATE`. Split out of `populateFile` so that
+ * function's `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` bracketing has a
+ * single call to wrap, including the monotonic write-guard's early "nothing
+ * to write" return — that path still needs the transaction committed
+ * (nothing was mutated, but the write reservation `BEGIN IMMEDIATE` took
+ * must still be released), not treated as an error.
+ */
 async function writePopulatedFileRows(
   trx: Db,
   data: Omit<FileIndexData, 'edges'>,
@@ -676,21 +676,18 @@ async function writePopulatedFileRows(
   // 59 s.
   //
   // `existing` is the monotonic write-guard's own SELECT, a few lines above —
-  // this reuses a read that already happened rather than adding one. Its safety
-  // rests on a single invariant:
+  // this reuses a read that already happened rather than adding one. The block
+  // bounds it carries are what locate a file's FTS rows without a scan, and they
+  // are reliable wherever a `files` row exists: this function records them on that
+  // row inside the same `BEGIN IMMEDIATE` that inserts the FTS rows.
   //
-  //     A file's FTS rows exist only if its `files` row exists.
-  //
-  // maintained by the only two writers of these tables, both in this file and
-  // both transactional: this function writes the `files` row and the FTS rows
-  // inside one `BEGIN IMMEDIATE`, and `removeDeletedFiles` deletes both inside
-  // one transaction. That second one is load-bearing and easy to lose:
-  // `chunk_fts` / `identifier_fts` are FTS5 VIRTUAL tables, so they do NOT
-  // participate in the foreign-key cascade that removes `symbols` / `edges` /
-  // `imports` when a `files` row goes — the deletes there are explicit and must
-  // stay. `__tests__/fts-delete-guard.test.ts` pins the invariant directly, so
-  // a future change that drops a `files` row without its FTS rows fails there
-  // rather than silently making this guard wrong.
+  // A file with no `files` row is the hole D269 measured. `chunk_fts` /
+  // `identifier_fts` are FTS5 VIRTUAL tables, so they do NOT participate in the
+  // foreign-key cascade that removes `symbols` / `edges` / `imports` when a
+  // `files` row goes — the deletes in `removeDeletedFiles` are explicit and must
+  // stay — and an index written before that was handled can hold a file's FTS
+  // rows with no row to find them by. `hasStoredRows` is what notices;
+  // `__tests__/fts-delete-guard.test.ts` pins it.
   //
   // The SELECT and these DELETEs share one transaction, so no concurrent writer
   // can insert FTS rows between them — the same atomicity argument F12 already
@@ -705,8 +702,6 @@ async function writePopulatedFileRows(
   //
   // `skipFtsDeletes` is E1-FTS's arm G, retained because it is the instrument of
   // a completed experiment. It is unconditional and unsafe outside a cold build.
-  // Tests `existing` directly rather than via a named boolean so that
-  // TypeScript narrows it — the recorded block is read from it below.
   if (options.skipFtsDeletes !== true && hasStoredRows) {
     await timed(spans, 'fts_del', async () => {
       await deleteFtsRowidBlock(
