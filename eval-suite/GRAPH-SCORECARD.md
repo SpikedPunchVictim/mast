@@ -44,8 +44,30 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
-**Regenerated 2026-10-17 for 0.6.0: all four.** `mast` and `shapes` were compared against their
-predecessors first and both passed: nothing that agreed was lost and nothing was newly wrong. On
+**Regenerated 2026-10-18 at `0e73344` for 0.6.0: all four.** `mast` and `shapes` were compared
+against the cards they replace. `shapes` passed: nothing that agreed was lost and nothing was
+newly wrong. Its delta is the three shape packages the resolver work added — `this-constant`
+(three calls `agree`, one shape that stores no edge by design), `array-element` (eight `agree`,
+one `lacks` by design) and the two pairs R-24 added to `namespace-import` (`viaStatic` and
+`throughNamespace`, both `lacks -> agree`) — with the symbols and `PARENT_OF` edges that come
+with them. `mast` failed on exactly one key and no other: a newly unjudged `POTENTIAL_CALL` from
+the `checker-widening` spike fixture `s14-namespace-members` (`a > Kit.make`), a correct edge the
+reference cannot judge because the whole fixture lies outside the program it scores. Nothing that
+agreed was lost and nothing is newly wrong; the rest of its delta is what the commits since the
+last card added — the interface `HeldLock`, the two `LocalTypeEnvironment` methods the element
+rule introduced, and the imports and call edges of the new resolver arms and their tests.
+
+The two n8n cards are the first made after D310's fix, and `compare` refuses them against their
+predecessors for the documented reason: **the same 9,475-file program, named by two spellings.**
+The new `packages/cli` card's `program_files_hash` is `0d71f7cd…`, the hash D310 recorded for
+`--root .`; the card it replaces carries `d289ad40…`, the hash recorded for
+`--root /tmp/r1/n8n-ref`. `corpus_hash` is unchanged (`8eb64b26…`), and all 18 line items carry
+the same counts on both cards — 23,127 `agree`, 13 `wrong`, 1,069 `lacks` — so nothing moved but
+the names. `packages/core` is the same story: all 18 line items identical over the same corpus.
+
+**A regeneration on 2026-10-17 replaced all four cards too.** `mast` and `shapes` were compared
+against their predecessors first and both passed: nothing that agreed was lost and nothing was
+newly wrong. On
 `mast` the delta was exactly three added files (`src/indexer/parcel-watcher.ts`, `src/store/paths.ts`,
 `src/__tests__/comment-citations.ts`), nothing removed. The two n8n cards went through the
 experiment described below before they were replaced.
