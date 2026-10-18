@@ -9,6 +9,60 @@ Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which 
 wrong and what output it gave. The index schema is versioned apart from the package, and only
 0.5.0 changed it (see below).
 
+## [Unreleased]
+
+**The file watcher is one subscription over your project, where it used to be one OS watch per
+file and directory.** On a large repository that is the difference between 17,182 OS watches and
+one, and between nine minutes and two seconds before `mast serve` says it is watching. It is also
+what stops several servers from exhausting the machine's file handles, which they did on
+2026-10-09 (D158). Nothing about what is indexed changed: the watch covers the same files by the
+same rules.
+
+### Changed
+
+- **The watch is one `@parcel/watcher` subscription over the project root**, where chokidar held
+  one OS watch for every file and directory it watched. Measured with `lsof` and the count
+  `mast_status` reports: on nest (2,228 files) a server held 1,334 open files and took 15.6 s to
+  report it was watching; it now holds one and takes about 1.5 s. On n8n (32,760 files) the same
+  figures were 17,182 OS watches and 9.2 minutes, against one and about 2 s (D158).
+- **`mast serve` closes its watch on the way out.** On stdin close, SIGTERM or SIGINT it stops
+  watching, waits for an index run in flight, closes the index, releases the watch and exits —
+  measured at 9 to 20 ms on nest, where closing a per-file watch took 23 to 25 seconds and the
+  server left the watches open rather than pay it (D161).
+- **A batch the operating system reports as dropped is recovered rather than lost.** When the file
+  system says events were dropped and it must be re-scanned, the project is walked and every
+  in-scope file is queued for one incremental run. Measured to happen on a subscription made
+  within about half a minute of a large write, and not on the same tree thirty seconds later.
+- **`watched_paths` in `mast_status` is the number of OS watches the file watch holds** — one for
+  the whole project — and `null` when the answering server holds no watch. It is not the size of
+  the project, which is `indexed_files`, and it is `null` and never `0`, because zero would read
+  as a watch holding nothing.
+
+### Added
+
+- `mast_status` reports which build wrote the index (`index_mast_version`), so an index written by
+  a different version is visible rather than inferred (D277).
+
+### Fixed
+
+- A `mast serve` in a git worktree writes only its own index. A state directory given as an
+  absolute path, or one outside the worktree, could make a worktree's server index that worktree
+  into another checkout's index (D279).
+- A lease that had already lost its lock no longer releases it, which removed the **successor's**
+  lock directory and its `writer.json` (D274).
+- The `structure` lock proves it still owns the lock before releasing it, rather than trusting a
+  handle it may have lost (D275).
+- A star barrel that declares a name itself is no longer listed as a barrel exporting that name,
+  so `mast_rename_impact` stops listing it (D254).
+- A rowless export behind a star chain no longer blanks a name that a nearer file declares — in
+  the call graph, and in the constant a name resolves to (D253, D268).
+- A file the index no longer has a `files` row for still has its full-text rows removed, so a heal
+  no longer leaves a duplicate search result (D269).
+- `mast_section` can fetch a heading whose text starts with `#`, by that text (D257).
+- The ambiguity hint a section request returns names a request that will work (D255).
+- `mast upgrade` reads the version the npm registry answers with, instead of reporting a registry
+  failure as your network (D265).
+
 ## [0.5.0] - 2026-10-15
 
 **Upgrading rebuilds your index once.** The index schema goes from 1.3.0 to 1.4.0. The first
@@ -308,6 +362,7 @@ version.
 First release after mast was split out of the kluster monorepo on 2026-08-19 (see
 `docs/provenance/`). No earlier tag exists, so earlier changes are not recorded here.
 
+[Unreleased]: https://github.com/SpikedPunchVictim/mast/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.3.0...v0.4.0

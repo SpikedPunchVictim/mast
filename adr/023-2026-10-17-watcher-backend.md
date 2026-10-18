@@ -78,10 +78,19 @@ files.** Everything in the table follows from it.
    correct without it (`mast serve` names the degradation and serves on). If a platform cannot
    load the native module, that is the path it takes.
 
-5. **The published package gains its first native dependency.** `@parcel/watcher` ships
-   prebuilds for macOS, Linux (glibc and musl) and Windows on arm64 and x64; mast declares
-   `engines: node >=22` and must not lose installability on a platform it cannot prebuild for.
-   Checked with `pnpm pack` into a clean directory in the last stage, not assumed.
+5. **The published package gains its first native dependency. CHECKED 2026-10-17.**
+   `@parcel/watcher` ships prebuilds for macOS, Linux (glibc and musl) and Windows on arm64 and
+   x64; mast declares `engines: node >=22` and must not lose installability on a platform it
+   cannot prebuild for.
+
+   Checked with a stronger instrument than the clean-directory pack this ADR asked for: the
+   integration harness's `local` target runs `pnpm build`, `npm pack`, installs the tarball into a
+   fresh root, and **proves** the installed binary is the working tree's build by sha256 before
+   running anything against it. Measured: the install pulled `@parcel/watcher-darwin-arm64` and its
+   `watcher.node` — the prebuild, with no compiler invoked — and
+   `serve-session-discovers-new-files` passed against the installed package, which is a live
+   `mast serve` loading the backend and finding a file created after startup. Not checked: Linux
+   and Windows installs, which would need a container and a Windows host.
 
 ## Stages
 
