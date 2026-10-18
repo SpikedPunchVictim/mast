@@ -9,7 +9,7 @@ Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which 
 wrong and what output it gave. The index schema is versioned apart from the package, and only
 0.5.0 changed it (see below).
 
-## [Unreleased]
+## [0.6.0] - 2026-10-18
 
 **The file watcher is one subscription over your project, where it used to be one OS watch per
 file and directory.** On a large repository that is the difference between 17,182 OS watches and
@@ -28,7 +28,18 @@ same rules.
 - **`mast serve` closes its watch on the way out.** On stdin close, SIGTERM or SIGINT it stops
   watching, waits for an index run in flight, closes the index, releases the watch and exits —
   measured at 9 to 20 ms on nest, where closing a per-file watch took 23 to 25 seconds and the
-  server left the watches open rather than pay it (D161).
+  server left the watches open rather than pay it (D161). The wait is announced once, and a second
+  SIGTERM or SIGINT ends the server at once rather than being left to the exit hook (D259).
+- **A `--no-watch` server that starts within the staleness window of a killed writer takes the
+  lease and indexes.** It used to make one attempt, lose it to the stale lock, and then wait
+  forever with an empty index; it now takes the lease once and runs the startup work (D258).
+- **A project root reached through a symlink is watched.** `@parcel/watcher` answers with the
+  canonical spelling of a path (`/private/var/…` for `/var/…`), and the scope test compared
+  strings, so every event was rejected; the root and the state directory are now canonicalised
+  once, where the watch starts, rather than tolerated at every comparison (D282).
+- **The schema warning `mast upgrade` prints is about the index, not about versions you have not
+  run.** It compares the running build's schema with the index's, so it cannot reach anyone who
+  has not upgraded yet; these notes are the only channel that does (D266).
 - **A batch the operating system reports as dropped is recovered rather than lost.** When the file
   system says events were dropped and it must be re-scanned, the project is walked and every
   in-scope file is queued for one incremental run. Measured to happen on a subscription made
@@ -36,12 +47,23 @@ same rules.
 - **`watched_paths` in `mast_status` is the number of OS watches the file watch holds** — one for
   the whole project — and `null` when the answering server holds no watch. It is not the size of
   the project, which is `indexed_files`, and it is `null` and never `0`, because zero would read
-  as a watch holding nothing.
+  as a watch holding nothing. It also no longer answers `0` while the subscription is still being
+  made, or after the watch has closed (D293).
 
 ### Added
 
 - `mast_status` reports which build wrote the index (`index_mast_version`), so an index written by
   a different version is visible rather than inferred (D277).
+- **`.mjs` and `.cjs` files are indexed as JavaScript**, so a JSDoc `@type` cast and a
+  `this.name = …` assignment in them resolve as they do in a `.js` file. Neither extension was
+  registered with any extractor before (D308).
+- **More call edges, each one the compiler agrees with.** A call on an element of a written array
+  type — `tools[0].run()`, a `for (const t of tools)` over it, written `Tool[]`, `readonly Tool[]`,
+  `Array<Tool>` or `ReadonlyArray<Tool>` — is stored on the element's type (D311). A chain that
+  starts at a namespace import is read: `ns.Tool.create()`, `new ns.Tool().run()` and a constant
+  made with `new ns.Tool()` (D312). A constant set from a cast, `const x = e as C`, is read as a
+  `C` (D313), and `const that = this` is read where the constant is declared, so a nested function,
+  function expression or object-literal getter reaches the outer class through it (D309).
 
 ### Fixed
 
@@ -56,6 +78,25 @@ same rules.
   so `mast_rename_impact` stops listing it (D254).
 - A rowless export behind a star chain no longer blanks a name that a nearer file declares — in
   the call graph, and in the constant a name resolves to (D253, D268).
+- A barrel whose only export of a name is its default export no longer stops the shadow walk
+  (D295), and which of two exporters shadows the other is decided by whether a star path reaches
+  it, not by counting hops, so a file below one barrel is no longer read as shadowed by a file
+  below another (D296).
+- On SIGTERM or SIGINT, mast removes only the lock directories whose marker names its own
+  process, so a successor's lock and `writer.json` survive (D290).
+- `mast init` refuses a state directory outside the worktree before it writes anything, rather
+  than printing `Initialised` and leaving lock markers and a state config behind (D291). The
+  worktree check no longer mistakes a directory named `..cache` inside the worktree for one
+  outside it (D292).
+- A `--no-watch` server that loses the lease says it does not wait, since it never watched (D260).
+- `mast upgrade` names a 406 as the request mast builds and a 5xx as the registry failing, and
+  prints the status for anything else, instead of calling every non-OK answer a bug in mast
+  (D297). The text it prints over an index of another schema names which tools stop — the ones
+  that read stored rows — and says that `mast_status` and `mast_outline` still answer (D263).
+- A `chunk_split_threshold` that is not a whole number of 1 or more is refused by name when the
+  config is read, instead of exhausting the heap during an index (D264).
+- A Markdown heading made only of `#` characters is read as empty, so it can be found by its text
+  (D256).
 - A file the index no longer has a `files` row for still has its full-text rows removed, so a heal
   no longer leaves a duplicate search result (D269).
 - `mast_section` can fetch a heading whose text starts with `#`, by that text (D257).
@@ -362,7 +403,8 @@ version.
 First release after mast was split out of the kluster monorepo on 2026-08-19 (see
 `docs/provenance/`). No earlier tag exists, so earlier changes are not recorded here.
 
-[Unreleased]: https://github.com/SpikedPunchVictim/mast/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/SpikedPunchVictim/mast/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.3.0...v0.4.0
