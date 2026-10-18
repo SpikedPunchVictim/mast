@@ -37,6 +37,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   constructor parameter property declared in the same file. A member declared in another file is
   not read yet: what it writes is stored nowhere, and carrying the type argument needs a column
   the member table does not have, which is a schema decision (D316).
+- **A `.then` callback takes the value its promise is declared to hold.**
+  `p.then((t) => t.run())` stores the call to `Tool.run` when `p` is a `Promise<Tool>` — a
+  parameter, a field or a constructor parameter property. `catch`'s callback is given the
+  rejection reason and `finally`'s nothing, so neither is read, and a file that declares or
+  imports its own `Promise` is read by that declaration instead (D317).
 
 ## [0.6.0] - 2026-10-18
 

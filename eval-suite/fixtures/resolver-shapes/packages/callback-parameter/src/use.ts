@@ -63,3 +63,12 @@ export class ToolBag {
 // No edge: a Set's callback parameter is the value it holds, which is the type
 // argument E carries and this reads nowhere (R-22).
 export function aSet(tools: Set<Tool>): void { tools.forEach((t) => t.run()); }
+
+// A `.then` callback takes what the `Promise<X>` receiver is declared to hold
+// (P).
+export function thenFromAParameter(p: Promise<Tool>): void { void p.then((t) => t.run()); }
+
+export class Pending {
+  ready!: Promise<Tool>;
+  each(): void { void this.ready.then((t) => t.run()); }
+}

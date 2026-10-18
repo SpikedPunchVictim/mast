@@ -2399,12 +2399,14 @@ function emitCallEdges(
     const isOfOtherSide = b.receiver.startsWith('this.') && (said === null || said.name !== className || (b.isStatic === true) !== (said.side === 'static'));
     if (isOfOtherSide || (b.receiver === 'this' && !isOwn)) continue;
     if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
-    else env.recordReceiverType(b.receiver, b.type, b.resolution);
+    else if (b.promise === undefined) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    if (b.promise !== undefined) env.recordPromiseValue(b.receiver, b.type, b.resolution);
   }
   if (paramsNode !== null) {
     for (const b of collectParamBindings(paramsNode)) {
       if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
-      else env.recordReceiverType(b.receiver, b.type, b.resolution);
+      else if (b.promise === undefined) env.recordReceiverType(b.receiver, b.type, b.resolution);
+      if (b.promise !== undefined) env.recordPromiseValue(b.receiver, b.type, b.resolution);
     }
   }
   const names: ScopeNames = {
@@ -2535,6 +2537,8 @@ interface ReceiverBinding {
   readonly isStatic?: boolean;
   /** The element of an array-typed binding, for `receiver[i]` and a for-of over it (R-27). */
   readonly element?: string;
+  /** The value of a `Promise<X>`-typed binding, which `.then`'s callback is given (P). */
+  readonly promise?: string;
 }
 
 /** Constructor parameter properties + plain field declarations → `this.x` bindings. */
@@ -2555,6 +2559,9 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
       // `tools!: Foo[]` also says what `this.tools[i]` and a for-of over it are.
       const element = isAnnotated ? elementTypeOf(findChildByType(member, 'type_annotation')) : null;
       if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element, isStatic: isStaticMember(member) });
+      // `pending!: Promise<Foo>` says what `this.pending.then((x) => …)` is given.
+      const promise = isAnnotated ? promiseValueOf(findChildByType(member, 'type_annotation')) : null;
+      if (name !== null && promise !== null) bindings.push({ receiver: `this.${name}`, type: promise, resolution: 'field_type', promise, isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {
@@ -2565,6 +2572,8 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
           if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type' });
           const element = elementTypeOf(findChildByType(param, 'type_annotation'));
           if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element });
+          const promise = promiseValueOf(findChildByType(param, 'type_annotation'));
+          if (name !== null && promise !== null) bindings.push({ receiver: `this.${name}`, type: promise, resolution: 'field_type', promise });
         }
       }
     }
@@ -2796,6 +2805,9 @@ function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
     // `xs: Foo[]` also says what `xs[i]` and a for-of over `xs` are.
     const element = elementTypeOf(findChildByType(param, 'type_annotation'));
     if (name !== null && element !== null) bindings.push({ receiver: name, type: element, resolution: 'parameter_type', element });
+    // `p: Promise<Foo>` says what `p.then((x) => …)` is given.
+    const promise = promiseValueOf(findChildByType(param, 'type_annotation'));
+    if (name !== null && promise !== null) bindings.push({ receiver: name, type: promise, resolution: 'parameter_type', promise });
   }
   return bindings;
 }
@@ -3903,6 +3915,14 @@ function callbackParametersIn(
       bound.set(elementArgument.id, elementTypes);
       continue;
     }
+    // The same for a `.then` callback, which is given what a `Promise<X>`
+    // receiver holds (P).
+    const thenTypes = promiseCallbackTypes(env, site, parsed, names);
+    const thenArgument = written[0];
+    if (thenTypes !== null && thenArgument !== undefined && isFunctionValue(thenArgument)) {
+      bound.set(thenArgument.id, thenTypes);
+      continue;
+    }
     const resolved = resolveCallSite(env, site, parsed, names);
     if (resolved === null || resolved.through !== undefined) continue;
     const file = declarationsOfFile(call);
@@ -3972,6 +3992,28 @@ function elementCallbackTypes(
   if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
   const element = env.elementOf(receiver);
   return element === null ? null : [element.type];
+}
+
+/**
+ * The parameter types a `.then` callback takes from its receiver, or null:
+ * `p.then((t) => …)` makes its first parameter the value a `Promise<X>`
+ * annotation holds (P). `catch`'s callback is given the rejection reason and
+ * `finally`'s nothing, so neither is read here, and a receiver with no written
+ * `Promise<X>` — a call result, a local — says nothing.
+ */
+function promiseCallbackTypes(
+  env: LocalTypeEnvironment,
+  site: CallSite,
+  parsed: ParsedCallee,
+  names: ScopeNames,
+): readonly (string | null)[] | null {
+  const { receiver, method } = parsed;
+  if (receiver === null || method !== 'then' || parsed.element === true || parsed.constructed !== undefined || parsed.through !== undefined) return null;
+  const root = receiver.split('.')[0] ?? receiver;
+  if (site.ownThis && root === 'this') return null;
+  if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+  const value = env.promiseValueOf(receiver);
+  return value === null ? null : [value.type];
 }
 
 /**
@@ -4810,6 +4852,21 @@ function elementNameOf(written: SyntaxNode | undefined): string | null {
   if (name === undefined || args === null || (name !== 'Array' && name !== 'ReadonlyArray')) return null;
   const only = typesIn(args);
   return only.length === 1 ? instanceNameOf(only[0], false) : null;
+}
+
+/**
+ * The one class a `Promise<X>` annotation holds, which `.then`'s callback is
+ * given, or null (P). A promise of a union, of an array or of nothing names no
+ * one class, and a file that declares or imports its own `Promise` is read by
+ * that declaration instead (`promisedBy` answers null).
+ */
+function promiseValueOf(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  const written = typesIn(annotation)[0];
+  const value = written === undefined ? null : promisedBy(written);
+  if (value === null) return null;
+  const name = instanceNameOf(value, false);
+  return name === null || name.includes(UNION_SEPARATOR) ? null : name;
 }
 
 /** `instanceNameIn` for the type itself. */

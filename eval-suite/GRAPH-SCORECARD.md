@@ -44,6 +44,12 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the `.then` callback (D317): all four.** `shapes` gains 2 agreeing
+`POTENTIAL_CALL` pairs, the two promise shapes in the `callback-parameter` package, and nothing is
+newly wrong or newly lacking. `mast` gains 10, from the new code's own calls. `packages/core` and
+`packages/cli` moved no scored pair, since a corpus that awaits its promises writes few `.then`
+callbacks over an annotated `Promise<X>`. Nothing that agreed was lost on any of the four.
+
 **Regenerated 2026-10-18 for the `Event<X>` listener (D316): all four.** `shapes` gains 5
 agreeing `POTENTIAL_CALL` pairs, the five positive shapes of the new `event-listener` package, and
 nothing is newly wrong or newly lacking. `mast` gains 9, all from the new code's own calls.

@@ -21,6 +21,8 @@ export class LocalTypeEnvironment {
   private readonly receiverTypes = new Map<string, { type: string; resolution: CallerResolution }>();
   /** `xs` bound to `Foo[]` → `Foo`, the type `xs[i]` and a for-of over `xs` are. */
   private readonly elementTypes = new Map<string, { type: string; resolution: CallerResolution }>();
+  /** `p` bound to `Promise<Foo>` → `Foo`, which `.then`'s callback is given (P). */
+  private readonly promiseValues = new Map<string, { type: string; resolution: CallerResolution }>();
 
   /** `import * as ns from './x'`, by local name: the module's specifier as written. */
   private readonly namespaceModules = new Map<string, string>();
@@ -69,6 +71,16 @@ export class LocalTypeEnvironment {
    */
   elementOf(receiver: string): { readonly type: string; readonly resolution: CallerResolution } | null {
     return this.elementTypes.get(receiver) ?? null;
+  }
+
+  /** The value a `Promise<Foo>`-typed `receiver` holds, which `.then` is given (P). */
+  recordPromiseValue(receiver: string, type: string, resolution: CallerResolution): void {
+    if (!this.promiseValues.has(receiver)) this.promiseValues.set(receiver, { type, resolution });
+  }
+
+  /** The value written for `receiver` (`p: Promise<Foo>` → `Foo`), or null. */
+  promiseValueOf(receiver: string): { readonly type: string; readonly resolution: CallerResolution } | null {
+    return this.promiseValues.get(receiver) ?? null;
   }
 
   /**

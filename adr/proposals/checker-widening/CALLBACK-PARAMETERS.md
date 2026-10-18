@@ -2,9 +2,9 @@
 
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
-written and read — stage 2 (A) landed the same day as D315, and stage 3 (E) as D316, which reads an
-`Event<X>` listener in the same file only. Stages P and O remain. This file states the design and
-the evidence it rests on.
+written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316, which reads an
+`Event<X>` listener in the same file only, and stage 4 (P) as D317. Stage O remains. This file
+states the design and the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -173,6 +173,17 @@ D316's row names it.
 Measured: `shapes` +5 agreeing `POTENTIAL_CALL` (the five positive shapes), nothing wrong or newly
 lacking; `mast` +9, the new code's own calls; n8n `packages/core` and `packages/cli` moved no scored
 pair, because that corpus declares no `Event<X>` member.
+
+**The `.then` callback (P), as D317.** `promiseValueOf` reads the one class a `Promise<X>`
+annotation holds (through `promisedBy`, which already refuses a `Promise` the file declares or
+imports), and `promiseCallbackTypes` binds the first parameter of the function passed to `.then`.
+The rule runs before the resolved callee for the same reason A's does: `p: Promise<Tool>` binds the
+receiver to the head name `Promise`, so the call would resolve to `Promise.then`, which no corpus
+declares. `catch` and `finally` are not read — their callbacks are not given the carried value.
+
+Measured: `shapes` +2 agreeing `POTENTIAL_CALL`, nothing wrong or newly lacking; `mast` +10, the
+new code's own calls; both n8n packages moved no scored pair, since a corpus that awaits its
+promises writes few `.then` callbacks over an annotated `Promise<X>`.
 
 ## Instrumentation and bars
 
