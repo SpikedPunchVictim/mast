@@ -42,6 +42,12 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   parameter, a field or a constructor parameter property. `catch`'s callback is given the
   rejection reason and `finally`'s nothing, so neither is read, and a file that declares or
   imports its own `Promise` is read by that declaration instead (D317).
+- **A function written as a property of an object-literal argument takes that property's
+  parameter type.** `configure({ onReady: (t) => t.run() })` stores the call to `Tool.run` when
+  the parameter is written `{ onReady: (t: Tool) => void }`: the type literal is the only place
+  the property's name and type are written. It reads a parameter annotated with a type literal in
+  the same file; a named type such as an `interface`, and a declaration in another file, are not
+  read yet (D318).
 
 ## [0.6.0] - 2026-10-18
 

@@ -44,6 +44,12 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the object-literal argument (D318): all four.** `shapes` gains 4
+agreeing `POTENTIAL_CALL` pairs, the four shapes of the new `object-literal-argument` package, and
+nothing is newly wrong or newly lacking. `mast` gains 7, from the new code's own calls.
+`packages/core` and `packages/cli` moved no scored pair. Nothing that agreed was lost on any of the
+four.
+
 **Regenerated 2026-10-18 for the `.then` callback (D317): all four.** `shapes` gains 2 agreeing
 `POTENTIAL_CALL` pairs, the two promise shapes in the `callback-parameter` package, and nothing is
 newly wrong or newly lacking. `mast` gains 10, from the new code's own calls. `packages/core` and

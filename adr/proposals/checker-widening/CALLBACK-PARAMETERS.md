@@ -3,8 +3,9 @@
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
 written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316, which reads an
-`Event<X>` listener in the same file only, and stage 4 (P) as D317. Stage O remains. This file
-states the design and the evidence it rests on.
+`Event<X>` listener in the same file only, stage 4 (P) as D317 and stage 5 (O) as D318. Every stage
+the proposal lists has landed; the limits each one recorded are in its ledger row. This file states
+the design and the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -184,6 +185,21 @@ declares. `catch` and `finally` are not read — their callbacks are not given t
 Measured: `shapes` +2 agreeing `POTENTIAL_CALL`, nothing wrong or newly lacking; `mast` +10, the
 new code's own calls; both n8n packages moved no scored pair, since a corpus that awaits its
 promises writes few `.then` callbacks over an annotated `Promise<X>`.
+
+**The function in an object-literal argument (O), as D318.** `literalCallbackTypes` reads the
+properties of a parameter's *type literal* — name to the parameter types of a function type — and
+binds the function written under that key in the argument object literal.
+
+This is the narrowest of the five, and deliberately so. The proposal's scope line says "a
+parameter whose type is written as a type literal", and that is what is read: a parameter annotated
+with a named type (an `interface`, a type alias) is not read, nor is a declaration in another file,
+because a member's property types are stored nowhere. `object-literal-argument`'s four shapes all
+agree; the three negative shapes (a property whose parameter names no class, an interface-named
+parameter, a value that is a name and not a function) are pinned by
+`callback-literal-parameter.test.ts`.
+
+Measured: `shapes` +4 agreeing `POTENTIAL_CALL`, nothing wrong or newly lacking; `mast` +7, the new
+code's own calls; both n8n packages moved no scored pair.
 
 ## Instrumentation and bars
 

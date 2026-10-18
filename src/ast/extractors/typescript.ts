@@ -3902,7 +3902,9 @@ function callbackParametersIn(
     const list = call.childForFieldName('arguments');
     if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) continue;
     const written = typesIn(list);
-    if (!written.some(isFunctionValue) || written.some((each) => nodeType(each) === 'spread_element')) continue;
+    // A function given as an argument, or written as a property of one, may
+    // take its parameters from the declaration the call reaches (R-25, O).
+    if (!written.some((each) => isFunctionValue(each) || nodeType(each) === 'object') || written.some((each) => nodeType(each) === 'spread_element')) continue;
     const parsed = parseCallee(call);
     if (parsed === null || parsed.through !== undefined) continue;
     // An array method's declaration is the library's, so it is never one this
@@ -3937,6 +3939,18 @@ function callbackParametersIn(
     // first position one `X` (R-22). A member of another file keeps no type
     // argument, so only a member declared here is read.
     const listener = parameters === undefined && resolved.importModule === undefined ? file.events.get(resolved.callee) : undefined;
+    // A function written as a property of an argument object literal takes what
+    // the declaration writes for that property: the type literal is the only
+    // place its name and parameter types are written (O). A member of another
+    // file keeps no property types, so only this file's declaration is read.
+    if (parameters !== undefined) {
+      for (const [position, argument] of written.entries()) {
+        if (nodeType(argument) !== 'object') continue;
+        const parameter = parameters[position];
+        if (parameter === undefined) continue;
+        for (const [node, types] of literalCallbackTypes(parameter, argument)) bound.set(node, types);
+      }
+    }
     for (const [position, argument] of written.entries()) {
       if (!isFunctionValue(argument)) continue;
       if (parameters === undefined) {
@@ -3992,6 +4006,37 @@ function elementCallbackTypes(
   if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
   const element = env.elementOf(receiver);
   return element === null ? null : [element.type];
+}
+
+/**
+ * The functions written as properties of the object literal `argument`, each
+ * with the parameter types the declaration writes for that property (O).
+ *
+ * Only a parameter annotated with a type literal is read: a named type's
+ * members are another declaration's, and another file's property types are
+ * stored nowhere.
+ */
+function literalCallbackTypes(parameter: SyntaxNode, argument: SyntaxNode): [number, readonly (string | null)[]][] {
+  const annotation = findChildByType(parameter, 'type_annotation');
+  const written = annotation === null ? undefined : typesIn(annotation)[0];
+  if (written === undefined || nodeType(written) !== 'object_type') return [];
+  const declared = new Map<string, readonly (string | null)[]>();
+  for (const member of nodeNamedChildren(written)) {
+    if (nodeType(member) !== 'property_signature') continue;
+    const name = member.childForFieldName('name')?.text;
+    const types = callbackParameterTypes(member);
+    if (name !== undefined && types !== null) declared.set(name, types);
+  }
+  if (declared.size === 0) return [];
+  const bound: [number, readonly (string | null)[]][] = [];
+  for (const property of nodeNamedChildren(argument)) {
+    if (nodeType(property) !== 'pair') continue;
+    const key = property.childForFieldName('key')?.text;
+    const value = property.childForFieldName('value');
+    const types = key === undefined ? undefined : declared.get(key);
+    if (types !== undefined && value !== null && isFunctionValue(value)) bound.push([value.id, types]);
+  }
+  return bound;
 }
 
 /**
