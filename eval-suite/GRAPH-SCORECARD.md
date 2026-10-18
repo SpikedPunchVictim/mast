@@ -35,9 +35,26 @@ that way.
 | Baseline | Corpus | `run` arguments |
 |---|---|---|
 | `baselines/mast.json` | this repository | `--root . --tsconfig tsconfig.json` |
-| `baselines/n8n-core.json` | n8n `9d9e9bf9`, whole monorepo indexed, `packages/core` scored | `--tsconfig packages/core/tsconfig.json --prefix packages/core/ --workspace-src` |
+| `baselines/n8n-core.json` | n8n `9d9e9bf9`, materialised with `git -C <n8n> archive 9d9e9bf9 \| tar -x -C <dir>` and prepared with `pnpm install --ignore-scripts --frozen-lockfile` — the workspace links are what let its tsconfigs resolve — every package indexed, `packages/core` scored, and the directory named `n8n-ref` because `compare` matches on `root` | `--tsconfig packages/core/tsconfig.json --prefix packages/core/ --workspace-src` |
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
+
+**Regenerated 2026-10-18 for 0.6.0, for `mast` and `shapes` only.** Both were compared against their
+predecessors first and both passed: nothing that agreed was lost and nothing was newly wrong. On
+`mast` the delta was exactly three added files (`src/indexer/parcel-watcher.ts`, `src/store/paths.ts`,
+`src/__tests__/comment-citations.ts`), nothing removed.
+
+The two n8n baselines were **not** regenerated, because their comparison could not be made and the
+reason is not the scorecard's. A prepared corpus is needed for them and none was on this machine, so
+`9d9e9bf9` was materialised from a checkout that had it — and the program the reference then built
+differs from the one behind the 2026-10-15 baselines by 42 files (`core`) and 5 (`cli`). `compare`
+refuses over that, correctly. What the run did surface, and what has to be settled before those two
+can be regenerated: **14 `POTENTIAL_CALL` edges in `packages/cli` that agreed now disagree** — 13
+stored at a target the compiler puts elsewhere, one no longer scored; `agree` falls 23,141 to 23,127,
+`wrong` rises 0 to 13, `lacks` holds at 1,069. Whether the resolver moved or the reference did is not
+established, and the experiment that would settle it is a scorecard from the build at `v0.5.0` over
+this same prepared corpus. Regenerating a baseline over unexplained `wrong` keys would accept them,
+which is the one thing this check exists to prevent.
 
 `fixtures/resolver-shapes/` is a corpus of shapes the call resolver gets wrong, one
 directory under `packages/` for each. The three real corpora had none of them stored as a

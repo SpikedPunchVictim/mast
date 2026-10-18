@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-15T16:03:25.303Z",
+  "ran_at": "2026-10-18T01:07:44.007Z",
   "typescript": "5.9.3",
-  "label": "0.5.0 release (graph code as at 65159e1)",
+  "label": "0.6.0 build (2c3c8da), resolver-shapes",
   "root": "resolver-shapes",
   "tsconfig": "tsconfig.json",
   "prefix": "",
@@ -110,8 +110,8 @@
    "method packages/property-override/src/child.ts:Over.acc": 1,
    "method packages/same-name-rows/src/a.ts:K.make": 1
   },
-  "wall_ms": 465,
-  "peak_rss_mb": 319
+  "wall_ms": 494,
+  "peak_rss_mb": 315
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 16,
@@ -659,6 +659,13 @@
     "packages/union-receiver/src/use.ts:narrowedOwn > packages/union-receiver/src/types.ts:Exec.own",
     "packages/union-receiver/src/use.ts:objectAlias > packages/union-receiver/src/types.ts:Base.getNode"
    ],
+   "extra": [],
+   "unjudged": []
+  },
+  "edge: RE_EXPORTS (one edge per marker)": {
+   "agree": [],
+   "wrong": [],
+   "lacks": [],
    "extra": [],
    "unjudged": []
   },
