@@ -44,13 +44,15 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
-**Regenerated 2026-10-18 for the callback parameters (D314): all four.** `shapes` gains the new
-`callback-parameter` package — 28 agreeing `POTENTIAL_CALL` pairs and 5 `PARENT_OF`, with 3
-`lacks` by design: a callee in another module, a generic callee's type parameter and a union
-annotation. `mast` gains 34 pairs, all calls among the extractor's new helpers. `packages/core`
-moved no scored pair. `packages/cli` gains 4, `lacks -> agree`, each a call written inside a
-callback passed to a method of a class in the same file. Nothing that agreed was lost and
-nothing is newly wrong on any of the four.
+**Regenerated 2026-10-18 for the callback parameters (D314): all four.** Measured against the
+cards of `7f3c207`, `shapes` gains 29 agreeing `POTENTIAL_CALL` pairs and 5 `PARENT_OF`, with 2
+`lacks` by design (a generic callee's type parameter and a union annotation); `mast` gains 52,
+the calls among the new helpers and their tests; `packages/core` moved no scored pair; and
+`packages/cli` gains 42, every one `lacks -> agree`. Nothing that agreed was lost and nothing is
+newly wrong on any of the four. The first cross-file version of the change stored 6 wrong edges
+on `packages/cli` — a chain from a callback parameter (`em.createQueryBuilder().update(…)`) was
+placed as a call on the parameter's own class — which is why a chain from a deferred receiver now
+stores no edge, pinned by the chain case of `callback-parameter-edges.test.ts`.
 
 **Regenerated 2026-10-18 at `0e73344` for 0.6.0: all four.** `mast` and `shapes` were compared
 against the cards they replace. `shapes` passed: nothing that agreed was lost and nothing was

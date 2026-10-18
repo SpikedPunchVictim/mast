@@ -16,9 +16,12 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 - **A callback parameter with no annotation is read from the declaration it is passed to.**
   `withTool(t, (x) => x.run())` stores the call to `Tool.run` when `withTool` declares
   `done: (t: Tool) => void`: a parameter the function writes no type for takes the one the
-  callee writes for the argument at that position. The declaration has to be in the same file.
-  Another file's parameter list is not in the tree the extractor has, so those calls store no
-  edge rather than a guessed one (D314).
+  callee writes for the argument at that position. A declaration in another file is read too:
+  what it writes for its parameters is stored on its own symbol row (the `fields` column, no
+  schema change), and the call is placed from it in the declaring file's scope, so an imported
+  helper, a method of an imported class and an imported interface's method all resolve. A chain
+  from the parameter (`x.make().run()`) still stores nothing, because what the first call
+  returns is not known here (D314).
 
 ## [0.6.0] - 2026-10-18
 

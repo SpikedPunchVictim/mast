@@ -22,8 +22,8 @@ export function aSecondParameter(): void { withTwo(1, (t) => t.run()); }
 export function aConstCall(): void { withConst(new Tool(), (t) => t.run()); }
 export function aFunctionExpression(t: Tool): void { withTool(t, function (x) { x.run(); }); }
 
-// No edge: the declaration is another module's, and its parameter list is not
-// in the tree this file's extraction has.
+// Read from the declaration in the other module, which is why it stores what
+// it writes for its parameters on its own row (F1).
 export function imported(): void { importedWith(new Tool(), (t) => t.run()); }
 
 // No edge: the type is the callee's type parameter, which mast does not infer.

@@ -1,6 +1,18 @@
 import { rmSync } from 'node:fs';
-import { afterEach, beforeEach, describe, it } from 'vitest';
-import { expectEdges, makeProject, writeFiles } from './graph-fixture.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runIndex } from '../index.js';
+import {
+  configFor,
+  dumpGraph,
+  dumpStoredRows,
+  editFile,
+  expectEdges,
+  expectGraphEqualsFullIndex,
+  indexFull,
+  indexIncremental,
+  makeProject,
+  writeFiles,
+} from './graph-fixture.js';
 
 // ---------------------------------------------------------------------------
 // R-25 (L7-D). A callback parameter with no annotation takes its type from the
@@ -77,7 +89,7 @@ export function aFunctionExpression(t: Tool): void { withTool(t, function (x) { 
     );
   });
 
-  it('stores no edge where the declaration says nothing, another file says it, or the call says its own', async () => {
+  it('stores no edge where the declaration says nothing, the call says its own, or the type is unread', async () => {
     writeFiles(dir, {
       'src/types.ts': TYPES,
       'src/other.ts': `import type { Tool } from './types.js';
@@ -110,11 +122,129 @@ export function annotatedWins(): void { twoCallbacks((t) => t.run(), (t: Other) 
         'POTENTIAL_CALL src/use.ts:aUnionAnnotation -> src/use.ts:unioned',
         'POTENTIAL_CALL src/use.ts:imported -> src/other.ts:importedWith',
         'POTENTIAL_CALL src/use.ts:imported -> src/types.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:imported -> src/types.ts:Tool.run',
         'POTENTIAL_CALL src/use.ts:passedToTheWrongParameter -> src/use.ts:atAPositionOfItsOwn',
         'POTENTIAL_CALL src/use.ts:passedToTheWrongParameter -> src/types.ts:Tool',
         'POTENTIAL_CALL src/use.ts:unioned -> src/types.ts:Tool',
       ],
       ['POTENTIAL_CALL'],
     );
+  });
+
+  // A declaration in another file is not in the tree this file's extraction
+  // has. What it writes for its parameters is stored on its own row, for the
+  // call in the other file to read when the edge is written (F1).
+  it('stores what a declaration writes for each of its parameters', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }`,
+      'src/api.ts': `import type { Tool } from './types.js';
+export function withTool(tool: Tool, done: (t: Tool) => void): void { done(tool); }
+export class Runner { runAll(cb: (t: Tool) => void): void { cb(); } }
+export const withConst = (tool: Tool, done: (named: Tool) => void): void => { done(tool); };
+`,
+    });
+    const config = configFor(dir);
+    await runIndex(config, { incremental: false });
+
+    const symbols = (await dumpStoredRows(config)).symbols;
+    const fieldsOf = (name: string): string => symbols.find((line) => line.includes(` src/api.ts:${name} `)) ?? '';
+
+    expect(fieldsOf('withTool')).toContain('fields {"params":[{"name":"tool","type":"Tool"},{"name":"done","type":null,"callback":["Tool"]}]}');
+    expect(fieldsOf('Runner.runAll')).toContain('fields {"params":[{"name":"cb","type":null,"callback":["Tool"]}]}');
+    expect(fieldsOf('withConst')).toContain('fields {"params":[{"name":"tool","type":"Tool"},{"name":"done","type":null,"callback":["Tool"]}]}');
+  });
+
+  // The declaration is another file's. Extraction has no store, so the call is
+  // written as a record that names the declaration and the positions, and the
+  // edge is placed from the `params` that declaration's row stores (R-25).
+  it('reads the type from a declaration in another file', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/api.ts': `import type { Tool } from './types.js';
+export function withTool(tool: Tool, done: (t: Tool) => void): void { done(tool); }
+export class Runner {
+  runAll(cb: (t: Tool) => void): void { cb(); }
+  static each(cb: (t: Tool) => void): void { cb(); }
+}
+export interface Runnable { each(cb: (t: Tool) => void): void }
+`,
+      'src/use.ts': `import { Tool } from './types.js';
+import { Runner, withTool } from './api.js';
+import type { Runnable } from './api.js';
+export function importedCall(): void { withTool(new Tool(), (t) => t.run()); }
+export function importedMethod(r: Runner): void { r.runAll((t) => t.run()); }
+export function importedStatic(): void { Runner.each((t) => t.run()); }
+export function importedInterface(r: Runnable): void { r.each((t) => t.run()); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:importedCall -> src/api.ts:withTool',
+        'POTENTIAL_CALL src/use.ts:importedCall -> src/types.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:importedCall -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:importedInterface -> src/api.ts:Runnable.each',
+        'POTENTIAL_CALL src/use.ts:importedInterface -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:importedMethod -> src/api.ts:Runner.runAll',
+        'POTENTIAL_CALL src/use.ts:importedMethod -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:importedStatic -> src/api.ts:Runner.each',
+        'POTENTIAL_CALL src/use.ts:importedStatic -> src/types.ts:Tool.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  // A chain from the parameter goes through what the first call returns, which
+  // is another file's to say. Read as a call on the parameter's own class, it
+  // was wrong on n8n: `em.createQueryBuilder().update(…)` became a call of
+  // `EntityManager.update`.
+  it('stores no edge for a chain that starts at a callback parameter', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { make(): Tool { return new Tool(); } run(): void {} }`,
+      'src/api.ts': `import type { Tool } from './types.js';
+export function withTool(tool: Tool, done: (t: Tool) => void): void { done(tool); }
+`,
+      'src/use.ts': `import { withTool } from './api.js';
+import type { Tool } from './types.js';
+export function chained(t: Tool): void { withTool(t, (x) => { x.make().run(); }); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/types.ts:Tool.make -> src/types.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:chained -> src/api.ts:withTool',
+        'POTENTIAL_CALL src/use.ts:chained -> src/types.ts:Tool.make',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  // The edge is placed from another file's row, so it is out of date when that
+  // file's parameter list changes. The call into that file is an edge into it,
+  // which is what the repair pass finds its readers by.
+  it('is placed again when the declaration it reads changes', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/api.ts': `import type { Tool } from './types.js';
+export function withTool(tool: Tool, done: (t: Tool) => void): void { done(tool); }
+`,
+      'src/use.ts': `import { Tool } from './types.js';
+import { withTool } from './api.js';
+export function importedCall(): void { withTool(new Tool(), (t) => t.run()); }
+`,
+    });
+    await indexFull(dir);
+    expect((await dumpGraph(configFor(dir), { withResolution: false, edgeTypes: ['POTENTIAL_CALL'] })).edges).toContain(
+      'POTENTIAL_CALL src/use.ts:importedCall -> src/types.ts:Tool.run',
+    );
+
+    editFile(dir, 'src/api.ts', `import type { Other } from './types.js';
+export function withTool(tool: Other, done: (t: Other) => void): void { done(tool); }
+`);
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
   });
 });

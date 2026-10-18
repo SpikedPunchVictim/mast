@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-18T10:27:09.483Z",
+  "ran_at": "2026-10-18T11:00:41.412Z",
   "typescript": "5.9.3",
-  "label": "0.6.0 + callback parameters (R-25)",
+  "label": "0.6.0 + callback parameters cross-file (R-25)",
   "root": "resolver-shapes",
   "tsconfig": "tsconfig.json",
   "prefix": "",
@@ -107,7 +107,7 @@
    "packages/union-receiver/src/use.ts"
   ],
   "tsconfig_files": 93,
-  "corpus_hash": "a0a901e92d63ea6fde15f7153c1263d684725aad2262dc0b020fc216b6fa2940",
+  "corpus_hash": "97d902aaa612e8f57fc75421741fc733c0677a49daea29ef0979d6d277bf0e94",
   "program_source_files": 271,
   "program_files_hash": "443bb72611f6b328a85e163d6cb47258944cf8da15848abe4d4f3805e2a74804",
   "repeated_symbol_rows": 4,
@@ -117,8 +117,8 @@
    "method packages/property-override/src/child.ts:Over.acc": 1,
    "method packages/same-name-rows/src/a.ts:K.make": 1
   },
-  "wall_ms": 756,
-  "peak_rss_mb": 318
+  "wall_ms": 746,
+  "peak_rss_mb": 321
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 16,
@@ -433,6 +433,7 @@
     "packages/callback-parameter/src/use.ts:annotatedWins > packages/callback-parameter/src/use.ts:twoCallbacks",
     "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/other.ts:importedWith",
     "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool",
+    "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:throughAnInterface > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:throughAnInterface > packages/callback-parameter/src/use.ts:Runnable.each",
     "packages/callback-parameter/src/use.ts:twoCallbacks > packages/callback-parameter/src/types.ts:Tool",
@@ -693,7 +694,6 @@
     "packages/array-element/src/use.ts:Service.fromALocal > packages/array-element/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:aGenericParameter > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:aUnionAnnotation > packages/callback-parameter/src/types.ts:Tool.run",
-    "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/carried-type/src/types.ts:ITool > packages/carried-type/src/services.ts:createDecorator",
     "packages/carried-type/src/use.ts:aCast > packages/carried-type/src/types.ts:Impl.run",
     "packages/carried-type/src/use.ts:anAlias > packages/carried-type/src/types.ts:Api.run",
@@ -2432,6 +2432,7 @@
     "packages/callback-parameter/src/use.ts:aSecondParameter > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:annotatedWins > packages/callback-parameter/src/types.ts:Other.run",
     "packages/callback-parameter/src/use.ts:annotatedWins > packages/callback-parameter/src/types.ts:Tool.run",
+    "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:throughAnInterface > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:throughAnInterface > packages/callback-parameter/src/use.ts:Runnable.each",
     "packages/carried-type/src/use.ts:aCast > packages/carried-type/src/services.ts:ServicesAccessor.get",
@@ -2773,6 +2774,7 @@
     "packages/callback-parameter/src/use.ts:aSecondParameter > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:annotatedWins > packages/callback-parameter/src/types.ts:Other.run",
     "packages/callback-parameter/src/use.ts:annotatedWins > packages/callback-parameter/src/types.ts:Tool.run",
+    "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:throughAnInterface > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/carried-type/src/use.ts:aCast > packages/carried-type/src/services.ts:ServicesAccessor.get",
     "packages/carried-type/src/use.ts:aConstant > packages/carried-type/src/services.ts:ServicesAccessor.get",
@@ -2843,7 +2845,6 @@
     "packages/alias-receiver/src/use.ts:param > packages/alias-receiver/src/types.ts:Extra.shared",
     "packages/callback-parameter/src/use.ts:aGenericParameter > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/callback-parameter/src/use.ts:aUnionAnnotation > packages/callback-parameter/src/types.ts:Tool.run",
-    "packages/callback-parameter/src/use.ts:imported > packages/callback-parameter/src/types.ts:Tool.run",
     "packages/carried-type/src/use.ts:inACallback > packages/carried-type/src/services.ts:ServicesAccessor.get",
     "packages/exported-behind-stars/src/use.ts:alsoAType > packages/exported-behind-stars/src/types.ts:Tool.run",
     "packages/exported-behind-stars/src/use.ts:interfaceConstructor > packages/exported-behind-stars/src/types.ts:Other.run",

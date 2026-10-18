@@ -62,6 +62,11 @@ export interface Chunk {
   readonly class_fields?: ClassFieldNames;
   /** On a `method`: declared `static`. Transient — see `declaration_hash`. */
   readonly is_static?: true;
+  /**
+   * On a function or a method: what it writes for each of its parameters, in
+   * the order a call gives them (R-25). Transient — see `declaration_hash`.
+   */
+  readonly params?: readonly ParamSignature[];
 }
 
 /**
@@ -79,6 +84,33 @@ export interface ClassFieldNames {
    * have. Absent when there is none.
    */
   readonly optional?: readonly string[];
+}
+
+/**
+ * What a declaration writes for one of its parameters, as `symbols.fields`
+ * holds it (R-25). `callback` is the type each parameter of a written function
+ * type names, in order, and null for one that names no class: what a function
+ * passed at this position takes.
+ */
+export interface ParamSignature {
+  /** The name bound, or null when the parameter is destructured. */
+  readonly name: string | null;
+  /** The one class the annotation names, or null for a union, an array, a type parameter. */
+  readonly type: string | null;
+  /** For a parameter annotated with a function type: what each of its parameters is. */
+  readonly callback?: readonly (string | null)[];
+}
+
+/**
+ * A symbol row's `fields` as stored: a class's member names (D115), a function
+ * or method's parameters (R-25), or a type alias's members. One column holds
+ * all three, so a reader parses the key it wants and leaves the others.
+ */
+export interface SymbolFields {
+  readonly instance?: readonly string[];
+  readonly static?: readonly string[];
+  readonly optional?: readonly string[];
+  readonly params?: readonly ParamSignature[];
 }
 
 /**
@@ -303,8 +335,11 @@ export interface SymbolRecord {
   readonly isStatic?: true;
   /** On a declaration that is the file's default export (D148). */
   readonly isDefaultExport?: true;
-  /** On a class: its fields, which have no row of their own. Absent when it has none. */
-  readonly fields?: ClassFieldNames;
+  /**
+   * On a class: its fields, which have no row of their own; on a function or a
+   * method: its parameters (R-25). Absent when it has neither.
+   */
+  readonly fields?: SymbolFields;
 }
 
 export interface ImportRecord {
@@ -327,6 +362,30 @@ export interface ImportRecord {
   readonly isExternal: boolean;
   /** Resolved relative path for intra-monorepo imports; null for external. */
   readonly resolvedPath: string | null;
+}
+
+/**
+ * A call written inside a function that was passed as a call's argument, on a
+ * parameter of that function whose type the callee's declaration writes
+ * (R-25). The call cannot be placed where it is written — the declaration is
+ * usually another file's — so the edge is placed when it is stored, from the
+ * `params` that declaration's row carries.
+ */
+export interface CallbackParameter {
+  /** The declaration the function is passed to, as the call reaches its name. */
+  readonly callee: string;
+  /**
+   * Where that name comes from: the specifier of the namespace import that
+   * binds it, or absent when the calling file's own imports and declarations
+   * place it (the rule every call on a name gets).
+   */
+  readonly importModule?: string;
+  /** How the declaration was reached, which is how it is placed. */
+  readonly resolution: CallerResolution;
+  /** The position of the argument the function is passed at. */
+  readonly position: number;
+  /** The position of the parameter within the written function type. */
+  readonly index: number;
 }
 
 export interface EdgeRecord {
@@ -402,6 +461,13 @@ export interface EdgeRecord {
   readonly through?: readonly ChainStep[];
   /** On a `TYPED_AS` record: the member of `fromName` that `toName` is the type of. */
   readonly member?: TypedMember;
+  /**
+   * On a call whose receiver is a parameter of a function passed as a call's
+   * argument: where that function was passed, so the call is placed from the
+   * callee's stored parameter list (R-25). `toName` is then the parameter's own
+   * name, which places nothing on its own.
+   */
+  readonly callback?: CallbackParameter;
   /**
    * On a `this_method` or `super_method` call written in a static method,
    * where `this` is the class and `super` the class above it, so the member

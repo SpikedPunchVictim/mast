@@ -1,9 +1,9 @@
 {
  "check": "eval-suite/graph-scorecard",
  "meta": {
-  "ran_at": "2026-10-18T10:25:26.238Z",
+  "ran_at": "2026-10-18T11:00:35.716Z",
   "typescript": "5.9.3",
-  "label": "0.6.0 + callback parameters (R-25), n8n core",
+  "label": "0.6.0 + callback parameters cross-file (R-25), n8n core",
   "root": "n8n-ref",
   "tsconfig": "packages/core/tsconfig.json",
   "prefix": "packages/core/",
@@ -174,8 +174,8 @@
   "program_files_hash": "2c2c0256a5d4c0057fa444abd0bf8a3af96a36d78a83bc8e55320e89adaf3e1a",
   "repeated_symbol_rows": 0,
   "repeated_symbol_keys": {},
-  "wall_ms": 3591,
-  "peak_rss_mb": 729
+  "wall_ms": 5281,
+  "peak_rss_mb": 727
  },
  "notes": {
   "call outside any declaration mast has a symbol for": 62,

@@ -8,6 +8,8 @@ import { markEdgeRepairsPending } from './importer-repair.js';
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { fieldNamesOf } from './class-fields.js';
+import { paramsOf } from './symbol-params.js';
+import type { ParamSignature } from '../ast/types.js';
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -1083,6 +1085,77 @@ async function filesExportingRowless(db: Db, name: string): Promise<number[]> {
   return rows.map((row) => row.file_id);
 }
 
+/**
+ * An edge a callback call was placed into: the row that the callee's stored
+ * parameter list says declares the parameter's member (R-25). Local to the
+ * write: extraction does not know the row.
+ */
+type PlacedEdge = EdgeRecord & { readonly callbackTarget?: number };
+
+/**
+ * `edges` with each call on a callback parameter pointed at the row its type
+ * declares, in the scope of the file that declares the callback. A call whose
+ * declaration, parameter or class cannot be read is dropped: the compiler may
+ * know it, and this graph does not.
+ *
+ * The edge is placed from another file's row, and that file's write re-resolves
+ * this one: the call into the same declaration is an edge into that file, which
+ * `repairEdgesAfterWrites` finds this file by, and a declaration the index gains
+ * later is a changed name this file imports.
+ */
+async function resolveCallbackEdges(
+  db: Db,
+  fromFileId: number,
+  imports: ImportIndexLoader,
+  edges: readonly EdgeRecord[],
+): Promise<readonly PlacedEdge[]> {
+  if (!edges.some((edge) => edge.callback !== undefined)) return edges;
+  const placed: PlacedEdge[] = [];
+  // One declaration is passed many functions (`router.get(path, handler)` on
+  // every route), and one type declares many members: each is looked for once.
+  const callees = new Map<string, { readonly fileId: number; readonly params: readonly ParamSignature[] } | null>();
+  const targets = new Map<string, number | null>();
+  const importLoaders = new Map<number, ImportIndexLoader>();
+  for (const edge of edges) {
+    const callback = edge.callback;
+    if (callback === undefined) {
+      placed.push(edge);
+      continue;
+    }
+    // A chain from the parameter has no name to place: what the first call
+    // returns is not known here either.
+    if (edge.through !== undefined) continue;
+    const calleeKey = `${callback.resolution}::${callback.callee}::${callback.importModule ?? ''}`;
+    let callee = callees.get(calleeKey);
+    if (callee === undefined) {
+      const calleeId = await resolveCallTarget(db, fromFileId, importPlacerFor(imports, callback.importModule), callback.resolution, callback.callee, null);
+      const row = calleeId === null ? undefined : await db.selectFrom('symbols').select(['file_id', 'fields']).where('id', '=', calleeId).executeTakeFirst();
+      callee = row === undefined ? null : { fileId: row.file_id, params: paramsOf(row.fields) };
+      callees.set(calleeKey, callee);
+    }
+    if (callee === null) continue;
+    const type = callee.params[callback.position]?.callback?.[callback.index] ?? null;
+    const dot = edge.toName.indexOf('.');
+    if (type === null || dot === -1) continue;
+    const targetKey = `${String(callee.fileId)}::${type}.${edge.toName.slice(dot + 1)}`;
+    let target = targets.get(targetKey);
+    if (target === undefined) {
+      // The type is a name of the declaring file, not of the file the call is in.
+      let loader = importLoaders.get(callee.fileId);
+      if (loader === undefined) {
+        loader = fileImportIndexLoader(db, callee.fileId);
+        importLoaders.set(callee.fileId, loader);
+      }
+      target = await resolveCallTarget(db, callee.fileId, importPlacerFor(loader, undefined), 'parameter_type', `${type}.${edge.toName.slice(dot + 1)}`, 'instance');
+      targets.set(targetKey, target);
+    }
+    if (target === null) continue;
+    const { callback: _placed, ...rest } = edge;
+    placed.push({ ...rest, callbackTarget: target });
+  }
+  return placed;
+}
+
 /** A row of the file the records come from, that an edge can start at. */
 interface FromRow {
   readonly id: number;
@@ -1102,7 +1175,7 @@ async function insertEdgesReportingUnresolved(
   records: readonly EdgeRecord[],
 ): Promise<EdgeRecord[]> {
   // A local alias makes no edge; it is a row of `reexport_aliases` (D124).
-  const edges = records.filter((e) => e.localAlias !== true);
+  let edges: readonly PlacedEdge[] = records.filter((e) => e.localAlias !== true);
   if (edges.length === 0) return [];
 
   const fromNames = [...new Set(edges.map((e) => e.fromName))];
@@ -1167,6 +1240,12 @@ async function insertEdgesReportingUnresolved(
   // eager build would add a query to every file instead of removing them.
   const imports = fileImportIndexLoader(db, fromFile.id);
 
+  // A call on a parameter of a function passed as an argument is placed from
+  // the declaration it is passed to, which is another file's: what that file
+  // writes for its parameters is on its row (R-25). This runs before any call
+  // map is built, because placing it changes the name the call is keyed by.
+  edges = await resolveCallbackEdges(db, fromFile.id, imports, edges);
+
   // Structural edges resolve by the evidence the file itself holds, never by a
   // name match across the graph (D085). A member is declared in its class's own
   // file. The target of `implements` / `extends` is a name the file imports or
@@ -1203,9 +1282,9 @@ async function insertEdgesReportingUnresolved(
   // key because it decides the placing: `new X()` and a call `X()` can land on
   // different symbols (the constructor, the class), and a receiver declared
   // `x: X` reads a type alias `X` where `new X()` names the value (D175).
-  const callKey = (e: EdgeRecord): string =>
-    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${e.receiverAwaited === true ? 'awaited::' : ''}${chainKey(e)}`;
-  const callEdgesByKey = new Map<string, EdgeRecord>();
+  const callKey = (e: PlacedEdge): string =>
+    `${String(e.resolution)}::${e.toName}::${String(e.importModule)}::${String(memberSideOf(e))}::${e.receiverAwaited === true ? 'awaited::' : ''}${chainKey(e)}${e.callbackTarget === undefined ? '' : `::row ${String(e.callbackTarget)}`}`;
+  const callEdgesByKey = new Map<string, PlacedEdge>();
   for (const e of edges) {
     if (e.edgeType === 'POTENTIAL_CALL' && !callEdgesByKey.has(callKey(e))) {
       callEdgesByKey.set(callKey(e), e);
@@ -1238,14 +1317,14 @@ async function insertEdgesReportingUnresolved(
     // The classes a walk up the hierarchy passed: asked about, and not kept as
     // reads of the file, as they never were.
     const passed = new Map<number, number>();
-    let targetId = edge.through !== undefined
+    let targetId = edge.callbackTarget ?? (edge.through !== undefined
       ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, reads)
       : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed, crossing)) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
         (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], reads) : null) ??
         // `f()` where `f` is no function may be a call of a constant bound to a method.
-        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads));
+        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads)));
     // A chain's walk is not followed hop by hop; for a call that a test of the receiver
     // makes doubtful, the rows it read say whether a parent written `extends ns.X` is among them.
     if (targetId !== null && edge.through !== undefined && (edge.receiverTested === true || edge.receiverQueried === true) && await isReachedOnlyThroughNamespace(db, [...reads.keys()], targetId)) crossing.crossed = true;
@@ -1313,7 +1392,7 @@ async function insertEdgesReportingUnresolved(
   // be fewer.
   const unionKey = (e: EdgeRecord): string => `${e.fromName}@${String(e.fromLine)}::${String(e.oneOf)}::${e.toName.slice(e.toName.indexOf('.'))}`;
   /** The rows a call record is placed on: one by the rules, or those of a union behind the name. */
-  const placedOn = (e: EdgeRecord): readonly number[] => {
+  const placedOn = (e: PlacedEdge): readonly number[] => {
     const one = callToMap.get(callKey(e));
     return one !== undefined ? [one] : callToSeveral.get(callKey(e)) ?? [];
   };
@@ -1327,7 +1406,7 @@ async function insertEdgesReportingUnresolved(
     else unionTargets.set(unionKey(e), new Set([...(targets ?? []), ...own]));
   }
   /** How many rows the call of a record leads to, and none for a call that has no edge. */
-  const targetCountOf = (e: EdgeRecord): number => {
+  const targetCountOf = (e: PlacedEdge): number => {
     const targets = e.oneOf === undefined ? new Set(placedOn(e)) : unionTargets.get(unionKey(e)) ?? null;
     if (targets === null) return 0;
     // A tested receiver may be narrowed to a type that redeclares the method:

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, MadeBy, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, Language, MadeBy, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
 import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
@@ -320,6 +320,7 @@ function emitChunksForNode(
         language,
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
+        params: paramsOfDeclaration(node),
       });
       break;
     }
@@ -346,6 +347,7 @@ function emitChunksForNode(
         language,
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
+        ...(isFunc && valNode !== null ? { params: paramsOfDeclaration(valNode) } : {}),
       });
       break;
     }
@@ -402,6 +404,7 @@ function emitChunksForNode(
             declaration_hash: declHashOf(member, src),
             body_hash: bodyHashOf(member, src),
             ...(isStaticMember(member) ? { is_static: true as const } : {}),
+            params: paramsOfDeclaration(member),
           });
         }
       }
@@ -454,6 +457,7 @@ function emitChunksForNode(
             file_mtime: fileMtime,
             declaration_hash: declHashOf(member, src),
             body_hash: bodyHashOf(member, src),
+            params: paramsOfDeclaration(member),
           });
         }
       }
@@ -542,6 +546,8 @@ interface PushChunksOpts {
   bodyHash?: string;
   /** The fields of the declaration, kept on the chunk its symbol is read from. */
   classFields?: { readonly class_fields?: ClassFieldNames };
+  /** What a function or method writes for its parameters (R-25), on its symbol's chunk. */
+  params?: readonly ParamSignature[];
 }
 
 /**
@@ -569,6 +575,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
       ...opts.classFields,
+      ...(opts.params === undefined ? {} : { params: opts.params }),
     });
     return;
   }
@@ -596,7 +603,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       file_mtime: fileMtime,
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
-      ...(subIndex > 0 ? { continues_declaration: true as const } : opts.classFields),
+      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }) }),
     });
 
     if (subEnd >= endLine) break;
@@ -1599,10 +1606,22 @@ export function symbolsFromChunks(chunks: readonly Chunk[]): SymbolRecord[] {
       declarationHash: c.declaration_hash ?? null,
       bodyHash: c.body_hash ?? null,
       ...(c.is_static === true ? { isStatic: true as const } : {}),
-      ...(c.class_fields === undefined ? {} : { fields: c.class_fields }),
+      ...fieldsOfChunk(c),
     });
   }
   return records;
+}
+
+/**
+ * A symbol row's `fields`: a class's member names and a declaration's
+ * parameters, in one column (D115, R-25). Absent when it has neither.
+ */
+function fieldsOfChunk(c: Chunk): { readonly fields?: SymbolFields } {
+  const fields: SymbolFields = {
+    ...c.class_fields,
+    ...(c.params === undefined || c.params.length === 0 ? {} : { params: c.params }),
+  };
+  return Object.keys(fields).length === 0 ? {} : { fields };
 }
 
 /**
@@ -2405,10 +2424,10 @@ function emitCallEdges(
 
   const sites = collectCallSites(bodyNode, paramsNode);
   // A function passed as an argument is read a second time with the parameters
-  // the declaration it is passed to writes for it (R-25). Only when there are
-  // any: the walk is the one the loop below makes otherwise.
+  // the declaration it is passed to writes for it (R-25).
   const callbackParameters = callbackParametersIn(env, sites, names);
-  for (const site of callbackParameters.size === 0 ? sites : collectCallSites(bodyNode, paramsNode, callbackParameters)) {
+  const withCallbacks = sitesWithCallbacks(sites, bodyNode, paramsNode, callbackParameters);
+  for (const site of withCallbacks) {
     const { call } = site;
     const isConstruction = nodeType(call) === 'new_expression';
     const parsed = isConstruction ? parseConstructed(call) : parseCallee(call);
@@ -2461,6 +2480,7 @@ function emitCallEdges(
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
         ...(resolved.through === undefined ? {} : { through: resolved.through }),
+        ...(resolved.callback === undefined ? {} : { callback: resolved.callback }),
         edgeType: 'POTENTIAL_CALL',
         resolution: resolved.resolution,
         callLine: line,
@@ -3455,6 +3475,12 @@ interface CallSite {
    * any import or top-level symbol of the same name.
    */
   readonly nestedParams: ReadonlyMap<string, string | null>;
+  /**
+   * Parameters of the nested functions around the call that are the callback
+   * of a call in another file (R-25): name to where the function was passed.
+   * A name here is also in `nestedParams`, with null for its type.
+   */
+  readonly callbackParameters: ReadonlyMap<string, CallbackParameter>;
 }
 
 const NESTED_FUNCTION_TYPES = new Set([
@@ -3484,14 +3510,21 @@ function collectCallSites(
   bodyNode: SyntaxNode,
   paramsNode: SyntaxNode | null = null,
   callbackParameters: ReadonlyMap<number, readonly (string | null)[]> = new Map(),
+  deferredCallbacks: ReadonlyMap<number, Omit<CallbackParameter, 'index'>> = new Map(),
 ): CallSite[] {
   const sites: CallSite[] = [];
-  const consider = (node: SyntaxNode, ownThis: boolean, nestedParams: ReadonlyMap<string, string | null>): void => {
+  const consider = (
+    node: SyntaxNode,
+    ownThis: boolean,
+    nestedParams: ReadonlyMap<string, string | null>,
+    nestedCallbacks: ReadonlyMap<string, CallbackParameter>,
+  ): void => {
     const t = nodeType(node);
     if (t === 'decorator') return;
 
     let innerOwnThis = ownThis;
     let innerParams = nestedParams;
+    let innerCallbacks = nestedCallbacks;
     // A class in a body has no symbol, so its calls are the enclosing declaration's, which is
     // the caller the compiler gives them. `this` in it, in a field initializer as in a method,
     // is the class's and not the enclosing one's (L3).
@@ -3509,14 +3542,25 @@ function collectCallSites(
         for (const [name, type] of bindCallbackParameters(node, supplied, declared)) declared.set(name, type);
       }
       innerParams = declared;
+      // A parameter the declaration of another file writes is not known here:
+      // the call on it is written as one that file's row places (R-25).
+      const deferred = deferredCallbacks.get(node.id);
+      if (deferred !== undefined) {
+        const found = new Map(nestedCallbacks);
+        for (const [name, index] of parameterPositions(node)) {
+          if (declared.get(name) === null) found.set(name, { ...deferred, index });
+        }
+        innerCallbacks = found;
+      }
     } else if (t === 'call_expression' || t === 'new_expression') {
-      sites.push({ call: node, ownThis, nestedParams });
+      sites.push({ call: node, ownThis, nestedParams, callbackParameters: nestedCallbacks });
     }
-    for (const child of nodeNamedChildren(node)) consider(child, innerOwnThis, innerParams);
+    for (const child of nodeNamedChildren(node)) consider(child, innerOwnThis, innerParams, innerCallbacks);
   };
 
   const outermost: ReadonlyMap<string, string | null> = new Map();
-  if (paramsNode !== null) consider(paramsNode, false, outermost);
+  const noCallbacks: ReadonlyMap<string, CallbackParameter> = new Map();
+  if (paramsNode !== null) consider(paramsNode, false, outermost, noCallbacks);
   // The body is the scope itself, not something nested in it. An arrow whose
   // body is a single call hands that call in, and a field initializer can be
   // a function with parameters of its own; both are considered whole. Anything
@@ -3524,9 +3568,9 @@ function collectCallSites(
   // is the whole body of an arrow is read.
   const bodyType = nodeType(bodyNode);
   if (bodyType === 'call_expression' || bodyType === 'new_expression' || NESTED_FUNCTION_TYPES.has(bodyType)) {
-    consider(bodyNode, false, outermost);
+    consider(bodyNode, false, outermost, noCallbacks);
   } else {
-    for (const child of nodeNamedChildren(bodyNode)) consider(child, false, outermost);
+    for (const child of nodeNamedChildren(bodyNode)) consider(child, false, outermost, noCallbacks);
   }
   return sites;
 }
@@ -3541,6 +3585,32 @@ function collectCallSites(
  */
 export function collectCalls(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = null): SyntaxNode[] {
   return collectCallSites(bodyNode, paramsNode).map((site) => site.call);
+}
+
+/**
+ * What a function-like node writes for each of its parameters, in the order a
+ * call gives them: the name it binds, the one class its annotation names, and
+ * the parameter types of a function type (R-25). Stored on the declaration's
+ * row, so a call in another file can read it.
+ */
+function paramsOfDeclaration(node: SyntaxNode): readonly ParamSignature[] {
+  const list = node.childForFieldName('parameters') ?? findChildByType(node, 'formal_parameters');
+  if (list === null) return [];
+  const params: ParamSignature[] = [];
+  for (const param of nodeNamedChildren(list)) {
+    // A `this` parameter takes no argument, and anything else in the list is
+    // not a parameter (a comment).
+    if (isThisParameter(param)) continue;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
+    const callback = callbackParameterTypes(param);
+    params.push({
+      name: pattern !== null && nodeType(pattern) === 'identifier' ? pattern.text : null,
+      type: annotationTypeName(param),
+      ...(callback === null ? {} : { callback }),
+    });
+  }
+  return params;
 }
 
 /** The parameters a function-like node declares: name to annotated type, or null. */
@@ -3702,28 +3772,37 @@ function bindCallbackParameters(
   declared: ReadonlyMap<string, string | null>,
 ): [string, string][] {
   const bound: [string, string][] = [];
-  // Only a name this function declares, and only one it does not annotate.
-  const take = (pattern: SyntaxNode | null, type: string | null): void => {
-    if (pattern === null || nodeType(pattern) !== 'identifier' || type === null) return;
-    if (declared.get(pattern.text) !== null) return;
-    bound.push([pattern.text, type]);
-  };
+  for (const [name, position] of parameterPositions(fn)) {
+    const type = supplied[position] ?? null;
+    // Only a name this function declares, and only one it does not annotate.
+    if (type !== null && declared.get(name) === null) bound.push([name, type]);
+  }
+  return bound;
+}
+
+/**
+ * The parameters a function-like node declares, by name, with the position an
+ * argument is given at: a `this` parameter takes no argument and is not among
+ * them, and a destructured one binds no one name.
+ */
+function parameterPositions(fn: SyntaxNode): [string, number][] {
+  const positions: [string, number][] = [];
   // `x => …` writes its one parameter in place of a list.
   const single = fn.childForFieldName('parameter');
   if (single !== null) {
-    take(single, supplied[0] ?? null);
-    return bound;
+    if (nodeType(single) === 'identifier') positions.push([single.text, 0]);
+    return positions;
   }
   const list = fn.childForFieldName('parameters');
   let position = 0;
   for (const param of list === null ? [] : nodeNamedChildren(list)) {
-    // A `this` parameter takes no argument.
     if (isThisParameter(param)) continue;
     const at = position++;
     if (!PARAMETER_TYPES.has(nodeType(param))) continue;
-    take(param.childForFieldName('pattern') ?? findChildByType(param, 'identifier'), supplied[at] ?? null);
+    const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
+    if (pattern !== null && nodeType(pattern) === 'identifier') positions.push([pattern.text, at]);
   }
-  return bound;
+  return positions;
 }
 
 /**
@@ -3740,8 +3819,9 @@ function callbackParametersIn(
   env: LocalTypeEnvironment,
   sites: readonly CallSite[],
   names: ScopeNames,
-): ReadonlyMap<number, readonly (string | null)[]> {
+): CallbackBindings {
   const bound = new Map<number, readonly (string | null)[]>();
+  const deferred = new Map<number, { readonly node: SyntaxNode; readonly passed: Omit<CallbackParameter, 'index'> }>();
   for (const site of sites) {
     const { call } = site;
     if (nodeType(call) !== 'call_expression') continue;
@@ -3752,21 +3832,73 @@ function callbackParametersIn(
     const parsed = parseCallee(call);
     if (parsed === null || parsed.through !== undefined) continue;
     const resolved = resolveCallSite(env, site, parsed, names);
-    if (resolved === null || resolved.through !== undefined || resolved.importModule !== undefined) continue;
+    if (resolved === null || resolved.through !== undefined) continue;
     const file = declarationsOfFile(call);
-    // A name the file imports is the module's declaration, and is not read here.
+    // A name the file imports, and one a namespace import reaches, is the
+    // module's declaration, and is not read here.
     const root = resolved.callee.split('.')[0] ?? resolved.callee;
-    if (file.imported.has(root)) continue;
-    const parameters = file.parameters.get(resolved.callee);
-    if (parameters === undefined || parameters === null) continue;
+    const parameters = resolved.importModule !== undefined || file.imported.has(root) ? undefined : file.parameters.get(resolved.callee);
+    // Two declarations of the name in this file write parameters neither of which
+    // may be the one called: no binding at all, not a deferred one.
+    if (parameters === null) continue;
     for (const [position, argument] of written.entries()) {
       if (!isFunctionValue(argument)) continue;
+      if (parameters === undefined) {
+        // The declaration is another file's: the call is written for that file's
+        // row to place, and stores no edge when it names no class (R-25).
+        deferred.set(argument.id, {
+          node: argument,
+          passed: { callee: resolved.callee, resolution: resolved.resolution, position, ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }) },
+        });
+        continue;
+      }
       const parameter = parameters[position];
       const types = parameter === undefined ? null : callbackParameterTypes(parameter);
       if (types !== null && types.some((type) => type !== null)) bound.set(argument.id, types);
     }
   }
-  return bound;
+  return { bound, deferred };
+}
+
+/**
+ * `sites` with the calls a callback parameter changed read again: those inside
+ * a function the call passes, which the first walk read without what the
+ * declaration says for them.
+ *
+ * A same-file binding walks the whole scope again, because the binding is in
+ * the scope's own map. A binding from another file touches only the function
+ * that was passed, and only that function's body is walked: a whole-scope walk
+ * would resolve every call in the scope twice, and a scope that registers one
+ * callback can hold hundreds of calls that say nothing about it.
+ */
+function sitesWithCallbacks(
+  sites: readonly CallSite[],
+  bodyNode: SyntaxNode,
+  paramsNode: SyntaxNode | null,
+  bindings: CallbackBindings,
+): readonly CallSite[] {
+  if (bindings.bound.size > 0) return collectCallSites(bodyNode, paramsNode, bindings.bound, deferredInfo(bindings.deferred));
+  if (bindings.deferred.size === 0) return sites;
+  const passed = [...bindings.deferred.values()];
+  // A callback inside another was read by the walk of the one around it.
+  const outermost = passed.filter(({ node }) => !passed.some(({ node: other }) => other.id !== node.id && other.startIndex <= node.startIndex && node.endIndex <= other.endIndex));
+  const inside = (site: CallSite, node: SyntaxNode): boolean => node.startIndex <= site.call.startIndex && site.call.endIndex <= node.endIndex;
+  const read: CallSite[] = sites.filter((site) => !outermost.some(({ node }) => inside(site, node)));
+  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred)));
+  return read.sort((a, b) => a.call.startIndex - b.call.startIndex);
+}
+
+/** The deferred bindings by the node of the function each names. */
+function deferredInfo(deferred: CallbackBindings['deferred']): ReadonlyMap<number, Omit<CallbackParameter, 'index'>> {
+  return new Map([...deferred].map(([id, { passed }]) => [id, passed]));
+}
+
+/** What a call's function-valued arguments take from the declaration they are passed to. */
+interface CallbackBindings {
+  /** The parameters each function is given, for a declaration in the same file. */
+  readonly bound: ReadonlyMap<number, readonly (string | null)[]>;
+  /** Where each function is passed, for a declaration in another file, by the node of that function. */
+  readonly deferred: ReadonlyMap<number, { readonly node: SyntaxNode; readonly passed: Omit<CallbackParameter, 'index'> }>;
 }
 
 /** The parameters in a parameter list: name to annotated type, or null. */
@@ -3820,6 +3952,8 @@ interface ResolvedCall {
   readonly importModule?: string;
   /** The members read between the receiver `callee` begins with and its method. */
   readonly through?: readonly ChainStep[];
+  /** The receiver is a parameter of a function passed as an argument, type unknown here (R-25). */
+  readonly callback?: CallbackParameter;
 }
 
 /** The rules whose receiver is a value or a class with members a chain can go on from. */
@@ -3878,8 +4012,11 @@ function resolveCallSite(
     return fromSource ?? resolveCallSite(env, site, { receiver: 'this', method: parsed.method, through: [{ member: field }] }, names);
   }
   // A chain goes on from one class placed by the file's own evidence: not
-  // from a module (`ns.a.m()`) and not from a union.
-  if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
+  // from a module (`ns.a.m()`), not from a union, and not from a parameter of
+  // a function passed as an argument — what the first call returns is another
+  // file's to say, and `em.createQueryBuilder().update(…)` is not a call of
+  // `update` on `em`'s class (R-25).
+  if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR) || direct.callback !== undefined) return null;
   // The receiver may be a constant that was itself set from a chain.
   return { ...direct, through: [...(direct.through ?? []), ...through.map((step) => withArgumentsRead(env, site, step, names, depth))] };
 }
@@ -4047,9 +4184,13 @@ function resolveReceiver(
   }
   if (site.nestedParams.has(root)) {
     const type = site.nestedParams.get(root) ?? null;
-    return type === null || receiver !== root
-      ? null
-      : { callee: `${type}.${method}`, resolution: 'parameter_type' };
+    if (type === null) {
+      // A parameter whose type the declaration of another file writes: the
+      // call is placed from that file's row when the edge is stored (R-25).
+      const callback = receiver === root ? site.callbackParameters.get(root) : undefined;
+      return callback === undefined ? null : { callee: `${root}.${method}`, resolution: 'parameter_type', callback };
+    }
+    return receiver !== root ? null : { callee: `${type}.${method}`, resolution: 'parameter_type' };
   }
   // A name destructured in the scope's own parameter list is a member of what
   // the parameter is annotated with.
