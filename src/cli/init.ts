@@ -1,6 +1,7 @@
 import type { Command } from 'commander';
 import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
+import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
 import { runIndex } from '../indexer/index.js';
 import { DEFAULT_FILE_EXTENSIONS } from '../store/defaults.js';
 
@@ -61,6 +62,11 @@ export function registerInitCommand(program: Command): void {
         excludePatterns: parseExcludeFlag(opts.exclude),
       });
       assertProjectRootIsDirectory(config);
+      // The same predicate `runIndex` applies (D279), and it has to be here as
+      // well: init writes the config and the lock marker below, before that call,
+      // and `--no-index` never reaches it (D291). Everything downstream assumes
+      // those two files belong to the checkout mast was pointed at.
+      if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
 
       initLockMarkers(config.resolved_state_dir);
       writeStateConfig(config.resolved_state_dir, config);

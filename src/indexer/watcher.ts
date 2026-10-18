@@ -368,8 +368,12 @@ export interface FsWatcher {
    * How many paths this watch is responsible for, in the sense D158 counts: one per
    * subscription, because the whole tree is one stream. What the tree holds is a
    * different question, answered by the walk.
+   *
+   * Null when no subscription is live — before it is established and after it is
+   * closed. Zero is not an answer this can give: a watch holding nothing is a watch
+   * that does not exist (D293).
    */
-  watchedPathCount(): number;
+  watchedPathCount(): number | null;
   close(): Promise<void>;
 }
 
@@ -424,8 +428,11 @@ export interface WatchHandle {
    * Linux the OS still holds one inotify watch per directory beneath the subscription,
    * which this cannot count without a walk, and a descriptor is not a watch on either
    * platform, so it is not an open-file count either.
+   *
+   * Null while the subscription is not live, and after `close()` — see
+   * `FsWatcher.watchedPathCount` (D293).
    */
-  watchedPathCount(): number;
+  watchedPathCount(): number | null;
 }
 
 export interface StartWatchModeOptions {

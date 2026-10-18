@@ -240,7 +240,11 @@ export function createParcelWatcher(root: string, deps: ParcelWatcherDeps): FsWa
     // One, and it is not the tree: on macOS the whole project is one FSEvents
     // stream, so one is the number that says what this watch could add to the file
     // table. What the tree holds is a different question, answered by the walk.
-    watchedPathCount: () => (subscription !== null ? 1 : 0),
+    //
+    // Null until the subscription is live, never 0: this factory returns while
+    // `subscribe` is still in flight, so the handle exists before the watch does, and
+    // 0 would read as a watch that holds nothing (D293).
+    watchedPathCount: () => (subscription !== null ? 1 : null),
 
     close: async (): Promise<void> => {
       closed = true;

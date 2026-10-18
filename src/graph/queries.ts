@@ -349,7 +349,12 @@ export async function queryBarrelExports(
       .select('s.file_id')
       .where('s.name', '=', symbolName)
       // A marker row is a named re-export; `is_exported` covers a declaration.
-      .where((eb) => eb.or([eb('s.is_exported', '=', 1), eb('s.kind', '=', 'export')]));
+      .where((eb) => eb.or([eb('s.is_exported', '=', 1), eb('s.kind', '=', 'export')]))
+      // A default export does not carry this name to a consumer: `export *` never
+      // passes a default on, so `export default class Client` shadows nothing and
+      // the star still reaches the declaration (D295). Null is the pre-1.4.0 row,
+      // which had no flag to set and is a named export if it is here at all.
+      .where((eb) => eb.or([eb('s.is_default_export', '=', 0), eb('s.is_default_export', 'is', null)]));
 
   const starRows = await db
     .withRecursive('star_chain', (qb) =>

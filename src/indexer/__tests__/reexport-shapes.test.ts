@@ -1119,6 +1119,35 @@ describe('a constant a nearer star file shadows', () => {
   });
 });
 
+// D296. Shadowing is per file, not a depth in the star closure. Two barrels
+// branched from one module each supply the name at a different depth, and the
+// deeper one is not behind the shallower one — nothing shadows it. The importer
+// sees two exports of one name, which is a duplicate export, and no single
+// constant answers it; the depth comparison picked the shallower branch's
+// constant and pointed the edge at it.
+describe('a constant two branches supply at different depths', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('constant-sibling-branches');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('resolves to nothing, because neither branch shadows the other (D296)', async () => {
+    writeFiles(dir, {
+      'src/x-deep.ts': 'export class Tool { run(): void {} }\nexport const holder = new Tool();\n',
+      'src/b-one.ts': STAR('./x-deep.js'),
+      'src/b-two.ts': 'export class Other { run(): void {} }\nexport const holder = new Other();\n',
+      'src/m-top.ts': `${STAR('./b-one.js')}${STAR('./b-two.js')}`,
+      'src/z-user.ts': "import { holder } from './m-top.js';\nexport function use(): void { holder.run(); }\n",
+    });
+
+    await expectEdges(dir, []);
+  });
+});
+
 describe('a star barrel that shadows the name it stars', () => {
   let dir: string;
 
@@ -1168,6 +1197,31 @@ describe('a star barrel that shadows the name it stars', () => {
       expect(barrels.map((b) => `${b.file_path} ${b.via}`)).toEqual([
         'src/d-star.ts star',
         'src/e-star.ts star',
+      ]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  // D295. `export *` never passes a default export on, so a file whose only export
+  // of the name is a default does not shadow what its star brings: `import { Client }`
+  // from it still reaches the declaration, and every barrel behind it does too.
+  // `exportsTheNameItself` counted the default row as a shadow and cut the chain.
+  it('does not stop at a file whose only export of the name is a default (D295)', async () => {
+    writeFiles(dir, {
+      'src/l-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/m-default.ts': `${STAR('./l-leaf.js')}export default class Client { own(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-default.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/l-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels.map((b) => `${b.file_path} ${b.via}`)).toEqual([
+        'src/m-default.ts star',
+        'src/n-top.ts star',
       ]);
     } finally {
       await db.destroy();

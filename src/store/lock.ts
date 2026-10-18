@@ -248,12 +248,20 @@ export async function acquireLock(
   );
 }
 
-// Lock directories currently held by this process. A single signal handler
-// removes ALL of them on shutdown — a per-`withLock` handler would race if
-// more than one lock were held at once, because the first handler's
-// `process.exit` pre-empts the others, leaking the second lock until its stale
-// timeout. One registry + one handler also avoids piling up signal listeners.
-const heldLockDirs = new Set<string>();
+/** A lock this process acquired, with the marker that says whether it still holds it. */
+interface HeldLock {
+  /** The file proper-lockfile was pointed at; its contents name the holder. */
+  readonly marker: string;
+  /** The directory proper-lockfile created beside that marker. */
+  readonly dir: string;
+}
+
+// Locks currently held by this process. A single signal handler removes ALL of
+// them on shutdown — a per-`withLock` handler would race if more than one lock
+// were held at once, because the first handler's `process.exit` pre-empts the
+// others, leaking the second lock until its stale timeout. One registry + one
+// handler also avoids piling up signal listeners.
+const heldLocks = new Set<HeldLock>();
 let signalHandlerInstalled = false;
 
 // Set by an owner that ends the process itself after releasing its locks in
@@ -285,8 +293,15 @@ function installSignalHandlerOnce(): void {
     if (signalExitDeferred) return;
     // release() is async and can't be awaited in a signal handler, so remove
     // every held lock directory synchronously as a best-effort fallback.
-    for (const dir of heldLockDirs) {
-      try { rmSync(dir, { recursive: true, force: true }); } catch { /* already gone */ }
+    //
+    // The ownership test is the same one release() applies, and it is here for
+    // the same reason: after a stale take-over the directory at this path is the
+    // successor's, and removing it leaves two processes writing while each
+    // believes it is exclusive. A lock this process can no longer prove it holds
+    // is left to go stale on its own.
+    for (const held of heldLocks) {
+      if (!markerNamesThisProcess(held.marker)) continue;
+      try { rmSync(held.dir, { recursive: true, force: true }); } catch { /* already gone */ }
     }
     process.exit(1);
   };
@@ -313,8 +328,9 @@ export async function withLock<T>(
 ): Promise<T> {
   const release = await acquireLock(stateDir, type, options);
 
-  const lockDir = markerPath(stateDir, type) + '.lock';
-  heldLockDirs.add(lockDir);
+  const marker = markerPath(stateDir, type);
+  const held: HeldLock = { marker, dir: `${marker}.lock` };
+  heldLocks.add(held);
   installSignalHandlerOnce();
 
   // `release` can now throw ({@link LockCompromisedError}), so it cannot sit in
@@ -328,7 +344,7 @@ export async function withLock<T>(
     outcome = { ok: false, error };
   }
 
-  heldLockDirs.delete(lockDir);
+  heldLocks.delete(held);
   try {
     await release();
   } catch (releaseError) {

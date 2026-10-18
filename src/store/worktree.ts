@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from './config.js';
 import { canonicalPath } from './paths.js';
@@ -18,12 +18,18 @@ const GITDIR_LINE = /^gitdir:\s*(.+?)\s*$/m;
  * both false.
  */
 export function isLinkedWorktree(directory: string): boolean {
+  return linkedWorktreeRoot(directory) !== null;
+}
+
+/** The root of the linked worktree `directory` is in, or null when it is in none. */
+function linkedWorktreeRoot(directory: string): string | null {
   const dotGit = nearestDotGit(resolve(directory));
-  if (dotGit === null || !statSync(dotGit).isFile()) return false;
+  if (dotGit === null || !statSync(dotGit).isFile()) return null;
   const gitdir = GITDIR_LINE.exec(readFileSync(dotGit, 'utf-8'))?.[1];
-  if (gitdir === undefined) return false;
+  if (gitdir === undefined) return null;
   // git writes the gitdir absolute, but it may be relative to the checkout.
-  return existsSync(join(resolve(dirname(dotGit), gitdir), 'commondir'));
+  const hasCommondir = existsSync(join(resolve(dirname(dotGit), gitdir), 'commondir'));
+  return hasCommondir ? dirname(dotGit) : null;
 }
 
 function nearestDotGit(start: string): string | null {
@@ -52,9 +58,13 @@ function nearestDotGit(start: string): string | null {
  * the worktree it is inside, and a legitimate write would be refused.
  */
 export function isStateDirOutsideWorktree(config: ResolvedConfig): boolean {
-  if (!isLinkedWorktree(config.resolved_project_root)) return false;
-  const rel = relative(canonicalPath(config.resolved_project_root), canonicalPath(config.resolved_state_dir));
-  return rel !== '' && (rel.startsWith('..') || isAbsolute(rel));
+  const worktreeRoot = linkedWorktreeRoot(config.resolved_project_root);
+  if (worktreeRoot === null) return false;
+  const rel = relative(canonicalPath(worktreeRoot), canonicalPath(config.resolved_state_dir));
+  // `..` exactly, or `..` followed by a separator — not any name that merely
+  // starts with two dots. `relative` answers `..cache/.mast` for a directory
+  // named `..cache` inside the worktree, and the prefix test refused it.
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
 }
 
 /**

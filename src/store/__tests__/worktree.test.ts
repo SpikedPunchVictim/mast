@@ -127,6 +127,34 @@ describe('a state directory outside the worktree (D279)', () => {
     expect(isStateDirOutsideWorktree(config)).toBe(false);
   });
 
+  // D292. The containment test was `rel.startsWith('..')`, which also matches a
+  // directory named `..cache` inside the worktree — a legitimate state directory
+  // refused. And `rel` was taken against the project root mast was pointed at, so a
+  // command run in a subdirectory was refused though its directory was inside the
+  // worktree it belongs to.
+  it('is allowed for a directory inside the worktree whose name begins with two dots (D292)', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    const config = resolveConfig({ projectRoot: root, stateDirOverride: join(root, '..cache', '.mast') });
+
+    expect(isStateDirOutsideWorktree(config)).toBe(false);
+  });
+
+  it('is judged against the worktree root, not the directory mast was pointed at (D292)', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    const nested = join(root, 'packages', 'a');
+    mkdirSync(join(nested, 'src'), { recursive: true });
+    const config = resolveConfig({ projectRoot: nested, stateDirOverride: join(root, '.mast') });
+
+    expect(isStateDirOutsideWorktree(config)).toBe(false);
+  });
+
+  it('is still refused one level above the worktree root (D292)', () => {
+    const root = layout({ gitdirHasCommondir: true, absolute: true });
+    const config = resolveConfig({ projectRoot: root, stateDirOverride: join(root, '..', '.mast') });
+
+    expect(isStateDirOutsideWorktree(config)).toBe(true);
+  });
+
   it('is allowed in a main checkout, where the rule does not apply', () => {
     dir = mkdtempSync(join(tmpdir(), 'mast-worktree-'));
     mkdirSync(join(dir, '.git'));

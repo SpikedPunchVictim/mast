@@ -648,7 +648,9 @@ describe('startWatchMode', () => {
 
       await handle.close();
 
-      expect(handle.watchedPathCount()).toBe(0);
+      // Null, not 0: the handle no longer holds a watch, and a zero would read as a
+      // watch holding nothing (D293).
+      expect(handle.watchedPathCount()).toBeNull();
     }, 20_000);
   });
 

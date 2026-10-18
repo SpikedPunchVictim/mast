@@ -2,7 +2,7 @@
 // file because the signal handler is process-wide and installs once per module
 // instance: each test loads a fresh copy of lock.ts, and listeners added during a
 // test are removed afterwards so one test's handler cannot answer another's signal.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -108,6 +108,39 @@ describe('signal shutdown with no other owner (D246, existing behaviour)', () =>
       const result = await signalWhileHeld(signal, false);
 
       expect(result).toEqual({ exitCodes: [1], lockHeldAtSignal: false });
+    },
+  );
+});
+
+// D290. The handler used to remove every directory in the registry, trusting a
+// lock this process may no longer hold. `release()` had already learned otherwise
+// (D274/D275): after a stale take-over the marker names the successor, and
+// releasing on that evidence removes the successor's directory. A signal is the
+// same evidence with a worse outcome — two processes then write believing they
+// are exclusive.
+describe('signal shutdown after another process has taken the lock (D290)', () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)(
+    'on %s, leaves a lock directory whose marker names another process',
+    async (signal) => {
+      vi.resetModules();
+      const { withLock } = await import('../lock.js');
+      const exit = vi.spyOn(process, 'exit').mockImplementation((): never => { throw new ExitStub(); });
+      let lockHeldAtSignal = false;
+
+      await withLock(dir, 'structure', OPTS, async () => {
+        // What a stale take-over by a successor leaves behind: the marker names
+        // the process that holds the lock now, not the one being signalled.
+        writeFileSync(join(dir, 'structure'), String(process.pid + 1));
+        try {
+          process.emit(signal);
+        } catch (err) {
+          if (!(err instanceof ExitStub)) throw err;
+        }
+        lockHeldAtSignal = existsSync(join(dir, 'structure.lock'));
+      });
+
+      expect({ exitCodes: exit.mock.calls.map(([code]) => code), lockHeldAtSignal })
+        .toEqual({ exitCodes: [1], lockHeldAtSignal: true });
     },
   );
 });

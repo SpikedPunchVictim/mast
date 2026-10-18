@@ -163,7 +163,10 @@ describe('createParcelWatcher — the order it establishes the watch in', () => 
 
   it('reports how many subscriptions it holds, which is the whole tree', async () => {
     const h = makeWatcher();
-    expect(h.watcher.watchedPathCount()).toBe(0);
+    // D293. Before the subscription is live the answer is null — this process holds
+    // no watch yet — and it said 0, which MAST_SPEC reserves for "a watch holding
+    // nothing". The server's handle exists before `subscribe` resolves.
+    expect(h.watcher.watchedPathCount()).toBeNull();
 
     await flush();
 
@@ -376,7 +379,7 @@ describe('createParcelWatcher — closing', () => {
     await h.watcher.close();
 
     expect(h.api.unsubscribeCount).toBe(1);
-    expect(h.watcher.watchedPathCount()).toBe(0);
+    expect(h.watcher.watchedPathCount()).toBeNull();
   });
 
   it('unsubscribes a subscription that arrives after close', async () => {

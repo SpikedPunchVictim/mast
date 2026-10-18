@@ -327,10 +327,13 @@ export function isIndexRunInFlight(): boolean {
 
 export async function runIndex(config: ResolvedConfig, requested: IndexOptions): Promise<IndexResult> {
   // Before the run touches anything at all: a worktree writes only its own index
-  // (D279). This is the one place every coarse write passes through — `mast
-  // index`, `mast_reindex`, `mast init`, the `--reindex` read path, serve's
-  // startup run and the watcher — so the guard is here rather than at each of
-  // them, where the next one added would be missing it.
+  // (D279). This is the one place every coarse *index* write passes through —
+  // `mast index`, `mast_reindex`, the `--reindex` read path, serve's startup run
+  // and the watcher — so the guard is here rather than at each of them, where
+  // the next one added would be missing it. `mast init` is the exception, and it
+  // must be: it writes the config and the lock marker before it calls this
+  // function, and `--no-index` never calls it at all, so it applies the same
+  // predicate itself, ahead of its own first write (D291).
   if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
   indexRunsInFlight++;
   try {

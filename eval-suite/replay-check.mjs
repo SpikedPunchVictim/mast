@@ -185,16 +185,18 @@ export function unclassifiedTables(tables, dumped = DUMPED_TABLES, withoutLines 
 }
 
 /**
- * The tables of a schema, given the rows of `sqlite_master`. FTS5's virtual tables hold no
- * rows of their own, and the five shadow tables it makes under each are that same storage
- * seen from below, so both are left out; so is SQLite's own `sqlite_*`.
+ * The tables of a schema, given the rows of `sqlite_master`. FTS5's five shadow tables under
+ * a virtual table are that same storage seen from below and hold no row of their own, so
+ * they are left out, as is SQLite's own `sqlite_*`. The virtual table itself stays: it is a
+ * table mast declares, and it has to reach `unclassifiedTables` or a new one is invisible to
+ * the guard that exists to notice it (D294).
  */
 export function realTablesOf(masterRows) {
   const virtual = masterRows.filter((r) => (r.sql ?? '').startsWith('CREATE VIRTUAL TABLE')).map((r) => r.name);
   return masterRows
     .map((r) => r.name)
     .filter((name) => !name.startsWith('sqlite_'))
-    .filter((name) => !virtual.includes(name) && !virtual.some((v) => name.startsWith(`${v}_`)))
+    .filter((name) => !virtual.some((v) => name.startsWith(`${v}_`)))
     .sort();
 }
 

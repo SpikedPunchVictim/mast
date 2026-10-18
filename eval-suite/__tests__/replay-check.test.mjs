@@ -188,8 +188,21 @@ describe('realTablesOf', () => {
     { name: 'sqlite_sequence', sql: 'CREATE TABLE sqlite_sequence(name,seq)' },
   ];
 
-  it('keeps the tables and drops the virtual tables, their shadow tables and sqlite_sequence', () => {
-    expect(realTablesOf(master)).toEqual(['chunks', 'files']);
+  it("keeps the tables and the virtual tables, and drops their shadow tables and sqlite_sequence", () => {
+    expect(realTablesOf(master)).toEqual(['chunk_fts', 'chunks', 'files', 'identifier_fts']);
+  });
+
+  // D294. The filter removed every virtual table before `unclassifiedTables` could see
+  // it, so an FTS index added later was in neither list and the D229 guard passed.
+  it('names a virtual table the lists do not classify, so the guard can fail over it (D294)', () => {
+    const withNewFts = [
+      ...master,
+      { name: 'symbol_fts', sql: 'CREATE VIRTUAL TABLE symbol_fts USING fts5(name)' },
+      { name: 'symbol_fts_data', sql: "CREATE TABLE 'symbol_fts_data'(id INTEGER PRIMARY KEY, block BLOB)" },
+    ];
+
+    expect(realTablesOf(withNewFts)).toContain('symbol_fts');
+    expect(unclassifiedTables(realTablesOf(withNewFts))).toEqual(['symbol_fts']);
   });
 
   it('is empty for an empty schema, rather than naming something that is not there', () => {
