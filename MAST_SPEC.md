@@ -204,7 +204,7 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 {
   "schema_version": "1.4.0",
   "index_schema_version": "1.4.0",
-  "index_mast_version": "0.5.0",
+  "index_mast_version": "0.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
   "chunk_count": 1840
@@ -1094,7 +1094,7 @@ state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
 schema_version: 1.4.0
 index_schema_version: 1.4.0
-index_mast_version: 0.5.0
+index_mast_version: 0.6.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
 chunk_count:    1840
