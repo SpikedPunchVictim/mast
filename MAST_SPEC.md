@@ -3113,10 +3113,22 @@ or has a parent with no row: awaiting such a value gives what its `then` says, a
 the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>().m()`
 (D103), is an `await` of the whole expression and of no step; in
 `(await a.b<T>().c()).m()` it is on a step the grammar does not say, and the chain is
-not read. A computed member (`a[k]`), a call of anything but a
-member or a function named where it is called (`a.b()().m()`, `(x ? f : g)().m()`),
-an `await` of what the chain starts at, a chain
-that starts at a namespace import, and a receiver declared with a union are not read.
+not read. A computed member (`a[k]`) whose array writes no element type (below), a
+call of anything but a member or a function named where it is called
+(`a.b()().m()`, `(x ? f : g)().m()`), an `await` of what the chain starts at, a
+chain that starts at a namespace import, and a receiver declared with a union are
+not read.
+
+**An element of an array.** `a[i].m()` and `for (const x of xs) x.m()` are calls on
+the element an annotation writes for the array: `xs: Foo[]`, `readonly Foo[]`,
+`Array<Foo>` and `ReadonlyArray<Foo>` are each an element of `Foo`, on a parameter,
+a field, a constructor parameter property, or the array a loop runs over. The
+element of a written array is what the compiler names, whatever the index is, and
+`noUncheckedIndexedAccess` adds `undefined` to it without changing the call's
+target. A union or a nested array element, a primitive, an array whose annotation is
+not written (`const xs = this.items; xs[0].m()`), a `for…in` key, and a `var` loop
+variable store no edge; the chain may go on from the element as from any receiver
+(`holders[0].tool.run()`) (R-27).
 
 Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
 edge. An incremental run resolves the file again when the file of one of those rows is

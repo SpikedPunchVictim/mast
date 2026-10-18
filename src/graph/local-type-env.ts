@@ -19,6 +19,8 @@ export class LocalTypeEnvironment {
   private readonly bareCallables = new Map<string, CallerResolution>();
   /** Receiver expression (`repo`, `this.repo`) → its resolved type name. */
   private readonly receiverTypes = new Map<string, { type: string; resolution: CallerResolution }>();
+  /** `xs` bound to `Foo[]` → `Foo`, the type `xs[i]` and a for-of over `xs` are. */
+  private readonly elementTypes = new Map<string, { type: string; resolution: CallerResolution }>();
 
   /** `import * as ns from './x'`, by local name: the module's specifier as written. */
   private readonly namespaceModules = new Map<string, string>();
@@ -50,6 +52,23 @@ export class LocalTypeEnvironment {
    */
   recordReceiverType(receiver: string, type: string, resolution: CallerResolution): void {
     if (!this.receiverTypes.has(receiver)) this.receiverTypes.set(receiver, { type, resolution });
+  }
+
+  /**
+   * An array binding: `receiver` is `xs` or `this.items`, and `type` is what one
+   * element is (`Foo` for `Foo[]`), with the rule that placed the binding.
+   */
+  recordElementType(receiver: string, type: string, resolution: CallerResolution): void {
+    if (!this.elementTypes.has(receiver)) this.elementTypes.set(receiver, { type, resolution });
+  }
+
+  /**
+   * The element of `receiver`, as `resolveCall` reads the receiver itself:
+   * `xs[i].m()` and `for (const x of xs) x.m()` are calls on `Foo.m`.
+   */
+  resolveElementCall(receiver: string, method: string): { callee: string; resolution: CallerResolution } | null {
+    const binding = this.elementTypes.get(receiver);
+    return binding === undefined ? null : { callee: `${binding.type}.${method}`, resolution: binding.resolution };
   }
 
   /**

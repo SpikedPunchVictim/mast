@@ -454,6 +454,94 @@ export class User {
 });
 
 // ---------------------------------------------------------------------------
+// R-27 (L9-ELEM/FOROF). A call on an element of an array, and on a for-of
+// variable, is a call on the element type the annotation writes. The s68
+// diagnosis measured ELEM 311, ELEM2 78 and FOROF 472 pairs with no edge in
+// mast: `a[i]` is a computed receiver the chain parser refused, and a for-of
+// variable was declared with no source at all.
+// ---------------------------------------------------------------------------
+describe('an element of a written array type (R-27)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('array-element');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads `a[i]` and a for-of variable as the element the annotation names', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder, Tool } from './types.js';
+export class User {
+  tools!: Tool[];
+  holders!: Holder[];
+  fromAParameter(tools: Tool[]): void { tools[0].run(); }
+  fromAField(): void { this.tools[0].run(); }
+  aChain(holders: Holder[]): void { holders[0].tool.run(); }
+  aFieldChain(): void { this.holders[0].tool.run(); }
+  readonlyArray(others: readonly Tool[]): void { others[0].run(); }
+  genericArray(more: Array<Tool>): void { more[0].run(); }
+  readonlyGenericArray(more: ReadonlyArray<Tool>): void { more[0].run(); }
+  aConstantFromAnElement(tools: Tool[]): void { const first = tools[0]; first.run(); }
+  aConstantChainFromAnElement(holders: Holder[]): void { const first = holders[0]; first.tool.run(); }
+  forOfAParameter(tools: Tool[]): void { for (const t of tools) t.run(); }
+  forOfAField(): void { for (const t of this.tools) t.run(); }
+  forOfAChain(holders: Holder[]): void { for (const o of holders) o.tool.run(); }
+  forOfALet(tools: Tool[]): void { for (let t of tools) t.run(); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:User.aChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aConstantChainFromAnElement -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aConstantFromAnElement -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aFieldChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAField -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfALet -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAParameter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.fromAField -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.fromAParameter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.genericArray -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.readonlyArray -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.readonlyGenericArray -> src/types.ts:Tool.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where no written array type says what the element is', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Other { run(): void {} }
+`,
+      'src/use.ts': `import type { Tool } from './types.js';
+interface Pair { left: Tool[] }
+export class User {
+  tools!: Tool[];
+  fromALocal(): void { const tools = this.tools; tools[0].run(); }
+  fromACall(): void { make()[0].run(); }
+  aUnionElement(pair: (Tool | Other)[]): void { pair[0].run(); }
+  aPrimitiveElement(names: string[]): void { names[0].toFixed(); }
+  keyed(pair: Pair): void { for (const k in pair.left) k.toFixed(); }
+  nested(tools: Tool[][]): void { tools[0][0].run(); }
+}
+function make(): Tool[] { return []; }
+`,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:User.fromACall -> src/use.ts:make'], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // R-21 (L9-CAST). `const x = e as C` states the constant's type: the compiler
 // names C's member, and the s68 diagnosis measured 124 such pairs with no edge
 // in mast. The cast was not unwrapped, so the constant had no source to read.

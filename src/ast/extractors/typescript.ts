@@ -2378,10 +2378,15 @@ function emitCallEdges(
   for (const b of classScopeBindings) {
     // A field is read while `this` is the class, and on the side `this` is (D172).
     const isOfOtherSide = b.receiver.startsWith('this.') && (said === null || said.name !== className || (b.isStatic === true) !== (said.side === 'static'));
-    if (!(isOfOtherSide || (b.receiver === 'this' && !isOwn))) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    if (isOfOtherSide || (b.receiver === 'this' && !isOwn)) continue;
+    if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
+    else env.recordReceiverType(b.receiver, b.type, b.resolution);
   }
   if (paramsNode !== null) {
-    for (const b of collectParamBindings(paramsNode)) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    for (const b of collectParamBindings(paramsNode)) {
+      if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
+      else env.recordReceiverType(b.receiver, b.type, b.resolution);
+    }
   }
   const names: ScopeNames = {
     declarations: localDeclarations(bodyNode),
@@ -2503,6 +2508,8 @@ interface ReceiverBinding {
   readonly resolution: CallerResolution;
   /** A `this.field` binding of a static field, which the class has and an instance has not. */
   readonly isStatic?: boolean;
+  /** The element of an array-typed binding, for `receiver[i]` and a for-of over it (R-27). */
+  readonly element?: string;
 }
 
 /** Constructor parameter properties + plain field declarations → `this.x` bindings. */
@@ -2517,6 +2524,9 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
       const isAnnotated = findChildByType(member, 'type_annotation') !== null;
       const type = isAnnotated ? annotationTypeName(member) : constructionIn(member.childForFieldName('value'))?.className ?? null;
       if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: isAnnotated ? 'field_type' : 'new_expression', isStatic: isStaticMember(member) });
+      // `tools!: Foo[]` also says what `this.tools[i]` and a for-of over it are.
+      const element = isAnnotated ? elementTypeOf(findChildByType(member, 'type_annotation')) : null;
+      if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element, isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {
@@ -2525,6 +2535,8 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
           const name = findChildByType(param, 'identifier')?.text ?? null;
           const type = annotationTypeName(param);
           if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type' });
+          const element = elementTypeOf(findChildByType(param, 'type_annotation'));
+          if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element });
         }
       }
     }
@@ -2753,6 +2765,9 @@ function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
     const name = isThisParameter(param) ? null : findChildByType(param, 'identifier')?.text ?? null;
     const type = annotationTypeName(param);
     if (name !== null && type !== null) bindings.push({ receiver: name, type, resolution: 'parameter_type' });
+    // `xs: Foo[]` also says what `xs[i]` and a for-of over `xs` are.
+    const element = elementTypeOf(findChildByType(param, 'type_annotation'));
+    if (name !== null && element !== null) bindings.push({ receiver: name, type: element, resolution: 'parameter_type', element });
   }
   return bindings;
 }
@@ -2782,6 +2797,8 @@ interface LocalSource {
    * class the scope is a method of (R-20).
    */
   readonly ownThis: boolean;
+  /** The name is one element of the array `value` (`for (const x of xs)`, R-27). */
+  readonly element?: true;
 }
 
 /** The declared type of a destructured parameter, and the members of it a name was destructured by. */
@@ -3062,12 +3079,13 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
     imported: ReadonlyMap<string, ImportBinding> = new Map(),
     value: SyntaxNode | null = null,
     ownThis = false,
+    element = false,
   ): void => {
     if (pattern === null) return;
     const paths = value === null ? null : memberPathsBoundBy(pattern);
     for (const name of namesBoundBy(pattern)) {
       const path = paths?.get(name);
-      const from = value === null || path === undefined ? {} : { from: { value, path, ownThis } };
+      const from = value === null || path === undefined ? {} : { from: { value, path, ownThis, ...(element ? { element: true as const } : {}) } };
       found.push({ name, scope, isNestedParam: false, constructed, imported: imported.get(name) ?? null, ...from });
     }
   };
@@ -3105,8 +3123,18 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
       innerBlock = node;
     }
 
-    // `for (var x of xs)` declares `x` for the whole function, as any `var` does (D177).
-    if (t === 'for_in_statement') declare(node.childForFieldName('left'), node.childForFieldName('kind')?.text === 'var' ? fn : node);
+    // `for (const x of xs)` binds one element of what `xs` is, when the array's
+    // element type is written on it (R-27). `for (… in …)` binds a key, which
+    // says nothing, and a `var` may outlive the loop.
+    if (t === 'for_in_statement') {
+      const kind = node.childForFieldName('kind')?.text;
+      const left = node.childForFieldName('left');
+      const right = node.childForFieldName('right');
+      const isOf = nodeChildren(node).some((child) => nodeType(child) === 'of');
+      const bindsAnElement = isOf && (kind === 'const' || kind === 'let') && left !== null && nodeType(left) === 'identifier' && right !== null;
+      if (bindsAnElement) declare(left, node, null, new Map(), right, ownThis, true);
+      else declare(left, kind === 'var' ? fn : node);
+    }
     if (t === 'catch_clause') declare(node.childForFieldName('parameter'), node);
     // The grammar has no `using` declaration, and reads `using x = v` as an
     // assignment with the keyword in it. It declares `x` in its block (D191).
@@ -3593,8 +3621,8 @@ function resolveCallSite(
   if (through === undefined) {
     // `this.f.m()` where the class has no binding for `f` (it inherits the
     // field, or `this` is what a `this` parameter says): `f` read as a member
-    // of what `this` is.
-    const thisField = direct === null && parsed.receiver !== null ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
+    // of what `this` is. An element of a field is not that member (R-27).
+    const thisField = direct === null && parsed.receiver !== null && parsed.element !== true ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
     const field = thisField?.[1];
     if (field === undefined) return direct;
     // The class's own field, set from a call and saying no type, is what the call returns.
@@ -3665,8 +3693,12 @@ function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: L
   // A declaration inside such a function takes that function's `this`, which
   // says nothing, and still resolves to no edge.
   const at = root === 'this' ? { ...site, ownThis: source.ownThis } : site;
+  // A for-of name is one element of what the loop runs over, when that is a
+  // receiver whose element type is written (R-27).
+  const isElement = source.element === true && parsed.returned !== true && parsed.constructed === undefined && parsed.through === undefined;
+  const withElement = isElement ? { ...parsed, element: true as const } : parsed;
   const through = [...(parsed.through ?? []), ...source.path.map((member) => ({ member }))];
-  return resolveCallSite(env, at, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
+  return resolveCallSite(env, at, { ...withElement, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
 }
 
 /**
@@ -3720,6 +3752,16 @@ function resolveReceiver(
   const { receiver, method } = parsed;
   if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
   if (receiver === null) return resolveName(env, method, site.call, names);
+  // `a[i].m()` and `for (const x of xs) x.m()`: a call on the element type the
+  // array's annotation writes (R-27). A local or a nested function's parameter
+  // of that name is not the binding, and `this` inside a nested function is
+  // that function's.
+  if (parsed.element === true) {
+    const root = receiver.split('.')[0] ?? receiver;
+    if (site.ownThis && root === 'this') return null;
+    if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+    return env.resolveElementCall(receiver, method);
+  }
 
   const root = receiver.split('.')[0] ?? receiver;
   if (site.ownThis && (root === 'this' || root === 'super')) return null;
@@ -3805,6 +3847,8 @@ interface ParsedCallee {
   readonly through?: readonly ParsedStep[];
   /** The receiver is a function, called: `through` begins with what it returns. */
   readonly returned?: true;
+  /** The call is on an element of `receiver`, which is an array (`a[i].m()`, R-27). */
+  readonly element?: true;
 }
 
 /** A step of a chain as it is written, before the names in its call are read. */
@@ -4077,11 +4121,22 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
     through.unshift({ member: property.text, ...(called ? { called: true as const } : {}), ...(awaited ? { awaited: true as const } : {}), ...(written === null ? {} : { written }) });
     current = unwrapValue(object);
   }
+  // `a[i].m()`: the receiver is an element of what `a` is, and the members
+  // read above the subscript are the chain that follows it (R-27).
+  const element = elementReceiverOf(current);
+  if (element !== null) return { receiver: element, method, element: true, ...(through.length === 0 ? {} : { through }) };
   if (through.length === 0) return null;
   const constructed = constructionIn(current);
   if (constructed !== null) return { receiver: null, method, constructed, through };
   const t = nodeType(current);
   return t === 'identifier' || t === 'this' ? { receiver: current.text, method, through } : null;
+}
+
+/** The array a subscript reads an element of (`a` in `a[i]`), as a receiver string. */
+function elementReceiverOf(node: SyntaxNode): string | null {
+  if (nodeType(node) !== 'subscript_expression') return null;
+  const object = node.childForFieldName('object');
+  return object === null ? null : receiverString(object);
 }
 
 /** The nearest parenthesized expression around `node` that is `within` or inside it, or null. */
@@ -4212,6 +4267,30 @@ function annotationTypeName(node: SyntaxNode): string | null {
 /** `annotationTypeName` for the annotation itself, which a return type is too. */
 function instanceNameIn(annotation: SyntaxNode | null, readsConstraint = true): string | null {
   return instanceNameOf(annotation === null ? undefined : typesIn(annotation)[0], readsConstraint);
+}
+
+/**
+ * The element of an array type written `T[]`, `readonly T[]`, `Array<T>` or
+ * `ReadonlyArray<T>`, when `T` names one class: what `a[i]` and a for-of
+ * variable over `a` are (R-27). A union or a nested array names no one class,
+ * and a primitive or a type parameter names nothing a file declares.
+ */
+function elementTypeOf(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  return elementNameOf(typesIn(annotation)[0]);
+}
+
+function elementNameOf(written: SyntaxNode | undefined): string | null {
+  if (written === undefined) return null;
+  const t = nodeType(written);
+  if (t === 'readonly_type') return elementNameOf(typesIn(written)[0]);
+  if (t === 'array_type') return instanceNameOf(typesIn(written)[0], false);
+  if (t !== 'generic_type') return null;
+  const name = written.childForFieldName('name')?.text;
+  const args = written.childForFieldName('type_arguments');
+  if (name === undefined || args === null || (name !== 'Array' && name !== 'ReadonlyArray')) return null;
+  const only = typesIn(args);
+  return only.length === 1 ? instanceNameOf(only[0], false) : null;
 }
 
 /** `instanceNameIn` for the type itself. */
