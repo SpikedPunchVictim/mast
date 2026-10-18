@@ -371,6 +371,89 @@ export function cycle(m: Maker): void { const a: any = b; const b = a2; const a2
 });
 
 // ---------------------------------------------------------------------------
+// R-20 (L9-THIS). `const that = this` is usually written so that a function
+// with a `this` of its own can still reach the class's. The constant was read
+// where the call is, so inside such a function the `this` it was set from was
+// that function's and the resolver refused: the s68 diagnosis measured 158
+// pairs with no edge in mast, in object-literal methods and getters, function
+// expressions and nested function declarations.
+// ---------------------------------------------------------------------------
+describe('a constant set from `this` (R-20)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('this-constant');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads `this` where the constant is declared, not where it is used', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder } from './types.js';
+export class User {
+  holder!: Holder;
+  own(): void {}
+  static ownStatic(): void {}
+  plain(): void { const that = this; that.own(); }
+  inArrow(): void { const that = this; const f = (): void => { that.own(); }; f(); }
+  inFunction(): void { const that = this; function f() { that.own(); } f(); }
+  inCallback(): void { const that = this; [1].forEach(function () { that.own(); }); }
+  throughAField(): void { const that = this; function f() { that.holder.tool.run(); } f(); }
+  fieldReadAtTheDeclaration(): void { const h = this.holder; function f() { h.tool.run(); } f(); }
+  inObjectMethod(): void { const that = this; const o = { m() { that.own(); } }; o.m(); }
+  inObjectGetter(): void { const that = this; const o = { get g() { that.holder.tool.run(); return 1; } }; void o.g; }
+  arrowInAFunction(): void { const that = this; function f() { [1].forEach(() => that.own()); } f(); }
+  inAFieldArrow = (): void => { const that = this; function f() { that.own(); } f(); };
+  static inAStatic(): void { const that = this; [1].forEach(function () { that.ownStatic(); }); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:User -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.arrowInAFunction -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.fieldReadAtTheDeclaration -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.inAStatic -> src/use.ts:User.ownStatic',
+        'POTENTIAL_CALL src/use.ts:User.inArrow -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inCallback -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inFunction -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inObjectGetter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.inObjectMethod -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.plain -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.throughAField -> src/types.ts:Tool.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where the `this` the constant was set from is not the class’s', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder } from './types.js';
+export class User {
+  holder!: Holder;
+  own(): void {}
+  declaredInANestedFunction(): void { function f() { const that = this; that.own(); } f(); }
+  declaredInACallback(): void { [1].forEach(function () { const that = this; that.own(); }); }
+  letIsNotRead(): void { let that = this; function f() { that.own(); } f(); }
+  reassigned(o: User): void { let that = this; that = o; function f() { that.holder.tool.run(); } f(); }
+}
+`,
+    });
+
+    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // R-21 (L9-CAST). `const x = e as C` states the constant's type: the compiler
 // names C's member, and the s68 diagnosis measured 124 such pairs with no edge
 // in mast. The cast was not unwrapped, so the constant had no source to read.

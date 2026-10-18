@@ -35,7 +35,7 @@
  */
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -130,7 +130,11 @@ function runScore({ flags }) {
   const ts = require('typescript');
   const Database = require('better-sqlite3');
   const started = Date.now();
-  const root = resolve(flags.root);
+  // The compiler reports the real path of a file it resolved through a
+  // symlink, so a root written through one (`/tmp` for `/private/tmp`) would
+  // leave every such file outside it — a different name, a different card, and
+  // a refusal to compare two runs of one tree (D310).
+  const root = realpathSync(resolve(flags.root));
   const prefix = flags.prefix ?? '';
   const configPath = resolve(root, flags.tsconfig);
   if (!existsSync(configPath)) usage(`no tsconfig at ${configPath}`);

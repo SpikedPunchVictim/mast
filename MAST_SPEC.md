@@ -2889,7 +2889,10 @@ no `extends` clause never produces a `super_method` edge — an unresolvable
 `super.foo()` call falls through to the `identifier_fts` potential set instead
 of guessing. `this.foo()` inside a nested non-arrow function/method/generator
 body is NOT the class instance and is excluded before it ever reaches the
-resolver — arrow functions inherit the enclosing `this` and are not excluded.
+resolver — arrow functions inherit the enclosing `this` and are not excluded. A
+`this` a constant captured at the declaration is read there, so
+`const that = this` keeps reaching the class across such a function; see "A call
+on a local constant" (R-20).
 
 **A member the receiver's class does not declare.** When a call is written on a
 class (`this.foo()`, `super.foo()`, `repo.foo()` with `repo` typed by a field,
@@ -3141,6 +3144,14 @@ stores `C.m`, placed by the same file evidence a written annotation gets
 whatever `e` was declared as. A cast to a union, to `any` or `unknown`, to a
 primitive, or to a name with no declaration stores no edge (R-21).
 
+A `this` written in a constant's expression is the one at the declaration, not the
+one at the call: `const that = this; function f() { that.m() }` in a method is the
+method's class, whatever `this` is in `f`, and `this.m()` written there is not read
+at all. That is what makes `const that = this` work across a function of its own
+`this` — an object-literal method or getter, a function expression, a nested
+function. A constant declared inside such a function takes that function's `this`,
+which says nothing, and stores no edge (R-20).
+
 No edge is stored through a `let` or a `var`, which may hold something else at the
 call; through a constant that is annotated, which has the type the annotation says
 (`const q: Base = this.sub()`), or that has a JSDoc `@type` before its declaration
@@ -3149,9 +3160,9 @@ array pattern, or a name under a computed or a quoted key; through a value of an
 form (a conditional, `a ?? b`, a call of a function); through a destructured
 parameter annotated with an intersection (D187); or for `(await t).m()` on such a
 name (D185). The name the expression starts at has to be the same declaration where
-the call is as where the constant is: the expression is read where the call is, and a
-block or a callback between the two that declares the name again ends it with no
-edge, though the constant holds what it held. A constant narrowed before the call
+the call is as where the constant is; `this` is the exception, read where the
+declaration is. A block or a callback between the two that declares the name again
+ends it with no edge, though the constant holds what it held. A constant narrowed before the call
 (`if (t instanceof Sub) t.m()`, `if (editor.hasModel()) editor.getModel()`) has the
 edge to the declared type's method, as a parameter does. A constant at the top level
 of a file, and one imported, are not read this way.

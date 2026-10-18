@@ -2776,6 +2776,12 @@ interface LocalDeclaration {
 interface LocalSource {
   readonly value: SyntaxNode;
   readonly path: readonly string[];
+  /**
+   * The value is written inside a function or class whose `this` is its own,
+   * not the scope's. `this` in it is that one's, and says nothing about the
+   * class the scope is a method of (R-20).
+   */
+  readonly ownThis: boolean;
 }
 
 /** The declared type of a destructured parameter, and the members of it a name was destructured by. */
@@ -3055,16 +3061,17 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
     constructed: Construction | null = null,
     imported: ReadonlyMap<string, ImportBinding> = new Map(),
     value: SyntaxNode | null = null,
+    ownThis = false,
   ): void => {
     if (pattern === null) return;
     const paths = value === null ? null : memberPathsBoundBy(pattern);
     for (const name of namesBoundBy(pattern)) {
       const path = paths?.get(name);
-      const from = value === null || path === undefined ? {} : { from: { value, path } };
+      const from = value === null || path === undefined ? {} : { from: { value, path, ownThis } };
       found.push({ name, scope, isNestedParam: false, constructed, imported: imported.get(name) ?? null, ...from });
     }
   };
-  const visit = (node: SyntaxNode, block: SyntaxNode, fn: SyntaxNode): void => {
+  const visit = (node: SyntaxNode, block: SyntaxNode, fn: SyntaxNode, ownThis: boolean): void => {
     const t = nodeType(node);
     if (NAMED_LOCAL_DECLARATION_TYPES.has(t)) {
       // A class's name is a type identifier, which no binding pattern holds.
@@ -3079,7 +3086,14 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
 
     let innerBlock = block;
     let innerFn = fn;
-    if (NESTED_FUNCTION_TYPES.has(t)) {
+    // A function that is not an arrow has a `this` of its own, and a class in
+    // the body has the class's: what a declaration writes as `this` there is
+    // not the enclosing method's (R-20).
+    let innerOwnThis = ownThis;
+    if (NESTED_CLASS_TYPES.has(t)) {
+      innerOwnThis = true;
+    } else if (NESTED_FUNCTION_TYPES.has(t)) {
+      innerOwnThis = ownThis || t !== 'arrow_function';
       for (const name of declaredParams(node).keys()) found.push({ name, scope: node, isNestedParam: true, constructed: null, imported: null });
       // `function f() {}` as an expression binds `f` inside itself only, as a
       // parameter would (D163).
@@ -3109,12 +3123,12 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
         const isConst = t === 'lexical_declaration' && nodeChildren(node).some((child) => nodeType(child) === 'const');
         const value = declarator.childForFieldName('value');
         const readAsValue = isConst && declarator.childForFieldName('type') === null && !isTypedByAComment(node) && (value === null || !isTypedByAComment(value));
-        declare(pattern, scope, isOneName ? constructionIn(value) : null, imported, readAsValue ? value : null);
+        declare(pattern, scope, isOneName ? constructionIn(value) : null, imported, readAsValue ? value : null, ownThis);
       }
     }
-    for (const child of nodeNamedChildren(node)) visit(child, innerBlock, innerFn);
+    for (const child of nodeNamedChildren(node)) visit(child, innerBlock, innerFn, innerOwnThis);
   };
-  visit(bodyNode, bodyNode, bodyNode);
+  visit(bodyNode, bodyNode, bodyNode, false);
   return found;
 }
 
@@ -3645,8 +3659,14 @@ function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: L
   if (parsed === null) return null;
   const root = parsed.receiver?.split('.')[0];
   if (root !== undefined && root !== 'this' && !isSameDeclaration(names, root, source.value, site.call)) return null;
+  // A `this` in the initializer is the one written where the constant is
+  // declared, not the one at the call: `const that = this` in a method and
+  // `that.m()` in a function of its own `this` is the method's class (R-20).
+  // A declaration inside such a function takes that function's `this`, which
+  // says nothing, and still resolves to no edge.
+  const at = root === 'this' ? { ...site, ownThis: source.ownThis } : site;
   const through = [...(parsed.through ?? []), ...source.path.map((member) => ({ member }))];
-  return resolveCallSite(env, site, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
+  return resolveCallSite(env, at, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
 }
 
 /**

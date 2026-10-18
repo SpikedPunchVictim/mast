@@ -45,7 +45,7 @@ is the per-emit-site duplication CLAUDE.md §5.6 explicitly rejects. It stays a 
 
 ## S-02 — A guard whose condition is right for the case it was written for
 
-**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201, D204, D205, D206, D208, D209, D212, D213, D214, D215, D216, D217, D218, D222, D223, D226, D235, D237, D242, D243, D246, D247, D248, D255, D258, D264, D269, D274, D275, D276, D277, D279, D290, D291, D292. **Rung**: brief — declined for promotion 2026-09-01, reason below.
+**Instances**: D006, D007, D019, D047, D048, D067, D073, D078, D086, D104, D105, D106, D107, D108, D109, D110, D111, D112, D115, D116, D117, D118, D119, D120, D121, D122, D123, D124, D127, D128, D130, D131, D132, D133, D137, D139, D142, D143, D144, D146, D148, D149, D150, D151, D152, D154, D156, D157, D159, D160, D162, D163, D164, D167, D166, D168, D169, D170, D171, D172, D173, D175, D177, D178, D179, D180, D181, D182, D183, D184, D185, D187, D188, D193, D194, D196, D197, D198, D199, D201, D204, D205, D206, D208, D209, D212, D213, D214, D215, D216, D217, D218, D222, D223, D226, D235, D237, D242, D243, D246, D247, D248, D255, D258, D264, D269, D274, D275, D276, D277, D279, D290, D291, D292, D309. **Rung**: brief — declined for promotion 2026-09-01, reason below.
 
 Not a guard in the wrong *place* — a guard whose predicate is correct for the situation its author
 had in mind and silently wrong for the general one. D019's FTS guard fires on *was this file ever
@@ -585,7 +585,7 @@ suite. The check described above is still declined.
 
 ## S-13 — One directory, two spellings, compared as strings
 
-**Instances**: D279, D282. **Rung**: brief — promotion of the decidable half described below.
+**Instances**: D279, D282, D310. **Rung**: brief — promotion of the decidable half described below.
 
 A symlink makes two strings for one directory, and both are correct: the one a user configured, and
 the one anything that calls `realpath` will answer with. Every check that decides *inside or outside*,
@@ -593,7 +593,9 @@ the one anything that calls `realpath` will answer with. Every check that decide
 both sides were put in one spelling first — and the two sides usually arrive from different producers.
 D282's two sides were a project root from the config and an event path from a native watcher, which
 canonicalises; D279's were a worktree root that existed and a state directory that did not yet, so
-`realpathSync` failed on one of them and the fallback left it unresolved. Both defects looked like a
+`realpathSync` failed on one of them and the fallback left it unresolved. D310's were a `--root` given
+as the user spelled it and a file name the compiler answers with its real path, so every file reached
+through a symlinked package was read as "outside the corpus". Both defects looked like a
 missing guard and were in fact a guard whose two inputs were never the same kind of address.
 
 What keeps this shape alive is that the code is *correct* at every site where both sides come from one
