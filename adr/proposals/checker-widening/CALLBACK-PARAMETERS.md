@@ -5,8 +5,9 @@
 written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316, which reads an
 `Event<X>` listener in the same file only, stage 4 (P) as D317 and stage 5 (O) as D318. Every stage
 the proposal lists has landed; the limits each one recorded are in its ledger row. A follow-up
-measurement of what the same-file halves read on vscode (none of the 492 E or 218 O pairs) is the last
-section before Instrumentation. This file states the design and the evidence it rests on.
+measurement of what the same-file halves read on vscode (E and O: 1 of 492 and 0 of 218; A and P: 408
+of 1,455 and 29 of 145) is the last section before Instrumentation. This file states the design and
+the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -206,17 +207,19 @@ code's own calls; both n8n packages moved no scored pair.
 
 The five stages' fixtures prove the mechanisms; they do not say how much of a real corpus each rule
 reads. s68's follow-up instrument (`spikes/s68-l7-l9-diagnosis/split-limits.mjs`, output committed
-beside it) re-read the 492 E and 218 O pairs against the same vscode source and asked each rule's own
-question. Its self-test puts all 9 known-positive fixture pairs in the read-now bin, so the zeros below
-are measured.
+beside it) re-read the 492 E and 218 O pairs — and, in the same pass, the 1,455 A and 145 P pairs —
+against the same vscode source and asked each rule's own question. Its self-test puts all 17
+known-positive fixture pairs in the read-now bin (5 E, 4 O, 6 A, 2 P) and the one negative shape
+(`Set<Tool>.forEach`) in the not-read bin, so the counts below are measured.
 
-**E: 0 of 492 read.** 427 pairs (86.8%) are a member of another file; 42 have no written receiver type;
-11 are a call result or a dotted receiver; 6 are the same class's getter; 1 is an implemented
-interface's property; 5 are not member calls. The fixture's forms (a class's own `Event<X>` field, an
-interface property, a constructor parameter property) are forms the rule reads, but vscode writes the
-same-file declaration as a getter or on the interface the class implements, which `recordEventTypes`
-does not read. Cross-file `type_args` is the half that matters here: 1.84% of vscode's 23,201 lacking
-pairs.
+**E: 1 of 492 read.** 436 pairs (88.6%) are a member of another file; 37 have no written receiver
+type; 8 are a call result or a dotted receiver; 6 are the same class's getter; 1 is an implemented
+interface's property; 3 are not member calls. The one read is `standaloneServices.ts`, where
+`StandaloneConfigurationService` declares the `Event<IConfigurationChangeEvent>` member and the
+constructor parameter property is typed `StandaloneConfigurationService`, so the call is same-file. The
+fixture's forms are forms the rule reads, but vscode mostly writes the same-file declaration as a
+getter or on the interface the class implements, which `recordEventTypes` does not read. Cross-file
+`type_args` is the half that matters here: 1.88% of vscode's 23,201 lacking pairs.
 
 **O: 0 of 218 read.** 101 pairs (46.3%) are a named type in another file — 75 of them the
 `createEditorServices` test helper, whose only declaration in the tree is `fixtureUtils.ts`; 49 (22.5%)
@@ -227,9 +230,22 @@ intersection or a union; 6 are `super(…)` or a callback that is not a property
 218 writes the whole parameter as an inline type literal. The named/compound-type limit covers 162 pairs
 (74.3% of O).
 
-Together the two limits are 589 pairs: 2.5% of vscode's lacks and 0.25% of its 236,349 judged pairs. A
-and P are not part of this measurement — their type is written in the receiver's own annotation in the
-caller's file, so the cross-file condition is not what limits them.
+Together the E and O limits are 598 pairs: 2.6% of vscode's lacks and 0.25% of its 236,349 judged pairs.
+
+**A: 408 of 1,455 read (28.0%).** 298 are a `this.field` and 110 a parameter written in a plain array
+form. 300 have a local with no annotation, 195 a dotted receiver, 194 a call result, 79 a field with no
+annotation, 65 a local with an annotation (the rule binds no local), 67 a name not found in scope, 39 an
+inherited field, 31 a written non-array type, 26 `reduce`, and 27 the remaining forms. The written
+plain-array form is the rule's whole reach; 833 pairs (57.3%) are a receiver it does not bind.
+
+**P: 29 of 145 read (20.0%).** 18 are a parameter and 11 a `this.field` written `Promise<X>`. 77 (53.1%)
+are a call result — what a promise-returning call holds is its return type, which this rule does not read;
+10 are a local with no annotation, 10 a dotted receiver, 10 a field with no annotation, 5 a written
+non-`Promise` type, and 4 the remaining forms.
+
+Across the four measured classes the rules' conditions hold for 438 of L7's 3,620 pairs (12.1%): 1.89% of
+vscode's 23,201 lacks and 0.19% of its judged pairs. These are condition counts on each pair's first call
+site, not a re-scored card.
 
 ## Instrumentation and bars
 

@@ -1,11 +1,19 @@
 #!/usr/bin/env node
-// s68 follow-up (2026-10-18): split the E and O classes by the condition the
-// same-file rules D316 and D318 actually require, so the size of the unread
-// half is measured rather than inferred.
+// s68 follow-up (2026-10-18): split the A, E, P and O classes by the condition
+// the landed rules D315/D316/D317/D318 actually require, so the size of the
+// unread half is measured rather than inferred.
+//
+//   A (D315): an array method's callback takes the element type written on the
+//   receiver — a parameter, a `this.field` or a constructor parameter property.
+//   Split: plain array annotation the rule binds / a local / a dotted or call
+//   result / no annotation / a non-array type / an excluded method.
 //
 //   E (D316): the callback parameter's type is the type argument of an
 //   `Event<X>`-typed member, and the rule reads it only when that member is
 //   declared in the caller's file. Split: same file / another file.
+//
+//   P (D317): the `.then` callback takes what a `Promise<X>` annotation holds.
+//   Split: a bound annotation / a call result / a local / no annotation.
 //
 //   O (D318): the callback is a property of an object-literal argument, and
 //   the rule reads it only when the callee's declaration is in the caller's
@@ -34,6 +42,8 @@ const records = zlib
   .map((l) => JSON.parse(l));
 const E = records.filter((r) => (r.cls ?? '').startsWith('E '));
 const O = records.filter((r) => (r.cls ?? '').startsWith('O '));
+const A = records.filter((r) => (r.cls ?? '').startsWith('A '));
+const P = records.filter((r) => (r.cls ?? '').startsWith('P '));
 
 const isFnValue = (n) =>
   ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n);
@@ -94,11 +104,23 @@ function findCall(r) {
 // ---------------------------------------------------------------------------
 const propName = (p) => (p.name === undefined ? '' : p.name.getText());
 
-function callbackOf(inner) {
+function callbackOf(inner, rootName) {
+  let nearest = null;
   for (let n = inner.parent; n; n = n.parent) {
-    if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isMethodDeclaration(n)) return n;
+    if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isMethodDeclaration(n)) {
+      if (nearest === null) nearest = n;
+      // The callback is the function that declares the receiver, which is what
+      // callback-classify.mjs walks to: a lacking call nested in another
+      // function inside the callback still reads the outer callback's parameter.
+      if (rootName !== null && (n.parameters ?? []).some((p) => ts.isIdentifier(p.name) && p.name.text === rootName)) return n;
+    }
   }
-  return null;
+  return nearest;
+}
+
+function rootNameOf(recvText) {
+  const m = /^[A-Za-z_$][\w$]*/.exec(recvText ?? '');
+  return m === null || m[0] === 'this' ? null : m[0];
 }
 
 function passSiteOf(cb) {
@@ -118,7 +140,7 @@ function passSiteOf(cb) {
 function findSite(r) {
   const { call, file } = findCall(r);
   if (call === null) return { bin: 'site-not-found', file };
-  const cb = callbackOf(call);
+  const cb = callbackOf(call, rootNameOf(r.recvText));
   if (cb === null) return { bin: 'callback-not-found', file };
   return { bin: 'found', file, cb, ...passSiteOf(cb) };
 }
@@ -230,6 +252,105 @@ function eSite(r) {
   return { bin: 'receiver', file, member, head: null, form: 'dotted-or-call' };
 }
 
+// ---------------------------------------------------------------------------
+// A and P: the receiver's own annotation, which is always in the caller's
+// file. D315 binds an element for a parameter, a `this.field` or a
+// constructor parameter property written `T[]`/readonly/Array/ReadonlyArray;
+// D317 binds a promise value for one written `Promise<X>`.
+// ---------------------------------------------------------------------------
+const A_METHODS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'forEach', 'map', 'some', 'sort', 'toSorted']);
+
+function fieldDeclOf(cls, name) {
+  for (const m of cls.members) {
+    if ((ts.isPropertyDeclaration(m) || ts.isPropertySignature(m)) && propName(m) === name) return { found: true, node: m.type ?? null };
+    if (ts.isConstructorDeclaration(m)) {
+      for (const q of m.parameters) {
+        if (ts.isParameterPropertyDeclaration(q, m) && q.name.getText() === name) return { found: true, node: q.type ?? null };
+      }
+    }
+  }
+  return { found: false, node: null };
+}
+
+function visibleTypeNode(start, name) {
+  for (let n = start; n; n = n.parent) {
+    if (isFnValue(n) || ts.isConstructorDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) {
+      for (const q of n.parameters) {
+        if (ts.isIdentifier(q.name) && q.name.text === name) return q.type ? { node: q.type, where: 'parameter' } : { node: null, where: 'parameter-unannotated' };
+      }
+    }
+    if (ts.isBlock(n) || ts.isSourceFile(n)) {
+      for (const st of n.statements) {
+        if (!ts.isVariableStatement(st)) continue;
+        for (const d of st.declarationList.declarations) {
+          if (!ts.isIdentifier(d.name) || d.name.text !== name) continue;
+          return d.type ? { node: d.type, where: 'local' } : { node: null, where: 'local-unannotated' };
+        }
+      }
+    }
+  }
+  return { node: null, where: 'not-found' };
+}
+
+/** Whether `this` at the call is the class's own, not a nested function's. */
+function thisIsTheClass(call, cls) {
+  for (let n = call.parent; n && n !== cls; n = n.parent) {
+    if (ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) return false;
+  }
+  return true;
+}
+
+function receiverBinding(call) {
+  const recv = call.expression.expression;
+  const text = recv.getText().replace(/\s+/g, '');
+  if (text === 'this') return { where: 'this', node: null };
+  const field = /^this\.([A-Za-z_$][\w$]*)$/.exec(text);
+  if (field !== null) {
+    const cls = enclosingClass(call);
+    if (cls === null) return { where: 'field-not-in-a-class', node: null };
+    if (!thisIsTheClass(call, cls)) return { where: 'own-this', node: null };
+    const d = fieldDeclOf(cls, field[1]);
+    return d.found ? { node: d.node, where: 'field' } : { where: 'field-not-in-this-class', node: null };
+  }
+  if (/^[A-Za-z_$][\w$]*$/.test(text)) return visibleTypeNode(call, text);
+  if (text.includes('(')) return { where: 'call-result', node: null };
+  if (text.includes('[')) return { where: 'element-access', node: null };
+  if (text.includes('.')) return { where: 'dotted', node: null };
+  return { where: 'other', node: null };
+}
+
+function arrayElementOf(t) {
+  if (t === undefined || t === null) return null;
+  if (ts.isParenthesizedTypeNode(t)) return arrayElementOf(t.type);
+  if (ts.isArrayTypeNode(t)) return t.elementType;
+  if (ts.isTypeOperatorNode(t) && t.operator === ts.SyntaxKind.ReadonlyKeyword) return arrayElementOf(t.type);
+  if (ts.isTypeReferenceNode(t) && /^(Readonly)?Array$/.test(t.typeName.getText()) && t.typeArguments?.length === 1) return t.typeArguments[0];
+  return null;
+}
+
+function promisedTypeOf(t) {
+  if (t === undefined || t === null || !ts.isTypeReferenceNode(t)) return null;
+  if (t.typeName.getText() !== 'Promise' || t.typeArguments?.length !== 1) return null;
+  return t.typeArguments[0];
+}
+
+function aSite(r) {
+  const s = findSite(r);
+  if (s.bin !== 'found') return s;
+  if (s.kind !== 'call' || !ts.isPropertyAccessExpression(s.call.expression)) return { bin: 'not-member-call', file: s.file };
+  const method = s.call.expression.name.getText();
+  const b = receiverBinding(s.call);
+  return { bin: 'receiver', file: s.file, method, ...b };
+}
+
+function pSite(r) {
+  const s = findSite(r);
+  if (s.bin !== 'found') return s;
+  if (s.kind !== 'call' || !ts.isPropertyAccessExpression(s.call.expression)) return { bin: 'not-member-call', file: s.file };
+  const method = s.call.expression.name.getText();
+  const b = receiverBinding(s.call);
+  return { bin: 'receiver', file: s.file, method, ...b };
+}
 // ---------------------------------------------------------------------------
 // Corpus index: only the names the two classes name.
 // ---------------------------------------------------------------------------
@@ -424,6 +545,7 @@ for (const r of E) {
   else if (localTypes.get(s.file)?.has(key) === true) bin = 'same file, the type writes no Event<X> member of that name';
   else bin = 'another file — needs the cross-file half';
   bump(eBins, bin);
+  if (process.env.SPLIT_DEBUG !== undefined && bin.includes('read by')) console.error('E READ', r.at, r.outerName, s.head, s.form);
   if (!eFormsByBin.has(bin)) eFormsByBin.set(bin, new Map());
   bump(eFormsByBin.get(bin), s.form ?? s.bin);
   if (!eNamesByBin.has(bin)) eNamesByBin.set(bin, new Map());
@@ -476,30 +598,93 @@ for (const r of O) {
   bump(oNamesByBin.get(bin), s.callee);
 }
 
+// A (D315) and P (D317): the receiver is one whose annotation the rule binds.
+const aBins = new Map();
+const aNamesByBin = new Map();
+const aFormsByBin = new Map();
+for (const r of A) {
+  const s = aSite(r);
+  if (s.bin !== 'receiver') { bump(aBins, s.bin); continue; }
+  let bin;
+  if (!A_METHODS.has(s.method)) bin = `method not read (${s.method})`;
+  else if (s.where === 'parameter' || s.where === 'field') {
+    const element = arrayElementOf(s.node);
+    if (s.node === null) bin = 'receiver annotation not written';
+    else if (element === null) bin = 'written, but not a plain array form (Map/Set/other)';
+    else if (!ts.isTypeReferenceNode(element)) bin = 'plain array whose element names no class';
+    else bin = 'plain array annotation — read by D315';
+  } else if (s.where === 'local') bin = 'local annotation — the rule binds no local';
+  else if (s.where === 'local-unannotated') bin = 'local with no annotation';
+  else if (s.where === 'parameter-unannotated') bin = 'parameter with no annotation';
+  else if (s.where === 'field-not-in-this-class') bin = 'field inherited or declared elsewhere';
+  else bin = `receiver not bound (${s.where})`;
+  bump(aBins, bin);
+  if (process.env.SPLIT_DEBUG !== undefined && bin.includes('read by')) console.error('A READ', r.at, r.outerName, s.where);
+  if (!aFormsByBin.has(bin)) aFormsByBin.set(bin, new Map());
+  bump(aFormsByBin.get(bin), s.where);
+  if (!aNamesByBin.has(bin)) aNamesByBin.set(bin, new Map());
+  bump(aNamesByBin.get(bin), r.outerName ?? '?');
+}
+
+const pBins = new Map();
+const pNamesByBin = new Map();
+const pFormsByBin = new Map();
+for (const r of P) {
+  const s = pSite(r);
+  if (s.bin !== 'receiver') { bump(pBins, s.bin); continue; }
+  let bin;
+  if (s.method !== 'then') bin = `method not read (${s.method})`;
+  else if (s.where === 'parameter' || s.where === 'field') {
+    const promised = promisedTypeOf(s.node);
+    if (s.node === null) bin = 'receiver annotation not written';
+    else if (promised === null) bin = 'written, but not Promise<X>';
+    else if (!ts.isTypeReferenceNode(promised)) bin = 'Promise of a union, an array or nothing named';
+    else bin = 'Promise<X> annotation — read by D317';
+  } else if (s.where === 'local') bin = 'local annotation — the rule binds no local';
+  else if (s.where === 'local-unannotated') bin = 'local with no annotation';
+  else if (s.where === 'parameter-unannotated') bin = 'parameter with no annotation';
+  else if (s.where === 'field-not-in-this-class') bin = 'field inherited or declared elsewhere';
+  else bin = `receiver not bound (${s.where})`;
+  bump(pBins, bin);
+  if (process.env.SPLIT_DEBUG !== undefined && bin.includes('read by')) console.error('P READ', r.at, r.outerName, s.where);
+  if (!pFormsByBin.has(bin)) pFormsByBin.set(bin, new Map());
+  bump(pFormsByBin.get(bin), s.where);
+  if (!pNamesByBin.has(bin)) pNamesByBin.set(bin, new Map());
+  bump(pNamesByBin.get(bin), r.outerName ?? '?');
+}
+
 // ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 const L7 = 3620;
 const LACKS = 23201;
+const JUDGED = 236349;
 const pct = (n, d) => `${((100 * n) / d).toFixed(1)}%`;
 const lines = [];
 const say = (s) => { lines.push(s); console.log(s); };
-const table = (title, map, names, denominator) => {
+const table = (title, map, names, denominator, forms) => {
   say(`\n${title}`);
   say(`  ${'pairs'.padStart(6)}  ${'% class'.padStart(8)}  ${'% L7'.padStart(6)}  ${'% lacks'.padStart(8)}  bin`);
   for (const [bin, n] of top(map, 100)) {
     say(`  ${String(n).padStart(6)}  ${pct(n, denominator).padStart(8)}  ${pct(n, L7).padStart(6)}  ${pct(n, LACKS).padStart(8)}  ${bin}`);
     const t = top(names?.get(bin) ?? new Map(), 6);
     if (t.length > 0) say(`          ${t.map(([k, v]) => `${k} ${v}`).join(', ')}`);
-    const f = eFormsByBin.get(bin);
+    const f = forms?.get(bin);
     if (f !== undefined) say(`          receiver: ${top(f, 8).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   }
 };
-say(`s68 follow-up: the same-file and inline-literal limits, measured on the same source. ${new Date().toISOString().slice(0, 10)}`);
-say(`records: ${records.length}; E ${E.length}; O ${O.length}; source files scanned ${files.length} (${new Set(fileOf.values()).size} with a name in a class)`);
-say(`unit: pairs, as in findings.txt — first call site of each pair, name-based. E/O classes are s68's (work/g12c.jsonl.gz).`);
-table(`1. E  Event<X> listener — ${E.length} pairs`, eBins, eNamesByBin, E.length);
+say(`s68 follow-up: the limits each landed rule left open, measured on the same source. ${new Date().toISOString().slice(0, 10)}`);
+say(`records: ${records.length}; A ${A.length}; E ${E.length}; P ${P.length}; O ${O.length}; source files scanned ${files.length} (${new Set(fileOf.values()).size} with a name in a class)`);
+say(`unit: pairs, as in findings.txt — first call site of each pair, name-based. The four classes are s68's (work/g12c.jsonl.gz).`);
+table(`1. E  Event<X> listener — ${E.length} pairs`, eBins, eNamesByBin, E.length, eFormsByBin);
 say(`\n  receiver forms: ${top(eRecvForms, 20).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 table(`2. O  object-literal argument — ${O.length} pairs`, oBins, oNamesByBin, O.length);
+table(`3. A  array-method callback — ${A.length} pairs`, aBins, aNamesByBin, A.length, aFormsByBin);
+table(`4. P  .then callback — ${P.length} pairs`, pBins, pNamesByBin, P.length, pFormsByBin);
+const read = (map) => [...map].filter(([k]) => k.includes('read by')).reduce((n, [, v]) => n + v, 0);
+const totalRead = read(aBins) + read(eBins) + read(pBins) + read(oBins);
+const total = A.length + E.length + P.length + O.length;
+say(`\nread by the landed rule: A ${read(aBins)}/${A.length}, E ${read(eBins)}/${E.length}, P ${read(pBins)}/${P.length}, O ${read(oBins)}/${O.length}`);
+say(`together ${totalRead}/${total} of the four classes = ${pct(totalRead, total)} of them, ${pct(totalRead, L7)} of L7, ${pct(totalRead, LACKS)} of the lacks, ${pct(totalRead, JUDGED)} of the judged pairs`);
 fs.writeFileSync(outPath, lines.join('\n') + '\n');
 console.log(`\nwrote ${outPath}`);

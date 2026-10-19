@@ -892,22 +892,29 @@ under `eval/results/q1-*-review.md`.
 ### 2.6 Contextual typing — what the five callback stages read (2026-10-18)
 
 The five sub-shapes of a callback parameter (D, A, E, P, O) all landed as committed rules (D314–D318),
-pinned by the resolver-shapes fixtures. A follow-up to s68 then measured what the two same-file halves
-read on vscode 2026-10-14, from the same labelled records and source tree, with the instrument
-self-tested on the fixtures (all 9 known-positive pairs land in its read-now bin).
+pinned by the resolver-shapes fixtures. A follow-up to s68 then measured what each landed rule reads on
+vscode 2026-10-14, from the same labelled records and source tree, with the instrument self-tested on
+the fixtures (all 17 known-positive pairs land in its read-now bin, and the one negative shape,
+`Set<Tool>.forEach`, does not).
 
-| class | pairs | read now | what blocks the rest |
+| class | pairs | read by the landed rule | what blocks the rest |
 |---|---|---|---|
-| E `Event<X>` listener | 492 | **0** | 427 (86.8%) another file's `type_args`; 42 no written receiver type; 11 unresolved; 6 same-file getter; 1 implemented-interface property; 5 not member calls |
+| A array-method callback | 1,455 | **408 (28.0%)** | 300 local with no annotation; 195 dotted; 194 call result; 79 untyped field; 65 annotated local (not bound); 67 unresolved name; 39 inherited field; 31 non-array type; 26 `reduce`; 19 untyped parameter; 15 element access; 12 primitive element; 5 other |
+| E `Event<X>` listener | 492 | **1 (0.2%)** | 436 (88.6%) another file's `type_args`; 37 no written receiver type; 8 unresolved; 6 same-file getter; 1 implemented-interface property; 3 not member calls |
+| P `.then` callback | 145 | **29 (20.0%)** | 77 (53.1%) a call result — its value is the callee's return type; 10 untyped local; 10 dotted; 10 untyped field; 5 non-`Promise` type; 4 other |
 | O object-literal argument | 218 | **0** | 101 (46.3%) another file's named type; 49 (22.5%) same-file intersection; 40 not a direct argument; 22 another file with no/other/union type; 6 `super` or not a property |
 
 **Measured** on vscode by `adr/proposals/checker-widening/spikes/s68-l7-l9-diagnosis/split-limits.mjs`
 (output `split-limits.out.txt`). The fixture forms are forms the shapes can take, not forms this corpus
-writes: vscode writes the same-file `Event<X>` as a getter or on the interface the class implements, and
-never writes the whole O parameter as an inline type literal. The two limits recorded in D316 and D318 —
-cross-file `type_args` and O's inline-literal restriction — cover 589 of vscode's 23,201 lacking pairs
-(2.5%) and 0.25% of its 236,349 judged pairs. A and P are **unmeasured** here: their type is written in
-the caller's own annotation, so the cross-file condition is not what limits them.
+writes: vscode mostly writes the same-file `Event<X>` as a getter or on the interface the class
+implements, and never writes the whole O parameter as an inline type literal. A and P are read off the
+receiver's own annotation in the caller's file, so no cross-file condition applies to them; what limits
+them is a receiver the rule does not bind (a local, a dotted name, a call result) — for P, 53.1% is a
+call result. Across the four classes the rules' conditions hold for 438 of L7's 3,620 pairs (12.1%):
+1.89% of vscode's 23,201 lacking pairs and 0.19% of its 236,349 judged pairs. The E and O limits
+recorded in D316 and D318 (cross-file `type_args` and O's inline-literal restriction) are 598 pairs —
+2.6% of the lacks, 0.25% of the judged pairs. These are condition counts at each pair's first call
+site, not a re-scored card.
 
 ---
 

@@ -1,46 +1,123 @@
-s68 follow-up: the same-file and inline-literal limits, measured on the same source. 2026-10-19
-records: 3620; E 492; O 218; source files scanned 12172 (7587 with a name in a class)
-unit: pairs, as in findings.txt — first call site of each pair, name-based. E/O classes are s68's (work/g12c.jsonl.gz).
+s68 follow-up: the limits each landed rule left open, measured on the same source. 2026-10-19
+records: 3620; A 1455; E 492; P 145; O 218; source files scanned 12172 (7587 with a name in a class)
+unit: pairs, as in findings.txt — first call site of each pair, name-based. The four classes are s68's (work/g12c.jsonl.gz).
 
 1. E  Event<X> listener — 492 pairs
    pairs   % class    % L7   % lacks  bin
-     427     86.8%   11.8%      1.8%  another file — needs the cross-file half
-          onDidChangeConfiguration 295, onDidChangeContext 35, onDidFilesChange 20, onWillShutdown 12, onBeforeShutdown 8, onDidChangeCurrentProfile 7
-          receiver: this-field 315, ident-parameter 109, ident-variable 3
-      42      8.5%    1.2%      0.2%  receiver type not written
-          onDidChangeConfiguration 25, onDidDynamicOutputRendered 3, onDidChangeMenu 2, onDidFilesChange 2, onData 1, onControlMessage 1
-          receiver: this-field 25, ident-not-found 10, ident-variable-unannotated 7
-      11      2.2%    0.3%      0.0%  receiver not resolved (a call result or a dotted name)
-          onDidChangeConfiguration 5, onDidChangeSessionArchivedState 2, onDidRequestPermission 1, onDidRequestDevice 1, onDidChangeCursorSelection 1, onDidFilesChange 1
-          receiver: dotted-or-call 11
+     436     88.6%   12.0%      1.9%  another file — needs the cross-file half
+          onDidChangeConfiguration 302, onDidChangeContext 35, onDidFilesChange 22, onWillShutdown 12, onBeforeShutdown 8, onDidChangeCurrentProfile 7
+          receiver: this-field 323, ident-parameter 110, ident-variable 3
+      37      7.5%    1.0%      0.2%  receiver type not written
+          onDidChangeConfiguration 20, onDidDynamicOutputRendered 3, onDidChangeMenu 2, onData 1, onControlMessage 1, onDidChangeSessionArchivedState 1
+          receiver: this-field 26, ident-not-found 7, ident-variable-unannotated 4
+       8      1.6%    0.2%      0.0%  receiver not resolved (a call result or a dotted name)
+          onDidChangeConfiguration 3, onDidChangeSessionArchivedState 2, onDidRequestPermission 1, onDidRequestDevice 1, onDidChangeCursorSelection 1
+          receiver: dotted-or-call 8
        6      1.2%    0.2%      0.0%  same file, the receiver declares it only as a getter — not read
           onDidStateChange 6
           receiver: this 6
-       5      1.0%    0.1%      0.0%  not-member-call
+       3      0.6%    0.1%      0.0%  not-member-call
        1      0.2%    0.0%      0.0%  same file, another type declares it (an implemented interface) — not read
           onDidModelChange 1
           receiver: this 1
+       1      0.2%    0.0%      0.0%  same file, the receiver declares it — read by D316
+          onDidChangeConfiguration 1
+          receiver: this-field 1
 
-  receiver forms: this-field 340, ident-parameter 109, dotted-or-call 11, ident-not-found 10, this 7, ident-variable-unannotated 7, not-member-call 5, ident-variable 3
+  receiver forms: this-field 350, ident-parameter 110, dotted-or-call 8, ident-not-found 7, this 7, ident-variable-unannotated 4, ident-variable 3, not-member-call 3
 
 2. O  object-literal argument — 218 pairs
    pairs   % class    % L7   % lacks  bin
      101     46.3%    2.8%      0.4%  another file, named type — needs alias/interface resolution
           createEditorServices 75, registerCommandAndKeybindingRule 14, createCapiClientFetchedValue 2, observableReducerSettable 2, registerResolver 2, renderChatWidget 2
-      49     22.5%    1.4%      0.2%  same file, intersection with an inline literal — not read
-          registerTerminalAction 23, registerActiveXtermAction 11, registerActiveInstanceAction 9, registerContextualInstanceAction 6
-      17      7.8%    0.5%      0.1%  object literal in another position
+      50     22.9%    1.4%      0.2%  same file, intersection with an inline literal — not read
+          registerTerminalAction 24, registerActiveXtermAction 11, registerActiveInstanceAction 9, registerContextualInstanceAction 6
+      18      8.3%    0.5%      0.1%  object literal in another position
       15      6.9%    0.4%      0.1%  nested object literal
       10      4.6%    0.3%      0.0%  another file, parameter writes none
           registerTarget 3, registerProvider 3, pick 2, register 1, createInstance 1
-       8      3.7%    0.2%      0.0%  new argument
+       9      4.1%    0.2%      0.0%  new argument
        6      2.8%    0.2%      0.0%  another file, parameter writes other
           registerCommand 6
        5      2.3%    0.1%      0.0%  another file, intersection with an inline literal — not read
           registerTerminalAction 4, registerActiveInstanceAction 1
        3      1.4%    0.1%      0.0%  declaration not found (library or external)
           super 3
-       2      0.9%    0.1%      0.0%  callback-not-a-property (call)
-       1      0.5%    0.0%      0.0%  callback-not-a-property (other)
        1      0.5%    0.0%      0.0%  another file, union — not read
           push 1
+
+3. A  array-method callback — 1455 pairs
+   pairs   % class    % L7   % lacks  bin
+     408     28.0%   11.3%      1.8%  plain array annotation — read by D315
+          map 201, forEach 132, filter 25, find 23, some 14, every 6
+          receiver: field 298, parameter 110
+     300     20.6%    8.3%      1.3%  local with no annotation
+          map 114, forEach 64, flatMap 53, some 22, filter 17, find 11
+          receiver: local-unannotated 300
+     195     13.4%    5.4%      0.8%  receiver not bound (dotted)
+          map 72, forEach 45, filter 31, find 20, flatMap 18, some 6
+          receiver: dotted 195
+     194     13.3%    5.4%      0.8%  receiver not bound (call-result)
+          map 95, filter 33, find 25, forEach 23, sort 6, some 6
+          receiver: call-result 194
+      79      5.4%    2.2%      0.3%  receiver annotation not written
+          forEach 73, map 5, every 1
+          receiver: field 79
+      67      4.6%    1.9%      0.3%  receiver not bound (not-found)
+          filter 57, map 7, forEach 2, find 1
+          receiver: not-found 67
+      65      4.5%    1.8%      0.3%  local annotation — the rule binds no local
+          map 30, forEach 20, sort 5, filter 4, find 2, some 2
+          receiver: local 65
+      39      2.7%    1.1%      0.2%  field inherited or declared elsewhere
+          map 18, forEach 10, filter 4, every 3, find 1, findIndex 1
+          receiver: field-not-in-this-class 39
+      31      2.1%    0.9%      0.1%  written, but not a plain array form (Map/Set/other)
+          forEach 16, map 13, every 1, filter 1
+          receiver: field 20, parameter 11
+      26      1.8%    0.7%      0.1%  method not read (reduce)
+          reduce 26
+          receiver: parameter 9, dotted 6, call-result 4, local-unannotated 3, field-not-in-this-class 2, local 1, field 1
+      19      1.3%    0.5%      0.1%  parameter with no annotation
+          forEach 8, map 4, some 4, sort 2, filter 1
+          receiver: parameter-unannotated 19
+      15      1.0%    0.4%      0.1%  receiver not bound (element-access)
+          map 6, forEach 3, every 2, filter 1, find 1, sort 1
+          receiver: element-access 15
+      12      0.8%    0.3%      0.1%  plain array whose element names no class
+          map 5, forEach 3, filter 2, find 1, flatMap 1
+          receiver: field 8, parameter 4
+       4      0.3%    0.1%      0.0%  not-member-call
+       1      0.1%    0.0%      0.0%  receiver not bound (this)
+          map 1
+          receiver: this 1
+
+4. P  .then callback — 145 pairs
+   pairs   % class    % L7   % lacks  bin
+      77     53.1%    2.1%      0.3%  receiver not bound (call-result)
+          then 77
+          receiver: call-result 77
+      29     20.0%    0.8%      0.1%  Promise<X> annotation — read by D317
+          then 29
+          receiver: parameter 18, field 11
+      10      6.9%    0.3%      0.0%  local with no annotation
+          then 10
+          receiver: local-unannotated 10
+      10      6.9%    0.3%      0.0%  receiver not bound (dotted)
+          then 10
+          receiver: dotted 10
+      10      6.9%    0.3%      0.0%  receiver annotation not written
+          then 10
+          receiver: field 10
+       5      3.4%    0.1%      0.0%  written, but not Promise<X>
+          then 5
+          receiver: field 5
+       2      1.4%    0.1%      0.0%  receiver not bound (not-found)
+          then 2
+          receiver: not-found 2
+       2      1.4%    0.1%      0.0%  local annotation — the rule binds no local
+          then 2
+          receiver: local 2
+
+read by the landed rule: A 408/1455, E 1/492, P 29/145, O 0/218
+together 438/2310 of the four classes = 19.0% of them, 12.1% of L7, 1.9% of the lacks, 0.2% of the judged pairs
