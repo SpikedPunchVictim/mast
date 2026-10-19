@@ -241,9 +241,15 @@ third file repairs the caller. A union of type literals is read only where the p
 by every member, for the same reason as the same-file case.
 
 Not read: a nested object literal, an object literal that is not a call argument (a variable
-initializer, a return, `new X({...})`), and a parameter whose named type is itself an alias of
-another name (the alias stores no `properties`). These are the 40 non-argument pairs the split
-measured plus the alias case.
+initializer, a return, `new X({...})`), a property written as a method signature, and a parameter
+whose named type is itself an alias of another name (the alias stores no `properties`). These are
+the 40 non-argument pairs the split measured plus the alias and method-signature cases.
+
+Measured: `shapes` +12 agreeing `POTENTIAL_CALL` (the six new shapes in the `object-literal-argument`
+package, each with its outer call edge), nothing wrong or newly lacking; `mast` +17, the new code's
+own calls; the two n8n cards' `POTENTIAL_CALL` judgments are identical in every bucket (agree 1,151 /
+23,296, lacks 53 / 914, wrong 0), though `compare` refuses them because the prepared corpus's program
+holds a different file set — the same refusal D319 recorded, so no pass is claimed there.
 
 ## What the same-file halves read on vscode, measured 2026-10-18
 
