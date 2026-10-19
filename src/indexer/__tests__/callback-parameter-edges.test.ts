@@ -195,6 +195,46 @@ export function importedInterface(r: Runnable): void { r.each((t) => t.run()); }
     );
   });
 
+  // Found by re-indexing vscode after D314–D320: a callback deferred to another
+  // file is re-walked on its own, and the functions it is written inside must
+  // stay in scope. `progress` is a parameter of `report`, not of the deferred
+  // `status` arrow; losing it dropped a call that agreed on the s64 card.
+  it('keeps the parameters of the function a deferred callback is written in', async () => {
+    writeFiles(dir, {
+      'src/service.ts': `export interface Progress { report(message: string): void; }
+export interface Options { progress: Progress; }
+export function subscribe(listener: (status: string) => void): void { void listener; }
+`,
+      'src/use.ts': `import type { Options, Progress } from './service.js';
+import { subscribe } from './service.js';
+
+export function initialize(): void {
+  const report = (progress: Progress) => {
+    subscribe((status) => { progress.report(status); });
+  };
+  report({ report: () => {} });
+}
+
+// A destructured parameter's member is read through the scope's own parameter
+// list; seeding it as a bare null name would hide it.
+export function withOptions({ progress }: Options): void {
+  subscribe((status) => { progress.report(status); });
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:initialize -> src/service.ts:Progress.report',
+        'POTENTIAL_CALL src/use.ts:initialize -> src/service.ts:subscribe',
+        'POTENTIAL_CALL src/use.ts:withOptions -> src/service.ts:Progress.report',
+        'POTENTIAL_CALL src/use.ts:withOptions -> src/service.ts:subscribe',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
   // A chain from the parameter goes through what the first call returns, which
   // is another file's to say. Read as a call on the parameter's own class, it
   // was wrong on n8n: `em.createQueryBuilder().update(…)` became a call of

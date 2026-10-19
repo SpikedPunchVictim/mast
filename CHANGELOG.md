@@ -52,6 +52,15 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   column, no schema change), and a named type's row is read in the declaring file's scope (D318,
   D320).
 
+### Fixed
+
+- **A call inside a callback passed to another file keeps the parameters of the functions around
+  it.** `const report = (progress: Progress) => subscribe((s) => progress.report(s))` stored the
+  outer call but not `Progress.report`: a callback whose declaration is another file is read again
+  on its own, and the scope of the functions it is written inside was dropped. It now keeps them,
+  including a destructured parameter's members, so a callback written inside a constructor or a
+  helper no longer loses the calls its neighbours keep (D321).
+
 ## [0.6.0] - 2026-10-18
 
 **The file watcher is one subscription over your project, where it used to be one OS watch per

@@ -3538,6 +3538,7 @@ function collectCallSites(
   paramsNode: SyntaxNode | null = null,
   callbackParameters: ReadonlyMap<number, readonly (string | null)[]> = new Map(),
   deferredCallbacks: ReadonlyMap<number, Omit<CallbackParameter, 'index'>> = new Map(),
+  outerParams: ReadonlyMap<string, string | null> = new Map(),
 ): CallSite[] {
   const sites: CallSite[] = [];
   const consider = (
@@ -3585,7 +3586,7 @@ function collectCallSites(
     for (const child of nodeNamedChildren(node)) consider(child, innerOwnThis, innerParams, innerCallbacks);
   };
 
-  const outermost: ReadonlyMap<string, string | null> = new Map();
+  const outermost: ReadonlyMap<string, string | null> = new Map(outerParams);
   const noCallbacks: ReadonlyMap<string, CallbackParameter> = new Map();
   if (paramsNode !== null) consider(paramsNode, false, outermost, noCallbacks);
   // The body is the scope itself, not something nested in it. An arrow whose
@@ -4195,6 +4196,32 @@ function promiseCallbackTypes(
 }
 
 /**
+ * The parameters of the nested functions `node` is written inside, outermost
+ * first, stopping at the scope whose parameters the walk already reads through
+ * {@link ScopeNames} (`paramsNode`).
+ *
+ * A callback deferred to another file is walked again from the callback alone,
+ * so the parameters of the functions around it are not in the walk any more.
+ * They are still in scope for every call inside it — `progress` in
+ * `const report = (progress: Progress) => subscribe((s) => progress.report(s))`
+ * — and dropping them lost calls that agreed before the cross-file halves.
+ * The scope's own parameters are deliberately left out: they are read as the
+ * file's declarations are, which is what resolves a destructured parameter's
+ * members (`{ launch }: Options`) where seeding it as a bare null name would
+ * hide them.
+ */
+function enclosingParams(node: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
+  const scopes: SyntaxNode[] = [];
+  for (let n = node.parent; n !== null; n = n.parent) {
+    if (n.childForFieldName('parameters') === paramsNode) break;
+    if (NESTED_FUNCTION_TYPES.has(nodeType(n))) scopes.push(n);
+  }
+  const declared = new Map<string, string | null>();
+  for (const scope of scopes.reverse()) for (const [name, type] of declaredParams(scope)) declared.set(name, type);
+  return declared;
+}
+
+/**
  * `sites` with the calls a callback parameter changed read again: those inside
  * a function the call passes, which the first walk read without what the
  * declaration says for them.
@@ -4218,7 +4245,7 @@ function sitesWithCallbacks(
   const outermost = passed.filter(({ node }) => !passed.some(({ node: other }) => other.id !== node.id && other.startIndex <= node.startIndex && node.endIndex <= other.endIndex));
   const inside = (site: CallSite, node: SyntaxNode): boolean => node.startIndex <= site.call.startIndex && site.call.endIndex <= node.endIndex;
   const read: CallSite[] = sites.filter((site) => !outermost.some(({ node }) => inside(site, node)));
-  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred)));
+  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred), enclosingParams(node, paramsNode)));
   return read.sort((a, b) => a.call.startIndex - b.call.startIndex);
 }
 
