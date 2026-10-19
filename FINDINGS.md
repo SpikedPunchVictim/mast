@@ -916,7 +916,11 @@ recorded in D316 and D318 (cross-file `type_args` and O's inline-literal restric
 2.6% of the lacks, 0.25% of the judged pairs. These are condition counts at each pair's first call
 site, not a re-scored card. **D319 then landed the cross-file `Event<X>` half**, so the E row above
 is the reach *before* it: 436 of the 492 pairs are what D319 addresses (an upper bound — the
-listener's member must also resolve), and the same-file count stays 1.
+listener's member must also resolve), and the same-file count stays 1. **D320 landed O's named and
+compound parameter types**: an intersection, an agreed union, an interface or alias in the calling
+file, and a named, inline or intersection parameter declared in another file. The O row above is the
+pre-D320 reach; 162 of the 218 pairs were the named/compound limit, 101 of them a named type in
+another file, and the 40 non-argument pairs remain unread.
 
 ---
 

@@ -73,10 +73,12 @@ export function anAnnotation(): void { configure({ onReady: (t: Other) => t.run(
 function counted(opts: { onReady: (n: number) => void }): void { void opts; }
 export function aNonClassParameter(): void { counted({ onReady: (n) => n.toFixed() }); }
 
-// A named type is not a type literal written here, so its members are not read.
-interface Options { onReady: (t: Tool) => void; }
-function viaInterface(opts: Options): void { void opts; }
-export function anInterfaceProperty(): void { viaInterface({ onReady: (t) => t.run() }); }
+// A named type is read since D320 (see callback-literal-compound.test.ts);
+// a member written as a *method signature* is not, because only a function-type
+// annotation is read.
+interface Methods { onReady(t: Tool): void; }
+function viaMethod(opts: Methods): void { void opts; }
+export function aMethodSignature(): void { viaMethod({ onReady: (t) => t.run() }); }
 
 // A value that is a name, not a function written in place.
 const handler = (): void => {};
@@ -90,7 +92,7 @@ export function aNamedValue(): void { configure({ onReady: handler }); }
       [
         'POTENTIAL_CALL src/use.ts:aNamedValue -> src/use.ts:configure',
         'POTENTIAL_CALL src/use.ts:aNonClassParameter -> src/use.ts:counted',
-        'POTENTIAL_CALL src/use.ts:anInterfaceProperty -> src/use.ts:viaInterface',
+        'POTENTIAL_CALL src/use.ts:aMethodSignature -> src/use.ts:viaMethod',
       ],
       ['POTENTIAL_CALL'],
     );

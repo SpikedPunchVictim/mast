@@ -44,6 +44,15 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-19 for O's named and compound parameter types (D320): `shapes` and `mast`.**
+Both were compared against the cards they replace and passed: nothing that agreed was lost and
+nothing was newly wrong. `shapes` gains 12 agreeing `POTENTIAL_CALL` pairs — the six shapes the
+`object-literal-argument` package gained (a same-file interface, alias and intersection; a named,
+inline and intersection parameter declared in `remote.ts`), each with its outer call edge — plus the
+new file, imports and symbols. `mast` gains 17 agreeing, the new code's own calls. The two n8n cards
+were re-run and `compare` refuses them for the corpus-program reason D319 recorded, so no verdict is
+claimed for them.
+
 **Regenerated 2026-10-18 for the cross-file `Event<X>` listener (D319): `shapes` and `mast`.**
 The two cards are accepted against the cards they replace and passed: nothing that agreed was lost
 and nothing was newly wrong. `shapes` gains 2 agreeing `POTENTIAL_CALL` pairs — the two shapes the

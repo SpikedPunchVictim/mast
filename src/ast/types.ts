@@ -73,6 +73,11 @@ export interface Chunk {
    * `declaration_hash`.
    */
   readonly events?: readonly EventSignature[];
+  /**
+   * On an interface or a type alias: the function-valued properties it
+   * declares (O). Transient — see `declaration_hash`.
+   */
+  readonly properties?: readonly ObjectProperty[];
 }
 
 /**
@@ -105,6 +110,18 @@ export interface ParamSignature {
   readonly type: string | null;
   /** For a parameter annotated with a function type: what each of its parameters is. */
   readonly callback?: readonly (string | null)[];
+  /**
+   * For a parameter annotated with an object type: its function-valued
+   * properties and the parameter types each takes (O). A named type has none
+   * here; `type` names it and its own row carries them.
+   */
+  readonly properties?: readonly ObjectProperty[];
+}
+
+/** A function-valued property of an object type, and what each of its parameters is (O). */
+export interface ObjectProperty {
+  readonly name: string;
+  readonly callback?: readonly (string | null)[];
 }
 
 /**
@@ -122,6 +139,11 @@ export interface SymbolFields {
    * another file hands the listener passed at the first position one `X`.
    */
   readonly events?: readonly EventSignature[];
+  /**
+   * The function-valued properties the type declares, by name (O): an object
+   * literal passed as a parameter of this type may hold a function there.
+   */
+  readonly properties?: readonly ObjectProperty[];
 }
 
 /** An `Event<X>`-typed member and the type its listener is given (R-22). */
@@ -403,6 +425,11 @@ export interface CallbackParameter {
   readonly position: number;
   /** The position of the parameter within the written function type. */
   readonly index: number;
+  /**
+   * The property of an argument object literal the function is written under
+   * (O). Absent when the function is the argument itself.
+   */
+  readonly property?: string;
 }
 
 export interface EdgeRecord {

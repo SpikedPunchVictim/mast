@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ObjectProperty, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
 import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
@@ -433,6 +433,7 @@ function emitChunksForNode(
         bodyHash: bodyHashOf(node, src),
         classFields: classFieldsOf(interfaceBody),
         events: interfaceBody === null ? [] : eventSignaturesOf(interfaceBody, true),
+        ...(interfaceBody === null ? {} : { properties: objectPropertyList(interfaceBody, () => null) }),
       });
 
       // Method chunks, named as a class's are. A call on a receiver typed as
@@ -471,12 +472,15 @@ function emitChunksForNode(
       const name = node.childForFieldName('name')?.text ?? null;
       const parts = aliasPartsOf(node);
       const declared = [...parts.members, ...(parts.isWhole ? [] : [UNLISTED_MEMBERS])].sort();
+      const value = node.childForFieldName('value');
+      const properties = value === null ? [] : objectPropertyList(value, () => null);
       pushChunks(chunks, {
         chunkType: 'type',
         symbolName: name,
         parentSymbol: null,
         // The members of the alias's object types stop a walk as a field does (D115).
         classFields: declared.length === 0 ? {} : { class_fields: { instance: declared, static: [] } },
+        ...(properties.length === 0 ? {} : { properties }),
         isExported,
         startLine,
         endLine,
@@ -553,6 +557,8 @@ interface PushChunksOpts {
   params?: readonly ParamSignature[];
   /** The `Event<X>` members a class or interface declares (R-22), on its symbol's chunk. */
   events?: readonly EventSignature[];
+  /** The function-valued properties an interface or type alias declares (O), on its chunk. */
+  properties?: readonly ObjectProperty[];
 }
 
 /**
@@ -582,6 +588,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       ...opts.classFields,
       ...(opts.params === undefined ? {} : { params: opts.params }),
       ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }),
+      ...(opts.properties === undefined || opts.properties.length === 0 ? {} : { properties: opts.properties }),
     });
     return;
   }
@@ -609,7 +616,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       file_mtime: fileMtime,
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
-      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }), ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }) }),
+      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }), ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }), ...(opts.properties === undefined || opts.properties.length === 0 ? {} : { properties: opts.properties }) }),
     });
 
     if (subEnd >= endLine) break;
@@ -1627,6 +1634,7 @@ function fieldsOfChunk(c: Chunk): { readonly fields?: SymbolFields } {
     ...c.class_fields,
     ...(c.params === undefined || c.params.length === 0 ? {} : { params: c.params }),
     ...(c.events === undefined || c.events.length === 0 ? {} : { events: c.events }),
+    ...(c.properties === undefined || c.properties.length === 0 ? {} : { properties: c.properties }),
   };
   return Object.keys(fields).length === 0 ? {} : { fields };
 }
@@ -3623,10 +3631,14 @@ function paramsOfDeclaration(node: SyntaxNode): readonly ParamSignature[] {
     if (!PARAMETER_TYPES.has(nodeType(param))) continue;
     const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
     const callback = callbackParameterTypes(param);
+    const annotation = findChildByType(param, 'type_annotation');
+    const written = annotation === null ? undefined : typesIn(annotation)[0];
+    const properties = written === undefined ? [] : objectPropertyList(written, () => null);
     params.push({
       name: pattern !== null && nodeType(pattern) === 'identifier' ? pattern.text : null,
       type: annotationTypeName(param),
       ...(callback === null ? {} : { callback }),
+      ...(properties.length === 0 ? {} : { properties }),
     });
   }
   return params;
@@ -3677,6 +3689,12 @@ interface FileDeclarations {
    * nowhere yet.
    */
   readonly events: ReadonlyMap<string, readonly (string | null)[]>;
+  /**
+   * The function-valued properties of each type this file declares, by the
+   * type's name and then the property's (O): `Options.onReady → [Tool]`.
+   * Another file's type has no entry.
+   */
+  readonly properties: ReadonlyMap<string, ObjectProperties>;
   readonly imported: ReadonlySet<string>;
 }
 
@@ -3693,15 +3711,27 @@ function declarationsOfFile(at: SyntaxNode): FileDeclarations {
   const topLevel = nodeChildren(at.tree.rootNode);
   const parameters = new Map<string, WrittenParameters>();
   const events = new Map<string, readonly (string | null)[]>();
+  const shapes = new Map<string, SyntaxNode>();
   for (const node of topLevel) {
     const declaration = topLevelDeclaration(node);
     if (declaration === null) continue;
     recordWrittenParameters(declaration, parameters);
     recordEventTypes(declaration, events);
+    const name = declaration.childForFieldName('name')?.text;
+    const shape = objectShapeOfDeclaration(declaration);
+    if (name !== undefined && shape !== null) shapes.set(name, shape);
   }
+  const properties = new Map<string, ObjectProperties>();
+  const resolve = (name: string, seen: ReadonlySet<string>): ObjectProperties | null => {
+    const shape = shapes.get(name);
+    if (shape === undefined || seen.has(name)) return null;
+    return objectPropertiesOf(shape, (inner) => resolve(inner, new Set([...seen, name])));
+  };
+  for (const [name, shape] of shapes) properties.set(name, objectPropertiesOf(shape, (inner) => resolve(inner, new Set([name]))));
   const read: FileDeclarations = {
     parameters,
     events,
+    properties,
     imported: new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]),
   };
   fileDeclarations.set(at.tree, read);
@@ -3966,7 +3996,24 @@ function callbackParametersIn(
         if (nodeType(argument) !== 'object') continue;
         const parameter = parameters[position];
         if (parameter === undefined) continue;
-        for (const [node, types] of literalCallbackTypes(parameter, argument)) bound.set(node, types);
+        for (const [node, types] of literalCallbackTypes(parameter, argument, file)) bound.set(node, types);
+      }
+    } else {
+      // The declaration is another file's. Each function written as a property
+      // of an object argument is deferred by the property's name (O): the
+      // declaration's `properties` and the named type's row place it.
+      for (const [position, argument] of written.entries()) {
+        if (nodeType(argument) !== 'object') continue;
+        for (const property of nodeNamedChildren(argument)) {
+          if (nodeType(property) !== 'pair') continue;
+          const key = property.childForFieldName('key')?.text;
+          const value = property.childForFieldName('value');
+          if (key === undefined || value === null || !isFunctionValue(value)) continue;
+          deferred.set(value.id, {
+            node: value,
+            passed: { callee: resolved.callee, resolution: resolved.resolution, position, property: key, ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }) },
+          });
+        }
       }
     }
     for (const [position, argument] of written.entries()) {
@@ -4026,25 +4073,93 @@ function elementCallbackTypes(
   return element === null ? null : [element.type];
 }
 
+/** The function-valued properties of a written object type, by name (O). */
+type ObjectProperties = ReadonlyMap<string, readonly (string | null)[]>;
+
+/**
+ * The function-valued properties an object type writes, by name (O). An
+ * intersection merges its parts, and a name two parts write differently is
+ * dropped; a union keeps only a name every member writes the same; a name the
+ * file declares is followed. Only a property written as a function type is
+ * read — a method signature is not, as `callbackParameterTypes` reads an
+ * annotation.
+ */
+function objectPropertiesOf(shape: SyntaxNode, resolve: (name: string) => ObjectProperties | null): ObjectProperties {
+  const t = nodeType(shape);
+  if (t === 'object_type' || t === 'interface_body') {
+    const found = new Map<string, readonly (string | null)[]>();
+    for (const member of nodeNamedChildren(shape)) {
+      const mt = nodeType(member);
+      if (mt !== 'property_signature' && mt !== 'public_field_definition') continue;
+      const name = member.childForFieldName('name')?.text;
+      const types = callbackParameterTypes(member);
+      if (name !== undefined && types !== null) found.set(name, types);
+    }
+    return found;
+  }
+  if (t === 'parenthesized_type') {
+    const inner = typesIn(shape)[0];
+    return inner === undefined ? new Map() : objectPropertiesOf(inner, resolve);
+  }
+  if (t === 'union_type' || t === 'intersection_type') {
+    const maps = membersOf(shape).map((part) => objectPropertiesOf(part, resolve));
+    const [first, ...rest] = maps;
+    if (first === undefined) return new Map();
+    if (t === 'union_type') {
+      const common = new Map<string, readonly (string | null)[]>();
+      for (const [name, types] of first) if (rest.every((map) => sameParameterTypes(map.get(name), types))) common.set(name, types);
+      return common;
+    }
+    const merged = new Map<string, readonly (string | null)[]>();
+    const conflicting = new Set<string>();
+    for (const map of maps) {
+      for (const [name, types] of map) {
+        const known = merged.get(name);
+        if (known === undefined) merged.set(name, types);
+        else if (!sameParameterTypes(known, types)) conflicting.add(name);
+      }
+    }
+    for (const name of conflicting) merged.delete(name);
+    return merged;
+  }
+  if (t === 'type_identifier') {
+    const name = shape.text;
+    return resolve(name) ?? new Map();
+  }
+  return new Map();
+}
+
+function sameParameterTypes(a: readonly (string | null)[] | undefined, b: readonly (string | null)[]): boolean {
+  return a !== undefined && a.length === b.length && a.every((type, i) => type === b[i]);
+}
+
+/** The same properties as a list, for a symbol row (O). */
+function objectPropertyList(shape: SyntaxNode, resolve: (name: string) => ObjectProperties | null): readonly ObjectProperty[] {
+  return [...objectPropertiesOf(shape, resolve)].map(([name, callback]) => ({ name, callback }));
+}
+
+/** The written shape a declaration's name stands for: an interface's body, or an alias's value (O). */
+function objectShapeOfDeclaration(declaration: SyntaxNode): SyntaxNode | null {
+  const t = nodeType(declaration);
+  if (t === 'interface_declaration') return declaration.childForFieldName('body') ?? findChildByType(declaration, 'interface_body');
+  if (t === 'type_alias_declaration') return declaration.childForFieldName('value');
+  return null;
+}
+
 /**
  * The functions written as properties of the object literal `argument`, each
  * with the parameter types the declaration writes for that property (O).
  *
- * Only a parameter annotated with a type literal is read: a named type's
- * members are another declaration's, and another file's property types are
- * stored nowhere.
+ * An object type, an intersection's literal parts, a union every member agrees
+ * on, and a named type this file declares are read. A named type another file
+ * declares is not: its property types are stored on its own row, which the
+ * cross-file placement reads (D320).
  */
-function literalCallbackTypes(parameter: SyntaxNode, argument: SyntaxNode): [number, readonly (string | null)[]][] {
+function literalCallbackTypes(parameter: SyntaxNode, argument: SyntaxNode, file: FileDeclarations): [number, readonly (string | null)[]][] {
   const annotation = findChildByType(parameter, 'type_annotation');
   const written = annotation === null ? undefined : typesIn(annotation)[0];
-  if (written === undefined || nodeType(written) !== 'object_type') return [];
-  const declared = new Map<string, readonly (string | null)[]>();
-  for (const member of nodeNamedChildren(written)) {
-    if (nodeType(member) !== 'property_signature') continue;
-    const name = member.childForFieldName('name')?.text;
-    const types = callbackParameterTypes(member);
-    if (name !== undefined && types !== null) declared.set(name, types);
-  }
+  if (written === undefined) return [];
+  const declared = objectPropertiesOf(written, (name) => file.properties.get(name) ?? null);
   if (declared.size === 0) return [];
   const bound: [number, readonly (string | null)[]][] = [];
   for (const property of nodeNamedChildren(argument)) {

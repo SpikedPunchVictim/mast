@@ -221,6 +221,30 @@ parameter, a value that is a name and not a function) are pinned by
 Measured: `shapes` +4 agreeing `POTENTIAL_CALL`, nothing wrong or newly lacking; `mast` +7, the new
 code's own calls; both n8n packages moved no scored pair.
 
+**Named and compound parameter types, as D320.** The s68 split measured 162 of O's 218 pairs whose
+parameter is not a bare inline type literal: 101 a named type in another file, 49 a same-file
+intersection, 6 another file with another written type, 5 another file's intersection, 1 a union.
+
+Same file, no storage. `literalCallbackTypes` reads an `object_type`, an `intersection_type`'s
+literal parts, a `union_type` only where every member declares the property with the same callback
+types, and a `TypeReference` the calling file itself declares as an interface, a class or an object
+type alias. A property two intersection parts declare differently is dropped rather than guessed.
+
+Cross file, no schema bump. An object-shaped parameter stores its function-valued properties on the
+declaration's `params` entry (`ParamSignature.properties`, beside the `callback` key D314 wrote), and
+an interface or object type alias stores its own function-valued members as
+`SymbolFields.properties` on its row. An object-literal argument in another file is deferred once per
+function-valued property (`CallbackParameter.property`) and placed from the callee's `properties`; a
+named parameter's type is resolved in the declaring file's scope, following its imports, and that
+type's row read. The named type's row is kept as a `chain_reads` row, so a change to the type in a
+third file repairs the caller. A union of type literals is read only where the property is declared
+by every member, for the same reason as the same-file case.
+
+Not read: a nested object literal, an object literal that is not a call argument (a variable
+initializer, a return, `new X({...})`), and a parameter whose named type is itself an alias of
+another name (the alias stores no `properties`). These are the 40 non-argument pairs the split
+measured plus the alias case.
+
 ## What the same-file halves read on vscode, measured 2026-10-18
 
 The five stages' fixtures prove the mechanisms; they do not say how much of a real corpus each rule

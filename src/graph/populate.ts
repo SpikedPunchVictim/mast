@@ -1,5 +1,5 @@
 import { EdgeType, NAMESPACE_PARENT, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
-import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, EventSignature } from '../ast/types.js';
+import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, EventSignature, ObjectProperty } from '../ast/types.js';
 import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
@@ -8,7 +8,7 @@ import { markEdgeRepairsPending } from './importer-repair.js';
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { fieldNamesOf } from './class-fields.js';
-import { eventsOf, paramsOf } from './symbol-params.js';
+import { eventsOf, paramsOf, propertiesOf } from './symbol-params.js';
 import type { ParamSignature } from '../ast/types.js';
 
 // ---------------------------------------------------------------------------
@@ -1118,6 +1118,8 @@ async function resolveCallbackEdges(
   // The type that declares an `Event<X>` member, by the name the call reaches
   // its owner by (R-22). The member itself is a property, so it has no row.
   const owners = new Map<string, { readonly id: number; readonly fileId: number; readonly events: readonly EventSignature[] } | null>();
+  // The named type an object-shaped parameter writes, and its properties (O).
+  const namedTypes = new Map<string, { readonly id: number; readonly fileId: number; readonly properties: readonly ObjectProperty[] } | null>();
   const targets = new Map<string, number | null>();
   const importLoaders = new Map<number, ImportIndexLoader>();
   for (const edge of edges) {
@@ -1139,11 +1141,44 @@ async function resolveCallbackEdges(
     }
     let type = callee === null ? null : callee.params[callback.position]?.callback?.[callback.index] ?? null;
     let declaringFileId = callee === null ? null : callee.fileId;
+    // A function written as a property of an object argument takes what the
+    // declaration writes for that property (O). The parameter is an object
+    // type, or names one whose row carries its function-valued properties.
+    if (callback.property !== undefined) {
+      const parameter = callee === null ? undefined : callee.params[callback.position];
+      let properties = parameter?.properties;
+      let propertiesFile = declaringFileId;
+      if (properties === undefined && parameter !== undefined && parameter.type !== null && declaringFileId !== null) {
+        const namedKey = `${String(declaringFileId)}::${callback.resolution}::${parameter.type}`;
+        let named = namedTypes.get(namedKey);
+        if (named === undefined) {
+          let loader = importLoaders.get(declaringFileId);
+          if (loader === undefined) {
+            loader = fileImportIndexLoader(db, declaringFileId);
+            importLoaders.set(declaringFileId, loader);
+          }
+          const namedId = await resolveCallTarget(db, declaringFileId, importPlacerFor(loader, undefined), 'parameter_type', parameter.type, null);
+          const row = namedId === null ? undefined : await db.selectFrom('symbols').select(['id', 'file_id', 'fields']).where('id', '=', namedId).executeTakeFirst();
+          named = row === undefined ? null : { id: row.id, fileId: row.file_id, properties: propertiesOf(row.fields) };
+          namedTypes.set(namedKey, named);
+        }
+        if (named !== null) {
+          properties = named.properties;
+          propertiesFile = named.fileId;
+          // A change to the named type changes where this call ends, in a file
+          // the caller need not import: kept as a row the call read (O).
+          if (named.fileId !== fromFileId) ownerReads.set(named.id, named.fileId);
+        }
+      }
+      const found = properties?.find((property) => property.name === callback.property);
+      type = found?.callback?.[callback.index] ?? null;
+      declaringFileId = propertiesFile;
+    }
     // An `Event<X>` member declares no parameters: the listener passed at the
     // first position is given the type argument, which the owner's row carries
     // (R-22). The receiver's parameter is the one the type is for, so only the
     // first is read — an `Event` hands its listener one value.
-    if (type === null && callback.position === 0 && callback.index === 0) {
+    if (type === null && callback.property === undefined && callback.position === 0 && callback.index === 0) {
       const dot = callback.callee.lastIndexOf('.');
       if (dot !== -1) {
         const ownerName = callback.callee.slice(0, dot);
