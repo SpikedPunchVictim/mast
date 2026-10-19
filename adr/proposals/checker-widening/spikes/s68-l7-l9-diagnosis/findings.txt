@@ -386,6 +386,26 @@ HOW IT WAS RUN
    `this.field` is resolved by a field lookup in the enclosing class, so a field inherited from a base class
    in the same file would count as "receiver type not written". Only the first call site of each pair is read.
 
+7. WHAT THE BATCH READS ON VSCODE, measured 2026-10-19                            [measured, caveats named]
+   This closes the "no vscode re-index" line in HOW IT WAS RUN. The corpus was indexed with the
+   build carrying R-20/R-21/R-24/R-27, D314-D320 and D321's fix: 10,180 files, +182,876 chunks,
+   the same file and chunk counts as s64. The card is $T/s64/vscode.json; corpus_hash and
+   program_files_hash are identical between the two cards, so the reference program is the same.
+   The s64 card predates the scorer's scored_files and repeated_symbol_keys fields, so compare
+   refuses it and its pass flag is not usable; the deltas are read directly.
+   POTENTIAL_CALL: agree +3,353, lacks -3,353, mast +3,359, wrong +6, unjudged 0, extra 0.
+   EXTENDS +24 and IMPLEMENTS +37, all lacks -> agree.
+   L7 pairs that moved (the g12c records): 1,253 of 3,620 - A 370, D 201, E 414, G 21, M 74,
+   O 129, P 23, V 21. The split's condition count for A/E/P/O was 1,030 (408 + 437 + 29 + 156);
+   the measured 936 is lower because the split counts a condition at the first call site,
+   name-based, while the resolver must also place the declaration and the class.
+   The six new wrong edges are declaration-site mismatches, not wrong calls: five are narrowed by
+   hasModel(): this is IActiveCodeEditor / IActiveNotebookEditor, where mast names the declared
+   interface; the sixth is a namespace-import call into marked.js where the reference names
+   marked.d.ts. mast has no flow narrowing.
+   The first re-index lost 7 agree -> lacks pairs. That was a regression of the deferred callback
+   re-walk, filed as D321 and fixed; the final card has 0.
+
 NOT MEASURED / NOT DONE
   - No wrong edge a rule would add was measured; every risk above is inferred, except the final union build's 249 -> 249 on vscode, which is s38's.
   - The compiler was not run on any probe.

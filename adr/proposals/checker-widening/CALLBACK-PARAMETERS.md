@@ -295,6 +295,38 @@ Across the four measured classes the rules' conditions hold for 438 of L7's 3,62
 vscode's 23,201 lacks and 0.19% of its judged pairs. These are condition counts on each pair's first call
 site, not a re-scored card.
 
+## What the batch reads on vscode, measured 2026-10-19
+
+s68 recorded "no vscode re-index" among what it did not do. This closes it. The corpus was indexed
+with the build carrying R-20/R-21/R-24/R-27, D314–D320 and D321's fix — 10,180 files, +182,876
+chunks, the same file and chunk counts as s64 — and scored against the s64 card. The two cards'
+`corpus_hash` and `program_files_hash` are identical, so the reference is the same program. The s64
+card predates two fields the scorer now reads (`scored_files`, `repeated_symbol_keys`), so `compare`
+refuses it ("the first scorecard does not record the files it scored") and its `pass` flag is not
+usable; the bucket deltas below are read directly.
+
+The whole batch moved, not the callback stages alone: `POTENTIAL_CALL` agree **+3,353**, lacks
+−3,353, mast +3,359; `EXTENDS` +24 and `IMPLEMENTS` +37, all `lacks -> agree`; no `unjudged` and no
+`extra`. Of s68's 3,620 L7 pairs, **1,253 now agree**: A 370, D 201, E 414, G 21, M 74, O 129,
+P 23, V 21. The split's condition count for the four measured classes was 1,030 (A 408, E 437,
+P 29, O 156); the measured 936 in A/E/P/O is smaller because the split counts a condition at the
+first call site, name-based, while the resolver must also place the declaration and the class.
+
+Two measured negatives, recorded rather than passed:
+
+- **No pair agreed and then lacked** after D321. On the first re-index, seven did — five named and
+  two duplicate-row keys — and D321's row carries the reproduction, the cause (the deferred
+  callback's re-walk lost the parameters of the functions it is written inside) and the pin. The
+  final card has none.
+- **Six edges are newly stored that the reference does not name.** Five are calls the compiler
+  resolves through a `hasModel(): this is IActiveCodeEditor` (or `IActiveNotebookEditor`) narrowing:
+  mast names the receiver's declared interface (`ICodeEditor`, `INotebookEditor`) and the compiler
+  names the narrowed one. The sixth is a namespace-import call into `marked.js` where the reference
+  names `marked.d.ts`. The method and the receiver are the same; the declaration site differs.
+  mast has no flow narrowing, and resolving the declared type is the rule. These are reference
+  mismatches, not calls placed on the wrong receiver, and they are why no pass is claimed on this
+  card.
+
 ## Instrumentation and bars
 
 - **Fixtures** under `eval-suite/fixtures/resolver-shapes/packages/`, one per shape, with its
@@ -310,6 +342,15 @@ site, not a re-scored card.
   then `pnpm gate`.
 - **Bar**: nothing that agreed is lost and nothing is newly wrong, on every corpus. A stage that
   cannot reach its shape without a wrong edge is stopped and recorded as "not read".
+
+The bar was checked on 2026-10-19 with the build carrying D314–D320 and R-20/R-21/R-24/R-27.
+`replay-check` passed on this repository (100 commits, 11,794 rows on both paths, no missing or
+extra line) and on nest (100 commits, 34,466 rows on both paths, no missing or extra line, 0
+extract failures). The instrument's second signal — imported names the resolver never found on the
+final tree — is not zero: 1 here (the `sql` template tag in `src/graph/populate.ts`) and 148 on
+nest, a list of decorators and framework-injected names such as `Get`, `Req` and `Ctx`. That is the
+instrument's own point, that an equal pair of graphs can share a gap; it is recorded rather than
+read as a clean zero. Both result files are under `eval-suite/out/`, which is ignored by git.
 
 ## What this proposal does not decide
 

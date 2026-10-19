@@ -54,6 +54,16 @@ were re-run: `compare` refuses them for the corpus-program reason D319 recorded 
 9475 → 9480 files), and their `POTENTIAL_CALL` judgments are identical in every bucket regardless
 (agree 1,151 / 23,296, lacks 53 / 914, wrong 0 / 0), so no pass is claimed for them.
 
+**Vscode re-indexed 2026-10-19, after D314–D320 and D321.** The corpus was indexed (10,180 files,
++182,876 chunks, the same counts as s64) and scored against the s64 card; the two cards'
+`corpus_hash` and `program_files_hash` are identical. `compare` refuses the card because the older
+scorecard does not record the files it scored, and it reports six newly stored edges the reference
+does not name — all declaration-site mismatches: five under a `hasModel(): this is
+IActiveCodeEditor` (or `IActiveNotebookEditor`) narrowing, one `marked.js` against `marked.d.ts`.
+Against the batch: `POTENTIAL_CALL` agree **+3,353**, lacks −3,353, wrong +6, no extra or unjudged;
+`EXTENDS` +24 and `IMPLEMENTS` +37, all `lacks -> agree`. 1,253 of s68's 3,620 L7 pairs now agree.
+D321 fixed the 7 `agree -> lacks` pairs the first run found; the final run has none.
+
 **Regenerated 2026-10-18 for the cross-file `Event<X>` listener (D319): `shapes` and `mast`.**
 The two cards are accepted against the cards they replace and passed: nothing that agreed was lost
 and nothing was newly wrong. `shapes` gains 2 agreeing `POTENTIAL_CALL` pairs — the two shapes the
