@@ -889,6 +889,26 @@ lexical was **discharged by ranker D rather than by vectors**, and the fusion al
 inert. Evidence: `IMPLEMENTATION_PLAN.md` § Q1/* RESULT blocks and the paired design/results reviews
 under `eval/results/q1-*-review.md`.
 
+### 2.6 Contextual typing — what the five callback stages read (2026-10-18)
+
+The five sub-shapes of a callback parameter (D, A, E, P, O) all landed as committed rules (D314–D318),
+pinned by the resolver-shapes fixtures. A follow-up to s68 then measured what the two same-file halves
+read on vscode 2026-10-14, from the same labelled records and source tree, with the instrument
+self-tested on the fixtures (all 9 known-positive pairs land in its read-now bin).
+
+| class | pairs | read now | what blocks the rest |
+|---|---|---|---|
+| E `Event<X>` listener | 492 | **0** | 427 (86.8%) another file's `type_args`; 42 no written receiver type; 11 unresolved; 6 same-file getter; 1 implemented-interface property; 5 not member calls |
+| O object-literal argument | 218 | **0** | 101 (46.3%) another file's named type; 49 (22.5%) same-file intersection; 40 not a direct argument; 22 another file with no/other/union type; 6 `super` or not a property |
+
+**Measured** on vscode by `adr/proposals/checker-widening/spikes/s68-l7-l9-diagnosis/split-limits.mjs`
+(output `split-limits.out.txt`). The fixture forms are forms the shapes can take, not forms this corpus
+writes: vscode writes the same-file `Event<X>` as a getter or on the interface the class implements, and
+never writes the whole O parameter as an inline type literal. The two limits recorded in D316 and D318 —
+cross-file `type_args` and O's inline-literal restriction — cover 589 of vscode's 23,201 lacking pairs
+(2.5%) and 0.25% of its 236,349 judged pairs. A and P are **unmeasured** here: their type is written in
+the caller's own annotation, so the cross-file condition is not what limits them.
+
 ---
 
 ## 3. Dead hypotheses — do not re-propose

@@ -24,6 +24,8 @@ HOW IT WAS RUN
     g08-origin.mjs / union-families.mjs / paren-alias-scan.mjs                   (L8)   -> l8-tables.out.txt, union-families.out.txt, paren-alias-scan.out.txt
     l9-split.mjs / l9-cascade.mjs / site-shape.mjs / l9-explain.mjs              (L9)   -> l9-cascade.out.txt, l9-explain.out.txt, l9-tables.out.txt
     tab.mjs (table printer), sample-sites.mjs, sample-decl.mjs (read call sites in the source) -> samples-*.txt
+    split-limits.mjs (follow-up, 2026-10-18: the E/O split by the same-file and inline-literal
+    conditions D316/D318 require)                                                -> split-limits.out.txt
     work/*.jsonl.gz = the per-pair labelled results (g12c, g08o, g23x, g23-shape-all).
 
 0. RE-COUNT OF EACH GROUP AGAINST THE CURRENT LACKS                                             [measured]
@@ -280,6 +282,70 @@ HOW IT WAS RUN
         564 (probe-reproduced; NS-T is G09's cause), `that = this` across a function boundary 158 (new cause), `as C` constants 124, Event-property first
         step up to 392, annotated consts 126. Unexplained: about 415 pairs (near misses 190, un-annotated const from a call 109, other chains 102, 14
         other), up to ~710 more cannot be placed without a graph.db.
+
+6. SPLIT OF E AND O BY THE LIMIT EACH SAME-FILE RULE LEFT OPEN                       [measured 2026-10-18]
+   Instrument: split-limits.mjs <g12c.jsonl.gz> <vscode root> <mast repo root> <out>, output split-limits.out.txt.
+   It re-reads each E/O record's first call site in $T/vscode-ref, walks from the lacking call up to the callback
+   and from the callback to the declaration it is passed to (the same walk callback-classify.mjs does), and asks
+   the question each same-file rule asks: where is the declaration that writes the callback parameter's type,
+   and what form does it write?
+   Self-test: on the committed fixtures the two rules were pinned with (event-listener, object-literal-argument)
+   the instrument puts all 9 known-positive pairs in the read-now bin (5 E, 4 O). The vscode zeros below are
+   therefore a measurement the instrument can make, not a shape it cannot see.
+   Card read at $T/s64/vscode.json: agree 212,899; wrong 249; lacks 23,201; extra 0; unjudged 5,636 (236,349 judged).
+
+   E  Event<X> listener — 492 pairs
+     read by D316 (same file, the receiver's class/interface declares the member)         0
+     another file — needs the cross-file `type_args` half                              427  86.8% of E, 1.84% of lacks
+       this.field 315, parameter 109, local variable 3
+     receiver type not written (field, parameter or local with no annotation)           42   8.5%
+       this.field 25, identifier not found 10, un-annotated local 7
+     receiver not resolved (a call result or a dotted name)                             11   2.2%
+     same file, declared only as a getter                                                 6   1.2%  (onDidStateChange)
+     not a member call                                                                    5   1.0%
+     same file, declared on an implemented interface, not the class                       1   0.2%  (onDidModelChange)
+   Read by D316: none. The seven same-file declarations are a getter
+   (`public get onDidStateChange(): Event<ITaskEvent> { return this._onDidStateChange.event; }`) or the
+   interface the class implements (`IReadonlyEditorGroupModel.onDidModelChange`). `recordEventTypes` reads
+   neither: it keys `Class.member` and reads only a field, a property signature or a constructor parameter
+   property. The rest is another file's declaration (427) or no written type at all (42).
+
+   O  object-literal argument — 218 pairs
+     read by D318 (same file, the whole parameter an inline type literal)                 0
+     another file, named type — needs alias/interface resolution and the cross-file half 101  46.3% of O
+       createEditorServices 75 (its only declaration in the tree is the test helper in
+       fixtureUtils.ts: `options?: CreateServicesOptions`), registerCommandAndKeybindingRule 14, ...
+     same file, an intersection around an inline literal — not read                      49  22.5%
+       registerTerminalAction 23, registerActiveXtermAction 11, registerActiveInstanceAction 9,
+       registerContextualInstanceAction 6 (`options: IAction2Options & { run: (...) => ... }`:
+       D318 requires the whole annotation to be an object_type, and an intersection node is not one)
+     object literal in another position (variable, return, ...)                          17   7.8%
+     nested object literal (not a direct property of the argument object)                15   6.9%
+     another file, parameter writes no type                                              10   4.6%
+     new X({...}) argument                                                                8   3.7%  (new is not read; N is out of scope)
+     another file, parameter writes another type                                          6   2.8%
+     another file, intersection around an inline literal                                  5   2.3%
+     declaration not found (super(...))                                                   3   1.4%
+     callback not a property of an argument object (a call, other)                         3   1.4%
+     another file, union                                                                  1   0.5%
+   Read by D318: none. No declaration among the 218 writes the whole parameter as an inline type literal;
+   54 (24.8%) write one inside an intersection, which the rule does not read.
+   Test-only population: 79 of the 218 O pairs (36.2%) are in test/fixture paths (75 of them the
+   createEditorServices helper); 0 of the 492 E pairs are.
+
+   What this changes in the reading of the five stages:
+     - A and P are NOT measured here. Their type is written in the receiver's own annotation in the caller's
+       file, so the cross-file condition is not what limits them; s68's annotated outer receivers (548 in A,
+       34 in P) are the share to measure next.
+     - E and O are measured, and both same-file rules read none of their vscode pairs. The fixtures that
+       pinned them are forms the shape can take, not forms this corpus writes. The limits that matter are
+       cross-file `type_args` (E) and named/compound parameter types (O): 427 + 162 = 589 pairs, 2.5% of the
+       23,201 lacks and 0.25% of the 236,349 judged pairs. O's cross-file share alone is 123 pairs.
+
+   Caveats: name-based and syntax-only, like the rest of this journal. "Another file" means the receiver's
+   written type name is not declared in the caller's file; an inherited or aliased declaration lands there.
+   `this.field` is resolved by a field lookup in the enclosing class, so a field inherited from a base class
+   in the same file would count as "receiver type not written". Only the first call site of each pair is read.
 
 NOT MEASURED / NOT DONE
   - No wrong edge a rule would add was measured; every risk above is inferred, except the final union build's 249 -> 249 on vscode, which is s38's.

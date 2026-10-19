@@ -1,0 +1,46 @@
+s68 follow-up: the same-file and inline-literal limits, measured on the same source. 2026-10-19
+records: 3620; E 492; O 218; source files scanned 12172 (7587 with a name in a class)
+unit: pairs, as in findings.txt — first call site of each pair, name-based. E/O classes are s68's (work/g12c.jsonl.gz).
+
+1. E  Event<X> listener — 492 pairs
+   pairs   % class    % L7   % lacks  bin
+     427     86.8%   11.8%      1.8%  another file — needs the cross-file half
+          onDidChangeConfiguration 295, onDidChangeContext 35, onDidFilesChange 20, onWillShutdown 12, onBeforeShutdown 8, onDidChangeCurrentProfile 7
+          receiver: this-field 315, ident-parameter 109, ident-variable 3
+      42      8.5%    1.2%      0.2%  receiver type not written
+          onDidChangeConfiguration 25, onDidDynamicOutputRendered 3, onDidChangeMenu 2, onDidFilesChange 2, onData 1, onControlMessage 1
+          receiver: this-field 25, ident-not-found 10, ident-variable-unannotated 7
+      11      2.2%    0.3%      0.0%  receiver not resolved (a call result or a dotted name)
+          onDidChangeConfiguration 5, onDidChangeSessionArchivedState 2, onDidRequestPermission 1, onDidRequestDevice 1, onDidChangeCursorSelection 1, onDidFilesChange 1
+          receiver: dotted-or-call 11
+       6      1.2%    0.2%      0.0%  same file, the receiver declares it only as a getter — not read
+          onDidStateChange 6
+          receiver: this 6
+       5      1.0%    0.1%      0.0%  not-member-call
+       1      0.2%    0.0%      0.0%  same file, another type declares it (an implemented interface) — not read
+          onDidModelChange 1
+          receiver: this 1
+
+  receiver forms: this-field 340, ident-parameter 109, dotted-or-call 11, ident-not-found 10, this 7, ident-variable-unannotated 7, not-member-call 5, ident-variable 3
+
+2. O  object-literal argument — 218 pairs
+   pairs   % class    % L7   % lacks  bin
+     101     46.3%    2.8%      0.4%  another file, named type — needs alias/interface resolution
+          createEditorServices 75, registerCommandAndKeybindingRule 14, createCapiClientFetchedValue 2, observableReducerSettable 2, registerResolver 2, renderChatWidget 2
+      49     22.5%    1.4%      0.2%  same file, intersection with an inline literal — not read
+          registerTerminalAction 23, registerActiveXtermAction 11, registerActiveInstanceAction 9, registerContextualInstanceAction 6
+      17      7.8%    0.5%      0.1%  object literal in another position
+      15      6.9%    0.4%      0.1%  nested object literal
+      10      4.6%    0.3%      0.0%  another file, parameter writes none
+          registerTarget 3, registerProvider 3, pick 2, register 1, createInstance 1
+       8      3.7%    0.2%      0.0%  new argument
+       6      2.8%    0.2%      0.0%  another file, parameter writes other
+          registerCommand 6
+       5      2.3%    0.1%      0.0%  another file, intersection with an inline literal — not read
+          registerTerminalAction 4, registerActiveInstanceAction 1
+       3      1.4%    0.1%      0.0%  declaration not found (library or external)
+          super 3
+       2      0.9%    0.1%      0.0%  callback-not-a-property (call)
+       1      0.5%    0.0%      0.0%  callback-not-a-property (other)
+       1      0.5%    0.0%      0.0%  another file, union — not read
+          push 1

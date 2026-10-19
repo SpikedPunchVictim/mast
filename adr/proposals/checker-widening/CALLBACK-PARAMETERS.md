@@ -4,8 +4,9 @@
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
 written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316, which reads an
 `Event<X>` listener in the same file only, stage 4 (P) as D317 and stage 5 (O) as D318. Every stage
-the proposal lists has landed; the limits each one recorded are in its ledger row. This file states
-the design and the evidence it rests on.
+the proposal lists has landed; the limits each one recorded are in its ledger row. A follow-up
+measurement of what the same-file halves read on vscode (none of the 492 E or 218 O pairs) is the last
+section before Instrumentation. This file states the design and the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -200,6 +201,35 @@ parameter, a value that is a name and not a function) are pinned by
 
 Measured: `shapes` +4 agreeing `POTENTIAL_CALL`, nothing wrong or newly lacking; `mast` +7, the new
 code's own calls; both n8n packages moved no scored pair.
+
+## What the same-file halves read on vscode, measured 2026-10-18
+
+The five stages' fixtures prove the mechanisms; they do not say how much of a real corpus each rule
+reads. s68's follow-up instrument (`spikes/s68-l7-l9-diagnosis/split-limits.mjs`, output committed
+beside it) re-read the 492 E and 218 O pairs against the same vscode source and asked each rule's own
+question. Its self-test puts all 9 known-positive fixture pairs in the read-now bin, so the zeros below
+are measured.
+
+**E: 0 of 492 read.** 427 pairs (86.8%) are a member of another file; 42 have no written receiver type;
+11 are a call result or a dotted receiver; 6 are the same class's getter; 1 is an implemented
+interface's property; 5 are not member calls. The fixture's forms (a class's own `Event<X>` field, an
+interface property, a constructor parameter property) are forms the rule reads, but vscode writes the
+same-file declaration as a getter or on the interface the class implements, which `recordEventTypes`
+does not read. Cross-file `type_args` is the half that matters here: 1.84% of vscode's 23,201 lacking
+pairs.
+
+**O: 0 of 218 read.** 101 pairs (46.3%) are a named type in another file — 75 of them the
+`createEditorServices` test helper, whose only declaration in the tree is `fixtureUtils.ts`; 49 (22.5%)
+are a same-file intersection `IAction2Options & { run: … }`, which the rule refuses because the
+annotation is not an `object_type`; 40 are object literals that are not a direct call argument (another
+position, nested, or `new`); 22 are another file whose parameter writes no type, another type, an
+intersection or a union; 6 are `super(…)` or a callback that is not a property. No declaration among the
+218 writes the whole parameter as an inline type literal. The named/compound-type limit covers 162 pairs
+(74.3% of O).
+
+Together the two limits are 589 pairs: 2.5% of vscode's lacks and 0.25% of its 236,349 judged pairs. A
+and P are not part of this measurement — their type is written in the receiver's own annotation in the
+caller's file, so the cross-file condition is not what limits them.
 
 ## Instrumentation and bars
 
