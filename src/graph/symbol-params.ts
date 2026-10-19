@@ -1,12 +1,16 @@
 import { z } from 'zod';
-import type { ParamSignature } from '../ast/types.js';
+import type { EventSignature, ParamSignature } from '../ast/types.js';
 
 const paramSignatureSchema = z.object({
   name: z.string().nullable(),
   type: z.string().nullable(),
   callback: z.array(z.string().nullable()).optional(),
 });
-const fieldsSchema = z.object({ params: z.array(paramSignatureSchema).optional() });
+const eventSignatureSchema = z.object({ member: z.string(), type: z.string() });
+const fieldsSchema = z.object({
+  params: z.array(paramSignatureSchema).optional(),
+  events: z.array(eventSignatureSchema).optional(),
+});
 
 /**
  * The parameters a symbol row's `fields` says its declaration writes (R-25).
@@ -22,4 +26,20 @@ export function paramsOf(stored: string | null): readonly ParamSignature[] {
   }
   const parsed = fieldsSchema.safeParse(value);
   return parsed.success ? parsed.data.params ?? [] : [];
+}
+
+/**
+ * The `Event<X>` members the symbol row's `fields` says its type declares
+ * (R-22). A row with none, and one this version cannot read, has none.
+ */
+export function eventsOf(stored: string | null): readonly EventSignature[] {
+  if (stored === null) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return [];
+  }
+  const parsed = fieldsSchema.safeParse(value);
+  return parsed.success ? parsed.data.events ?? [] : [];
 }

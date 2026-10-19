@@ -1,4 +1,5 @@
 import type { Event, Tool } from './types';
+import type { RemoteEmitter, RemoteWidget } from './remote';
 
 // A member declared `Event<X>` hands the listener one `X` (R-22). `DeclaredType`
 // keeps the head name and drops the type argument, so the listener's parameter
@@ -33,4 +34,13 @@ export function aFunctionExpression(emitter: Emitter): void {
   emitter.onEvent(function (e) {
     e.run();
   });
+}
+
+// The member and its `Event<X>` are declared in another file.
+export function viaAnotherFile(emitter: RemoteEmitter): void {
+  emitter.onEvent((e) => e.run());
+}
+
+export function viaAnotherFileInterface(w: RemoteWidget): void {
+  w.onAction((e) => e.run());
 }

@@ -914,7 +914,9 @@ call result. Across the four classes the rules' conditions hold for 438 of L7's 
 1.89% of vscode's 23,201 lacking pairs and 0.19% of its 236,349 judged pairs. The E and O limits
 recorded in D316 and D318 (cross-file `type_args` and O's inline-literal restriction) are 598 pairs —
 2.6% of the lacks, 0.25% of the judged pairs. These are condition counts at each pair's first call
-site, not a re-scored card.
+site, not a re-scored card. **D319 then landed the cross-file `Event<X>` half**, so the E row above
+is the reach *before* it: 436 of the 492 pairs are what D319 addresses (an upper bound — the
+listener's member must also resolve), and the same-file count stays 1.
 
 ---
 

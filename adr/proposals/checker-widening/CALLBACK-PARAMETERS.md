@@ -2,12 +2,13 @@
 
 **Status:** proposed 2026-10-18; the storage decision is made (F1, below, chosen by the user on
 2026-10-18). Stage 1 (D) landed in full on 2026-10-18 as D314 — both halves, with F1's `params` key
-written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316, which reads an
-`Event<X>` listener in the same file only, stage 4 (P) as D317 and stage 5 (O) as D318. Every stage
-the proposal lists has landed; the limits each one recorded are in its ledger row. A follow-up
-measurement of what the same-file halves read on vscode (E and O: 1 of 492 and 0 of 218; A and P: 408
-of 1,455 and 29 of 145) is the last section before Instrumentation. This file states the design and
-the evidence it rests on.
+written and read — stage 2 (A) landed the same day as D315, stage 3 (E) as D316 (the same-file
+half, with the cross-file half following as D319 on the same day), stage 4 (P) as D317 and stage 5
+(O) as D318. Every stage the proposal lists has landed; the limits each one recorded are in its
+ledger row. A follow-up measurement of what the same-file halves read on vscode (E and O: 1 of 492
+and 0 of 218; A and P: 408 of 1,455 and 29 of 145) is the last section before Instrumentation;
+D319 then landed the cross-file `Event<X>` half that measurement sized at 436 pairs. This file
+states the design and the evidence it rests on.
 
 This is tracker R-17 with its named sub-shapes R-22 (L7-E), R-25 (L7-D) and R-26 (L7-A). It
 addresses a call such as
@@ -82,9 +83,12 @@ outer receiver is one of those, the callback's parameter 0 is that element. `new
 `Map<K, V>` need their first type argument, which is the same data item as E.
 
 **4. `Event<X>` (R-22).** `DeclaredType` keeps the head name only (`Event`). The type argument is
-written in the same annotation and is dropped at `declaredTypeIn`. Carrying it as `typeArgs` on
-the `TYPED_AS` edge's `member` metadata needs no schema change — `edges.context` is already JSON —
-and is read by the same member lookup that finds `Event` today.
+written in the same annotation and is dropped at `declaredTypeIn`. It is stored on the declaring
+class or interface's own symbol row (`symbols.fields`, beside `class_fields` and `params`), not on
+the `TYPED_AS` edge: `insertMemberTypes` normalises every `TYPED_AS` record into `member_types`
+columns and `insertEdgesReportingUnresolved` skips `TYPED_AS`, so `edges.context` never survives
+the write. The `fields` column has no schema version of its own, so this needs no bump and no
+rebuild.
 
 **5. `.then` and object-literal arguments (P, O).** P needs the value type of the receiver, which
 is `Promise<X>`'s argument where written and the receiver's declared type otherwise. O needs a
@@ -159,23 +163,37 @@ on call results (`this.resourceRegistry.getAll().map((registered) => registered.
 or on arrays of strings, whose element names no class — two of the cases A's own section already
 names as the second hop it does not reach.
 
-**The listener of an `Event<X>` member (E, R-22), as D316 — the same-file half only.**
+**The listener of an `Event<X>` member (E, R-22), as D316 — the same-file half.**
 `recordEventTypes` reads the type argument off the member's own annotation (a field, an interface
 property signature or a constructor parameter property) once per parse, and `callbackParametersIn`
 binds the listener's first parameter to it.
 
-The cross-file half is **not** what this file's plan says it is, and the difference is worth
-recording rather than discovering later. The section above says the type argument can ride on the
-`TYPED_AS` edge's `member` metadata because `edges.context` is JSON. It cannot: `insertMemberTypes`
-normalises every `TYPED_AS` record into `member_types` columns, and `insertEdgesReportingUnresolved`
-explicitly skips `TYPED_AS`, so no raw record with the argument survives the write. Carrying it for
-a member declared in another file therefore needs a `type_args` column on `member_types` — a schema
-bump, which is the user's decision and has not been taken. Cross-file `Event<X>` stays unread, and
-D316's row names it.
+The plan above was wrong about where the argument can live, and the correction matters. It said the
+type argument can ride on the `TYPED_AS` edge's `member` metadata because `edges.context` is JSON.
+It cannot: `insertMemberTypes` normalises every `TYPED_AS` record into `member_types` columns, and
+`insertEdgesReportingUnresolved` explicitly skips `TYPED_AS`, so no raw record with the argument
+survives the write. A `type_args` column on `member_types` would work, but it is a schema bump; the
+cheaper place is `symbols.fields`, which already carries `class_fields` and (since D314) `params`.
 
 Measured: `shapes` +5 agreeing `POTENTIAL_CALL` (the five positive shapes), nothing wrong or newly
 lacking; `mast` +9, the new code's own calls; n8n `packages/core` and `packages/cli` moved no scored
 pair, because that corpus declares no `Event<X>` member.
+
+**The cross-file half, as D319.** The class or interface chunk now carries its `Event<X>` members
+as `SymbolFields.events` (`[{member, type}]`) on the owner's own row — no schema bump, no rebuild;
+an index written before it reads as empty until its files are next extracted, as with `params`.
+`resolveCallbackEdges` resolves the owner when the callee has no row (a property has none), reads
+the listener, and resolves the listener's member in the **declaring** file's scope. The owner row is
+kept as a `chain_reads` row, which is what repairs a caller that reaches the declaration through a
+barrel: the dependency is the owner, not the callee, so no call edge into the declaring file exists.
+
+Measured: `shapes` +2 agreeing `POTENTIAL_CALL` (the two cross-file shapes), nothing wrong or newly
+lacking; `mast` +5 agreeing net of three calls the refactor moved into `eventSignaturesOf`; the two
+n8n cards' `POTENTIAL_CALL` judgments are identical in every bucket (agree 1151 and 23296, lacks 53
+and 914, wrong 0), though `compare` refuses them because the prepared corpus's program now holds a
+different file set (3006→3048 and 9475→9480 files) — recorded rather than counted as a pass.
+Not read: a member on a type alias, a getter, an inherited member, a union type argument, and an
+aliased `Event`.
 
 **The `.then` callback (P), as D317.** `promiseValueOf` reads the one class a `Promise<X>`
 annotation holds (through `promisedBy`, which already refuses a `Promise` the file declares or

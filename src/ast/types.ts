@@ -67,6 +67,12 @@ export interface Chunk {
    * the order a call gives them (R-25). Transient — see `declaration_hash`.
    */
   readonly params?: readonly ParamSignature[];
+  /**
+   * On a class or an interface: the `Event<X>` members it declares, with the
+   * type argument each hands its listener (R-22). Transient — see
+   * `declaration_hash`.
+   */
+  readonly events?: readonly EventSignature[];
 }
 
 /**
@@ -111,6 +117,17 @@ export interface SymbolFields {
   readonly static?: readonly string[];
   readonly optional?: readonly string[];
   readonly params?: readonly ParamSignature[];
+  /**
+   * The `Event<X>` members the type declares, by member name (R-22): a call in
+   * another file hands the listener passed at the first position one `X`.
+   */
+  readonly events?: readonly EventSignature[];
+}
+
+/** An `Event<X>`-typed member and the type its listener is given (R-22). */
+export interface EventSignature {
+  readonly member: string;
+  readonly type: string;
 }
 
 /**

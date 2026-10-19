@@ -34,9 +34,10 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   `this.onEvent((e) => e.run())` stores the call to `Tool.run` when `onEvent` is declared
   `Event<Tool>`: `Event`'s call signature hands the listener one `X`, so the member's own
   annotation names the callback parameter's type. It reads a field, an interface property and a
-  constructor parameter property declared in the same file. A member declared in another file is
-  not read yet: what it writes is stored nowhere, and carrying the type argument needs a column
-  the member table does not have, which is a schema decision (D316).
+  constructor parameter property, in the calling file or another one: a member declared elsewhere
+  carries its type argument on its own symbol row (the `fields` column, no schema change), and a
+  caller that reaches it through a barrel is repaired when the declaring file changes (D316,
+  D319).
 - **A `.then` callback takes the value its promise is declared to hold.**
   `p.then((t) => t.run())` stores the call to `Tool.run` when `p` is a `Promise<Tool>` — a
   parameter, a field or a constructor parameter property. `catch`'s callback is given the

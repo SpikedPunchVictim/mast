@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, Language, MadeBy, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
 import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
@@ -359,6 +359,7 @@ function emitChunksForNode(
 
       // Synthesized class_shell chunk
       const shellContent = synthesiseClassShell(node, bodyNode, src);
+      const shellEvents = bodyNode === null ? [] : eventSignaturesOf(bodyNode, false);
       chunks.push({
         chunk_id: chunkId(filePath, startLine),
         file_path: filePath,
@@ -374,6 +375,7 @@ function emitChunksForNode(
         declaration_hash: declHashOf(node, src),
         body_hash: bodyNode !== null ? classShellBodyHashOf(bodyNode, src) : sha256(''),
         ...classFieldsOf(bodyNode, className !== null && isMergedWithNamespace(node, className), language === 'javascript'),
+        ...(shellEvents.length === 0 ? {} : { events: shellEvents }),
       });
 
       // Method chunks
@@ -430,6 +432,7 @@ function emitChunksForNode(
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
         classFields: classFieldsOf(interfaceBody),
+        events: interfaceBody === null ? [] : eventSignaturesOf(interfaceBody, true),
       });
 
       // Method chunks, named as a class's are. A call on a receiver typed as
@@ -548,6 +551,8 @@ interface PushChunksOpts {
   classFields?: { readonly class_fields?: ClassFieldNames };
   /** What a function or method writes for its parameters (R-25), on its symbol's chunk. */
   params?: readonly ParamSignature[];
+  /** The `Event<X>` members a class or interface declares (R-22), on its symbol's chunk. */
+  events?: readonly EventSignature[];
 }
 
 /**
@@ -576,6 +581,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       body_hash: opts.bodyHash,
       ...opts.classFields,
       ...(opts.params === undefined ? {} : { params: opts.params }),
+      ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }),
     });
     return;
   }
@@ -603,7 +609,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       file_mtime: fileMtime,
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
-      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }) }),
+      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }), ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }) }),
     });
 
     if (subEnd >= endLine) break;
@@ -1620,6 +1626,7 @@ function fieldsOfChunk(c: Chunk): { readonly fields?: SymbolFields } {
   const fields: SymbolFields = {
     ...c.class_fields,
     ...(c.params === undefined || c.params.length === 0 ? {} : { params: c.params }),
+    ...(c.events === undefined || c.events.length === 0 ? {} : { events: c.events }),
   };
   return Object.keys(fields).length === 0 ? {} : { fields };
 }
@@ -3702,6 +3709,36 @@ function declarationsOfFile(at: SyntaxNode): FileDeclarations {
 }
 
 /**
+ * The `Event<X>` members a class or interface body declares, by member name,
+ * with the one type each hands its listener (R-22). Read from the member's own
+ * annotation: a field, an interface property signature, or — for a class — a
+ * constructor parameter property.
+ */
+function eventSignaturesOf(body: SyntaxNode, isInterface: boolean): readonly EventSignature[] {
+  const found: EventSignature[] = [];
+  for (const member of nodeNamedChildren(body)) {
+    const t = nodeType(member);
+    if (t !== 'public_field_definition' && t !== 'property_signature') continue;
+    const name = member.childForFieldName('name')?.text;
+    const listener = eventListenerType(findChildByType(member, 'type_annotation'));
+    if (name !== undefined && listener !== null) found.push({ member: name, type: listener });
+  }
+  if (isInterface) return found;
+  // A constructor parameter property is a member too.
+  for (const member of nodeNamedChildren(body)) {
+    if (nodeType(member) !== 'method_definition' || member.childForFieldName('name')?.text !== 'constructor') continue;
+    const params = member.childForFieldName('parameters');
+    for (const param of params === null ? [] : nodeNamedChildren(params)) {
+      if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
+      const name = findChildByType(param, 'identifier')?.text;
+      const listener = eventListenerType(findChildByType(param, 'type_annotation'));
+      if (name !== undefined && listener !== null) found.push({ member: name, type: listener });
+    }
+  }
+  return found;
+}
+
+/**
  * The type each `Event<X>`-typed member declares for its listener, recorded
  * under the name a call reaches the member by (R-22). Only `Event` is read:
  * its call signature hands the listener one `X`, and another generic name makes
@@ -3713,26 +3750,7 @@ function recordEventTypes(declaration: SyntaxNode, into: Map<string, readonly (s
   const name = declaration.childForFieldName('name')?.text;
   const body = declaration.childForFieldName('body') ?? findChildByType(declaration, t === 'interface_declaration' ? 'interface_body' : 'class_body');
   if (name === undefined || body === null) return;
-  for (const member of nodeNamedChildren(body)) {
-    const mt = nodeType(member);
-    if (mt !== 'public_field_definition' && mt !== 'property_signature') continue;
-    const memberName = member.childForFieldName('name')?.text;
-    const listener = eventListenerType(findChildByType(member, 'type_annotation'));
-    if (memberName === undefined || listener === null) continue;
-    into.set(`${name}.${memberName}`, [listener]);
-  }
-  if (t === 'interface_declaration') return;
-  // A constructor parameter property is a member too.
-  for (const member of nodeNamedChildren(body)) {
-    if (nodeType(member) !== 'method_definition' || member.childForFieldName('name')?.text !== 'constructor') continue;
-    const params = member.childForFieldName('parameters');
-    for (const param of params === null ? [] : nodeNamedChildren(params)) {
-      if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
-      const paramName = findChildByType(param, 'identifier')?.text;
-      const listener = eventListenerType(findChildByType(param, 'type_annotation'));
-      if (paramName !== undefined && listener !== null) into.set(`${name}.${paramName}`, [listener]);
-    }
-  }
+  for (const event of eventSignaturesOf(body, t === 'interface_declaration')) into.set(`${name}.${event.member}`, [event.type]);
 }
 
 /**

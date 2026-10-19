@@ -44,6 +44,21 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-10-18 for the cross-file `Event<X>` listener (D319): `shapes` and `mast`.**
+The two cards are accepted against the cards they replace and passed: nothing that agreed was lost
+and nothing was newly wrong. `shapes` gains 2 agreeing `POTENTIAL_CALL` pairs — the two shapes the
+`event-listener` package gained in `remote.ts` — plus the file, imports and symbols that come with
+it. `mast` gains 5 agreeing, net of three calls the refactor moved from `recordEventTypes` into
+`eventSignaturesOf`. Both corpora changed with the commit, so the compare reports those moves as
+moves rather than losses, by its own same-corpus rule.
+
+The two n8n cards were re-run and **are not comparable**: `compare` refuses them because the
+compiler's program over the prepared corpus now holds a different file set (3006 → 3048 for
+`packages/core`, 9475 → 9480 for `packages/cli`). Their `POTENTIAL_CALL` judgments are identical in
+every bucket regardless — agree 1,151 / 23,296, lacks 53 / 914, wrong 0 / 0, extra 0, unjudged 0 —
+so no edge moved. The baselines are left as the reference for that corpus rather than replaced by
+cards whose program does not match.
+
 **Regenerated 2026-10-18 for the object-literal argument (D318): all four.** `shapes` gains 4
 agreeing `POTENTIAL_CALL` pairs, the four shapes of the new `object-literal-argument` package, and
 nothing is newly wrong or newly lacking. `mast` gains 7, from the new code's own calls.

@@ -1,5 +1,5 @@
 import { EdgeType, NAMESPACE_PARENT, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
-import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution } from '../ast/types.js';
+import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, EventSignature } from '../ast/types.js';
 import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
@@ -8,7 +8,7 @@ import { markEdgeRepairsPending } from './importer-repair.js';
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { fieldNamesOf } from './class-fields.js';
-import { paramsOf } from './symbol-params.js';
+import { eventsOf, paramsOf } from './symbol-params.js';
 import type { ParamSignature } from '../ast/types.js';
 
 // ---------------------------------------------------------------------------
@@ -1108,12 +1108,16 @@ async function resolveCallbackEdges(
   fromFileId: number,
   imports: ImportIndexLoader,
   edges: readonly EdgeRecord[],
-): Promise<readonly PlacedEdge[]> {
-  if (!edges.some((edge) => edge.callback !== undefined)) return edges;
+): Promise<{ readonly edges: readonly PlacedEdge[]; readonly reads: ReadonlyMap<number, number> }> {
+  const ownerReads = new Map<number, number>();
+  if (!edges.some((edge) => edge.callback !== undefined)) return { edges, reads: ownerReads };
   const placed: PlacedEdge[] = [];
   // One declaration is passed many functions (`router.get(path, handler)` on
   // every route), and one type declares many members: each is looked for once.
   const callees = new Map<string, { readonly fileId: number; readonly params: readonly ParamSignature[] } | null>();
+  // The type that declares an `Event<X>` member, by the name the call reaches
+  // its owner by (R-22). The member itself is a property, so it has no row.
+  const owners = new Map<string, { readonly id: number; readonly fileId: number; readonly events: readonly EventSignature[] } | null>();
   const targets = new Map<string, number | null>();
   const importLoaders = new Map<number, ImportIndexLoader>();
   for (const edge of edges) {
@@ -1133,27 +1137,55 @@ async function resolveCallbackEdges(
       callee = row === undefined ? null : { fileId: row.file_id, params: paramsOf(row.fields) };
       callees.set(calleeKey, callee);
     }
-    if (callee === null) continue;
-    const type = callee.params[callback.position]?.callback?.[callback.index] ?? null;
+    let type = callee === null ? null : callee.params[callback.position]?.callback?.[callback.index] ?? null;
+    let declaringFileId = callee === null ? null : callee.fileId;
+    // An `Event<X>` member declares no parameters: the listener passed at the
+    // first position is given the type argument, which the owner's row carries
+    // (R-22). The receiver's parameter is the one the type is for, so only the
+    // first is read — an `Event` hands its listener one value.
+    if (type === null && callback.position === 0 && callback.index === 0) {
+      const dot = callback.callee.lastIndexOf('.');
+      if (dot !== -1) {
+        const ownerName = callback.callee.slice(0, dot);
+        const memberName = callback.callee.slice(dot + 1);
+        const ownerKey = `${callback.resolution}::${ownerName}::${callback.importModule ?? ''}`;
+        let owner = owners.get(ownerKey);
+        if (owner === undefined) {
+          const ownerId = await resolveCallTarget(db, fromFileId, importPlacerFor(imports, callback.importModule), callback.resolution, ownerName, null);
+          const row = ownerId === null ? undefined : await db.selectFrom('symbols').select(['id', 'file_id', 'fields']).where('id', '=', ownerId).executeTakeFirst();
+          owner = row === undefined ? null : { id: row.id, fileId: row.file_id, events: eventsOf(row.fields) };
+          owners.set(ownerKey, owner);
+        }
+        const listener = owner === null ? undefined : owner.events.find((event) => event.member === memberName);
+        if (owner !== null && listener !== undefined) {
+          type = listener.type;
+          declaringFileId = owner.fileId;
+          // Kept as a row the call read: a change to the owner's `Event<X>`
+          // members changes where this call ends, and `chain_reads` is how the
+          // file that placed it is found again (see importer-repair).
+          if (owner.fileId !== fromFileId) ownerReads.set(owner.id, owner.fileId);
+        }
+      }
+    }
     const dot = edge.toName.indexOf('.');
-    if (type === null || dot === -1) continue;
-    const targetKey = `${String(callee.fileId)}::${type}.${edge.toName.slice(dot + 1)}`;
+    if (type === null || declaringFileId === null || dot === -1) continue;
+    const targetKey = `${String(declaringFileId)}::${type}.${edge.toName.slice(dot + 1)}`;
     let target = targets.get(targetKey);
     if (target === undefined) {
       // The type is a name of the declaring file, not of the file the call is in.
-      let loader = importLoaders.get(callee.fileId);
+      let loader = importLoaders.get(declaringFileId);
       if (loader === undefined) {
-        loader = fileImportIndexLoader(db, callee.fileId);
-        importLoaders.set(callee.fileId, loader);
+        loader = fileImportIndexLoader(db, declaringFileId);
+        importLoaders.set(declaringFileId, loader);
       }
-      target = await resolveCallTarget(db, callee.fileId, importPlacerFor(loader, undefined), 'parameter_type', `${type}.${edge.toName.slice(dot + 1)}`, 'instance');
+      target = await resolveCallTarget(db, declaringFileId, importPlacerFor(loader, undefined), 'parameter_type', `${type}.${edge.toName.slice(dot + 1)}`, 'instance');
       targets.set(targetKey, target);
     }
     if (target === null) continue;
     const { callback: _placed, ...rest } = edge;
     placed.push({ ...rest, callbackTarget: target });
   }
-  return placed;
+  return { edges: placed, reads: ownerReads };
 }
 
 /** A row of the file the records come from, that an edge can start at. */
@@ -1244,7 +1276,11 @@ async function insertEdgesReportingUnresolved(
   // the declaration it is passed to, which is another file's: what that file
   // writes for its parameters is on its row (R-25). This runs before any call
   // map is built, because placing it changes the name the call is keyed by.
-  edges = await resolveCallbackEdges(db, fromFile.id, imports, edges);
+  let callbackReads: ReadonlyMap<number, number> = new Map();
+  edges = await resolveCallbackEdges(db, fromFile.id, imports, edges).then((resolved) => {
+    callbackReads = resolved.reads;
+    return resolved.edges;
+  });
 
   // Structural edges resolve by the evidence the file itself holds, never by a
   // name match across the graph (D085). A member is declared in its class's own
@@ -1298,6 +1334,9 @@ async function insertEdgesReportingUnresolved(
   const callToSeveral = new Map<string, readonly number[]>();
   // The rows a chained call was placed by reading, with the file of each.
   const chainReads = new Map<number, number>();
+  // A callback edge placed from another file's `Event<X>` member read that
+  // owner's row: kept so a change to it finds this file again (R-22).
+  for (const [id, fileId] of callbackReads) chainReads.set(id, fileId);
   // Whether any block in the index adds to a module's classes or functions is
   // asked once: most projects have none, and then no call asks further.
   const watchesAugmentations = await hasModuleAugmentations(db);
