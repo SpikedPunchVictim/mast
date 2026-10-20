@@ -1391,22 +1391,30 @@ async function insertEdgesReportingUnresolved(
     // The classes a walk up the hierarchy passed: asked about, and not kept as
     // reads of the file, as they never were.
     const passed = new Map<number, number>();
-    let targetId = edge.callbackTarget ?? (edge.through !== undefined
-      ? await resolveThroughChain(db, fromFile.id, imports, edge, edge.through, reads)
-      : (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
+    let targetId: number | null;
+    // The rows of a call whose receiver may be a union alias, when they are
+    // more than one (L8-F2).
+    let several: readonly number[] | null = null;
+    if (edge.callbackTarget !== undefined) {
+      targetId = edge.callbackTarget;
+    } else if (edge.through !== undefined) {
+      const targets = await resolveThroughTargets(db, fromFile.id, imports, edge, edge.through, reads);
+      targetId = singleTarget(targets);
+      several = targets !== null && targets.length > 1 ? targets : null;
+    } else {
+      targetId = (await resolveCallTarget(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))) ??
         (await resolveInheritedMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge), passed, crossing)) ??
         // `X.m()` where `X` is no class may be a call on a constant `X`.
-        (edge.resolution === 'static_method' ? await resolveThroughChain(db, fromFile.id, imports, edge, [], reads) : null) ??
+        (edge.resolution === 'static_method' ? singleTarget(await resolveThroughTargets(db, fromFile.id, imports, edge, [], reads)) : null) ??
         // `f()` where `f` is no function may be a call of a constant bound to a method.
-        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads)));
+        (await resolveBoundConstant(db, fromFile.id, placer, edge, reads));
+      // Nothing found on a receiver declared with a type: the type may be a
+      // union behind a name, whose members declare the method separately.
+      if (targetId === null) several = await resolveEveryMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge));
+    }
     // A chain's walk is not followed hop by hop; for a call that a test of the receiver
     // makes doubtful, the rows it read say whether a parent written `extends ns.X` is among them.
     if (targetId !== null && edge.through !== undefined && (edge.receiverTested === true || edge.receiverQueried === true) && await isReachedOnlyThroughNamespace(db, [...reads.keys()], targetId)) crossing.crossed = true;
-    // Nothing found on a receiver declared with a type: the type may be a
-    // union behind a name, whose members declare the method separately.
-    let several = targetId === null && edge.through === undefined
-      ? await resolveEveryMember(db, fromFile.id, placer, edge.resolution, edge.toName, memberSideOf(edge))
-      : null;
     if ((targetId !== null || several !== null) && watchesAugmentations) {
       // Better no edge than a wrong one: a `declare module` block in another
       // file adds members and overloads to a name the walk read in one file
@@ -1485,8 +1493,12 @@ async function insertEdgesReportingUnresolved(
     if (targets === null) return 0;
     // A tested receiver may be narrowed to a type that redeclares the method:
     // that is not known of one of several declarations, nor of one reached
-    // through a parent written `extends ns.X`, which no walk read before.
-    if (e.receiverTested === true && targets.size > 1) return 0;
+    // through a parent written `extends ns.X`, which no walk read before. The
+    // same holds of a chain whose root is tested or queried: the compiler's
+    // pair set at its end is the narrowed members (L8-F2, the `lastFocusedList`
+    // unions on vscode).
+    const narrowed = e.receiverTested === true || (e.through !== undefined && e.receiverQueried === true);
+    if (narrowed && targets.size > 1) return 0;
     return (e.receiverTested === true || e.receiverQueried === true) && crossedNamespace.has(callKey(e)) ? 0 : targets.size;
   };
 
@@ -2337,28 +2349,45 @@ function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: Car
  * as its rule places it, each member of `through` is read by the type stored
  * for it on the row reached so far or on the nearest row above that declares
  * it, and the method is looked for on the last row as on any receiver's type.
- * Null, and so no edge, as soon as a member has no stored type.
+ * One row, or every member's when the chain ends on a union alias whose
+ * members declare the member separately (L8-F2). Null, and so no edge, as soon
+ * as a member has no stored type, and when any union member lacks the method.
  *
  * Every row read on the way goes into `reads`, found or not: the answer
  * depends on each of them, and they belong to other files.
  */
-async function resolveThroughChain(
+async function resolveThroughTargets(
   db: Db,
   fromFileId: number,
   imports: ImportIndexLoader,
   edge: EdgeRecord,
   through: readonly ChainStep[],
   reads: Map<number, number>,
-): Promise<number | null> {
+): Promise<readonly number[] | null> {
   const parts = await valueThroughChain(db, fromFileId, imports, edge, through, reads);
   if (parts === null) return null;
-  const probe = methodProbe(db, edge.toName.slice(edge.toName.indexOf('.')), 'instance');
+  const member = edge.toName.slice(edge.toName.indexOf('.'));
+  const probe = methodProbe(db, member, 'instance');
   for (const row of parts) {
     reads.set(row.id, row.file_id);
     const found = (await probe(row)) ?? (await firstAbove(db, row, 'instance', probe, new Set(), reads));
-    if (found !== null) return typeof found === 'number' ? found : null;
+    // One declaration: the ordinary answer, and one row.
+    if (typeof found === 'number') return [found];
+    // Nothing above it declares the member, or the members of a union do not
+    // agree. The row itself may be the union alias whose members declare it
+    // separately (L8-F2): then every member's declaration is the answer.
+    if (found === null) continue;
+    if (row.kind !== ALIAS_KIND) return null;
+    const several = await everyMemberAbove(db, row, member, new Set());
+    // Two members may lead to one declaration (a shared base): one row.
+    return several === null ? null : [...new Set(several)];
   }
   return null;
+}
+
+/** The one row of a walk, and none when it found no row or more than one. */
+function singleTarget(targets: readonly number[] | null): number | null {
+  return targets !== null && targets.length === 1 ? targets[0] ?? null : null;
 }
 
 /** What a chain starts at: the part of an edge that says so, and of a call written as an argument. */

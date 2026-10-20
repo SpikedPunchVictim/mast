@@ -51,6 +51,12 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   declaring declaration stores its function-valued properties on its own symbol row (the `fields`
   column, no schema change), and a named type's row is read in the declaring file's scope (D318,
   D320).
+- **A union reached through a chain reads every member.** `f.when.own()`, `f.get().own()` and
+  `const c = f.get(); c.own()` store one edge to each member's declaration when the property, the
+  return or the initializer is written with a union alias whose members declare the method
+  separately, marked `(one of N)` as a union written on the receiver already is. A member that
+  lacks the method stores nothing, and a receiver tested before the call keeps storing nothing
+  (R-23, D322).
 
 ### Fixed
 
