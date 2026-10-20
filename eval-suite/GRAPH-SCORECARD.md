@@ -54,6 +54,14 @@ were re-run: `compare` refuses them for the corpus-program reason D319 recorded 
 9475 → 9480 files), and their `POTENTIAL_CALL` judgments are identical in every bucket regardless
 (agree 1,151 / 23,296, lacks 53 / 914, wrong 0 / 0), so no pass is claimed for them.
 
+**Vscode re-indexed 2026-10-19 for the union at the end of a chain (L8-F2, D322).** Against the
+card from before this change, `compare` **passes**: `POTENTIAL_CALL` agree **+806**, wrong 0, lost 0,
+no unjudged or extra. The first measurement of the same rule stored 12 wrong edges — `lastFocusedList`
+unions of UI classes narrowed by `instanceof` — and the narrowing refusal now covers a chain's root;
+that removed the 12 and 164 pairs that had agreed. Against the `s64` card the whole batch
+is +4,159 agreeing with the same six declaration-site mismatches the earlier re-index recorded, so
+this change adds none. n8n moved no judged pair; its cards remain not comparable.
+
 **Vscode re-indexed 2026-10-19, after D314–D320 and D321.** The corpus was indexed (10,180 files,
 +182,876 chunks, the same counts as s64) and scored against the s64 card; the two cards'
 `corpus_hash` and `program_files_hash` are identical. `compare` refuses the card because the older

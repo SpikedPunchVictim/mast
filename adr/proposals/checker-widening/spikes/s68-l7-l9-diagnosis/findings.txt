@@ -406,6 +406,26 @@ HOW IT WAS RUN
    The first re-index lost 7 agree -> lacks pairs. That was a regression of the deferred callback
    re-walk, filed as D321 and fixed; the final card has 0.
 
+8. WHAT L8-F2 READS ON VSCODE, measured 2026-10-19                               [measured, caveats named]
+   The chain rule now answers with every member's declaration when the row it ends on is a union
+   alias: `f.when.own()` (a property), `f.get().own()` (a declared return) and
+   `const c = f.get(); c.own()` (a local from either) store one edge per member marked `(one of N)`,
+   where they stored nothing. Against the card from before this change: agree +806, wrong 0, lost 0,
+   unjudged 0 - compare passes.
+   F2's upper bound of 1,197 pairs is property 355 + call result 352 + local from a declared return
+   367 + imported/top-level const 123. The rule reaches the first three (1,074; 806 measured, 75%).
+   The 123 const pairs are not read: a call on an imported or top-level constant has no receiver
+   rule to place the alias (the probe `shared: Ctx; shared.own()` stores nothing), and a union
+   mid-chain whose members do not write the next member identically is not read either
+   (memberTypeProbe stops).
+   The first measurement stored 12 wrong edges - `lastFocusedList` unions of UI classes narrowed by
+   `instanceof` before the call (`getCommandsContext`, `files.ts:getFocus`). `targetCountOf` now
+   refuses a multi-row answer when a chain's root is tested or queried, as for a written union; that
+   removed the 12 and 164 pairs that had agreed. The 570 pairs s68 placed under a narrowing test
+   stay lacking, which is the design.
+   n8n packages/core and packages/cli: no judged pair moved in any bucket (the cards remain not
+   comparable for the program-file drift D319 recorded).
+
 NOT MEASURED / NOT DONE
   - No wrong edge a rule would add was measured; every risk above is inferred, except the final union build's 249 -> 249 on vscode, which is s38's.
   - The compiler was not run on any probe.
