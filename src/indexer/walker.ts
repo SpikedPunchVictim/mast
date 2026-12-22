@@ -173,7 +173,8 @@ export function diffManifest(
     const prevMtime = previousManifest[entry.relativePath];
     if (prevMtime === undefined) {
       added.push(entry);
-    } else if (entry.mtime > prevMtime) {
+    } else if (entry.mtime !== prevMtime) {
+      // Different, not newer: `cp -p`, `mv` and `tar` replace a file under an older mtime (D323).
       stale.push(entry);
     }
   }

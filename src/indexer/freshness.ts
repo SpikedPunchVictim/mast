@@ -122,7 +122,8 @@ export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<
       unindexedPaths.push(path);
       continue;
     }
-    if (diskMtime > manifestMtime || diskMtime > storedMtime || writtenByAnotherVersion.has(path)) changedPaths.push(path);
+    // Different, not newer: a replacement can carry an older mtime (D323).
+    if (diskMtime !== manifestMtime || diskMtime !== storedMtime || writtenByAnotherVersion.has(path)) changedPaths.push(path);
   }
 
   // A path recorded by either side but no longer on disk. Deduplicated: the

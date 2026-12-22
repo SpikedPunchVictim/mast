@@ -663,7 +663,7 @@ export interface SearchResult {
   readonly related?: RelatedHint;
   /**
    * Stat-and-flag staleness (F7, split into its own field by C1). Set when
-   * this result's `file_path` stat'd newer-on-disk than its indexed mtime,
+   * this result's `file_path` stat'd with a different mtime than its indexed one,
    * or the stat failed (file deleted/renamed) — `mast_search` can return
    * results spanning dozens of files, so unlike the single-file JIT-refresh
    * tools (whose `file_busy_returning_stale_cache` field means a refresh was
@@ -1234,7 +1234,7 @@ export interface ImplementorResult {
   readonly methods: readonly string[];
   /**
    * Stat-and-flag staleness (F7, split into its own field by C1). Set when
-   * this result's `file_path` stat'd newer-on-disk than its indexed mtime,
+   * this result's `file_path` stat'd with a different mtime than its indexed one,
    * or the stat failed (file deleted/renamed) — `mast_implementors` can
    * return implementors spanning many files, so unlike the single-file
    * JIT-refresh tools (whose `file_busy_returning_stale_cache` field means a

@@ -1163,7 +1163,7 @@ uses is fixed per tool, not decided at runtime:
    immediately** — an unindexed file has no stored mtime to compare against, which is the whole of
    why JIT cannot discover new files.
 2. Calls `stat()` on the file on disk.
-3. If the disk mtime is newer, acquires the `structure.lock` and re-parses the file immediately,
+3. If the disk mtime is different, acquires the `structure.lock` and re-parses the file immediately,
    on the request path — the answer waits for it.
 
 If the lock is held by a concurrent writer the previous chunk is returned with

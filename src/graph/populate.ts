@@ -238,6 +238,17 @@ export interface PopulateFileOptions {
    * must not be possible for the write to commit without it.
    */
   readonly pendingEdgeRepairs?: readonly string[];
+  /**
+   * The mtime this file's row carried when the caller decided to re-read it.
+   *
+   * A replacement can carry an OLDER mtime than the content it replaced
+   * (`cp -p`, `mv`, `tar`), and the write guard, which refuses an older stamp,
+   * cannot tell that from a slow writer losing a race. This can: a row still at
+   * this mtime is the one the caller looked at, so nobody wrote in between and
+   * the write is accepted whatever its stamp (D323). Omitted, an older stamp is
+   * always refused.
+   */
+  readonly replacesMtime?: number | undefined;
 }
 
 /**
@@ -317,6 +328,8 @@ export async function withBoundedWriteWait<T>(db: Db, work: (conn: Db) => Promis
  * blindness (see that WHY-comment) — two writes landing in the same tick
  * compare equal, not ordered, and whichever call happens second wins; that is
  * a known, documented limitation, not something this guard claims to solve.
+ * The one older stamp it accepts is over the row the caller says it looked at
+ * ({@link PopulateFileOptions.replacesMtime}, D323).
  *
  * **`BEGIN IMMEDIATE`, not a plain `db.transaction()` (F11)**: Kysely's
  * better-sqlite3 driver only ever issues a deferred `BEGIN`
@@ -536,7 +549,7 @@ async function writePopulatedFileRows(
     .limit(1)
     .executeTakeFirst())) !== undefined;
 
-  if (existing !== undefined && existing.mtime > data.mtime) {
+  if (existing !== undefined && existing.mtime > data.mtime && existing.mtime !== options.replacesMtime) {
     // Logged at WARN, not ERROR — this is a correctly-refused stale write,
     // not a failure (contrast the write-failure ERROR log below). Still
     // never silent: a caller that ignored this row's `written: false`

@@ -588,7 +588,7 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
    Remove its rows from `graph.db` `files` table (cascade deletes symbols, edges, and
    imports), and delete all matching rows from the `chunks` table.
 4. For each file to index (all files on full run; only files where
-   `mtime > manifest[path]` on incremental run): wrap the parse in try/catch. On
+   `mtime !== manifest[path]` on incremental run): wrap the parse in try/catch. On
    tree-sitter error, log at `warn` level with the file path and error message,
    increment `parse_errors`, and skip to the next file. Never abort the full run.
    On success: run the two-pass walk and extract chunks with type, symbol, `is_exported`,
@@ -1275,7 +1275,7 @@ how many files a single call's results can span:
   "refreshed". Instead,
   after results are computed, each **unique** result `file_path` is
   `statSync`'d (no lock, no re-parse, no DB write) and its disk mtime
-  compared against the indexed `files.mtime`. Newer-on-disk, or a failed
+  compared against the indexed `files.mtime`. Any difference, or a failed
   stat (file deleted/renamed since indexing — its coordinates are
   definitely untrustworthy), sets `stale: true` on that result; a file
   absent from the `files` table (nothing indexed to be stale against) is
@@ -1289,8 +1289,9 @@ how many files a single call's results can span:
 
 1. `fs.stat()` the `file_path`. Compare disk `mtime` against the chunk's stored
    `file_mtime`.
-2. If `disk_mtime <= stored_mtime` → return the result unchanged. Fast path.
-3. If `disk_mtime > stored_mtime` → the chunk is stale. Re-index **this file
+2. If `disk_mtime === stored_mtime` → return the result unchanged. Fast path.
+3. If they differ → the chunk is stale; an older mtime counts, since `cp -p`,
+   `mv` and `tar` replace a file under one (D323). Re-index **this file
    only** (one tree-sitter parse, one `BEGIN IMMEDIATE` transactional
    delete-and-replace against the `chunks` table, `graph.db`, `chunk_fts`,
    `identifier_fts` — see §7.6; no `structure.lock` acquisition on this path).
@@ -1401,7 +1402,7 @@ across all MCP tools, and what to do with each one:
 | `resolution` | `VerifiedCaller` entries (`mast_callers`, `mast_rename_impact`) | How this call site was statically resolved to the queried declaration — one of ten values (`import`, `field_type`, `parameter_type`, `new_expression`, `same_file`, `checker`, `this_method`, `super_method`, `construction`, `static_method` — `this_method`/`super_method` added by F4, Stage 3, for `this.foo()`/`super.foo()` call sites; `construction` is `new X()`, listed as a caller of X's constructor when the class declares one and of the class otherwise; `static_method` is `X.make()` on a class). | High confidence. Safe to act on directly (e.g. as a rename/refactor site) without further verification. |
 | `reason` | `PotentialMatch` entries (`mast_callers`, `mast_rename_impact`) | Why this call site could **not** be statically resolved — currently always `identifier_match_no_resolved_edge`. | Mandatory review. This is a name-match, not a verified edge; confirm it is a real call site before acting on it. |
 | `file_busy_returning_stale_cache` | JIT-refresh tools' results/envelopes (`mast_signature`, `mast_exports`, `mast_callers`, `mast_dependencies`, `mast_rename_impact`) | A refresh **was attempted** (this file's JIT re-parse) and lost to genuine write contention (`populateFile`'s `BEGIN IMMEDIATE` exhausted its `busy_timeout`), so the previous, possibly-stale chunk was returned instead. | Contended, not wrong-by-design. Retry shortly — the contention is expected to clear (§7.6). |
-| `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd newer-on-disk than its indexed mtime, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
+| `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd with a different mtime than its indexed one, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
 | `index_empty` | Every primary-result read tool's envelope (M6) | Nothing is indexed at all — the empty result set is not "no match", it is "no index (yet)". | Run `mast init`/`mast index`, or — if a startup reindex is in progress — wait and retry. |
 | `unindexed_files` | Every primary-result read tool's envelope (D054). The five whose answer claims to be an exhaustive *set* — `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` — carry it whether or not they found anything, because a short list drawn from an incomplete corpus reads exactly like a complete one and is the form that gets acted on. The three that answer about one *named* thing — `mast_signature`, `mast_exports`, `mast_dependencies` — carry it only on an empty answer, where "absent" and "never indexed" are indistinguishable; a hit is correct however much else is missing. | This many files exist on disk and are **not in the index** — measured by the serve process and TTL-cached; the request never awaits a measurement, though it may schedule one (amortised, not free — `mcp/freshness-probe.ts` documents the residual). Where `index_empty` says "nothing is indexed", this says "the index is populated but behind": these results were ranked over a corpus missing N files. Advisory — it does not claim any of the N would have matched. Absent means either nothing is unindexed or no measurement has landed yet; the two are deliberately not distinguished on the wire, because both mean "no warning to give". | Do not conclude a symbol is absent. Call `mast_reindex`, then re-query. |
 | `pending_edge_repairs` / `pending_edge_repairs_hint` | `mast_callers`, `mast_implementors`, `mast_rename_impact` envelopes | That many indexed files have not had their edges resolved again after another file changed; a background run stopped at its time budget (§10.3.1). These three tools answer from edges, so the answer may be missing an entry from one of those files, or hold one that is out of date. Present only when the count is above zero. | Run `mast_reindex`, then ask again. |

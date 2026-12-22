@@ -60,6 +60,12 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ### Fixed
 
+- **A file replaced by one with an older modified time is indexed.** `cp -p`, `mv`, `tar` and
+  `rsync -t` can put different content at a path under an earlier mtime. mast asked only whether
+  the file was newer, so search kept answering with the old content while `mast status` said
+  `index_fresh: true`, and a full `mast index` did not repair it. Any difference in mtime now
+  counts. An index copied to another checkout or container whose files carry other mtimes is
+  re-read once on the next run. An edit that keeps its exact mtime is still not seen (D323).
 - **A call inside a callback passed to another file keeps the parameters of the functions around
   it.** `const report = (progress: Progress) => subscribe((s) => progress.report(s))` stored the
   outer call but not `Progress.report`: a callback whose declaration is another file is read again

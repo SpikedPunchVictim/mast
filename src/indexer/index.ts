@@ -271,7 +271,7 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  *    the real hazard: an edit landing in the (unlocked, seconds-wide under
  *    §15.2's FTS growth) parse-to-write window would be stamped with a mtime
  *    NEWER than the content that was actually parsed, permanently disarming
- *    staleness detection for that file (`diskMtime <= storedMtime` reads
+ *    staleness detection for that file (`diskMtime === storedMtime` reads
  *    "fresh" forever — the exact P0 class this stage exists to eliminate).
  *    The fix stats each file IMMEDIATELY BEFORE `doExtract`, in the parse
  *    loop below (unlocked, same as `mcp/staleness.ts`'s JIT path, which has
@@ -286,7 +286,9 @@ function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): n
  *    it does not guarantee the one with the fresher stamp wins. `populateFile`
  *    refuses to replace a row whose stored mtime already exceeds the incoming
  *    stamp, so whichever write carries the NEWER stamp wins regardless of
- *    which one reaches the lock first — fixing the reindex-vs-JIT race
+ *    which one reaches the lock first — except over the very row this run
+ *    looked at, which nobody raced for and an older-stamped replacement may
+ *    take (D323) — fixing the reindex-vs-JIT race
  *    *better* than the lock alone does (the lock only serializes; the guard
  *    orders).
  *
@@ -479,19 +481,22 @@ async function runIndexCounted(
   // counts it, the manifest diff does not. Queueing it here is what makes the
   // work set equal to what the status surfaces call stale, so a state they
   // report is always one an incremental run acts on.
+  //
+  // Read on a full run too: these are the stamps this run looked at, which is
+  // what lets a write replace a row with an older-stamped file (D323).
+  const rows = new Map(
+    (await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute()).map((r) => [r.path, r]),
+  );
   let toIndex: FileEntry[];
   if (options.incremental) {
     const queued = new Set([...stale, ...added].map((e) => e.relativePath));
-    const rows = new Map(
-      (await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute()).map((r) => [r.path, r]),
-    );
     const behindOrMissing = currentFiles.filter((e) => {
       if (queued.has(e.relativePath)) return false;
       const row = rows.get(e.relativePath);
       // A row another schema version wrote is behind whatever its mtime says:
       // a running server of that version refreshes a file in its own shape
       // and leaves `index.json` alone (D142).
-      return row === undefined || e.mtime > row.mtime || row.written_by !== CURRENT_SCHEMA_VERSION;
+      return row === undefined || e.mtime !== row.mtime || row.written_by !== CURRENT_SCHEMA_VERSION;
     });
     toIndex = [...stale, ...added, ...behindOrMissing];
   } else {
@@ -639,7 +644,7 @@ async function runIndexCounted(
             imports: result.imports,
             symbols: result.symbols,
             identifierRows: result.identifierRows,
-          }, populateOptions);
+          }, { ...populateOptions, replacesMtime: rows.get(entry.relativePath)?.mtime });
           if (!written) {
             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
             // rejected this write: some other writer — a concurrent JIT
@@ -673,15 +678,15 @@ async function runIndexCounted(
       // finalise phase gives the manifest the new one: `measureFreshness` (disk
       // newer than either record) then reports the file changed, `diffManifest`
       // (manifest only) never queues it again, and no incremental run can clear
-      // the count (D072). The `mtime <` condition is the same monotonic guard
-      // `populateFile` applies: a concurrent JIT refresh that already stamped a
-      // newer value wins.
+      // the count (D072). The condition is the same guard `populateFile` applies:
+      // a concurrent JIT refresh that already stamped a newer value wins, and a row
+      // still at the stamp this run looked at takes an older one (D323).
       for (const { relativePath, mtime } of stable) {
         await db
           .updateTable('files')
           .set({ mtime })
           .where('path', '=', relativePath)
-          .where('mtime', '<', mtime)
+          .where((eb) => eb.or([eb('mtime', '<', mtime), eb('mtime', '=', rows.get(relativePath)?.mtime ?? mtime)]))
           .execute();
       }
       lockBodyEnd = performance.now();

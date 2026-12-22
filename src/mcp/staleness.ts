@@ -111,7 +111,7 @@ export interface StalenessCheckOptions {
  * Returns the subset of `filePaths` to flag with `stale: true` (C1 split
  * this signal off the JIT-refresh tools' `file_busy_returning_stale_cache`
  * — no lock is ever taken here, so nothing is ever "busy" in that sense):
- * disk mtime newer than the indexed mtime, OR the stat failed (file
+ * disk mtime different from the indexed mtime, OR the stat failed (file
  * deleted/renamed — its coordinates are definitely untrustworthy). A path
  * absent from the `files` table is left out of the returned set entirely —
  * there is nothing indexed to be stale against, so no signal is invented.
@@ -133,7 +133,8 @@ export async function findStaleFiles(
   for (const row of rows) {
     try {
       const stat = statSync(join(config.resolved_project_root, row.path));
-      if (stat.mtimeMs / 1_000 > row.mtime) stale.add(row.path);
+      // Different, not newer: a replacement can carry an older mtime (D323).
+      if (stat.mtimeMs / 1_000 !== row.mtime) stale.add(row.path);
     } catch {
       // File deleted/renamed since indexing — coordinates are definitely
       // untrustworthy, flag rather than silently omit.
@@ -223,7 +224,8 @@ export async function checkAndRefreshIfStale(
     return { refreshed: false, busy: false };
   }
 
-  if (diskMtime <= storedMtime) return { refreshed: false, busy: false };
+  // Different, not newer: a replacement can carry an older mtime (D323).
+  if (diskMtime === storedMtime) return { refreshed: false, busy: false };
 
   // A worktree writes only its own index (D279). This path bypasses `runIndex` —
   // it writes through `populateFile` directly — so it needs its own guard, or a
@@ -290,6 +292,7 @@ export async function checkAndRefreshIfStale(
         // Committed with the write: the file, whose own edges the write
         // deleted, and the files that held edges into it.
         pendingEdgeRepairs: [filePath, ...memo.holders],
+        replacesMtime: storedMtime,
       });
       // When the monotonic guard refused the write, another writer already
       // stored something newer, and that writer owns the edges.

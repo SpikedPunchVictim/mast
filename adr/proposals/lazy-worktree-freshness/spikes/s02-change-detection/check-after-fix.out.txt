@@ -1,0 +1,24 @@
+files: 2 indexed, 0 skipped  chunks: +2 -0  duration: 40ms
+== 1 same size, mtime restored (stands for a same-tick edit)
+ M src/a.ts
+files: 0 indexed, 2 skipped  chunks: +0 -0  duration: 20ms
+hits alphaTwo: 0  alphaOne: 2
+== 2 different content, OLDER mtime (cp -p, mv, tar, rsync -t)
+ M src/a.ts
+ M src/b.ts
+files: 1 indexed, 1 skipped  chunks: +1 -1  duration: 51ms
+hits betaTwoLonger: 2  betaOne: 0
+mast status:
+stale_files:    0
+index_fresh:    true
+freshness_cause: none
+== 3 a new directory of two files
+-unormal:
+ M src/a.ts
+ M src/b.ts
+?? src/newdir/
+-uall:
+ M src/a.ts
+ M src/b.ts
+?? src/newdir/one.ts
+?? src/newdir/two.ts
