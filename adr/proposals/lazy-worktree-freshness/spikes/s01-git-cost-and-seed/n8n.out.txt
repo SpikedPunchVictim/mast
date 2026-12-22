@@ -1,0 +1,16 @@
+# $T/c/n8n  tracked 26341
+Q1 mast walk             13985 files median 155.3 ms, max 162.9 (n=5)
+Q1 git rev-parse HEAD^{tree} median 15.2 ms, max 18.2 (n=5)
+Q1 git status -uall      median 394.0 ms, max 413.3 (n=5)
+Q1 git status -uno       median 171.6 ms, max 195.1 (n=5)
+Q2 walked by mast, not tracked by git 0 []
+Q3 worktree add 3.99 s, behind 50
+Q3 full index of main (contended) 163.42 s rc 0 files: 13985 indexed, 0 skipped  chunks: +74640 -0  duration: 162883ms
+Q3 full index of worktree (contended) 163.18 s rc 0 files: 13957 indexed, 0 skipped  chunks: +74406 -0  duration: 162584ms
+Q3 clone + restamp 0.88 s; restamped 13706 changed paths 657
+Q3 catch-up 61.08 s rc 0 files: 251 indexed, 13706 skipped  chunks: +4538 -4772  duration: 60493ms  re_resolved: 1964
+Q3 state size 438M
+Q3 no-op incremental 1.06 s files: 0 indexed, 13957 skipped  chunks: +0 -0  duration: 440ms
+Q3 graph: seeded 470635 lines, full 470635; missing 0 extra 0
+Q1 worktree status -uall, 1 dirty median 267.9 ms, max 272.2 (n=5)
+Q3 incremental after 1 edit 2.22 s files: 1 indexed, 13956 skipped  chunks: +8 -7  duration: 1366ms

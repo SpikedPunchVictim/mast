@@ -1,0 +1,19 @@
+n8n: fsmonitor-daemon is watching '$T/c/n8n'
+fs1: fsmonitor-daemon is watching '$T/w/fs/fs1'
+fs2: fsmonitor-daemon is watching '$T/w/fs/fs2'
+fs3: fsmonitor-daemon is watching '$T/w/fs/fs3'
+daemons holding these trees:
+pid 7189 rss_kb 9392 /Library/Developer/CommandLineTools/usr/libexec/git-core/git fsmonitor--daemon run
+pid 7415 rss_kb 10528 /Library/Developer/CommandLineTools/usr/libexec/git-core/git fsmonitor--daemon run
+pid 7841 rss_kb 10512 /Library/Developer/CommandLineTools/usr/libexec/git-core/git fsmonitor--daemon run
+pid 8461 rss_kb 4832 /Library/Developer/CommandLineTools/usr/libexec/git-core/git fsmonitor--daemon run
+pid 53240 rss_kb 880 /bin/sh -c exec
+pid 53241 rss_kb 1552 /Library/Developer/CommandLineTools/usr/bin/git -c protocol.ext.allow=never
+pid 53242 rss_kb 624 /bin/sh -c exec
+pid 66011 rss_kb 1760 /bin/zsh -c source
+pid 88605 rss_kb 944 /bin/sh -c exec
+pid 88609 rss_kb 3856 /Library/Developer/CommandLineTools/usr/bin/git -c protocol.ext.allow=never
+pid 88610 rss_kb 640 /bin/sh -c exec
+fsmonitor status -uall median 252.3 ms max 291.4
+fsmonitor status -unormal median 233.1 ms max 275.1
+fsmonitor status -uno median 31.3 ms max 32.7
