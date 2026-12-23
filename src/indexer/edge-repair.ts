@@ -64,6 +64,8 @@ export interface EdgeRepairMemo {
    * be recognised by afterwards.
    */
   readonly reExportingHolders: Set<string>;
+  /** The files `surfaces` was filled for, those that had no row included. */
+  readonly lookedAt: Set<string>;
   /** What each file exported beforehand. A path with no entry had no row. */
   readonly surfaces: Map<string, ExportSurface>;
   /**
@@ -96,7 +98,7 @@ export interface EdgeRepairMemo {
 }
 
 export function newEdgeRepairMemo(): EdgeRepairMemo {
-  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), unannounced: new Set(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
+  return { holders: new Set(), reExportingHolders: new Set(), lookedAt: new Set(), surfaces: new Map(), unannounced: new Set(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
 }
 
 /** Reads the member types of the files of `paths` that `memo` does not have yet. */
@@ -138,6 +140,10 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
   for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
   const unannounced = new Set(await listUnannouncedFiles(db));
   for (const path of paths) {
+    // Taken over from a run that gave way: what importers last saw is what the
+    // file exported before that run, not what it wrote since.
+    if (memo.lookedAt.has(path)) continue;
+    memo.lookedAt.add(path);
     const surface = await readExportSurface(db, path);
     if (surface !== null) memo.surfaces.set(path, surface);
     if (unannounced.has(path)) memo.unannounced.add(path);
@@ -178,6 +184,50 @@ export interface EdgeRepairInput {
   readonly only?: ReadonlySet<string>;
   /** Runs one batch of writes; the indexer passes a wrapper that takes the structure lock. */
   readonly inLock: <T>(work: () => Promise<T>) => Promise<T>;
+  /**
+   * Aborted to make the call stop at its next step and throw {@link GaveWay}.
+   * It leaves the index as a process that died there would, and `memo` fit to
+   * be handed to the call that finishes. Past the last step at which that
+   * holds, it is ignored: little is left by then, and it is done.
+   */
+  readonly giveWay?: AbortSignal;
+}
+
+/** Thrown by {@link repairEdgesAfterWrites} when it was asked to stop, and did. */
+export class GaveWay extends Error {
+  constructor() {
+    super('stopped linking to let a question be answered');
+    this.name = 'GaveWay';
+  }
+}
+
+/** Settles as `work` does, or throws {@link GaveWay} as soon as `signal` is aborted. */
+async function unlessGivenWay<T>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+  if (signal === undefined) return work();
+  if (signal.aborted) throw new GaveWay();
+  let stop: () => void = () => {};
+  const stopped = new Promise<never>((_, reject) => { stop = () => { reject(new GaveWay()); }; });
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    return await Promise.race([work(), stopped]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+/**
+ * Every file that imports from one of `paths`, directly or through files that
+ * re-export it. For a file whose earlier exports are not known: whatever name
+ * it lost, the files that asked for it are among these (D335).
+ */
+async function findAllImportersThrough(db: Db, paths: readonly string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let frontier = [...paths]; frontier.length > 0; ) {
+    const fresh = [...(await findImportersOfFiles(db, frontier)), ...(await findFilesWithEdgesInto(db, frontier))].filter((path) => !found.has(path));
+    for (const path of fresh) found.add(path);
+    frontier = [...(await findReExporters(db, [...new Set(fresh)]))];
+  }
+  return found;
 }
 
 export interface EdgeRepairResult {
@@ -194,7 +244,15 @@ export interface EdgeRepairResult {
  * lost or re-pointed.
  */
 export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Promise<EdgeRepairResult> {
-  const { memo, inLock } = input;
+  const { memo } = input;
+  // Only the steps before the tail below: see `giveWay`.
+  let canGiveWay = true;
+  const inLock = async <T>(work: () => Promise<T>): Promise<T> => {
+    // Checked inside as well, since taking the lock can mean waiting for it.
+    const stopIfAsked = (): void => { if (canGiveWay && input.giveWay?.aborted === true) throw new GaveWay(); };
+    stopIfAsked();
+    return input.inLock(() => { stopIfAsked(); return work(); });
+  };
   const writtenData = new Map(input.written.map((file) => [file.filePath, file]));
   const writtenPaths = new Set(writtenData.keys());
   const edgeData: FileEdgeData[] = [...input.written];
@@ -207,7 +265,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const fresh = [...new Set(paths)].filter((path) => input.canReResolve(path) && !writtenPaths.has(path) && !asked.has(path));
     if (fresh.length === 0) return;
     for (const path of fresh) asked.add(path);
-    const records = await input.readRecords(fresh);
+    const records = await unlessGivenWay(canGiveWay ? input.giveWay : undefined, () => input.readRecords(fresh));
     // In the order asked for, whatever order the reader finished in.
     for (const path of fresh) {
       const read = records.get(path);
@@ -245,7 +303,20 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const candidates = new Set([...(await listPendingEdgeRepairs(db)).filter(isAsked), ...memo.holders]);
   // Left by a run or a refresh that stopped early, and not written again by this one.
   const leftUnannounced = (await listUnannouncedFiles(db)).filter((path) => isAsked(path) && !writtenPaths.has(path) && input.canReResolve(path));
-  const unannounced = new Set([...memo.unannounced, ...leftUnannounced]);
+  // What a run that gave way handed over says how these changed. Of the others
+  // only what they export now is known, and not what they no longer do.
+  const leftByCrash = leftUnannounced.filter((path) => !memo.lookedAt.has(path));
+  const unannounced = new Set([...memo.unannounced, ...leftByCrash]);
+  if (unannounced.size > 0) {
+    // A barrel that lost its star row to the crash is no longer known for one
+    // until it is read again, and it can be any of the files waiting.
+    const waitingNow = [...candidates];
+    await extractForReResolve(waitingNow);
+    await inLock(async () => {
+      for (const [path, records] of reExtracted) await insertReExportFiles(db, path, records.starReExports);
+    });
+    for (const path of await findAllImportersThrough(db, [...unannounced])) candidates.add(path);
+  }
 
   // A file new to the index can change what unchanged files resolve to in two
   // ways the lookups below would not see. A barrel indexed before it may name
@@ -253,7 +324,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // read again, so their star rows go in with the rest. And it may stand in
   // front of a file already imported (D091): the files holding edges into
   // that one are resolved again, and its names count as changed.
-  const added = [...[...writtenPaths].filter((path) => !memo.surfaces.has(path) || unannounced.has(path)), ...leftUnannounced];
+  const added = [...[...writtenPaths].filter((path) => !memo.surfaces.has(path) || unannounced.has(path)), ...leftUnannounced.filter((path) => !memo.surfaces.has(path))];
   // A deleted file is the same case from the other side: what it stood in
   // front of is where those specifiers point now (D095).
   const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted]);
@@ -373,6 +444,9 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     for (const path of paths) waiting.add(path);
     await inLock(() => markEdgeRepairsPending(db, paths));
   };
+  // From here `memo` is brought up to date with what is recorded a step later,
+  // so stopping in between would lose it.
+  canGiveWay = false;
   await queue(await filesToResolveAfter(changedClasses, new Set([...reExporterPaths, ...writtenPaths])));
   await queue(await readersOfChangedMemberTypes([...memo.memberTypePaths], new Set([...reExporterPaths, ...writtenPaths])));
   await inLock(() => clearEdgeRepairsPending(db, [...reExporterPaths, ...writtenPaths]));

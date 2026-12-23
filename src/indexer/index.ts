@@ -13,7 +13,7 @@ import { initLockMarkers, withLock } from '../store/lock.js';
 import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
 import type { LockMetricsSink } from '../store/lockMetrics.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
-import { openDatabase, readPragmaValue, type OpenDatabaseOptions } from '../graph/db.js';
+import { openDatabase, readPragmaValue, type Db, type OpenDatabaseOptions } from '../graph/db.js';
 import {
   populateFile,
   insertGraphEdges,
@@ -21,7 +21,7 @@ import {
   removeCheckerResults,
   type FileEdgeData,
 } from '../graph/populate.js';
-import { clearEdgeRepairsPending, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
+import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles, listUnannouncedFiles, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile, type ExtractResult } from '../ast/extract.js';
 import { seedFromMainCheckout } from '../store/seed.js';
@@ -31,7 +31,7 @@ import { walkProject, buildManifest, diffManifest, type FileEntry } from './walk
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
 import type { IndexFreshness } from './freshness.js';
-import { newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
+import { GaveWay, newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites, type EdgeRepairMemo, type ReResolveRecords } from './edge-repair.js';
 
 export interface IndexResult {
   readonly filesIndexed: number;
@@ -74,6 +74,8 @@ export interface IndexResult {
    * drawn from edges may be missing or out of date for these files until then.
    */
   readonly edgeRepairsPending: number;
+  /** Set when the run stopped because {@link IndexOptions.giveWay} asked it to. */
+  readonly unfinished?: UnfinishedLinking;
   /**
    * Files this run resolved again without re-writing them: holders of edges
    * into a re-written file, importers of a changed name, and any left waiting
@@ -144,6 +146,16 @@ export interface IndexResult {
   };
 }
 
+/**
+ * What a run that gave way knew of the index before it wrote, for the run that
+ * finishes its linking. Held in memory only: a run that has to do without it
+ * takes every name of the files concerned as changed, and looks at more files.
+ */
+export interface UnfinishedLinking {
+  readonly memo: EdgeRepairMemo;
+  readonly deleted: readonly string[];
+}
+
 export interface IndexOptions {
   /** When true, only reindex files whose mtime changed since the last run. */
   readonly incremental: boolean;
@@ -158,6 +170,15 @@ export interface IndexOptions {
   readonly walked?: readonly FileEntry[];
   /** Awaited before each batch, with no lock held, so that a run nobody waits for can pause. */
   readonly betweenBatches?: () => Promise<void>;
+  /**
+   * Aborted to make an incremental run stop linking and end early, because
+   * something waits that does not need the links. Every file is written by
+   * then. The result has {@link IndexResult.unfinished}, and the links are not
+   * complete until another run has been given it as `resume`.
+   */
+  readonly giveWay?: AbortSignal;
+  /** What the run before this one, on the same index, returned as {@link IndexResult.unfinished}. */
+  readonly resume?: UnfinishedLinking;
   /**
    * How long, in milliseconds, an incremental run may spend resolving again
    * files it did not re-write but which import from one it did. Past it, the
@@ -501,7 +522,8 @@ async function runIndexCounted(
   // What the deletes and re-writes below are about to destroy and pass 2 needs:
   // which other files hold an edge into each file, and what each exported
   // (D081, D084). A full run re-writes every file, so it collects nothing.
-  const repairMemo = newEdgeRepairMemo();
+  const resumed = options.incremental ? await stillUnfinished(db, options.resume) : undefined;
+  const repairMemo = resumed?.memo ?? newEdgeRepairMemo();
   // Rows the purge below removes; edge repair treats them as deleted (D224).
   let outOfWalk: string[] = [];
   // The files about to lose edges go on the waiting list before the rows go, so
@@ -512,7 +534,13 @@ async function runIndexCounted(
   };
 
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
-    if (options.incremental) await rememberAndRecord(deleted);
+    if (options.incremental) {
+      await rememberAndRecord(deleted);
+      // Recorded now, because a run that gives way writes the manifest: the next
+      // one is not told of the deletion, and an importer that got no edge from
+      // the file is found by nothing else.
+      await markEdgeRepairsPending(db, await findImportersOfFiles(db, deleted));
+    }
     // A full run cuts every edge and puts them back at its end. Over an index
     // that has them, that is recorded for all files at once, for the same two
     // reasons (D328). Without a stamp the next run is full whatever happens.
@@ -847,14 +875,16 @@ async function runIndexCounted(
 
   let edgeRepairsPending = 0;
   let filesReResolved = 0;
+  let unfinished: UnfinishedLinking | undefined;
   if (options.incremental) {
     // A file this run wrote has its records in `edgeData` already; one it
     // failed on will be retried whole.
     const walkedByPath = new Map(currentFiles.map((entry) => [entry.relativePath, entry]));
+    const allDeleted = [...new Set([...(resumed?.deleted ?? []), ...deleted, ...outOfWalk])].filter((path) => !edgeDataByFile.has(path));
     const repaired = await repairEdgesAfterWrites(db, {
       memo: repairMemo,
       written: edgeData,
-      deleted: [...deleted, ...outOfWalk],
+      deleted: allDeleted,
       canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
       ...(threads === null ? {} : { readAhead: THREAD_READ_AHEAD }),
       readRecords: async (paths) => {
@@ -879,6 +909,11 @@ async function runIndexCounted(
       },
       budgetMs: options.edgeRepairBudgetMs,
       inLock,
+      ...(options.giveWay === undefined ? {} : { giveWay: options.giveWay }),
+    }).catch(async (err: unknown) => {
+      if (!(err instanceof GaveWay)) throw err;
+      unfinished = { memo: repairMemo, deleted: allDeleted };
+      return { filesReResolved: 0, pending: await countPendingEdgeRepairs(db) };
     });
     edgeRepairsPending = repaired.pending;
     filesReResolved = repaired.filesReResolved;
@@ -963,12 +998,25 @@ async function runIndexCounted(
     // serves every run, so each run must clear what it reported.
     miscasedImports: getImportResolver(config.resolved_project_root).drainMiscased(),
     edgeRepairsPending,
+    ...(unfinished === undefined ? {} : { unfinished }),
     filesReResolved,
     checkerResultsRemoved: { edges: checkerEdgesRemoved, verdicts: checkerVerdictsRemoved },
     durationMs: Date.now() - startMs,
     phaseMs: phase,
     appliedPragmas,
   };
+}
+
+/**
+ * `left`, unless something else has linked one of its files since: a tool that
+ * refreshed the file, or another process. Then what importers last saw is newer
+ * than what `left` says, and a name gained and lost again since would be missed.
+ */
+async function stillUnfinished(db: Db, left: UnfinishedLinking | undefined): Promise<UnfinishedLinking | undefined> {
+  if (left === undefined) return undefined;
+  const unannounced = new Set(await listUnannouncedFiles(db));
+  const gone = new Set(left.deleted);
+  return [...left.memo.lookedAt].every((path) => unannounced.has(path) || gone.has(path)) ? left : undefined;
 }
 
 /**

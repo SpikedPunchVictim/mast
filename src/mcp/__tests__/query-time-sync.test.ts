@@ -104,4 +104,85 @@ describe('bringing an index up to date before a question is answered', () => {
     await prepared;
     expect(kinds).toEqual([true, false]);
   });
+
+  describe('asking the round in progress to give way', () => {
+    /** A round that has written its files and links until it is told to stop or the test ends it. */
+    async function linking(first: 'files' | 'links'): Promise<{ sync: ReturnType<typeof createQueryTimeSync>; signal: () => AbortSignal; finish: () => void; started: Promise<boolean> }> {
+      const signals: AbortSignal[] = [];
+      const slow = gate();
+      const sync = createQueryTimeSync({
+        round: async (filesWritten, _wanted, giveWay) => {
+          signals.push(giveWay);
+          filesWritten();
+          if (signals.length === 1) await slow.promise;
+        },
+        waitMs: 5_000,
+        onWarn: () => undefined,
+      });
+      const started = sync.beforeQuery(first);
+      await vi.waitFor(() => { expect(signals).toHaveLength(1); });
+      return { sync, signal: () => signals[0] ?? new AbortController().signal, finish: slow.open, started };
+    }
+
+    it('does so for a question that needs only files, once those it writes are written', async () => {
+      const { sync, signal, finish } = await linking('files');
+
+      const asked = sync.beforeQuery('files');
+      await vi.waitFor(() => { expect(signal().aborted).toBe(true); });
+
+      finish();
+      await asked;
+    });
+
+    it('does not for a question that needs the links, which would only get them later', async () => {
+      const { sync, signal, finish } = await linking('files');
+
+      const asked = sync.beforeQuery('links');
+      await new Promise((resolve) => setImmediate(resolve));
+      const aborted = signal().aborted;
+
+      finish();
+      await asked;
+      expect(aborted).toBe(false);
+    });
+
+    it('does not while a question waits for the links of this round', async () => {
+      const { sync, signal, finish, started } = await linking('links');
+
+      const asked = sync.beforeQuery('files');
+      await new Promise((resolve) => setImmediate(resolve));
+      const aborted = signal().aborted;
+
+      finish();
+      await Promise.all([asked, started]);
+      expect(aborted).toBe(false);
+    });
+
+    it('does not before the files are written, which the question needs too', async () => {
+      const writing = gate();
+      const signals: AbortSignal[] = [];
+      let write = (): void => undefined;
+      const sync = createQueryTimeSync({
+        round: async (filesWritten, _wanted, giveWay) => {
+          signals.push(giveWay);
+          write = filesWritten;
+          if (signals.length === 1) await writing.promise;
+        },
+        waitMs: 5_000,
+        onWarn: () => undefined,
+      });
+      const first = sync.beforeQuery('files');
+      await vi.waitFor(() => { expect(signals).toHaveLength(1); });
+      const asked = sync.beforeQuery('files');
+      await new Promise((resolve) => setImmediate(resolve));
+      const early = signals[0]?.aborted;
+
+      write();
+      await vi.waitFor(() => { expect(signals[0]?.aborted).toBe(true); });
+
+      writing.open();
+      await Promise.all([first, asked]);
+      expect(early).toBe(false);
+    });
+  });
 });

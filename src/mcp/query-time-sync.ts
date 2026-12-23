@@ -22,9 +22,11 @@ export interface QueryTimeSync {
 export interface QueryTimeSyncOptions {
   /**
    * Looks for changes and indexes them. `wanted` is null when a question asked
-   * for it, and otherwise resolves once one waits for it.
+   * for it, and otherwise resolves once one waits for it. `giveWay` is aborted
+   * when a question waits for the round to end and nothing needs the links it is
+   * making: what it leaves is for the next round, which follows at once (T-19).
    */
-  readonly round: (filesWritten: () => void, wanted: Promise<void> | null) => Promise<void>;
+  readonly round: (filesWritten: () => void, wanted: Promise<void> | null, giveWay: AbortSignal) => Promise<void>;
   /** The longest a question waits. The round goes on without it. */
   readonly waitMs: number;
   readonly onWarn: (message: string) => void;
@@ -37,6 +39,9 @@ interface Round {
   readonly want: () => void;
   /** Set once it has begun to look: a later edit may be one it has passed. */
   begun: boolean;
+  /** Set once a question waits for this round's links. It is then not asked to give way, however many searches come. */
+  linksWanted: boolean;
+  readonly stopLinking: () => void;
   readonly done: Promise<boolean>;
   /** As `done`, or sooner: once every file is written. */
   readonly files: Promise<boolean>;
@@ -53,11 +58,12 @@ export function createQueryTimeSync(options: QueryTimeSyncOptions): QueryTimeSyn
     const written = new Promise<boolean>((resolve) => { filesWritten = () => { resolve(true); }; });
     let want: () => void = () => {};
     const wanted = new Promise<void>((resolve) => { want = resolve; });
+    const giveWay = new AbortController();
     // One turn later, so questions that arrive in one go share it.
     const done = Promise.resolve().then(async () => {
         await new Promise((resolve) => setImmediate(resolve));
         round.begun = true;
-        await options.round(filesWritten, spare ? wanted : null);
+        await options.round(filesWritten, spare ? wanted : null, giveWay.signal);
         return true;
       }).catch((err: unknown) => {
         options.onWarn(`[mast] could not bring the index up to date, answering from what is stored: ${String(err)}`);
@@ -65,15 +71,19 @@ export function createQueryTimeSync(options: QueryTimeSyncOptions): QueryTimeSyn
       }).finally(() => {
         current = null;
       });
-    const round: Round = { waitedSince: spare ? null : Date.now(), want, begun: false, done, files: Promise.race([written, done]) };
+    const round: Round = { waitedSince: spare ? null : Date.now(), want, begun: false, linksWanted: false, stopLinking: () => { giveWay.abort(); }, done, files: Promise.race([written, done]) };
     current = round;
     return round;
   };
 
   return {
     beforeQuery: async (reads = 'links') => {
-      const ready = (round: Round | null): Promise<boolean> =>
-        round === null ? Promise.resolve(false) : reads === 'files' ? round.files : round.done;
+      const ready = (round: Round | null): Promise<boolean> => {
+        if (round === null) return Promise.resolve(false);
+        if (reads === 'files') return round.files;
+        round.linksWanted = true;
+        return round.done;
+      };
       if (stopped) return false;
       if (current === null) return within(options.waitMs, ready(start()));
       current.waitedSince ??= Date.now();
@@ -86,6 +96,10 @@ export function createQueryTimeSync(options: QueryTimeSyncOptions): QueryTimeSyn
         next = null;
         return start();
       });
+      if (reads === 'files') {
+        const inProgress = current;
+        void inProgress.files.then(() => { if (!inProgress.linksWanted) inProgress.stopLinking(); });
+      }
       return within(options.waitMs, next.then(ready));
     },
     prepare: async () => { await (current ?? start(true))?.done; },

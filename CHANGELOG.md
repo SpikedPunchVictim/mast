@@ -29,6 +29,10 @@ now stored with its size, its content hash and the time of its last status chang
 - **An edit no longer reads the whole index for a few rows.** Class parents and exported namespaces
   have an index of their own. On VS Code that saves about 0.8 s when the index is not in memory, and
   close to nothing when it is.
+- **A search no longer waits for the links of the edit before it.** `mast serve` stops linking when a
+  search, `mast_exports` or `mast_project_skeleton` arrives, answers, and finishes the links after. On
+  VS Code the slowest search after ten edits went from 7.0 s to 1.6 s. The work is moved, not saved:
+  a `mast_callers` asked right after took about 9 s, from about 3 s, and is never interrupted itself.
 - **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
   files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
 - **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50
@@ -113,6 +117,9 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Fixed
 
+- **An index run that is stopped part way no longer leaves wrong links behind** (D335). If the file it
+  had just written used to re-export a name, files importing that name kept or lost links until they
+  were edited or `mast index` was run in full.
 - **A search no longer reports files as unindexed that it has just indexed (D334).** Until the round that
   wrote them had linked them too, `unindexed_files` still counted them.
 - **`mast index --checker` no longer hides a call it is unsure of (D332).** On a value of type `A | B`, a

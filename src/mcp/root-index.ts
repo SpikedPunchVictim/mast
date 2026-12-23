@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
+import { countPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
 import { openDatabase, type Db } from '../graph/db.js';
 import { measureFreshness } from '../indexer/freshness.js';
 import { walkProject } from '../indexer/walker.js';
-import { runIndex } from '../indexer/index.js';
+import { runIndex, type UnfinishedLinking } from '../indexer/index.js';
 import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
@@ -53,32 +53,45 @@ export function createIndexSync(
   /** Indexing already under way, which a round waits for rather than doing it twice. */
   underWay: () => Promise<void> = () => Promise.resolve(),
 ): QueryTimeSync {
+  let unfinished: UnfinishedLinking | undefined;
+  // True until a round has ended with every written file linked. No file differs
+  // after a round that gave way or failed, nor after a server that stopped in one,
+  // and yet there is work for `runIndex`: `drain` leaves those files to it.
+  let mayBeUnlinked = true;
   return createQueryTimeSync({
-    round: async (filesWritten, wanted) => {
+    round: async (filesWritten, wanted, giveWay) => {
       await underWay();
       const stamp = readIndexStamp(config.resolved_state_dir);
       const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
       const walked = comparable ? await walkProject(config) : undefined;
-      if (walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
+      if (mayBeUnlinked && comparable) mayBeUnlinked = (await listUnannouncedFiles(db)).length > 0;
+      if (!mayBeUnlinked && walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
+      const resume = unfinished;
+      unfinished = undefined;
+      mayBeUnlinked = true;
       try {
         const run = {
           incremental: true,
           edgeRepairBudgetMs: 0,
+          giveWay,
+          ...(resume === undefined ? {} : { resume }),
           // Before a search is let go: the count was taken before these files were
           // written, and would report them missing (D334).
           onFilesWritten: () => { freshness.invalidate(); filesWritten(); },
         };
         // Preparing gives way to questions, until one asks about this very checkout:
         // pausing for that one would keep it waiting for itself.
-        await (wanted === null
+        ({ unfinished } = await (wanted === null
           // At once, so the walk just made still holds. Preparing may pause first.
           ? turns.awaited(() => runIndex(config, { ...run, ...(walked !== undefined ? { walked } : {}) }))
-          : runIndex(config, { ...run, betweenBatches: () => Promise.race([turns.quiet(), wanted]) }));
+          : runIndex(config, { ...run, betweenBatches: () => Promise.race([turns.quiet(), wanted]) })));
+        mayBeUnlinked = unfinished !== undefined;
       } finally {
         freshness.invalidate();
         freshness.refresh();
       }
-      drain.start();
+      // The next round is waiting to finish this, and has to come before `drain`.
+      if (unfinished === undefined) drain.start();
     },
     waitMs: QUERY_WAIT_MS,
     onWarn: warn,
