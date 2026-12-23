@@ -992,7 +992,7 @@ Options:
   --checker            Opt-in TypeScript-checker enrichment pass (§10.3.2) —
                         upgrades potential_matches into verified 'checker'
                         edges or drops non-call-site/wrong-declaration noise.
-                        Holds one ts.Program at a time; can take minutes
+                        Holds one project at a time; can take minutes
                         on a large monorepo — not part of the default
                         index path. Its results last until the next index
                         run that writes a file, which removes them.
@@ -3869,17 +3869,17 @@ edge is made any more.)
 ### 10.3.2 TypeScript-Checker Enrichment Pass (`mast index --checker`)
 
 An **opt-in** CLI pass (`src/graph/checker-resolver.ts`) that uses the real
-TypeScript compiler to upgrade `potential_matches` the §10.3.1 heuristic
+TypeScript compiler, version 7 (`src/graph/ts-projects.ts`, ADR 025), to upgrade `potential_matches` the §10.3.1 heuristic
 resolver could not statically link. Reshaped from an originally-planned
 always-on background worker by a spike measurement: holding every workspace
-project's `ts.Program` alive at once peaked at 2.45 GB RSS, over a 2 GB gate
+project's program alive at once peaked at 2.45 GB RSS, over a 2 GB gate
 (IMPLEMENTATION_PLAN_VEXP.md Stage 1.1, `eval/spikes/checker-edges/REPORT.md`).
 The default `mast index` path is behaviourally untouched — this only runs with
 the `--checker` flag.
 
 **What it guarantees:**
 
-- Holds exactly **one** `ts.Program` at a time, disposed before the next
+- Holds exactly **one** program at a time, disposed before the next
   tsconfig project loads (the spike's cautionary tale: holding all programs
   alive made a "warm" re-check *slower* than cold, via GC pressure).
 - A file named by two projects is given to the one whose `tsconfig.json` is
@@ -3891,7 +3891,7 @@ the `--checker` flag.
 - Every candidate is one of the shipped `potential_matches` pool
   (`collectPotentialMatchCandidates`, shared with `mast_callers` — never a
   second definition of "what counts as a potential match").
-- `getAliasedSymbol` alias-chain following (bounded at 8 hops) on every
+- `getAliasedSymbol` alias-chain following on every
   resolution — without it, resolution collapses from ~38% to ~2% (spike
   finding; an import binding otherwise resolves to itself, not its target).
 - **False-green gate:** a checker edge is written ONLY when the resolved
@@ -3938,16 +3938,19 @@ the `--checker` flag.
 - Files outside every discovered tsconfig project (roughly 22% of the
   monorepo sample) are left completely untouched; the CLI summary reports the
   count (`outside_ts_scope`), never a silent cap.
-  `discoverTsConfigProjects` finds every `tsconfig.json` under the project
+  Discovery finds every `tsconfig.json` under the project
   root whose `parseJsonConfigFileContent` resolves at least one file — a base
   config meant to be `extends`-ed (no own `"include"`) is skipped as
   `no_include_base_config`, and an unparseable config is skipped with the
   parser's own error text. Generic and project-shape-agnostic (unlike the
   Stage 1.1 spike's hardcoded 25-project list for this monorepo specifically).
-- A call site with no enclosing declared symbol (e.g. top-level script code,
-  a `block` chunk) still gets classified — so it never re-surfaces as review
-  noise — but no `checker` edge is written, since there is no valid `from_id`
-  to attach one to.
+- A confirmed call with no row to be the caller is left a `potential_match`, with
+  no verdict stored. In top-level code the caller is the file's top-level row
+  (§10.3.1), so this is a file without one (D333).
+- A name declared in several places is judged by all of them. When one is the
+  queried declaration and they belong to different classes or interfaces (a
+  value of type `A | B`), the call may reach either, so it is neither verified
+  nor dismissed and stays a `potential_match` (D332).
 - Cross-package calls where the target resolves into another workspace
   package's compiled `.d.ts` output (not the `.ts` source `mast` indexed) fail
   the `(file, line)` match safely — classified `resolves_to_different`, not a
@@ -4195,6 +4198,7 @@ TypeScript (Node.js LTS). Rationale:
 | Knowledge graph | `better-sqlite3` + `@types/better-sqlite3` | Synchronous API, WAL mode, recursive CTEs |
 | Query builder | `kysely` | Typed SQL query builder over the `better-sqlite3` connection |
 | AST parsing | `tree-sitter` + `tree-sitter-typescript` | Official Node.js bindings + TypeScript grammar |
+| Compiler, `--checker` only | `typescript-native` (`npm:typescript@7.1.2`) | A native program per platform, pinned exactly; loaded by nothing but the pass (ADR 025) |
 | Path resolution | `tsconfig-paths` | Resolves tsconfig `paths` aliases at index time |
 | Validation | `zod` | MCP tool inputs cross a trust boundary; validate `symbol`, `file_path`, `max_depth`, etc. before hitting the DB |
 | Locking | `proper-lockfile` | PID-based advisory lock; set `stale: 10000` (10s) to handle abrupt container exits |

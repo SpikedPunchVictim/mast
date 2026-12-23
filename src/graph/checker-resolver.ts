@@ -1,6 +1,5 @@
-import { resolve, sep, dirname } from 'node:path';
-import ts from 'typescript';
-import fg from 'fast-glob';
+import { sep } from 'node:path';
+import type { CompilerOptions } from 'typescript-native/sync';
 import { SymbolKind, type Db } from './db.js';
 import type { ChunkStore } from '../store/sqliteChunkStore.js';
 import type { ResolvedConfig } from '../store/config.js';
@@ -21,10 +20,10 @@ import { removeCheckerResults } from './populate.js';
 // future `potential_matches` responses.
 //
 // Reshaped from the plan's original "always-on background worker" design to
-// an opt-in CLI pass by the Stage 1.1 spike: holding all 25 monorepo
-// ts.Programs alive at once measured 2.45 GB peak RSS, over the 2 GB gate
+// an opt-in CLI pass by the Stage 1.1 spike: holding the programs of all 25
+// monorepo projects at once measured 2.45 GB peak RSS, over the 2 GB gate
 // (eval/spikes/checker-edges/REPORT.md Q2). This module holds exactly ONE
-// ts.Program at a time and disposes it before moving to the next tsconfig
+// program at a time and disposes it before moving to the next tsconfig
 // project — the spike's warm-pass anomaly (all-programs-alive made a "warm"
 // re-check 42.6s vs 21.8s cold, via GC pressure) is the cautionary tale.
 // ---------------------------------------------------------------------------
@@ -33,13 +32,13 @@ import { removeCheckerResults } from './populate.js';
 // TypeScript-project discovery
 // ---------------------------------------------------------------------------
 
-/** One tsconfig project the checker pass can build a `ts.Program` for. */
+/** One tsconfig project the checker pass can have the compiler load. */
 export interface TsProjectDescriptor {
   /** Directory containing tsconfig.json, relative to the project root (POSIX separators). */
   readonly configDir: string;
   /** Absolute paths TypeScript itself resolved via this tsconfig's "include"/"files". */
   readonly fileNames: readonly string[];
-  readonly compilerOptions: ts.CompilerOptions;
+  readonly compilerOptions: CompilerOptions;
 }
 
 /** A tsconfig.json that was found but is not a standalone checkable project. */
@@ -54,29 +53,6 @@ export interface TsProjectDiscoveryResult {
 }
 
 /**
- * tsconfig.json locations that are structurally never real, standalone
- * projects — excluded before even attempting to parse them so a large
- * `node_modules` tree costs nothing.
- */
-const DISCOVERY_IGNORE = ['**/node_modules/**', '**/dist/**', '**/.build/**', '**/coverage/**'];
-
-// Arrow-wrapped (not `ts.sys.fileExists` directly) so each call stays bound to
-// `ts.sys` — @typescript-eslint/unbound-method flags a bare method reference
-// as an unintentional-`this`-scoping risk.
-const PARSE_CONFIG_HOST: ts.ParseConfigHost = {
-  fileExists: (path) => ts.sys.fileExists(path),
-  readFile: (path) => ts.sys.readFile(path),
-  readDirectory: (path, extensions, exclude, include, depth) =>
-    ts.sys.readDirectory(path, extensions, exclude, include, depth),
-  useCaseSensitiveFileNames: true,
-};
-
-/** Bound wrapper for `ts.sys.readFile`, passed where a bare function reference is needed. */
-function readFile(path: string): string | undefined {
-  return ts.sys.readFile(path);
-}
-
-/**
  * Convert an absolute path to a POSIX-separated path relative to `root`.
  * Returns `.` when `absPath` IS `root` (the fold-app-scale shape: a single
  * package's own directory as project_root, tsconfig.json living directly in
@@ -85,63 +61,12 @@ function readFile(path: string): string | undefined {
  * prefix-strip below never matches — `root` has no trailing slash to align
  * against — and `configDir` came back as the full absolute path instead).
  */
-function relPath(absPath: string, root: string): string {
+export function relPath(absPath: string, root: string): string {
   const norm = absPath.split(sep).join('/');
   const rootNorm = root.split(sep).join('/').replace(/\/$/, '');
   if (norm === rootNorm) return '.';
   const withSlash = rootNorm + '/';
   return norm.startsWith(withSlash) ? norm.slice(withSlash.length) : norm;
-}
-
-/**
- * Enumerate every tsconfig project under `projectRoot`.
- *
- * A tsconfig.json is a real, checkable project when `ts.parseJsonConfigFileContent`
- * resolves at least one source file for it. A base config meant to be
- * `extends`-ed (e.g. `tsconfig.base.json`) declares no "include"/"files" of
- * its own and resolves zero files — skipped with reason `no_include_base_config`.
- * A config that fails to parse is skipped with the parser's own error text.
- * This is a generic, project-shape-agnostic rule (unlike the Stage 1.1 spike's
- * hardcoded 25-project list for the kluster monorepo specifically) so it works
- * for any project `mast index --checker` runs against, monorepo or single-app.
- */
-export function discoverTsConfigProjects(projectRoot: string): TsProjectDiscoveryResult {
-  const configPaths = fg
-    .sync('**/tsconfig.json', {
-      cwd: projectRoot,
-      ignore: DISCOVERY_IGNORE,
-      absolute: true,
-      onlyFiles: true,
-      followSymbolicLinks: false,
-    })
-    .sort();
-
-  const projects: TsProjectDescriptor[] = [];
-  const skipped: TsProjectSkip[] = [];
-
-  for (const configPath of configPaths) {
-    const configDir = relPath(dirname(configPath), projectRoot);
-    const configFile = ts.readConfigFile(configPath, readFile);
-    if (configFile.error !== undefined) {
-      skipped.push({
-        configDir,
-        reason: `tsconfig_parse_error: ${ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n')}`,
-      });
-      continue;
-    }
-    const parsed = ts.parseJsonConfigFileContent(configFile.config, PARSE_CONFIG_HOST, dirname(configPath));
-    if (parsed.fileNames.length === 0) {
-      skipped.push({ configDir, reason: 'no_include_base_config' });
-      continue;
-    }
-    // `configFilePath` is set because parseJsonConfigFileContent does not set it when given a
-    // parsed object, and without it the compiler finds the default `typeRoots` (every
-    // `node_modules/@types` above a directory) from the process's cwd, not from the tsconfig:
-    // the checker edges then depend on where mast was launched (D221, the class of D203).
-    projects.push({ configDir, fileNames: parsed.fileNames, compilerOptions: { ...parsed.options, configFilePath: configPath } });
-  }
-
-  return { projects, skipped };
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +110,7 @@ export type CallSiteClassification =
   | { readonly kind: 'unresolved' };
 
 /**
- * A loaded TypeScript project — one `ts.Program` + `ts.TypeChecker`.
+ * A loaded TypeScript project — one program and its checker.
  *
  * Callers MUST call `dispose()` before loading the next project; the checker
  * pass holds exactly one handle at a time (see module doc — the RSS gate).
@@ -198,8 +123,8 @@ export interface TsProjectHandle {
 
 /**
  * Abstraction over "hold a TypeScript program for one project and classify
- * call sites against it." The real implementation wraps `ts.createProgram` +
- * `ts.TypeChecker` (the feature IS the compiler integration — a fake exists
+ * call sites against it." The real implementation, `NativeTsProjects`, asks
+ * TypeScript 7 (the feature IS the compiler integration — a fake exists
  * only so `runCheckerPass`'s orchestration logic, persistence, and filtering
  * can be unit-tested without paying real compiler cost; the classification
  * logic itself is exercised only by the real implementation, in
@@ -207,171 +132,10 @@ export interface TsProjectHandle {
  */
 export interface TsProjectResolver {
   discoverProjects(): TsProjectDiscoveryResult;
+  /** @throws UserError when the compiler cannot be started. So may `discoverProjects`. */
   loadProgram(descriptor: TsProjectDescriptor): TsProjectHandle;
-}
-
-/** Bounded hop count for `ts.Symbol.getAliasedSymbol` chains. MANDATORY per
- *  the Stage 1.1 spike: without alias-following, `getSymbolAtLocation` on an
- *  imported identifier returns the local import binding (not its real
- *  target), and the definite-edge resolution rate collapses 38% -> 2%. */
-const ALIAS_HOP_LIMIT = 8;
-
-interface IdentifierOccurrence {
-  readonly node: ts.Identifier;
-  readonly line: number;
-  readonly callShaped: boolean;
-}
-
-/** True when `node` is the callee of a CallExpression/NewExpression, direct or via `.property(...)`. */
-function isCallShaped(node: ts.Identifier): boolean {
-  const parent = node.parent as ts.Node | undefined;
-  if (parent === undefined) return false;
-  if (ts.isCallExpression(parent) && parent.expression === node) return true;
-  if (ts.isNewExpression(parent) && parent.expression === node) return true;
-  if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
-    const grandparent = parent.parent as ts.Node | undefined;
-    if (grandparent !== undefined && ts.isCallExpression(grandparent) && grandparent.expression === parent) return true;
-    if (grandparent !== undefined && ts.isNewExpression(grandparent) && grandparent.expression === parent) return true;
-  }
-  return false;
-}
-
-/**
- * The line of the member a decorator around `node` is on, when the member can
- * have a symbol of its own: a method, an accessor, a constructor, or one of
- * their parameters. Undefined for a decorator on a class or a field, whose
- * call is the class's, and outside a decorator.
- */
-function decoratedMemberLine(node: ts.Node, sourceFile: ts.SourceFile): number | undefined {
-  // A source file's `parent` is undefined, whatever its type says.
-  let decorator: ts.Node | undefined = node;
-  while (decorator !== undefined && !ts.isDecorator(decorator)) decorator = decorator.parent;
-  if (decorator === undefined) return undefined;
-  const on: ts.Node = ts.isParameter(decorator.parent) ? decorator.parent.parent : decorator.parent;
-  if (!ts.isMethodDeclaration(on) && !ts.isGetAccessorDeclaration(on) && !ts.isSetAccessorDeclaration(on) && !ts.isConstructorDeclaration(on)) {
-    return undefined;
-  }
-  // Where the member starts for mast: after its own decorators and any
-  // comment between. A constructor can have none.
-  const own = ts.isConstructorDeclaration(on) ? [] : ts.getDecorators(on) ?? [];
-  const last = own[own.length - 1];
-  if (last === undefined) return sourceFile.getLineAndCharacterOfPosition(on.getStart(sourceFile)).line + 1;
-  const text = sourceFile.text;
-  const comments = ts.getLeadingCommentRanges(text, last.end) ?? [];
-  let start = comments[comments.length - 1]?.end ?? last.end;
-  while (start < text.length && /\s/.test(text.charAt(start))) start++;
-  return sourceFile.getLineAndCharacterOfPosition(start).line + 1;
-}
-
-/**
- * All `Identifier` nodes named `name` whose 1-indexed line falls in
- * `[startLine, endLine]`, in line then source order.
- *
- * A chunk's stored text runs `context_lines` (MAST_SPEC §6.1) past its
- * declaration, so the name can be matched from a line outside these. That
- * line belongs to a neighbouring declaration, which is a candidate of its own.
- * The window was once padded by five lines to reach it, and the edge was then
- * written from this chunk's symbol: 2,637 of 5,591 checker edges on n8n named
- * a caller that does not contain the call (D154).
- */
-function findIdentifierOccurrences(
-  sourceFile: ts.SourceFile,
-  name: string,
-  startLine: number,
-  endLine: number,
-): IdentifierOccurrence[] {
-  const occurrences: IdentifierOccurrence[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === name) {
-      const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-      const line1 = line + 1;
-      if (line1 >= startLine && line1 <= endLine) {
-        occurrences.push({ node, line: line1, callShaped: isCallShaped(node) });
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  occurrences.sort((a, b) => a.line - b.line || a.node.getStart(sourceFile) - b.node.getStart(sourceFile));
-  return occurrences;
-}
-
-class RealTsProjectHandle implements TsProjectHandle {
-  private program: ts.Program | null;
-  private checker: ts.TypeChecker | null;
-
-  constructor(descriptor: TsProjectDescriptor, private readonly projectRoot: string) {
-    this.program = ts.createProgram({ rootNames: descriptor.fileNames, options: descriptor.compilerOptions });
-    this.checker = this.program.getTypeChecker();
-  }
-
-  classify(input: ClassifyInput): CallSiteClassification {
-    if (this.program === null || this.checker === null) {
-      throw new Error('RealTsProjectHandle.classify() called after dispose()');
-    }
-    const absPath = resolve(this.projectRoot, input.relFilePath).split(sep).join('/');
-    const sourceFile = this.program.getSourceFile(absPath);
-    // Defensive only: the orchestrator only routes candidates whose file was
-    // discovered as a member of THIS project's fileNames.
-    if (sourceFile === undefined) return { kind: 'unresolved' };
-
-    const occurrences = findIdentifierOccurrences(sourceFile, input.bareName, input.startLine, input.endLine);
-    const callSite = occurrences.find((o) => o.callShaped);
-    if (callSite === undefined) return { kind: 'non_call_site' };
-
-    let symbol: ts.Symbol | undefined = this.checker.getSymbolAtLocation(callSite.node);
-    for (let hops = 0; symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0 && hops < ALIAS_HOP_LIMIT; hops++) {
-      let aliased: ts.Symbol;
-      try {
-        aliased = this.checker.getAliasedSymbol(symbol);
-      } catch {
-        break;
-      }
-      if (aliased === symbol) break;
-      symbol = aliased;
-    }
-    const declarations = symbol?.getDeclarations() ?? [];
-    const firstDecl = declarations[0];
-    if (symbol === undefined || firstDecl === undefined) return { kind: 'unresolved' };
-
-    const declSourceFile = firstDecl.getSourceFile();
-    const declLine = declSourceFile.getLineAndCharacterOfPosition(firstDecl.getStart(declSourceFile)).line + 1;
-    const declFilePath = relPath(resolve(declSourceFile.fileName), this.projectRoot);
-
-    const sameFile = declFilePath === input.queriedFilePath;
-    const lineClose = Math.abs(declLine - input.queriedLine) <= 3;
-    if (!(sameFile && lineClose)) return { kind: 'resolves_to_different' };
-
-    const lineText = sourceFile.getFullText().split('\n')[callSite.line - 1] ?? '';
-    const memberLine = decoratedMemberLine(callSite.node, sourceFile);
-    return {
-      kind: 'resolves_to_queried',
-      callLine: callSite.line,
-      context: lineText.trim(),
-      ...(memberLine === undefined ? {} : { decoratedMemberLine: memberLine }),
-    };
-  }
-
-  dispose(): void {
-    // Drop references so nothing keeps this project's Program (and the
-    // source ASTs/type graph it retains) alive once the orchestrator moves to
-    // the next project — the Stage 1.1 Q2 anomaly (hold-all-programs made
-    // "warm" 2x slower than cold via GC pressure) is what this guards against.
-    this.program = null;
-    this.checker = null;
-  }
-}
-
-export class RealTsProjectResolver implements TsProjectResolver {
-  constructor(private readonly projectRoot: string) {}
-
-  discoverProjects(): TsProjectDiscoveryResult {
-    return discoverTsConfigProjects(this.projectRoot);
-  }
-
-  loadProgram(descriptor: TsProjectDescriptor): TsProjectHandle {
-    return new RealTsProjectHandle(descriptor, this.projectRoot);
-  }
+  /** Ends the compiler. Idempotent. */
+  close(): void;
 }
 
 /** `queried.name` may be qualified (`ClassName.methodName`, §9 mast_signature convention) — only the bare name is a real identifier token. */
@@ -385,7 +149,7 @@ function bareName(name: string): string {
 // ---------------------------------------------------------------------------
 
 export interface CheckerPassOptions {
-  /** DI seam for tests — defaults to `RealTsProjectResolver`. */
+  /** DI seam for tests — defaults to `NativeTsProjects`. The pass closes it. */
   readonly resolver?: TsProjectResolver;
   readonly onProject?: (configDir: string, index: number, total: number) => void;
 }
@@ -450,6 +214,7 @@ interface Candidate {
   readonly startLine: number;
   readonly endLine: number;
   readonly chunkSymbolName: string | null;
+  readonly chunkType: string;
 }
 
 /**
@@ -480,7 +245,11 @@ function isInnermostDeclaration(
 /**
  * The symbol row an edge from candidate `c` is written from.
  *
- * It is the candidate's own (of the rows of its name, the last that starts
+ * For code outside every declaration it is the file's top-level row, which a
+ * file has when the resolver found a call in such code and could read it whole.
+ * A constant's chunk is such code: it carries the constant's name, and a row of
+ * that name is some other declaration, a type as a rule.
+ * Otherwise it is the candidate's own (of the rows of its name, the last that starts
  * at or before it, and none when that does not single one out), except for a
  * decorator on a member. Written above
  * a method, that is on the class's lines, so the candidate is the class, and
@@ -492,11 +261,14 @@ function isInnermostDeclaration(
  */
 async function callerRow(
   db: Db,
-  c: Pick<Candidate, 'chunkSymbolName' | 'candidateFilePath' | 'startLine'>,
+  c: Pick<Candidate, 'chunkSymbolName' | 'chunkType' | 'candidateFilePath' | 'startLine'>,
+  fileId: number,
   memberLine: number | undefined,
   declarationsInFile: readonly CandidateChunkRecord[],
 ): Promise<{ readonly id: number } | undefined> {
-  if (c.chunkSymbolName === null) return undefined;
+  if (c.chunkSymbolName === null || c.chunkType === 'block') {
+    return db.selectFrom('symbols').select('id').where('file_id', '=', fileId).where('kind', '=', SymbolKind.MODULE).executeTakeFirst();
+  }
   if (memberLine === undefined) {
     // Two declarations in a file can share a name (a getter and a setter, a
     // static and an instance method, an interface and a function), so the
@@ -534,7 +306,7 @@ type PendingWrite =
  *
  * Two phases per project, kept strictly separate so the DB write lock is held
  * in short batches (§7.6) rather than across the compiler-heavy classify loop:
- * 1. Classify every candidate for the project against its `ts.Program` (no lock).
+ * 1. Classify every candidate for the project against its program (no lock).
  * 2. Flush the resulting edge/verdict writes under `structure.lock` (short batch).
  */
 /** One `files` row's identity and freshness stamp, keyed by path. */
@@ -581,7 +353,8 @@ export async function runCheckerPass(
   options: CheckerPassOptions = {},
 ): Promise<CheckerPassResult> {
   const startMs = Date.now();
-  const resolver = options.resolver ?? new RealTsProjectResolver(config.resolved_project_root);
+  // Imported here so that an index made without `--checker` never loads the compiler.
+  const resolver = options.resolver ?? new (await import('./ts-projects.js')).NativeTsProjects(config.resolved_project_root);
 
   let peakRssBytes = process.memoryUsage().rss;
   const rssTimer = setInterval(() => {
@@ -681,12 +454,13 @@ export async function runCheckerPass(
           startLine: c.start_line,
           endLine: c.end_line,
           chunkSymbolName: c.chunk_symbol_name,
+          chunkType: c.chunk_type,
         });
         byProject.set(project.configDir, bucket);
       }
     }
 
-    // --- Phase B: classify project by project, ONE ts.Program at a time ---
+    // --- Phase B: classify project by project, ONE program at a time ---
     let edgesUpgraded = 0;
     let classifiedDifferentDeclaration = 0;
     let classifiedNonCallSite = 0;
@@ -726,38 +500,41 @@ export async function runCheckerPass(
             continue;
           }
 
-          // Every non-'unresolved' outcome gets a verdict row keyed by the
-          // candidate's OWN chunk identity (not the checker's more-precise
-          // call line) — this must match collectPotentialMatchCandidates'
-          // dedup key exactly, see _helpers.ts.
-          pending.push({
+          // The verdict row is keyed by the candidate's OWN chunk identity (not
+          // the checker's more-precise call line) — this must match
+          // collectPotentialMatchCandidates' dedup key exactly, see _helpers.ts.
+          const verdict: PendingWrite = {
             kind: 'verdict',
             queriedSymbolId: c.symbolId,
             fileId: meta.id,
             line: c.startLine,
             verdict: result.kind,
             mtime: meta.mtime,
-          });
+          };
 
           if (result.kind === 'non_call_site') {
             classifiedNonCallSite++;
+            pending.push(verdict);
             continue;
           }
           if (result.kind === 'resolves_to_different') {
             classifiedDifferentDeclaration++;
+            pending.push(verdict);
             continue;
           }
 
-          // result.kind === 'resolves_to_queried' — write the caller edge too,
-          // but only when the call site sits inside a chunk with a real
-          // enclosing symbol. Top-level block code has none (chunk_symbol_name
-          // is null) — a narrow, documented gap: still classified (so it never
-          // re-surfaces as a review site), just not upgraded to a graph edge,
-          // because there is no valid `from_id` to write one against.
-          if (c.chunkSymbolName === null) continue;
-          if (!isInnermostDeclaration(c, result.callLine, declarationsByFile.get(c.candidateFilePath) ?? [])) continue;
-          const fromSymbol = await callerRow(db, c, result.decoratedMemberLine, declarationsByFile.get(c.candidateFilePath) ?? []);
+          // result.kind === 'resolves_to_queried'. The declaration inside this
+          // one that the call is written in is a candidate of its own.
+          if (!isInnermostDeclaration(c, result.callLine, declarationsByFile.get(c.candidateFilePath) ?? [])) {
+            pending.push(verdict);
+            continue;
+          }
+          const fromSymbol = await callerRow(db, c, meta.id, result.decoratedMemberLine, declarationsByFile.get(c.candidateFilePath) ?? []);
+          // With no row to write the edge from, the verdict is not stored
+          // either: it takes the site off the review list, and a call known to
+          // be real was then in neither list (D333).
           if (fromSymbol === undefined) continue;
+          pending.push(verdict);
 
           // A call that resolves to a class is `new X()`, and the resolver's
           // rule for it stores the caller on the constructor X declares
@@ -848,5 +625,6 @@ export async function runCheckerPass(
     };
   } finally {
     clearInterval(rssTimer);
+    resolver.close();
   }
 }

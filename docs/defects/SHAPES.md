@@ -262,7 +262,7 @@ the code and confirm — stays first.
 
 ## S-05 — Two producers of one value, drifting apart
 
-**Instances**: D014, D016, D023, D024, D043, D066, D072, D074, D076, D077, D079, D080, D089, D113, D122, D125, D126, D130, D133, D138, D155, D176, D190, D204, D207, D221, D224, D230, D234, D253, D254, D268, D278, D295, D296, D307. **Rung**: **promoted in part — see below.**
+**Instances**: D014, D016, D023, D024, D043, D066, D072, D074, D076, D077, D079, D080, D089, D113, D122, D125, D126, D130, D133, D138, D155, D176, D190, D204, D207, D221, D224, D230, D234, D253, D254, D268, D278, D295, D296, D307, D332. **Rung**: **promoted in part — see below.**
 
 The same quantity computed in two places, by two authors, drifting apart. Renamed from "two
 implementations of one statistic" when D023 arrived: the value that disagreed there was a **file
@@ -353,7 +353,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331, D333. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".

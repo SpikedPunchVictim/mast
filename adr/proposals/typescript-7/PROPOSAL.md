@@ -88,3 +88,6 @@ the API changes between minor versions, which is why the version is pinned.
 2. Ship 7 only, with 5 for development, or keep 5 as a fallback? Proposed: 7 only. A fallback is a second
    engine to test, and two engines can answer differently.
 3. Step 2 by its own spike after step 1, and not a condition of 1.0.0?
+
+**Decided 2026-12-23, by the user:** yes to 1; 7 only, with 5 for development; and 3 as proposed. Recorded, with the
+acceptance run, in `../../025-2026-12-23-typescript-7-checker.md`.

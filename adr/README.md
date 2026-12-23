@@ -44,6 +44,7 @@ hypotheses, and unread measurements — and the only one of these files edited i
 | [022](022-2026-10-14-worktree-index.md) | 2026-10-14 | A git worktree gets its own index and no watcher |
 | [023](023-2026-10-17-watcher-backend.md) | 2026-10-17 | The watcher backend: watch directories, not files |
 | [024](024-2026-12-22-lazy-worktree-freshness.md) | 2026-12-22 | Many worktrees, no watchers: one server, freshness at query time |
+| [025](025-2026-12-23-typescript-7-checker.md) | 2026-12-23 | TypeScript 7 behind `--checker`; TypeScript 5 for development only |
 
 ## Reading order — which is not the numbering
 

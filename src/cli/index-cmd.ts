@@ -336,7 +336,7 @@ export function registerIndexCommand(program: Command): void {
             `  different_declaration: ${checkerResult.classifiedDifferentDeclaration}` +
             `  unresolved: ${checkerResult.unresolved}\n` +
             `  duration: ${checkerResult.durationMs}ms` +
-            `  peak_rss_mb: ${Math.round(checkerResult.peakRssBytes / (1024 * 1024))}\n`,
+            `  peak_rss_mb: ${Math.round(checkerResult.peakRssBytes / (1024 * 1024))} (without the compiler's process)\n`,
           );
         } finally {
           await db.destroy();

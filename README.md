@@ -503,7 +503,8 @@ Options:
   --checker            Opt-in TypeScript-checker pass: upgrades heuristic potential_matches
                         into verified caller edges (or drops non-call-site noise). Can take
                         minutes on a large monorepo — not part of the default path. Its
-                        results last until the next index run that writes a file.
+                        results last until the next index run that writes a file. Uses
+                        TypeScript 7, installed with mast, whatever version the project has.
 ```
 
 **Why incremental:** The incremental path diffs the current file manifest against stored mtimes. Only stale, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.

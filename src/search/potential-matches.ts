@@ -20,6 +20,7 @@ export interface CandidateChunkRecord {
   readonly start_line: number;
   readonly end_line: number;
   readonly symbol_name: string | null;
+  readonly chunk_type: string;
 }
 
 /**
@@ -52,6 +53,7 @@ export interface PotentialMatchCandidate {
    *  inside) — NOT the queried symbol. Null for a `block` chunk (top-level
    *  code with no enclosing declaration). */
   readonly chunk_symbol_name: string | null;
+  readonly chunk_type: string;
 }
 
 /**
@@ -143,6 +145,7 @@ export async function collectPotentialMatchCandidates(
       start_line: chunk.start_line,
       end_line: chunk.end_line,
       chunk_symbol_name: chunk.symbol_name,
+      chunk_type: chunk.chunk_type,
     });
   }
 

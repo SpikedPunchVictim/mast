@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import ts from 'typescript';
+import { ModuleKind, ModuleResolutionKind, ScriptTarget, type CompilerOptions } from 'typescript-native/sync';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { resolveConfig } from '../../store/config.js';
 import { runIndex } from '../../indexer/index.js';
@@ -9,11 +9,10 @@ import { openDatabase, type Db } from '../db.js';
 import { SqliteChunkStore } from '../../store/sqliteChunkStore.js';
 import { querySymbolByName, queryVerifiedCallers, queryCheckerVerdicts } from '../queries.js';
 import { populateFile } from '../populate.js';
+import { collectPotentialMatches } from '../../search/potential-matches.js';
 import { extractFile } from '../../ast/extract.js';
 import { checkAndRefreshIfStale } from '../../mcp/staleness.js';
 import {
-  discoverTsConfigProjects,
-  RealTsProjectResolver,
   runCheckerPass,
   type TsProjectDescriptor,
   type TsProjectHandle,
@@ -21,6 +20,7 @@ import {
   type TsProjectDiscoveryResult,
   type CallSiteClassification,
 } from '../checker-resolver.js';
+import { NativeTsProjects } from '../ts-projects.js';
 
 // ---------------------------------------------------------------------------
 // Shared minimal compiler options for tests that build a `ts.Program`
@@ -28,12 +28,23 @@ import {
 // below) — matches the workspace's own tsconfig (NodeNext, ES2022).
 // ---------------------------------------------------------------------------
 
-const MINIMAL_OPTIONS: ts.CompilerOptions = {
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
-  target: ts.ScriptTarget.ES2022,
+const MINIMAL_OPTIONS: CompilerOptions = {
+  module: ModuleKind.NodeNext,
+  moduleResolution: ModuleResolutionKind.NodeNext,
+  target: ScriptTarget.ES2022,
   strict: true,
 };
+
+/** One compiler for each directory a test reads, all ended when the file is done. */
+const opened = new Map<string, NativeTsProjects>();
+function projectsIn(root: string): NativeTsProjects {
+  const projects = opened.get(root) ?? new NativeTsProjects(root);
+  opened.set(root, projects);
+  return projects;
+}
+afterAll(() => {
+  for (const projects of opened.values()) projects.close();
+});
 
 function project(root: string, relFiles: readonly string[]): TsProjectDescriptor {
   return {
@@ -47,7 +58,7 @@ function project(root: string, relFiles: readonly string[]): TsProjectDescriptor
 // Discovery
 // ---------------------------------------------------------------------------
 
-describe('discoverTsConfigProjects', () => {
+describe('NativeTsProjects.discoverProjects', () => {
   let tmpDir: string;
 
   beforeAll(() => {
@@ -76,34 +87,34 @@ describe('discoverTsConfigProjects', () => {
   });
 
   it('discovers a real project with resolved file names', () => {
-    const { projects } = discoverTsConfigProjects(tmpDir);
+    const { projects } = projectsIn(tmpDir).discoverProjects();
     const app = projects.find((p) => p.configDir === 'app');
     expect(app).toBeDefined();
     expect(app!.fileNames.some((f) => f.endsWith('index.ts'))).toBe(true);
   });
 
   it('skips a base config with no own "include" as no_include_base_config', () => {
-    const { skipped } = discoverTsConfigProjects(tmpDir);
+    const { skipped } = projectsIn(tmpDir).discoverProjects();
     const base = skipped.find((s) => s.configDir === 'base');
     expect(base).toBeDefined();
     expect(base!.reason).toBe('no_include_base_config');
   });
 
   it('skips an unparseable tsconfig with its error text, not a crash', () => {
-    const { skipped } = discoverTsConfigProjects(tmpDir);
+    const { skipped } = projectsIn(tmpDir).discoverProjects();
     const broken = skipped.find((s) => s.configDir === 'broken');
     expect(broken).toBeDefined();
     expect(broken!.reason).toContain('tsconfig_parse_error');
   });
 
   it('never visits node_modules', () => {
-    const { projects, skipped } = discoverTsConfigProjects(tmpDir);
+    const { projects, skipped } = projectsIn(tmpDir).discoverProjects();
     const all = [...projects.map((p) => p.configDir), ...skipped.map((s) => s.configDir)];
     expect(all.some((d) => d.includes('node_modules'))).toBe(false);
   });
 });
 
-describe('discoverTsConfigProjects — tsconfig.json AT the project root (single-app shape)', () => {
+describe('NativeTsProjects.discoverProjects — tsconfig.json AT the project root (single-app shape)', () => {
   let rootDir: string;
 
   beforeAll(() => {
@@ -124,7 +135,7 @@ describe('discoverTsConfigProjects — tsconfig.json AT the project root (single
   });
 
   it('reports configDir as "." rather than the absolute path', () => {
-    const { projects } = discoverTsConfigProjects(rootDir);
+    const { projects } = projectsIn(rootDir).discoverProjects();
     expect(projects).toHaveLength(1);
     expect(projects[0]!.configDir).toBe('.');
   });
@@ -135,7 +146,7 @@ describe('discoverTsConfigProjects — tsconfig.json AT the project root (single
 // tsconfig's path, so the compiler found the default `typeRoots` (`node_modules/@types`, upward)
 // from the process's cwd. The test process's cwd is this repository, which has no `svcglobal`
 // package: a project whose own `@types` is beside its tsconfig only resolves it if the path is used.
-describe('discoverTsConfigProjects — the project\'s own @types, whatever the launch directory (D221)', () => {
+describe('NativeTsProjects.discoverProjects — the project\'s own @types, whatever the launch directory (D221)', () => {
   let rootDir: string;
 
   beforeAll(() => {
@@ -153,8 +164,8 @@ describe('discoverTsConfigProjects — the project\'s own @types, whatever the l
   });
 
   it('resolves a global declared by the project\'s @types to that declaration, not to the queried function', () => {
-    const { projects } = discoverTsConfigProjects(rootDir);
-    const handle = new RealTsProjectResolver(rootDir).loadProgram(projects[0]!);
+    const { projects } = projectsIn(rootDir).discoverProjects();
+    const handle = projectsIn(rootDir).loadProgram(projects[0]!);
 
     const result = handle.classify({
       relFilePath: 'src/use.ts',
@@ -177,7 +188,7 @@ describe('discoverTsConfigProjects — the project\'s own @types, whatever the l
 // no edge").
 // ---------------------------------------------------------------------------
 
-describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtures)', () => {
+describe('NativeTsProjects.classify — false-green gate (adversarial fixtures)', () => {
   let tmpDir: string;
 
   beforeAll(() => {
@@ -202,7 +213,7 @@ describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtu
       `import { Writer } from './target';\nconst w = new Writer();\nw.write('hi');\n`,
     );
 
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['unrelated.ts', 'target.ts', 'caller.ts']));
 
     // Queried against the REAL declaration (target.ts) — must resolve.
@@ -249,7 +260,7 @@ describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtu
       `import { Shape } from './shape';\nimport { Circle } from './circle';\nfunction use(s: Shape): void { s.area(); }\nuse(new Circle());\n`,
     );
 
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['shape.ts', 'circle.ts', 'square.ts', 'user.ts']));
 
     // The static type of `s` at the call site is the INTERFACE, not either
@@ -293,7 +304,7 @@ describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtu
       `import { greet } from './imported';\nexport function run(): string {\n  function greet(): string { return 'local'; }\n  return greet();\n}\n`,
     );
 
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['imported.ts', 'shadow.ts']));
 
     // Queried against the IMPORTED declaration — must NOT match; the call
@@ -336,7 +347,7 @@ describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtu
       `import { alias } from './barrel';\nexport function run(): string { return alias(); }\n`,
     );
 
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['real-decl.ts', 'barrel.ts', 'caller.ts']));
 
     const result = handle.classify({
@@ -357,7 +368,7 @@ describe('RealTsProjectResolver.classify — false-green gate (adversarial fixtu
 // classify() basic outcomes (non-call-site, unresolved)
 // ---------------------------------------------------------------------------
 
-describe('RealTsProjectResolver.classify — non-call-site and unresolved outcomes', () => {
+describe('NativeTsProjects.classify — non-call-site and unresolved outcomes', () => {
   let tmpDir: string;
 
   beforeAll(() => {
@@ -389,7 +400,7 @@ describe('RealTsProjectResolver.classify — non-call-site and unresolved outcom
   });
 
   it('classifies a comment/string/type occurrence with no call-shaped site as non_call_site', () => {
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['target.ts', 'caller-noncall.ts']));
     const result = handle.classify({
       relFilePath: 'caller-noncall.ts',
@@ -404,7 +415,7 @@ describe('RealTsProjectResolver.classify — non-call-site and unresolved outcom
   });
 
   it('classifies a real call-shaped occurrence as resolves_to_queried', () => {
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['target.ts', 'caller-call.ts']));
     const result = handle.classify({
       relFilePath: 'caller-call.ts',
@@ -419,7 +430,7 @@ describe('RealTsProjectResolver.classify — non-call-site and unresolved outcom
   });
 
   it('throws a clear error when classify() is called after dispose()', () => {
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['target.ts', 'caller-call.ts']));
     handle.dispose();
     expect(() =>
@@ -433,7 +444,51 @@ describe('RealTsProjectResolver.classify — non-call-site and unresolved outcom
 // runs past its declaration. A call on a neighbour's line is the neighbour's.
 // ---------------------------------------------------------------------------
 
-describe('RealTsProjectResolver.classify — a call outside the candidate\'s own lines (D154)', () => {
+describe('NativeTsProjects.classify — a name with several declarations (D332)', () => {
+  let dir: string;
+  let handle: TsProjectHandle;
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'mast-checker-several-'));
+    writeFileSync(join(dir, 'one.ts'), 'export class One {\n  run(): void {}\n}\n');
+    writeFileSync(join(dir, 'two.ts'), 'export class Two {\n  run(): void {}\n}\n');
+    writeFileSync(join(dir, 'merged.ts'), 'export interface Merged {\n  go(a: string): void;\n}\n\n\n\n\nexport interface Merged {\n  go(a: number): void;\n}\n');
+    writeFileSync(
+      join(dir, 'use.ts'),
+      "import type { One } from './one.js';\nimport type { Two } from './two.js';\nimport type { Merged } from './merged.js';\n" +
+      'export function either(x: One | Two): void {\n  x.run();\n}\n' +
+      'export function merged(m: Merged): void {\n  m.go(1);\n}\n',
+    );
+    handle = projectsIn(dir).loadProgram(project(dir, ['one.ts', 'two.ts', 'merged.ts', 'use.ts']));
+  });
+
+  afterAll(() => {
+    handle.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // 'resolves_to_different' takes the site out of every later answer, so for
+  // one of the two classes a call that does reach it was listed nowhere.
+  it.each(['one.ts', 'two.ts'])('leaves a call on a value of either class to review for the one in %s', (queriedFilePath) => {
+    const result = handle.classify({ relFilePath: 'use.ts', bareName: 'run', startLine: 4, endLine: 6, queriedFilePath, queriedLine: 2 });
+
+    expect(result.kind).toBe('unresolved');
+  });
+
+  it.each([2, 9])('finds a member of an interface written in two parts by its declaration on line %i', (queriedLine) => {
+    const result = handle.classify({ relFilePath: 'use.ts', bareName: 'go', startLine: 7, endLine: 9, queriedFilePath: 'merged.ts', queriedLine });
+
+    expect(result.kind).toBe('resolves_to_queried');
+  });
+
+  it('still tells a call on either class from one of an unrelated declaration', () => {
+    const result = handle.classify({ relFilePath: 'use.ts', bareName: 'run', startLine: 4, endLine: 6, queriedFilePath: 'merged.ts', queriedLine: 2 });
+
+    expect(result.kind).toBe('resolves_to_different');
+  });
+});
+
+describe('NativeTsProjects.classify — a call outside the candidate\'s own lines (D154)', () => {
   let tmpDir: string;
 
   beforeAll(() => {
@@ -456,7 +511,7 @@ describe('RealTsProjectResolver.classify — a call outside the candidate\'s own
   });
 
   it('does not find a call for a declaration whose neighbour, one line above, makes it', () => {
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['target.ts', 'adjacent.ts']));
 
     const result = handle.classify({
@@ -473,7 +528,7 @@ describe('RealTsProjectResolver.classify — a call outside the candidate\'s own
   });
 
   it('finds the call for the declaration it is written in', () => {
-    const resolver = new RealTsProjectResolver(tmpDir);
+    const resolver = projectsIn(tmpDir);
     const handle = resolver.loadProgram(project(tmpDir, ['target.ts', 'adjacent.ts']));
 
     const result = handle.classify({
@@ -501,6 +556,7 @@ class FakeTsProjectResolver implements TsProjectResolver {
   /** The root file names each loaded program was given, by project. */
   public readonly loadedFileNames = new Map<string, readonly string[]>();
   public readonly disposeCalls: string[] = [];
+  public closeCalls = 0;
 
   constructor(
     private readonly discovery: TsProjectDiscoveryResult,
@@ -529,6 +585,10 @@ class FakeTsProjectResolver implements TsProjectResolver {
         this.disposeCalls.push(descriptor.configDir);
       },
     };
+  }
+
+  close(): void {
+    this.closeCalls++;
   }
 }
 
@@ -594,6 +654,8 @@ describe('runCheckerPass — orchestration (fake resolver)', () => {
     expect(checkerCaller).toBeDefined();
     expect(checkerCaller!.caller_symbol).toBe('run');
 
+    // The compiler is a process of its own: left open it outlives the pass.
+    expect(fakeResolver.closeCalls).toBe(1);
     // One ts.Program per project, disposed before the pass finishes.
     expect(fakeResolver.loadCalls).toEqual(['.']);
     expect(fakeResolver.disposeCalls).toEqual(['.']);
@@ -806,9 +868,9 @@ describe('a decorator on a member is that member\'s call', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  const decorators: ts.CompilerOptions = { ...MINIMAL_OPTIONS, experimentalDecorators: true };
+  const decorators: CompilerOptions = { ...MINIMAL_OPTIONS, experimentalDecorators: true };
   function classify(relFilePath: string, startLine: number, endLine: number): CallSiteClassification {
-    const handle = new RealTsProjectResolver(tmpDir).loadProgram({
+    const handle = projectsIn(tmpDir).loadProgram({
       ...project(tmpDir, ['lib.ts', 'entity.ts', 'others.ts']),
       compilerOptions: decorators,
     });
@@ -1287,5 +1349,55 @@ describe('checker results — removed when any file is written again (D150, D151
 
     expect(result.indexChangedDuringPass).toBe(true);
     expect(await stored()).toEqual({ edges: 0, verdicts: 0 });
+  });
+});
+
+describe('a confirmed call in top-level code (D333)', () => {
+  let dir: string;
+  let db: Db;
+  let chunkStore: SqliteChunkStore;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'mast-checker-top-level-'));
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'NodeNext', target: 'ES2022' }, include: ['*.ts'] }));
+    writeFileSync(join(dir, 'lib.ts'), 'export function pick(): void {}\nexport function other(): void {}\n');
+    // The resolver does not read `satisfies`, so the edge of the last line can only be the pass's.
+    writeFileSync(join(dir, 'main.ts'), "import * as lib from './lib.js';\nlib.other();\n(lib satisfies object).pick();\n");
+    // Its chunk is named after the constant, which has no row of its own.
+    writeFileSync(join(dir, 'constant.ts'), "import * as lib from './lib.js';\nlib.other();\nexport const picked = (lib satisfies object).pick();\n");
+    // The parser cannot read this one whole, so it has no top-level row.
+    writeFileSync(join(dir, 'broken.ts'), "import { pick } from './lib.js';\npick();\nconst = ;\n");
+    const config = resolveConfig({ projectRoot: dir });
+    await runIndex(config, { incremental: false });
+    db = openDatabase(config.resolved_state_dir);
+    chunkStore = new SqliteChunkStore(db);
+    await runCheckerPass(db, chunkStore, config);
+  });
+
+  afterAll(async () => {
+    await db.destroy();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is written from the row for the file\'s top-level code', async () => {
+    const [pick] = await querySymbolByName(db, 'pick', 'lib.ts');
+    const callers = await queryVerifiedCallers(db, [pick!.id], false);
+
+    expect(callers.map((c) => `${c.file_path}:${c.line} ${c.caller_symbol} ${c.resolution}`)).toContain('main.ts:3 <top level> checker');
+  });
+
+  it('is written from that row when it is in the value of a constant', async () => {
+    const [pick] = await querySymbolByName(db, 'pick', 'lib.ts');
+    const callers = await queryVerifiedCallers(db, [pick!.id], false);
+
+    expect(callers.map((c) => `${c.file_path}:${c.line} ${c.caller_symbol} ${c.resolution}`)).toContain('constant.ts:3 <top level> checker');
+  });
+
+  it('stays listed to review when the file has no such row', async () => {
+    const [pick] = await querySymbolByName(db, 'pick', 'lib.ts');
+    const callers = await queryVerifiedCallers(db, [pick!.id], false);
+    const { matches } = await collectPotentialMatches(db, chunkStore, pick!.id, 'pick', callers);
+
+    expect(matches.map((m) => `${m.file_path}:${m.line}`)).toContain('broken.ts:2');
   });
 });

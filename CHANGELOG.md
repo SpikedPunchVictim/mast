@@ -22,6 +22,10 @@ now stored with its size, its content hash and the time of its last status chang
   checkout; a config that already passes it keeps it. Folders outside git are still watched.
   `--no-startup-reindex` alone now skips only the startup run; with `--no-watch` it still serves the
   index exactly as it is.
+- **`mast index --checker` uses TypeScript 7** in place of 5, and installing mast no longer installs
+  TypeScript 5. On n8n the pass takes 41 to 44 s, from 94 to 103 s. The compiler is a program built for
+  each platform; where there is none, `--checker` says so and exits 1, and everything else works.
+  `peak_rss_mb` does not count the compiler's process.
 - **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
   files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
 - **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50
@@ -106,6 +110,11 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Fixed
 
+- **`mast index --checker` no longer hides a call it is unsure of (D332).** On a value of type `A | B`, a
+  call of a method both declare was given to one class and dropped from the callers of the other. It now
+  stays listed to review for both. Calls of an overloaded function are no longer dismissed either.
+- **A call that `--checker` confirms in top-level code is a verified caller (D333).** It was taken off the
+  list to review and added to nothing.
 - **`mast_callers` and `mast_rename_impact` say when several files declare the name (D331).** With no
   `file_path` they answer for one of them, and could report 0 callers of a test fixture's copy with
   nothing about the function that had 196. `answered_for` now names the file, and
