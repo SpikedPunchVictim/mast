@@ -1,6 +1,7 @@
 import Sqlite from 'better-sqlite3';
 import { join } from 'node:path';
 import { Kysely, SqliteDialect, sql } from 'kysely';
+import { withCachedStatements } from './statement-cache.js';
 import type { ColumnType, Generated } from 'kysely';
 
 // ---------------------------------------------------------------------------
@@ -750,6 +751,13 @@ export function readPragmaValue(
   return value;
 }
 
+/**
+ * Statements one connection keeps compiled. An index run on a large repository
+ * uses about 150 shapes of query, and several hundred texts once each length of
+ * an `IN (…)` list is counted.
+ */
+const STATEMENTS_KEPT = 256;
+
 export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}): Db {
   const sqlite = new Sqlite(join(stateDir, 'graph.db'));
 
@@ -862,7 +870,7 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   }
 
   return new Kysely<MastDatabase>({
-    dialect: new SqliteDialect({ database: sqlite }),
+    dialect: new SqliteDialect({ database: withCachedStatements(sqlite, STATEMENTS_KEPT) }),
   });
 }
 

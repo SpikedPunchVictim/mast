@@ -11,6 +11,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ## [Unreleased]
 
+### Changed
+
+- **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
+  files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
+
 ### Added
 
 - **A callback parameter with no annotation is read from the declaration it is passed to.**
