@@ -34,24 +34,32 @@ export function createServedRoots(
   // A Map keeps insertion order, and an entry is put back at the end when used.
   const entries = new Map<string, Entry>();
 
-  const closeEntry = async (key: string, entry: Entry): Promise<void> => {
+  /** Those still finishing what they were doing, which no other question waits for. */
+  const closing = new Map<string, Promise<void>>();
+
+  const closeEntry = (key: string, entry: Entry): void => {
     entries.delete(key);
-    await entry.root.then((root) => root.close(), () => undefined);
+    const closed = entry.root
+      // One that never opened has nothing to close, and its question was told why.
+      .then((root) => root.close(), () => undefined)
+      .catch((err: unknown) => { process.stderr.write(`[mast] could not close the index of ${key}: ${String(err)}\n`); })
+      .finally(() => { closing.delete(key); });
+    closing.set(key, closed);
   };
 
   /** Closes what is gone from disk, then the least recently used beyond the limit. Never one in use. */
-  const closeIdle = async (): Promise<void> => {
+  const closeIdle = (): void => {
     const idle = [...entries].filter(([, entry]) => entry.users === 0);
     const gone = idle.filter(([, entry]) => !existsSync(entry.projectRoot));
     const kept = idle.filter(([, entry]) => existsSync(entry.projectRoot));
     const excess = Math.max(0, entries.size - gone.length - maxOpen);
-    await Promise.all([...gone, ...kept.slice(0, excess)].map(([key, entry]) => closeEntry(key, entry)));
+    for (const [key, entry] of [...gone, ...kept.slice(0, excess)]) closeEntry(key, entry);
   };
 
   return {
     use: async (config, work) => {
       const key = config.resolved_project_root;
-      const entry = entries.get(key) ?? { root: open(config), projectRoot: key, users: 0 };
+      const entry = entries.get(key) ?? { root: (closing.get(key) ?? Promise.resolve()).then(() => open(config)), projectRoot: key, users: 0 };
       entries.delete(key);
       entries.set(key, entry);
       entry.users++;
@@ -63,11 +71,12 @@ export function createServedRoots(
         throw err;
       } finally {
         entry.users--;
-        await closeIdle();
+        closeIdle();
       }
     },
     closeAll: async () => {
-      await Promise.all([...entries].map(([key, entry]) => closeEntry(key, entry)));
+      for (const [key, entry] of [...entries]) closeEntry(key, entry);
+      await Promise.all(closing.values());
     },
   };
 }

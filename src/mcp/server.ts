@@ -19,6 +19,7 @@ import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js'
 import { registerAllTools } from './register-tools.js';
 import { createCaptureServer } from './capture-server.js';
 import { createIndexDrain, createIndexSync, openServedRoot } from './root-index.js';
+import { createTurns } from './turns.js';
 import { registerRoutedTools } from './root-routing.js';
 import { createServedRoots } from './served-roots.js';
 import { CLI_VERSION } from '../cli/version.js';
@@ -320,15 +321,16 @@ export async function serve(options: ServeOptions): Promise<void> {
   };
 
   // A background run leaves the files it had no time for on the waiting list.
-  const repairDrain = createIndexDrain(config);
+  const turns = createTurns();
+  const repairDrain = createIndexDrain(config, turns);
 
   const sync = refreshesOnQuery(options)
-    ? createIndexSync(config, db, freshness, repairDrain, () => startupRun)
+    ? createIndexSync(config, db, freshness, repairDrain, turns, () => startupRun)
     : null;
   let startupRun = Promise.resolve();
   const capture = createCaptureServer();
   registerAllTools(capture.server, ctx);
-  const others = createServedRoots(openServedRoot);
+  const others = createServedRoots((other) => openServedRoot(other, turns));
 
   const server = createMastServer();
   registerRoutedTools(server, {

@@ -75,4 +75,29 @@ describe('the checkouts a server keeps open', () => {
 
     expect(attempts).toBe(2);
   });
+
+  it('answers without waiting for another to close, and opens that one again only once it has', async () => {
+    let finishClosing: () => void = () => {};
+    const log: string[] = [];
+    const [a, b] = [configOf('a'), configOf('b')];
+    const served = createServedRoots((config) => {
+      const name = config === a ? 'a' : 'b';
+      log.push(`open ${name}`);
+      return Promise.resolve({
+        tools: new Map(),
+        beforeQuery: () => Promise.resolve(true),
+        close: () => new Promise<void>((resolve) => { finishClosing = () => { log.push(`closed ${name}`); resolve(); }; }),
+      });
+    }, 1);
+    await served.use(a, nothing);
+
+    await served.use(b, nothing);
+    const again = served.use(a, nothing);
+    await new Promise((resolve) => { setImmediate(resolve); });
+    expect(log).toEqual(['open a', 'open b']);
+
+    finishClosing();
+    await again;
+    expect(log).toEqual(['open a', 'open b', 'closed a', 'open a']);
+  });
 });

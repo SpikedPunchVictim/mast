@@ -20,6 +20,8 @@ const MAX_IDLE_SLICES = 20;
 export interface RepairDrainOptions {
   /** Does one slice of work and says how many files still wait. */
   readonly slice: () => Promise<number>;
+  /** Runs a slice when its turn comes. At once, unless given. */
+  readonly turn?: (run: () => Promise<number>) => Promise<number>;
   readonly onWarn: (message: string) => void;
   readonly pauseMs?: number;
 }
@@ -36,10 +38,14 @@ export function createRepairDrain(options: RepairDrainOptions): RepairDrain {
   let again = false;
   let stopping = false;
 
+  const turn = options.turn ?? ((run) => run());
+  // Stopped while it waited for its turn: nothing is left for it to do.
+  const slice = (): Promise<number> => (stopping ? Promise.resolve(0) : options.slice());
+
   const drain = async (): Promise<void> => {
     let last = Number.POSITIVE_INFINITY;
     for (let idle = 0; !stopping && idle < MAX_IDLE_SLICES; ) {
-      const left = await options.slice();
+      const left = await turn(slice);
       if (left === 0) return;
       idle = left === last ? idle + 1 : 0;
       last = left;

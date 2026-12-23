@@ -10,6 +10,7 @@ import { openServedRoot } from '../root-index.js';
 import { registerRoutedTools } from '../root-routing.js';
 import { configForRoot } from '../roots.js';
 import { createServedRoots, type ServedRoot, type ServedRoots } from '../served-roots.js';
+import { createTurns } from '../turns.js';
 
 const FILES = {
   'src/a.ts': 'export function target(): number { return 1; }\n',
@@ -38,8 +39,9 @@ describe('one server for every worktree of a repository', () => {
     await indexFull(main);
 
     const homeConfig = resolveConfig({ projectRoot: main });
-    home = await openServedRoot(homeConfig);
-    others = createServedRoots(openServedRoot);
+    const turns = createTurns();
+    home = await openServedRoot(homeConfig, turns);
+    others = createServedRoots((config) => openServedRoot(config, turns));
     const routed = createCaptureServer();
     const server: McpServer = routed.server;
     registerRoutedTools(server, { home, homeConfig, others });

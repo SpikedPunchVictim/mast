@@ -10,4 +10,7 @@ default  {"seedMs":609,"runMs":15504,"userMs":13555,"sysMs":4440,"indexed":251,"
   load 14.57 14.91 13.66
 cache256 {"seedMs":2604,"runMs":55205,"userMs":19611,"sysMs":11771,"indexed":251,"pending":1706,"phase":{"walk":5817,"parse":2665,"write":23745,"edges":21233,"finalise":1126}}
   load 25.95 18.47 15.13
-cache256 
+cache256 {"seedMs":1241,"runMs":41428,"userMs":16702,"sysMs":8055,"indexed":251,"pending":1706,"phase":{"walk":2521,"parse":1241,"write":21847,"edges":13991,"finalise":1455}}
+  load 19.60 18.03 15.19
+default  {"seedMs":815,"runMs":34704,"userMs":16608,"sysMs":7603,"indexed":251,"pending":1706,"phase":{"walk":4172,"parse":1032,"write":11762,"edges":16019,"finalise":1176}}
+  load 28.64 20.39 16.26

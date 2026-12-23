@@ -14,6 +14,7 @@ import { registerAllTools } from './register-tools.js';
 import { createRepairDrain, DRAIN_SLICE_MS, type RepairDrain } from './repair-drain.js';
 import type { ServedRoot } from './served-roots.js';
 import { bootstrapState } from './startup.js';
+import type { Turns } from './turns.js';
 
 /** The longest a question waits for its index: the limit agreed for a worktree 50 commits back (ADR 024). */
 export const QUERY_WAIT_MS = 10_000;
@@ -21,8 +22,9 @@ export const QUERY_WAIT_MS = 10_000;
 const warn = (message: string): void => { process.stderr.write(`${message}\n`); };
 
 /** Finishes the files a run left waiting, on a connection of its own so that a question asked meanwhile is not queued behind a slice. */
-export function createIndexDrain(config: ResolvedConfig): RepairDrain {
+export function createIndexDrain(config: ResolvedConfig, turns: Turns): RepairDrain {
   return createRepairDrain({
+    turn: (run) => turns.spare(run),
     slice: async () => {
       const own = openDatabase(config.resolved_state_dir);
       try {
@@ -46,6 +48,7 @@ export function createIndexSync(
   db: Db,
   freshness: FreshnessProbe,
   drain: RepairDrain,
+  turns: Turns,
   /** Indexing already under way, which a round waits for rather than doing it twice. */
   underWay: () => Promise<void> = () => Promise.resolve(),
 ): QueryTimeSync {
@@ -56,7 +59,7 @@ export function createIndexSync(
       const comparable = stamp.kind === 'current' && stamp.meta.awaiting_first_run !== true;
       if (comparable && (await measureFreshness(config, db)).total === 0) return;
       try {
-        await runIndex(config, { incremental: true, edgeRepairBudgetMs: 0 });
+        await turns.awaited(() => runIndex(config, { incremental: true, edgeRepairBudgetMs: 0 }));
       } finally {
         freshness.invalidate();
         freshness.refresh();
@@ -69,12 +72,12 @@ export function createIndexSync(
 }
 
 /** Opens the index of a checkout the server was not started in. */
-export async function openServedRoot(config: ResolvedConfig): Promise<ServedRoot> {
+export async function openServedRoot(config: ResolvedConfig, turns: Turns): Promise<ServedRoot> {
   await bootstrapState(config);
   const db = openDatabase(config.resolved_state_dir);
   const freshness = createFreshnessProbe(config, db);
-  const drain = createIndexDrain(config);
-  const sync = createIndexSync(config, db, freshness, drain);
+  const drain = createIndexDrain(config, turns);
+  const sync = createIndexSync(config, db, freshness, drain, turns);
   const { server, tools } = createCaptureServer();
   registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, refreshesOnQuery: true });
   return {

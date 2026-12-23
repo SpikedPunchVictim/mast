@@ -92,4 +92,18 @@ describe('finishing the waiting files in the background', () => {
 
     expect(warnings).toEqual([expect.stringContaining('disk full')]);
   });
+
+  it('gives up a turn it is still waiting for when it is stopped', async () => {
+    const { slice, slices } = work(3);
+    let giveTurn: () => void = () => {};
+    const free = new Promise<void>((resolve) => { giveTurn = resolve; });
+    const drain = createRepairDrain({ ...quiet, slice, turn: (run) => free.then(run) });
+
+    drain.start();
+    const stopped = drain.stop();
+    giveTurn();
+    await stopped;
+
+    expect(slices()).toBe(0);
+  });
 });

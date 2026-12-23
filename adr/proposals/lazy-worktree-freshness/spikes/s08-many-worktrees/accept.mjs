@@ -23,8 +23,9 @@ const ask = async (name, args) => {
 const usage = () => {
   const [rss, time] = execFileSync('ps', ['-o', 'rss=,time=', '-p', String(server.pid)]).toString().trim().split(/\s+/);
   const files = execFileSync('/usr/sbin/lsof', ['-p', String(server.pid)]).toString().split('\n');
-  return { rssMb: Math.round(Number(rss) / 1024), cpu: time, openFiles: files.length - 2, sqlite: files.filter((l) => /graph\.db/.test(l)).length, fsevents: files.filter((l) => /fsevents|KQUEUE/i.test(l)).length };
+  return { rssMb: Math.round(Number(rss) / 1024), cpu: time, openFiles: files.length - 2, sqlite: files.filter((l) => /graph\.db/.test(l)).length, fsevents: files.filter((l) => /fsevents/i.test(l)).length, kqueues: files.filter((l) => /KQUEUE/.test(l)).length };
 };
+const cpuSeconds = () => { const p = execFileSync('ps', ['-o', 'time=', '-p', String(server.pid)]).toString().trim().split(':').map(Number); return p.reduce((t, x) => t * 60 + x, 0); };
 const stats = (xs) => { const s = [...xs].sort((a, b) => a - b); return `median ${s[s.length >> 1]} ms, max ${s.at(-1)} ms`; };
 const trees = [];
 try {
@@ -33,9 +34,10 @@ try {
   console.log('home status', (await ask('mast_status', {})).ms, 'ms', JSON.stringify(usage()));
   for (let i = 0; i < n; i++) { const t = join(base, `t${i}`); git(repo, 'worktree', 'add', '-q', '--detach', t, `HEAD~${backArg}`); trees.push(t); }
   const file = git(trees[0], 'ls-files', '*.ts').split('\n').find((f) => !f.endsWith('.d.ts') && !/test|fixture/.test(f));
-  const first = []; const warm = []; const edited = []; let wrong = 0; let behind = 0; let errors = 0;
-  for (const [i, t] of trees.entries()) { const a = await ask('mast_search', { query: 'config', root: t }); first.push(a.ms); if (a.behind) behind++; if (a.error) { errors++; console.log('error', i, a.text.slice(0, 200)); } }
+  const each = []; const first = []; const warm = []; const edited = []; let wrong = 0; let behind = 0; let errors = 0;
+  for (const [i, t] of trees.entries()) { const c = cpuSeconds(); const a = await ask('mast_search', { query: 'config', root: t }); first.push(a.ms); each.push(`${(a.ms / 1000).toFixed(1)}s/${(cpuSeconds() - c).toFixed(1)}cpu`); if (a.behind) behind++; if (a.error) { errors++; console.log('error', i, a.text.slice(0, 200)); } }
   console.log(`first question in each of ${n} worktrees ${backArg} commits back: ${stats(first)}; ${behind} said the index was behind; ${errors} errors`);
+  console.log('each, in order, elapsed and server CPU:', each.join(' '));
   await new Promise((r) => { setTimeout(r, 3_000); });
   for (const t of trees) warm.push((await ask('mast_search', { query: 'config', root: t })).ms);
   console.log(`same question again, nothing changed: ${stats(warm)}`);
