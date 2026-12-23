@@ -4213,8 +4213,8 @@ function promiseCallbackTypes(
 
 /**
  * The parameters of the nested functions `node` is written inside, outermost
- * first, stopping at the scope whose parameters the walk already reads through
- * {@link ScopeNames} (`paramsNode`).
+ * first, up to the scope's own body or parameter list. The scope's parameters
+ * the walk already reads through {@link ScopeNames}.
  *
  * A callback deferred to another file is walked again from the callback alone,
  * so the parameters of the functions around it are not in the walk any more.
@@ -4226,12 +4226,14 @@ function promiseCallbackTypes(
  * members (`{ launch }: Options`) where seeding it as a bare null name would
  * hide them.
  */
-function enclosingParams(node: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
+function enclosingParams(node: SyntaxNode, bodyNode: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
   const scopes: SyntaxNode[] = [];
   for (let n = node.parent; n !== null; n = n.parent) {
     // By `id`: the binding may return one node as two objects (D324).
-    if (n.childForFieldName('parameters')?.id === paramsNode?.id) break;
+    if (n.id === paramsNode?.id) break;
     if (NESTED_FUNCTION_TYPES.has(nodeType(n))) scopes.push(n);
+    // A field initializer can itself be a function, with parameters of its own.
+    if (n.id === bodyNode.id) break;
   }
   const declared = new Map<string, string | null>();
   for (const scope of scopes.reverse()) for (const [name, type] of declaredParams(scope)) declared.set(name, type);
@@ -4262,7 +4264,7 @@ function sitesWithCallbacks(
   const outermost = passed.filter(({ node }) => !passed.some(({ node: other }) => other.id !== node.id && other.startIndex <= node.startIndex && node.endIndex <= other.endIndex));
   const inside = (site: CallSite, node: SyntaxNode): boolean => node.startIndex <= site.call.startIndex && site.call.endIndex <= node.endIndex;
   const read: CallSite[] = sites.filter((site) => !outermost.some(({ node }) => inside(site, node)));
-  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred), enclosingParams(node, paramsNode)));
+  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred), enclosingParams(node, bodyNode, paramsNode)));
   return read.sort((a, b) => a.call.startIndex - b.call.startIndex);
 }
 

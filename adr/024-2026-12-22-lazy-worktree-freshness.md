@@ -57,7 +57,8 @@ From `spikes/s01-git-cost-and-seed/`, one machine, worktree 50 commits behind:
 2. **No watcher in a git repository by default**, once catch-up is fast enough. A query first walks and stats the root it asks
    about; calls that arrive together share one walk. An idle worktree costs nothing.
 3. **One ordinary index per worktree, seeded from the main checkout's**: clone it, restamp the
-   files git says are unchanged, index the rest. No overlay and no LRU.
+   files whose content is the one indexed, index the rest. Content is compared by blob hash: git's
+   own for the files it finds unmodified, else computed from the file. No overlay and no LRU.
 4. **A parse cache shared by all worktrees, keyed by content hash** (from the brief). It is what
    removes the repeated parsing above; the hash is git's blob SHA-1.
 5. **Compare content when stat is in doubt** (from the addendum): hash when size, mtime or ctime

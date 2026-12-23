@@ -189,8 +189,9 @@ A committed `.mcp.json` is used in every worktree of the repository, so it shoul
 A path into `node_modules` (`node node_modules/@spikedpunch/mast/dist/cli/index.js serve`)
 fails in a new worktree until its dependencies are installed, and that session gets no mast
 tools. Keep `--state-dir` relative (or leave it out), so each worktree gets its own index.
-In a worktree the server builds that index but does not watch for changes; call
-`mast_reindex` after creating or renaming files there.
+A new worktree starts from a copy of the main checkout's index, so only the files that differ
+are parsed. Nothing is watched there: each question first compares the files on disk with the
+index and brings in what changed.
 
 ```json
 {
@@ -200,8 +201,11 @@ In a worktree the server builds that index but does not watch for changes; call
 }
 ```
 
-A subagent that Claude Code runs in a worktree still talks to its parent session's server,
-which indexes the parent's checkout.
+**One server answers for every worktree.** A subagent that Claude Code runs in a worktree talks to
+its parent session's server. Every tool takes an optional `root`: pass the worktree's path and the
+answer comes from that worktree's own index. Without it the answer is about the checkout the server
+was started in. A path in another repository is refused. `mast_status` reports the checkout it
+answered for as `project_root`.
 
 ### Claude Desktop
 
@@ -526,7 +530,10 @@ a warning and the server keeps serving, so the default cannot stop `serve` from 
 
 In a git worktree (`git worktree add`) the watcher is off, even with `--watch`: each
 worktree gets its own index, but a repository runs one watcher, not one per worktree.
-Call `mast_reindex` after creating or renaming files in a worktree.
+With no watcher, in a worktree or with `--no-watch`, each question first compares the files on
+disk with the index and indexes what changed, waiting up to 10 seconds. An answer that could not
+wait for all of it says so in a second text block. `--no-watch` together with
+`--no-startup-reindex` serves the index exactly as it is.
 
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
@@ -1100,6 +1107,7 @@ MAST reads configuration from `mast.config.json` in the project root, environmen
 | `file_extensions`          | `.ts,.tsx,.js,.jsx,.md`                                                     | Source file extensions to index                                            |
 | `exclude_patterns`         | `**/node_modules/**`, `**/dist/**`, `**/build/**`, `**/coverage/**`, `**/.next/**`, `**/.turbo/**`, `.mast/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip. A list you set replaces this one, so copy the entries you still want into it. |
 | `include_dot_dirs`         | `[]`                                                                        | Dot directories to walk, as paths relative to the project root. Dot directories are skipped unless named here; see [Using MAST in a monorepo](#using-mast-in-a-monorepo). |
+| `respect_gitignore`        | `false`                                                                     | Leave out the files git ignores. Tracked files are always kept. Off by default, so generated code that is not committed can be searched. |
 | `rrf_k`                    | `60`                                                                        | Reciprocal Rank Fusion constant (higher = flatter ranking)                 |
 | `declaration_exact_ranker` | `true`                                                                      | Fuse ranker D (declaration-exact match) into `mast_search`. Set `false` to restore BM25-only ranking without a code change. |
 | `chunk_split_threshold`    | `100`                                                                       | Lines above which a declaration is split into overlapping sub-chunks       |

@@ -3,6 +3,7 @@ import { readDiskStamp, type DiskStamp } from '../store/file-stamp.js';
 import { join, resolve } from 'node:path';
 import type { MastConfig } from '../ast/types.js';
 import { stateDirBelowRoot, walkPatterns } from './scope.js';
+import { gitIgnoredFilter } from './git-files.js';
 import { UserError } from '../user-error.js';
 
 export interface FileEntry extends DiskStamp {
@@ -99,6 +100,8 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   // `.mast/**`, so one with another name was indexed and then never heard (D076).
   const stateDir = stateDirBelowRoot(config.project_root, resolve(config.project_root, config.state_dir));
 
+  const isGitIgnored = config.respect_gitignore ? await gitIgnoredFilter(config.project_root) : null;
+
   let paths: string[];
   try {
     paths = await fg(patterns, {
@@ -117,11 +120,12 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
 
   const entries: FileEntry[] = [];
   for (const absPath of paths) {
+    const relativePath = absPath
+      .slice(config.project_root.length)
+      .replace(/^\//, '');
+    if (isGitIgnored?.(relativePath) === true) continue;
     try {
       const stamp = readDiskStamp(absPath);
-      const relativePath = absPath
-        .slice(config.project_root.length)
-        .replace(/^\//, '');
       entries.push({
         path: absPath,
         relativePath,

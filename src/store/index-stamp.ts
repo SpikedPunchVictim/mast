@@ -53,6 +53,21 @@ export class OlderIndexError extends UserError {
   }
 }
 
+/**
+ * Thrown by a read over a copy of another checkout's index that no run has yet
+ * compared with this checkout's files. Its rows describe another branch, and
+ * an answer drawn from them would look like any other answer (D329).
+ */
+export class SeededIndexError extends UserError {
+  constructor(stateDir: string) {
+    super(
+      `the index in ${stateDir} was copied from the main checkout and is still being compared with the files of ` +
+        `this worktree. Ask again in a moment. If no server is running here, run \`mast index --incremental\`.`,
+    );
+    this.name = 'SeededIndexError';
+  }
+}
+
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 // Loose: a stamp written before Stage 7.2 still carries a `model` key, and a
@@ -68,6 +83,7 @@ const StampSchema = z.looseObject({
   parse_errors: z.number().optional(),
   write_errors: z.number().optional(),
   seed_commit: z.string().optional(),
+  awaiting_first_run: z.boolean().optional(),
 });
 
 function versionParts(version: string): readonly number[] {
@@ -104,7 +120,7 @@ export function readIndexStamp(stateDir: string): IndexStamp {
   const parsed = StampSchema.safeParse(raw);
   if (!parsed.success) return { kind: 'unreadable' };
 
-  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit } = parsed.data;
+  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit, awaiting_first_run } = parsed.data;
   const meta: IndexMeta = {
     schema_version,
     ...(mast_version !== undefined ? { mast_version } : {}),
@@ -114,6 +130,7 @@ export function readIndexStamp(stateDir: string): IndexStamp {
     ...(parse_errors !== undefined ? { parse_errors } : {}),
     ...(write_errors !== undefined ? { write_errors } : {}),
     ...(seed_commit !== undefined ? { seed_commit } : {}),
+    ...(awaiting_first_run === true ? { awaiting_first_run } : {}),
   };
   const order = compareVersions(schema_version, CURRENT_SCHEMA_VERSION);
   if (order === 0) return { kind: 'current', meta };
@@ -162,6 +179,7 @@ function isEmptiedForRebuild(meta: IndexMeta): boolean {
  *
  * @throws OlderIndexError over rows an older schema version wrote.
  * @throws NewerIndexError over rows a newer one wrote.
+ * @throws SeededIndexError over another checkout's rows.
  */
 export function assertIndexOfThisVersion(stateDir: string): void {
   const stamp = readIndexStamp(stateDir);
@@ -169,6 +187,7 @@ export function assertIndexOfThisVersion(stateDir: string): void {
   if (stamp.kind === 'older' && !isEmptiedForRebuild(stamp.meta)) {
     throw new OlderIndexError(stateDir, stamp.meta.schema_version);
   }
+  if (stamp.kind === 'current' && stamp.meta.awaiting_first_run === true) throw new SeededIndexError(stateDir);
 }
 
 /** The schema version that built the index, or null when the stamp does not say. */

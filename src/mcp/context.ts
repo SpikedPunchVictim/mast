@@ -55,6 +55,8 @@ export interface AppContext {
    * where the watch is held, and so the tool can be tested without a filesystem.
    */
   readonly watch?: WatchReport;
+  /** True where each question first brings the index up to date, because nothing watches (ADR 024). */
+  readonly refreshesOnQuery?: boolean;
 }
 
 /**

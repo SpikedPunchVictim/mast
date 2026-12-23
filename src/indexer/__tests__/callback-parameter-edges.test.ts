@@ -235,6 +235,40 @@ export function withOptions({ progress }: Options): void {
     );
   });
 
+  // T-15 of ADR 024 (D330): a class field has no parameter list, so there was no
+  // list to stop at, and the look outwards ended at the first node instead.
+  it('keeps them in a scope that has no parameter list of its own', async () => {
+    writeFiles(dir, {
+      'src/service.ts': `export interface Progress { report(message: string): void; }
+export function subscribe(listener: (status: string) => void): void { void listener; }
+`,
+      'src/use.ts': `import type { Progress } from './service.js';
+import { subscribe } from './service.js';
+
+export class View {
+  onReady = (progress: Progress): void => {
+    subscribe((status) => { progress.report(status); });
+  };
+}
+export const show = (progress: Progress): void => {
+  const later = (other: Progress): void => { subscribe((status) => { other.report(status); }); };
+  later(progress);
+};
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:View -> src/service.ts:Progress.report',
+        'POTENTIAL_CALL src/use.ts:View -> src/service.ts:subscribe',
+        'POTENTIAL_CALL src/use.ts:show -> src/service.ts:Progress.report',
+        'POTENTIAL_CALL src/use.ts:show -> src/service.ts:subscribe',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
   // A chain from the parameter goes through what the first call returns, which
   // is another file's to say. Read as a call on the parameter's own class, it
   // was wrong on n8n: `em.createQueryBuilder().update(…)` became a call of

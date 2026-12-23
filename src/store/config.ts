@@ -71,6 +71,7 @@ const DEFAULTS: MastConfig = {
   // Opt-in, never a default: a dot directory is as likely to hold editor history
   // or a second checkout of the same source as anything worth searching (ADR 018).
   include_dot_dirs: [],
+  respect_gitignore: false,
   rrf_k: 60,
   declaration_exact_ranker: true,
   chunk_split_threshold: 100,
@@ -127,6 +128,7 @@ const CUSTOMIZATION_KEYS = [
   'file_extensions',
   'exclude_patterns',
   'include_dot_dirs',
+  'respect_gitignore',
   'rrf_k',
   'declaration_exact_ranker',
   'chunk_split_threshold',
@@ -155,6 +157,7 @@ const PROJECT_CONFIG_SHAPES: readonly (readonly [key: keyof MastConfig, isValid:
   ['file_extensions', isStringArray, 'an array of extensions, such as [".ts", ".md"]'],
   ['exclude_patterns', isStringArray, 'an array of glob patterns, such as ["**/docs/**"]'],
   ['rrf_k', isFiniteNumber, 'a number'],
+  ['respect_gitignore', (value) => typeof value === 'boolean', 'true or false'],
   ['declaration_exact_ranker', (value) => typeof value === 'boolean', 'true or false'],
   ['chunk_split_threshold', isLineCount, 'a whole number of 1 or more'],
   ['context_lines', isFiniteNumber, 'a number'],
@@ -217,6 +220,7 @@ function pickStateConfigCustomization(source: Partial<MastConfig> | null): Parti
   if (isStringArray(source.exclude_patterns)) picked.exclude_patterns = source.exclude_patterns;
   if (isStringArray(source.include_dot_dirs)) picked.include_dot_dirs = source.include_dot_dirs;
   if (typeof source.rrf_k === 'number') picked.rrf_k = source.rrf_k;
+  if (typeof source.respect_gitignore === 'boolean') picked.respect_gitignore = source.respect_gitignore;
   if (typeof source.declaration_exact_ranker === 'boolean') {
     picked.declaration_exact_ranker = source.declaration_exact_ranker;
   }

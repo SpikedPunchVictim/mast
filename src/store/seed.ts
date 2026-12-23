@@ -38,6 +38,9 @@ export function seedFromMainCheckout(config: ResolvedConfig): boolean {
   const copy = join(config.resolved_state_dir, `graph.seed-${String(process.pid)}.db`);
   try {
     if (!copyDatabase(source, copy)) return false;
+    // Before the rows are, so nothing can read them as this worktree's own
+    // (D329): reads refuse this stamp until a run has written the next one.
+    writeFileSync(join(config.resolved_state_dir, 'index.json'), JSON.stringify({ ...stamp.meta, awaiting_first_run: true }, null, 2));
     // `link` fails where `rename` would replace: another server starting here
     // may have made an index since, and have it open.
     linkSync(copy, target);
@@ -47,8 +50,6 @@ export function seedFromMainCheckout(config: ResolvedConfig): boolean {
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(`${copy}${suffix}`, { force: true });
   }
-  // Last: until it is here, the next run is a full one.
-  writeFileSync(join(config.resolved_state_dir, 'index.json'), JSON.stringify(stamp.meta, null, 2));
   return true;
 }
 

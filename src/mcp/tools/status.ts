@@ -24,6 +24,7 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
       const freshness = await measureFreshness(ctx.config, ctx.db);
       const stale_files = freshness.total;
       const writerRecord = readWriterRecord(ctx.config.resolved_state_dir);
+      const watchedPaths = ctx.watch?.watchedPathCount() ?? null;
       const result: StatusResult = {
         state_dir:      ctx.config.resolved_state_dir,
         // From the binary, never from index.json — see StatusResult.schema_version.
@@ -32,7 +33,9 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         index_mast_version: stampedMastVersion(stamp),
         // This process's watch, or null when it holds none — never zero, which
         // would read as "a watch holding nothing" (D158).
-        watched_paths: ctx.watch?.watchedPathCount() ?? null,
+        watched_paths: watchedPaths,
+        project_root: ctx.config.resolved_project_root,
+        watch_mode: watchedPaths !== null ? 'watch' : ctx.refreshesOnQuery === true ? 'lazy' : null,
         last_indexed:   meta?.last_indexed ?? null,
         indexed_files:  meta?.file_count ?? 0,
         chunk_count:    meta?.chunk_count ?? 0,

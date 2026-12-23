@@ -6,9 +6,6 @@ import { join } from 'node:path';
 import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
 import { createFileWriterLease, type WriterLease } from '../store/writer-lease.js';
 import { createWriterRole } from './writer-role.js';
-import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
-import { resolveWaitingFiles } from '../indexer/waiting-files.js';
-import { createRepairDrain, DRAIN_SLICE_MS } from './repair-drain.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
@@ -20,6 +17,10 @@ import { readIndexStamp } from '../store/index-stamp.js';
 import type { AppContext } from './context.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
 import { registerAllTools } from './register-tools.js';
+import { createCaptureServer } from './capture-server.js';
+import { createIndexDrain, createIndexSync, openServedRoot } from './root-index.js';
+import { registerRoutedTools } from './root-routing.js';
+import { createServedRoots } from './served-roots.js';
 import { CLI_VERSION } from '../cli/version.js';
 import { SERVER_INSTRUCTIONS } from './instructions.js';
 
@@ -191,13 +192,13 @@ export interface ServeOptions {
    * 2026-09-03, on the theory that the startup ladder plus JIT staleness kept
    * reads correct. Measurement said otherwise: JIT only re-parses files the
    * index already knows, so a file CREATED during a session is invisible to
-   * every read tool until something reindexes — and nothing does. A watcher is
-   * the only mechanism here that closes that window without a per-query cost.
+   * every read tool until something reindexes — and nothing does. A watcher
+   * closes that window without a per-query cost.
    * Watcher construction failures degrade to serving without it, so the
    * default cannot make the server fail to start.
    *
-   * Set `false` (CLI `--no-watch`) for container or batch use, where the tree
-   * does not change under the server and the fd cost is not worth paying.
+   * Set `false` (CLI `--no-watch`) and each query brings the index up to date
+   * first instead: see {@link refreshesOnQuery}.
    *
    * Only the writer runs the watcher (ADR 021), so this flag is what a writer
    * is allowed to do, not what every server does.
@@ -256,6 +257,14 @@ export function releaseLeaseAfterStartupIfNotWatching(options: StartupLeaseOptio
 }
 
 /**
+ * Whether each question brings the index up to date first (ADR 024, T-9): where
+ * nothing watches. Both flags together ask for the index exactly as it is.
+ */
+export function refreshesOnQuery(options: Pick<ServeOptions, 'watch' | 'noStartupReindex'>): boolean {
+  return options.watch === false && options.noStartupReindex !== true;
+}
+
+/**
  * Run the MAST MCP server.
  *
  * Implements the startup ladder from §7.4 (Step 4's embed half was excised in
@@ -273,7 +282,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   // run makes after emptying the index under the lock (D243). Any orphaned
   // lance/embed_cache/ left by a pre-Stage-7 state dir is removed here. See §7.4.
 
-  const { needsFullReindex } = await bootstrapState(config);
+  const { needsFullReindex } = await bootstrapState(config, { seedWorktree: options.noStartupReindex !== true });
 
   // M6 Part A: refuse before openDatabase (which would create graph.db as a
   // side effect and mask the never-indexed state this check exists to catch)
@@ -306,12 +315,31 @@ export async function serve(options: ServeOptions): Promise<void> {
     config,
     sessionId: randomUUID(),
     freshness,
+    refreshesOnQuery: refreshesOnQuery(options),
     watch: { watchedPathCount: () => watchHandle?.watchedPathCount() ?? null },
   };
 
-  const server = createMastServer();
+  // A background run leaves the files it had no time for on the waiting list.
+  const repairDrain = createIndexDrain(config);
 
-  registerAllTools(server, ctx);
+  const sync = refreshesOnQuery(options)
+    ? createIndexSync(config, db, freshness, repairDrain, () => startupRun)
+    : null;
+  let startupRun = Promise.resolve();
+  const capture = createCaptureServer();
+  registerAllTools(capture.server, ctx);
+  const others = createServedRoots(openServedRoot);
+
+  const server = createMastServer();
+  registerRoutedTools(server, {
+    home: {
+      tools: capture.tools,
+      beforeQuery: () => sync?.beforeQuery() ?? Promise.resolve(true),
+      close: () => Promise.resolve(),
+    },
+    homeConfig: config,
+    others,
+  });
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -323,21 +351,6 @@ export async function serve(options: ServeOptions): Promise<void> {
   // correctness; watch mode only keeps the FTS/graph index fresh between reads.
   // Only the writer runs it (ADR 021): see the writer role below.
 
-  // A background run leaves the files it had no time for on the waiting list.
-  // This finishes them, on a connection of its own so that a question asked
-  // meanwhile is not queued behind a slice.
-  const repairDrain = createRepairDrain({
-    slice: async () => {
-      const own = openDatabase(config.resolved_state_dir);
-      try {
-        if ((await countPendingEdgeRepairs(own)) > 0) await resolveWaitingFiles(own, config, { budgetMs: DRAIN_SLICE_MS });
-        return await countPendingEdgeRepairs(own);
-      } finally {
-        await own.destroy();
-      }
-    },
-    onWarn: (message) => process.stderr.write(`${message}\n`),
-  });
 
   // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
   let leaving = false;
@@ -403,7 +416,8 @@ export async function serve(options: ServeOptions): Promise<void> {
       freshness.refresh();
       return Promise.resolve();
     }
-    return startStartupReindex();
+    startupRun = startStartupReindex();
+    return startupRun;
   };
 
   // A server that takes the lease after startup missed every change made while
@@ -475,6 +489,8 @@ export async function serve(options: ServeOptions): Promise<void> {
       closeWatcher: async () => {
         writerRole.stop();
         await stopWatcher();
+        await sync?.stop();
+        await others.closeAll();
         await repairDrain.stop();
       },
       isIndexing: isIndexRunInFlight,

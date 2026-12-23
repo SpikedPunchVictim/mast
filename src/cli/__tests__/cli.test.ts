@@ -825,7 +825,7 @@ describe('mast init — --extensions/--exclude end-to-end (F9, M3 repro inverted
     // mcp/__tests__/startup.test.ts's `NO_SEED` convention, so the Docker-seed
     // copy step is a no-op in this test environment.
     const serveConfig = resolveConfig({ projectRoot: tmpDir, stateDirOverride: config.resolved_state_dir });
-    await bootstrapState(serveConfig, join(tmpdir(), 'mast-no-such-seed-dir'));
+    await bootstrapState(serveConfig, { seedPath: join(tmpdir(), 'mast-no-such-seed-dir') });
 
     // The regression this proves: before F9, bootstrapState's writeStateConfig
     // call persisted a FRESH default resolution over the customization every

@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { z, ZodError, type ZodRawShape } from 'zod';
+import { z, ZodError } from 'zod';
 import type { Command } from 'commander';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { resolveConfig, type ResolvedConfig } from '../store/config.js';
 import { runIndex, type IndexResult } from '../indexer/index.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 import type { AppContext } from '../mcp/context.js';
 import { registerAllTools } from '../mcp/register-tools.js';
+import { createCaptureServer } from '../mcp/capture-server.js';
 
 /**
  * D0 (IMPLEMENTATION_PLAN.md "Stage 4: Determinism, hygiene, and the
@@ -24,40 +24,6 @@ import { registerAllTools } from '../mcp/register-tools.js';
  * exit 1, distinct from a tool-internal error propagating unchanged.
  */
 export class QueryError extends Error {}
-
-// The one shape every `registerXTool(server, ctx)` handler in src/mcp/tools/
-// *.ts actually returns — verified by direct inspection of all 11 call sites.
-type ToolResult = { readonly content: readonly [{ readonly type: 'text'; readonly text: string }] };
-type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
-
-interface CapturedTool {
-  readonly schemaShape: ZodRawShape;
-  readonly handler: ToolHandler;
-}
-
-/**
- * Structural stand-in for `McpServer` that records each tool's zod schema
- * shape and handler instead of opening a real MCP transport.
- *
- * `registerAllTools` only ever calls the 4-argument
- * `tool(name, description, schemaShape, handler)` overload — every
- * `registerXTool` in `mcp/tools/*.ts` uses exactly this call shape, and
- * `mcp/tools/__tests__/tools.test.ts`'s `createMockServer` already narrows
- * the same way to unit-test handlers without a transport. `as unknown as
- * McpServer` is the one pre-approved narrowing for this file (task brief,
- * "Capture-server dispatch") — `capture` is not, and never claims to be, a
- * real `McpServer`; it implements only the single method every register
- * function calls.
- */
-function createCaptureServer(): { readonly server: McpServer; readonly tools: ReadonlyMap<string, CapturedTool> } {
-  const tools = new Map<string, CapturedTool>();
-  const capture = {
-    tool(name: string, _description: string, schemaShape: ZodRawShape, handler: ToolHandler): void {
-      tools.set(name, { schemaShape, handler });
-    },
-  };
-  return { server: capture as unknown as McpServer, tools };
-}
 
 /**
  * Every tool name the MCP surface registers, sorted.

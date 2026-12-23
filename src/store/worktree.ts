@@ -23,7 +23,8 @@ export function isLinkedWorktree(directory: string): boolean {
 
 /** The root of the linked worktree `directory` is in, or null when it is in none. */
 function linkedWorktreeRoot(directory: string): string | null {
-  return linkedWorktree(directory)?.root ?? null;
+  const checkout = checkoutOf(directory);
+  return checkout?.isLinked === true ? checkout.root : null;
 }
 
 /**
@@ -33,21 +34,33 @@ function linkedWorktreeRoot(directory: string): string | null {
  * without it.
  */
 export function mainCheckoutPathOf(directory: string): string | null {
-  const worktree = linkedWorktree(directory);
-  if (worktree === null || basename(worktree.commonDir) !== '.git') return null;
+  const worktree = checkoutOf(directory);
+  if (worktree === null || !worktree.isLinked || basename(worktree.commonDir) !== '.git') return null;
   return join(dirname(worktree.commonDir), relative(worktree.root, resolve(directory)));
 }
 
-function linkedWorktree(directory: string): { readonly root: string; readonly commonDir: string } | null {
+export interface Checkout {
+  /** The directory `.git` is in. */
+  readonly root: string;
+  /** The repository's own git directory, which all its worktrees share. */
+  readonly commonDir: string;
+  /** Made by `git worktree add`. */
+  readonly isLinked: boolean;
+}
+
+/** The checkout `directory` is in, or null when it is in no repository. */
+export function checkoutOf(directory: string): Checkout | null {
   const dotGit = nearestDotGit(resolve(directory));
-  if (dotGit === null || !statSync(dotGit).isFile()) return null;
+  if (dotGit === null) return null;
+  const root = dirname(dotGit);
+  if (!statSync(dotGit).isFile()) return { root, commonDir: dotGit, isLinked: false };
   const gitdir = GITDIR_LINE.exec(readFileSync(dotGit, 'utf-8'))?.[1];
   if (gitdir === undefined) return null;
   // git writes the gitdir absolute, but it may be relative to the checkout.
   const absoluteGitdir = resolve(dirname(dotGit), gitdir);
   const commondir = join(absoluteGitdir, 'commondir');
-  if (!existsSync(commondir)) return null;
-  return { root: dirname(dotGit), commonDir: resolve(absoluteGitdir, readFileSync(commondir, 'utf-8').trim()) };
+  if (!existsSync(commondir)) return { root, commonDir: absoluteGitdir, isLinked: false };
+  return { root, commonDir: resolve(absoluteGitdir, readFileSync(commondir, 'utf-8').trim()), isLinked: true };
 }
 
 function nearestDotGit(start: string): string | null {

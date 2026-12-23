@@ -6,6 +6,7 @@ import { extractFile } from '../../ast/extract.js';
 import { openDatabase } from '../../graph/db.js';
 import { bootstrapState } from '../../mcp/startup.js';
 import { resolveConfig, type ResolvedConfig } from '../../store/config.js';
+import { assertIndexOfThisVersion, SeededIndexError } from '../../store/index-stamp.js';
 import { seedFromMainCheckout } from '../../store/seed.js';
 import { runIndex } from '../index.js';
 import { dumpGraph, dumpSymbols, editFile, indexFull, makeProject, writeFiles } from './graph-fixture.js';
@@ -74,6 +75,12 @@ describe('a new linked worktree of an indexed checkout', () => {
     return parsed;
   }
 
+  it('gets no copy when the server was told not to index at startup', async () => {
+    await bootstrapState(configOf(worktree), { seedWorktree: false });
+
+    expect(existsSync(join(worktree, '.mast', 'graph.db'))).toBe(false);
+  });
+
   it('parses nothing when no file differs', async () => {
     expect(await parsedByFirstRun()).toEqual([]);
 
@@ -100,7 +107,7 @@ describe('a new linked worktree of an indexed checkout', () => {
   });
 
   it('is seeded when a server starts in it', async () => {
-    await bootstrapState(configOf(worktree), '/nonexistent');
+    await bootstrapState(configOf(worktree), { seedPath: '/nonexistent' });
 
     const db = openDatabase(configOf(worktree).resolved_state_dir);
     try {
@@ -108,6 +115,16 @@ describe('a new linked worktree of an indexed checkout', () => {
     } finally {
       await db.destroy();
     }
+  });
+
+  it('refuses to answer from the copy until a run has compared it with this worktree\'s files (D329)', async () => {
+    const stateDir = configOf(worktree).resolved_state_dir;
+
+    seedFromMainCheckout(configOf(worktree));
+
+    expect(() => { assertIndexOfThisVersion(stateDir); }).toThrow(SeededIndexError);
+    await parsedByFirstRun();
+    expect(() => { assertIndexOfThisVersion(stateDir); }).not.toThrow();
   });
 
   it('leaves the main checkout\'s index as it was, and no file of its own behind', async () => {

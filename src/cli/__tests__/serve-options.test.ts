@@ -8,7 +8,7 @@
 // return the server to the opt-in behaviour these tests exist to replace.
 import { describe, it, expect } from 'vitest';
 import { Command } from 'commander';
-import type { ServeOptions } from '../../mcp/server.js';
+import { refreshesOnQuery, type ServeOptions } from '../../mcp/server.js';
 import { registerServeCommand } from '../serve.js';
 
 /** Parse `mast serve <argv>` and return the ServeOptions the command would run. */
@@ -72,5 +72,16 @@ describe('mast serve — startup reindex', () => {
     const options = await parseServe(['--no-startup-reindex']);
 
     expect(options.noStartupReindex).toBe(true);
+  });
+});
+
+describe('mast serve — bringing the index up to date at each question', () => {
+  it.each([
+    ['not where it watches', [], false, false],
+    ['with --no-watch', ['--no-watch'], false, true],
+    ['in a linked worktree', [], true, true],
+    ['not with --no-watch --no-startup-reindex, which serve the index as it is', ['--no-watch', '--no-startup-reindex'], false, false],
+  ] as const)('happens %s', async (_when, argv, inWorktree, expected) => {
+    expect(refreshesOnQuery(await parseServe(argv, inWorktree))).toBe(expected);
   });
 });

@@ -558,6 +558,11 @@ export interface MastConfig {
    * `exclude_patterns` still applies inside them.
    */
   readonly include_dot_dirs: readonly string[];
+  /**
+   * Leave out the files git ignores (D068). Default false: a generated client
+   * that is not committed is code an agent may ask about.
+   */
+  readonly respect_gitignore: boolean;
   /** Reciprocal Rank Fusion constant k (default 60). */
   readonly rrf_k: number;
   /**
@@ -603,6 +608,11 @@ export interface IndexMeta {
   parse_errors?: number;         // files skipped in the last index run due to parse failures
   write_errors?: number;         // files skipped in the last index run due to chunk-store write failures — never conflated with parse_errors (GITNEXUS_COMPARISON.md §15.3 item 3)
   seed_commit?: string;          // git rev baked into Docker seed layer
+  /**
+   * Set on a copy of the main checkout's index until a run has compared it with
+   * this worktree's files. Reads refuse it. A run writes its stamp anew, without this.
+   */
+  awaiting_first_run?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1481,6 +1491,14 @@ export interface StatusResult {
    * repository each report their own.
    */
   readonly watched_paths: number | null;
+  /** The checkout this answer is about: the one `root` named, or the server's own. */
+  readonly project_root: string;
+  /**
+   * How the index follows the files on disk. `watch`: this server watches them.
+   * `lazy`: each question compares them first. Null: neither here; another
+   * server may watch.
+   */
+  readonly watch_mode: 'watch' | 'lazy' | null;
   /**
    * Files whose on-disk state the index does not reflect: content changed
    * since it was indexed, plus files present on disk but absent from the index

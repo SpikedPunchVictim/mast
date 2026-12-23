@@ -56,6 +56,16 @@ export function cleanupOrphanedVectorState(stateDir: string): void {
   }
 }
 
+export interface BootstrapOptions {
+  /** Where a Docker image keeps the index it was built with. */
+  readonly seedPath?: string;
+  /**
+   * False leaves a new worktree without an index. For a server told to make no
+   * index run: a copy of the main checkout's answers nothing until one has ended.
+   */
+  readonly seedWorktree?: boolean;
+}
+
 export interface BootstrapResult {
   /** True when a full (non-incremental) reindex must run, e.g. after a wipe. */
   readonly needsFullReindex: boolean;
@@ -82,13 +92,14 @@ export interface BootstrapResult {
  */
 export async function bootstrapState(
   config: ResolvedConfig,
-  seedPath: string = DEFAULT_SEED_PATH,
+  options: BootstrapOptions = {},
 ): Promise<BootstrapResult> {
   // Step 1.
+  const seedPath = options.seedPath ?? DEFAULT_SEED_PATH;
   if (!existsSync(config.resolved_state_dir) && existsSync(seedPath)) {
     await cp(seedPath, config.resolved_state_dir, { recursive: true });
   }
-  seedFromMainCheckout(config);
+  if (options.seedWorktree !== false) seedFromMainCheckout(config);
   initLockMarkers(config.resolved_state_dir);
   writeStateConfig(config.resolved_state_dir, config);
   // Runs on every startup, independent of the schema-version guard below —

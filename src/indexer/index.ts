@@ -8,6 +8,7 @@ import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { CLI_VERSION } from '../cli/version.js';
 import { NewerIndexError, readIndexStamp, rebuildNotice } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
+import { unmodifiedBlobs } from './git-files.js';
 import { initLockMarkers, withLock } from '../store/lock.js';
 import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
 import type { LockMetricsSink } from '../store/lockMetrics.js';
@@ -219,6 +220,12 @@ export interface IndexOptions {
    */
   readonly unsafeSkipFtsDeletes?: boolean;
 }
+
+/**
+ * From this many files with a new stamp, git is asked which of them hold what
+ * it has stored, rather than each being read: a new worktree, a branch switch.
+ */
+const MIN_FILES_TO_ASK_GIT = 200;
 
 /**
  * {@link IndexOptions.edgeRepairBudgetMs} for a run nobody is waiting on: the
@@ -557,10 +564,17 @@ async function runIndexCounted(
     // A file that holds the bytes its row was made from needs a new stamp and
     // nothing else: a checkout that went away and back, a `touch`, a `chmod`.
     const moved = [...stale, ...added, ...behindOrMissing];
+    const blobs = moved.length >= MIN_FILES_TO_ASK_GIT ? await unmodifiedBlobs(config.resolved_project_root) : new Map<string, string>();
     const restamped: { readonly path: string; readonly stamp: RowStamp; readonly content_hash: string; readonly size: number }[] = [];
     toIndex = moved.filter((e) => {
       const row = rows.get(e.relativePath);
       if (row === undefined || row.written_by !== CURRENT_SCHEMA_VERSION) return true;
+      // With the walk's stamp, which is older than git's answer: an edit made
+      // since is then a difference the next run sees.
+      if (row.content_hash !== null && row.size === e.size && blobs.get(e.relativePath) === row.content_hash) {
+        restamped.push({ path: e.relativePath, stamp: rowStamp(e), content_hash: row.content_hash, size: e.size });
+        return false;
+      }
       // Read before the content, so it cannot be newer than what was compared.
       const disk = readStampOr(e);
       if (row.content_hash === null || !hasStoredContent(e.path, row)) return true;

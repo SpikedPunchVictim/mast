@@ -39,7 +39,7 @@ export function registerServeCommand(
       const isWorktree = inWorktree(config.resolved_project_root);
       if (isWorktree && opts.watch) {
         process.stderr.write(
-          '[mast] watch: off in a git worktree; call mast_reindex after creating or renaming files\n',
+          '[mast] watch: off in a git worktree; each question first compares the files on disk with the index\n',
         );
       }
       await runServe({

@@ -37,7 +37,7 @@ afterEach(async () => {
  * caller names. Returns the call itself rather than its answer, so a test can ask
  * twice of one context.
  */
-async function statusCall(watch?: WatchReport): Promise<() => Promise<Record<string, unknown>>> {
+async function statusCall(watch?: WatchReport, refreshesOnQuery = false): Promise<() => Promise<Record<string, unknown>>> {
   dir = mkdtempSync(join(tmpdir(), 'mast-status-watch-'));
   writeFileSync(join(dir, 'a.ts'), 'export function ok(): number { return 1; }\n');
   const config = resolveConfig({ projectRoot: dir });
@@ -54,6 +54,7 @@ async function statusCall(watch?: WatchReport): Promise<() => Promise<Record<str
     config,
     sessionId: 'status-watch-test',
     ...(watch !== undefined ? { watch } : {}),
+    refreshesOnQuery,
   };
   registerStatusTool(server, ctx);
   if (handler === null) throw new Error('status tool not registered');
@@ -84,5 +85,15 @@ describe('mast_status reports what the watch holds (D158)', () => {
     // A watcher stopped by shutdown leaves the context in place; the answer changes.
     held = null;
     expect((await status()).watched_paths).toBeNull();
+  });
+
+  it.each([
+    ['watch', { watchedPathCount: (): number | null => 1 }, false],
+    ['lazy', { watchedPathCount: (): number | null => null }, true],
+    [null, undefined, false],
+  ] as const)('says how the index follows the files: %s', async (mode, watch, refreshesOnQuery) => {
+    const status = await statusCall(watch, refreshesOnQuery);
+
+    expect((await status()).watch_mode).toBe(mode);
   });
 });

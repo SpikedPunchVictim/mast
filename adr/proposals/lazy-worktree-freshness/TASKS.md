@@ -20,23 +20,23 @@ that changes it.
 | T-5 | Faster catch-up, in the parts below | n8n and vscode catch-up measured before and after; graph identical to a full index | in progress: n8n 61.5 s to 23.7 s, vscode 435 s (with other work running) to 157 s; both graphs identical to a full catch-up |
 | T-5a | Extraction reads each node once (D325) | Output identical, reads pinned | done 2026-12-22 |
 | T-5b | Extract in worker threads, at most four for the whole server (approved 2026-12-22 in place of the parse cache, which stays in reserve) | Index and catch-up store the same graph as one thread; one edited file starts no thread | done 2026-12-22 (`spikes/s06-changed-files/RESULTS.md`) |
-| T-5c | Let the query pick the files: resolve the waiting files that name `X`, answer, and do the rest in the background | A callers answer equals the full catch-up's on n8n and vscode; no answer given from files still waiting without saying so | next. Spike done: 40 of 40 on n8n, 31 of 31 on vscode, no link broken (`spikes/s05-query-scope/RESULTS.md`). It is what an edit to a widely imported file needs: 23 s on n8n for `interfaces.ts` when every repair is done first |
+| T-5c | Let the query pick the files: resolve the waiting files that name `X`, answer, and do the rest in the background | A callers answer equals the full catch-up's on n8n and vscode; no answer given from files still waiting without saying so | done 2026-12-23, commit 88af935; the time limit of 700 ms is overshot on n8n and vscode is not repeated yet |
 | T-5f | When a file is re-written, keep what unchanged files store about it: types and parents (D326) | No stored type or parent is lost by a re-write; graph identical to a full catch-up | done 2026-12-22 |
 | T-5g | Index the changed files faster: 13.5 s for 251 on n8n, 35.6 s for 108 on vscode | The first query in a worktree 50 commits back answers in under 10 s on n8n | n8n meets it for this step alone: 7.1 and 8.5 s. Open for vscode: 26.2 s, of which linking is 14.0 s and writing 8.7 s |
 | T-5d | Compile each SQL text once | Changed-files step measured, graph identical | done 2026-12-22: about 13.0 s, from 13.9 and 16.1 s in the paired runs on n8n. The full catch-up and full index are not measured yet |
 | T-5e | One commit for several files in a full index (19.7 s on n8n); no help to catch-up | A failed file still loses only itself | open |
-| T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | open |
-| T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | open |
-| T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | open |
-| T-9 | Freshness at query time; the watch default. Limits agreed 2026-12-22: under 1 s after one edit, under 10 s for a worktree 50 commits back | An edit is visible on the next call with no watcher open | open |
-| T-10 | `respect_gitignore`, default `false` (D068, DC-2) | Off: today's walk, unchanged. On: ignored files are absent | open |
+| T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | done 2026-12-23, commit f6dbe06 |
+| T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | built 2026-12-23, commit f6dbe06 (D328, D329 found on the way); the comparison with a full index on n8n and vscode is open |
+| T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | built 2026-12-23 |
+| T-9 | Freshness at query time; the watch default. Limits agreed 2026-12-22: under 1 s after one edit, under 10 s for a worktree 50 commits back | An edit is visible on the next call with no watcher open | mechanism built 2026-12-23 (`mast serve --no-watch`); the default waits for the limits |
+| T-10 | `respect_gitignore`, default `false` (D068, DC-2) | Off: today's walk, unchanged. On: ignored files are absent | built 2026-12-23 |
 | T-11 | Acceptance run: 20 worktrees, one server | Watcher handles 0; idle CPU, memory and latency recorded | open |
 
 ## Found on the way
 
 | # | Task | Status |
 |---|---|---|
-| T-12 | README "Startup Ladder" says 11 MCP tools; 13 are registered | open |
-| T-13 | README "Concurrency Model" omits the writer lease (ADR 021) and says a query-time refresh takes `structure.lock` | open |
+| T-12 | README "Startup Ladder" says 11 MCP tools; 13 are registered | done 2026-12-23, commit 88af935 |
+| T-13 | README "Concurrency Model" omits the writer lease (ADR 021) and says a query-time refresh takes `structure.lock` | done 2026-12-23, commit 88af935 |
 | T-14 | Resolver items still open in the 0.6.0 tracker (R-11 to R-16): in 1.0.0 or not | open, needs a decision |
-| T-15 | With no parameter list of its own, a scope's deferred callback drops the parameters of the functions around it: `enclosingParams` stops at the first ancestor (read in the code, not reproduced) | open |
+| T-15 | With no parameter list of its own, a scope's deferred callback drops the parameters of the functions around it: `enclosingParams` stops at the first ancestor | done 2026-12-23: reproduced and fixed (D330) |

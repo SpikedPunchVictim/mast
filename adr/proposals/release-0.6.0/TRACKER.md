@@ -124,7 +124,7 @@ Not in the 0.5.1 list: s68 §4 rank 1, L8-F1 (a union alias in parentheses), was
 | # | Item | Confirmed present in | Status |
 |---|---|---|---|
 | DC-1 | D071 (fixed in part, ADR 018): a dot directory that nobody named is still invisible, and no tool response signals it. "OPEN by decision." | LEDGER.md, D071 | open |
-| DC-2 | D068 (fixed for this repository, not in the product): mast still ignores `.gitignore`, so any project with a large ignored directory of source files has the same exposure. A design decision, not made. | LEDGER.md, D068 | **decided 2026-12-22 by the user, not built**: honouring `.gitignore` becomes a supported option, off by default, so what is indexed today does not change. Goes with `adr/proposals/lazy-worktree-freshness/` |
+| DC-2 | D068 (fixed for this repository, not in the product): mast still ignores `.gitignore`, so any project with a large ignored directory of source files has the same exposure. A design decision, not made. | LEDGER.md, D068 | **decided 2026-12-22 by the user, built 2026-12-23** as `respect_gitignore`: honouring `.gitignore` becomes a supported option, off by default, so what is indexed today does not change. Goes with `adr/proposals/lazy-worktree-freshness/` |
 
 **Fixed, with no test that pins the fix** (listed separately, as the brief asks. Each row's Fix cell says
 so. These are residual gaps, not open defects):

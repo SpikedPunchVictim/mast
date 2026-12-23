@@ -1,0 +1,117 @@
+import { execFileSync } from 'node:child_process';
+import { rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { indexFull, makeProject, editFile, writeFiles } from '../../indexer/__tests__/graph-fixture.js';
+import { resolveConfig } from '../../store/config.js';
+import { createCaptureServer, type CapturedTool } from '../capture-server.js';
+import { openServedRoot } from '../root-index.js';
+import { registerRoutedTools } from '../root-routing.js';
+import { configForRoot } from '../roots.js';
+import { createServedRoots, type ServedRoot, type ServedRoots } from '../served-roots.js';
+
+const FILES = {
+  'src/a.ts': 'export function target(): number { return 1; }\n',
+  'src/b.ts': "import { target } from './a.js';\nexport function callsIt(): number { return target(); }\n",
+};
+
+function git(cwd: string, ...args: readonly string[]): void {
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, stdio: 'ignore' });
+}
+
+describe('one server for every worktree of a repository', () => {
+  let main: string;
+  let worktree: string;
+  let home: ServedRoot;
+  let others: ServedRoots;
+  let tools: ReadonlyMap<string, CapturedTool>;
+
+  beforeEach(async () => {
+    main = makeProject('roots');
+    writeFiles(main, { ...FILES, '.gitignore': '.mast/\n' });
+    git(main, 'init', '-q');
+    git(main, 'add', '.');
+    git(main, 'commit', '-qm', 'one');
+    worktree = `${main}-wt`;
+    git(main, 'worktree', 'add', '-q', worktree, '-b', 'other');
+    await indexFull(main);
+
+    const homeConfig = resolveConfig({ projectRoot: main });
+    home = await openServedRoot(homeConfig);
+    others = createServedRoots(openServedRoot);
+    const routed = createCaptureServer();
+    const server: McpServer = routed.server;
+    registerRoutedTools(server, { home, homeConfig, others });
+    tools = routed.tools;
+  });
+
+  afterEach(async () => {
+    await others.closeAll();
+    await home.close();
+    rmSync(worktree, { recursive: true, force: true });
+    rmSync(main, { recursive: true, force: true });
+  });
+
+  async function ask(tool: string, args: Record<string, string>): Promise<string> {
+    const found = tools.get(tool);
+    if (found === undefined) throw new Error(`no ${tool}`);
+    return (await found.handler(args)).content.map((block) => block.text).join('\n');
+  }
+
+  it('shows an edit in a worktree to a question about that worktree, on the next call, and to no other', async () => {
+    await ask('mast_search', { query: 'target', root: worktree });
+    editFile(worktree, 'src/a.ts', 'export function target(): number { return 1; }\nexport function onlyInWorktree(): void {}\n');
+
+    expect(await ask('mast_search', { query: 'onlyInWorktree', root: worktree })).toContain('src/a.ts');
+    expect(await ask('mast_search', { query: 'onlyInWorktree' })).not.toContain('src/a.ts');
+  });
+
+  it('shows a caller added in the main checkout to a question about it, and not to one about the worktree', async () => {
+    writeFiles(main, { 'src/c.ts': "import { target } from './a.js';\nexport function newCaller(): number { return target(); }\n" });
+
+    expect(await ask('mast_callers', { symbol: 'target' })).toContain('newCaller');
+    const inWorktree = await ask('mast_callers', { symbol: 'target', root: worktree });
+    expect(inWorktree).toContain('callsIt');
+    expect(inWorktree).not.toContain('newCaller');
+  });
+
+  it('forgets a caller whose file a worktree deleted', async () => {
+    await ask('mast_callers', { symbol: 'target', root: worktree });
+    rmSync(join(worktree, 'src/b.ts'));
+
+    expect(await ask('mast_callers', { symbol: 'target', root: worktree })).not.toContain('callsIt');
+    expect(await ask('mast_callers', { symbol: 'target' })).toContain('callsIt');
+  });
+
+  it('reports the checkout it answered for', async () => {
+    expect(await ask('mast_status', { root: worktree })).toContain(JSON.stringify(resolveConfig({ projectRoot: worktree }).resolved_state_dir));
+  });
+
+  it('takes a directory inside a checkout to mean that checkout', async () => {
+    const homeConfig = resolveConfig({ projectRoot: main });
+
+    expect(configForRoot(homeConfig, join(main, 'src'))).toBe(homeConfig);
+    expect(configForRoot(homeConfig, join(worktree, 'src')).resolved_project_root).toBe(configForRoot(homeConfig, worktree).resolved_project_root);
+  });
+
+  it('refuses another repository, a directory in none, and a path that is not there', async () => {
+    const foreign = makeProject('foreign');
+    try {
+      await expect(ask('mast_search', { query: 'target', root: foreign })).rejects.toThrow('not a checkout of the repository');
+      git(foreign, 'init', '-q');
+      await expect(ask('mast_search', { query: 'target', root: foreign })).rejects.toThrow('not a checkout of the repository');
+      symlinkSync(foreign, join(main, 'link'));
+      await expect(ask('mast_search', { query: 'target', root: join(main, 'link') })).rejects.toThrow('not a checkout of the repository');
+      await expect(ask('mast_search', { query: 'target', root: join(foreign, 'gone') })).rejects.toThrow('does not exist');
+    } finally {
+      rmSync(foreign, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a worktree whose index would be the main checkout\'s', () => {
+    writeFiles(worktree, { 'mast.config.json': JSON.stringify({ state_dir: join(main, '.mast') }) });
+
+    expect(() => configForRoot(resolveConfig({ projectRoot: main }), worktree)).toThrow('another checkout');
+  });
+});

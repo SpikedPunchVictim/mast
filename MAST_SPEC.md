@@ -67,7 +67,7 @@ Any of the three may name a directory outside the checkout. In a git worktree th
 refused for writes, with an error naming the route that supplied the path; the
 `mast serve` section says why (D279).
 
-Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `rrf_k`,
+Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `respect_gitignore`, `rrf_k`,
 `declaration_exact_ranker`, `chunk_split_threshold`, `context_lines`,
 `markdown_heading_depth`) is then resolved in this priority order, highest first:
 
@@ -107,6 +107,7 @@ path keys always come from the current resolution.
     "**/*.spec.ts"
   ],
   "include_dot_dirs": [],
+  "respect_gitignore": false,
   "rrf_k": 60,
   "declaration_exact_ranker": true,
   "chunk_split_threshold": 100,
@@ -150,6 +151,12 @@ normalised on resolution (a leading `./` and trailing slashes are dropped) and r
 throws for one that is empty, absolute, padded with whitespace, has a `..` segment, contains
 a glob character, a pipe or a backslash, or has no dot-leading segment. Symbolic links are not followed,
 so an entry that is one, or sits behind one, walks nothing. The default is empty.
+
+`respect_gitignore` (default `false`, D068) leaves out the files git ignores, on top of
+`exclude_patterns`. Git is asked (`git ls-files --others --ignored --exclude-standard`), so nested
+`.gitignore` files, `.git/info/exclude` and the user's own excludes file all count, and a tracked
+file is kept whatever they say. In a directory that is in no repository it changes nothing. When git
+cannot answer, the walk fails with an error rather than index files that were to be left out.
 
 `markdown_heading_depth` is the maximum ATX heading level that starts a new `doc`
 chunk when indexing markdown files (§10.1). Headings deeper than this fold into
@@ -1033,13 +1040,32 @@ by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `co
 file (a submodule's does not). Such a server still builds and serves an index of its own,
 in its own state directory, and takes that directory's writer lease for its startup
 reindex only, waiting for it if another server holds it, then gives it back (ADR 021,
-decision 8, and D258); only the watcher is left out, so a repository with several worktrees runs one watcher, not one per
-worktree. A file created in a worktree is invisible until `mast_reindex` runs. `mast_search`
-counts it in `unindexed_files` once the freshness probe has measured it, and not before:
-the probe re-measures in the background, at most once per 30 s TTL, and a search returns the
-last measurement without waiting for the next one. A search made soon after the file was
-created can therefore omit the field, and an omitted field is not evidence that nothing is
-unindexed (D239). After creating files, call `mast_reindex` rather than waiting for the signal.
+decision 8, and D258); only the watcher is left out.
+
+**A new worktree is seeded from the main checkout's index** (ADR 024). When the worktree has no
+index and the main checkout has one of this schema, made with the same chunk settings, it is copied
+under that index's write lock, as a clone where the file system has them. The first incremental run
+then compares every file with the hash stored for it and parses only those that differ. From 200
+files with a new stamp, git gives the hash of each file it finds unmodified (`git ls-files --stage`,
+`git diff-files`); the rest, and all of them where git cannot answer, are read. Until that
+run has ended `index.json` carries `awaiting_first_run`, and every read refuses the index: its rows
+describe another checkout (D329). `--no-startup-reindex` copies nothing.
+
+**Freshness at query time** (ADR 024). Where nothing watches, in a worktree or with `--no-watch`,
+each tool call first walks the project and compares it with the index, and indexes only when
+something differs. Calls that arrive together share one round; a call that arrives while a round is
+looking gets a round of its own, because that one may have passed the file it is about. A call waits
+at most 10 s. If the round is not done by then, or failed, the answer comes from what is stored and a
+second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
+does none of this and serves the index as it is.
+
+**One server answers for every worktree of its repository.** Every tool takes an optional `root`,
+a path in the server's own checkout or in another of the same repository, found by the git common
+directory the two share. The answer comes from that checkout's own index, which is opened, and
+seeded if need be, by the first call that names it. Up to eight stay open besides the server's own;
+one more closes the one asked about longest ago, and one whose directory is gone is closed after the
+next call. `root` is refused when it does not exist, when it is in another repository or in none,
+and when its state directory would be another checkout's.
 
 **A worktree writes only its own index.** When the state directory resolves outside the
 checkout — through `--state-dir`, `MAST_STATE_DIR`, or a `mast.config.json` whose
@@ -2204,6 +2230,10 @@ directory holds the writer lease; every other server answers reads and waits for
 server that does not watch (`--no-watch`, a worktree) holds it only for its startup reindex,
 and after that neither holds it nor waits for it, so its own `writer` is usually `null`.
 `writer` is absent from `mast status` (the CLI), which reports the index only.
+
+`project_root` is the checkout the answer is about: the one `root` named, or the server's own.
+`watch_mode` is `watch` while this server watches it, `lazy` where each question compares the files
+first, and `null` for neither (another server may watch, or this is a one-shot `mast query`).
 
 `watched_paths` is the number of OS watches this server's file watch holds — one for the
 whole project on the current backend — or `null` when the server answering holds no watch: a

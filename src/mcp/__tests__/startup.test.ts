@@ -165,7 +165,7 @@ describe('bootstrapState — schema-version guard', () => {
     const stateDir = config.resolved_state_dir;
     writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '0.0.1' });
 
-    const { needsFullReindex } = await bootstrapState(config, NO_SEED);
+    const { needsFullReindex } = await bootstrapState(config, { seedPath: NO_SEED });
 
     expect(needsFullReindex).toBe(true);
     const db = openDatabase(stateDir);
@@ -180,7 +180,7 @@ describe('bootstrapState — schema-version guard', () => {
     const stateDir = config.resolved_state_dir;
     writeFileSync(join(stateDir, 'index.json'), '');
 
-    const { needsFullReindex } = await bootstrapState(config, NO_SEED);
+    const { needsFullReindex } = await bootstrapState(config, { seedPath: NO_SEED });
 
     expect(needsFullReindex).toBe(true);
     const db = openDatabase(stateDir);
@@ -194,7 +194,7 @@ describe('bootstrapState — schema-version guard', () => {
     await runIndex(config, { incremental: false });
     const stateDir = config.resolved_state_dir;
 
-    const { needsFullReindex } = await bootstrapState(config, NO_SEED);
+    const { needsFullReindex } = await bootstrapState(config, { seedPath: NO_SEED });
 
     expect(needsFullReindex).toBe(false);
     expect(existsSync(join(stateDir, 'graph.db'))).toBe(true);
@@ -207,7 +207,7 @@ describe('bootstrapState — schema-version guard', () => {
     const stateDir = config.resolved_state_dir;
     writeIndexMeta(stateDir, { ...loadIndexMeta(stateDir)!, schema_version: '9.9.0' });
 
-    await expect(bootstrapState(config, NO_SEED)).rejects.toThrow(NewerIndexError);
+    await expect(bootstrapState(config, { seedPath: NO_SEED })).rejects.toThrow(NewerIndexError);
 
     const db = openDatabase(stateDir);
     const files = await db.selectFrom('files').select('path').execute();
@@ -298,7 +298,7 @@ describe('bootstrapState — orphaned vector-store cleanup runs every startup', 
       writeFileSync(join(stateDir, 'embed_cache', 'abc.json'), '{}');
       mkdirSync(join(stateDir, 'vectors.lock'));
 
-      const { needsFullReindex } = await bootstrapState(config, NO_SEED);
+      const { needsFullReindex } = await bootstrapState(config, { seedPath: NO_SEED });
 
       expect(needsFullReindex).toBe(false); // proves the wipe path did not run
       expect(existsSync(join(stateDir, 'embed_cache'))).toBe(false);
@@ -326,7 +326,7 @@ describe('assertServableIndex — M6 Part A', () => {
       // Step 1 only (bootstrapState) — no index run ever happens, so
       // graph.db never comes into existence. This is the exact never-filled
       // state the refusal exists to catch.
-      await bootstrapState(config, NO_SEED);
+      await bootstrapState(config, { seedPath: NO_SEED });
 
       expect(() => assertServableIndex(config, { noStartupReindex: true })).toThrow(NeverIndexedError);
 
@@ -355,7 +355,7 @@ describe('assertServableIndex — M6 Part A', () => {
     const tmpDir = mkdtempSync(join(tmpdir(), 'mast-never-indexed-default-'));
     try {
       const config = resolveConfig({ projectRoot: tmpDir });
-      await bootstrapState(config, NO_SEED);
+      await bootstrapState(config, { seedPath: NO_SEED });
 
       expect(() => assertServableIndex(config, {})).not.toThrow();
       expect(() => assertServableIndex(config, { noStartupReindex: false })).not.toThrow();
@@ -374,7 +374,7 @@ describe('assertServableIndex — M6 Part A', () => {
       const config = resolveConfig({ projectRoot: tmpDir });
       await runIndex(config, { incremental: false });
       writeIndexMeta(config.resolved_state_dir, { ...loadIndexMeta(config.resolved_state_dir)!, schema_version: '0.0.1' });
-      await bootstrapState(config, NO_SEED);
+      await bootstrapState(config, { seedPath: NO_SEED });
 
       expect(() => assertServableIndex(config, { noStartupReindex: true })).toThrow(/schema 0\.0\.1/);
     } finally {

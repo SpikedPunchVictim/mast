@@ -10,6 +10,8 @@
 | s04 | What does a catch-up spend its time on, and how much of it changes anything? | `spikes/s04-index-time/sql-cost.mjs`, `needed.mjs`, `split.mjs` | `results.txt` |
 | s05 | Can the query decide which files to resolve first? | `spikes/s05-query-scope/name-in-file.mjs`, `query-scope.mjs`, `resolve-named.mjs` | `RESULTS.md` |
 | s06 | What does indexing only the changed files cost, and what shortens it? | `spikes/s06-changed-files/changed-only.mjs`, `patch.mjs`, `parallel-extract.mjs` | `RESULTS.md` |
+| s07 | How long does a callers question take while files are waiting, and is it right? | `spikes/s07-callers-tool/ask.mjs` | to be run again; no output kept |
+| s08 | What does the first question in a new worktree cost, and what do many worktrees cost one server? | `spikes/s08-many-worktrees/first.mjs`, `hashcost.mjs`, `accept.mjs` | `RESULTS.md` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

@@ -29,6 +29,18 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Added
 
+- **One server answers for every git worktree of a repository.** Every MCP tool takes an optional
+  `root`, the path of a worktree, and answers from that worktree's own index. Another repository's
+  path is refused. `mast_status` reports `project_root` and `watch_mode`.
+- **Without a watcher, each question brings the index up to date first.** In a worktree and with
+  `--no-watch`, a file created or edited is seen by the next call; `mast_reindex` is not needed. A
+  call waits up to 10 s, and says so in a second text block if the index was still behind.
+- **A new worktree starts from a copy of the main checkout's index** and parses only the files
+  that differ.
+- **Calls on a parameter of a function in a class field** are found when they are made inside a
+  callback passed to a function of another file (D330).
+- **`respect_gitignore`** leaves out the files git ignores (D068). It is off by default, so nothing
+  changes unless you set it. Tracked files are kept whatever `.gitignore` says.
 - **A callback parameter with no annotation is read from the declaration it is passed to.**
   `withTool(t, (x) => x.run())` stores the call to `Tool.run` when `withTool` declares
   `done: (t: Tool) => void`: a parameter the function writes no type for takes the one the

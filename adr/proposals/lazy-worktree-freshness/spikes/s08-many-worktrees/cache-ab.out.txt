@@ -1,0 +1,13 @@
+default  {"seedMs":681,"runMs":13088,"userMs":13812,"sysMs":4032,"indexed":251,"pending":1706,"phase":{"walk":1492,"parse":662,"write":6630,"edges":4136,"finalise":149}}
+  load 20.23 15.13 13.52
+cache256 {"seedMs":738,"runMs":20695,"userMs":15691,"sysMs":5577,"indexed":251,"pending":1706,"phase":{"walk":2692,"parse":953,"write":8651,"edges":8090,"finalise":241}}
+  load 19.42 15.48 13.71
+cache256 {"seedMs":831,"runMs":20092,"userMs":15535,"sysMs":5294,"indexed":251,"pending":1706,"phase":{"walk":2528,"parse":778,"write":9369,"edges":7176,"finalise":229}}
+  load 17.49 15.42 13.75
+default  {"seedMs":883,"runMs":14233,"userMs":13354,"sysMs":4002,"indexed":251,"pending":1706,"phase":{"walk":2759,"parse":607,"write":6467,"edges":3758,"finalise":623}}
+  load 15.34 15.09 13.68
+default  {"seedMs":609,"runMs":15504,"userMs":13555,"sysMs":4440,"indexed":251,"pending":1706,"phase":{"walk":1772,"parse":496,"write":6767,"edges":5868,"finalise":440}}
+  load 14.57 14.91 13.66
+cache256 {"seedMs":2604,"runMs":55205,"userMs":19611,"sysMs":11771,"indexed":251,"pending":1706,"phase":{"walk":5817,"parse":2665,"write":23745,"edges":21233,"finalise":1126}}
+  load 25.95 18.47 15.13
+cache256 
