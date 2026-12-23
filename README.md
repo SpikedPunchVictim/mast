@@ -62,23 +62,29 @@ the way an AI assistant asks them.
 | Peak memory, full index | 620 MB | 1.8 GB | 2.6 GB |
 | Index on disk | 18 MB | 441 MB | 1.4 GB |
 
-**What an assistant waits for an answer**, median and 95th percentile of 50 questions. Each time
-includes checking the whole repository for changed files first.
+**What an assistant waits for an answer, and the tokens it saves.** Times are the median and 95th
+percentile of 50 questions, and each includes checking the whole repository for changed files first.
+Tokens saved are against reading in full every file the answer refers to, for nest / n8n / VS Code.
+That is the most an assistant would read without mast, so the real saving is smaller.
 
-| | nest | n8n | VS Code |
-|---|---:|---:|---:|
-| Who calls this? (`mast_callers`) | 43 / 254 ms | 211 / 495 ms | 173 / 398 ms |
-| Show its signature (`mast_signature`) | 46 / 58 ms | 226 / 406 ms | 284 / 743 ms |
-| What implements this? (`mast_implementors`) | 40 / 85 ms | 213 / 231 ms | 183 / 322 ms |
-| What does this file export? (`mast_exports`) | 42 / 52 ms | 209 / 247 ms | 182 / 382 ms |
-| Search by name (`mast_search`) | 144 / 281 ms | 336 / 499 ms | 448 / 754 ms |
-| Search by words (`mast_search`) | 69 / 184 ms | 393 / 489 ms | 400 / 584 ms |
-| Search straight after editing a file, median / slowest of 10 | 170 / 310 ms | 611 / 759 ms | 1.1 / 7.2 s |
+| | nest | n8n | VS Code | Tokens saved, up to |
+|---|---:|---:|---:|---:|
+| Who calls this? (`mast_callers`) | 43 / 254 ms | 211 / 495 ms | 173 / 398 ms | 92% / 97% / **99%** |
+| Show its signature (`mast_signature`) | 46 / 58 ms | 226 / 406 ms | 284 / 743 ms | 88% / 89% / **99%** |
+| What implements this? (`mast_implementors`) | 40 / 85 ms | 213 / 231 ms | 183 / 322 ms | 89% / 96% / 97% |
+| What does this file export? (`mast_exports`) | 42 / 52 ms | 209 / 247 ms | 182 / 382 ms | 95% / 87% / 93% |
+| Search by name (`mast_search`) | 144 / 281 ms | 336 / 499 ms | 448 / 754 ms | 71% / 84% / 90% |
+| Search by words (`mast_search`) | 69 / 184 ms | 393 / 489 ms | 400 / 584 ms | 75% / 84% / 98% |
+| **All 300 questions** | | | | **80% / 87% / 95%** |
 
-All 30 of those edits were found by the very next search.
+On VS Code those 300 answers came to 974,007 tokens, against 20,708,490 for the files.
 
-**Tokens for one answer**, against reading in full every file the answer refers to. That is the most
-an assistant would read without mast, so the real saving is smaller.
+**Straight after an edit.** A search for what was just added found it all 30 times. The median and
+slowest of 10 were 170 / 310 ms on nest, 611 / 759 ms on n8n and 1.1 / 7.2 s on VS Code. The 7.2 s
+followed an edit to a file that 1,120 others use: a search waits while mast finishes linking the
+edit before it.
+
+**Tokens for one answer**, against reading those files in full.
 
 | Average per question | nest | n8n | VS Code |
 |---|---:|---:|---:|
