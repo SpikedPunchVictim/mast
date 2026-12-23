@@ -1,7 +1,8 @@
 import { countPendingEdgeRepairs, listUnannouncedFiles } from '../../graph/importer-repair.js';
 import type { Db } from '../../graph/db.js';
 import type { ResolvedConfig } from '../../store/config.js';
-import type { PendingEdgeRepairsFields } from '../../ast/types.js';
+import { queryVerifiedCallers, type SymbolRow } from '../../graph/queries.js';
+import type { OtherDeclaration, PendingEdgeRepairsFields } from '../../ast/types.js';
 import { resolveWaitingFiles, waitingFilesNaming } from '../../indexer/waiting-files.js';
 import type { AppContext } from '../context.js';
 import { checkAndRefreshIfStale, type StalenessCheckResult } from '../staleness.js';
@@ -195,5 +196,42 @@ export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingFo
       ? `${waiting}. None of them names "${asked.symbol}", so this answer is not expected to change.`
       : `${waiting}, and ${String(asked.naming)} of them name(s) "${asked.symbol}", so this answer may be incomplete. ` +
         'Ask again to have more of them done, or run mast_reindex to finish them all.',
+  };
+}
+
+/** How many other declaring files a response lists; past this only their number is given. */
+export const MAX_OTHER_DECLARATIONS = 20;
+
+interface OtherDeclarationsFields {
+  readonly answered_for?: string;
+  readonly other_declarations?: readonly OtherDeclaration[];
+  readonly other_declarations_total?: number;
+}
+
+/**
+ * The files that declare the name asked about and were not answered for, each
+ * with its count of direct verified callers (D331). Empty when one file does.
+ *
+ * `symbols` is `querySymbolByName`'s answer, whose first row's file is the one
+ * the response is about. Callers are not merged across files: two functions
+ * that share a name share nothing else, and a rename of one must not edit the
+ * other's call sites.
+ */
+export async function otherDeclarationsField(ctx: AppContext, symbols: readonly SymbolRow[]): Promise<OtherDeclarationsFields> {
+  const byFile = new Map<string, SymbolRow[]>();
+  for (const symbol of symbols) byFile.set(symbol.file_path, [...(byFile.get(symbol.file_path) ?? []), symbol]);
+  const [answered, ...others] = [...byFile];
+  if (answered === undefined || others.length === 0) return {};
+
+  const listed = await Promise.all(others.map(async ([file_path, rows]) => ({
+    file_path,
+    line: Math.min(...rows.map((row) => row.line)),
+    verified_count: (await queryVerifiedCallers(ctx.db, rows.map((row) => row.id), false)).length,
+  })));
+  listed.sort((a, b) => b.verified_count - a.verified_count);
+  return {
+    answered_for: answered[0],
+    other_declarations: listed.slice(0, MAX_OTHER_DECLARATIONS),
+    ...(listed.length > MAX_OTHER_DECLARATIONS ? { other_declarations_total: listed.length } : {}),
   };
 }

@@ -95,6 +95,10 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Fixed
 
+- **`mast_callers` and `mast_rename_impact` say when several files declare the name (D331).** With no
+  `file_path` they answer for one of them, and could report 0 callers of a test fixture's copy with
+  nothing about the function that had 196. `answered_for` now names the file, and
+  `other_declarations` lists the others with how many callers each has.
 - **An index run that is stopped halfway no longer loses calls.** Each changed file is written
   before the files that call it are resolved again, and until every changed file was written
   nothing recorded which those were. A run killed in between, such as when a session ended during

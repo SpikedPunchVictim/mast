@@ -11,12 +11,12 @@ import type {
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_callers',
-    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many).',
+    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many). When several files declare the name and no file_path is given, the callers are of the one in answered_for; other_declarations lists the rest with their verified_count — ask again with file_path for those.',
     {
       symbol: z.string().describe('Symbol name whose callers to find'),
       file_path: z.string().nullable().optional().describe('File that defines the symbol (disambiguates overloaded names)'),
@@ -128,6 +128,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         // one that gets acted on.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
         ...(await pendingEdgeRepairsField(ctx, waiting)),
+        ...(await otherDeclarationsField(ctx, symbols)),
         summary: {
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,

@@ -838,6 +838,7 @@ in the ordinary case, so read it, don't test for it.
 | `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget; the server finishes them between other work). The tool first resolves those that name the symbol you asked about, for up to 0.7 s. `pending_edge_repairs_naming_symbol` is how many of those are still left: at `0` the answer is not expected to change; above it, the answer may miss an entry, so ask again or run `mast_reindex`. A transitive answer has no such count |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
+| `answered_for`, `other_declarations` | `mast_callers`, `mast_rename_impact` | several files declare the name and no `file_path` was given: the callers are those of the file in `answered_for`, and the other files are listed with how many callers each has. Ask again with `file_path` for one of them |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
 | `truncated` | a `type_context` entry of `mast_signature` | that referenced type's declaration was clipped at 50 lines. The one signal that *is* always present, as a boolean |
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -88,7 +88,7 @@ describe('one server for every worktree of a repository', () => {
   });
 
   it('reports the checkout it answered for', async () => {
-    expect(await ask('mast_status', { root: worktree })).toContain(JSON.stringify(resolveConfig({ projectRoot: worktree }).resolved_state_dir));
+    expect(await ask('mast_status', { root: worktree })).toContain(JSON.stringify(resolveConfig({ projectRoot: realpathSync(worktree) }).resolved_state_dir));
   });
 
   it('takes a directory inside a checkout to mean that checkout', async () => {

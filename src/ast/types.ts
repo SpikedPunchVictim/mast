@@ -1054,9 +1054,30 @@ export interface PotentialMatch {
 /** How the answers drawn from edges say that files are still waiting. See `CallersResponse`. */
 export type PendingEdgeRepairsFields = Pick<CallersResponse, 'pending_edge_repairs' | 'pending_edge_repairs_naming_symbol' | 'pending_edge_repairs_hint'>;
 
+/** A file that declares the name asked about and was not answered for (D331). */
+export interface OtherDeclaration {
+  readonly file_path: string;
+  readonly line: number;
+  /** Direct verified callers of the name as that file declares it. */
+  readonly verified_count: number;
+}
+
 export interface CallersResponse {
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
+  /**
+   * Present, with `other_declarations`, only when no `file_path` was given and
+   * several files declare the name: the file whose declaration the callers
+   * below are of (D331).
+   */
+  readonly answered_for?: string;
+  /**
+   * The other files that declare the name, most called first. A caller of one
+   * of these is not in `verified_callers`: ask again with its `file_path`.
+   */
+  readonly other_declarations?: readonly OtherDeclaration[];
+  /** How many there are, present only when the list above was cut short. */
+  readonly other_declarations_total?: number;
   /**
    * §9.0 TOCTOU policy. `mast_callers` JITs only the FILE THAT DECLARES the
    * queried symbol (when `file_path` disambiguates it) — not the files each
@@ -1168,6 +1189,19 @@ export interface RenameImpactResponse {
   readonly declaration_sites: readonly DeclarationSite[];
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
+  /**
+   * Present, with `other_declarations`, only when no `file_path` was given and
+   * several files declare the name: the file whose declaration the callers
+   * below are of (D331).
+   */
+  readonly answered_for?: string;
+  /**
+   * The other files that declare the name, most called first. A caller of one
+   * of these is not in `verified_callers`: ask again with its `file_path`.
+   */
+  readonly other_declarations?: readonly OtherDeclaration[];
+  /** How many there are, present only when the list above was cut short. */
+  readonly other_declarations_total?: number;
   readonly barrel_exports: readonly BarrelExportSite[];
   /** See {@link CallersResponse.file_busy_returning_stale_cache} — same envelope-vs-per-entry reasoning; `mast_rename_impact` shares `mast_callers`' JIT policy. */
   readonly file_busy_returning_stale_cache?: true;
