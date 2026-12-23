@@ -706,3 +706,14 @@ Result: `findings.txt`, with a ranked 0.5.1 plan in its section 4. No production
 | `attrib.mjs` | Pairs agreeing with the fix that agree in neither the L3 nor the L4 card (`attrib.out.txt`). |
 
 Result: `findings.txt`. 128 pairs lacks → agree, all `ContextKey*Expr` methods; wrong 249, 0 new; nothing the L3 card agreed on is lost.
+
+## s70 — one hidden row for each file's top-level code (`spikes/s70-one-row-per-file/`)
+
+| Instrument | What it does |
+|---|---|
+| `top.mjs <before card> <after card>` | Pairs from top-level code, and how other callers' pairs moved (`vscode.out.txt`, `n8n-cli.out.txt`). |
+| `wrongtop.mjs <card>` | The wrong top-level pairs, by file. |
+| `ask.mjs <dist> <repo> <symbols>` | `mast_callers` from a real server; `STATE` names the index (`ask.out.txt`). |
+| `same-name.sql` | Names whose callers are in a file `mast_callers` does not answer for (D331). |
+
+Result: `RESULTS.md`.

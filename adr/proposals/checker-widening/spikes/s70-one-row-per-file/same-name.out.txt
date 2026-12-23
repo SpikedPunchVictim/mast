@@ -1,0 +1,2 @@
+v0 names with callers|92849|declared in several files|4034|answered 0|950|answered some of them|2851
+n0 names with callers|21540|declared in several files|848|answered 0|137|answered some of them|587
