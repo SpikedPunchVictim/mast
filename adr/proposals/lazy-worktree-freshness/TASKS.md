@@ -10,14 +10,19 @@ that changes it.
 |---|---|---|---|
 | T-1 | A file replaced under an older mtime is indexed (D323) | Red test, fix, gate | done 2026-12-22 |
 | T-2 | Why a seeded vscode index differed from a full one (D324) | Cause found, red test, fix, gate | done 2026-12-22 |
-| T-3 | Time a full vscode index with nothing else running, against the 2 minutes on record | A number in `spikes/`, and a ledger row if it is a regression | in progress: 703 s alone; comparing versions |
+| T-3 | Time a full vscode index with nothing else running, against the 2 minutes on record | A number in `spikes/`, and a ledger row if it is a regression | done 2026-12-22: 703 s, a regression since 0.5.0 (D325); 572 s after the fix |
 | T-4 | The user approves or amends ADR 024 | ADR status is "accepted" | done 2026-12-22 |
 
 ## Approved 2026-12-22
 
 | # | Task | Done when | Status |
 |---|---|---|---|
-| T-5 | Faster catch-up: do not parse unchanged files again to resolve their calls; shared parse cache | n8n and vscode catch-up measured before and after; graph identical to a full index | next, once T-3 says where the time goes |
+| T-5 | Faster catch-up, in the parts below | n8n and vscode catch-up measured before and after; graph identical to a full index | in progress: n8n 61.5 s to 47.7 s |
+| T-5a | Extraction reads each node once (D325) | Output identical, reads pinned | done 2026-12-22 |
+| T-5b | Parse cache keyed by content hash, shared by worktrees: the 14.6 s spent parsing unchanged files. It is M4 of `incremental-graph-correctness`, held there until its worst case mattered | An unchanged file is not parsed to resolve its calls | next |
+| T-5c | Fewer files resolved again: 1,964 are, 21 end up different | The same graph from a smaller set | open, needs a spike |
+| T-5d | Compile each SQL text once: 519,182 queries, 4.7 s of `prepare` | Catch-up and full index measured | open |
+| T-5e | One commit for several files in a full index (19.7 s on n8n); no help to catch-up | A failed file still loses only itself | open |
 | T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | open |
 | T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | open |
 | T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | open |

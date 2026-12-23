@@ -16,3 +16,24 @@ nest packages   3.3s ->  2.4s   out=ca3f427150 both
 
 Reads into the binding, one class of 100 and of 400 methods (node-reads.test.ts):
 before 107221 and 906421    after 6083 and 24527
+
+After the fix, full vscode index under the CPU profiler: 571830ms. Extraction 238 s, executeQuery 146 s,
+garbage collection 87 s (overlaps the others), prepare 32 s.
+
+sql-cost.mjs: the lookups cost 3 to 38 us a call on 940 files and on n8n alike. The largest single cost
+is `commit`, one per file written: 2.5 s of 6.1 s (940 files), 19.7 s of 42.8 s (n8n, full index).
+Pragmas on the 940 files, commit time: default 1839ms (synchronous is already NORMAL),
+wal_autocheckpoint=16000 1660ms, with cache_size=-65536 1676ms. No gain in total time.
+
+n8n catch-up, 50 commits back, same starting index, under the CPU profiler:
+before the fix  61475ms    after  47711ms    (251 indexed, 1964 re-resolved)
+The two graphs: 470635 lines, 0 different.
+After: extraction 18.2 s (14.6 s of it parsing the 1964 unchanged files), executeQuery 13.6 s, prepare 4.7 s.
+519182 queries (sql-cost.mjs).
+
+needed.mjs: of the unchanged files, 21 have other stored rows afterwards when target line numbers are left
+out of the comparison, 506 with them. An edge is stored by symbol id, so a moved line needs no new edge.
+
+split.mjs: 248 files rewritten, 161 with the same symbols and fields, 3 added, 31 deleted. Files with an
+edge into those 161: at most 363. So keeping symbol ids, rejected in June 2026 and again as M2 in
+incremental-graph-correctness, would spare at most 363 of the 1964. Most of the rest are found by name.
