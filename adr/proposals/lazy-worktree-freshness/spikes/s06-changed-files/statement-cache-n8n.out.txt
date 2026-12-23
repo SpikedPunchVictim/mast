@@ -1,0 +1,12 @@
+== t5f
+13937 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":658,"parse":4005,"write":5302,"edges":3869,"finalise":101}
+  commits 1796 ms in 372; statements compiled 106967 of 106967
+== t5f
+16107 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":607,"parse":4469,"write":6117,"edges":4782,"finalise":130}
+  commits 2058 ms in 372; statements compiled 106967 of 106967
+== t5d
+13063 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":686,"parse":4064,"write":5262,"edges":2943,"finalise":103}
+  commits 1825 ms in 372; statements compiled 2189 of 2189
+== t5d
+13003 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":606,"parse":4049,"write":4619,"edges":3586,"finalise":131}
+  commits 1712 ms in 372; statements compiled 2189 of 2189

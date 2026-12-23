@@ -1,0 +1,4 @@
+== vscode, files that changed and every twelfth other file under src
+1153 files on this thread: 37487 ms
+4 workers: 14996 ms, last thread ready at 3620 ms, this thread busy 4323 ms, cpu 53.3 s, rss 2234 MB, results that differ: 0 
+6 workers: 7455 ms, last thread ready at 73 ms, this thread busy 449 ms, cpu 47.6 s, rss 2751 MB, results that differ: 0 
