@@ -637,3 +637,23 @@ regex it describes.
 itself — was scanned over the 194 files of the release diff and found five legitimate adjacent pairs
 for the one defect (D288). A check at that sensitivity would need a prose model to separate
 `schema_version` from `index_schema_version`, so it stays a review question.
+
+---
+
+## S-15 — Two reads of one thing, compared as if they were one object
+
+**Instances**: D324 (two sites). **Rung**: test, for the extractor.
+
+A library that wraps native or remote data can return a new wrapper for a thing it has already
+handed out. `===` on two wrappers then asks "is this the same read?", not "is this the same thing?".
+It is nearly always true in a test, because a test is small and nothing has been collected, evicted
+or re-fetched yet. In production the answer depends on memory pressure, so the same input gives two
+outputs and neither run reports anything.
+
+> **Ask**: for every `===`, `Set` or `Map` key over an object this code did not construct, who
+> guarantees that the same thing always comes back as the same object? If the answer is a cache,
+> what happens after it evicts?
+
+**Promoted in part**: `src/ast/__tests__/node-identity.test.ts` turns the tree-sitter binding's cache
+off, the worst case on every run. It covers the constructs it lists. A rule that refuses `===` between
+two syntax nodes anywhere needs type information and is not written.

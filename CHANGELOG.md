@@ -60,6 +60,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ### Fixed
 
+- **The same file always gives the same calls.** Whether some calls were stored depended on when
+  the garbage collector ran, so two indexes of one tree could differ and neither said so. In
+  0.5.0 and 0.6.0 this could drop a call made on an awaited generic call,
+  `(await client.fetch<T>()).open()`. Run `mast index` once after upgrading to pick up a call an
+  earlier run dropped (D324).
 - **A file replaced by one with an older modified time is indexed.** `cp -p`, `mv`, `tar` and
   `rsync -t` can put different content at a path under an earlier mtime. mast asked only whether
   the file was newer, so search kept answering with the old content while `mast status` said

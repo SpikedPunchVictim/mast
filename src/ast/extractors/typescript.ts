@@ -4213,7 +4213,8 @@ function promiseCallbackTypes(
 function enclosingParams(node: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
   const scopes: SyntaxNode[] = [];
   for (let n = node.parent; n !== null; n = n.parent) {
-    if (n.childForFieldName('parameters') === paramsNode) break;
+    // By `id`: the binding may return one node as two objects (D324).
+    if (n.childForFieldName('parameters')?.id === paramsNode?.id) break;
     if (NESTED_FUNCTION_TYPES.has(nodeType(n))) scopes.push(n);
   }
   const declared = new Map<string, string | null>();
@@ -4862,7 +4863,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
       // is none in the chain, and a later step otherwise, which is not read.
       if (fn !== null && nodeType(fn) === 'await_expression' && !awaited) {
         const closing = closingParenthesisIn(node, objectNode);
-        if (closing !== null && closing !== node.parent) return null;
+        if (closing !== null && closing.id !== node.parent?.id) return null; // by `id`, not by object (D324)
         awaited = closing !== null;
         fn = fn.namedChildren[0] ?? null;
       }

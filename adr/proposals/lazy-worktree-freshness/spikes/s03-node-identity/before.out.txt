@@ -1,0 +1,7 @@
+mast 0/1: 288/288 files, 0 differ, edges lost 0 gained 0
+nest 0/1: 1677/1677 files, 0 differ, edges lost 0 gained 0
+vscode-cut 0/2: 468/468 files, 0 differ, edges lost 0 gained 0
+vscode-cut 1/2: 467/467 files, 3 differ, edges lost 3 gained 0
+    /src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.ts -1 +0 {"fromName":"AgentHostMcpServerLogRegistry.record","fromLine":1466,"toName":"IAgentConnection.read","through":[{"member":"connectionAvailable"}],"edgeType":"POTENTIAL_CALL","resolution":"parameter_type","callLine":1517,"context":"
+    /src/vs/workbench/contrib/chat/browser/widget/input/chatInputPickerActionItem.ts -1 +0 {"fromName":"trackChatInputPickerFocus","fromLine":77,"toName":"HTMLElement.contains","receiverTested":true,"edgeType":"POTENTIAL_CALL","resolution":"parameter_type","callLine":92,"context":"if (target && (target === input.contain
+    /src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts -1 +0 {"fromName":"McpServerRequestHandler.constructor","fromLine":165,"toName":"IMcpServerRequestHandlerOptions.read","receiverQueried":true,"through":[{"member":"launch"},{"member":"state"}],"edgeType":"POTENTIAL_CALL","resolution":"p
