@@ -29,6 +29,8 @@ export interface RepairDrainOptions {
 export interface RepairDrain {
   /** Starts working through the list. Does nothing while it is already doing so. */
   start(): void;
+  /** Resolves once it is not working. Never rejects. */
+  settled(): Promise<void>;
   /** Ends after the slice in progress. Resolves once that is done, and never rejects. */
   stop(): Promise<void>;
 }
@@ -71,6 +73,7 @@ export function createRepairDrain(options: RepairDrainOptions): RepairDrain {
 
   return {
     start,
+    settled: async () => { while (running !== null) await running; },
     stop: async () => {
       stopping = true;
       await running;

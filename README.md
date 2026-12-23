@@ -535,6 +535,10 @@ disk with the index and indexes what changed, waiting up to 10 seconds. An answe
 wait for all of it says so in a second text block. `--no-watch` together with
 `--no-startup-reindex` serves the index exactly as it is.
 
+With `--no-watch` in the main checkout, the server also indexes the repository's worktrees before
+anyone asks about them: one at a time, pausing while a question is being answered, and only those
+git has touched in the last three days. It looks for new ones every 30 seconds.
+
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
 ---

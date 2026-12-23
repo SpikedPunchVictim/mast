@@ -26,6 +26,7 @@ describe('the checkouts a server keeps open', () => {
     return Promise.resolve({
       tools: new Map(),
       beforeQuery: () => Promise.resolve(true),
+      prepare: () => Promise.resolve(),
       close: () => { closed.push(config.resolved_project_root); return Promise.resolve(); },
     });
   }, max);
@@ -86,6 +87,7 @@ describe('the checkouts a server keeps open', () => {
       return Promise.resolve({
         tools: new Map(),
         beforeQuery: () => Promise.resolve(true),
+      prepare: () => Promise.resolve(),
         close: () => new Promise<void>((resolve) => { finishClosing = () => { log.push(`closed ${name}`); resolve(); }; }),
       });
     }, 1);
@@ -99,5 +101,25 @@ describe('the checkouts a server keeps open', () => {
     finishClosing();
     await again;
     expect(log).toEqual(['open a', 'open b', 'closed a', 'open a']);
+  });
+
+  it('closes one it only visited, and none that was asked about, however many are open', async () => {
+    const served = roots(1);
+    const [asked, visited] = [configOf('asked'), configOf('visited')];
+    await served.use(asked, nothing);
+
+    await served.visit(visited, nothing);
+
+    expect(closed).toEqual([visited.resolved_project_root]);
+    expect(served.openCount()).toBe(1);
+  });
+
+  it('keeps one that a question used while it was visited', async () => {
+    const served = roots(2);
+    const a = configOf('a');
+
+    await served.visit(a, () => served.use(a, nothing));
+
+    expect(closed).toEqual([]);
   });
 });

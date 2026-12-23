@@ -62,4 +62,19 @@ describe('work somebody waits for and work nobody waits for', () => {
 
     expect(await turns.spare(async () => 'next')).toBe('next');
   });
+
+  it('lets work under way pause until no awaited work is left', async () => {
+    const turns = createTurns();
+    const question = gate();
+    const asked = turns.awaited(() => question.opened);
+    let resumed = false;
+    const pause = turns.quiet().then(() => { resumed = true; });
+
+    await settle();
+    expect(resumed).toBe(false);
+
+    question.open();
+    await Promise.all([asked, pause]);
+    expect(resumed).toBe(true);
+  });
 });

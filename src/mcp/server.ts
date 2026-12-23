@@ -20,6 +20,7 @@ import { registerAllTools } from './register-tools.js';
 import { createCaptureServer } from './capture-server.js';
 import { createIndexDrain, createIndexSync, openServedRoot } from './root-index.js';
 import { createTurns } from './turns.js';
+import { createWorktreePreparer } from './worktree-preparer.js';
 import { registerRoutedTools } from './root-routing.js';
 import { createServedRoots } from './served-roots.js';
 import { CLI_VERSION } from '../cli/version.js';
@@ -331,12 +332,16 @@ export async function serve(options: ServeOptions): Promise<void> {
   const capture = createCaptureServer();
   registerAllTools(capture.server, ctx);
   const others = createServedRoots((other) => openServedRoot(other, turns));
+  const preparer = sync === null
+    ? null
+    : createWorktreePreparer({ homeConfig: config, others, turns, onWarn: (message) => { process.stderr.write(`${message}\n`); } });
 
   const server = createMastServer();
   registerRoutedTools(server, {
     home: {
       tools: capture.tools,
-      beforeQuery: (reads) => sync?.beforeQuery(reads) ?? Promise.resolve(true),
+      beforeQuery: (reads) => sync === null ? Promise.resolve(true) : turns.awaited(() => sync.beforeQuery(reads)),
+      prepare: () => sync?.prepare() ?? Promise.resolve(),
       close: () => Promise.resolve(),
     },
     homeConfig: config,
@@ -454,9 +459,12 @@ export async function serve(options: ServeOptions): Promise<void> {
         process.stderr.write('[mast] writer: took the writer lease, catching up before watching\n');
         await catchUpAfterTakeover();
       } else {
+        const startup = startStartup();
+        // Worktrees are copied from this checkout's index, so its own run goes first.
+        void startup.then(() => preparer?.start());
         releaseLeaseAfterStartupIfNotWatching({
           watch: options.watch !== false,
-          startup: startStartup(),
+          startup,
           release: () => writerRole.release(),
         });
       }
@@ -492,7 +500,10 @@ export async function serve(options: ServeOptions): Promise<void> {
         writerRole.stop();
         await stopWatcher();
         await sync?.stop();
+        // Told first, so it opens none after the rest are closed; closing them ends what it waits for.
+        const preparerStopped = preparer?.stop();
         await others.closeAll();
+        await preparerStopped;
         await repairDrain.stop();
       },
       isIndexing: isIndexRunInFlight,

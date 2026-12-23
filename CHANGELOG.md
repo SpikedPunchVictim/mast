@@ -37,6 +37,9 @@ now stored with its size, its content hash and the time of its last status chang
   call waits up to 10 s, and says so in a second text block if the index was still behind.
 - **A new worktree starts from a copy of the main checkout's index** and parses only the files
   that differ.
+- **`mast serve --no-watch` in the main checkout indexes worktrees before they are asked about**,
+  one at a time, pausing while a question is being answered. Worktrees git has not touched for three
+  days are left until someone asks.
 - **Calls on a parameter of a function in a class field** are found when they are made inside a
   callback passed to a function of another file (D330).
 - **`respect_gitignore`** leaves out the files git ignores (D068). It is off by default, so nothing

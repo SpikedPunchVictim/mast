@@ -53,13 +53,18 @@ export function createIndexSync(
   underWay: () => Promise<void> = () => Promise.resolve(),
 ): QueryTimeSync {
   return createQueryTimeSync({
-    round: async (filesWritten) => {
+    round: async (filesWritten, wanted) => {
       await underWay();
       const stamp = readIndexStamp(config.resolved_state_dir);
       const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
       if (comparable && (await measureFreshness(config, db)).total === 0) return;
       try {
-        await turns.awaited(() => runIndex(config, { incremental: true, edgeRepairBudgetMs: 0, onFilesWritten: filesWritten }));
+        const run = { incremental: true, edgeRepairBudgetMs: 0, onFilesWritten: filesWritten };
+        // Preparing gives way to questions, until one asks about this very checkout:
+        // pausing for that one would keep it waiting for itself.
+        await (wanted === null
+          ? turns.awaited(() => runIndex(config, run))
+          : runIndex(config, { ...run, betweenBatches: () => Promise.race([turns.quiet(), wanted]) }));
       } finally {
         freshness.invalidate();
         freshness.refresh();
@@ -82,7 +87,14 @@ export async function openServedRoot(config: ResolvedConfig, turns: Turns): Prom
   registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, refreshesOnQuery: true });
   return {
     tools,
-    beforeQuery: (reads) => sync.beforeQuery(reads),
+    // Awaited from here too: a question may wait for a round that preparing began.
+    beforeQuery: (reads) => turns.awaited(() => sync.beforeQuery(reads)),
+    prepare: async () => {
+      // Nothing could be copied: indexing every file is for a question to ask for.
+      if (readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
+      await sync.prepare();
+      await drain.settled();
+    },
     close: async () => {
       await sync.stop();
       await drain.stop();

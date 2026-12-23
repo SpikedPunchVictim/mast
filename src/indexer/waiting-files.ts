@@ -26,9 +26,6 @@ import { getImportResolver } from './import-resolver.js';
 /** Files read before other work in this process gets a turn. */
 const READS_PER_TURN = 200;
 
-/** Files handed to threads at a time. */
-const READ_AHEAD = 64;
-
 /**
  * The names a file can know `symbol` by: its own, and every name it is
  * re-exported under. A member is always called by its own name, except a
@@ -146,7 +143,6 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
           only,
           canReResolve: (path) => !unannounced.has(path) && existsSync(join(config.resolved_project_root, path)),
           readRecords: (paths) => readRecords(config, paths),
-          readAhead: READ_AHEAD,
           budgetMs: options.budgetMs,
           inLock: (work) => work(),
         }));

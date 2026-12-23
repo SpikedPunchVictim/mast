@@ -10,6 +10,8 @@ export interface Turns {
   awaited<T>(work: () => Promise<T>): Promise<T>;
   /** Runs work nobody waits for: one piece at a time, begun only while no awaited work is under way. */
   spare<T>(work: () => Promise<T>): Promise<T>;
+  /** Resolves once no awaited work is under way, for spare work long enough to pause. Call it holding no lock. */
+  quiet(): Promise<void>;
 }
 
 export function createTurns(): Turns {
@@ -22,6 +24,7 @@ export function createTurns(): Turns {
   };
 
   return {
+    quiet,
     awaited: async (work) => {
       awaitedCount++;
       try {

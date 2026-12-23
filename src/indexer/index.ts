@@ -151,6 +151,8 @@ export interface IndexOptions {
   readonly onProgress?: (processed: number, total: number) => void;
   /** Called once, when every file is written and none is linked yet. */
   readonly onFilesWritten?: () => void;
+  /** Awaited before each batch, with no lock held, so that a run nobody waits for can pause. */
+  readonly betweenBatches?: () => Promise<void>;
   /**
    * How long, in milliseconds, an incremental run may spend resolving again
    * files it did not re-write but which import from one it did. Past it, the
@@ -645,6 +647,7 @@ async function runIndexCounted(
   const started = new Map<string, { readonly stamp: RowStamp; readonly outcome: Promise<ExtractOutcome> }>();
 
   for (let i = 0; i < toIndex.length; i += LANCE_BATCH) {
+    await options.betweenBatches?.();
     const batch = toIndex.slice(i, i + LANCE_BATCH);
     const batchParseStart = Date.now();
     if (ahead !== null) {
@@ -825,8 +828,10 @@ async function runIndexCounted(
   // produce already exists, independent of how pass 2's own lock acquisitions
   // are chunked.
   const edgesStart = Date.now();
-  const inLock = <T>(work: () => Promise<T>): Promise<T> =>
-    withLock(config.resolved_state_dir, 'structure', lockOptions, work);
+  const inLock = async <T>(work: () => Promise<T>): Promise<T> => {
+    await options.betweenBatches?.();
+    return withLock(config.resolved_state_dir, 'structure', lockOptions, work);
+  };
   await inLock(() => { markFilesWritten(config.resolved_state_dir); return Promise.resolve(); });
   options.onFilesWritten?.();
   const edgeData: FileEdgeData[] = [...edgeDataByFile].map(([filePath, data]) => ({

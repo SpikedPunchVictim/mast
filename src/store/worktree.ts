@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from './config.js';
@@ -61,6 +61,30 @@ export function checkoutOf(directory: string): Checkout | null {
   const commondir = join(absoluteGitdir, 'commondir');
   if (!existsSync(commondir)) return { root, commonDir: absoluteGitdir, isLinked: false };
   return { root, commonDir: resolve(absoluteGitdir, readFileSync(commondir, 'utf-8').trim()), isLinked: true };
+}
+
+export interface LinkedWorktree {
+  readonly root: string;
+  /** When git last wrote its index, HEAD or HEAD's log. */
+  readonly lastUsedMs: number;
+  /** Tells apart two made at the same path, one after the other. */
+  readonly createdMs: number;
+}
+
+/** The worktrees git has on record in `commonDir` whose directory is still there. */
+export function linkedWorktreesOf(commonDir: string): LinkedWorktree[] {
+  const records = join(commonDir, 'worktrees');
+  if (!existsSync(records)) return [];
+  return readdirSync(records).flatMap((name) => {
+    const record = join(records, name);
+    const gitdir = join(record, 'gitdir');
+    if (!existsSync(gitdir)) return [];
+    // Absolute, or relative to the record.
+    const root = dirname(resolve(record, readFileSync(gitdir, 'utf-8').trim()));
+    if (!existsSync(join(root, '.git'))) return [];
+    const times = ['HEAD', 'index', join('logs', 'HEAD')].map((file) => statSync(join(record, file), { throwIfNoEntry: false })?.mtimeMs ?? 0);
+    return [{ root, lastUsedMs: Math.max(...times), createdMs: statSync(record).birthtimeMs }];
+  });
 }
 
 function nearestDotGit(start: string): string | null {

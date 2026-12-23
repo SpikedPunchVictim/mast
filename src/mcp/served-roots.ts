@@ -9,6 +9,8 @@ export interface ServedRoot {
   readonly tools: ReadonlyMap<string, CapturedTool>;
   /** Brings its index up to date first, where nothing watches it. False when it may still miss a change. */
   beforeQuery(reads?: IndexReads): Promise<boolean>;
+  /** Brings its index up to date, links included, giving way to every question. */
+  prepare(): Promise<void>;
   /** Ends its background work and closes its index. */
   close(): Promise<void>;
 }
@@ -16,6 +18,10 @@ export interface ServedRoot {
 export interface ServedRoots {
   /** Runs `work` with the checkout `config` is for, opening it if need be. It stays open for as long as `work` runs. */
   use<T>(config: ResolvedConfig, work: (root: ServedRoot) => Promise<T>): Promise<T>;
+  /** As `use`, for work no question asked for: it closes no other checkout, and this one afterwards unless a question used it. */
+  visit(config: ResolvedConfig, work: (root: ServedRoot) => Promise<void>): Promise<void>;
+  /** How many are open. */
+  openCount(): number;
   closeAll(): Promise<void>;
 }
 
@@ -26,6 +32,8 @@ interface Entry {
   readonly root: Promise<ServedRoot>;
   readonly projectRoot: string;
   users: number;
+  /** A question used it, so it stays open for the next one. */
+  asked: boolean;
 }
 
 export function createServedRoots(
@@ -48,33 +56,40 @@ export function createServedRoots(
     closing.set(key, closed);
   };
 
-  /** Closes what is gone from disk, then the least recently used beyond the limit. Never one in use. */
+  /** Closes what is gone from disk or was only visited, then the least recently used beyond the limit. Never one in use. */
   const closeIdle = (): void => {
     const idle = [...entries].filter(([, entry]) => entry.users === 0);
-    const gone = idle.filter(([, entry]) => !existsSync(entry.projectRoot));
-    const kept = idle.filter(([, entry]) => existsSync(entry.projectRoot));
-    const excess = Math.max(0, entries.size - gone.length - maxOpen);
+    const isDone = (entry: Entry): boolean => !entry.asked || !existsSync(entry.projectRoot);
+    const gone = idle.filter(([, entry]) => isDone(entry));
+    const kept = idle.filter(([, entry]) => !isDone(entry));
+    const asked = [...entries.values()].filter((entry) => entry.asked).length;
+    const excess = Math.max(0, asked - gone.filter(([, entry]) => entry.asked).length - maxOpen);
     for (const [key, entry] of [...gone, ...kept.slice(0, excess)]) closeEntry(key, entry);
   };
 
+  const run = async <T>(config: ResolvedConfig, asked: boolean, work: (root: ServedRoot) => Promise<T>): Promise<T> => {
+    const key = config.resolved_project_root;
+    const entry = entries.get(key) ?? { root: (closing.get(key) ?? Promise.resolve()).then(() => open(config)), projectRoot: key, users: 0, asked };
+    entry.asked ||= asked;
+    entries.delete(key);
+    entries.set(key, entry);
+    entry.users++;
+    try {
+      return await work(await entry.root);
+    } catch (err) {
+      // One that failed to open is tried again by the next question.
+      await entry.root.catch(() => { if (entries.get(key) === entry) entries.delete(key); });
+      throw err;
+    } finally {
+      entry.users--;
+      closeIdle();
+    }
+  };
+
   return {
-    use: async (config, work) => {
-      const key = config.resolved_project_root;
-      const entry = entries.get(key) ?? { root: (closing.get(key) ?? Promise.resolve()).then(() => open(config)), projectRoot: key, users: 0 };
-      entries.delete(key);
-      entries.set(key, entry);
-      entry.users++;
-      try {
-        return await work(await entry.root);
-      } catch (err) {
-        // One that failed to open is tried again by the next question.
-        await entry.root.catch(() => { if (entries.get(key) === entry) entries.delete(key); });
-        throw err;
-      } finally {
-        entry.users--;
-        closeIdle();
-      }
-    },
+    use: (config, work) => run(config, true, work),
+    visit: (config, work) => run(config, false, work),
+    openCount: () => entries.size,
     closeAll: async () => {
       for (const [key, entry] of [...entries]) closeEntry(key, entry);
       await Promise.all(closing.values());

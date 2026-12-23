@@ -88,4 +88,20 @@ describe('bringing an index up to date before a question is answered', () => {
 
     await expect(sync.beforeQuery('files')).resolves.toBe(false);
   });
+
+  it('prepares without a question, and gives one that arrives meanwhile its full wait', async () => {
+    const slow = gate();
+    const kinds: boolean[] = [];
+    const sync = createQueryTimeSync({ round: (_, wanted) => { kinds.push(wanted !== null); return kinds.length === 1 ? slow.promise : Promise.resolve(); }, waitMs: 200, onWarn: () => undefined });
+    const prepared = sync.prepare();
+    // Longer than a question waits: nobody has waited yet.
+    await new Promise((resolve) => { setTimeout(resolve, 250); });
+
+    const asked = sync.beforeQuery();
+    setTimeout(slow.open, 20);
+
+    await expect(asked).resolves.toBe(true);
+    await prepared;
+    expect(kinds).toEqual([true, false]);
+  });
 });

@@ -1059,6 +1059,15 @@ at most 10 s. If the round is not done by then, or failed, the answer comes from
 second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
 does none of this and serves the index as it is.
 
+**Worktrees are prepared before they are asked about** (ADR 024). A server that brings its index up
+to date at query time, started in the main checkout, looks for linked worktrees after its startup
+run and every 30 s after that, reading the records in the git common directory. It indexes each
+once, the most recently used first and one at a time, then closes it. A worktree whose HEAD, index
+and HEAD log git has not written for three days is left alone, and so is every worktree while the
+main checkout has no index to copy. Between batches of files the run pauses while a question is
+being answered, except a question about the worktree being prepared, which waits for the run itself.
+A server started in a linked worktree prepares none.
+
 **One server answers for every worktree of its repository.** Every tool takes an optional `root`,
 a path in the server's own checkout or in another of the same repository, found by the git common
 directory the two share. The answer comes from that checkout's own index, which is opened, and
