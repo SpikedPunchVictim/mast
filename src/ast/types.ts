@@ -1054,6 +1054,16 @@ export interface PotentialMatch {
 /** How the answers drawn from edges say that files are still waiting. See `CallersResponse`. */
 export type PendingEdgeRepairsFields = Pick<CallersResponse, 'pending_edge_repairs' | 'pending_edge_repairs_naming_symbol' | 'pending_edge_repairs_hint'>;
 
+/**
+ * The name of the row a file's top-level calls are stored from (R-15): calls
+ * written outside every declaration that has a row, which run as the file
+ * loads. Not a name code can declare, so no lookup by name finds it by chance.
+ */
+export const FILE_TOP_LEVEL = '<top level>';
+
+/** The line of that row: before the first, since the row is of no one place in the file. */
+export const FILE_TOP_LEVEL_LINE = 0;
+
 /** A file that declares the name asked about and was not answered for (D331). */
 export interface OtherDeclaration {
   readonly file_path: string;

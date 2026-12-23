@@ -992,6 +992,8 @@ export const SymbolKind = {
   TYPE:      'type',
   CONST:     'const',
   METHOD:    'method',
+  /** A file's top-level code: the caller of what it calls, and never a name to look up (R-15). */
+  MODULE:    'module',
 } as const;
 
 export type SymbolKind = (typeof SymbolKind)[keyof typeof SymbolKind];

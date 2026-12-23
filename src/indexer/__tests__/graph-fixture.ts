@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -181,7 +182,18 @@ export async function expectStoredEdges(
   edgeTypes: readonly string[] = RESOLVED_EDGE_TYPES,
 ): Promise<void> {
   const dump = await dumpGraph(configFor(projectDir), { withResolution: false, edgeTypes });
-  expect(dump.edges).toEqual([...expected].sort());
+  expect(comparedEdges(dump.edges, expected)).toEqual([...expected].sort());
+}
+
+/**
+ * `stored` without the calls made from a file's top-level code, unless
+ * `expected` lists one. A fixture's `export const a = new A()` is a call of
+ * its own (R-15), and is there to give `a` a type: what those tests are about
+ * is who calls through it.
+ */
+export function comparedEdges(stored: readonly string[], expected: readonly string[]): readonly string[] {
+  const isTopLevel = (edge: string): boolean => edge.includes(`:${FILE_TOP_LEVEL} -> `);
+  return expected.some(isTopLevel) ? stored : stored.filter((edge) => !isTopLevel(edge));
 }
 
 /**

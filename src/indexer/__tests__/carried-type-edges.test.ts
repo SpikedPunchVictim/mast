@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { configFor, dumpGraph, editFile, expectGraphEqualsFullIndex, expectMemberTypes, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
 
 // ---------------------------------------------------------------------------
@@ -397,6 +398,7 @@ export function behindAStarWithAPlainOne(a: ServicesAccessor): void { a.get(ofAM
     });
 
     await expectCallsFromUse(dir, [
+      call(FILE_TOP_LEVEL, 'src/services.ts:createDecorator'),
       call('behindAStarWithAPlainOne', GET),
       call('behindTwoStars', GET),
       call('hiddenByAConstant', GET),

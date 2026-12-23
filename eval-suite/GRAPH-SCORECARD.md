@@ -44,6 +44,15 @@ that way.
 | `baselines/n8n-cli.json` | the same index, `packages/cli` scored | `--tsconfig packages/cli/tsconfig.json --prefix packages/cli/ --workspace-src` |
 | `baselines/shapes.json` | `fixtures/resolver-shapes/`, indexed from that directory | `--root eval-suite/fixtures/resolver-shapes --tsconfig tsconfig.json --workspace-src` |
 
+**Regenerated 2026-12-23 for the top-level callers (R-15): `shapes` and `mast`.** A file's top-level
+code is a caller now, stored as a row named `<top level>`, and its calls are judged with that name
+where they were judged with none. `shapes` passes `compare`: 14 more agreeing `POTENTIAL_CALL` pairs, none
+wrong. `mast` passes too, with 186 more agreeing and none wrong or lost; its card dated from before the
+1.0.0 work, so that count holds the growth of this repository as well. The two n8n cards are not
+regenerated. The same build was scored whole on vscode and on n8n `cli` against the build before it:
+13,022 and 382 more agreeing, 9 and 0 wrong, and no other caller's pairs changed. The nine are receivers
+narrowed by a type test (`checker-widening/spikes/s70-one-row-per-file/RESULTS.md`).
+
 **Regenerated 2026-10-19 for O's named and compound parameter types (D320): `shapes` and `mast`.**
 Both were compared against the cards they replace and passed: nothing that agreed was lost and
 nothing was newly wrong. `shapes` gains 12 agreeing `POTENTIAL_CALL` pairs — the six shapes the
@@ -336,8 +345,8 @@ the file. mast stores no row for these, so there is nothing to compare:
   functions, top-level destructuring;
 - the name a default or namespace import binds, and imports for side effects (the
   statement's file is scored under `import: the file it resolves to`);
-- calls outside any declaration mast has a symbol for, and calls whose callee is not a name
-  or a property (`a[b]()`, `f()()`).
+- calls outside any declaration in a file the parser could not read whole, which has no
+  top-level row, and calls whose callee is not a name or a property (`a[b]()`, `f()()`).
 
 Not scored at all: JavaScript and Markdown files, search ranking, chunk contents, line
 numbers, and the parameter types `mast_signature` resolves when asked.

@@ -47,3 +47,20 @@ changed to name the same caller. Baseline: the build of `723533f`'s product code
 ## Not measured
 
 Catch-up and one-edit time; a whole-repository n8n score.
+
+## As built (2026-12-23)
+
+The prototype's rule plus one: a file the parser could not read whole gets no row. Scored as above, against
+the same baselines.
+
+| | vscode | n8n `cli` |
+|---|---|---|
+| Right links added | 13,022 | 382 |
+| Wrong links added | 9 | 0 |
+| Top-level calls still lacking | 2,501 | 15 |
+| Links of other callers changed | 0 | 0 |
+| Index size | +0.2% | not measured again |
+
+The 59 wrong links of the fixture that does not parse are gone. The nine left are receivers narrowed by a type
+test. The vscode run needed a 12 GB heap for the scorecard, which holds the whole program; at the default it
+ran out.

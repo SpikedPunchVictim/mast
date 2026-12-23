@@ -3,7 +3,7 @@ import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
 import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ObjectProperty, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
-import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
+import { FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -91,6 +91,9 @@ export class TypeScriptExtractor implements LanguageExtractor {
     const placedEdges = extractEdges(tree, filePath, src).map((e) =>
       e.member?.augments === true ? { ...e, toResolvedPath: resolver.resolve(e.toName, filePath).resolvedPath } : e);
     const edges = [...placedEdges, ...reExportEdges, ...localAliasRecords];
+    if (edges.some((e) => e.fromName === FILE_TOP_LEVEL)) {
+      symbols.push({ name: FILE_TOP_LEVEL, kind: 'module', line: FILE_TOP_LEVEL_LINE, isExported: false, declarationHash: null, bodyHash: null });
+    }
 
     // F5 (Stage 3): qualified compounds ("Class.method") for identifier_fts.
     // `searchIdentifiers` phrase-quotes its query term, and identifier_fts'
@@ -1876,9 +1879,21 @@ export function extractEdges(
   emitExportedNames(topLevel, edges, isJavaScript);
   emitModuleAugmentations(topLevel, edges);
 
+  // What is written outside every declaration with a row runs as the file
+  // loads, and the file's own row is its caller (R-15). Not in a file the
+  // parser could not read: a function cut short leaves its body up here, and
+  // its calls are not the file's.
+  const isWhole = !parsedTree.rootNode.hasError;
+  const emitTopLevelCalls = (code: SyntaxNode): void => {
+    if (isWhole) emitCallEdges(FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, null, code, edges, seedFileScope, lines, [], onCallSite);
+  };
+
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
-    if (declNode === null) continue;
+    if (declNode === null) {
+      if (nodeType(node) !== 'import_statement') emitTopLevelCalls(node);
+      continue;
+    }
     const t = nodeType(declNode);
 
     if (t === 'class_declaration' || t === 'abstract_class_declaration') {
@@ -1903,7 +1918,11 @@ export function extractEdges(
           const params = value.childForFieldName('parameters') ?? value.childForFieldName('parameter');
           emitCallEdges(name, nodeStartLine(declNode), params, body, edges, seedFileScope, lines, [], onCallSite);
         }
+      } else {
+        emitTopLevelCalls(declNode);
       }
+    } else {
+      emitTopLevelCalls(declNode);
     }
   }
 

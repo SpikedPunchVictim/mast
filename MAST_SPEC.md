@@ -1881,7 +1881,8 @@ differently:
   every method query (58% of symbols in the eval corpus), independent of whether a
   real caller existed. **A chunk a direct verified caller is in is not listed** (D156):
   the chunk that starts on the caller's declaration line, and a later piece of the same
-  symbol that holds the call line. The chunk of a class is listed when the call is in
+  symbol that holds the call line. For a file's
+  top-level code it is the chunk that holds the call line (R-15). The chunk of a class is listed when the call is in
   one of its methods, and a transitive caller leaves nothing out.
 
 **`summary.checker_classified_non_call_site` / `checker_classified_different_declaration`**
@@ -2530,10 +2531,22 @@ declaration; `export * from './x'` becomes a `re_export_files` row instead
 nothing: it exports the one name `ns`, a namespace, and no name behind it
 (D096), so a call written `ns.fn()` gets no edge. Marker rows exist to anchor the edge for
 `mast_rename_impact`'s barrel checklist and are **excluded from symbol lookups**
-(`querySymbolByName` filters kind `export`), so `mast_signature`/`mast_callers`
+(`querySymbolByName` filters kind `export`, and `module` below), so `mast_signature`/`mast_callers`
 keep resolving to the real declaration rather than the barrel. Import
 specifiers are resolved with the same §13.7 resolver used for `import`
 statements.
+
+**Top-level rows (R-15).** A call written outside every declaration that has a row (a
+statement, the value of a constant that holds no function, a namespace block, a default
+export that is an expression) runs as the file loads. When a file has such a call that may
+be linked, the file gets one `symbols` row of kind `module`, named `<top level>`, on line 0,
+and those calls are stored from it. The row is a caller and nothing else: it is not
+exported, has no chunk, and is excluded from symbol lookups. `mast_callers` and
+`mast_rename_impact` show it as `caller_symbol: "<top level>"` with the file and the line of
+the call. An edge is one per caller and callee, so a file that calls one function many times
+at its top level has one verified caller, at the first of the calls, and the chunks of the
+others stay in `potential_matches`. A file the parser could not read whole gets no such row: a
+function cut short leaves its body at the top level.
 
 **A named import that is then exported (2026-10-07, D108).**
 `import { Foo as F } from './x'; export { F as Bar };` is recorded as

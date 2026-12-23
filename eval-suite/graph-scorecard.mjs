@@ -177,6 +177,8 @@ function runScore({ flags }) {
       declared.add(key);
     }
     if (!scoredPaths.has(s.path)) continue;
+    // A file's top-level row is a caller and no declaration, so the compiler has none to match it with.
+    if (s.kind === 'module') continue;
     const kindKeys = (mastSymbols[s.kind] ??= new Set());
     if (kindKeys.has(key)) {
       repeatedRows++;
@@ -400,10 +402,12 @@ function runScore({ flags }) {
   /** The nearest enclosing declaration mast has a symbol for. A field initializer's is its class. */
   function callerOf(node) {
     for (let n = node.parent; n; n = n.parent) {
-      const key = ts.isVariableStatement(n) ? null : keyOfDecl(n);
+      const holdsNoFunction = ts.isVariableDeclaration(n) && !(n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)));
+      const key = ts.isVariableStatement(n) || holdsNoFunction ? null : keyOfDecl(n);
       if (key !== null && declared.has(key)) return key;
     }
-    return null;
+    const top = `${rel(node.getSourceFile().fileName)}:<top level>`;
+    return declared.has(top) ? top : (note('call at the top level of a file with no top-level row'), null);
   }
 
   /** member key -> the shapes declared under it, to tell an accessor pair from two members. */

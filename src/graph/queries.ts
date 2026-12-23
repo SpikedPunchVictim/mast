@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import type { Db } from './db.js';
-import { EdgeType } from './db.js';
+import { EdgeType, SymbolKind } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { declarationBehindLocalAlias, resolveInFileOrReExportChain } from './populate.js';
 import type {
@@ -278,7 +278,8 @@ export async function querySymbolByName(
     // Re-export marker rows (kind 'export', §10.1) exist only to anchor
     // RE_EXPORTS edges. Excluding them keeps signature/caller lookups
     // resolving to the real declaration — a barrel marker has no source body.
-    .where('s.kind', '!=', 'export');
+    // A file's top-level row is a caller and not a declaration (R-15).
+    .where('s.kind', 'not in', ['export', SymbolKind.MODULE]);
 
   if (filePath !== undefined) {
     q = q.where('f.path', '=', filePath);

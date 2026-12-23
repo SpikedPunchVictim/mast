@@ -1,5 +1,5 @@
 import type { Db } from '../graph/db.js';
-import type { PotentialMatch } from '../ast/types.js';
+import { FILE_TOP_LEVEL, type PotentialMatch } from '../ast/types.js';
 import { searchIdentifiers, countIdentifierMatches } from './fts.js';
 import { queryCheckerVerdicts } from '../graph/queries.js';
 
@@ -89,12 +89,13 @@ export interface VerifiedCallSite {
  * lines. The first alone misses a call far down a caller long enough to be
  * split. The call's line alone misses a decorator, which is written above the
  * member it is a call from, and would take a class's chunk for a call made in
- * one of its methods (D156).
+ * one of its methods (D156). A file's top-level code has no declaration line,
+ * and its chunks carry another name or none, so there the call's line decides.
  */
 function isCoveredBy(chunk: CandidateChunkRecord, sites: readonly VerifiedCallSite[] | undefined): boolean {
   return sites !== undefined && sites.some((site) =>
     site.caller_line === chunk.start_line ||
-    (site.caller_symbol === chunk.symbol_name && site.line >= chunk.start_line && site.line <= chunk.end_line));
+    ((site.caller_symbol === chunk.symbol_name || site.caller_symbol === FILE_TOP_LEVEL) && site.line >= chunk.start_line && site.line <= chunk.end_line));
 }
 
 export interface PotentialMatchCandidatesResult {
@@ -210,7 +211,7 @@ export async function collectPotentialMatches(
   for (const c of candidates) {
     const several = oneOf.find((site) =>
       site.file_path === c.file_path &&
-      (site.caller_line === c.start_line || (site.caller_symbol === c.chunk_symbol_name && site.line >= c.start_line && site.line <= c.end_line)));
+      (site.caller_line === c.start_line || ((site.caller_symbol === c.chunk_symbol_name || site.caller_symbol === FILE_TOP_LEVEL) && site.line >= c.start_line && site.line <= c.end_line)));
     if (several !== undefined) listedOneOf.add(several);
     // A stored one-of edge is looked at before the verdicts. The checker pass
     // judges such a call `resolves_to_queried` and its edge does not replace
@@ -231,7 +232,7 @@ export async function collectPotentialMatches(
   // the member's owner, so its chunk was never a candidate (D233).
   for (const site of oneOf) {
     if (listedOneOf.has(site)) continue;
-    matches.push({ file_path: site.file_path, line: site.caller_line, context: site.caller_symbol, reason: 'one_of_several_targets', one_of: site.one_of });
+    matches.push({ file_path: site.file_path, line: site.caller_symbol === FILE_TOP_LEVEL ? site.line : site.caller_line, context: site.caller_symbol, reason: 'one_of_several_targets', one_of: site.one_of });
   }
   return truncatedMatchCount !== undefined
     ? { matches, checkerClassifiedNonCallSite, checkerClassifiedDifferentDeclaration, truncatedMatchCount }

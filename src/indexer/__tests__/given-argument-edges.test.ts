@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { configFor, dumpGraph, editFile, expectGraphEqualsFullIndex, expectMemberTypes, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
 
 // ---------------------------------------------------------------------------
@@ -452,6 +453,7 @@ export function theConstantConstructed(a: Accessor): void { a.get(new implRef())
     });
 
     await expectCallsFromUse(dir, [
+      call(FILE_TOP_LEVEL, 'src/lib.ts:make'),
       call('theConstant', 'src/lib.ts:Accessor.get'),
       call('theConstant', 'src/types.ts:Impl.run'),
       call('theConstantConstructed', 'src/lib.ts:Accessor.get'),

@@ -667,4 +667,14 @@ export const SCENARIOS: readonly Scenario[] = [
     },
     rounds: [{ 'src/x.ts': `export class K {\n  find(): void {}\n}\n` }, { 'src/x.ts': `export class K {}\n` }],
   },
+  {
+    name: 'a call at the top level of a file is added, moved and removed, and its target is written again',
+    files: { 'src/x.ts': `export function fn(): void {}\n`, 'src/zc.ts': `import { fn } from './x.js';\nexport const one = 1;\n` },
+    rounds: [
+      { 'src/zc.ts': `import { fn } from './x.js';\nexport const one = 1;\nfn();\n` },
+      { 'src/x.ts': `export const before = 0;\nexport function fn(): void {}\n` },
+      { 'src/zc.ts': `import { fn } from './x.js';\n\n\nfn();\nexport const one = 1;\n` },
+      { 'src/zc.ts': `import { fn } from './x.js';\nexport const one = 1;\n` },
+    ],
+  },
 ];

@@ -33,6 +33,11 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Added
 
+- **Calls made at the top level of a file have a caller.** Code outside every function and class,
+  such as `registerThing(...)` as a statement or `export const x = make(...)`, was only ever a possible
+  match. `mast_callers` and `mast_rename_impact` now list it as a verified caller named `<top level>`,
+  with the file and line. On vscode this adds about 13,000 callers; `registerSingleton` went from 5 to
+  444. A file that calls one function many times there is listed once.
 - **One server answers for every git worktree of a repository.** Every MCP tool takes an optional
   `root`, the path of a worktree, and answers from that worktree's own index. Another repository's
   path is refused. `mast_status` reports `project_root` and `watch_mode`.

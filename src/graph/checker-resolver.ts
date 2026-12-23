@@ -1,7 +1,7 @@
 import { resolve, sep, dirname } from 'node:path';
 import ts from 'typescript';
 import fg from 'fast-glob';
-import type { Db } from './db.js';
+import { SymbolKind, type Db } from './db.js';
 import type { ChunkStore } from '../store/sqliteChunkStore.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { withLock } from '../store/lock.js';
@@ -607,7 +607,7 @@ export async function runCheckerPass(
       .selectFrom('symbols as s')
       .innerJoin('files as f', 'f.id', 's.file_id')
       .select(['s.id', 's.name', 'f.path as file_path', 's.line'])
-      .where('s.kind', '!=', 'export')
+      .where('s.kind', 'not in', ['export', SymbolKind.MODULE])
       .execute();
 
     // A file named by two projects is given to the deeper. `ownedFiles` is what

@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { configFor, dumpGraph, dumpStoredRows, editFile, expectGraphEqualsFullIndex, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
 
 // ---------------------------------------------------------------------------
@@ -199,7 +200,12 @@ describe('a call of a constant set to a method bound to its own value', () => {
     writeFiles(dir, { 'src/types.ts': TYPES, 'src/lib.ts': LIB });
     await indexFull(dir);
 
-    expect(await callsFrom(dir, 'src/lib.ts')).toEqual([call('src/lib.ts:here', RUN), call('src/lib.ts:hereHidden', RUN)]);
+    expect(await callsFrom(dir, 'src/lib.ts')).toEqual([
+      call(`src/lib.ts:${FILE_TOP_LEVEL}`, 'src/types.ts:Dual'),
+      call(`src/lib.ts:${FILE_TOP_LEVEL}`, 'src/types.ts:Twin'),
+      call('src/lib.ts:here', RUN),
+      call('src/lib.ts:hereHidden', RUN),
+    ]);
   });
 
   it('reads the constant where the name is from: behind a star, and not past a name the module has', async () => {
