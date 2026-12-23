@@ -106,6 +106,27 @@ interface ChunkMatchCandidate {
 }
 
 /**
+ * The query behind {@link matchToken}. The names are matched in an index of
+ * their own, and only the rows that match are read. A `chunks` row holds its
+ * source text, so matching in the table read all of it: 48 ms for each term on
+ * n8n, and 1.5 s when the pages were not in memory.
+ */
+export function chunksNamed(db: Db, token: string) {
+  const lower = token.toLowerCase();
+  const likePattern = `%.${escapeLikeToken(lower)}`;
+  return db
+    .selectFrom('chunks')
+    .select(['chunk_id', 'symbol_name', 'chunk_type', 'parent_symbol', 'file_path', 'language'])
+    // NOTE: the doubled backslash below is JS template-literal escaping for a
+    // SINGLE literal backslash in the resulting SQL text (`ESCAPE '\'`) — a
+    // lone `\'` here would be parsed by JS as an escaped quote, silently
+    // dropping the backslash and producing invalid SQL (`ESCAPE ''`).
+    .where(sql<SqlBool>`chunks.rowid IN (
+      SELECT rowid FROM chunks WHERE symbol_name IS NOT NULL
+        AND (LOWER(symbol_name) = ${lower} OR LOWER(symbol_name) LIKE ${likePattern} ESCAPE '\\'))`);
+}
+
+/**
  * Query `chunks` for every row whose `symbol_name` equals `token`
  * case-insensitively (full-name match) OR whose `symbol_name` ends with
  * `.` + `token` case-insensitively (segment match — the only chunk type with
@@ -119,18 +140,7 @@ interface ChunkMatchCandidate {
  */
 async function matchToken(db: Db, token: string): Promise<ChunkMatchCandidate[]> {
   const lower = token.toLowerCase();
-  const likePattern = `%.${escapeLikeToken(lower)}`;
-
-  const rows = await db
-    .selectFrom('chunks')
-    .select(['chunk_id', 'symbol_name', 'chunk_type', 'parent_symbol', 'file_path', 'language'])
-    .where('symbol_name', 'is not', null)
-    // NOTE: the doubled backslash below is JS template-literal escaping for a
-    // SINGLE literal backslash in the resulting SQL text (`ESCAPE '\'`) — a
-    // lone `\'` here would be parsed by JS as an escaped quote, silently
-    // dropping the backslash and producing invalid SQL (`ESCAPE ''`).
-    .where(sql<SqlBool>`(LOWER(symbol_name) = ${lower} OR LOWER(symbol_name) LIKE ${likePattern} ESCAPE '\\')`)
-    .execute();
+  const rows = await chunksNamed(db, token).execute();
 
   // `WHERE symbol_name IS NOT NULL` guarantees no row here has a null
   // symbol_name, but Kysely's column type (`string | null`, per the schema)

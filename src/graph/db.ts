@@ -616,6 +616,7 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chunks_file_path ON chunks(file_path);
+CREATE INDEX IF NOT EXISTS idx_chunks_symbol_name ON chunks(symbol_name);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
   content,
