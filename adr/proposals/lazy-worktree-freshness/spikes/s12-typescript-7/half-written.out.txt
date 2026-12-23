@@ -1,0 +1,3 @@
+config errors []
+pairs in that file: before 61 after 21
+TypeScript 7 {"files":1703,"calls":53106,"answered":30783,"pairs":23908,"ms":{"start":2,"program":168,"calls":2388,"edit: program":21,"edit: that file":6,"edit: every file":1748},"nodeRssMb":483,"nodePeakMb":461}

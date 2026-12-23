@@ -1,0 +1,3 @@
+1 worktrees: compiler 1098 MB, this process 788 MB, 10.3 s in all, 66938 calls answered in the last
+2 worktrees: compiler 1739 MB, this process 641 MB, 20.3 s in all, 66938 calls answered in the last
+5 worktrees: compiler 1442 MB, this process 316 MB, 64.1 s in all, 66938 calls answered in the last

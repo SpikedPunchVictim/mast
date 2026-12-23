@@ -1,0 +1,3 @@
+{ "prefix": "src/vs/", "configName": "src/spike.tsconfig.json",
+  "json": { "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "moduleDetection": "legacy", "experimentalDecorators": true, "strict": true, "exactOptionalPropertyTypes": false, "useUnknownInCatchVariables": false, "target": "ES2024", "useDefineForClassFields": false, "skipLibCheck": true, "types": [],
+    "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"] }, "files": ["vs/base/common/event.ts"] } }

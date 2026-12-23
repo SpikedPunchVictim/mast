@@ -1,0 +1,7 @@
+// Usage: node compare.mjs <graph.db> <prefix> <ts5.json> <ts7.json>: the pairs each engine gives, against each other and against mast's stored call links.
+import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
+const [db, prefix, a, b] = process.argv.slice(2); const five = new Set(JSON.parse(readFileSync(a, 'utf8'))), seven = new Set(JSON.parse(readFileSync(b, 'utf8')));
+const mast = new Set(JSON.parse(execFileSync('sqlite3', ['-json', db, `select distinct fa.path||':'||a.name||' => '||fb.path||':'||b.name k from edges e join symbols a on a.id=e.from_id join files fa on fa.id=a.file_id join symbols b on b.id=e.to_id join files fb on fb.id=b.file_id where e.edge_type='POTENTIAL_CALL' and fa.path like '${prefix}%'`], { maxBuffer: 1 << 30 })).map((r) => r.k));
+const minus = (x, y) => [...x].filter((k) => !y.has(k)); const show = (name, l) => console.log(`${name}: ${l.length}`, l.filter((_, i) => i % Math.max(1, Math.floor(l.length / 5)) === 0).slice(0, 5));
+console.log({ five: five.size, seven: seven.size, mast: mast.size, mastAndSeven: minus(mast, new Set(minus(mast, seven))).length, mastAndFive: minus(mast, new Set(minus(mast, five))).length });
+show('only TypeScript 5', minus(five, seven)); show('only TypeScript 7', minus(seven, five)); show('TypeScript 7 has, mast lacks', minus(seven, mast)); show('mast has, TypeScript 7 lacks', minus(mast, seven));

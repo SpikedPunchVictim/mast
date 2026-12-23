@@ -41,7 +41,9 @@ describe('runIndex phase timing', () => {
     // The phases must tile the run. An unmeasured region is exactly where a super-linear
     // cost could hide from the very instrument built to find it — the A4-MAT-3 lesson
     // applied to timing rather than to interruptions.
-    for (let i = 0; i < 12; i++) {
+    // Enough files that a pause of a few milliseconds on a busy machine stays a small
+    // share: with 12 the whole run took 60 ms, and one pause failed it (T-18).
+    for (let i = 0; i < 300; i++) {
       writeFileSync(join(dir, `f${i}.ts`), `export function f${i}(): number { return ${i}; }\n`);
     }
     const config = resolveConfig({ projectRoot: dir });

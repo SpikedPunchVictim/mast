@@ -1,0 +1,4 @@
+{ "prefix": "packages/cli/src/", "configName": "packages/cli/spike.tsconfig.json", "workspace": true,
+  "json": { "compilerOptions": { "strict": true, "strictFunctionTypes": false, "strictPropertyInitialization": false, "useUnknownInCatchVariables": false, "experimentalDecorators": true, "emitDecoratorMetadata": true, "esModuleInterop": true, "resolveJsonModule": true, "skipLibCheck": true,
+    "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "lib": ["es2023", "dom"], "types": [],
+    "paths": { "@/*": ["./src/*"] } }, "files": ["src/index.ts"] } }

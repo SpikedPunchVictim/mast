@@ -1,0 +1,43 @@
+== vscode src/vs, TypeScript 7
+config errors []
+TypeScript 7 {"files":8289,"calls":780940,"answered":584531,"pairs":330199,"ms":{"start":4,"program":2409,"calls":88386,"edit: program":110,"edit: that file":13,"edit: every file":63973},"nodeRssMb":474,"nodePeakMb":1704}
+peak memory of the process and its children: 2942 MB, exit 0
+== vscode src/vs, TypeScript 5
+config errors []
+TypeScript 5 {"files":8289,"calls":780940,"answered":584571,"pairs":330195,"ms":{"program":8330,"calls":72732,"edit: program":55653,"edit: that file":145,"edit: every file":221844},"nodeRssMb":1481,"nodePeakMb":4350}
+peak memory of the process and its children: 4287 MB, exit 0
+{
+  five: 330195,
+  seven: 330199,
+  mast: 304676,
+  mastAndSeven: 301924,
+  mastAndFive: 301911
+}
+only TypeScript 5: 224 [
+  'src/vs/base/browser/markdownRenderer.ts:activateLink => src/vs/base/browser/mouseEvent.ts:StandardMouseEvent.preventDefault',
+  'src/vs/platform/agentHost/test/node/e2e/harness/capiReplayProxy.ts:CapiReplayProxy._findMatchingTurnIndex => src/vs/platform/agentHost/test/node/e2e/harness/capiWireCodec.ts:summarizeResponsesRequest',
+  'src/vs/workbench/contrib/chat/browser/aiCustomization/copilotConnectorTools.ts:CopilotConnectorToolsContribution.update => src/vs/workbench/contrib/chat/browser/aiCustomization/copilotConnectorTools.ts:SuggestConnectorTool.getToolData',
+  'src/vs/workbench/contrib/search/browser/searchActionsTopBar.ts:collapseDeepestExpandedLevel => src/vs/workbench/contrib/search/browser/searchTreeModel/searchTreeCommon.ts:ISearchTreeMatch.parent',
+  'src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts:TerminalTaskSystem._cleanupTaskTracking => src/vs/workbench/contrib/tasks/common/tasks.ts:ContributedTask.getMapKey'
+]
+only TypeScript 7: 228 [
+  'src/vs/base/browser/markdownRenderer.ts:activateLink => src/vs/base/browser/keyboardEvent.ts:StandardKeyboardEvent.preventDefault',
+  'src/vs/platform/contextkey/common/contextkey.ts:expressionsAreEqualWithConstantSubstitution => src/vs/platform/contextkey/common/contextkey.ts:ContextKeyFalseExpr.substituteConstants',
+  'src/vs/workbench/contrib/chat/browser/aiCustomization/aiCustomizationDiscoveryPage.ts:AICustomizationDiscoveryPage.updateDescription => src/vs/base/browser/keyboardEvent.ts:IKeyboardEvent.preventDefault',
+  'src/vs/workbench/contrib/remoteCodingAgents/common/remoteCodingAgentsService.ts:RemoteCodingAgentsService.registerAgent => src/vs/platform/contextkey/common/contextkey.ts:ContextKeyFalseExpr.keys',
+  'src/vs/workbench/contrib/tasks/browser/taskQuickPick.ts:TaskQuickPick._dedupeConfiguredAndRecent => src/vs/workbench/contrib/tasks/common/tasks.ts:CommonTask.getWorkspaceFolder'
+]
+TypeScript 7 has, mast lacks: 28275 [
+  'src/vs/base/browser/animationSync.ts:disposeUnregisterWindowListenerIfUnused => src/vs/base/common/lifecycle.ts:IDisposable.dispose',
+  'src/vs/platform/agentHost/node/copilot/copilotAgent.ts:CopilotAgent._resolveMcpRequestChatContext => src/vs/platform/agentHost/common/agent.ts:IAgentChatOwnerRef.get',
+  'src/vs/workbench/browser/parts/editor/editorGroupView.ts:EditorGroupView.canDispose => src/vs/workbench/common/editor/editorGroupModel.ts:EditorGroupModel.contains',
+  'src/vs/workbench/contrib/chat/common/model/chatSessionStore.ts:ChatSessionStore.writeSession => src/vs/workbench/contrib/chat/common/model/objectMutationLog.ts:ObjectMutationLog.write',
+  'src/vs/workbench/contrib/sessions/browser/agentsView/agentsChatPartContribution.ts:EditorWindowChatPartService._activate => src/vs/workbench/browser/editor.ts:IEditorPaneRegistry.registerEditorPane'
+]
+mast has, TypeScript 7 lacks: 2752 [
+  'src/vs/base/browser/cssValue.ts:asCSSUrl => src/vs/base/browser/cssValue.ts:inline',
+  'src/vs/platform/agentHost/node/copilot/copilotAgentSession.ts:CopilotAgentSession._subscribeForInstructionsCollectedTelemetry => src/vs/platform/agentHost/node/copilot/copilotSessionWrapper.ts:CopilotSessionWrapper.onUserMessage',
+  'src/vs/workbench/browser/actions/layoutActions.ts:ZenHideEditorTabsAction.constructor => src/vs/platform/contextkey/common/contextkey.ts:ContextKeyNotExpr.negate',
+  'src/vs/workbench/contrib/chat/browser/widget/chatListWidget.ts:ChatListWidget.constructor => src/vs/base/browser/ui/tree/abstractTree.ts:AbstractTree.onDidScroll',
+  'src/vs/workbench/contrib/scm/browser/scmRepositoriesViewPane.ts:SCMRepositoriesViewPane.onTreeContextMenu => src/vs/base/common/actions.ts:ActionRunner.onWillRun'
+]

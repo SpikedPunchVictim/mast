@@ -1,0 +1,35 @@
+{
+ "prefix": "packages/cli/src/",
+ "configName": "packages/cli/spike.tsconfig.json",
+ "workspace": true,
+ "json": {
+  "compilerOptions": {
+   "strict": true,
+   "strictFunctionTypes": false,
+   "strictPropertyInitialization": false,
+   "useUnknownInCatchVariables": false,
+   "experimentalDecorators": true,
+   "emitDecoratorMetadata": true,
+   "esModuleInterop": true,
+   "resolveJsonModule": true,
+   "skipLibCheck": true,
+   "target": "es2021",
+   "module": "commonjs",
+   "moduleResolution": "node",
+   "lib": [
+    "es2023",
+    "dom"
+   ],
+   "types": [],
+   "paths": {
+    "@/*": [
+     "src/*"
+    ]
+   },
+   "baseUrl": "."
+  },
+  "files": [
+   "src/index.ts"
+  ]
+ }
+}
