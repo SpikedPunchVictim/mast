@@ -56,5 +56,12 @@ the Node process as well. **20 worktrees do not fit; one at a time does.**
 
 ## Not measured
 
-A package with its `node_modules` installed; all of n8n in one run, where today's `--checker` ran out
-of memory; other platforms; and links written into a real index.
+A package with its `node_modules` installed; other platforms; and links written into a real index.
+
+## Added 2026-12-23: all of n8n, and building mast
+
+- All of n8n's packages as one program (`n8n-all.json`, `n8n-all.out.txt`): 13,384 files, 280,188 calls, 3.2 s to
+  load, 26.4 s to ask, 2.0 GB at most for both processes. This file first said that today's `--checker` runs
+  out of memory on n8n. It did until D153 was fixed.
+- `tsc` of 7.1.2 builds mast in 0.3 s against 3.9 s. Every JavaScript file is identical; three `.d.ts` files and
+  the source maps are not.
