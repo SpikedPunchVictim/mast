@@ -6,10 +6,13 @@ MCP tools on their own repository. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Ids in parentheses, such as (D215), are rows of `docs/defects/LEDGER.md`, which says what was
-wrong and what output it gave. The index schema is versioned apart from the package, and only
-0.5.0 changed it (see below).
+wrong and what output it gave. The index schema is versioned apart from the package, and 0.5.0
+and 1.0.0 change it.
 
 ## [Unreleased]
+
+**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.5.0: each file is
+now stored with its size, its content hash and the time of its last status change.
 
 ### Changed
 
@@ -77,7 +80,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
   before the files that call it are resolved again, and until every changed file was written
   nothing recorded which those were. A run killed in between, such as when a session ended during
   a large catch-up, left callers missing for good with no sign of it; a query during that time
-  could miss them too. They are now recorded first (D327).
+  could miss them too. They are now recorded first (D327), also by a full `mast index` over an
+  existing index, which lost every call this way (D328).
+- **An edit that keeps a file's size and modified time is noticed.** mast now also compares the
+  time of the last status change, which no program can set back, and reads the file when only
+  that differs. A `chmod` is therefore not taken for an edit.
 - **A call through a member is not lost while other files wait to be resolved again.** Changing a
   file dropped the types unchanged files store about it (`engine: Engine`), and the parents their
   classes name in it (`extends Engine`), until each was parsed again. After a large change, a

@@ -1,10 +1,11 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { extractFile } from '../ast/extract.js';
 import { populateFile, withBoundedWriteWait } from '../graph/populate.js';
 import { isRetryableBusySnapshot } from '../graph/busy.js';
+import { ctimeToStore, hasChanged, readDiskStamp, type DiskStamp } from '../store/file-stamp.js';
 import { isStateDirOutsideWorktree, stateDirOutsideWorktreeMessage } from '../store/worktree.js';
 import {
   newEdgeRepairMemo,
@@ -88,16 +89,16 @@ export async function findStaleFiles(
 
   const rows = await db
     .selectFrom('files')
-    .select(['path', 'mtime'])
+    .select(['path', 'mtime', 'ctime', 'size', 'content_hash'])
     .where('path', 'in', filePaths)
     .execute();
 
   const stale = new Set<string>();
   for (const row of rows) {
     try {
-      const stat = statSync(join(config.resolved_project_root, row.path));
+      const absPath = join(config.resolved_project_root, row.path);
       // Different, not newer: a replacement can carry an older mtime (D323).
-      if (stat.mtimeMs / 1_000 !== row.mtime) stale.add(row.path);
+      if (hasChanged(absPath, readDiskStamp(absPath), row)) stale.add(row.path);
     } catch {
       // File deleted/renamed since indexing — coordinates are definitely
       // untrustworthy, flag rather than silently omit.
@@ -178,17 +179,20 @@ export async function checkAndRefreshIfStale(
   options: StalenessCheckOptions = {},
 ): Promise<StalenessCheckResult> {
   const absPath = join(config.resolved_project_root, filePath);
-  let diskMtime: number;
+  let disk: DiskStamp;
   try {
-    const stat = statSync(absPath);
-    diskMtime = stat.mtimeMs / 1_000;
+    disk = readDiskStamp(absPath);
   } catch {
     // File deleted — nothing to refresh; callers handle missing results.
     return { refreshed: false, busy: false };
   }
 
   // Different, not newer: a replacement can carry an older mtime (D323).
-  if (diskMtime === storedMtime) return { refreshed: false, busy: false };
+  if (disk.mtime === storedMtime) {
+    const stored = await db.selectFrom('files').select(['mtime', 'ctime', 'size', 'content_hash']).where('path', '=', filePath).executeTakeFirst();
+    if (stored === undefined || !hasChanged(absPath, disk, stored)) return { refreshed: false, busy: false };
+  }
+  const ctime = ctimeToStore(disk);
 
   // A worktree writes only its own index (D279). This path bypasses `runIndex` —
   // it writes through `populateFile` directly — so it needs its own guard, or a
@@ -246,7 +250,10 @@ export async function checkAndRefreshIfStale(
       const { written } = await populateFileImpl(db, {
         filePath,
         language: result.language,
-        mtime: diskMtime,
+        mtime: disk.mtime,
+        ctime,
+        size: result.size,
+        contentHash: result.contentHash,
         chunks: result.chunks,
         imports: result.imports,
         symbols: result.symbols,

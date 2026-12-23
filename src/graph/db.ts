@@ -28,6 +28,11 @@ interface FilesTable {
   readonly path: string;
   readonly language: string;
   readonly mtime: number;
+  /** Null when it was too recent to trust: the next check compares the content. */
+  readonly ctime: ColumnType<number | null, number | null | undefined, number | null>;
+  readonly size: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Git blob id of the bytes this row was made from. */
+  readonly content_hash: ColumnType<string | null, string | null | undefined, string | null>;
   /**
    * Inclusive bounds of the contiguous `chunk_fts` rowid block this file owns:
    * `0` and `-1` when the file has no rows there, NULL when the row was
@@ -469,7 +474,10 @@ CREATE TABLE IF NOT EXISTS files (
   chunk_fts_hi INTEGER,
   ident_fts_lo INTEGER,
   ident_fts_hi INTEGER,
-  written_by   TEXT
+  written_by   TEXT,
+  ctime        REAL,
+  size         INTEGER,
+  content_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -860,6 +868,10 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
     // The schema version that wrote the row (D142). No default: a row from
     // before the column, or from a mast that does not know it, stays NULL.
     ['written_by', 'ALTER TABLE files ADD COLUMN written_by TEXT'],
+    // What the file was when it was read (schema 1.5.0, `store/file-stamp.ts`).
+    ['ctime', 'ALTER TABLE files ADD COLUMN ctime REAL'],
+    ['size', 'ALTER TABLE files ADD COLUMN size INTEGER'],
+    ['content_hash', 'ALTER TABLE files ADD COLUMN content_hash TEXT'],
   ] as const) {
     if (!fileColumns.has(name)) sqlite.exec(ddl);
   }

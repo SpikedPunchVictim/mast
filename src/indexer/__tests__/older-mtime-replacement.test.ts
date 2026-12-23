@@ -112,6 +112,8 @@ describe('a file replaced by different content with an older mtime (D323)', () =
 
   it('keeps a newer stamp that a concurrent refresh wrote for content this run found unchanged', async () => {
     const path = join(dir, TARGET);
+    // Other bytes with the same chunks: equal bytes are not parsed at all.
+    writeFileSync(path, `${OLD}\n`);
     const newer = statSync(path).mtimeMs / 1_000 + 20;
     utimesSync(path, newer - 10, newer - 10);
 

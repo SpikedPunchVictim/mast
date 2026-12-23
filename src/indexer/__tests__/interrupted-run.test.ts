@@ -60,3 +60,62 @@ describe('an incremental run stopped after its first batch of writes', () => {
     await expectGraphEqualsFullIndex(dir);
   });
 });
+
+describe('a full run stopped after its first batch of writes over an existing index', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = makeProject('interrupted-full-run');
+    writeFiles(dir, {
+      'src/a.ts': `export function fn(): number { return 1; }\n`,
+      'src/zcaller.ts': `import { fn } from './a.js';\nexport function use(): void { fn(); }\n`,
+      ...Object.fromEntries(FILLERS.map((path) => [path, 'export const v = 1;\n'])),
+    });
+    await indexFull(dir);
+
+    await expect(
+      runIndex(configFor(dir), {
+        incremental: false,
+        parallelExtractor: null,
+        onProgress: (done, total) => {
+          if (done === total) throw new Error('stopped');
+        },
+      }),
+    ).rejects.toThrow('stopped');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('has every file on the waiting list', async () => {
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      expect(await listPendingEdgeRepairs(db)).toHaveLength(FILLERS.length + 2);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('is made good by the next incremental run', async () => {
+    await indexIncremental(dir);
+
+    await expectGraphEqualsFullIndex(dir);
+  });
+});
+
+it('a full run that ends leaves no file waiting', async () => {
+  const dir = makeProject('finished-full-run');
+  try {
+    writeFiles(dir, { 'src/a.ts': 'export function fn(): void {}\n', 'src/b.ts': `import { fn } from './a.js';\nfn();\n` });
+    await indexFull(dir);
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      expect(await listPendingEdgeRepairs(db)).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

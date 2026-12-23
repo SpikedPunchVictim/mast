@@ -1,17 +1,15 @@
 import fg from 'fast-glob';
-import { statSync } from 'node:fs';
+import { readDiskStamp, type DiskStamp } from '../store/file-stamp.js';
 import { join, resolve } from 'node:path';
 import type { MastConfig } from '../ast/types.js';
 import { stateDirBelowRoot, walkPatterns } from './scope.js';
 import { UserError } from '../user-error.js';
 
-export interface FileEntry {
+export interface FileEntry extends DiskStamp {
   /** Absolute path to the file. */
   readonly path: string;
   /** Relative path from project root (used as the stored `file_path`). */
   readonly relativePath: string;
-  /** File mtime in unix seconds. */
-  readonly mtime: number;
 }
 
 /**
@@ -120,14 +118,14 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   const entries: FileEntry[] = [];
   for (const absPath of paths) {
     try {
-      const stat = statSync(absPath);
+      const stamp = readDiskStamp(absPath);
       const relativePath = absPath
         .slice(config.project_root.length)
         .replace(/^\//, '');
       entries.push({
         path: absPath,
         relativePath,
-        mtime: stat.mtimeMs / 1_000,
+        ...stamp,
       });
     } catch {
       // File disappeared between glob and stat — skip silently.

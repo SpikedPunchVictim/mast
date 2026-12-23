@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import type { ResolvedConfig } from '../store/config.js';
@@ -20,9 +20,11 @@ import {
   removeCheckerResults,
   type FileEdgeData,
 } from '../graph/populate.js';
-import { markEdgeRepairsPending } from '../graph/importer-repair.js';
+import { clearEdgeRepairsPending, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
-import { extractFile } from '../ast/extract.js';
+import { extractFile, type ExtractResult } from '../ast/extract.js';
+import { seedFromMainCheckout } from '../store/seed.js';
+import { ctimeToStore, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
 import { MIN_FILES_FOR_THREADS, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
 import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
@@ -234,8 +236,8 @@ export const BACKGROUND_EDGE_REPAIR_BUDGET_MS = 2_000;
 const THREAD_READ_AHEAD = 64;
 
 /**
- * Fresh best-effort mtime read (seconds), used wherever a value written to
- * `files.mtime` or `file_manifest.json` must reflect disk state as observed
+ * Fresh best-effort read of a file's stamp, used wherever a value written to
+ * its `files` row or `file_manifest.json` must reflect disk state as observed
  * at READ time rather than at walk time (F1/F12 — see the WHY-comments in
  * {@link runIndex} for why the two can diverge once `structure.lock` no
  * longer spans the whole run). Two call sites, two different reasons: the
@@ -243,16 +245,26 @@ const THREAD_READ_AHEAD = 64;
  * be newer than the content it accompanies (F12 invariant 1); the final
  * manifest phase calls this with no accompanying content read at all, purely
  * for `file_manifest.json` bookkeeping (see invariant 1's note on why that
- * one doesn't need the same fix). Falls back to `fallbackSeconds` if the file
+ * one doesn't need the same fix). Falls back to `walked` if the file
  * has vanished since it was walked — mirrors `walkProject`'s own
  * best-effort disappearance handling (walker.ts).
  */
-function statMtimeSecondsOrFallback(absPath: string, fallbackSeconds: number): number {
+function readStampOr(entry: FileEntry): DiskStamp {
   try {
-    return statSync(absPath).mtimeMs / 1_000;
+    return readDiskStamp(entry.path);
   } catch {
-    return fallbackSeconds;
+    return entry;
   }
+}
+
+/** The part of a stamp a `files` row takes from `stat`; its size and hash come from the bytes. */
+interface RowStamp {
+  readonly mtime: number;
+  readonly ctime: number | null;
+}
+
+function rowStamp(disk: DiskStamp): RowStamp {
+  return { mtime: disk.mtime, ctime: ctimeToStore(disk) };
 }
 
 /**
@@ -375,12 +387,14 @@ async function runIndexCounted(
   // adr/proposals/schema-rebuild/PROPOSAL.md, design 3. `mast serve` checks at
   // startup; a git hook's incremental run is often first after an upgrade, and
   // without this it kept the old graph under the new version (D113).
+  if (requested.incremental) seedFromMainCheckout(config);
   const stamp = readIndexStamp(config.resolved_state_dir);
   if (stamp.kind === 'newer') throw new NewerIndexError(config.resolved_state_dir, stamp.meta.schema_version);
   const mustEmpty = stamp.kind === 'older' || stamp.kind === 'unreadable';
   // No stamp means no run ever finished here. The files such a run did write
   // would be skipped as unchanged and never reach the edge pass (D137).
-  const options: IndexOptions = stamp.kind === 'current' ? requested : { ...requested, incremental: false };
+  const overFinishedIndex = stamp.kind === 'current';
+  const options: IndexOptions = overFinishedIndex ? requested : { ...requested, incremental: false };
 
   const lockOptions = {
     // The same 5 s in all, asked often: a server finishing its waiting files
@@ -483,6 +497,10 @@ async function runIndexCounted(
 
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
     if (options.incremental) await rememberAndRecord(deleted);
+    // A full run cuts every edge and puts them back at its end. Over an index
+    // that has them, that is recorded for all files at once, for the same two
+    // reasons (D328). Without a stamp the next run is full whatever happens.
+    else if (overFinishedIndex) await markAllUnannounced(db);
     // A file that is gone changes what calls resolve to as much as one that
     // was edited. Counted before the delete, whose cascade takes some of them.
     if (deleted.length > 0) countCheckerResultsRemoved(await removeCheckerResults(db));
@@ -523,7 +541,7 @@ async function runIndexCounted(
   // Read on a full run too: these are the stamps this run looked at, which is
   // what lets a write replace a row with an older-stamped file (D323).
   const rows = new Map(
-    (await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute()).map((r) => [r.path, r]),
+    (await db.selectFrom('files').select(['path', 'mtime', 'ctime', 'size', 'content_hash', 'written_by']).execute()).map((r) => [r.path, r]),
   );
   let toIndex: FileEntry[];
   if (options.incremental) {
@@ -534,9 +552,29 @@ async function runIndexCounted(
       // A row another schema version wrote is behind whatever its mtime says:
       // a running server of that version refreshes a file in its own shape
       // and leaves `index.json` alone (D142).
-      return row === undefined || e.mtime !== row.mtime || row.written_by !== CURRENT_SCHEMA_VERSION;
+      return row === undefined || !sameStamp(e, row) || row.written_by !== CURRENT_SCHEMA_VERSION;
     });
-    toIndex = [...stale, ...added, ...behindOrMissing];
+    // A file that holds the bytes its row was made from needs a new stamp and
+    // nothing else: a checkout that went away and back, a `touch`, a `chmod`.
+    const moved = [...stale, ...added, ...behindOrMissing];
+    const restamped: { readonly path: string; readonly stamp: RowStamp; readonly content_hash: string; readonly size: number }[] = [];
+    toIndex = moved.filter((e) => {
+      const row = rows.get(e.relativePath);
+      if (row === undefined || row.written_by !== CURRENT_SCHEMA_VERSION) return true;
+      // Read before the content, so it cannot be newer than what was compared.
+      const disk = readStampOr(e);
+      if (row.content_hash === null || !hasStoredContent(e.path, row)) return true;
+      restamped.push({ path: e.relativePath, stamp: rowStamp(disk), content_hash: row.content_hash, size: disk.size });
+      return false;
+    });
+    if (restamped.length > 0) {
+      await withLock(config.resolved_state_dir, 'structure', lockOptions, () => db.transaction().execute(async (trx) => {
+        for (const { path, stamp, content_hash, size } of restamped) {
+          // Only the row that was compared: another writer may have replaced it since.
+          await trx.updateTable('files').set({ ...stamp, size }).where('path', '=', path).where('content_hash', '=', content_hash).execute();
+        }
+      }));
+    }
   } else {
     toIndex = currentFiles;
   }
@@ -573,7 +611,7 @@ async function runIndexCounted(
   // F1: `structure.lock` now wraps only the write half of each batch (below),
   // not the parse phase and not the whole loop — see the runIndex WHY-comment.
   const LANCE_BATCH = 16;
-  type ParsedItem = { entry: FileEntry; result: ReturnType<typeof extractFile>; mtime: number };
+  type ParsedItem = { entry: FileEntry; result: ExtractResult; stamp: RowStamp };
   const edgeDataByFile = new Map<string, ReturnType<typeof extractFile>>();
 
   // Phase accumulators. Summed across batches rather than sampled, because the parse/write
@@ -588,7 +626,7 @@ async function runIndexCounted(
   // below: an edit that lands while the result waits leaves an older stamp, and
   // the next run sees it.
   const ahead = toIndex.length >= MIN_FILES_FOR_THREADS ? threads : null;
-  const started = new Map<string, { readonly mtime: number; readonly outcome: Promise<ExtractOutcome> }>();
+  const started = new Map<string, { readonly stamp: RowStamp; readonly outcome: Promise<ExtractOutcome> }>();
 
   for (let i = 0; i < toIndex.length; i += LANCE_BATCH) {
     const batch = toIndex.slice(i, i + LANCE_BATCH);
@@ -596,8 +634,8 @@ async function runIndexCounted(
     if (ahead !== null) {
       for (const entry of toIndex.slice(i, i + THREAD_READ_AHEAD)) {
         if (started.has(entry.relativePath)) continue;
-        const mtime = statMtimeSecondsOrFallback(entry.path, entry.mtime);
-        started.set(entry.relativePath, { mtime, outcome: extractInThread(ahead, entry.path) });
+        const stamp = rowStamp(readStampOr(entry));
+        started.set(entry.relativePath, { stamp, outcome: extractInThread(ahead, entry.path) });
       }
     }
 
@@ -608,7 +646,7 @@ async function runIndexCounted(
     // Files the stability skip passed over, with the stamp their parse was
     // read at. Nothing is re-written for them, but the stamp still has to move
     // — see the `UPDATE` in the write phase below (D072).
-    const stable: { readonly relativePath: string; readonly mtime: number }[] = [];
+    const stable: { readonly relativePath: string; readonly stamp: RowStamp; readonly result: ExtractResult }[] = [];
     for (const entry of batch) {
       try {
         // F12: stat IMMEDIATELY BEFORE doExtract, not after — mirrors
@@ -622,7 +660,7 @@ async function runIndexCounted(
         // take structure.lock.
         const inThread = started.get(entry.relativePath);
         started.delete(entry.relativePath);
-        const preParseMtime = inThread?.mtime ?? statMtimeSecondsOrFallback(entry.path, entry.mtime);
+        const stamp = inThread?.stamp ?? rowStamp(readStampOr(entry));
         const result = inThread !== undefined
           ? settled(await inThread.outcome)
           : doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
@@ -632,9 +670,9 @@ async function runIndexCounted(
         // check is conservative and bails to a full rewrite on any doubt.
         if (options.incremental && await isFileUnchanged(db, chunkStore, entry.relativePath, result)) {
           filesStable++;
-          stable.push({ relativePath: entry.relativePath, mtime: preParseMtime });
+          stable.push({ relativePath: entry.relativePath, stamp, result });
         } else {
-          parsed.push({ entry, result, mtime: preParseMtime });
+          parsed.push({ entry, result, stamp });
           // `filesIndexed` / `chunksAdded` are NOT incremented here. Both are
           // counted in the write loop below, once `populateFile` reports the
           // write actually landed — see D038.
@@ -685,8 +723,8 @@ async function runIndexCounted(
       if (options.incremental) {
         await rememberAndRecord(parsed.map((item) => item.entry.relativePath));
       }
-      for (const { entry, result, mtime } of parsed) {
-        // `mtime` is the PRE-parse stamp captured in the parse loop above
+      for (const { entry, result, stamp } of parsed) {
+        // `stamp` is the PRE-parse stamp captured in the parse loop above
         // (F12 invariant 1) — carried through untouched, NOT re-stat'd here.
         // Re-statting at this point (the prior ordering) is exactly the bug:
         // it reads disk state AFTER doExtract already read the content, so a
@@ -695,7 +733,10 @@ async function runIndexCounted(
           const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } = await populateFile(db, {
             filePath: entry.relativePath,
             language: result.language,
-            mtime,
+            mtime: stamp.mtime,
+            ctime: stamp.ctime,
+            size: result.size,
+            contentHash: result.contentHash,
             chunks: result.chunks,
             imports: result.imports,
             symbols: result.symbols,
@@ -704,7 +745,7 @@ async function runIndexCounted(
             ...populateOptions,
             replacesMtime: rows.get(entry.relativePath)?.mtime,
             // Its own edges go in only once every file is written.
-            ...(options.incremental ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
+            ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
           });
           if (!written) {
             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
@@ -742,10 +783,10 @@ async function runIndexCounted(
       // the count (D072). The condition is the same guard `populateFile` applies:
       // a concurrent JIT refresh that already stamped a newer value wins, and a row
       // still at the stamp this run looked at takes an older one (D323).
-      for (const { relativePath, mtime } of stable) {
+      for (const { relativePath, stamp: { mtime, ctime }, result } of stable) {
         await db
           .updateTable('files')
-          .set({ mtime })
+          .set({ mtime, ctime, size: result.size, content_hash: result.contentHash })
           .where('path', '=', relativePath)
           .where((eb) => eb.or([eb('mtime', '<', mtime), eb('mtime', '=', rows.get(relativePath)?.mtime ?? mtime)]))
           .execute();
@@ -815,6 +856,8 @@ async function runIndexCounted(
     filesReResolved = repaired.filesReResolved;
   } else {
     await insertGraphEdges(db, edgeData, inLock);
+    // A file this run failed on stays recorded: the edges it held into the others are gone.
+    await inLock(() => clearEdgeRepairsPending(db, edgeData.map((file) => file.filePath)));
   }
 
   phase.edges = Date.now() - edgesStart;
@@ -836,7 +879,7 @@ async function runIndexCounted(
       .filter((entry) => !failedPaths.has(entry.relativePath))
       .map((entry) => ({
         ...entry,
-        mtime: statMtimeSecondsOrFallback(entry.path, entry.mtime),
+        ...readStampOr(entry),
       }));
     const newManifest = buildManifest(freshEntries);
     writeFileSync(manifestPath, JSON.stringify(newManifest, null, 2));

@@ -4,7 +4,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import { extractFile } from '../ast/extract.js';
 import { isRetryableBusySnapshot } from '../graph/busy.js';
 import type { Db } from '../graph/db.js';
-import { listPendingEdgeRepairs } from '../graph/importer-repair.js';
+import { listPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
 import { withBoundedWriteWait } from '../graph/populate.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { withLock } from '../store/lock.js';
@@ -122,6 +122,10 @@ export interface ResolveWaitingOptions {
  * about to lose edges under the same lock, by the edges they hold, so it must
  * not look at a file whose edges are cleared and not yet back.
  *
+ * Leaves unannounced files alone (D328). While an index run writes, those are
+ * the files it has written, whose edges it puts in at its end; resolved now,
+ * against half a graph, they could get an edge the run would not remove.
+ *
  * Returns false when nothing could be done: another process has the lock or
  * the database, or the index belongs to another checkout (D279).
  */
@@ -131,13 +135,16 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
   try {
     await withLock(config.resolved_state_dir, 'structure', { maxRetries: 4, retryIntervalMs: 25, caller: 'waiting-files' }, async () => {
       started = true;
+      const unannounced = new Set(await listUnannouncedFiles(db));
+      const only = new Set((options.only ?? await listPendingEdgeRepairs(db)).filter((path) => !unannounced.has(path)));
+      if (only.size === 0) return;
       await withBoundedWriteWait(db, (conn) =>
         repairEdgesAfterWrites(conn, {
           memo: newEdgeRepairMemo(),
           written: [],
           deleted: [],
-          ...(options.only === undefined ? {} : { only: new Set(options.only) }),
-          canReResolve: (path) => existsSync(join(config.resolved_project_root, path)),
+          only,
+          canReResolve: (path) => !unannounced.has(path) && existsSync(join(config.resolved_project_root, path)),
           readRecords: (paths) => readRecords(config, paths),
           readAhead: READ_AHEAD,
           budgetMs: options.budgetMs,

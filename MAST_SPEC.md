@@ -202,8 +202,8 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 `index.json` example:
 ```json
 {
-  "schema_version": "1.4.0",
-  "index_schema_version": "1.4.0",
+  "schema_version": "1.5.0",
+  "index_schema_version": "1.5.0",
   "index_mast_version": "0.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
@@ -260,7 +260,10 @@ CREATE TABLE IF NOT EXISTS files (
   id       INTEGER PRIMARY KEY,
   path     TEXT NOT NULL UNIQUE,
   language TEXT NOT NULL,
-  mtime    REAL NOT NULL
+  mtime    REAL NOT NULL,
+  ctime    REAL,                 -- NULL when too recent to trust: the next check reads the file
+  size     INTEGER,
+  content_hash TEXT              -- git blob id of the bytes the rows were made from (since 1.5.0)
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -637,7 +640,9 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
 8. Write `file_manifest.json` with the current `{ path: mtime }` snapshot.
 9. Write/update `index.json` with `last_indexed` and `file_count`.
 
-Incremental variant: step 4 skips files where `mtime === manifest[path]`. Steps 3
+Incremental variant: step 4 skips files where `mtime === manifest[path]` and the size and
+ctime are those of the `files` row. A file that differs is read and hashed first; if it holds
+the bytes its row was made from, the row takes the new stamp and the file is not parsed. Steps 3
 (deleted file cleanup) and 8–9 always run.
 
 BM25 search is handled by the `chunk_fts` FTS5 virtual table in `graph.db`, populated
@@ -821,7 +826,7 @@ whose mark is not this version's is treated as changed: an incremental run
 queues it and does not skip it as unchanged, and `measureFreshness` counts it
 under `changed`. The refresh on a read does not look at the mark.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.4.0"`). A
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.5.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -838,7 +843,8 @@ A bump is also required when the rows written for an unchanged file change and a
 reader relies on the new ones. An old index stays readable in that case and is
 still wrong: a file is re-written only when it changes, so the rest keep what the
 old version stored. 1.4.0 is such a bump (repair relies on `reexport_aliases`
-rows, D112; `mast_signature` on `imports.aliases`).
+rows, D112; `mast_signature` on `imports.aliases`). 1.5.0 is another: a `files` row
+without a content hash cannot be compared with the file.
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -1092,8 +1098,8 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.4.0
-index_schema_version: 1.4.0
+schema_version: 1.5.0
+index_schema_version: 1.5.0
 index_mast_version: 0.6.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
@@ -1289,7 +1295,10 @@ how many files a single call's results can span:
 
 1. `fs.stat()` the `file_path`. Compare disk `mtime` against the chunk's stored
    `file_mtime`.
-2. If `disk_mtime === stored_mtime` → return the result unchanged. Fast path.
+2. If mtime, size and ctime are the stored ones → return the result unchanged. Fast path.
+   If only the ctime differs (or none is stored, because the file was written under 50 ms
+   before it was read), hash the file: the same content hash is the same file. An edit that
+   puts the mtime back is caught here, and a `chmod` is not taken for one.
 3. If they differ → the chunk is stale; an older mtime counts, since `cp -p`,
    `mv` and `tar` replace a file under one (D323). Re-index **this file
    only** (one tree-sitter parse, one `BEGIN IMMEDIATE` transactional
@@ -2165,7 +2174,7 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.4.0",
+  "schema_version": "1.5.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,
@@ -3737,13 +3746,16 @@ edge tools carry the count (§9.0).
 An incremental run puts files on that list before the write that cuts their edges
 off, in the same hold of the lock, and marks each file it writes `unannounced`
 until the files importing it have been looked for. A run that is stopped between
-two batches therefore leaves a list the next run can finish (ledger D327).
+two batches therefore leaves a list the next run can finish (ledger D327). A full
+run over a finished index records every file as `unannounced` before it writes and
+clears them at its end (D328).
 
 The three edge tools do not wait for the whole list. A file that links to `X`
 contains the name `X`, or a name `X` is re-exported under, or imports it as a
 default. Before answering about `X` a tool resolves the waiting files for which
 one of those holds, for at most 700 ms (`indexer/waiting-files.ts`), and says how
-many it left. It holds the `structure` lock while it does, because an index run
+many it left. It leaves `unannounced` files to the run that wrote them, and while
+there are any gives no count of those naming `X`. It holds the `structure` lock while it does, because an index run
 finds the files about to lose edges by the edges they hold.
 
 A read tool's query-time re-parse (§9.0) re-writes a file too, and resolves

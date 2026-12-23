@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { UserError } from '../user-error.js';
 import type { ResolvedConfig } from './config.js';
 import { canonicalPath } from './paths.js';
@@ -23,13 +23,31 @@ export function isLinkedWorktree(directory: string): boolean {
 
 /** The root of the linked worktree `directory` is in, or null when it is in none. */
 function linkedWorktreeRoot(directory: string): string | null {
+  return linkedWorktree(directory)?.root ?? null;
+}
+
+/**
+ * Where `directory`, which is in a linked worktree, is in the main checkout. Null
+ * when it is in no linked worktree, or the repository is bare and has no main
+ * checkout. The path need not exist: the main checkout may be on a branch
+ * without it.
+ */
+export function mainCheckoutPathOf(directory: string): string | null {
+  const worktree = linkedWorktree(directory);
+  if (worktree === null || basename(worktree.commonDir) !== '.git') return null;
+  return join(dirname(worktree.commonDir), relative(worktree.root, resolve(directory)));
+}
+
+function linkedWorktree(directory: string): { readonly root: string; readonly commonDir: string } | null {
   const dotGit = nearestDotGit(resolve(directory));
   if (dotGit === null || !statSync(dotGit).isFile()) return null;
   const gitdir = GITDIR_LINE.exec(readFileSync(dotGit, 'utf-8'))?.[1];
   if (gitdir === undefined) return null;
   // git writes the gitdir absolute, but it may be relative to the checkout.
-  const hasCommondir = existsSync(join(resolve(dirname(dotGit), gitdir), 'commondir'));
-  return hasCommondir ? dirname(dotGit) : null;
+  const absoluteGitdir = resolve(dirname(dotGit), gitdir);
+  const commondir = join(absoluteGitdir, 'commondir');
+  if (!existsSync(commondir)) return null;
+  return { root: dirname(dotGit), commonDir: resolve(absoluteGitdir, readFileSync(commondir, 'utf-8').trim()) };
 }
 
 function nearestDotGit(start: string): string | null {

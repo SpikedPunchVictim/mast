@@ -6,6 +6,10 @@ import { DEFAULT_FILE_EXTENSIONS, DEFAULT_STATE_DIR } from './defaults.js';
 import { normalizeDotDirs } from '../indexer/scope.js';
 import { UserError } from '../user-error.js';
 
+// 1.5.0 (2026-12-23): `files` holds the size, ctime and content hash each file
+// was read at (ADR 024). A row without them cannot tell an edit that kept the
+// mtime from no edit, and a new worktree's index is made by comparing hashes.
+//
 // 1.4.0 (2026-10-08): what the graph holds changed, in ways no column shows.
 // `reexport_aliases` has a row per `export { a as b }` and repair relies on it
 // (D112): an index built before has none, and there a change to `a` never
@@ -42,7 +46,7 @@ import { UserError } from '../user-error.js';
 // 1.1.0: vectors.lance gained a `content_hash` column so re-embedding is keyed
 // on chunk content, not just chunk_id (H1). A bump forces the §7.4 Step 2 wipe
 // so an old vectors table (without the column) is rebuilt rather than read.
-export const CURRENT_SCHEMA_VERSION = '1.4.0';
+export const CURRENT_SCHEMA_VERSION = '1.5.0';
 
 const DEFAULTS: MastConfig = {
   state_dir: DEFAULT_STATE_DIR,

@@ -24,6 +24,11 @@ export interface FileIndexData {
   readonly filePath: string;
   readonly language: Language;
   readonly mtime: number;
+  /** Null when it was too recent to trust as a stamp (`ctimeToStore`). */
+  readonly ctime?: number | null;
+  readonly size?: number;
+  /** Git blob id of the bytes the rest was read from. */
+  readonly contentHash?: string;
   readonly chunks: readonly Chunk[];
   readonly imports: readonly ImportRecord[];
   readonly symbols: readonly SymbolRecord[];
@@ -587,6 +592,9 @@ async function writePopulatedFileRows(
         path: data.filePath,
         language: data.language,
         mtime: data.mtime,
+        ctime: data.ctime ?? null,
+        size: data.size ?? null,
+        content_hash: data.contentHash ?? null,
         chunk_fts_lo: chunkBlock.lo,
         chunk_fts_hi: chunkBlock.hi,
         ident_fts_lo: identBlock.lo,

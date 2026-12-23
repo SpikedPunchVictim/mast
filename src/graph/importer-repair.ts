@@ -699,6 +699,16 @@ export async function markUnannounced(db: Db, path: string): Promise<void> {
     .execute();
 }
 
+/** {@link markUnannounced} for every file, before a run that writes them all. */
+export async function markAllUnannounced(db: Db): Promise<void> {
+  await db.deleteFrom('edge_repair_pending').execute();
+  await db
+    .insertInto('edge_repair_pending')
+    .columns(['file_id', 'unannounced'])
+    .expression((eb) => eb.selectFrom('files').select((s) => ['id', s.lit(1).as('unannounced')]))
+    .execute();
+}
+
 /** Undoes {@link markUnannounced} once the files importing `paths` are on the list. The paths stay on it. */
 export async function markAnnounced(db: Db, paths: readonly string[]): Promise<void> {
   for (const batch of chunkValuesForSqlite(paths)) {

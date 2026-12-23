@@ -1,4 +1,4 @@
-import { countPendingEdgeRepairs } from '../../graph/importer-repair.js';
+import { countPendingEdgeRepairs, listUnannouncedFiles } from '../../graph/importer-repair.js';
 import type { Db } from '../../graph/db.js';
 import type { ResolvedConfig } from '../../store/config.js';
 import type { PendingEdgeRepairsFields } from '../../ast/types.js';
@@ -158,6 +158,9 @@ export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, tr
     if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left });
     return undefined;
   }
+  // The files importing an unannounced file are not on the list yet, so no
+  // count of files naming the symbol says the answer is whole (D328).
+  if ((await listUnannouncedFiles(db)).length > 0) return undefined;
   // Looked up again: resolving one file can put another on the list.
   return { symbol, naming: naming.length === 0 ? 0 : (await waitingFilesNaming(db, config, symbol)).length };
 }

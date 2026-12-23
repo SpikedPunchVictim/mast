@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { ResolvedConfig } from '../store/config.js';
 import { writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
+import { seedFromMainCheckout } from '../store/seed.js';
 import { NewerIndexError, readIndexStamp } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 
@@ -64,7 +65,8 @@ export interface BootstrapResult {
  * Startup steps 1–2 of §7.4.
  *
  * Step 1 — bootstrap the state directory: copy the Docker-baked seed when the
- *   state dir is empty, ensure lock markers exist, persist the resolved
+ *   state dir is empty, or the main checkout's index when this is a linked
+ *   worktree with none, ensure lock markers exist, persist the resolved
  *   config, and best-effort remove orphaned pre-Stage-7 vector-store state
  *   (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion", decision 3).
  * Step 2 — enforce the schema-version guard: if the on-disk `index.json` was
@@ -86,6 +88,7 @@ export async function bootstrapState(
   if (!existsSync(config.resolved_state_dir) && existsSync(seedPath)) {
     await cp(seedPath, config.resolved_state_dir, { recursive: true });
   }
+  seedFromMainCheckout(config);
   initLockMarkers(config.resolved_state_dir);
   writeStateConfig(config.resolved_state_dir, config);
   // Runs on every startup, independent of the schema-version guard below —
