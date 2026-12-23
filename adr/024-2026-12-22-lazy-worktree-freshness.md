@@ -79,7 +79,9 @@ After 1.0.0 each of these needs a major version to change. All four approved by 
 1. **The schema gains a content hash**, at the cost of one index rebuild on upgrade.
 2. **The tool parameter is `root`**; a path in another repository is refused.
 3. **`mast serve` stops watching by default in git repositories, but only once catch-up is fast
-   enough.** No number is set for "fast enough" yet; T-9 may not start without one.
+   enough.** On n8n, both of: a query after one edited file waits under 1 s; a worktree 50 commits
+   behind catches up in under 10 s, and only on its first query. Limits approved by the user the
+   same day.
 4. **The `.gitignore` option is `respect_gitignore`**, default `false`.
 
 ## Not measured

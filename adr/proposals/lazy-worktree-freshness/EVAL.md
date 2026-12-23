@@ -8,6 +8,7 @@
 | s03 | Does extraction depend on whether the binding returns one object per node? | `spikes/s03-node-identity/identity.mjs` | `before.out.txt`, `after.out.txt` |
 | s04 | Why is an index slower than the figure on record, and since when? | `spikes/s04-index-time/extract-time.mjs`, `top.mjs`, `callers.mjs` | `results.txt` |
 | s04 | What does a catch-up spend its time on, and how much of it changes anything? | `spikes/s04-index-time/sql-cost.mjs`, `needed.mjs`, `split.mjs` | `results.txt` |
+| s05 | Can the query decide which files to resolve first? | `spikes/s05-query-scope/name-in-file.mjs`, `query-scope.mjs`, `resolve-named.mjs` | `RESULTS.md` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

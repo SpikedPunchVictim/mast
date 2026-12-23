@@ -1,0 +1,12 @@
+51367 edges between files, 8 where the name is not in the file
+{
+  'RE_EXPORTS/null default=0': 4,
+  'POTENTIAL_CALL/import default=0': 2,
+  'POTENTIAL_CALL/construction default=0': 2
+}
+  packages/@n8n/api-types/src/dto/index.ts -> MessageEventBusDestinationWebhookOptions (RE_EXPORTS/null default=0)
+  packages/@n8n/api-types/src/dto/index.ts -> MessageEventBusDestinationSentryOptions (RE_EXPORTS/null default=0)
+  packages/@n8n/api-types/src/dto/index.ts -> MessageEventBusDestinationSyslogOptions (RE_EXPORTS/null default=0)
+  packages/testing/janitor/src/index.ts -> Report (RE_EXPORTS/null default=0)
+  packages/@n8n/nodes-langchain/nodes/agents/Agent/agents/ToolsAgent/V3/execute.ts -> buildToolsAgentExecutionContext (POTENTIAL_CALL/import default=0)
+  packages/cli/src/controllers/binary-data.controller.ts -> isStoredMode (POTENTIAL_CALL/import default=0)

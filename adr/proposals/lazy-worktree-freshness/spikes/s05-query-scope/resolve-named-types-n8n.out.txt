@@ -1,0 +1,7 @@
+335 files lost a stored type, 335 of them waiting
+right  was off by 1  335 files  17989 ms + walk 543 ms  indexed 0  packages/@n8n/instance-ai/src/tracing/trace-replay.ts|IdRemapper.remapOutput
+right  was off by 3  337 files  18349 ms + walk 528 ms  indexed 0  packages/@n8n/agents/src/runtime/loop/agent-runtime.ts|AgentRuntime.constructor
+right  was off by 1  335 files  17640 ms + walk 508 ms  indexed 0  packages/@n8n/db/src/repositories/execution.repository.ts|ExecutionRepository.findIfAccessible
+right  was off by 1  335 files  17700 ms + walk 515 ms  indexed 0  packages/@n8n/db/src/repositories/workflow-review-request.repository.ts|WorkflowReviewRequestRepository.findManyForInbox
+right  was off by 1  335 files  21619 ms + walk 533 ms  indexed 0  packages/@n8n/db/src/repositories/workflow.repository.ts|WorkflowRepository.getWorkflowInfo
+5 of 5 right (501 symbols had a wrong link, 22 picked); time without the walk: median 17989 ms, max 21619 ms

@@ -1,0 +1,13 @@
+239933 edges between files, 18 where the name is not in the file
+{
+  'POTENTIAL_CALL/construction default=0': 8,
+  'POTENTIAL_CALL/import default=0': 4,
+  'RE_EXPORTS/null default=0': 3,
+  'EXTENDS/null default=1': 3
+}
+  extensions/copilot/src/extension/completions-core/vscode-node/prompt/jsx-runtime/jsx-dev-runtime.ts -> fragmentFunction (RE_EXPORTS/null default=0)
+  extensions/copilot/src/extension/completions-core/vscode-node/prompt/jsx-runtime/jsx-dev-runtime.ts -> functionComponentFunction (RE_EXPORTS/null default=0)
+  extensions/copilot/src/extension/completions-core/vscode-node/prompt/jsx-runtime/jsx-dev-runtime.ts -> functionComponentFunction (RE_EXPORTS/null default=0)
+  extensions/typescript-language-features/src/languageFeatures/definitions.ts -> TypeScriptDefinitionProviderBase (EXTENDS/null default=1)
+  extensions/typescript-language-features/src/languageFeatures/implementations.ts -> TypeScriptDefinitionProviderBase (EXTENDS/null default=1)
+  extensions/typescript-language-features/src/languageFeatures/typeDefinitions.ts -> TypeScriptDefinitionProviderBase (EXTENDS/null default=1)

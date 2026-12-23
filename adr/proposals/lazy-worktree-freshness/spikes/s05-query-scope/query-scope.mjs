@@ -1,0 +1,17 @@
+// Usage: <mast> <repo at the new commit> <state: copy of the old index> <state: caught up in full (the truth)> [caught]
+// 1. Catch up with no time for repairs. 2. For every symbol: is each caller link that is still wrong or missing
+// in a waiting file that contains the symbol's name? 3. How many files would one question touch?
+import { readFileSync } from 'node:fs'; import { join } from 'node:path';
+const [m, repo, st, truth] = process.argv.slice(2); const imp = (p) => import(join(m, 'dist', p)); const { openDatabase, sql } = await imp('graph/db.js'); const { runIndex } = await imp('indexer/index.js'); const { resolveConfig } = await imp('store/config.js');
+const r = await runIndex(resolveConfig({ projectRoot: repo, stateDirOverride: st }), { incremental: true, edgeRepairBudgetMs: 0 });
+if (r.filesSkipped === 0) throw new Error('indexed everything: not a catch-up');
+console.log(`no repair time: ${r.durationMs} ms, ${r.filesIndexed} indexed, ${r.edgeRepairsPending} waiting, phases ${JSON.stringify(r.phaseMs)}`);
+const read = async (p) => { const db = openDatabase(p); const e = (await sql`SELECT sf.path sp, s.name sn, tf.path tp, t.name tn, e.edge_type ty FROM edges e JOIN symbols s ON s.id=e.from_id JOIN files sf ON sf.id=s.file_id JOIN symbols t ON t.id=e.to_id JOIN files tf ON tf.id=t.file_id`.execute(db)).rows; const w = (await sql`SELECT f.path p FROM edge_repair_pending p JOIN files f ON f.id=p.file_id`.execute(db)).rows.map((x) => x.p); await db.destroy(); return { e: new Map(e.map((x) => [Object.values(x).join('|'), x])), w }; };
+const now = await read(st), full = await read(truth); const waiting = new Set(now.w); const cache = new Map(); const has = (p, n) => { let w = cache.get(p); if (!w) { let s = ''; try { s = readFileSync(join(repo, p), 'utf8'); } catch {} cache.set(p, (w = new Set(s.match(/[\w$#]+/g) ?? []))); } return w.has(n); };
+const own = (n) => { const a = n.split('.'); return a.at(-1) === 'constructor' ? a.at(-2) : a.at(-1); };
+let missing = 0, extra = 0, ok = 0; const bad = [], syms = new Set(), files = new Set();
+for (const [set, other, kind] of [[full.e, now.e, 'missing'], [now.e, full.e, 'extra']]) for (const [k, x] of set) if (!other.has(k)) { if (kind === 'missing') missing++; else extra++; syms.add(`${x.tp}|${x.tn}`); files.add(x.sp); if (waiting.has(x.sp) && has(x.sp, own(x.tn))) ok++; else bad.push(`${kind} waiting=${waiting.has(x.sp)} ${k}`); }
+console.log(`links still wrong: ${missing} missing, ${extra} extra, in ${files.size} files, onto ${syms.size} symbols; found by name ${ok}, NOT found ${bad.length}`); for (const b of bad.slice(0, 8)) console.log('  ', b);
+const t0 = performance.now(); for (const p of waiting) has(p, 'x'); console.log(`reading the ${waiting.size} waiting files: ${(performance.now() - t0).toFixed(0)} ms (after the check above had read some)`);
+const pct = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))]; const inv = new Map(); for (const p of waiting) { has(p, 'x'); for (const w of cache.get(p)) inv.set(w, (inv.get(w) ?? 0) + 1); }
+const targets = [...new Set([...full.e.values()].filter((x) => /CALL/.test(x.ty) && x.sp !== x.tp).map((x) => `${x.tp}|${x.tn}`))]; for (const [label, list] of [['every symbol called from another file', targets], ['symbols with a wrong link', [...syms]]]) { const c = list.map((k) => inv.get(own(k.split('|')[1])) ?? 0).sort((a, b) => a - b); console.log(`${label} (${c.length}): waiting files to resolve first  p50 ${pct(c, 0.5)}  p90 ${pct(c, 0.9)}  p99 ${pct(c, 0.99)}  max ${c.at(-1)}`); }
