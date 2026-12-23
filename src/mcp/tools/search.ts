@@ -22,7 +22,7 @@ export function registerSearchTool(server: McpServer, ctx: AppContext): void {
       only_exported: z.boolean().optional().describe('Restrict to exported symbols only'),
     },
     async (args) => {
-      assertIndexOfThisVersion(ctx.config.resolved_state_dir);
+      assertIndexOfThisVersion(ctx.config.resolved_state_dir, 'files');
       const start = Date.now();
       const { results, suggestions, declex } = await fusedSearch(
         ctx.db,

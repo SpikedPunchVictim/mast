@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { IndexMeta } from '../ast/types.js';
@@ -84,6 +84,7 @@ const StampSchema = z.looseObject({
   write_errors: z.number().optional(),
   seed_commit: z.string().optional(),
   awaiting_first_run: z.boolean().optional(),
+  awaiting_links: z.boolean().optional(),
 });
 
 function versionParts(version: string): readonly number[] {
@@ -120,7 +121,7 @@ export function readIndexStamp(stateDir: string): IndexStamp {
   const parsed = StampSchema.safeParse(raw);
   if (!parsed.success) return { kind: 'unreadable' };
 
-  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit, awaiting_first_run } = parsed.data;
+  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit, awaiting_first_run, awaiting_links } = parsed.data;
   const meta: IndexMeta = {
     schema_version,
     ...(mast_version !== undefined ? { mast_version } : {}),
@@ -131,6 +132,7 @@ export function readIndexStamp(stateDir: string): IndexStamp {
     ...(write_errors !== undefined ? { write_errors } : {}),
     ...(seed_commit !== undefined ? { seed_commit } : {}),
     ...(awaiting_first_run === true ? { awaiting_first_run } : {}),
+    ...(awaiting_links === true ? { awaiting_links } : {}),
   };
   const order = compareVersions(schema_version, CURRENT_SCHEMA_VERSION);
   if (order === 0) return { kind: 'current', meta };
@@ -169,6 +171,30 @@ function isEmptiedForRebuild(meta: IndexMeta): boolean {
   return meta.last_indexed === null && meta.file_count === 0 && meta.chunk_count === 0;
 }
 
+/** What an answer is drawn from: the files alone, or the links between them as well. */
+export type IndexReads = 'files' | 'links';
+
+/** True for a copied index until a run has finished over it. */
+export function isAwaitingFirstRun(meta: IndexMeta): boolean {
+  return meta.awaiting_first_run === true || meta.awaiting_links === true;
+}
+
+/**
+ * Records that the first run over a copied index has written every file, so
+ * that reads of the files alone need not wait for the links. Leaves any other
+ * stamp as it is.
+ */
+export function markFilesWritten(stateDir: string): void {
+  const stamp = readIndexStamp(stateDir);
+  if (stamp.kind !== 'current' || stamp.meta.awaiting_first_run !== true) return;
+  const { awaiting_first_run: _, ...meta } = stamp.meta;
+  const path = join(stateDir, 'index.json');
+  const next = `${path}.${String(process.pid)}`;
+  writeFileSync(next, JSON.stringify({ ...meta, awaiting_links: true }, null, 2));
+  // In one step: a read that caught half a stamp would pass the guard.
+  renameSync(next, path);
+}
+
 /**
  * The guard every read runs before it answers from stored rows.
  *
@@ -179,15 +205,17 @@ function isEmptiedForRebuild(meta: IndexMeta): boolean {
  *
  * @throws OlderIndexError over rows an older schema version wrote.
  * @throws NewerIndexError over rows a newer one wrote.
+ * @param reads what the answer is drawn from. `files` only for a tool that reads no call, import or type link.
  * @throws SeededIndexError over another checkout's rows.
  */
-export function assertIndexOfThisVersion(stateDir: string): void {
+export function assertIndexOfThisVersion(stateDir: string, reads: IndexReads = 'links'): void {
   const stamp = readIndexStamp(stateDir);
   if (stamp.kind === 'newer') throw new NewerIndexError(stateDir, stamp.meta.schema_version);
   if (stamp.kind === 'older' && !isEmptiedForRebuild(stamp.meta)) {
     throw new OlderIndexError(stateDir, stamp.meta.schema_version);
   }
-  if (stamp.kind === 'current' && stamp.meta.awaiting_first_run === true) throw new SeededIndexError(stateDir);
+  if (stamp.kind !== 'current') return;
+  if (stamp.meta.awaiting_first_run === true || (reads === 'links' && stamp.meta.awaiting_links === true)) throw new SeededIndexError(stateDir);
 }
 
 /** The schema version that built the index, or null when the stamp does not say. */

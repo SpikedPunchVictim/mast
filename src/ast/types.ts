@@ -613,6 +613,11 @@ export interface IndexMeta {
    * this worktree's files. Reads refuse it. A run writes its stamp anew, without this.
    */
   awaiting_first_run?: boolean;
+  /**
+   * What `awaiting_first_run` becomes once that run has written every file and
+   * has yet to link them. Reads that use links still refuse it.
+   */
+  awaiting_links?: boolean;
 }
 
 // ---------------------------------------------------------------------------

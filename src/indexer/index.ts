@@ -6,7 +6,7 @@ import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 // The package version, from the one module that reads it out of the manifest —
 // the same source `mcp/server.ts` gives the writer lease as its identity.
 import { CLI_VERSION } from '../cli/version.js';
-import { NewerIndexError, readIndexStamp, rebuildNotice } from '../store/index-stamp.js';
+import { NewerIndexError, readIndexStamp, rebuildNotice, markFilesWritten } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 import { unmodifiedBlobs } from './git-files.js';
 import { initLockMarkers, withLock } from '../store/lock.js';
@@ -149,6 +149,8 @@ export interface IndexOptions {
   readonly incremental: boolean;
   /** Called after each file is processed (parse phase) with running and total counts. */
   readonly onProgress?: (processed: number, total: number) => void;
+  /** Called once, when every file is written and none is linked yet. */
+  readonly onFilesWritten?: () => void;
   /**
    * How long, in milliseconds, an incremental run may spend resolving again
    * files it did not re-write but which import from one it did. Past it, the
@@ -825,6 +827,8 @@ async function runIndexCounted(
   const edgesStart = Date.now();
   const inLock = <T>(work: () => Promise<T>): Promise<T> =>
     withLock(config.resolved_state_dir, 'structure', lockOptions, work);
+  await inLock(() => { markFilesWritten(config.resolved_state_dir); return Promise.resolve(); });
+  options.onFilesWritten?.();
   const edgeData: FileEdgeData[] = [...edgeDataByFile].map(([filePath, data]) => ({
     filePath,
     edges: data.edges,

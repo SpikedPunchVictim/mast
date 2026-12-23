@@ -173,4 +173,21 @@ describe('a new linked worktree of an indexed checkout', () => {
 
     expect(seedFromMainCheckout(configOf(main))).toBe(false);
   });
+
+  it('can be searched once its files are written, and asked about callers only once they are linked', async () => {
+    const config = resolveConfig({ projectRoot: worktree });
+    await seedFromMainCheckout(config);
+    editFile(worktree, 'src/a.ts', 'export function fn(): number { return 2; }\n');
+    const stateDir = config.resolved_state_dir;
+    let checked = false;
+
+    await runIndex(config, { incremental: true, onFilesWritten: () => {
+      expect(() => { assertIndexOfThisVersion(stateDir, 'files'); }).not.toThrow();
+      expect(() => { assertIndexOfThisVersion(stateDir); }).toThrow(SeededIndexError);
+      checked = true;
+    } });
+
+    expect(checked).toBe(true);
+    expect(() => { assertIndexOfThisVersion(stateDir); }).not.toThrow();
+  });
 });

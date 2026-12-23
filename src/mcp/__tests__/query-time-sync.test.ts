@@ -69,4 +69,23 @@ describe('bringing an index up to date before a question is answered', () => {
 
     expect(round).toHaveBeenCalledTimes(1);
   });
+
+  it('lets a question that needs only the files go before the links are made', async () => {
+    const links = gate();
+    const sync = createQueryTimeSync({ round: (filesWritten) => { filesWritten(); return links.promise; }, waitMs: 5_000, onWarn: () => undefined });
+    let linked = false;
+    const callers = sync.beforeQuery('links').then((current) => { linked = true; return current; });
+
+    await expect(sync.beforeQuery('files')).resolves.toBe(true);
+    expect(linked).toBe(false);
+
+    links.open();
+    await expect(callers).resolves.toBe(true);
+  });
+
+  it('says a question that needs only the files may be behind when the round fails before writing them', async () => {
+    const sync = createQueryTimeSync({ round: () => Promise.reject(new Error('locked')), waitMs: 5_000, onWarn: () => undefined });
+
+    await expect(sync.beforeQuery('files')).resolves.toBe(false);
+  });
 });

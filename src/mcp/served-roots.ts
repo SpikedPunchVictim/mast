@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import type { IndexReads } from '../store/index-stamp.js';
 import type { ResolvedConfig } from '../store/config.js';
 import type { CapturedTool } from './capture-server.js';
 
@@ -7,7 +8,7 @@ export interface ServedRoot {
   /** This checkout's tools, by name. */
   readonly tools: ReadonlyMap<string, CapturedTool>;
   /** Brings its index up to date first, where nothing watches it. False when it may still miss a change. */
-  beforeQuery(): Promise<boolean>;
+  beforeQuery(reads?: IndexReads): Promise<boolean>;
   /** Ends its background work and closes its index. */
   close(): Promise<void>;
 }

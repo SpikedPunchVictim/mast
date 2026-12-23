@@ -5,7 +5,7 @@ import { measureFreshness } from '../indexer/freshness.js';
 import { runIndex } from '../indexer/index.js';
 import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
-import { readIndexStamp } from '../store/index-stamp.js';
+import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 import { createCaptureServer } from './capture-server.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
@@ -53,13 +53,13 @@ export function createIndexSync(
   underWay: () => Promise<void> = () => Promise.resolve(),
 ): QueryTimeSync {
   return createQueryTimeSync({
-    round: async () => {
+    round: async (filesWritten) => {
       await underWay();
       const stamp = readIndexStamp(config.resolved_state_dir);
-      const comparable = stamp.kind === 'current' && stamp.meta.awaiting_first_run !== true;
+      const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
       if (comparable && (await measureFreshness(config, db)).total === 0) return;
       try {
-        await turns.awaited(() => runIndex(config, { incremental: true, edgeRepairBudgetMs: 0 }));
+        await turns.awaited(() => runIndex(config, { incremental: true, edgeRepairBudgetMs: 0, onFilesWritten: filesWritten }));
       } finally {
         freshness.invalidate();
         freshness.refresh();
@@ -82,7 +82,7 @@ export async function openServedRoot(config: ResolvedConfig, turns: Turns): Prom
   registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, refreshesOnQuery: true });
   return {
     tools,
-    beforeQuery: () => sync.beforeQuery(),
+    beforeQuery: (reads) => sync.beforeQuery(reads),
     close: async () => {
       await sync.stop();
       await drain.stop();

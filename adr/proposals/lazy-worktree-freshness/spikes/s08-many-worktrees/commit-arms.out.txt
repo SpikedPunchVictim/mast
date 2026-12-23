@@ -1,0 +1,24 @@
+{"seedMs":809,"runMs":29518,"userMs":16640,"sysMs":6092,"indexed":251,"pending":1706,"phase":{"walk":3533,"parse":1553,"write":13361,"edges":10353,"finalise":497}}
+default commits 373 4176 ms
+  load averages: 20.24 21.87 24.38
+{"seedMs":814,"runMs":40275,"userMs":17259,"sysMs":7321,"indexed":251,"pending":1706,"phase":{"walk":4987,"parse":1821,"write":20227,"edges":9633,"finalise":230}}
+nockpt commits 373 2600 ms
+  load averages: 24.57 23.01 24.64
+{"seedMs":667,"runMs":23906,"userMs":15126,"sysMs":5012,"indexed":251,"pending":1706,"phase":{"walk":4993,"parse":1377,"write":10421,"edges":6546,"finalise":425}}
+nomerge commits 373 2424 ms
+  load averages: 21.60 22.55 24.41
+{"seedMs":1337,"runMs":34836,"userMs":16716,"sysMs":6454,"indexed":251,"pending":1706,"phase":{"walk":4329,"parse":1639,"write":11582,"edges":13016,"finalise":1096}}
+both commits 373 1448 ms
+  load averages: 24.71 23.18 24.52
+{"seedMs":1126,"runMs":40855,"userMs":16617,"sysMs":6680,"indexed":251,"pending":1706,"phase":{"walk":3754,"parse":1740,"write":11948,"edges":19636,"finalise":708}}
+both commits 373 1495 ms
+  load averages: 27.58 24.45 24.90
+{"seedMs":1078,"runMs":47380,"userMs":17528,"sysMs":8202,"indexed":251,"pending":1706,"phase":{"walk":3979,"parse":2379,"write":14867,"edges":23862,"finalise":1675}}
+nomerge commits 373 3437 ms
+  load averages: 31.84 26.12 25.47
+{"seedMs":1333,"runMs":41706,"userMs":17127,"sysMs":6568,"indexed":251,"pending":1706,"phase":{"walk":4163,"parse":2891,"write":17948,"edges":11681,"finalise":704}}
+nockpt commits 373 2227 ms
+  load averages: 33.06 27.25 25.92
+{"seedMs":2327,"runMs":40626,"userMs":16598,"sysMs":6616,"indexed":251,"pending":1706,"phase":{"walk":4762,"parse":1830,"write":20108,"edges":13154,"finalise":621}}
+default commits 373 5362 ms
+  load averages: 34.74 29.46 26.91

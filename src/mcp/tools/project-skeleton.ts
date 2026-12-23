@@ -18,7 +18,7 @@ export function registerProjectSkeletonTool(server: McpServer, ctx: AppContext):
       file_pattern: z.string().nullable().optional().describe('Glob to further restrict files returned'),
     },
     async (args) => {
-      assertIndexOfThisVersion(ctx.config.resolved_state_dir);
+      assertIndexOfThisVersion(ctx.config.resolved_state_dir, 'files');
       const start = Date.now();
 
       const directory = args.directory ?? undefined;

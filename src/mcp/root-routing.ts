@@ -8,6 +8,9 @@ import type { ServedRoot, ServedRoots } from './served-roots.js';
 /** Indexes itself, whatever the working tree holds. */
 const INDEXES_ITSELF = 'mast_reindex';
 
+/** Tools that read files, symbols and text and no link between them, so they need not wait for the links. */
+export const READS_NO_LINKS: ReadonlySet<string> = new Set(['mast_search', 'mast_exports', 'mast_project_skeleton']);
+
 const BEHIND =
   'mast: this answer may miss recent changes. The index is still catching up with the files on disk; ask again in a moment, or call mast_reindex to wait for it.';
 
@@ -26,7 +29,7 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
   for (const [name, tool] of options.home.tools) {
     server.tool(name, tool.description, { ...tool.schemaShape, root }, async ({ root: asked, ...args }) => {
       const answer = async (from: ServedRoot): Promise<ToolResult> => {
-        const current = name === INDEXES_ITSELF || (await from.beforeQuery());
+        const current = name === INDEXES_ITSELF || (await from.beforeQuery(READS_NO_LINKS.has(name) ? 'files' : 'links'));
         const handler = from.tools.get(name)?.handler;
         if (handler === undefined) throw new Error(`no tool named ${name}`);
         const result = await handler(args);

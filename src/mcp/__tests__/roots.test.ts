@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { rmSync, symlinkSync } from 'node:fs';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,10 +7,11 @@ import { indexFull, makeProject, editFile, writeFiles } from '../../indexer/__te
 import { resolveConfig } from '../../store/config.js';
 import { createCaptureServer, type CapturedTool } from '../capture-server.js';
 import { openServedRoot } from '../root-index.js';
-import { registerRoutedTools } from '../root-routing.js';
+import { READS_NO_LINKS, registerRoutedTools } from '../root-routing.js';
 import { configForRoot } from '../roots.js';
 import { createServedRoots, type ServedRoot, type ServedRoots } from '../served-roots.js';
 import { createTurns } from '../turns.js';
+import { SeededIndexError } from '../../store/index-stamp.js';
 
 const FILES = {
   'src/a.ts': 'export function target(): number { return 1; }\n',
@@ -115,5 +116,24 @@ describe('one server for every worktree of a repository', () => {
     writeFiles(worktree, { 'mast.config.json': JSON.stringify({ state_dir: join(main, '.mast') }) });
 
     expect(() => configForRoot(resolveConfig({ projectRoot: main }), worktree)).toThrow('another checkout');
+  });
+
+  it('answers from an index not linked yet only with the tools that read no links', async () => {
+    const stampPath = join(main, '.mast', 'index.json');
+    writeFileSync(stampPath, JSON.stringify({ ...JSON.parse(readFileSync(stampPath, 'utf8')), awaiting_links: true }));
+    const calls: Record<string, Record<string, string>> = {
+      mast_search: { query: 'target' }, mast_exports: { file_path: 'src/a.ts' }, mast_project_skeleton: {},
+      mast_signature: { symbol: 'target' }, mast_callers: { symbol: 'target' }, mast_dependencies: { file_path: 'src/a.ts' },
+      mast_implementors: { interface_name: 'target' }, mast_rename_impact: { symbol: 'target' },
+    };
+
+    const answered: string[] = [];
+    for (const [name, args] of Object.entries(calls)) {
+      const handler = home.tools.get(name)?.handler;
+      if (handler === undefined) throw new Error(`no ${name}`);
+      await handler(args).then(() => answered.push(name), (err: unknown) => { expect(err).toBeInstanceOf(SeededIndexError); });
+    }
+
+    expect(answered.sort()).toEqual([...READS_NO_LINKS].sort());
   });
 });

@@ -32,6 +32,22 @@ tests and are no measure of either, but none of the pairs favours the larger cac
 The first result was load falling
 while it ran. It agrees with E1-AB, where the cache moved a full index by about 2%.
 
+## Checkpoints and index merges at commit: not tuned
+
+373 commits took 3.4 s of one first run on n8n, about 9 ms each, where a commit of one 20 kB row takes
+0.2 ms. `commit-arm.mjs` turned off the automatic WAL checkpoint, the FTS5 automerge, or both, twice
+each in the order A B C D D C B A (`commit-arms.out.txt`, load 20 to 35):
+
+| | Time in commits | CPU of the whole run |
+|---|---|---|
+| Default | 4.2, 5.4 s | 22.7, 23.2 s |
+| No checkpoint | 2.6, 2.2 s | 24.6, 23.7 s |
+| No automerge | 2.4, 3.4 s | 20.1, 25.7 s |
+| Neither | 1.4, 1.5 s | 23.2, 23.3 s |
+
+The commits get cheaper and the run does not. Elapsed times (23.9 to 47.4 s) followed the load and
+order nothing. `wal_autocheckpoint` stays untuned, as ADR 013 left it.
+
 ## One server, many worktrees
 
 `accept.mjs`, one `mast serve --no-watch`. Single runs, load 20 to 45 from other programs, so the

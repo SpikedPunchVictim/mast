@@ -336,7 +336,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   registerRoutedTools(server, {
     home: {
       tools: capture.tools,
-      beforeQuery: () => sync?.beforeQuery() ?? Promise.resolve(true),
+      beforeQuery: (reads) => sync?.beforeQuery(reads) ?? Promise.resolve(true),
       close: () => Promise.resolve(),
     },
     homeConfig: config,
