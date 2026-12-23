@@ -1,0 +1,7 @@
+worktree 1 indexed at 19.0 s, server CPU 27.7 s
+worktree 0 indexed at 56.0 s, server CPU 89.5 s
+prepared 2 of 2; main checkout asked 21 times meanwhile: median 630 ms, max 1390 ms; peak 1443 MB
+first question in each: 1090 884 ms; refused 0, warned 0
+then "who calls": 1024 670 ms
+after one edited file: 2449 2412 ms; silently wrong 0, refused or warned 0
+CPU over 10 idle s: 15.13 {"rssMb":1293,"cpu":"2:01.28","openFiles":64,"sqlite":17,"fsevents":0,"kqueues":7}

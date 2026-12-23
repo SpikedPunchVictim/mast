@@ -106,6 +106,16 @@ bring back the load this decision exists to remove. A single edited file stays o
 Built the same day. Catching up in full went from 46.9 s to 23.7 s on n8n, with an identical graph
 (T-5b).
 
+## Amended 2026-12-23, approved by the user
+
+**Prepare worktrees before anyone asks.** `mast serve --no-watch` in the main checkout indexes the
+worktrees git has touched in the last three days, one at a time, pausing while a question is under
+way. On n8n a first question 50 commits back took about 1 s, where it was refused after 10 s
+(T-17, `spikes/s10-prepared-worktrees/`). The cost is about 30 s of CPU per n8n worktree, once, and
+its index on disk. Not taken: re-writing only the changed parts of a file, a change to the write
+path whose gain is not measured. A question asked before the preparation gets to its worktree can
+still be refused.
+
 ## Not measured
 
 20 worktrees served by one process; the parse cache; ctime as a signal; Linux.

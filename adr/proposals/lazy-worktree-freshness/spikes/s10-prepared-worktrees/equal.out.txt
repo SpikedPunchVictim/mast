@@ -1,0 +1,6 @@
+prepared in 2548 ms, paused for 5 questions
+incremental 11840 full 11840 missing 0 extra 0
+
+prepared in 32601 ms, paused for 63 questions
+incremental 470635 full 470635 missing 0 extra 0
+
