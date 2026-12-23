@@ -1,0 +1,64 @@
+==== gate-names run 1
+  search itself: 355 ms, cpu 436
+  search itself: 55 ms, cpu 58
+  beforeQuery, for a search: 493 ms, cpu 1306
+  search itself: 74 ms, cpu 67
+  beforeQuery, for a search: 665 ms, cpu 1514
+  search itself: 70 ms, cpu 76
+  beforeQuery, for a search: 502 ms, cpu 1304
+  search itself: 65 ms, cpu 65
+  beforeQuery, for a search: 791 ms, cpu 1741
+  search itself: 77 ms, cpu 69
+  beforeQuery, for a search: 852 ms, cpu 1821
+  search itself: 64 ms, cpu 70
+  beforeQuery, for a search: 659 ms, cpu 1852
+  search itself: 89 ms, cpu 78
+ 4:18  up 20 days, 18:18, 2 users, load averages: 18.92 15.71 17.29
+==== gate-walk run 1
+  search itself: 353 ms, cpu 447
+  search itself: 54 ms, cpu 58
+  beforeQuery, for a search: 278 ms, cpu 788
+  search itself: 71 ms, cpu 64
+  beforeQuery, for a search: 299 ms, cpu 731
+  search itself: 62 ms, cpu 66
+  beforeQuery, for a search: 436 ms, cpu 760
+  search itself: 67 ms, cpu 70
+  beforeQuery, for a search: 254 ms, cpu 699
+  search itself: 61 ms, cpu 61
+  beforeQuery, for a search: 333 ms, cpu 881
+  search itself: 66 ms, cpu 61
+  beforeQuery, for a search: 324 ms, cpu 756
+  search itself: 65 ms, cpu 67
+ 4:18  up 20 days, 18:19, 2 users, load averages: 15.35 15.11 17.04
+==== gate-names run 2
+  search itself: 374 ms, cpu 453
+  search itself: 54 ms, cpu 58
+  beforeQuery, for a search: 445 ms, cpu 1325
+  search itself: 68 ms, cpu 62
+  beforeQuery, for a search: 550 ms, cpu 1430
+  search itself: 94 ms, cpu 74
+  beforeQuery, for a search: 543 ms, cpu 1526
+  search itself: 66 ms, cpu 70
+  beforeQuery, for a search: 633 ms, cpu 1836
+  search itself: 73 ms, cpu 63
+  beforeQuery, for a search: 458 ms, cpu 1169
+  search itself: 62 ms, cpu 64
+  beforeQuery, for a search: 560 ms, cpu 1532
+  search itself: 65 ms, cpu 68
+ 4:18  up 20 days, 18:19, 2 users, load averages: 13.30 14.66 16.83
+==== gate-walk run 2
+  search itself: 375 ms, cpu 485
+  search itself: 55 ms, cpu 59
+  beforeQuery, for a search: 371 ms, cpu 923
+  search itself: 70 ms, cpu 64
+  beforeQuery, for a search: 340 ms, cpu 944
+  search itself: 62 ms, cpu 67
+  beforeQuery, for a search: 499 ms, cpu 971
+  search itself: 71 ms, cpu 74
+  beforeQuery, for a search: 334 ms, cpu 968
+  search itself: 63 ms, cpu 65
+  beforeQuery, for a search: 358 ms, cpu 944
+  search itself: 70 ms, cpu 66
+  beforeQuery, for a search: 397 ms, cpu 961
+  search itself: 70 ms, cpu 68
+ 4:19  up 20 days, 18:19, 2 users, load averages: 12.68 14.37 16.66

@@ -16,13 +16,14 @@ Elapsed times are pessimistic; one run each unless stated.
 | Peak memory | 756 MB | 1,443 MB |
 
 Without preparation every first question on n8n was refused after 10 s (s09). The limit after one
-edit, 1 s, is **not met** on n8n here. Files were still waiting for their links in the background
+edit, 1 s, is **not met** on n8n here; s11 found why, and fixed it. Files were still waiting for their links in the background
 at that point (15 s of CPU in the 10 s that followed), so this is not the time on a quiet index.
 
 ## Same graph as a full index (`prepared-equal.mjs`)
 
 With a pretended question of 150 ms every 300 ms, so the run paused throughout:
-mast 11,840 lines, n8n 470,635 lines, 0 missing and 0 extra in both. Paused 5 and 63 times.
+mast 11,840 lines, n8n 470,635 and vscode 1,669,276, 0 missing and 0 extra in all three. Paused 5, 63
+and 235 times. Preparing the vscode worktree took 197 s.
 
 ## Parsing ahead was thrown away (`timeline.mjs`, `read-ahead-n8n.out.txt`)
 
@@ -44,4 +45,4 @@ in 0 of 322 without it, so it is the profiler and not mast.
 
 ## Not measured
 
-The cut-off of three days for an abandoned worktree is a guess. vscode was not run.
+The cut-off of three days for an abandoned worktree is a guess. `prepared.mjs` was not run on vscode.

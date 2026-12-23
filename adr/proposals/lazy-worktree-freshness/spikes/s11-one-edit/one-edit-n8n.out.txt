@@ -1,0 +1,19 @@
+  prepare: 1171 ms, cpu 1265
+  walk and compare, nothing changed: 401 ms, cpu 1249
+  walk and compare, nothing changed: 188 ms, cpu 559
+  search itself: 368 ms, cpu 448
+  search itself: 55 ms, cpu 58
+packages/@n8n/agents/examples/basic-agent.ts
+  index run: 535 ms, cpu 879
+   phases {"walk":287,"parse":20,"write":10,"edges":161,"finalise":56} total 534 left waiting 0
+  beforeQuery, for a search: 449 ms, cpu 1307
+  search itself: 1043 ms, cpu 202
+   found true
+  beforeQuery again (what linking left): 509 ms, cpu 1213
+packages/workflow/src/interfaces.ts
+  index run: 2782 ms, cpu 4362
+   phases {"walk":324,"parse":517,"write":544,"edges":1306,"finalise":89} total 2782 left waiting 2884
+  beforeQuery, for a search: 1149 ms, cpu 2066
+  search itself: 807 ms, cpu 565
+   found true
+  beforeQuery again (what linking left): 950 ms, cpu 1912

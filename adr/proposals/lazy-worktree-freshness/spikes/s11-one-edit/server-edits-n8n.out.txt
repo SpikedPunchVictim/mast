@@ -1,0 +1,8 @@
+prepared, and nothing left waiting, after 62.0 s: true/0 true/0
+first mast_search: 640 ms
+first mast_callers: 420 ms
+first mast_search: 760 ms
+first mast_callers: 479 ms
+mast_search after one edit: 396 746 605 643 721 668 1224 575 680 634 ms; median 668 ms, max 1224 ms
+mast_callers after one edit: 796 750 676 712 790 711 816 695 679 701 ms; median 712 ms, max 816 ms
+silently wrong 0, refused or warned 0, of 20

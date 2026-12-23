@@ -27,6 +27,10 @@ now stored with its size, its content hash and the time of its last status chang
   says how many of those are left. `mast serve` finishes the rest in the background; before,
   they waited for the next change or for `mast_reindex`.
 
+- **Searches no longer read every chunk to match a declaration's name.** On a repository of 14,000
+  files each symbol-like word took about 50 ms, and over a second right after an edit; it now takes
+  about 13 ms. An existing index gains the new database index the first time it is opened.
+
 ### Added
 
 - **One server answers for every git worktree of a repository.** Every MCP tool takes an optional

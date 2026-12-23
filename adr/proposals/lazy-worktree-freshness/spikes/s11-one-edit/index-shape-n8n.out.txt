@@ -1,0 +1,4 @@
+none | build 0 ms | + 0.0 MB | first 1205.7 | median 52.4 ms | rows 1064 same true | SCAN chunks
+narrow | build 887 ms | + 2.4 MB | first 204.5 | median 105.0 ms | rows 1064 same true | SCAN chunks
+narrow, by rowid | build 1173 ms | + 2.4 MB | first 16.9 | median 13.0 ms | rows 1064 same true | SEARCH chunks USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SEARCH chunks USING COVERING INDEX i (symbol_name>?)
+covering | build 1413 ms | + 14.0 MB | first 16.7 | median 13.0 ms | rows 1064 same true | SEARCH chunks USING COVERING INDEX i (symbol_name>?)
