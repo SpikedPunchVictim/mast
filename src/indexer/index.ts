@@ -151,6 +151,11 @@ export interface IndexOptions {
   readonly onProgress?: (processed: number, total: number) => void;
   /** Called once, when every file is written and none is linked yet. */
   readonly onFilesWritten?: () => void;
+  /**
+   * The walk the caller made a moment ago, used in place of another. A file
+   * changed since is left for the next run, and one that is gone is skipped.
+   */
+  readonly walked?: readonly FileEntry[];
   /** Awaited before each batch, with no lock held, so that a run nobody waits for can pause. */
   readonly betweenBatches?: () => Promise<void>;
   /**
@@ -479,7 +484,7 @@ async function runIndexCounted(
     ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
     : {};
 
-  const currentFiles = await walkProject(config);
+  const currentFiles = options.walked ?? await walkProject(config);
   const { stale, added, deleted } = diffManifest(currentFiles, prevManifest);
 
   let chunksRemoved = 0;
@@ -554,7 +559,7 @@ async function runIndexCounted(
   const rows = new Map(
     (await db.selectFrom('files').select(['path', 'mtime', 'ctime', 'size', 'content_hash', 'written_by']).execute()).map((r) => [r.path, r]),
   );
-  let toIndex: FileEntry[];
+  let toIndex: readonly FileEntry[];
   if (options.incremental) {
     const queued = new Set([...stale, ...added].map((e) => e.relativePath));
     const behindOrMissing = currentFiles.filter((e) => {

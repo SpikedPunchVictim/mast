@@ -33,7 +33,7 @@ import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js'
 import type { StalePaths } from '../ast/types.js';
 import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
 import { hasChanged } from '../store/file-stamp.js';
-import { walkProject } from './walker.js';
+import { walkProject, type FileEntry } from './walker.js';
 
 export interface IndexFreshness {
   /**
@@ -93,14 +93,16 @@ export function stalePathsSample(freshness: IndexFreshness): StalePaths {
  * Costs one project walk plus one `files` scan per call, which is why it is
  * called from the status surfaces and not from the read tools. The walk stats
  * every file anyway, so the mtime comparisons below are free.
+ *
+ * @param walked a walk the caller has just made, so as not to make another.
  */
-export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<IndexFreshness> {
+export async function measureFreshness(config: ResolvedConfig, db: Db, walked?: readonly FileEntry[]): Promise<IndexFreshness> {
   const manifestPath = join(config.resolved_state_dir, 'file_manifest.json');
   const manifest: Record<string, number> = existsSync(manifestPath)
     ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
     : {};
 
-  const currentFiles = await walkProject(config);
+  const currentFiles = walked ?? await walkProject(config);
   const onDisk = new Map(currentFiles.map((e) => [e.relativePath, e]));
 
   const rows = await db.selectFrom('files').select(['path', 'mtime', 'ctime', 'size', 'content_hash', 'written_by']).execute();

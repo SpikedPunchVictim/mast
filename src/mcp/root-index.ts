@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
 import { openDatabase, type Db } from '../graph/db.js';
 import { measureFreshness } from '../indexer/freshness.js';
+import { walkProject } from '../indexer/walker.js';
 import { runIndex } from '../indexer/index.js';
 import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
@@ -57,13 +58,15 @@ export function createIndexSync(
       await underWay();
       const stamp = readIndexStamp(config.resolved_state_dir);
       const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
-      if (comparable && (await measureFreshness(config, db)).total === 0) return;
+      const walked = comparable ? await walkProject(config) : undefined;
+      if (walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
       try {
         const run = { incremental: true, edgeRepairBudgetMs: 0, onFilesWritten: filesWritten };
         // Preparing gives way to questions, until one asks about this very checkout:
         // pausing for that one would keep it waiting for itself.
         await (wanted === null
-          ? turns.awaited(() => runIndex(config, run))
+          // At once, so the walk just made still holds. Preparing may pause first.
+          ? turns.awaited(() => runIndex(config, { ...run, ...(walked !== undefined ? { walked } : {}) }))
           : runIndex(config, { ...run, betweenBatches: () => Promise.race([turns.quiet(), wanted]) }));
       } finally {
         freshness.invalidate();
