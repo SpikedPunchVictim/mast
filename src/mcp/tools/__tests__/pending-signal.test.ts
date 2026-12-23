@@ -40,6 +40,8 @@ describe('the signal that files are waiting to be resolved again', () => {
   let dir: string;
   let db: Db;
   let call: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /** What the tools may spend on waiting files. 0 keeps them waiting. */
+  let budget: { ms: number | undefined };
 
   beforeEach(async () => {
     dir = makeProject('pending-signal');
@@ -51,7 +53,8 @@ describe('the signal that files are waiting to be resolved again', () => {
 
     const config = configFor(dir);
     db = openDatabase(config.resolved_state_dir);
-    const ctx: AppContext = { db, chunkStore: new SqliteChunkStore(db), config, sessionId: 'test-session' };
+    budget = { ms: 0 };
+    const ctx: AppContext = { db, chunkStore: new SqliteChunkStore(db), config, sessionId: 'test-session', get waitingFilesBudgetMs() { return budget.ms ?? 60_000; } };
     const handlers = new Map<string, ToolHandler>();
     // mast-assertion-rule-allow: a four-line stand-in for the SDK server that
     // records handlers, the same seam tools.test.ts uses.
@@ -102,6 +105,46 @@ describe('the signal that files are waiting to be resolved again', () => {
 
     expect(response['pending_edge_repairs']).toBe(1);
     expect(response['pending_edge_repairs_hint']).toContain('mast_reindex');
+  });
+
+  it.each(EDGE_TOOLS)('$tool says how many of them name the symbol', async ({ tool, args }) => {
+    const response = await call(tool, args);
+
+    expect(response['pending_edge_repairs_naming_symbol']).toBe(1);
+  });
+
+  it('a transitive answer gives no such count, since a caller of a caller need not name the symbol', async () => {
+    const response = await call('mast_callers', { symbol: 'compute', transitive: true });
+
+    expect({ waiting: response['pending_edge_repairs'], counted: 'pending_edge_repairs_naming_symbol' in response }).toEqual({ waiting: 1, counted: false });
+  });
+
+  it.each([
+    { tool: 'mast_callers', args: { symbol: 'compute' }, list: 'verified_callers' },
+    { tool: 'mast_callers', args: { symbol: 'compute', transitive: true }, list: 'verified_callers' },
+    { tool: 'mast_implementors', args: { interface_name: 'Port' }, list: 'results' },
+    { tool: 'mast_rename_impact', args: { symbol: 'compute' }, list: 'verified_callers' },
+  ])('$tool $args resolves the waiting file first when it has time, and carries no signal', async ({ tool, args, list }) => {
+    budget.ms = undefined;
+
+    const response = await call(tool, args);
+
+    expect({ found: response[list], pending: response['pending_edge_repairs'] }).toEqual({
+      found: [expect.objectContaining({ file_path: 'src/zz-user.ts' })],
+      pending: undefined,
+    });
+  });
+
+  it('a question about another symbol leaves the file waiting and says the answer should stand', async () => {
+    writeFiles(dir, { 'src/other.ts': `export function unrelated(): void {}\n` });
+    editFile(dir, 'src/target.ts', TARGET_EDITED.replace('2', '3'));
+    await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
+    budget.ms = undefined;
+
+    const response = await call('mast_callers', { symbol: 'unrelated' });
+
+    expect({ waiting: response['pending_edge_repairs'], naming: response['pending_edge_repairs_naming_symbol'], hint: response['pending_edge_repairs_hint'] })
+      .toEqual({ waiting: 1, naming: 0, hint: expect.stringContaining('not expected to change') });
   });
 
   it.each(EDGE_TOOLS)('$tool carries nothing once mast_reindex has run', async ({ tool, args }) => {

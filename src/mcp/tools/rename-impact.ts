@@ -13,7 +13,7 @@ import type {
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 /**
  * Compose the "N verified sites, M review-required sites, K barrel exports"
@@ -73,6 +73,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       let checkerClassifiedDifferentDeclaration = 0;
       let potentialTruncated: number | undefined;
 
+      const waiting = target === undefined ? undefined : await resolveWaitingFilesFor(ctx, args.symbol);
       if (target !== undefined) {
         // Direct callers only — a rename edits call sites, and every call site
         // is a direct caller; transitive callers need no edit (deliberate v1 scope).
@@ -131,7 +132,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
         // Always, not only when empty: a rename checklist that is missing the
         // files nobody indexed is the exact input that produces a broken rename.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
-        ...(await pendingEdgeRepairsField(ctx)),
+        ...(await pendingEdgeRepairsField(ctx, waiting)),
         summary: {
           declaration_count: declaration_sites.length,
           verified_count: verified_callers.length,

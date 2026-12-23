@@ -4,7 +4,7 @@ import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
-import { markEdgeRepairsPending } from './importer-repair.js';
+import { markEdgeRepairsPending, markUnannounced } from './importer-repair.js';
 import { readStoredTypePointers, restoreStoredTypePointers } from './stored-type-pointers.js';
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
@@ -230,7 +230,8 @@ export interface PopulateFileOptions {
   readonly skipFtsDeletes?: boolean;
   /**
    * Paths to record as waiting for their edges (`edge_repair_pending`) in the
-   * same transaction as the write, when the write lands.
+   * same transaction as the write, when the write lands. The written file is
+   * recorded with them, as one whose importers are still to be found (D327).
    *
    * The write deletes every edge other files hold into this file. A caller
    * that puts them back afterwards without the structure lock — the
@@ -399,6 +400,7 @@ export async function populateFile(
       const result = await writePopulatedFileRows(conn, data, options);
       if (result.written && options.pendingEdgeRepairs !== undefined) {
         await markEdgeRepairsPending(conn, options.pendingEdgeRepairs);
+        await markUnannounced(conn, data.filePath);
       }
       // Timed as its own region because this is where FTS5 actually writes its
       // segments — `fts5SyncMethod` runs at COMMIT (sqlite3.c:262278), not

@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
 import { createFileWriterLease, type WriterLease } from '../store/writer-lease.js';
 import { createWriterRole } from './writer-role.js';
+import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
+import { resolveWaitingFiles } from '../indexer/waiting-files.js';
+import { createRepairDrain, DRAIN_SLICE_MS } from './repair-drain.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
@@ -320,6 +323,22 @@ export async function serve(options: ServeOptions): Promise<void> {
   // correctness; watch mode only keeps the FTS/graph index fresh between reads.
   // Only the writer runs it (ADR 021): see the writer role below.
 
+  // A background run leaves the files it had no time for on the waiting list.
+  // This finishes them, on a connection of its own so that a question asked
+  // meanwhile is not queued behind a slice.
+  const repairDrain = createRepairDrain({
+    slice: async () => {
+      const own = openDatabase(config.resolved_state_dir);
+      try {
+        if ((await countPendingEdgeRepairs(own)) > 0) await resolveWaitingFiles(own, config, { budgetMs: DRAIN_SLICE_MS });
+        return await countPendingEdgeRepairs(own);
+      } finally {
+        await own.destroy();
+      }
+    },
+    onWarn: (message) => process.stderr.write(`${message}\n`),
+  });
+
   // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
   let leaving = false;
   const startWatcher = (): void => {
@@ -332,6 +351,7 @@ export async function serve(options: ServeOptions): Promise<void> {
           // Not primed: a burst of saves produces a burst of batches, and the
           // next `peekUnindexed` will schedule one measurement for all of them.
           await reindexAndRemeasure(config, freshness, { incremental: true });
+          repairDrain.start();
         },
         onWarn: (message) => process.stderr.write(`${message}\n`),
         // The success path now announces itself, because the failure path
@@ -370,6 +390,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       // important half — the index is behind and nothing else will say so —
       // which is why it lives in `reindexAndRemeasure`'s `finally`.
       await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
+      repairDrain.start();
     } catch (err) {
       process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
     }
@@ -392,6 +413,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   const catchUpAfterTakeover = async (): Promise<void> => {
     try {
       await reindexAndRemeasure(config, freshness, { incremental: true, prime: true });
+      repairDrain.start();
     } catch (err) {
       process.stderr.write(`[mast] writer takeover: catch-up reindex failed: ${String(err)}\n`);
     }
@@ -453,6 +475,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       closeWatcher: async () => {
         writerRole.stop();
         await stopWatcher();
+        await repairDrain.stop();
       },
       isIndexing: isIndexRunInFlight,
       wait: () => new Promise((resolve) => { setTimeout(resolve, 50); }),

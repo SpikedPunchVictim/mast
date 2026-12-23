@@ -684,6 +684,44 @@ export async function markEdgeRepairsPending(db: Db, paths: readonly string[]): 
   }
 }
 
+/**
+ * Records that `path` was written and that the files importing it have not been
+ * looked for yet. Commit it with the write: until those files are on the list
+ * themselves, this is the only trace that they may be out of date (D327).
+ */
+export async function markUnannounced(db: Db, path: string): Promise<void> {
+  const file = await db.selectFrom('files').select('id').where('path', '=', path).executeTakeFirst();
+  if (file === undefined) return;
+  await db
+    .insertInto('edge_repair_pending')
+    .values({ file_id: file.id, unannounced: 1 })
+    .onConflict((oc) => oc.column('file_id').doUpdateSet({ unannounced: 1 }))
+    .execute();
+}
+
+/** Undoes {@link markUnannounced} once the files importing `paths` are on the list. The paths stay on it. */
+export async function markAnnounced(db: Db, paths: readonly string[]): Promise<void> {
+  for (const batch of chunkValuesForSqlite(paths)) {
+    await db
+      .updateTable('edge_repair_pending')
+      .set({ unannounced: 0 })
+      .where('file_id', 'in', (qb) => qb.selectFrom('files').select('id').where('path', 'in', batch))
+      .execute();
+  }
+}
+
+/** Paths of the waiting files recorded by {@link markUnannounced}. */
+export async function listUnannouncedFiles(db: Db): Promise<string[]> {
+  const rows = await db
+    .selectFrom('edge_repair_pending as p')
+    .innerJoin('files as f', 'f.id', 'p.file_id')
+    .select('f.path')
+    .where('p.unannounced', '=', 1)
+    .orderBy('f.path')
+    .execute();
+  return rows.map((row) => row.path);
+}
+
 /** Removes `paths` from the waiting list, once each has been resolved again. */
 export async function clearEdgeRepairsPending(db: Db, paths: readonly string[]): Promise<void> {
   for (const batch of chunkValuesForSqlite(paths)) {

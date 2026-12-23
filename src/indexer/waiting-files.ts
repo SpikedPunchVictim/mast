@@ -1,0 +1,181 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { extractFile } from '../ast/extract.js';
+import { isRetryableBusySnapshot } from '../graph/busy.js';
+import type { Db } from '../graph/db.js';
+import { listPendingEdgeRepairs } from '../graph/importer-repair.js';
+import { withBoundedWriteWait } from '../graph/populate.js';
+import type { ResolvedConfig } from '../store/config.js';
+import { withLock } from '../store/lock.js';
+import { isStateDirOutsideWorktree } from '../store/worktree.js';
+import { newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
+import { MIN_FILES_FOR_THREADS, sharedExtractionPool } from './extraction-pool.js';
+import { getImportResolver } from './import-resolver.js';
+
+// ---------------------------------------------------------------------------
+// The files on the waiting list (`edge_repair_pending`), outside an index run
+// (ADR 024, T-5c).
+//
+// A file that links to X nearly always contains the name X, so a question
+// about X needs only the waiting files that do. Measured on n8n and vscode:
+// none of 6,405 missing links was in a waiting file that did not name the
+// symbol (adr/proposals/lazy-worktree-freshness/spikes/s05-query-scope).
+// ---------------------------------------------------------------------------
+
+/** Files read before other work in this process gets a turn. */
+const READS_PER_TURN = 200;
+
+/** Files handed to threads at a time. */
+const READ_AHEAD = 64;
+
+/**
+ * The names a file can know `symbol` by: its own, and every name it is
+ * re-exported under. A member is always called by its own name, except a
+ * constructor, which is called by its class's.
+ */
+async function namesOf(db: Db, symbol: string): Promise<ReadonlySet<string>> {
+  const parts = symbol.split('.');
+  const last = parts.at(-1) ?? symbol;
+  const isConstructor = last === 'constructor' && parts.length > 1;
+  const names = new Set([isConstructor ? (parts.at(-2) ?? last) : last]);
+  if (parts.length > 1 && !isConstructor) return names;
+
+  const isDefault = await db
+    .selectFrom('symbols')
+    .select('id')
+    .where('name', 'in', [...names])
+    .where('is_default_export', '=', 1)
+    .limit(1)
+    .executeTakeFirst();
+  if (isDefault !== undefined) names.add('default');
+  // A set grows while it is walked, so this follows a chain of renames.
+  for (const name of names) {
+    const rows = await db.selectFrom('reexport_aliases').select('exported_name').distinct().where('source_name', '=', name).execute();
+    for (const row of rows) names.add(row.exported_name);
+  }
+  return names;
+}
+
+/** The files of `paths` that import the default of a module which exports one of `names` as its default. */
+async function importingDefault(db: Db, names: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  const rows = await db
+    .selectFrom('edge_repair_pending as p')
+    .innerJoin('files as f', 'f.id', 'p.file_id')
+    .innerJoin('imports as i', 'i.file_id', 'p.file_id')
+    .select('f.path')
+    .distinct()
+    .where('i.symbols', 'like', '%"default"%')
+    .where('i.resolved_path', 'in', (qb) =>
+      qb
+        .selectFrom('symbols as s')
+        .innerJoin('files as t', 't.id', 's.file_id')
+        .select('t.path')
+        // A marker row is a barrel passing some default on; which one is not looked at.
+        .where((eb) => eb.or([
+          eb.and([eb('s.is_default_export', '=', 1), eb('s.name', 'in', [...names])]),
+          eb.and([eb('s.kind', '=', 'export'), eb('s.name', '=', 'default')]),
+        ])))
+    .execute();
+  return new Set(rows.map((row) => row.path));
+}
+
+/**
+ * The waiting files that can hold a link to `symbol`, in path order. May list
+ * a file that holds none; one that cannot be read is listed.
+ */
+export async function waitingFilesNaming(db: Db, config: ResolvedConfig, symbol: string): Promise<readonly string[]> {
+  const waiting = await listPendingEdgeRepairs(db);
+  if (waiting.length === 0) return [];
+  const names = await namesOf(db, symbol);
+  const byDefault = names.has('default') ? await importingDefault(db, names) : new Set<string>();
+  const written = [...names].filter((name) => name !== 'default');
+  const found: string[] = [];
+  for (const [i, path] of waiting.entries()) {
+    if (i > 0 && i % READS_PER_TURN === 0) await nextTurn();
+    if (byDefault.has(path) || mayName(join(config.resolved_project_root, path), written)) found.push(path);
+  }
+  return found;
+}
+
+function mayName(absolutePath: string, names: readonly string[]): boolean {
+  try {
+    const content = readFileSync(absolutePath, 'utf8');
+    return names.some((name) => content.includes(name));
+  } catch {
+    return true;
+  }
+}
+
+export interface ResolveWaitingOptions {
+  /** The waiting files to resolve. Omitted is all of them. */
+  readonly only?: readonly string[];
+  /** Milliseconds to spend; undefined is no limit. A batch that has started is finished. */
+  readonly budgetMs: number | undefined;
+}
+
+/**
+ * Resolves waiting files, and whatever resolving them puts out of date, until
+ * they are done or the budget is spent. What is left stays on the list.
+ *
+ * Holds the `structure` lock throughout. An index run finds the files that are
+ * about to lose edges under the same lock, by the edges they hold, so it must
+ * not look at a file whose edges are cleared and not yet back.
+ *
+ * Returns false when nothing could be done: another process has the lock or
+ * the database, or the index belongs to another checkout (D279).
+ */
+export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, options: ResolveWaitingOptions): Promise<boolean> {
+  if (isStateDirOutsideWorktree(config)) return false;
+  let started = false;
+  try {
+    await withLock(config.resolved_state_dir, 'structure', { maxRetries: 4, retryIntervalMs: 25, caller: 'waiting-files' }, async () => {
+      started = true;
+      await withBoundedWriteWait(db, (conn) =>
+        repairEdgesAfterWrites(conn, {
+          memo: newEdgeRepairMemo(),
+          written: [],
+          deleted: [],
+          ...(options.only === undefined ? {} : { only: new Set(options.only) }),
+          canReResolve: (path) => existsSync(join(config.resolved_project_root, path)),
+          readRecords: (paths) => readRecords(config, paths),
+          readAhead: READ_AHEAD,
+          budgetMs: options.budgetMs,
+          inLock: (work) => work(),
+        }));
+    });
+    return true;
+  } catch (err) {
+    // Not started means the lock was not free. Every file is still recorded.
+    if (!started || isRetryableBusySnapshot(err)) return false;
+    throw err;
+  }
+}
+
+async function readRecords(config: ResolvedConfig, paths: readonly string[]): Promise<ReadonlyMap<string, ReResolveRecords>> {
+  const root = config.resolved_project_root;
+  const pool = paths.length >= MIN_FILES_FOR_THREADS ? sharedExtractionPool() : null;
+  const read = new Map<string, ReResolveRecords>();
+  await Promise.all(paths.map(async (path) => {
+    const absolutePath = join(root, path);
+    if (pool === null) {
+      try {
+        read.set(path, extractFile(absolutePath, root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth));
+      } catch {
+        // mid-write; its edges into other files are left as they are
+      }
+      return;
+    }
+    const outcome = await pool.extract({
+      path: absolutePath,
+      projectRoot: root,
+      contextLines: config.context_lines,
+      chunkSplitThreshold: config.chunk_split_threshold,
+      markdownHeadingDepth: config.markdown_heading_depth,
+    });
+    if (!outcome.ok) return;
+    if (outcome.miscased !== undefined) getImportResolver(root).addMiscased(outcome.miscased);
+    read.set(path, outcome.result);
+  }));
+  return read;
+}

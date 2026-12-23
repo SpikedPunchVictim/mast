@@ -40,6 +40,8 @@ export interface AppContext {
    * silence, never as zero.
    */
   readonly freshness?: FreshnessProbe;
+  /** Overrides `WAITING_FILES_BUDGET_MS`; tests hold it at 0 to keep files waiting. */
+  readonly waitingFilesBudgetMs?: number;
   /**
    * What this server's file watch holds, for `mast_status` to report (D158).
    *

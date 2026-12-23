@@ -239,6 +239,8 @@ interface ChainReadsTable {
  */
 interface EdgeRepairPendingTable {
   readonly file_id: number;
+  /** 1 for a file that was written before the files importing it were looked for (D327). */
+  readonly unannounced: ColumnType<number, 0 | 1 | undefined, 0 | 1>;
 }
 
 /**
@@ -564,7 +566,8 @@ CREATE TABLE IF NOT EXISTS chain_reads (
 CREATE INDEX IF NOT EXISTS idx_chain_reads_to ON chain_reads(to_id);
 
 CREATE TABLE IF NOT EXISTS edge_repair_pending (
-  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE
+  file_id      INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  unannounced  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS star_reexport_unresolved (
@@ -834,6 +837,13 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   if (!symbolColumns.has('is_static')) sqlite.exec('ALTER TABLE symbols ADD COLUMN is_static INTEGER');
   // `symbols.is_default_export` (schema 1.4.0, D148).
   if (!symbolColumns.has('is_default_export')) sqlite.exec('ALTER TABLE symbols ADD COLUMN is_default_export INTEGER');
+
+  // `edge_repair_pending.unannounced` (D327): a list written without it says
+  // nothing about importers, which is what 0 means.
+  const pendingColumns = new Set(
+    sqlite.prepare('PRAGMA table_info(edge_repair_pending)').all().map((c) => (c as { name: string }).name),
+  );
+  if (!pendingColumns.has('unannounced')) sqlite.exec('ALTER TABLE edge_repair_pending ADD COLUMN unannounced INTEGER NOT NULL DEFAULT 0');
 
   // Same additive-migration precedent for the files table's FTS rowid blocks
   // (Stage 4.6). Databases indexed before these columns existed keep working:

@@ -1036,6 +1036,9 @@ export interface PotentialMatch {
   readonly one_of?: number;
 }
 
+/** How the answers drawn from edges say that files are still waiting. See `CallersResponse`. */
+export type PendingEdgeRepairsFields = Pick<CallersResponse, 'pending_edge_repairs' | 'pending_edge_repairs_naming_symbol' | 'pending_edge_repairs_hint'>;
+
 export interface CallersResponse {
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
@@ -1071,6 +1074,12 @@ export interface CallersResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about, so may hold a link to
+   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly summary: {
@@ -1167,6 +1176,12 @@ export interface RenameImpactResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about, so may hold a link to
+   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly summary: {
@@ -1287,6 +1302,12 @@ export interface ImplementorsResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about, so may hold a link to
+   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;

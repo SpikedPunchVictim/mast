@@ -14,6 +14,8 @@ import {
   listFilesWithUnresolvedImports,
   listFilesWithUnresolvedStars,
   listPendingEdgeRepairs,
+  listUnannouncedFiles,
+  markAnnounced,
   markEdgeRepairsPending,
   namesExportedThrough,
   ownersWithChangedMemberTypes,
@@ -65,6 +67,13 @@ export interface EdgeRepairMemo {
   /** What each file exported beforehand. A path with no entry had no row. */
   readonly surfaces: Map<string, ExportSurface>;
   /**
+   * The files that were unannounced when they were looked at: written by a run
+   * that stopped before their importers were found. The surface stored for one
+   * is no evidence of what its importers last saw, so every name it exports
+   * counts as changed (D327).
+   */
+  readonly unannounced: Set<string>;
+  /**
    * Which class extends which, read before the first removal. A write removes
    * the `EXTENDS` edges into the file it re-writes, and the classes that lost
    * one are found by comparing with this.
@@ -87,7 +96,7 @@ export interface EdgeRepairMemo {
 }
 
 export function newEdgeRepairMemo(): EdgeRepairMemo {
-  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
+  return { holders: new Set(), reExportingHolders: new Set(), surfaces: new Map(), unannounced: new Set(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
 }
 
 /** Reads the member types of the files of `paths` that `memo` does not have yet. */
@@ -114,9 +123,11 @@ async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly s
 
 /**
  * Records into `memo` what the removal of `paths`' rows is about to destroy.
- * Call it BEFORE the write or delete, in the same critical section.
+ * Call it BEFORE the write or delete, in the same critical section. Returns the
+ * files that hold an edge into one of `paths`, for the caller to put on the
+ * waiting list no later than the removal commits (D327).
  */
-export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<void> {
+export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<readonly string[]> {
   memo.hierarchy ??= await readHierarchy(db);
   const holders = await findFilesWithEdgesInto(db, paths);
   for (const holder of holders) memo.holders.add(holder);
@@ -125,11 +136,14 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
   // found by what the file stores before and after.
   await rememberMemberTypes(db, memo, [...holders, ...paths]);
   for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
+  const unannounced = new Set(await listUnannouncedFiles(db));
   for (const path of paths) {
     const surface = await readExportSurface(db, path);
     if (surface !== null) memo.surfaces.set(path, surface);
+    if (unannounced.has(path)) memo.unannounced.add(path);
   }
   for (const module of await readAugmentedModules(db, paths)) memo.augmentedModules.add(module);
+  return [...holders];
 }
 
 /** The part of a file's extraction that resolving it again needs. */
@@ -156,6 +170,12 @@ export interface EdgeRepairInput {
    * Files that re-export are always done, outside it — see `findReExporters`.
    */
   readonly budgetMs: number | undefined;
+  /**
+   * The waiting files to take up in this call; the others keep their place.
+   * Files that resolving these puts out of date are taken up as well, after
+   * them. Omitted is every waiting file.
+   */
+  readonly only?: ReadonlySet<string>;
   /** Runs one batch of writes; the indexer passes a wrapper that takes the structure lock. */
   readonly inLock: <T>(work: () => Promise<T>) => Promise<T>;
 }
@@ -220,7 +240,12 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     return prepared;
   };
 
-  const candidates = new Set([...(await listPendingEdgeRepairs(db)), ...memo.holders]);
+  const { only } = input;
+  const isAsked = (path: string): boolean => only === undefined || only.has(path);
+  const candidates = new Set([...(await listPendingEdgeRepairs(db)).filter(isAsked), ...memo.holders]);
+  // Left by a run or a refresh that stopped early, and not written again by this one.
+  const leftUnannounced = (await listUnannouncedFiles(db)).filter((path) => isAsked(path) && !writtenPaths.has(path) && input.canReResolve(path));
+  const unannounced = new Set([...memo.unannounced, ...leftUnannounced]);
 
   // A file new to the index can change what unchanged files resolve to in two
   // ways the lookups below would not see. A barrel indexed before it may name
@@ -228,7 +253,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // read again, so their star rows go in with the rest. And it may stand in
   // front of a file already imported (D091): the files holding edges into
   // that one are resolved again, and its names count as changed.
-  const added = [...writtenPaths].filter((path) => !memo.surfaces.has(path));
+  const added = [...[...writtenPaths].filter((path) => !memo.surfaces.has(path) || unannounced.has(path)), ...leftUnannounced];
   // A deleted file is the same case from the other side: what it stood in
   // front of is where those specifiers point now (D095).
   const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted]);
@@ -263,19 +288,24 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const changedStarTargets = new Set<string>();
   // A class that gained or lost a member, or came or went itself.
   const changedClasses: ClassRef[] = [];
-  for (const path of new Set([...input.deleted, ...writtenPaths])) {
-    const after = writtenPaths.has(path) ? withRowlessNames(await readExportSurface(db, path), writtenData.get(path)?.edges ?? []) : null;
-    const changed = changedExports(memo.surfaces.get(path) ?? null, after);
-    for (const name of changed.names) {
-      changedNames.add(name);
-      changedClasses.push({ path, name: name.split('.', 1)[0] ?? name });
+  await extractForReResolve(leftUnannounced);
+  for (const path of new Set([...input.deleted, ...writtenPaths, ...leftUnannounced])) {
+    const records = writtenData.get(path) ?? reExtracted.get(path);
+    const after = records === undefined ? null : withRowlessNames(await readExportSurface(db, path), records.edges);
+    const before = memo.surfaces.get(path) ?? null;
+    const changes = unannounced.has(path) ? [changedExports(before, null), changedExports(null, after)] : [changedExports(before, after)];
+    for (const changed of changes) {
+      for (const name of changed.names) {
+        changedNames.add(name);
+        changedClasses.push({ path, name: name.split('.', 1)[0] ?? name });
+      }
+      for (const target of changed.starTargets) changedStarTargets.add(target);
     }
-    for (const target of changed.starTargets) changedStarTargets.add(target);
   }
   for (const name of await namesExportedThrough(db, [...changedStarTargets, ...shadowed])) changedNames.add(name);
   const importers = await findImportersOfNames(db, {
     names: [...changedNames],
-    sources: [...input.deleted, ...writtenPaths, ...memo.holders, ...shadowed],
+    sources: [...input.deleted, ...writtenPaths, ...leftUnannounced, ...memo.holders, ...shadowed],
   });
   for (const path of importers) candidates.add(path);
 
@@ -284,8 +314,11 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // written file that was waiting stays so until its own edges are in.
   const toReResolve = [...candidates].filter((path) => input.canReResolve(path) && !writtenPaths.has(path));
   await inLock(async () => {
-    await clearEdgeRepairsPending(db, [...candidates].filter((path) => !writtenPaths.has(path)));
+    const kept = new Set(toReResolve);
     await markEdgeRepairsPending(db, toReResolve);
+    // Only now that the files importing them are on the list themselves.
+    await markAnnounced(db, leftUnannounced);
+    await clearEdgeRepairsPending(db, [...candidates].filter((path) => !writtenPaths.has(path) && !kept.has(path)));
   });
 
   // A call of an inherited member is resolved along stored `EXTENDS` edges
@@ -351,6 +384,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const budgetMs = input.budgetMs ?? Number.POSITIVE_INFINITY;
   while (waiting.size > 0 && Date.now() - repairStart < budgetMs) {
     const inOrder = [...waiting].sort();
+    if (only !== undefined) inOrder.sort((a, b) => Number(only.has(b)) - Number(only.has(a)));
     const batch = inOrder.slice(0, REPAIR_BATCH);
     if (batch.some((path) => !asked.has(path))) await extractForReResolve(inOrder.slice(0, Math.max(REPAIR_BATCH, input.readAhead ?? 0)));
     for (const path of batch) waiting.delete(path);

@@ -20,6 +20,7 @@ import {
   removeCheckerResults,
   type FileEdgeData,
 } from '../graph/populate.js';
+import { markEdgeRepairsPending } from '../graph/importer-repair.js';
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile } from '../ast/extract.js';
 import { MIN_FILES_FOR_THREADS, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
@@ -382,8 +383,11 @@ async function runIndexCounted(
   const options: IndexOptions = stamp.kind === 'current' ? requested : { ...requested, incremental: false };
 
   const lockOptions = {
-    maxRetries: 5,
-    retryIntervalMs: 1_000,
+    // The same 5 s in all, asked often: a server finishing its waiting files
+    // takes the lock again and again with short gaps, and a run that asked once
+    // a second could miss every gap.
+    maxRetries: 100,
+    retryIntervalMs: 50,
     caller: 'index-run',
     sink: options.lockMetricsSink,
   };
@@ -470,9 +474,15 @@ async function runIndexCounted(
   const repairMemo = newEdgeRepairMemo();
   // Rows the purge below removes; edge repair treats them as deleted (D224).
   let outOfWalk: string[] = [];
+  // The files about to lose edges go on the waiting list before the rows go, so
+  // a query during this run is told its answer may be short, and a run that
+  // stops here leaves a list the next one finishes (D327).
+  const rememberAndRecord = async (paths: readonly string[]): Promise<void> => {
+    await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths));
+  };
 
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
-    if (options.incremental) await rememberBeforeRemoval(db, repairMemo, deleted);
+    if (options.incremental) await rememberAndRecord(deleted);
     // A file that is gone changes what calls resolve to as much as one that
     // was edited. Counted before the delete, whose cascade takes some of them.
     if (deleted.length > 0) countCheckerResultsRemoved(await removeCheckerResults(db));
@@ -488,7 +498,7 @@ async function runIndexCounted(
     const dbRows = await db.selectFrom('files').select('path').execute();
     outOfWalk = dbRows.map((r) => r.path).filter((p) => !currentPaths.has(p));
     if (outOfWalk.length > 0) {
-      if (options.incremental) await rememberBeforeRemoval(db, repairMemo, outOfWalk);
+      if (options.incremental) await rememberAndRecord(outOfWalk);
       countCheckerResultsRemoved(await removeCheckerResults(db));
       chunksRemoved += await removeDeletedFiles(db, outOfWalk);
     }
@@ -673,7 +683,7 @@ async function runIndexCounted(
       // classified, instead of silently amputating the file under a WARN and
       // a miscounted `parseErrors`.
       if (options.incremental) {
-        await rememberBeforeRemoval(db, repairMemo, parsed.map((item) => item.entry.relativePath));
+        await rememberAndRecord(parsed.map((item) => item.entry.relativePath));
       }
       for (const { entry, result, mtime } of parsed) {
         // `mtime` is the PRE-parse stamp captured in the parse loop above
@@ -690,7 +700,12 @@ async function runIndexCounted(
             imports: result.imports,
             symbols: result.symbols,
             identifierRows: result.identifierRows,
-          }, { ...populateOptions, replacesMtime: rows.get(entry.relativePath)?.mtime });
+          }, {
+            ...populateOptions,
+            replacesMtime: rows.get(entry.relativePath)?.mtime,
+            // Its own edges go in only once every file is written.
+            ...(options.incremental ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
+          });
           if (!written) {
             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
             // rejected this write: some other writer — a concurrent JIT

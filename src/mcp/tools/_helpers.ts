@@ -1,6 +1,8 @@
 import { countPendingEdgeRepairs } from '../../graph/importer-repair.js';
 import type { Db } from '../../graph/db.js';
 import type { ResolvedConfig } from '../../store/config.js';
+import type { PendingEdgeRepairsFields } from '../../ast/types.js';
+import { resolveWaitingFiles, waitingFilesNaming } from '../../indexer/waiting-files.js';
 import type { AppContext } from '../context.js';
 import { checkAndRefreshIfStale, type StalenessCheckResult } from '../staleness.js';
 
@@ -125,6 +127,42 @@ export async function jitRefreshFile(
 // surfaces: `indexer/freshness.ts` `measureFreshness`.
 
 /**
+ * Milliseconds a question about one symbol spends resolving waiting files
+ * before it is answered. Under the 1 s a query may wait after one edit (ADR
+ * 024, T-9), with room for the answer itself.
+ */
+export const WAITING_FILES_BUDGET_MS = 700;
+
+/** What {@link resolveWaitingFilesFor} left undone for one symbol. */
+export interface WaitingForSymbol {
+  readonly symbol: string;
+  /** Waiting files that name the symbol, so may hold a link to it. */
+  readonly naming: number;
+}
+
+/**
+ * Resolves the waiting files that can hold a link to `symbol` before a tool
+ * answers from edges (ADR 024, T-5c). `transitive` also spends what is left of
+ * the budget on the other files, since a caller of a caller need not name the
+ * symbol; undefined is then returned while any file waits, because no count of
+ * files naming the symbol says whether such an answer is whole.
+ */
+export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, transitive = false): Promise<WaitingForSymbol | undefined> {
+  const { db, config } = ctx;
+  const budgetMs = ctx.waitingFilesBudgetMs ?? WAITING_FILES_BUDGET_MS;
+  const startedAt = Date.now();
+  const naming = await waitingFilesNaming(db, config, symbol);
+  if (naming.length > 0 && budgetMs > 0) await resolveWaitingFiles(db, config, { only: naming, budgetMs });
+  if (transitive) {
+    const left = budgetMs - (Date.now() - startedAt);
+    if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left });
+    return undefined;
+  }
+  // Looked up again: resolving one file can put another on the list.
+  return { symbol, naming: naming.length === 0 ? 0 : (await waitingFilesNaming(db, config, symbol)).length };
+}
+
+/**
  * The `pending_edge_repairs` fields for a tool that answers from edges, or
  * nothing when no file is waiting.
  *
@@ -132,16 +170,27 @@ export async function jitRefreshFile(
  * unresolved and records them (`IndexOptions.edgeRepairBudgetMs`). Until they
  * are done, a caller list or an implementor list can be short with nothing
  * else on the response to say so. One indexed count query per call.
+ *
+ * `asked` is what {@link resolveWaitingFilesFor} returned for the symbol the
+ * answer is about. With it the response also says how many of the waiting
+ * files name that symbol, which is what decides whether the answer can change.
  */
-export async function pendingEdgeRepairsField(
-  ctx: AppContext,
-): Promise<{ readonly pending_edge_repairs?: number; readonly pending_edge_repairs_hint?: string }> {
+export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingForSymbol): Promise<PendingEdgeRepairsFields> {
   const pending = await countPendingEdgeRepairs(ctx.db);
   if (pending === 0) return {};
+  const waiting = `${String(pending)} indexed file(s) have not had their call and inheritance edges brought up to date after a recent change`;
+  if (asked === undefined) {
+    return {
+      pending_edge_repairs: pending,
+      pending_edge_repairs_hint: `${waiting}, so this answer may be incomplete. Run mast_reindex to finish, then ask again.`,
+    };
+  }
   return {
     pending_edge_repairs: pending,
-    pending_edge_repairs_hint:
-      `${String(pending)} indexed file(s) have not had their call and inheritance edges brought up to date ` +
-      'after a recent change, so this answer may be incomplete. Run mast_reindex to finish, then ask again.',
+    pending_edge_repairs_naming_symbol: asked.naming,
+    pending_edge_repairs_hint: asked.naming === 0
+      ? `${waiting}. None of them names "${asked.symbol}", so this answer is not expected to change.`
+      : `${waiting}, and ${String(asked.naming)} of them name(s) "${asked.symbol}", so this answer may be incomplete. ` +
+        'Ask again to have more of them done, or run mast_reindex to finish them all.',
   };
 }

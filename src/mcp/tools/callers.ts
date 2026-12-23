@@ -11,7 +11,7 @@ import type {
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -70,6 +70,8 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         return { content: [{ type: 'text' as const, text: JSON.stringify(response) }] };
       }
 
+      const waiting = await resolveWaitingFilesFor(ctx, args.symbol, args.transitive ?? false);
+
       // Use the first symbol (querySymbolByName orders by exported-first, then path).
       const target = symbols[0]!;
 
@@ -125,7 +127,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         // missing forty files reads exactly like a complete answer, and is the
         // one that gets acted on.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
-        ...(await pendingEdgeRepairsField(ctx)),
+        ...(await pendingEdgeRepairsField(ctx, waiting)),
         summary: {
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,

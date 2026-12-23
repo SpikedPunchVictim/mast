@@ -286,8 +286,8 @@ others Zed reads): `mast setup zed`.
 
 ### Any other MCP client
 
-Run `mast serve` over stdio from the project root. It advertises eleven tools — ten that
-read and `mast_reindex`, which writes — and needs no arguments beyond `serve`.
+Run `mast serve` over stdio from the project root. It advertises every
+tool under [MCP Tool Reference](#mcp-tool-reference), all of which read except `mast_reindex`, and needs no arguments beyond `serve`.
 
 ### Tell the assistant how to use it
 
@@ -636,7 +636,7 @@ mast query mast_project_skeleton '{}'
 ```
 
 **Why:** the scripting and debugging surface. `mast search` is the readable front door to
-one tool; this reaches all eleven, and returns exactly what an assistant would receive —
+one tool; this reaches every one, and returns exactly what an assistant would receive —
 so a disagreement between what you see and what the model saw is not possible. Naming a
 tool that does not exist lists the ones that do.
 
@@ -824,7 +824,7 @@ in the ordinary case, so read it, don't test for it.
 | `file_busy_returning_stale_cache` | `mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact` | a re-parse *was* attempted and lost to a concurrent writer, so the previous chunk was returned. Contended, not wrong by design — retry shortly |
 | `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched |
 | `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found. The count is re-measured in the background when a call finds it older than 30 seconds, and no call waits for it, so it lags by 30 seconds or more: a file created moments ago is not in it yet, and an absent field means "none measured", not "none". After creating files, call `mast_reindex` |
-| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget). The answer may miss an entry from one of those files. Run `mast_reindex`, then ask again |
+| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget; the server finishes them between other work). The tool first resolves those that name the symbol you asked about, for up to 0.7 s. `pending_edge_repairs_naming_symbol` is how many of those are still left: at `0` the answer is not expected to change; above it, the answer may miss an entry, so ask again or run `mast_reindex`. A transitive answer has no such count |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
@@ -1190,7 +1190,7 @@ primary-result tool reports `unindexed_files` when the index is nonetheless behi
 Step 1  Bootstrap state directory; copy Docker seed layer if present;
         best-effort remove orphaned pre-vector-store state              < 500ms
 Step 2  Schema version check; open SQLite                               < 1s
-Step 3  Register all 11 MCP tools; open stdio transport                 < 500ms
+Step 3  Register the MCP tools; open stdio transport                    < 500ms
 Step 4  Background incremental reindex                                  async
 ```
 
@@ -1198,11 +1198,21 @@ All tools are ready to serve as soon as Step 3 completes — there is no reduced
 
 ### Concurrency Model
 
-One advisory lock coordinates concurrent writers:
+Two locks and one SQLite rule keep several `mast` processes on one index from damaging it:
 
-- **`structure.lock`** — held by `runIndex` and JIT re-parses. Prevents two writers from modifying the SQLite graph simultaneously.
+- **The writer lease** (`writer`) — held by one `mast serve` per state directory for as long
+  as it runs, or only for its startup work if it does not watch. The holder runs the startup
+  reindex and the file watcher; the other servers answer every read tool and try for the
+  lease every 5 seconds, so one of them takes over when the holder ends (ADR 021).
+- **The `structure` lock** — held for one batch of writes at a time by an index run, from
+  whichever process, and for up to about a second by a server that resolves files left waiting
+  after a change. It stops two of them changing the graph at once.
+- **A query-time refresh of one changed file takes neither.** It writes that file in one
+  short SQLite transaction. If the database stays busy it gives up, and the answer comes from
+  the stored rows with `file_busy_returning_stale_cache: true`.
 
-The lock uses `proper-lockfile` (POSIX advisory locks via a `.lock` marker file). A 10-second stale lock timeout prevents a crashed process from blocking the system indefinitely. Read tools never acquire a write lock — they may see a briefly inconsistent state during a concurrent reindex, and return `file_busy_returning_stale_cache: true` in that case.
+Both locks use `proper-lockfile`. One that a crashed process left behind counts as free after
+10 seconds.
 
 ### Storage Layout
 
@@ -1212,7 +1222,8 @@ The lock uses `proper-lockfile` (POSIX advisory locks via a `.lock` marker file)
   file_manifest.json    mtime snapshot from the last index run
   index.json            schema version, file count, chunk count, last_indexed
   config.json           resolved config written at init/serve time
-  structure              lock marker (proper-lockfile target)
+  structure              marker for the `structure` lock
+  writer                 marker for the writer lease
 ```
 
 ---

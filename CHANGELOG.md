@@ -18,6 +18,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 - **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50
   commits of n8n took 24 s, from 47 s, and stored the same graph. A run uses more memory at its
   peak (about 0.95 GB instead of 0.65 GB for those 251 files), and the threads stop when idle.
+- **Files left waiting after a large change no longer hold up an answer.** `mast_callers`,
+  `mast_implementors` and `mast_rename_impact` first resolve the waiting files that name the
+  symbol asked about, for up to 0.7 s, and a new field, `pending_edge_repairs_naming_symbol`,
+  says how many of those are left. `mast serve` finishes the rest in the background; before,
+  they waited for the next change or for `mast_reindex`.
 
 ### Added
 
@@ -68,6 +73,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ### Fixed
 
+- **An index run that is stopped halfway no longer loses calls.** Each changed file is written
+  before the files that call it are resolved again, and until every changed file was written
+  nothing recorded which those were. A run killed in between, such as when a session ended during
+  a large catch-up, left callers missing for good with no sign of it; a query during that time
+  could miss them too. They are now recorded first (D327).
 - **A call through a member is not lost while other files wait to be resolved again.** Changing a
   file dropped the types unchanged files store about it (`engine: Engine`), and the parents their
   classes name in it (`extends Engine`), until each was parsed again. After a large change, a
