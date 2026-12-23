@@ -116,6 +116,23 @@ its index on disk. Not taken: re-writing only the changed parts of a file, a cha
 path whose gain is not measured. A question asked before the preparation gets to its worktree can
 still be refused.
 
+## Amended 2026-12-23, approved by the user: watching is off by default
+
+In a git repository `mast serve` with no flag opens no watcher and refreshes at each question. Item 3
+of "Settled for 1.0.0" set two limits on n8n. After one edit, 19 of 20 answers came in under 1 s, the
+slowest in 1.2 s. A first question 50 commits back is answered in about 1 s once the worktree is
+prepared, and can still be refused after 10 s before that. The user accepted that remainder: a refusal
+asks the agent to try again and is not a wrong answer.
+
+- `--watch` brings the watcher back, in the main checkout only. A linked worktree never has one.
+- Outside git there is a watcher as before.
+- `--no-startup-reindex` alone skips the startup run and still refreshes at each question. Only
+  together with `--no-watch` is the index served as it is.
+
+Three real servers (no flag in a repository, `--watch` in it, no flag outside git) reported `lazy`,
+`watch` and `watch`; only the last two had an FSEvents thread, and all three found a new file on the
+next call, the watching ones after 2.5 s.
+
 ## Not measured
 
-20 worktrees served by one process; the parse cache; ctime as a signal; Linux.
+The parse cache; ctime as a signal; Linux.

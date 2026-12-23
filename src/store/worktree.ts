@@ -6,21 +6,6 @@ import { canonicalPath } from './paths.js';
 
 const GITDIR_LINE = /^gitdir:\s*(.+?)\s*$/m;
 
-/**
- * Whether `directory` is inside a checkout made by `git worktree add` (M7: such
- * a checkout is served without a file watcher).
- *
- * Read from the files git writes rather than by running git: the nearest `.git`
- * above `directory` is a file naming the checkout's gitdir, and a worktree's
- * gitdir holds a `commondir` file. A submodule's `.git` is a file too, but its
- * gitdir has no `commondir`, so a submodule is not taken for a worktree. A main
- * checkout, whose `.git` is a directory, and a directory in no repository are
- * both false.
- */
-export function isLinkedWorktree(directory: string): boolean {
-  return linkedWorktreeRoot(directory) !== null;
-}
-
 /** The root of the linked worktree `directory` is in, or null when it is in none. */
 function linkedWorktreeRoot(directory: string): string | null {
   const checkout = checkoutOf(directory);
@@ -48,7 +33,15 @@ export interface Checkout {
   readonly isLinked: boolean;
 }
 
-/** The checkout `directory` is in, or null when it is in no repository. */
+/**
+ * The checkout `directory` is in, or null when it is in no repository.
+ *
+ * Read from the files git writes rather than by running git: the nearest `.git`
+ * above `directory` is a directory in a main checkout, and elsewhere a file
+ * naming the checkout's gitdir. The gitdir of a linked worktree holds a
+ * `commondir` file; a submodule's does not, so a submodule is not taken for a
+ * worktree.
+ */
 export function checkoutOf(directory: string): Checkout | null {
   const dotGit = nearestDotGit(resolve(directory));
   if (dotGit === null) return null;

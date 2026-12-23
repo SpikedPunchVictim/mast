@@ -41,14 +41,14 @@ the pre-deletion system is preserved at the git tag
 - Code generation or explanation.
 - PR review, wiki generation, story generation.
 - A persistent background daemon — freshness is handled by the startup check and
-  `mast_reindex`. *Narrow carve-out:* `mast serve`'s file watcher (§11.4, on by
-  default since 2026-09-03; `--no-watch` opts out, and the SDD pipeline passes
-  it). It is scoped to the serve process lifetime (not a daemon) and is a
-  discovery-freshness optimization — it lets new files and symbols become
-  searchable without waiting for an explicit `mast_reindex`. JIT staleness
-  handling (§9.0) guarantees line-coordinate and content correctness for
-  already-indexed files without it, but is structurally blind to files the
-  index has never seen, which is what the watcher covers.
+  `mast_reindex`, and in a git repository by a comparison with the disk at each
+  question (§8, `mast serve`, and ADR 024). *Narrow carve-out:* `mast serve`'s file watcher
+  (§11.4), which runs only outside a git repository or with `--watch`. It is
+  scoped to the serve process lifetime (not a daemon) and is a
+  discovery-freshness optimization. JIT staleness handling (§9.0) guarantees
+  line-coordinate and content correctness for already-indexed files without
+  either, but is structurally blind to files the index has never seen, which is
+  what the comparison and the watcher cover.
 - Support for non-TypeScript/JavaScript projects in v1 (AST layer is extensible but
   v1 targets the SDD stack).
 
@@ -774,7 +774,7 @@ startup
           (mast_search, mast_callers verified+potential, etc.)
 ```
 
-Unless `--no-watch` was passed, the file watcher (§11.4) starts immediately
+Where the server watches (§11.4), the file watcher starts immediately
 after Step 3's transport opens, independent of Step 4.
 
 The freshness probe (`mcp/freshness-probe.ts`) behind `mast_search`'s
@@ -1008,9 +1008,10 @@ Start the MCP server over stdio.
 Options:
   --state-dir <dir>       State directory
   --no-startup-reindex    Skip the startup staleness check (not recommended)
-  --no-watch              Do not watch source files (batch/container use — see §11.4)
   --watch                 Watch source files and incrementally reindex on change
-                          (the default; accepted for compatibility)
+                          (the default only outside a git repository — see §11.4)
+  --no-watch              Do not watch; each question first brings the index up to
+                          date (the default in a git repository)
 ```
 
 The server runs until the parent process (Claude CLI) closes stdin.
@@ -1023,9 +1024,9 @@ state dir with the startup reindex left enabled (the default) is unaffected
 and starts normally, as does `--no-startup-reindex` against an already-indexed
 state dir (including one indexed over a genuinely empty file set).
 
-Watching is **on by default** as of 2026-09-03 (§11.4); `--no-watch` opts out and
-is what the SDD container passes (§3). `--watch` is still accepted and selects
-the default, so existing MCP client configurations keep working unchanged. On
+**In a git repository the server does not watch** (since 1.0.0, ADR 024): each question first
+compares the files on disk with the index. `--watch` turns the watcher on in the main checkout, and
+a folder outside git is watched unless `--no-watch` is passed (§11.4). Where there is a watcher, on
 stdin close, SIGTERM or SIGINT the watcher's work stops, the subscription is
 released — measured on nest at 10 to 13 ms end to end including the exit
 (ADR 023 stage 3), against the 22 to 25 s the per-path chokidar watches cost to
@@ -1051,13 +1052,14 @@ files with a new stamp, git gives the hash of each file it finds unmodified (`gi
 run has ended `index.json` carries `awaiting_first_run`, and every read refuses the index: its rows
 describe another checkout (D329). `--no-startup-reindex` copies nothing.
 
-**Freshness at query time** (ADR 024). Where nothing watches, in a worktree or with `--no-watch`,
+**Freshness at query time** (ADR 024). Where nothing watches, which is the default in a git repository,
 each tool call first walks the project and compares it with the index, and indexes only when
 something differs. Calls that arrive together share one round; a call that arrives while a round is
 looking gets a round of its own, because that one may have passed the file it is about. A call waits
 at most 10 s. If the round is not done by then, or failed, the answer comes from what is stored and a
 second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
-does none of this and serves the index as it is.
+does none of this and serves the index as it is; `--no-startup-reindex` alone skips only the startup
+run.
 
 **Worktrees are prepared before they are asked about** (ADR 024). A server that brings its index up
 to date at query time, started in the main checkout, looks for linked worktrees after its startup
@@ -1213,8 +1215,8 @@ which to amortise a TTL-cached measurement. Semantics:
 - **Reports on stderr**, never stdout — the refresh is a side effect of the
   query, not part of its answer, and `--json` consumers must keep a parseable
   stdout.
-- **Never fatal.** The run takes `structure.lock`, and with `mast serve`
-  watching by default (§11.4) losing that race to a concurrent writer is an
+- **Never fatal.** The run takes `structure.lock`, and with a `mast serve`
+  writing it too (§11.4) losing that race to a concurrent writer is an
   ordinary outcome. A failed refresh warns and the query is answered from the
   existing index; failing the query over a refresh that did not happen would
   be a worse answer than a slightly stale one.
@@ -4049,27 +4051,24 @@ mast index "$(git rev-parse --show-toplevel)" --incremental
 Not required for the automated SDD pipeline — the startup hook covers the same
 scenario (files changed since last index).
 
-### 11.4 File Watching — `mast serve` (default on, `--no-watch` to opt out)
+### 11.4 File Watching — `mast serve` (default outside a git repository, `--watch` to opt in)
 
-Local interactive development has no equivalent of the container's startup
-ladder: git hooks are opt-in and fire only on commit/checkout, so a long-lived
-interactive session can leave newly-created files and symbols undiscoverable
-between explicit `mast_reindex` calls, even though JIT re-parse (§9.0) keeps
-every already-indexed file correct on read.
+JIT re-parse (§9.0) keeps every already-indexed file correct on read, and is
+structurally blind to a file that was never indexed. Something has to look for
+those, or a file created mid-session is invisible to every read tool and
+`mast_search` returns `{"results":[]}` for symbols that plainly exist on disk —
+the §0 failure mode. Two things can:
 
-Watching closes that gap and is **on by default** as of 2026-09-03. It was
-opt-in until then, on the reasoning that JIT staleness plus the startup ladder
-kept reads correct. That reasoning holds only for files the index already
-knows: JIT re-parses a *known* file whose mtime moved, and is structurally
-blind to one that was never indexed. So in the default configuration a file
-created mid-session was invisible to every read tool for the rest of the
-session, and `mast_search` returned `{"results":[]}` for symbols that plainly
-existed on disk — the §0 failure mode, reached through a default.
+- **A comparison at each question** (§8, `mast serve`), the default in a git repository
+  since 1.0.0. It holds nothing between questions, so many sessions and
+  worktrees at once cost nothing while idle (ADR 024).
+- **A watcher**, the default outside a git repository, and in a main checkout
+  with `--watch`. It was the default everywhere from 2026-09-03 until 1.0.0.
+  Each question is then spared the comparison, which took 13 ms on nest and
+  about 0.15 s on n8n and vscode. A linked worktree never watches.
 
-It remains a discovery-freshness optimization rather than a correctness
-mechanism, and it does not reopen the §3 no-daemon non-goal (it lives and dies
-with the serve process). `--no-watch` is for batch and container use, where the
-tree does not change under the server and the fd cost buys nothing.
+The watcher lives and dies with the serve process, so it does not reopen the §3
+no-daemon non-goal.
 
 Behaviour:
 
@@ -4201,7 +4200,7 @@ TypeScript (Node.js LTS). Rationale:
 | Locking | `proper-lockfile` | PID-based advisory lock; set `stale: 10000` (10s) to handle abrupt container exits |
 | CLI | `commander` | Standard TS CLI |
 | File walking | `fast-glob` | Glob pattern support for `exclude_patterns` |
-| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4, default on; `--no-watch` opts out) |
+| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4: outside a git repository, or with `--watch`) |
 | Token counting | `@anthropic-ai/tokenizer` | Counts `tokens_returned`/`tokens_full_file_upper_bound` for `_stats` (§14.5) |
 | Identifiers | `uuid` | Per-`mast serve`-session `session_id` for metrics attribution |
 

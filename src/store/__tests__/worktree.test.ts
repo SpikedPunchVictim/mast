@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-  isLinkedWorktree,
+  checkoutOf,
   isStateDirOutsideWorktree,
   StateDirOutsideWorktreeError,
   stateDirOutsideWorktreeMessage,
 } from '../worktree.js';
 import { resolveConfig } from '../config.js';
+
+const isLinked = (directory: string): boolean | undefined => checkoutOf(directory)?.isLinked;
 
 let dir: string | undefined;
 afterEach(() => {
@@ -34,42 +36,42 @@ function layout(options: { readonly gitdirHasCommondir: boolean; readonly absolu
   return join(dir, 'wt');
 }
 
-describe('isLinkedWorktree', () => {
-  it('is true for a checkout made by git worktree add', () => {
+describe('checkoutOf', () => {
+  it('is linked for a checkout made by git worktree add', () => {
     const root = layout({ gitdirHasCommondir: true, absolute: true });
 
-    expect(isLinkedWorktree(root)).toBe(true);
+    expect(isLinked(root)).toBe(true);
   });
 
-  it('is true for a directory inside such a checkout', () => {
+  it('is linked for a directory inside such a checkout', () => {
     const root = layout({ gitdirHasCommondir: true, absolute: true });
 
-    expect(isLinkedWorktree(join(root, 'src'))).toBe(true);
+    expect(isLinked(join(root, 'src'))).toBe(true);
   });
 
   it('resolves a relative gitdir against the checkout, not the working directory', () => {
     const root = layout({ gitdirHasCommondir: true, absolute: false });
 
-    expect(isLinkedWorktree(root)).toBe(true);
+    expect(isLinked(root)).toBe(true);
   });
 
-  it('is false for a submodule, whose gitdir has no commondir', () => {
+  it('is not linked for a submodule, whose gitdir has no commondir', () => {
     const root = layout({ gitdirHasCommondir: false, absolute: true });
 
-    expect(isLinkedWorktree(root)).toBe(false);
+    expect(isLinked(root)).toBe(false);
   });
 
-  it('is false for a main checkout, whose .git is a directory', () => {
+  it('is not linked for a main checkout, whose .git is a directory', () => {
     dir = mkdtempSync(join(tmpdir(), 'mast-worktree-'));
     mkdirSync(join(dir, '.git'));
 
-    expect(isLinkedWorktree(dir)).toBe(false);
+    expect(isLinked(dir)).toBe(false);
   });
 
-  it('is false outside any repository', () => {
+  it('is null outside any repository', () => {
     dir = mkdtempSync(join(tmpdir(), 'mast-worktree-'));
 
-    expect(isLinkedWorktree(dir)).toBe(false);
+    expect(checkoutOf(dir)).toBeNull();
   });
 });
 

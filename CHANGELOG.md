@@ -16,6 +16,12 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Changed
 
+- **`mast serve` no longer watches files in a git repository.** Each question first compares the files
+  on disk with the index and indexes what changed, so an idle session holds no watcher and uses no CPU,
+  however many worktrees or sessions are open. Pass `--watch` to get the watcher back in the main
+  checkout; a config that already passes it keeps it. Folders outside git are still watched.
+  `--no-startup-reindex` alone now skips only the startup run; with `--no-watch` it still serves the
+  index exactly as it is.
 - **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
   files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
 - **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50

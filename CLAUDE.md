@@ -89,8 +89,8 @@ node eval/results-writers.mjs [script...]
 - Read the signals before concluding anything is absent. `index_empty` means nothing is
   indexed at all; `unindexed_files` on a `mast_search` response means the results were
   ranked over a corpus missing that many files; `stale` on a result means its line numbers
-  may be wrong. `mast serve` watches by default, so in a normal session these stay quiet —
-  which is exactly why one appearing is worth stopping for. From the CLI, `mast search
+  may be wrong. `mast serve` brings the index up to date at each question, so in a normal session
+  these stay quiet — which is exactly why one appearing is worth stopping for. From the CLI, `mast search
   --reindex` refreshes first (the CLI has no watcher).
 
 ---

@@ -21,7 +21,7 @@ export interface WriterRoleOptions {
   /** Reports a failed attempt. Polling continues after it. */
   readonly warn: (message: string) => void;
   /**
-   * `true` for a server that does not watch (`--no-watch`, a worktree). It
+   * `true` for a server that does not watch. It
    * polls until it has held the lease once, and its first hold runs the
    * startup work, not a takeover. After that it never polls and never
    * re-acquires: a lost lease stops its writer work and is not waited for.

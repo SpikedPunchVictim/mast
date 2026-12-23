@@ -11,8 +11,8 @@
 //      without it does not. The second half is what proves the first is not
 //      passing because the file was already indexed.
 //   2. A reindex that fails does NOT fail the query. `runIndex` takes
-//      `structure.lock`, and with `mast serve` now watching by default that
-//      lock is contended more often than it used to be. A search that errors
+//      `structure.lock`, and a running `mast serve` takes it too, so the
+//      lock is contended. A search that errors
 //      because something else was indexing is worse than a slightly stale one.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';

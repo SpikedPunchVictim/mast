@@ -33,7 +33,7 @@ MAST takes a different approach:
 - **AST-level chunking** — every function, class, interface, and type alias is its own chunk. The assistant gets the exact declaration it needs, not the file it happens to live in.
 - **Ranked search** — BM25 (FTS5) handles keyword and identifier queries; a declaration-exact ranker ("ranker D") catches exact-symbol-name queries that BM25's trigram tokenizer can rank inconsistently. Both are fused via Reciprocal Rank Fusion so a chunk that both rankers agree on outranks one that only one of them found.
 - **Structural queries** — "who calls this function?", "what implements this interface?", "what does this file import?" are answered from a pre-built symbol graph, not by grepping source. Answers are instantaneous and structurally correct.
-- **Staleness handling that says what it actually does** — five read tools (`mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact`) re-parse a changed file inline before answering; `mast_search` and `mast_implementors` flag affected results with `stale: true` rather than re-parsing. Both only cover files the index *already knows*: a brand-new file is invisible until a reindex, which is why `mast serve` watches by default and why `mast_search` carries an `unindexed_files` warning when it does not.
+- **Staleness handling that says what it actually does** — five read tools (`mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact`) re-parse a changed file inline before answering; `mast_search` and `mast_implementors` flag affected results with `stale: true` rather than re-parsing. Both only cover files the index *already knows*: a brand-new file is invisible until a reindex, which is why `mast serve` compares the files on disk with the index at each question (or watches them), and why `mast_search` carries an `unindexed_files` warning when the index is behind.
 - **Token accounting** — every tool response includes `_stats` with the token count returned and the counterfactual "what would a naive full-file read have cost?", giving a concrete measure of efficiency over time.
 
 ---
@@ -478,8 +478,8 @@ amortise one over). Without it, a file created since the last index run is invis
 JIT staleness only re-parses files the index already knows. It is opt-in because it adds
 a whole incremental index run to what is otherwise a single query, and it reports what it
 did on **stderr**, so `--json` consumers keep a parseable stdout. A reindex that loses
-`structure.lock` to a concurrent writer — likelier now that `mast serve` watches by
-default — warns and queries the existing index rather than failing the search.
+`structure.lock` to a concurrent writer — a running `mast serve`, for one
+— warns and queries the existing index rather than failing the search.
 
 **Why:** the fastest way to check what the index actually contains, and the same code path
 the MCP `mast_search` tool uses — it dispatches through the registered handler rather than
@@ -518,26 +518,25 @@ Start the MCP server over stdio.
 Options:
   --state-dir <dir>         State directory
   --no-startup-reindex      Skip the startup staleness check (not recommended)
-  --no-watch                Do not watch source files (batch/container use)
   --watch                   Watch source files and incrementally reindex on change
-                             (the default; accepted for compatibility)
+                             (the default only outside a git repository)
+  --no-watch                Do not watch; each question first brings the index up to
+                             date (the default in a git repository)
 ```
 
-Watching is **on by default**. JIT staleness only re-parses files the index already knows,
-so without a watcher a file created during a session stays invisible to every read tool
-until something reindexes — and nothing does. A watcher failure (EMFILE, permissions) logs
-a warning and the server keeps serving, so the default cannot stop `serve` from starting.
+**In a git repository nothing is watched.** Each question first compares the files on disk with the
+index and indexes what changed, waiting up to 10 seconds. An answer that could not wait for all of it
+says so in a second text block. So an idle session costs nothing, however many are open.
 
-In a git worktree (`git worktree add`) the watcher is off, even with `--watch`: each
-worktree gets its own index, but a repository runs one watcher, not one per worktree.
-With no watcher, in a worktree or with `--no-watch`, each question first compares the files on
-disk with the index and indexes what changed, waiting up to 10 seconds. An answer that could not
-wait for all of it says so in a second text block. `--no-watch` together with
-`--no-startup-reindex` serves the index exactly as it is.
+- `--watch` turns the file watcher on in the main checkout. In a git worktree (`git worktree add`) it
+  is ignored: a config that passes it is usually committed, and would start one watcher per worktree.
+- A folder outside git is watched by default. A watcher failure (EMFILE, permissions) logs a warning
+  and the server keeps serving.
+- `--no-watch` together with `--no-startup-reindex` serves the index exactly as it is.
 
-With `--no-watch` in the main checkout, the server also indexes the repository's worktrees before
-anyone asks about them: one at a time, pausing while a question is being answered, and only those
-git has touched in the last three days. It looks for new ones every 30 seconds.
+A server that does not watch, started in the main checkout, also indexes the repository's worktrees
+before anyone asks about them: one at a time, pausing while a question is being answered, and only
+those git has touched in the last three days. It looks for new ones every 30 seconds.
 
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
@@ -1192,7 +1191,8 @@ is expected to re-read or call a re-parsing tool.
 
 Both mechanisms only ever touch files the index **already knows**. Neither can discover a file that
 was never indexed, so a file created during a session is invisible to every read tool until
-something reindexes it — which is why `mast serve` watches by default, and why every
+something reindexes it — which is why `mast serve` compares the disk with the index at each
+question, or watches it, and why every
 primary-result tool reports `unindexed_files` when the index is nonetheless behind.
 
 ### Startup Ladder

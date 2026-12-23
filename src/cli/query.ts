@@ -132,8 +132,8 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
         `-${String(result.chunksRemoved)} chunks (${String(result.durationMs)} ms)`,
       );
     } catch (err) {
-      // Never fatal. `runIndex` takes `structure.lock`, and `mast serve` now
-      // watches by default, so losing the race to a concurrent writer is an
+      // Never fatal. `runIndex` takes `structure.lock`, and a running
+      // `mast serve` takes it too, so losing the race to a concurrent writer is an
       // ordinary outcome. Failing the query over a refresh that did not happen
       // would be a worse answer than a slightly stale one — but staying silent
       // about it would be worse than both, because the caller asked for fresh.

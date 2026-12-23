@@ -190,22 +190,26 @@ export interface ServeOptions {
   /**
    * Watch source files and incrementally reindex on change (§11.4).
    *
-   * **Defaults to on** (`undefined` means watch). It was opt-in until
-   * 2026-09-03, on the theory that the startup ladder plus JIT staleness kept
-   * reads correct. Measurement said otherwise: JIT only re-parses files the
-   * index already knows, so a file CREATED during a session is invisible to
-   * every read tool until something reindexes — and nothing does. A watcher
-   * closes that window without a per-query cost.
-   * Watcher construction failures degrade to serving without it, so the
-   * default cannot make the server fail to start.
+   * `undefined` means watch. `mast serve` always says: it watches only outside a
+   * git repository, or with `--watch` (ADR 024, T-9). A watcher holds one stream
+   * on the tree for as long as the session lives, and twenty sessions held
+   * twenty; a comparison at each question holds nothing between them.
    *
-   * Set `false` (CLI `--no-watch`) and each query brings the index up to date
-   * first instead: see {@link refreshesOnQuery}.
+   * Set `false` and each query brings the index up to date first instead: see
+   * {@link refreshesOnQuery}. One or the other is needed. JIT staleness only
+   * re-parses files the index already knows, so with neither a file CREATED
+   * during a session is invisible to every read tool.
+   * Watcher construction failures degrade to serving without it.
    *
    * Only the writer runs the watcher (ADR 021), so this flag is what a writer
    * is allowed to do, not what every server does.
    */
   readonly watch?: boolean;
+  /**
+   * Answer from the index exactly as it is: no refresh at a question where
+   * nothing watches. Only `--no-watch --no-startup-reindex` together ask for it.
+   */
+  readonly servesIndexAsIs?: boolean;
   /**
    * The writer lease for this state directory (ADR 021). Defaults to the file
    * lease, which only one server per state directory can hold. Injection seam
@@ -235,7 +239,7 @@ export function lostWriterLeaseMessage(watches: boolean): string {
 
 /** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
 export interface StartupLeaseOptions {
-  /** `watch` as serve() resolved it: `false` only for an explicit `--no-watch`, or a worktree. */
+  /** `watch` as serve() resolved it: `false` in a git repository unless `--watch` was passed. */
   readonly watch: boolean;
   /** The startup work. Must settle whether or not it succeeded. */
   readonly startup: Promise<void>;
@@ -260,10 +264,10 @@ export function releaseLeaseAfterStartupIfNotWatching(options: StartupLeaseOptio
 
 /**
  * Whether each question brings the index up to date first (ADR 024, T-9): where
- * nothing watches. Both flags together ask for the index exactly as it is.
+ * nothing watches, unless the index was asked for exactly as it is.
  */
-export function refreshesOnQuery(options: Pick<ServeOptions, 'watch' | 'noStartupReindex'>): boolean {
-  return options.watch === false && options.noStartupReindex !== true;
+export function refreshesOnQuery(options: Pick<ServeOptions, 'watch' | 'servesIndexAsIs'>): boolean {
+  return options.watch === false && options.servesIndexAsIs !== true;
 }
 
 /**
