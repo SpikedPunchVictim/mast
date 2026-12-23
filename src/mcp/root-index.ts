@@ -61,7 +61,13 @@ export function createIndexSync(
       const walked = comparable ? await walkProject(config) : undefined;
       if (walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
       try {
-        const run = { incremental: true, edgeRepairBudgetMs: 0, onFilesWritten: filesWritten };
+        const run = {
+          incremental: true,
+          edgeRepairBudgetMs: 0,
+          // Before a search is let go: the count was taken before these files were
+          // written, and would report them missing (D334).
+          onFilesWritten: () => { freshness.invalidate(); filesWritten(); },
+        };
         // Preparing gives way to questions, until one asks about this very checkout:
         // pausing for that one would keep it waiting for itself.
         await (wanted === null

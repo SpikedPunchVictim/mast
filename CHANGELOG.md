@@ -110,6 +110,8 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Fixed
 
+- **A search no longer reports files as unindexed that it has just indexed (D334).** Until the round that
+  wrote them had linked them too, `unindexed_files` still counted them.
 - **`mast index --checker` no longer hides a call it is unsure of (D332).** On a value of type `A | B`, a
   call of a method both declare was given to one class and dropped from the callers of the other. It now
   stays listed to review for both. Calls of an overloaded function are no longer dismissed either.
