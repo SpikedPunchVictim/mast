@@ -837,6 +837,13 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   // is not rebuilt: its files are filled in as they are next extracted.
   if (!importColumns.has('exported_as')) sqlite.exec('ALTER TABLE imports ADD COLUMN exported_as TEXT');
 
+  // Each edit reads every parent edge and every exported namespace, which are few
+  // rows of the two largest tables. Reading the whole tables for them took seconds
+  // on VS Code when they were not in memory. Partial, so that no other query can
+  // be led to them and an ordinary insert does not pay.
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_edges_parent ON edges(edge_type) WHERE edge_type IN (${PARENT_EDGE_TYPES_SQL})`);
+  sqlite.exec('CREATE INDEX IF NOT EXISTS idx_imports_exported ON imports(file_id) WHERE exported_as IS NOT NULL');
+
   // `symbols.fields` (schema 1.4.0, D115), for the same reason.
   const symbolColumns = new Set(
     sqlite.prepare('PRAGMA table_info(symbols)').all().map((c) => (c as { name: string }).name),
@@ -984,6 +991,12 @@ export type EdgeType = (typeof EdgeType)[keyof typeof EdgeType];
 export const NAMESPACE_PARENT = 'namespace';
 
 export const PARENT_EDGE_TYPES: readonly string[] = [EdgeType.EXTENDS, EdgeType.MADE_OF, EdgeType.ONE_OF];
+
+/**
+ * The types `idx_edges_parent` covers, as SQL. Text and not bound values: SQLite
+ * uses a partial index only where the statement itself shows that it applies.
+ */
+export const PARENT_EDGE_TYPES_SQL = [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT].map((type) => `'${type}'`).join(', ');
 
 export const SymbolKind = {
   FUNCTION:  'function',

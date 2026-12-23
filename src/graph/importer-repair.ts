@@ -1,6 +1,6 @@
 import { WHOLE_MODULE, type EdgeRecord, type ImportRecord } from '../ast/types.js';
 import { sql } from 'kysely';
-import { EdgeType, PARENT_EDGE_TYPES, type Db } from './db.js';
+import { PARENT_EDGE_TYPES_SQL, type Db } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { fieldNamesOf } from './class-fields.js';
@@ -359,7 +359,7 @@ export async function readHierarchy(db: Db): Promise<Hierarchy> {
     .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
     .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
     .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
-    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+    .where(sql<boolean>`e.edge_type IN (${sql.raw(PARENT_EDGE_TYPES_SQL)})`)
     .orderBy(sql`e.rowid`)
     .execute();
   const hierarchy = new Map<string, { child: ClassRef; parents: ParentRef[] }>();

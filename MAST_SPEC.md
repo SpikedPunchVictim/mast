@@ -516,8 +516,12 @@ CREATE INDEX IF NOT EXISTS idx_symbols_lookup   ON symbols(name, file_id, line, 
 CREATE INDEX IF NOT EXISTS idx_symbols_file     ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS idx_edges_from       ON edges(from_id);
 CREATE INDEX IF NOT EXISTS idx_edges_to         ON edges(to_id);
+-- Partial: the few parent edges, which every edit reads.
+CREATE INDEX IF NOT EXISTS idx_edges_parent     ON edges(edge_type)
+  WHERE edge_type IN ('EXTENDS', 'MADE_OF', 'ONE_OF', 'UNPLACED_PARENT');
 CREATE INDEX IF NOT EXISTS idx_imports_file     ON imports(file_id);
 CREATE INDEX IF NOT EXISTS idx_imports_resolved ON imports(resolved_path);
+CREATE INDEX IF NOT EXISTS idx_imports_exported ON imports(file_id) WHERE exported_as IS NOT NULL;
 ```
 
 **Recursive CTE example — transitive callers (verified set only):**
