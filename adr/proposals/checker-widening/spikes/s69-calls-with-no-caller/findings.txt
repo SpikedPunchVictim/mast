@@ -1,0 +1,40 @@
+s69 - R-15: calls that have no caller row in mast. 2026-12-23, build 96d82b0.
+
+INSTRUMENTS
+  where.mjs   counts, with TypeScript's parser only, the calls under each kind of top-level statement that has no
+              symbol row. "name a symbol" is by name alone: an upper bound on the edges, not a count of them.
+  ask.mjs     asks a real `mast serve` for mast_callers of the names given.
+
+WHY THE OLD SIZE OF R-15 WAS WRONG
+  L5 was 836 pairs, 817 of them createDecorator. Those are the constants that share a name with an INTERFACE of the
+  file, so the scorecard found a caller key for them. Every other call at the top level is left out of the card and only
+  noted: "call outside any declaration mast has a symbol for", 103,535 on the whole of vscode.
+
+MEASURED
+  vscode, src/ (8,515 files), calls by the statement that holds them:
+                                     not a test    test file
+    expression statement                 22,145       19,443
+    top-level variable                   19,557        1,423
+    namespace or module block             4,528            -
+    export default <expression>              77        4,827
+    if, for, enum and others                736          105
+    all                                  47,043       25,798
+  n8n, packages/: top-level variables 20,455 and expression statements 428 outside tests; 38,091 in the expression
+  statements of tests. where.mjs's isTest goes by path and name only.
+  mast_callers on vscode:
+    createDecorator    0 verified, 50 potential shown, 1,935 more cut off
+    registerAction2    0 verified, 50 potential shown, 2,342 more cut off
+    registerSingleton  5 verified, 50 potential shown, 1,368 more cut off
+  The answers do not claim to be complete (potential_truncated), but they do not name the callers either.
+
+EARLIER DECISION
+  PROPOSAL.md, stage 3b's design, weighed a row for each top-level constant and held it in reserve: it changes search,
+  mast_exports, the skeleton and some fifteen queries.
+
+WHAT FOLLOWS [inferred]
+  A row for constants would give a caller to 19,557 of the 47,043 non-test calls on vscode, and to none of the
+  registerAction2 kind. One row for each FILE, standing for its top-level code and kept out of search and exports,
+  would give one to all of them. TypeScript 7 changes nothing here: the callee is known, the caller has no row.
+
+NOT MEASURED
+  How many edges either would store, what either costs in index time and size, and which queries must leave the row out.

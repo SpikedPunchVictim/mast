@@ -1,0 +1,23 @@
+9149 TypeScript files
+  38091 calls   22656 name a symbol    763 statements  expression statement | test file
+            save 3091, all 1742, Post 987, createQueryBuilder 964, Category 921, getRepository 916, describe 881, createTestingConnections 704
+  20447 calls    8478 name a symbol   8025 statements  top-level variable, named
+            describe 1317, min 685, array 501, bind 272, get 238, max 236, int 212, default 182
+    428 calls     262 name a symbol    461 statements  expression statement
+            getMessages 23, defineLazyExport 18, error 15, toISOString 13, catch 12, main 12, debug 12, resolve 6
+    279 calls     184 name a symbol    277 statements  top-level variable, named | test file
+            EntitySchema 36, toISOString 27, mockNode 12, extend 12, toString 10, createNodeType 9, resolve 8, join 7
+    208 calls     129 name a symbol  39278 statements  other statement (if, for, enum ...)
+            error 12, catch 11, main 7, on 7, join 6, get 5, postMessage 5, apply 4
+    143 calls     101 name a symbol    295 statements  export default <expression>
+            mergeConfig 35, resolve 30, createVitestConfig 22, createVitestConfigWithDecorators 7, rewriteSourceRequire 1, tscDecoratorTransform 1, rewriteLazyRequireForTests 1, defineBackendExtension 1
+      8 calls       5 name a symbol     18 statements  top-level variable, destructured
+            get 4, createNestedVirtualTree 1
+      4 calls       2 name a symbol      6 statements  namespace or module block | test file
+            toString 1, match 1
+      1 calls       0 name a symbol      4 statements  export default <expression> | test file
+            
+      0 calls       0 name a symbol   9210 statements  other statement (if, for, enum ...) | test file
+            
+      0 calls       0 name a symbol     92 statements  namespace or module block
+            

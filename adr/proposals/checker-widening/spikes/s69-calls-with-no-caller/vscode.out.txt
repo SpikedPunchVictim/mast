@@ -1,0 +1,23 @@
+8515 TypeScript files
+  22145 calls   20797 name a symbol   5794 statements  expression statement
+            localize 3325, get 1724, registerAction2 1449, registerSingleton 899, and 891, localize2 786, registerWorkbenchContribution2 675, appendMenuItem 484
+  19528 calls   18155 name a symbol  15265 statements  top-level variable, named
+            localize 6621, register 1009, RawContextKey 954, registerColor 931, createDecorator 815, vOptionalProp 463, registerIcon 450, vString 411
+  19443 calls   15167 name a symbol    185 statements  expression statement | test file
+            join 1310, file 821, test 779, ok 652, toString 423, writeFile 366, map 335, call 318
+   4827 calls    4703 name a symbol    172 statements  export default <expression> | test file
+            defineComponentFixture 1739, render 200, defineThemedFixtureGroup 193, defineSessionsListFixture 132, renderEditor 126, createMockSession 77, renderPicker 76, renderNewChatWidget 65
+   4528 calls    3801 name a symbol    628 statements  namespace or module block
+            localize 538, RawContextKey 339, from 187, Color 155, RGBA 154, map 139, set 129, get 94
+   1418 calls    1276 name a symbol   1079 statements  top-level variable, named | test file
+            file 183, joinPath 46, join 40, parse 40, family 30, default 29, createModel 29, map 28
+    736 calls     640 name a symbol 123443 statements  other statement (if, for, enum ...)
+            and 42, appendMenuItem 36, localize2 36, localize 35, registerAction2 34, get 32, equals 21, isEqualTo 14
+    105 calls      94 name a symbol   8574 statements  other statement (if, for, enum ...) | test file
+            add 10, once 5, dispose 4, ok 4, toString 3, set 2, checkMetadataRetention 2, all 2
+     77 calls      77 name a symbol     11 statements  export default <expression>
+            escape 36, localize 36, createSetProfileCommandUri 3, replace 2
+     29 calls      27 name a symbol      5 statements  top-level variable, destructured
+            add 4, DisposableStore 3, Emitter 3, fire 3, set 2, has 2, addDisposableListener 2, ensureCodeWindow 1
+      5 calls       2 name a symbol      4 statements  top-level variable, destructured | test file
+            slice 1, parseWorkPresentation 1
