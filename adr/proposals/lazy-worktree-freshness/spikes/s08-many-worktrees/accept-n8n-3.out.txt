@@ -1,0 +1,16 @@
+home status 8494 ms {"rssMb":189,"cpu":"0:04.71","openFiles":44,"sqlite":5,"fsevents":0,"kqueues":3}
+error 0 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t0/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+error 1 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t1/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+error 2 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t2/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+first question in each of 3 worktrees 50 commits back: median 13261 ms, max 16998 ms; 0 said the index was behind; 3 errors
+each, in order, elapsed and server CPU: 13.3s/7.2cpu 17.0s/10.3cpu 11.8s/6.4cpu
+same question again, nothing changed: median 44 ms, max 230 ms
+MISSING 0 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t0/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+MISSING 1 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t1/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+MISSING 2 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/n3/t2/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If n
+after one edited file: median 7 ms, max 2549 ms; wrong answers: 3 of 6
+all 3 at once: 12 ms, errors 3
+idle, 10 s apart {"rssMb":83,"cpu":"0:32.44","openFiles":70,"sqlite":23,"fsevents":0,"kqueues":7} {"rssMb":170,"cpu":"0:35.12","openFiles":65,"sqlite":23,"fsevents":0,"kqueues":3}
+foreign root: root: /usr is not a checkout of the repository at /private/tmp/claude-501/s/991572212638/scratchpad/c/n8n. This server a
+SQLITE_BUSY in the log: false | worktrees listed: 3
+ 2:02  up 20 days, 16:03, 2 users, load averages: 45.77 33.92 26.48

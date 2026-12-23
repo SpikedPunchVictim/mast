@@ -34,4 +34,23 @@ while it ran. It agrees with E1-AB, where the cache moved a full index by about 
 
 ## One server, many worktrees
 
-Not finished. On n8n the script stopped on its own output buffer; it is corrected and to be run again.
+`accept.mjs`, one `mast serve --no-watch`. Single runs, load 20 to 45 from other programs, so the
+times are upper bounds and the differences between runs are not a benchmark.
+
+20 worktrees of this repository, 10 commits back:
+
+| | Neither change | Spare work waits its turn | And closing is not waited for |
+|---|---|---|---|
+| Output | `accept-mast-20-before-turns.out.txt` | `accept-mast-20-turns-only.out.txt` | `accept-mast-20.out.txt` |
+| First question, median / longest | 8.4 / 14.3 s | 8.3 / 28.1 s | 7.3 / 10.7 s |
+| First questions refused after 10 s | 6 of 20 | 6 of 20 | **3 of 20** |
+| Same question again, median | 328 ms | 1,230 ms | 392 ms |
+| After one edited file, median / longest | 340 / 903 ms | 1,083 / 2,974 ms | 413 / 733 ms |
+| Wrong answers after an edit | 0 of 40 | 0 of 40 | 0 of 40 |
+
+In the last run: no FSEvents stream; 0.07 s of CPU in 10 idle seconds; 37 MB resident when idle; no
+`SQLITE_BUSY`; a root outside the repository refused. A first question used 4.2 to 6.0 s of CPU.
+
+3 worktrees of n8n, 50 commits back (`accept-n8n-3.out.txt`, without the last change): **all three
+first questions were refused after 10 s**. The script counts 3 of 6 answers after an edit as wrong;
+they are the three `MISSING` lines, which are the same refusal and not a wrong answer.

@@ -1,0 +1,13 @@
+home status 1932 ms {"rssMb":92,"cpu":"0:01.54","openFiles":44,"sqlite":5,"fsevents":0,"kqueues":3}
+error 0 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m22/t0/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If 
+error 6 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m22/t6/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If 
+error 7 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m22/t7/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If 
+first question in each of 20 worktrees 10 commits back: median 7298 ms, max 10741 ms; 0 said the index was behind; 3 errors
+each, in order, elapsed and server CPU: 10.7s/4.2cpu 6.3s/4.8cpu 5.8s/4.6cpu 4.0s/4.2cpu 4.0s/5.0cpu 7.0s/4.6cpu 10.4s/5.3cpu 10.7s/4.4cpu 7.2s/5.0cpu 7.6s/4.8cpu 7.4s/4.3cpu 7.3s/5.7cpu 7.4s/4.6cpu 8.1s/6.0cpu 8.0s/4.3cpu 7.2s/4.3cpu 6.2s/4.8cpu 7.3s/5.2cpu 7.1s/4.7cpu 5.1s/5.3cpu
+same question again, nothing changed: median 392 ms, max 1316 ms
+after one edited file: median 413 ms, max 733 ms; wrong answers: 0 of 40
+all 20 at once: 2002 ms, errors 0
+idle, 10 s apart {"rssMb":39,"cpu":"2:05.50","openFiles":84,"sqlite":37,"fsevents":0,"kqueues":7} {"rssMb":37,"cpu":"2:05.57","openFiles":76,"sqlite":37,"fsevents":0,"kqueues":3}
+foreign root: root: /usr is not a checkout of the repository at /private/tmp/claude-501/s/991572212638/scratchpad/c/mastrepo. This ser
+SQLITE_BUSY in the log: false | worktrees listed: 20
+ 2:09  up 20 days, 16:09, 2 users, load averages: 22.46 31.44 28.71
