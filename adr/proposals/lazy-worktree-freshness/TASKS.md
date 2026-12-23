@@ -28,7 +28,7 @@ that changes it.
 | T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | done 2026-12-23, commit f6dbe06 |
 | T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | built 2026-12-23, commit f6dbe06 (D328, D329 found on the way). Identical to a full index on n8n, 470,635 lines; vscode is open |
 | T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | built 2026-12-23 |
-| T-9 | Freshness at query time; the watch default. Limits agreed 2026-12-22: under 1 s after one edit, under 10 s for a worktree 50 commits back | An edit is visible on the next call with no watcher open | mechanism built 2026-12-23 (`mast serve --no-watch`); the default waits for the limits |
+| T-9 | Freshness at query time; the watch default. Limits agreed 2026-12-22: under 1 s after one edit, under 10 s for a worktree 50 commits back | An edit is visible on the next call with no watcher open | mechanism built 2026-12-23 (`mast serve --no-watch`); search, exports and the skeleton answer before linking (s09). The default waits for the limits, which n8n does not meet on a busy machine |
 | T-10 | `respect_gitignore`, default `false` (D068, DC-2) | Off: today's walk, unchanged. On: ignored files are absent | built 2026-12-23 |
 | T-11 | Acceptance run: 20 worktrees, one server | Watcher handles 0; idle CPU, memory and latency recorded | recorded 2026-12-23 on this repository (s08): 0 watchers, about 0% idle CPU, 37 MB, 0 of 40 wrong; 3 of 20 first questions refused after 10 s. On n8n all 3 were refused |
 

@@ -34,7 +34,7 @@ try {
   console.log('home status', (await ask('mast_status', {})).ms, 'ms', JSON.stringify(usage()));
   for (let i = 0; i < n; i++) { const t = join(base, `t${i}`); git(repo, 'worktree', 'add', '-q', '--detach', t, `HEAD~${backArg}`); trees.push(t); }
   const file = git(trees[0], 'ls-files', '*.ts').split('\n').find((f) => !f.endsWith('.d.ts') && !/test|fixture/.test(f));
-  const each = []; const first = []; const warm = []; const edited = []; let wrong = 0; let behind = 0; let errors = 0;
+  const each = []; const first = []; const warm = []; const edited = []; let wrong = 0; let warned = 0; let refused = 0; let behind = 0; let errors = 0;
   for (const [i, t] of trees.entries()) { const c = cpuSeconds(); const a = await ask('mast_search', { query: 'config', root: t }); first.push(a.ms); each.push(`${(a.ms / 1000).toFixed(1)}s/${(cpuSeconds() - c).toFixed(1)}cpu`); if (a.behind) behind++; if (a.error) { errors++; console.log('error', i, a.text.slice(0, 200)); } }
   console.log(`first question in each of ${n} worktrees ${backArg} commits back: ${stats(first)}; ${behind} said the index was behind; ${errors} errors`);
   console.log('each, in order, elapsed and server CPU:', each.join(' '));
@@ -45,10 +45,10 @@ try {
   for (const [i, t] of trees.entries()) {
     const own = await ask('mast_search', { query: `spikeOnly${i}`, root: t }); edited.push(own.ms);
     const other = await ask('mast_search', { query: `spikeOnly${i}`, root: trees[(i + 1) % n] });
-    if (!own.text.includes(`spikeOnly${i}(`)) { wrong++; console.log('MISSING', i, own.text.slice(0, 200)); }
+    if (!own.text.includes(`spikeOnly${i}(`)) { if (own.error) refused++; else if (own.behind) warned++; else wrong++; console.log(own.error ? 'REFUSED' : own.behind ? 'MISSING, WARNED' : 'MISSING, SILENT', i, own.ms, 'ms', own.text.slice(-260)); }
     if (n > 1 && other.text.includes(`spikeOnly${i}(`)) { wrong++; console.log('BLEED', i); }
   }
-  console.log(`after one edited file: ${stats(edited)}; wrong answers: ${wrong} of ${2 * n}`);
+  console.log(`after one edited file: ${stats(edited)}; silently wrong: ${wrong}, wrong but warned: ${warned}, refused: ${refused}, of ${2 * n}`);
   const together = performance.now(); const all = await Promise.all(trees.map((t) => ask('mast_callers', { symbol: 'config', root: t })));
   console.log(`all ${n} at once: ${Math.round(performance.now() - together)} ms, errors ${all.filter((a) => a.error).length}`);
   await new Promise((r) => { setTimeout(r, 4_000); });
