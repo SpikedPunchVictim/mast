@@ -60,6 +60,11 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ### Fixed
 
+- **A call through a member is not lost while other files wait to be resolved again.** Changing a
+  file dropped the types unchanged files store about it (`engine: Engine`), and the parents their
+  classes name in it (`extends Engine`), until each was parsed again. After a large change, a
+  running server could answer without callers that go through such a member. Both are now kept
+  when the changed file still declares the type (D326).
 - **Reading a file's symbols and calls is faster.** Extraction had become about five times slower
   in 0.5.0, most of all on large files. It takes a little over half the time it did in 0.6.0 on
   936 files of vscode, with the same output (D325).

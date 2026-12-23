@@ -3707,6 +3707,16 @@ Each such file is parsed again, its `imports` rows are replaced, so that a
 specifier is resolved against the files that exist now, and its edges are
 cleared and inserted by the staged pass above. Checker edges are kept.
 
+Until then, two things such a file stores are kept across the re-write: the types
+it says members and constants have (`member_types`, `constant_types`,
+`made_constants`, `bound_constants`) and the parents its types name (`EXTENDS`,
+`IMPLEMENTS` and the edges of an alias to what it names). In the transaction that
+re-writes a file, each row that points at one of its symbols is pointed at the new
+row of the same name and kind, and dropped if there is none. Other files read
+those rows to place a call through a member, so without this a call in a file that
+is itself current would go unplaced while another file waits (ledger D326). A
+parent keeps its rowid, since parents are read in the order they are written.
+
 A run may be given a time budget for this (`IndexOptions.edgeRepairBudgetMs`).
 The watcher and the startup run pass 2,000 ms; `mast index` and `mast_reindex`
 pass none. Files that re-export are always resolved, because other files resolve

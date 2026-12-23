@@ -5,6 +5,7 @@ import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { markEdgeRepairsPending } from './importer-repair.js';
+import { readStoredTypePointers, restoreStoredTypePointers } from './stored-type-pointers.js';
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { fieldNamesOf } from './class-fields.js';
@@ -572,6 +573,8 @@ async function writePopulatedFileRows(
   // Before the delete below, whose cascade would take some of them uncounted.
   const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
 
+  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id));
+
   // Delete-and-replace: FK cascades remove symbols, edges, imports.
   const file = await timed(spans, 'rest', async () => {
     await trx.deleteFrom('files').where('path', '=', data.filePath).execute();
@@ -646,6 +649,8 @@ async function writePopulatedFileRows(
       }
     });
   }
+
+  if (storedTypes !== undefined) await timed(spans, 'rest', () => restoreStoredTypePointers(trx, storedTypes, fileId));
 
   // Insert imports. Same batching as symbols above.
   if (data.imports.length > 0) {
