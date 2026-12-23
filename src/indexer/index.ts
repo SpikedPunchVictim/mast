@@ -22,11 +22,12 @@ import {
 } from '../graph/populate.js';
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile } from '../ast/extract.js';
+import { MIN_FILES_FOR_THREADS, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
 import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
 import type { IndexFreshness } from './freshness.js';
-import { newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites } from './edge-repair.js';
+import { newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
 
 export interface IndexResult {
   readonly filesIndexed: number;
@@ -160,6 +161,12 @@ export interface IndexOptions {
    */
   readonly edgeRepairBudgetMs?: number;
   /**
+   * Extracts files side by side when there are enough of them
+   * ({@link MIN_FILES_FOR_THREADS}). Omitted is the process's shared threads;
+   * null extracts everything on this thread. Not used with `extractFileFn`.
+   */
+  readonly parallelExtractor?: ParallelExtractor | null;
+  /**
    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
    * reads (`isFileUnchanged`, the final `chunkCount()`) and, via
    * `populateFile`'s `chunkWriter` param, for the per-file chunk WRITE too —
@@ -217,6 +224,13 @@ export interface IndexOptions {
  * adr/proposals/incremental-graph-correctness/spikes/s5-reresolve-cost.
  */
 export const BACKGROUND_EDGE_REPAIR_BUDGET_MS = 2_000;
+
+/**
+ * Files handed to threads at a time. Several batches, so a thread is not left
+ * waiting for the slowest file of one batch, and bounded because each result is
+ * held in memory until its batch is written.
+ */
+const THREAD_READ_AHEAD = 64;
 
 /**
  * Fresh best-effort mtime read (seconds), used wherever a value written to
@@ -385,6 +399,20 @@ async function runIndexCounted(
     });
   }
   const doExtract = options.extractFileFn ?? extractFile;
+  const threads = options.extractFileFn !== undefined ? null : options.parallelExtractor === undefined ? sharedExtractionPool() : options.parallelExtractor;
+  const extractInThread = (extractor: ParallelExtractor, path: string): Promise<ExtractOutcome> => extractor.extract({
+    path,
+    projectRoot: config.resolved_project_root,
+    contextLines: config.context_lines,
+    chunkSplitThreshold: config.chunk_split_threshold,
+    markdownHeadingDepth: config.markdown_heading_depth,
+  });
+  /** What the threads made of a file, thrown or returned as `doExtract` would have. */
+  const settled = (outcome: ExtractOutcome): ReturnType<typeof extractFile> => {
+    if (!outcome.ok) throw new Error(outcome.error);
+    if (outcome.miscased !== undefined) getImportResolver(config.resolved_project_root).addMiscased(outcome.miscased);
+    return outcome.result;
+  };
 
   // Opening the db handle is connection setup, not a graph/chunk-store
   // mutation — no lock needed.
@@ -544,12 +572,26 @@ async function runIndexCounted(
   // Everything from `startMs` to here is the walk and manifest diff.
   phase.walk = Date.now() - startMs;
 
+  // Files handed to threads ahead of the batch that needs them, so they are
+  // extracted while this thread writes. Results are still used in `toIndex`
+  // order. A file is stat'd before it is handed over, which keeps F12's rule
+  // below: an edit that lands while the result waits leaves an older stamp, and
+  // the next run sees it.
+  const ahead = toIndex.length >= MIN_FILES_FOR_THREADS ? threads : null;
+  const started = new Map<string, { readonly mtime: number; readonly outcome: Promise<ExtractOutcome> }>();
+
   for (let i = 0; i < toIndex.length; i += LANCE_BATCH) {
     const batch = toIndex.slice(i, i + LANCE_BATCH);
     const batchParseStart = Date.now();
+    if (ahead !== null) {
+      for (const entry of toIndex.slice(i, i + THREAD_READ_AHEAD)) {
+        if (started.has(entry.relativePath)) continue;
+        const mtime = statMtimeSecondsOrFallback(entry.path, entry.mtime);
+        started.set(entry.relativePath, { mtime, outcome: extractInThread(ahead, entry.path) });
+      }
+    }
 
-    // Parse phase — synchronous tree-sitter, cannot be parallelised without
-    // workers, and does not touch the graph db / chunk store, so it runs
+    // Parse phase — does not touch the graph db / chunk store, so it runs
     // UNLOCKED. This is exactly the window in which a concurrent JIT
     // re-parse of a not-yet-reached file can acquire structure.lock.
     const parsed: ParsedItem[] = [];
@@ -568,8 +610,12 @@ async function runIndexCounted(
         // parsed — permanently disarming staleness detection for the file
         // (F12), and no lock can fix that ordering because editors never
         // take structure.lock.
-        const preParseMtime = statMtimeSecondsOrFallback(entry.path, entry.mtime);
-        const result = doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
+        const inThread = started.get(entry.relativePath);
+        started.delete(entry.relativePath);
+        const preParseMtime = inThread?.mtime ?? statMtimeSecondsOrFallback(entry.path, entry.mtime);
+        const result = inThread !== undefined
+          ? settled(await inThread.outcome)
+          : doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
         // §7.1 stability skip: a file whose mtime changed but whose chunked
         // content is identical (e.g. `git checkout` rewriting the same bytes)
         // is re-parsed but need not be re-written. Incremental only; the
@@ -726,17 +772,26 @@ async function runIndexCounted(
       written: edgeData,
       deleted: [...deleted, ...outOfWalk],
       canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
-      readRecords: (path) => {
-        const entry = walkedByPath.get(path);
-        if (entry === undefined) return undefined;
-        try {
-          return doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
-        } catch (err) {
-          // Its stored edges into files this run did not touch are still right,
-          // so they are left in place; only the affected ones stay missing.
-          process.stderr.write(`[mast] WARN: could not re-read ${entry.path} to restore its edges: ${String(err)}\n`);
-          return undefined;
+      ...(threads === null ? {} : { readAhead: THREAD_READ_AHEAD }),
+      readRecords: async (paths) => {
+        const entries = paths.flatMap((path) => walkedByPath.get(path) ?? []);
+        const inThreads = threads !== null && entries.length >= MIN_FILES_FOR_THREADS
+          ? await Promise.all(entries.map((entry) => extractInThread(threads, entry.path)))
+          : undefined;
+        const read = new Map<string, ReResolveRecords>();
+        for (const [i, entry] of entries.entries()) {
+          try {
+            const outcome = inThreads?.[i];
+            read.set(entry.relativePath, outcome !== undefined
+              ? settled(outcome)
+              : doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth));
+          } catch (err) {
+            // Its stored edges into files this run did not touch are still right,
+            // so they are left in place; only the affected ones stay missing.
+            process.stderr.write(`[mast] WARN: could not re-read ${entry.path} to restore its edges: ${String(err)}\n`);
+          }
         }
+        return read;
       },
       budgetMs: options.edgeRepairBudgetMs,
       inLock,

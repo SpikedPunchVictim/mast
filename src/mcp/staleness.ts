@@ -323,12 +323,16 @@ export async function checkAndRefreshIfStale(
           written: [{ filePath, edges: records.edges, starReExports: records.starReExports }],
           deleted: [],
           canReResolve: (path) => existsSync(join(config.resolved_project_root, path)),
-          readRecords: (path): ReResolveRecords | undefined => {
-            try {
-              return extract(path);
-            } catch {
-              return undefined; // mid-write; its edges into other files are left as they are
+          readRecords: (paths) => {
+            const read = new Map<string, ReResolveRecords>();
+            for (const path of paths) {
+              try {
+                read.set(path, extract(path));
+              } catch {
+                // mid-write; its edges into other files are left as they are
+              }
             }
+            return Promise.resolve(read);
           },
           budgetMs: options.edgeRepairBudgetMs ?? QUERY_TIME_EDGE_REPAIR_BUDGET_MS,
           inLock: (work) => work(),

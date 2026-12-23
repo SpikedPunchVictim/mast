@@ -143,8 +143,14 @@ export interface EdgeRepairInput {
   readonly deleted: readonly string[];
   /** False for a file that must not be resolved again: gone from the project, or failed this run. */
   readonly canReResolve: (path: string) => boolean;
-  /** Parses a file for its records, or returns undefined when it cannot be read. */
-  readonly readRecords: (path: string) => ReResolveRecords | undefined;
+  /** Parses files for their records. One that cannot be read is left out of the result. */
+  readonly readRecords: (paths: readonly string[]) => Promise<ReadonlyMap<string, ReResolveRecords>>;
+  /**
+   * How many waiting files to hand to `readRecords` at a time, for a reader that
+   * works on several at once. Omitted reads one batch of repairs at a time, so
+   * that running out of budget wastes no parsing.
+   */
+  readonly readAhead?: number;
   /**
    * Milliseconds to spend on files that only import. Undefined is no limit.
    * Files that re-export are always done, outside it — see `findReExporters`.
@@ -176,16 +182,21 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // Files resolved again without being re-written: their own rows are current
   // and keep their ids, so each is parsed for its records and nothing else.
   const reExtracted = new Map<string, ReResolveRecords>();
-  const extractForReResolve = (paths: Iterable<string>): void => {
-    for (const path of paths) {
-      if (!input.canReResolve(path) || writtenPaths.has(path) || reExtracted.has(path)) continue;
-      const records = input.readRecords(path);
-      if (records !== undefined) reExtracted.set(path, records);
+  const asked = new Set<string>();
+  const extractForReResolve = async (paths: Iterable<string>): Promise<void> => {
+    const fresh = [...new Set(paths)].filter((path) => input.canReResolve(path) && !writtenPaths.has(path) && !asked.has(path));
+    if (fresh.length === 0) return;
+    for (const path of fresh) asked.add(path);
+    const records = await input.readRecords(fresh);
+    // In the order asked for, whatever order the reader finished in.
+    for (const path of fresh) {
+      const read = records.get(path);
+      if (read !== undefined) reExtracted.set(path, read);
     }
   };
   /** Clears and re-reads what `paths` hold, and returns their records for `insertGraphEdges`. */
   const prepareReResolve = async (paths: readonly string[]): Promise<FileEdgeData[]> => {
-    extractForReResolve(paths);
+    await extractForReResolve(paths);
     const prepared: FileEdgeData[] = [];
     for (let i = 0; i < paths.length; i += REPAIR_BATCH) {
       await inLock(async () => {
@@ -225,7 +236,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const barrels = await listFilesWithUnresolvedStars(db);
     const importingNothingYet = await listFilesWithUnresolvedImports(db);
     for (const path of [...barrels, ...importingNothingYet]) candidates.add(path);
-    extractForReResolve(barrels);
+    await extractForReResolve(barrels);
   }
   for (const path of await findFilesWithEdgesInto(db, shadowed)) candidates.add(path);
   // A `declare module` block added, changed or removed changes what a file
@@ -243,7 +254,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // The importers of a changed name are found by walking star rows, so the
   // rows of every file written or held go in first. `insertGraphEdges` writes
   // them again, which changes nothing.
-  extractForReResolve(memo.reExportingHolders);
+  await extractForReResolve(memo.reExportingHolders);
   await inLock(async () => {
     for (const file of input.written) await insertReExportFiles(db, file.filePath, file.starReExports);
     for (const [path, records] of reExtracted) await insertReExportFiles(db, path, records.starReExports);
@@ -339,7 +350,9 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const repairStart = Date.now();
   const budgetMs = input.budgetMs ?? Number.POSITIVE_INFINITY;
   while (waiting.size > 0 && Date.now() - repairStart < budgetMs) {
-    const batch = [...waiting].sort().slice(0, REPAIR_BATCH);
+    const inOrder = [...waiting].sort();
+    const batch = inOrder.slice(0, REPAIR_BATCH);
+    if (batch.some((path) => !asked.has(path))) await extractForReResolve(inOrder.slice(0, Math.max(REPAIR_BATCH, input.readAhead ?? 0)));
     for (const path of batch) waiting.delete(path);
     const batchData = await prepareReResolve(batch);
     filesReResolved += batchData.filter((file) => !writtenPaths.has(file.filePath)).length;

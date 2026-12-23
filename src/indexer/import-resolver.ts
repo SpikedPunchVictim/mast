@@ -96,6 +96,8 @@ export interface ImportResolver {
    * that run alone.
    */
   drainMiscased(): MiscasedImportReport;
+  /** Adds what another thread's resolver for the same project observed. */
+  addMiscased(report: MiscasedImportReport): void;
 }
 
 // Built once per project root — reading tsconfig and globbing the workspace is
@@ -279,6 +281,11 @@ function buildResolver(projectRoot: string): ImportResolver {
       miscasedCount = 0;
       miscasedSamples.length = 0;
       return report;
+    },
+
+    addMiscased(report) {
+      miscasedCount += report.count;
+      miscasedSamples.push(...report.samples.slice(0, MISCASED_SAMPLE_LIMIT - miscasedSamples.length));
     },
   };
 }

@@ -1,0 +1,22 @@
+== t5d, changed files only
+11968 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":609,"parse":3939,"write":4611,"edges":2737,"finalise":67}
+           614301696  maximum resident set size
+== t5b, changed files only
+8507 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":664,"parse":364,"write":4615,"edges":2723,"finalise":135}
+           954679296  maximum resident set size
+== t5d, changed files only
+12083 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":609,"parse":3890,"write":4546,"edges":2941,"finalise":93}
+           658866176  maximum resident set size
+== t5b, changed files only
+7109 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":586,"parse":303,"write":3773,"edges":2342,"finalise":101}
+           937230336  maximum resident set size
+== t5b, full catch-up
+files: 251 indexed, 13706 skipped  chunks: +4538 -4772  duration: 23741ms  re_resolved: 1826
+       24.52 real        39.18 user         6.78 sys
+          1585168384  maximum resident set size
+              300858  page reclaims
+incremental 470635 full 470635 missing 0 extra 0
+incremental 469317 full 469317 missing 0 extra 0
+== n8n at its newest commit, full catch-up, peak memory
+t5d files: 185 indexed, 13800 skipped  chunks: +4279 -4279  duration: 69548ms  re_resolved: 4302           1456717824  maximum resident set size 
+t5b files: 185 indexed, 13800 skipped  chunks: +4279 -4279  duration: 40591ms  re_resolved: 4302           1921662976  maximum resident set size 

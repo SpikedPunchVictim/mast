@@ -1,0 +1,7 @@
+== vscode t5b, changed files only (35.6 s before T-5d and T-5b)
+26202 ms, 108 indexed, 55 resolved again, 2099 waiting, phases {"walk":1460,"parse":794,"write":8711,"edges":14015,"finalise":743}
+== vscode t5b, full catch-up
+files: 108 indexed, 11678 skipped  chunks: +8606 -8669  duration: 156503ms  re_resolved: 2154
+      158.17 real       164.56 user        37.75 sys
+          3073474560  maximum resident set size
+incremental 1669276 full 1669276 missing 0 extra 0

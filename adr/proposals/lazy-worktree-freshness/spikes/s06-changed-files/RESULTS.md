@@ -22,7 +22,7 @@ Pragmas are never kept: `busy_timeout` takes effect when SQLite compiles it, not
 
 ## Extraction in worker threads
 
-Not built. `parallel-extract.mjs` includes the time to start the threads and compares every result
+The prototype. `parallel-extract.mjs` includes the time to start the threads and compares every result
 with the one from the main thread. No result differed.
 
 | Files | Main thread | 4 threads | 6 threads | 8 threads |
@@ -32,8 +32,27 @@ with the one from the main thread. No result differed.
 | vscode, 1,153 (changed, and one in twelve others) | 37.5 s | 15.0 s | 7.5 s | |
 | n8n, 1 | 61 ms | 103 ms with 1 thread | | |
 
+## As built (T-5b), with T-5d
+
+| 50 commits behind | Before | After |
+|---|---|---|
+| n8n, changed files only | 12.0, 12.1 s (T-5d alone) | 8.5, 7.1 s |
+| n8n, everything | 46.9 s (before T-5d) | 23.7 s, graph identical, 470,635 lines |
+| vscode, changed files only | 35.6 s (before T-5d) | 26.2 s |
+| vscode, everything | 435 s (before T-5d and T-5f, other work running) | 156.5 s, graph identical, 1,669,276 lines |
+
+Parsing is now 0.3 s of the n8n step, because threads work while the main thread writes. In vscode's
+step linking takes 14.0 s and writing 8.7 s.
+
+Peak memory on n8n: 0.61 and 0.66 GB to 0.95 and 0.94 GB for the changed files; 1.46 to 1.92 GB for
+a full catch-up of 4,302 files (one run each). vscode's full catch-up peaked at 3.07 GB; there is no
+figure from before to compare it with.
+
+One edited file on n8n, every repair done before returning: 0.68 s (`start.ts`), 0.92 s
+(`user.service.ts`, 14 files resolved again), 23.1 s (`interfaces.ts`, 3,079 resolved again). With
+nothing changed, 0.54 s.
+
 ## Not checked
 
-The first query end to end with threads; how much memory they need (the spike holds every result
-twice); vscode's changed-files step after T-5d; a full index with either change; the case report of
-the import resolver, which each thread would keep separately and has to be merged.
+The first query end to end; a full index with either change; memory with several worktrees catching
+up at once; a machine with fewer than twelve processors.

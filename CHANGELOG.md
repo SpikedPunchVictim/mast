@@ -15,6 +15,9 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 - **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
   files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
+- **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50
+  commits of n8n took 24 s, from 47 s, and stored the same graph. A run uses more memory at its
+  peak (about 0.95 GB instead of 0.65 GB for those 251 files), and the threads stop when idle.
 
 ### Added
 

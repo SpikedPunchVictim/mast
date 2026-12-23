@@ -3689,6 +3689,15 @@ edges, then calls. Written file by file, a caller that sorted before its barrel
 got no edge (ledger D083), and a call of an inherited member is resolved along
 the `EXTENDS` edges, which have to be there first.
 
+**Files are extracted in worker threads** (`indexer/extraction-pool.ts`), at most four for
+the whole process however many worktrees it serves, and fewer on a machine with few
+processors. Threads start only when a run, or a round of repairs, has 16 files or more, so
+one edited file starts none unless many files have to be resolved again after it; they stop
+after ten seconds with nothing to do. They read ahead of the write batch, and results are
+used in walk order, so the index is the one a single thread would write. A file's mtime is
+read before the file is handed over. If a thread dies, the files it held are extracted on
+the main thread. The refresh a read tool makes of a single file never uses threads.
+
 **An incremental run resolves importers again.** Re-writing a file replaces its
 rows, and what other files' edges resolve to can change with it. So an
 incremental run also resolves again, without re-writing them:
@@ -4150,6 +4159,7 @@ packages/mast/
 │   │       └── efficiency.ts        # mast_efficiency telemetry tool (§9, §14)
 │   ├── indexer/
 │   │   ├── index.ts                 # orchestrates the single indexing pass (§7.1)
+│   │   ├── extraction-pool.ts       # worker threads that extract files (extract-worker.ts)
 │   │   ├── walker.ts                # file discovery, exclude pattern matching, manifest diff
 │   │   ├── watcher.ts               # `@parcel/watcher`-backed `mast serve` watcher (§11.4)
 │   │   └── import-resolver.ts       # tsconfig paths + pnpm workspace resolution (§13.7)

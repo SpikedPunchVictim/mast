@@ -84,7 +84,7 @@ After 1.0.0 each of these needs a major version to change. All four approved by 
    same day.
 4. **The `.gitignore` option is `respect_gitignore`**, default `false`.
 
-## Proposed, not approved
+## Amended 2026-12-22, approved by the user
 
 **Extract in worker threads, and leave the parse cache (item 4) in reserve.** Extraction is a function
 of one file, so files can be extracted side by side. With four threads it took about a third of the
@@ -99,8 +99,11 @@ time on n8n and two fifths on vscode, and every result was equal (`spikes/s06-ch
 | New state on disk | none | a store to version, share between processes and prune |
 | Cost | total CPU up by about 1.4 times in a shorter burst; memory per thread | disk |
 
-The number of threads has to be capped for the whole server, not per worktree, or 20 worktrees would
+At most four threads for the whole server, not per worktree, or 20 worktrees would
 bring back the load this decision exists to remove. A single edited file stays on the main thread.
+
+Built the same day. Catching up in full went from 46.9 s to 23.7 s on n8n, with an identical graph
+(T-5b).
 
 ## Not measured
 
