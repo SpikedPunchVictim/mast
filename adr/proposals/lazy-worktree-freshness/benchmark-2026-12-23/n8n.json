@@ -1,0 +1,98 @@
+{
+  "check": "benchmark",
+  "name": "n8n",
+  "commit": "9d9e9bf97e 2026-08-08",
+  "ran_at": "2026-12-23T21:29:22.451Z",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 12,
+    "memory_gb": 16,
+    "platform": "darwin",
+    "node": "v24.18.0",
+    "load_at_start": 11.14111328125,
+    "load_at_end": 9.34716796875
+  },
+  "size": {
+    "code_files": 13460,
+    "markdown_files": 525,
+    "code_lines": 1889905,
+    "chunks": 74640,
+    "symbols": 51047,
+    "call_links": 68730,
+    "links": 97165,
+    "imports": 52100,
+    "index_mb": 441
+  },
+  "full_index": {
+    "n": 3,
+    "median": 75339,
+    "p95": 77528,
+    "max": 77528,
+    "peak_mb": 1834
+  },
+  "incremental_no_change": {
+    "n": 3,
+    "median": 680,
+    "p95": 986,
+    "max": 986
+  },
+  "server_first_answer_ms": 1487,
+  "answers": {
+    "search by name": {
+      "n": 50,
+      "median": 336,
+      "p95": 499,
+      "max": 520,
+      "tokens_returned": 162408,
+      "tokens_whole_files": 994557
+    },
+    "search by words": {
+      "n": 50,
+      "median": 393,
+      "p95": 489,
+      "max": 549,
+      "tokens_returned": 236541,
+      "tokens_whole_files": 1505064
+    },
+    "signature": {
+      "n": 50,
+      "median": 226,
+      "p95": 406,
+      "max": 786,
+      "tokens_returned": 16676,
+      "tokens_whole_files": 150722
+    },
+    "callers": {
+      "n": 50,
+      "median": 211,
+      "p95": 495,
+      "max": 976,
+      "tokens_returned": 17936,
+      "tokens_whole_files": 690691
+    },
+    "exports": {
+      "n": 50,
+      "median": 209,
+      "p95": 247,
+      "max": 275,
+      "tokens_returned": 19941,
+      "tokens_whole_files": 150722
+    },
+    "implementors": {
+      "n": 50,
+      "median": 213,
+      "p95": 231,
+      "max": 290,
+      "tokens_returned": 551,
+      "tokens_whole_files": 13074
+    }
+  },
+  "after_one_edit": {
+    "n": 10,
+    "median": 611,
+    "p95": 759,
+    "max": 759,
+    "found": 10,
+    "false_unindexed": 0
+  }
+}

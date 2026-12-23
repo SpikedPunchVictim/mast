@@ -9,6 +9,7 @@ The core design principle: **return exactly the code an assistant needs, nothing
 ## Contents
 
 - [Why MAST?](#why-mast)
+- [Benchmarks](#benchmarks)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Quick Start](#quick-start)
@@ -32,9 +33,75 @@ MAST takes a different approach:
 
 - **AST-level chunking** — every function, class, interface, and type alias is its own chunk. The assistant gets the exact declaration it needs, not the file it happens to live in.
 - **Ranked search** — BM25 (FTS5) handles keyword and identifier queries; a declaration-exact ranker ("ranker D") catches exact-symbol-name queries that BM25's trigram tokenizer can rank inconsistently. Both are fused via Reciprocal Rank Fusion so a chunk that both rankers agree on outranks one that only one of them found.
-- **Structural queries** — "who calls this function?", "what implements this interface?", "what does this file import?" are answered from a pre-built symbol graph, not by grepping source. Answers are instantaneous and structurally correct.
+- **Structural queries** — "who calls this function?", "what implements this interface?", "what does this file import?" are answered from a pre-built symbol graph, not by grepping source. A typical answer takes a fraction of a second, even on millions of lines ([Benchmarks](#benchmarks)).
 - **Staleness handling that says what it actually does** — five read tools (`mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact`) re-parse a changed file inline before answering; `mast_search` and `mast_implementors` flag affected results with `stale: true` rather than re-parsing. Both only cover files the index *already knows*: a brand-new file is invisible until a reindex, which is why `mast serve` compares the files on disk with the index at each question (or watches them), and why `mast_search` carries an `unindexed_files` warning when the index is behind.
 - **Token accounting** — every tool response includes `_stats` with the token count returned and the counterfactual "what would a naive full-file read have cost?", giving a concrete measure of efficiency over time.
+
+---
+
+## Benchmarks
+
+Three open-source repositories, indexed whole and then asked questions through a real `mast serve`,
+the way an AI assistant asks them.
+
+| | [nest](https://github.com/nestjs/nest) | [n8n](https://github.com/n8n-io/n8n) | [VS Code](https://github.com/microsoft/vscode) |
+|---|---:|---:|---:|
+| Lines of TypeScript and JavaScript | 56,896 | 1,889,905 | **3,627,506** |
+| Code files | 1,291 | 13,460 | 11,508 |
+| Symbols | 4,533 | 51,047 | 189,274 |
+| Call links (who calls what) | 4,218 | 68,730 | **356,880** |
+| All links, with `extends`, `implements` and the rest | 7,464 | 97,165 | 500,654 |
+| Imports | 3,681 | 52,100 | 128,838 |
+
+**Indexing**
+
+| | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Full index | 3.6 s | 75 s | 3 min 46 s |
+| Incremental, nothing changed | 0.36 s | 0.68 s | 0.74 s |
+| Peak memory, full index | 620 MB | 1.8 GB | 2.6 GB |
+| Index on disk | 18 MB | 441 MB | 1.4 GB |
+
+**What an assistant waits for an answer**, median and 95th percentile of 50 questions. Each time
+includes checking the whole repository for changed files first.
+
+| | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Who calls this? (`mast_callers`) | 43 / 254 ms | 211 / 495 ms | 173 / 398 ms |
+| Show its signature (`mast_signature`) | 46 / 58 ms | 226 / 406 ms | 284 / 743 ms |
+| What implements this? (`mast_implementors`) | 40 / 85 ms | 213 / 231 ms | 183 / 322 ms |
+| What does this file export? (`mast_exports`) | 42 / 52 ms | 209 / 247 ms | 182 / 382 ms |
+| Search by name (`mast_search`) | 144 / 281 ms | 336 / 499 ms | 448 / 754 ms |
+| Search by words (`mast_search`) | 69 / 184 ms | 393 / 489 ms | 400 / 584 ms |
+| Search straight after editing a file, median / slowest of 10 | 170 / 310 ms | 611 / 759 ms | 1.1 / 7.2 s |
+
+All 30 of those edits were found by the very next search.
+
+**Tokens for one answer**, against reading in full every file the answer refers to. That is the most
+an assistant would read without mast, so the real saving is smaller.
+
+| Average per question | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Who calls this? | 432 against 5,174 | 358 against 13,813 | **378 against 54,347** |
+| Show its signature | 205 against 1,751 | 333 against 3,014 | 272 against 23,383 |
+| Search by name | 2,250 against 7,857 | 3,248 against 19,891 | 13,170 against 127,909 |
+
+**Accuracy, checked against the TypeScript compiler.** On VS Code's main project (11,417 files),
+99.9% of the 350,952 call links that could be judged are right (271 are wrong), and mast finds 92.5%
+of the calls the compiler does. On n8n's `cli` package (1,758 files) none of 23,664 is wrong, and it
+finds 96.3%. Not counted: calls in files where mast has no entry for the top-level code (17,278 on
+VS Code), and calls whose target is not a plain name or property (12,607).
+
+**Conditions.** Measured on 2026-12-23 with the code that will become 1.0.0, on an Apple M2 Pro
+(12 cores, 16 GB) with Node 24.18, at nest `c3bc75c97`, n8n `9d9e9bf97e` and VS Code `f02500e8909`.
+Index times are the median of three runs. Other programs were using 1.5 to 5 of the 12 cores, so an
+idle machine should do better. Lines include blanks and comments. The raw results are in
+`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-23/`. To measure a repository of your own,
+from a built checkout of mast:
+
+```bash
+node eval-suite/benchmark.mjs /path/to/git/checkout --name my-repo
+```
 
 ---
 
@@ -405,7 +472,7 @@ which looks exactly like absent from the repository. Treat an empty result as "M
 not find it", never as "it does not exist" — `mast skill` says this to the model too.
 
 **Add `.mast/` to `.gitignore`.** It is derived state, it is large, and it is
-machine-specific — on a 14k-file monorepo it is around 420 MB, almost all of it `graph.db`.
+machine-specific — on n8n, a 14k-file monorepo, it is 441 MB, almost all of it `graph.db`.
 Ignore the whole directory, including `.mast/config.json`: that file is a *resolved*
 snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
 nothing on anyone else's machine. The file meant to be committed is `mast.config.json` at
@@ -435,9 +502,9 @@ Resolution order is `--state-dir` → `MAST_STATE_DIR` → `mast.config.json` �
 `mast status` prints the directory it resolved, and says so plainly when nothing has been
 indexed there.
 
-**Scale.** A cold index of VS Code — 8,653 files, 152,969 chunks — takes about two
-minutes and produces a 794 MB state directory. Incremental reindexing of a changed file
-is milliseconds.
+**Scale.** VS Code, 3.6 million lines, takes just under four minutes to index from nothing and
+1.4 GB on disk. After that only changed files are indexed. See [Benchmarks](#benchmarks).
+
 ## CLI Reference
 
 ### `mast init [path]`
@@ -505,6 +572,7 @@ Options:
                         minutes on a large monorepo — not part of the default path. Its
                         results last until the next index run that writes a file. Uses
                         TypeScript 7, installed with mast, whatever version the project has.
+                        There is no fallback to TypeScript 5: the two can answer differently.
 ```
 
 **Why incremental:** The incremental path diffs the current file manifest against stored mtimes. Only stale, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
