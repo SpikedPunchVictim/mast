@@ -1,0 +1,9 @@
+home status 76 ms {"rssMb":185,"cpu":"0:00.72","openFiles":44,"sqlite":5,"fsevents":0,"kqueues":3}
+first question in each of 20 worktrees 10 commits back: median 2349 ms, max 3119 ms; 0 said the index was behind; 0 errors
+each, in order, elapsed and server CPU: 1.9s/3.1cpu 3.1s/3.1cpu 2.5s/3.1cpu 2.3s/2.3cpu 1.8s/2.6cpu 2.7s/2.4cpu 2.0s/2.5cpu 2.3s/2.3cpu 2.0s/2.4cpu 2.6s/3.0cpu 2.1s/2.3cpu 2.2s/2.1cpu 2.1s/2.1cpu 2.6s/2.3cpu 2.5s/3.1cpu 2.5s/2.4cpu 2.3s/2.2cpu 2.4s/2.3cpu 2.6s/2.5cpu 2.0s/2.8cpu
+same question again, nothing changed: median 97 ms, max 123 ms
+after one edited file: median 194 ms, max 265 ms; silently wrong: 0, wrong but warned: 0, refused: 0, of 40
+all 20 at once: 381 ms, errors 0
+idle, 10 s apart {"rssMb":279,"cpu":"1:13.07","openFiles":84,"sqlite":37,"fsevents":0,"kqueues":7} {"rssMb":385,"cpu":"1:13.54","openFiles":76,"sqlite":37,"fsevents":0,"kqueues":3}
+foreign root: root: /usr is not a checkout of the repository at /private/tmp/claude-501/s/991572212638/scratchpad/c/mastrepo. This ser
+SQLITE_BUSY in the log: false | worktrees listed: 20

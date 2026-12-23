@@ -70,3 +70,21 @@ In the last run: no FSEvents stream; 0.07 s of CPU in 10 idle seconds; 37 MB res
 3 worktrees of n8n, 50 commits back (`accept-n8n-3.out.txt`, without the last change): **all three
 first questions were refused after 10 s**. The script counts 3 of 6 answers after an edit as wrong;
 they are the three `MISSING` lines, which are the same refusal and not a wrong answer.
+
+## Again, on the build of commit 96d82b0
+
+2026-12-23, the same 20 worktrees, load 10 to 15 (`accept-mast-20-final.out.txt`). Lighter load than
+the runs above, so not all of the difference is the code's.
+
+| | |
+|---|---|
+| First question, median / longest | 2.3 / 3.1 s |
+| First questions refused | **0 of 20** |
+| Same question again, median | 97 ms |
+| After one edited file, median / longest | 194 / 265 ms |
+| Wrong, warned or refused after an edit | 0 of 40 |
+
+No FSEvents stream and no `SQLITE_BUSY`. That run showed 0.47 s of CPU in 10 s called idle, so idling was measured for
+longer (`idle.mjs`, `idle-mast-20.out.txt`): preparing the 20 worktrees kept about one core busy for
+70 s, and after that each 10 s took 0.00 to 0.29 s, usually 0.01 s. Memory was 279 to 385 MB just
+after the questions; what it settles to was not measured again.
