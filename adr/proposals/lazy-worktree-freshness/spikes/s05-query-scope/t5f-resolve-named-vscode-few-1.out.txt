@@ -1,0 +1,10 @@
+0 files lost a stored type, 0 of them waiting
+right  was off by 1  broke 0  17 files  18424 ms + walk 2227 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.detach
+right  was off by 1  broke 0  23 files  20294 ms + walk 2491 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/list/listView.ts|ListView.getScrollTop
+right  was off by 1  broke 0  1 files  4000 ms + walk 2179 ms  types put back 0 in 0 ms  src/vs/base/common/oauth.ts|getDefaultMetadataForUrl
+right  was off by 2  broke 0  1 files  6220 ms + walk 2980 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/common/modelRouter.ts|modelRouterModelId
+right  was off by 3  broke 0  3 files  7683 ms + walk 3471 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/common/state/sessionState.ts|readSessionGitData
+right  was off by 2  broke 0  1 files  8072 ms + walk 2818 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/node/copilot/copilotNextActionPrediction.ts|CopilotNextActionPredictionBridge.beforeSend
+right  was off by 1  broke 0  1 files  5195 ms + walk 2982 ms  types put back 0 in 0 ms  src/vs/workbench/api/common/extHostAuthentication.ts|DynamicAuthProvider.generateRandomString
+right  was off by 1  broke 0  2 files  5325 ms + walk 3189 ms  types put back 0 in 0 ms  src/vs/workbench/api/common/extHostTypes.ts|TestRunRequest.constructor
+8 of 8 right, 0 links broken (1104 symbols had a wrong link, 24 picked); time without the walk: median 7683 ms, max 20294 ms

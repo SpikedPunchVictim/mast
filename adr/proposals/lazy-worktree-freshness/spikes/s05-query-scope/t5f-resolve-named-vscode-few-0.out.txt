@@ -1,0 +1,11 @@
+0 files lost a stored type, 0 of them waiting
+right  was off by 1  broke 0  1 files  2731 ms + walk 2563 ms  types put back 0 in 0 ms  extensions/git/src/actionButton.ts|ActionButton.constructor
+right  was off by 1  broke 0  1 files  3294 ms + walk 3475 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.resetKeep
+right  was off by 2  broke 0  8 files  9538 ms + walk 2593 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/tree/abstractTree.ts|AbstractTree.focusPreviousPage
+right  was off by 2  broke 0  4 files  2519 ms + walk 2644 ms  types put back 0 in 0 ms  src/vs/editor/common/languages.ts|TextEdit.isTextEdit
+right  was off by 15  broke 0  11 files  13525 ms + walk 2080 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/common/state/sessionState.ts|isSubagentSession
+right  was off by 1  broke 0  1 files  6963 ms + walk 3787 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/node/claude/claudeSdkOptions.ts|buildClientMcpServers
+right  was off by 8  broke 0  8 files  2783 ms + walk 3069 ms  types put back 0 in 0 ms  src/vs/platform/window/common/window.ts|hasNativeMenu
+right  was off by 2  broke 0  2 files  6555 ms + walk 2862 ms  types put back 0 in 0 ms  src/vs/workbench/api/common/extHostTypes.ts|FileSystemError.FileExists
+right  was off by 1  broke 0  7 files  5625 ms + walk 6004 ms  types put back 0 in 0 ms  src/vs/workbench/contrib/debug/common/debug.ts|IAdapterManager.createDebugAdapter
+9 of 9 right, 0 links broken (1104 symbols had a wrong link, 25 picked); time without the walk: median 5625 ms, max 13525 ms

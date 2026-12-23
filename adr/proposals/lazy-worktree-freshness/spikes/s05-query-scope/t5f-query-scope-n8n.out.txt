@@ -1,0 +1,5 @@
+no repair time: 15650 ms, 251 indexed, 1706 waiting, phases {"walk":975,"parse":4532,"write":5136,"edges":4861,"finalise":144}
+links still wrong: 993 missing, 0 extra, in 402 files, onto 484 symbols; found by name 993, NOT found 0
+reading the 1706 waiting files: 260 ms (after the check above had read some)
+every symbol called from another file (10519): waiting files to resolve first  p50 1  p90 27  p99 493  max 1706
+symbols with a wrong link (484): waiting files to resolve first  p50 2  p90 16  p99 493  max 620

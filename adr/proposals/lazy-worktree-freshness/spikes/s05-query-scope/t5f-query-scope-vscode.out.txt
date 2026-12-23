@@ -1,0 +1,5 @@
+no repair time: 35599 ms, 108 indexed, 2099 waiting, phases {"walk":1773,"parse":9185,"write":10129,"edges":14081,"finalise":399}
+links still wrong: 5412 missing, 0 extra, in 998 files, onto 1104 symbols; found by name 5412, NOT found 0
+reading the 2099 waiting files: 583 ms (after the check above had read some)
+every symbol called from another file (36336): waiting files to resolve first  p50 2  p90 154  p99 1168  max 2099
+symbols with a wrong link (1104): waiting files to resolve first  p50 4  p90 115  p99 999  max 2094
