@@ -43,6 +43,7 @@ hypotheses, and unread measurements — and the only one of these files edited i
 | [021](021-2026-10-14-writer-lease.md) | 2026-10-14 | One writer per index, any number of readers |
 | [022](022-2026-10-14-worktree-index.md) | 2026-10-14 | A git worktree gets its own index and no watcher |
 | [023](023-2026-10-17-watcher-backend.md) | 2026-10-17 | The watcher backend: watch directories, not files |
+| [024](024-2026-12-22-lazy-worktree-freshness.md) | 2026-12-22 | **Proposed.** Many worktrees, no watchers: one server, freshness at query time |
 
 ## Reading order — which is not the numbering
 

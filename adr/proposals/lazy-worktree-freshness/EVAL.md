@@ -1,0 +1,11 @@
+# ADR 024 — instruments
+
+| Spike | Question | Script | Output |
+|---|---|---|---|
+| s01 | What does freshness cost through git and through mast's walk, and does a cloned index equal a full one? | `spikes/s01-git-cost-and-seed/probe.mjs` | `nest`, `n8n`, `vscode`, `n8n-latency`, `vscode-latency` `.out.txt` |
+| s01 | Does `core.fsmonitor` start a daemon per worktree? | `spikes/s01-git-cost-and-seed/fsmonitor.sh` | `fsmonitor-n8n.out.txt` |
+| s02 | Which replaced files does an mtime comparison miss? | `spikes/s02-change-detection/check.sh` | `check.out.txt`, `check-after-fix.out.txt` |
+| s03 | Does extraction depend on whether the binding returns one object per node? | `spikes/s03-node-identity/identity.mjs` | `before.out.txt`, `after.out.txt` |
+
+None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
+not comparable with the ones in `FINDINGS.md`.
