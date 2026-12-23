@@ -10,20 +10,20 @@ that changes it.
 |---|---|---|---|
 | T-1 | A file replaced under an older mtime is indexed (D323) | Red test, fix, gate | done 2026-12-22 |
 | T-2 | Why a seeded vscode index differed from a full one (D324) | Cause found, red test, fix, gate | done 2026-12-22 |
-| T-3 | Time a full vscode index with nothing else running, against the 2 minutes on record | A number in `spikes/`, and a ledger row if it is a regression | next |
-| T-4 | The user approves or amends ADR 024's "Proposed" and "To settle before 1.0.0" | ADR status is "accepted" | next |
+| T-3 | Time a full vscode index with nothing else running, against the 2 minutes on record | A number in `spikes/`, and a ledger row if it is a regression | in progress: 703 s alone; comparing versions |
+| T-4 | The user approves or amends ADR 024 | ADR status is "accepted" | done 2026-12-22 |
 
-## After approval
+## Approved 2026-12-22
 
 | # | Task | Done when | Status |
 |---|---|---|---|
-| T-5 | Faster catch-up: do not parse unchanged files again to resolve their calls; shared parse cache | n8n and vscode catch-up measured before and after; graph identical to a full index | waiting for approval |
-| T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | waiting for approval |
-| T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | waiting for approval |
-| T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | waiting for approval |
-| T-9 | Freshness at query time; the watch default | An edit is visible on the next call with no watcher open | waiting for approval |
-| T-10 | The `.gitignore` option, off by default (D068, DC-2) | Off: today's walk, unchanged. On: ignored files are absent | waiting for approval |
-| T-11 | Acceptance run: 20 worktrees, one server | Watcher handles 0; idle CPU, memory and latency recorded | waiting for approval |
+| T-5 | Faster catch-up: do not parse unchanged files again to resolve their calls; shared parse cache | n8n and vscode catch-up measured before and after; graph identical to a full index | next, once T-3 says where the time goes |
+| T-6 | Content hash per file and ctime (closes what D323 left open) | An edit that keeps its exact mtime is seen | open |
+| T-7 | Seed a new worktree's index from the main checkout's | Graph identical to a full index on three repositories | open |
+| T-8 | `root` on the read tools and `mast_status` | Two worktrees through one server never see each other's edits; a foreign root is refused | open |
+| T-9 | Freshness at query time; the watch default. Needs a catch-up limit agreed first | An edit is visible on the next call with no watcher open | open |
+| T-10 | `respect_gitignore`, default `false` (D068, DC-2) | Off: today's walk, unchanged. On: ignored files are absent | open |
+| T-11 | Acceptance run: 20 worktrees, one server | Watcher handles 0; idle CPU, memory and latency recorded | open |
 
 ## Found on the way
 

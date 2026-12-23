@@ -1,7 +1,7 @@
 # ADR 024 — Many worktrees, no watchers: one server, freshness at query time
 
-**Status:** proposed. What the user has decided is under "Decided"; everything under "Proposed"
-waits for approval, and no feature code is written before it. Targets release 1.0.0.
+**Status:** accepted 2026-12-22, by the user, with the four choices under "Settled for 1.0.0".
+Targets release 1.0.0.
 
 **Date:** opened 2026-12-22. Work is tracked in `proposals/lazy-worktree-freshness/TASKS.md`; the
 instruments are listed in `proposals/lazy-worktree-freshness/EVAL.md`.
@@ -50,11 +50,11 @@ From `spikes/s01-git-cost-and-seed/`, one machine, worktree 50 commits behind:
    `exclude_patterns` allows; D068 and the 0.6.0 tracker's DC-2 are answered by this.
 3. **The work ships in 1.0.0**, on `release/1.0.0` (by the user).
 
-## Proposed
+## Design
 
 1. **One server for every worktree of a repository**, through an optional `root` on the tools. A
    root whose git common directory is another repository's is refused.
-2. **No watcher in a git repository by default.** A query first walks and stats the root it asks
+2. **No watcher in a git repository by default**, once catch-up is fast enough. A query first walks and stats the root it asks
    about; calls that arrive together share one walk. An idle worktree costs nothing.
 3. **One ordinary index per worktree, seeded from the main checkout's**: clone it, restamp the
    files git says are unchanged, index the rest. No overlay and no LRU.
@@ -72,13 +72,16 @@ From `spikes/s01-git-cost-and-seed/`, one machine, worktree 50 commits behind:
 - **Overlays with an LRU**: an index per worktree gives the same isolation without a second
   storage model. Held in reserve if disk use (1.3 GB for vscode, before clone sharing) hurts.
 
-## To settle before 1.0.0
+## Settled for 1.0.0
 
-After 1.0.0 each of these needs a major version to change: the schema change the hash needs (a
-one-time rebuild), the name and behaviour of `root`, whether `mast serve` still watches by
-default, and the name of the `.gitignore` option.
+After 1.0.0 each of these needs a major version to change. All four approved by the user:
+
+1. **The schema gains a content hash**, at the cost of one index rebuild on upgrade.
+2. **The tool parameter is `root`**; a path in another repository is refused.
+3. **`mast serve` stops watching by default in git repositories, but only once catch-up is fast
+   enough.** No number is set for "fast enough" yet; T-9 may not start without one.
+4. **The `.gitignore` option is `respect_gitignore`**, default `false`.
 
 ## Not measured
 
-20 worktrees served by one process; the parse cache; ctime as a signal; a full vscode index with
-nothing else running; Linux.
+20 worktrees served by one process; the parse cache; ctime as a signal; Linux.
