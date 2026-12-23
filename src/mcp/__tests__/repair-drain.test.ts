@@ -59,6 +59,20 @@ describe('finishing the waiting files in the background', () => {
     expect(slices()).toBe(1);
   });
 
+  it('goes on after any number of slices that were stopped for a question', async () => {
+    let calls = 0;
+    const drain = createRepairDrain({
+      ...quiet,
+      turn: (run) => run(calls < 50 ? AbortSignal.abort() : new AbortController().signal),
+      slice: () => { calls++; return Promise.resolve(calls > 50 ? 0 : 5); },
+    });
+
+    drain.start();
+    await drain.settled();
+
+    expect(calls).toBe(51);
+  });
+
   it('gives up when slices keep doing nothing, rather than spinning', async () => {
     let calls = 0;
     let settled = -1;
@@ -97,7 +111,7 @@ describe('finishing the waiting files in the background', () => {
     const { slice, slices } = work(3);
     let giveTurn: () => void = () => {};
     const free = new Promise<void>((resolve) => { giveTurn = resolve; });
-    const drain = createRepairDrain({ ...quiet, slice, turn: (run) => free.then(run) });
+    const drain = createRepairDrain({ ...quiet, slice, turn: (run) => free.then(() => run(new AbortController().signal)) });
 
     drain.start();
     const stopped = drain.stop();

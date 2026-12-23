@@ -4,6 +4,7 @@ import type { ResolvedConfig } from '../store/config.js';
 import type { ToolResult } from './capture-server.js';
 import { configForRoot } from './roots.js';
 import type { ServedRoot, ServedRoots } from './served-roots.js';
+import type { Turns } from './turns.js';
 
 /** Indexes itself, whatever the working tree holds. */
 const INDEXES_ITSELF = 'mast_reindex';
@@ -19,6 +20,7 @@ export interface RootRoutingOptions {
   readonly home: ServedRoot;
   readonly homeConfig: ResolvedConfig;
   readonly others: ServedRoots;
+  readonly turns: Turns;
 }
 
 /** Registers every tool of `home` with an optional `root`, and answers each call from the checkout it names (ADR 024, T-8). */
@@ -28,13 +30,17 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
   );
   for (const [name, tool] of options.home.tools) {
     server.tool(name, tool.description, { ...tool.schemaShape, root }, async ({ root: asked, ...args }) => {
-      const answer = async (from: ServedRoot): Promise<ToolResult> => {
+      // To the end of the answer: what a round leaves waiting is handed to the
+      // background as the round ends, which would then hold the lock this
+      // question needs to link the files it asks about (T-20). Not around
+      // opening another checkout, which can wait for that background to end.
+      const answer = (from: ServedRoot): Promise<ToolResult> => options.turns.awaited(async () => {
         const current = name === INDEXES_ITSELF || (await from.beforeQuery(READS_NO_LINKS.has(name) ? 'files' : 'links'));
         const handler = from.tools.get(name)?.handler;
         if (handler === undefined) throw new Error(`no tool named ${name}`);
         const result = await handler(args);
         return current ? result : withNote(result, BEHIND);
-      };
+      });
       const config = asked === undefined ? options.homeConfig : configForRoot(options.homeConfig, asked);
       const result = await (config === options.homeConfig ? answer(options.home) : options.others.use(config, answer));
       return { content: [...result.content] };

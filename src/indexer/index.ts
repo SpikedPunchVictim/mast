@@ -25,8 +25,9 @@ import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles,
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile, type ExtractResult } from '../ast/extract.js';
 import { seedFromMainCheckout } from '../store/seed.js';
-import { ctimeToStore, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
-import { MIN_FILES_FOR_THREADS, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
+import { ctimeToStore, gitBlobHash, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
+import { areWorthThreads, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
+import type { KeptRecords } from './kept-records.js';
 import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
@@ -179,6 +180,8 @@ export interface IndexOptions {
   readonly giveWay?: AbortSignal;
   /** What the run before this one, on the same index, returned as {@link IndexResult.unfinished}. */
   readonly resume?: UnfinishedLinking;
+  /** Records of unchanged files from the runs before this one on the same index, which it uses and adds to. */
+  readonly keptRecords?: KeptRecords;
   /**
    * How long, in milliseconds, an incremental run may spend resolving again
    * files it did not re-write but which import from one it did. Past it, the
@@ -196,7 +199,7 @@ export interface IndexOptions {
   readonly edgeRepairBudgetMs?: number;
   /**
    * Extracts files side by side when there are enough of them
-   * ({@link MIN_FILES_FOR_THREADS}). Omitted is the process's shared threads;
+   * ({@link areWorthThreads}). Omitted is the process's shared threads;
    * null extracts everything on this thread. Not used with `extractFileFn`.
    */
   readonly parallelExtractor?: ParallelExtractor | null;
@@ -676,7 +679,7 @@ async function runIndexCounted(
   // order. A file is stat'd before it is handed over, which keeps F12's rule
   // below: an edit that lands while the result waits leaves an older stamp, and
   // the next run sees it.
-  const ahead = toIndex.length >= MIN_FILES_FOR_THREADS ? threads : null;
+  const ahead = areWorthThreads(toIndex.map((entry) => entry.size)) ? threads : null;
   const started = new Map<string, { readonly stamp: RowStamp; readonly outcome: Promise<ExtractOutcome> }>();
 
   for (let i = 0; i < toIndex.length; i += LANCE_BATCH) {
@@ -880,6 +883,15 @@ async function runIndexCounted(
     // A file this run wrote has its records in `edgeData` already; one it
     // failed on will be retried whole.
     const walkedByPath = new Map(currentFiles.map((entry) => [entry.relativePath, entry]));
+    if (added.length + deleted.length + outOfWalk.length > 0) options.keptRecords?.clear();
+    const keptFor = (entry: FileEntry): ReResolveRecords | undefined => {
+      if (options.keptRecords === undefined) return undefined;
+      try {
+        return options.keptRecords.get(entry.relativePath, gitBlobHash(readFileSync(entry.path)));
+      } catch {
+        return undefined; // Reading it again below reports why.
+      }
+    };
     const allDeleted = [...new Set([...(resumed?.deleted ?? []), ...deleted, ...outOfWalk])].filter((path) => !edgeDataByFile.has(path));
     const repaired = await repairEdgesAfterWrites(db, {
       memo: repairMemo,
@@ -888,17 +900,32 @@ async function runIndexCounted(
       canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
       ...(threads === null ? {} : { readAhead: THREAD_READ_AHEAD }),
       readRecords: async (paths) => {
-        const entries = paths.flatMap((path) => walkedByPath.get(path) ?? []);
-        const inThreads = threads !== null && entries.length >= MIN_FILES_FOR_THREADS
-          ? await Promise.all(entries.map((entry) => extractInThread(threads, entry.path)))
-          : undefined;
         const read = new Map<string, ReResolveRecords>();
+        const entries = paths.flatMap((path) => walkedByPath.get(path) ?? []).filter((entry) => {
+          const records = keptFor(entry);
+          if (records !== undefined) read.set(entry.relativePath, records);
+          return records === undefined;
+        });
+        const generation = options.keptRecords?.generation;
+        // As each is read, not once all are: a run that gives way leaves without them.
+        const keep = (path: string, result: ExtractResult): void => {
+          if (options.keptRecords?.generation === generation) options.keptRecords?.put(path, result.contentHash, result.size, result);
+        };
+        const inThreads = threads !== null && areWorthThreads(entries.map((entry) => entry.size))
+          ? await Promise.all(entries.map(async (entry) => {
+            const outcome = await extractInThread(threads, entry.path);
+            if (outcome.ok) keep(entry.relativePath, outcome.result);
+            return outcome;
+          }))
+          : undefined;
         for (const [i, entry] of entries.entries()) {
           try {
             const outcome = inThreads?.[i];
-            read.set(entry.relativePath, outcome !== undefined
+            const result = outcome !== undefined
               ? settled(outcome)
-              : doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth));
+              : doExtract(entry.path, config.resolved_project_root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth);
+            if (outcome === undefined) keep(entry.relativePath, result);
+            read.set(entry.relativePath, result);
           } catch (err) {
             // Its stored edges into files this run did not touch are still right,
             // so they are left in place; only the affected ones stay missing.

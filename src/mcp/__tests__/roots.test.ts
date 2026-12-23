@@ -45,7 +45,7 @@ describe('one server for every worktree of a repository', () => {
     others = createServedRoots((config) => openServedRoot(config, turns));
     const routed = createCaptureServer();
     const server: McpServer = routed.server;
-    registerRoutedTools(server, { home, homeConfig, others });
+    registerRoutedTools(server, { home, homeConfig, others, turns: createTurns() });
     tools = routed.tools;
   });
 

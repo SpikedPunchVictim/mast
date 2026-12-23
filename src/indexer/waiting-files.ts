@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { extractFile } from '../ast/extract.js';
@@ -9,8 +9,8 @@ import { withBoundedWriteWait } from '../graph/populate.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { withLock } from '../store/lock.js';
 import { isStateDirOutsideWorktree } from '../store/worktree.js';
-import { newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
-import { MIN_FILES_FOR_THREADS, sharedExtractionPool } from './extraction-pool.js';
+import { GaveWay, newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
+import { areWorthThreads, sharedExtractionPool } from './extraction-pool.js';
 import { getImportResolver } from './import-resolver.js';
 
 // ---------------------------------------------------------------------------
@@ -109,6 +109,8 @@ export interface ResolveWaitingOptions {
   readonly only?: readonly string[];
   /** Milliseconds to spend; undefined is no limit. A batch that has started is finished. */
   readonly budgetMs: number | undefined;
+  /** Aborted to make it end early: at once while it reads files, otherwise after the batch it is writing. */
+  readonly giveWay?: AbortSignal;
 }
 
 /**
@@ -129,6 +131,7 @@ export interface ResolveWaitingOptions {
 export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, options: ResolveWaitingOptions): Promise<boolean> {
   if (isStateDirOutsideWorktree(config)) return false;
   let started = false;
+  const sizes = new Map<string, number>();
   try {
     await withLock(config.resolved_state_dir, 'structure', { maxRetries: 4, retryIntervalMs: 25, caller: 'waiting-files' }, async () => {
       started = true;
@@ -144,20 +147,29 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
           canReResolve: (path) => !unannounced.has(path) && existsSync(join(config.resolved_project_root, path)),
           readRecords: (paths) => readRecords(config, paths),
           budgetMs: options.budgetMs,
+          sizeOf: (path) => {
+            const size = sizes.get(path) ?? sizeOnDisk(config.resolved_project_root, path);
+            sizes.set(path, size);
+            return size;
+          },
+          ...(options.giveWay === undefined ? {} : { stopReading: options.giveWay }),
           inLock: (work) => work(),
         }));
     });
     return true;
   } catch (err) {
+    if (err instanceof GaveWay) return true;
     // Not started means the lock was not free. Every file is still recorded.
     if (!started || isRetryableBusySnapshot(err)) return false;
     throw err;
   }
 }
 
+const sizeOnDisk = (root: string, path: string): number => statSync(join(root, path), { throwIfNoEntry: false })?.size ?? 0;
+
 async function readRecords(config: ResolvedConfig, paths: readonly string[]): Promise<ReadonlyMap<string, ReResolveRecords>> {
   const root = config.resolved_project_root;
-  const pool = paths.length >= MIN_FILES_FOR_THREADS ? sharedExtractionPool() : null;
+  const pool = areWorthThreads(paths.map((path) => sizeOnDisk(root, path))) ? sharedExtractionPool() : null;
   const read = new Map<string, ReResolveRecords>();
   await Promise.all(paths.map(async (path) => {
     const absolutePath = join(root, path);

@@ -4,6 +4,7 @@ import { openDatabase, type Db } from '../graph/db.js';
 import { measureFreshness } from '../indexer/freshness.js';
 import { walkProject } from '../indexer/walker.js';
 import { runIndex, type UnfinishedLinking } from '../indexer/index.js';
+import { createKeptRecords } from '../indexer/kept-records.js';
 import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
@@ -20,16 +21,19 @@ import type { Turns } from './turns.js';
 /** The longest a question waits for its index: the limit agreed for a worktree 50 commits back (ADR 024). */
 export const QUERY_WAIT_MS = 10_000;
 
+/** Source bytes of the re-exporting files whose records an index keeps in memory between edits. */
+const KEPT_RECORDS_BYTES = 4_000_000;
+
 const warn = (message: string): void => { process.stderr.write(`${message}\n`); };
 
 /** Finishes the files a run left waiting, on a connection of its own so that a question asked meanwhile is not queued behind a slice. */
 export function createIndexDrain(config: ResolvedConfig, turns: Turns): RepairDrain {
   return createRepairDrain({
     turn: (run) => turns.spare(run),
-    slice: async () => {
+    slice: async (giveWay) => {
       const own = openDatabase(config.resolved_state_dir);
       try {
-        if ((await countPendingEdgeRepairs(own)) > 0) await resolveWaitingFiles(own, config, { budgetMs: DRAIN_SLICE_MS });
+        if ((await countPendingEdgeRepairs(own)) > 0) await resolveWaitingFiles(own, config, { budgetMs: DRAIN_SLICE_MS, giveWay });
         return await countPendingEdgeRepairs(own);
       } finally {
         await own.destroy();
@@ -54,6 +58,7 @@ export function createIndexSync(
   underWay: () => Promise<void> = () => Promise.resolve(),
 ): QueryTimeSync {
   let unfinished: UnfinishedLinking | undefined;
+  const keptRecords = createKeptRecords(KEPT_RECORDS_BYTES);
   // True until a round has ended with every written file linked. No file differs
   // after a round that gave way or failed, nor after a server that stopped in one,
   // and yet there is work for `runIndex`: `drain` leaves those files to it.
@@ -74,6 +79,7 @@ export function createIndexSync(
           incremental: true,
           edgeRepairBudgetMs: 0,
           giveWay,
+          keptRecords,
           ...(resume === undefined ? {} : { resume }),
           // Before a search is let go: the count was taken before these files were
           // written, and would report them missing (D334).

@@ -45,6 +45,18 @@ export interface WorkerReply {
  */
 export const MIN_FILES_FOR_THREADS = 16;
 
+/**
+ * Or this many bytes, in however few files. Parsing takes about 2 s a megabyte,
+ * and while the calling thread does it a server answers nothing: 13 files of VS
+ * Code, one of 769 KB, held up a search for 3 s that needed none of them (T-20).
+ */
+export const MIN_BYTES_FOR_THREADS = 250_000;
+
+/** Whether files of these sizes are better extracted in threads than by the caller. */
+export function areWorthThreads(sizes: readonly number[]): boolean {
+  return sizes.length >= MIN_FILES_FOR_THREADS || sizes.reduce((sum, size) => sum + size, 0) >= MIN_BYTES_FOR_THREADS;
+}
+
 /** Shared by every worktree a server answers for, so more worktrees do not mean more threads. */
 const MAX_THREADS = 4;
 

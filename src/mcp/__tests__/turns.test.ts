@@ -54,6 +54,22 @@ describe('work somebody waits for and work nobody waits for', () => {
     await spare;
   });
 
+  it('asks spare work under way to stop when awaited work begins, and the next one only then', async () => {
+    const turns = createTurns();
+    const first = gate();
+    const signals: AbortSignal[] = [];
+    const spare = turns.spare((giveWay) => { signals.push(giveWay); return first.opened; });
+    await settle();
+    expect(signals[0]?.aborted).toBe(false);
+
+    await turns.awaited(async () => 'done');
+    first.open();
+    await spare;
+    await turns.spare(async (giveWay) => { signals.push(giveWay); });
+
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+  });
+
   it('goes on after either kind of work fails', async () => {
     const turns = createTurns();
 

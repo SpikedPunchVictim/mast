@@ -80,4 +80,39 @@ describe('files waiting to be resolved again, for one symbol', () => {
 
     expect({ resolved, left: await listPendingEdgeRepairs(db) }).toEqual({ resolved: false, left: before });
   });
+
+  it('stops for a question where nothing is half done, and is finished by a later call', async () => {
+    const giveWay = new AbortController();
+    giveWay.abort();
+
+    await resolveWaitingFiles(db, configFor(dir), { budgetMs: undefined, giveWay: giveWay.signal });
+    const left = await listPendingEdgeRepairs(db);
+    await resolveWaitingFiles(db, configFor(dir), { budgetMs: undefined });
+
+    expect(left.length).toBeGreaterThan(0);
+    expect(await listPendingEdgeRepairs(db)).toEqual([]);
+    await expectGraphEqualsFullIndex(dir);
+  });
+
+  it('ends with the same links wherever it was stopped', async () => {
+    // More files than one batch, so that it can also stop between two.
+    const more = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`src/v${String(i)}.ts`, `import { alpha } from './a.js';\nexport function v${String(i)}(): void { alpha(); }\n`]));
+    writeFiles(dir, more);
+    await runIndex(configFor(dir), { incremental: true });
+    const leftAt: number[] = [];
+
+    for (let looks = 0; looks < 6; looks++) {
+      editFile(dir, 'src/a.ts', FILES['src/a.ts'].replaceAll('return 1', `return ${String(looks + 3)}`));
+      await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
+      const { signal } = new AbortController();
+      let looked = 0;
+      Object.defineProperty(signal, 'aborted', { get: () => looked++ >= looks });
+      await resolveWaitingFiles(db, configFor(dir), { budgetMs: undefined, giveWay: signal });
+      leftAt.push((await listPendingEdgeRepairs(db)).length);
+    }
+    await resolveWaitingFiles(db, configFor(dir), { budgetMs: undefined });
+
+    expect(new Set(leftAt).size).toBeGreaterThan(2);
+    await expectGraphEqualsFullIndex(dir);
+  });
 });

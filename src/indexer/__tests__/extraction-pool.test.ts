@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { extractFile } from '../../ast/extract.js';
 import { openDatabase, sql } from '../../graph/db.js';
 import { resolveConfig } from '../../store/config.js';
-import { ExtractionPool, MIN_FILES_FOR_THREADS, type ExtractJob, type ParallelExtractor } from '../extraction-pool.js';
+import { areWorthThreads, ExtractionPool, MIN_BYTES_FOR_THREADS, MIN_FILES_FOR_THREADS, type ExtractJob, type ParallelExtractor } from '../extraction-pool.js';
 import { runIndex } from '../index.js';
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -218,5 +218,17 @@ describe('runIndex with threads', () => {
     const result = await runIndex(config('many'), { incremental: false, parallelExtractor: reporting });
 
     expect(result.miscasedImports).toEqual({ count: 1, samples: [seen] });
+  });
+});
+
+describe('whether files are worth starting threads for', () => {
+  it.each([
+    ['one edited file', [30_000], false],
+    ['a few ordinary files', Array.from({ length: MIN_FILES_FOR_THREADS - 1 }, () => 10_000), false],
+    ['many small files', Array.from({ length: MIN_FILES_FOR_THREADS }, () => 100), true],
+    ['one very large file', [MIN_BYTES_FOR_THREADS], true],
+    ['a few files that are large together', [100_000, 100_000, 50_000], true],
+  ])('%s', (_, sizes, expected) => {
+    expect(areWorthThreads(sizes)).toBe(expected);
   });
 });

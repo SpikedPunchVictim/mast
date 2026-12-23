@@ -84,7 +84,7 @@ slowest of 10 were 170 / 310 ms on nest, 611 / 759 ms on n8n and 1.1 / 7.2 s on 
 followed an edit to a file that 1,120 others use, whose linking the search waited for. Since then a
 search interrupts that linking: the same ten edits, run again on the old and the new version, gave a
 slowest answer of 7.0 s and 1.6 s. The linking is still done before the next "who calls this?" is
-answered, and that one took about 9 s when asked straight after both edits.
+answered, and that one took about 10 s when asked straight after both edits.
 
 **Tokens for one answer**, against reading those files in full.
 

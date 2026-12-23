@@ -18,10 +18,10 @@ export const DRAIN_PAUSE_MS = 150;
 const MAX_IDLE_SLICES = 20;
 
 export interface RepairDrainOptions {
-  /** Does one slice of work and says how many files still wait. */
-  readonly slice: () => Promise<number>;
-  /** Runs a slice when its turn comes. At once, unless given. */
-  readonly turn?: (run: () => Promise<number>) => Promise<number>;
+  /** Does one slice of work, or what it can before `giveWay` is aborted, and says how many files still wait. */
+  readonly slice: (giveWay: AbortSignal) => Promise<number>;
+  /** Runs a slice when its turn comes. At once and undisturbed, unless given. */
+  readonly turn?: (run: (giveWay: AbortSignal) => Promise<number>) => Promise<number>;
   readonly onWarn: (message: string) => void;
   readonly pauseMs?: number;
 }
@@ -40,16 +40,22 @@ export function createRepairDrain(options: RepairDrainOptions): RepairDrain {
   let again = false;
   let stopping = false;
 
-  const turn = options.turn ?? ((run) => run());
+  const turn = options.turn ?? ((run) => run(new AbortController().signal));
   // Stopped while it waited for its turn: nothing is left for it to do.
-  const slice = (): Promise<number> => (stopping ? Promise.resolve(0) : options.slice());
+  let interrupted = false;
+  const slice = async (giveWay: AbortSignal): Promise<number> => {
+    const left = await (stopping ? Promise.resolve(0) : options.slice(giveWay));
+    interrupted = giveWay.aborted;
+    return left;
+  };
 
   const drain = async (): Promise<void> => {
     let last = Number.POSITIVE_INFINITY;
     for (let idle = 0; !stopping && idle < MAX_IDLE_SLICES; ) {
       const left = await turn(slice);
       if (left === 0) return;
-      idle = left === last ? idle + 1 : 0;
+      // One stopped for a question did nothing because it was not let.
+      idle = left === last && !interrupted ? idle + 1 : 0;
       last = left;
       await pause(options.pauseMs ?? DRAIN_PAUSE_MS);
     }

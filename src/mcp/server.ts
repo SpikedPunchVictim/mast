@@ -350,6 +350,7 @@ export async function serve(options: ServeOptions): Promise<void> {
     },
     homeConfig: config,
     others,
+    turns,
   });
 
   const transport = new StdioServerTransport();

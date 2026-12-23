@@ -32,7 +32,10 @@ now stored with its size, its content hash and the time of its last status chang
 - **A search no longer waits for the links of the edit before it.** `mast serve` stops linking when a
   search, `mast_exports` or `mast_project_skeleton` arrives, answers, and finishes the links after. On
   VS Code the slowest search after ten edits went from 7.0 s to 1.6 s. The work is moved, not saved:
-  a `mast_callers` asked right after took about 9 s, from about 3 s, and is never interrupted itself.
+  a `mast_callers` asked right after took about 10 s, from about 3 s, and is never interrupted itself.
+- **`mast serve` keeps the parse results of files that re-export code between edits**, up to 4 MB of
+  source, and hands large files to threads even when they are few. On VS Code an edit that needs them
+  is answered about 1.5 s sooner from the second one on.
 - **Indexing compiles each SQL statement once** instead of on every query. Indexing 251 changed
   files of n8n took about 13 s, from 14 to 16 s; what is stored is the same.
 - **Files are parsed in up to four threads** when a run has 16 or more of them. Catching up 50
@@ -117,6 +120,9 @@ now stored with its size, its content hash and the time of its last status chang
 
 ### Fixed
 
+- **"Who calls this?" straight after an edit links the files it needs before it answers** (D336).
+  Background linking took the lock first, so the question gave up on it and reported files still
+  waiting. On VS Code an answer after an edit of a file 107 others use left 18 of them, and now none.
 - **An index run that is stopped part way no longer leaves wrong links behind** (D335). If the file it
   had just written used to re-export a name, files importing that name kept or lost links until they
   were edited or `mast index` was run in full.

@@ -53,6 +53,8 @@ import {
 
 /** How many files are prepared under one acquisition of the lock (F1). */
 const REPAIR_BATCH = 16;
+/** What a batch of a call with a short budget holds at most, unless it is one file. */
+const REPAIR_BATCH_BYTES = 250_000;
 
 /** What has to be read before a file's rows are deleted, because the delete removes it. */
 export interface EdgeRepairMemo {
@@ -176,6 +178,8 @@ export interface EdgeRepairInput {
    * Files that re-export are always done, outside it — see `findReExporters`.
    */
   readonly budgetMs: number | undefined;
+  /** Bytes of a file, for a call with a short budget: see {@link nextBatch}. */
+  readonly sizeOf?: (path: string) => number;
   /**
    * The waiting files to take up in this call; the others keep their place.
    * Files that resolving these puts out of date are taken up as well, after
@@ -191,6 +195,43 @@ export interface EdgeRepairInput {
    * holds, it is ignored: little is left by then, and it is done.
    */
   readonly giveWay?: AbortSignal;
+  /**
+   * Like `giveWay`, for a call that wrote no files and whose `memo` nobody
+   * finishes: it stops only while files are read or between batches, where no
+   * file has lost its edges, and what is not done keeps its place on the list.
+   */
+  readonly stopReading?: AbortSignal;
+}
+
+/** `waiting` by path, those of `only` before the rest. */
+function askedFirst(waiting: Iterable<string>, only: ReadonlySet<string> | undefined): string[] {
+  const inOrder = [...waiting].sort();
+  if (only !== undefined) inOrder.sort((a, b) => Number(only.has(b)) - Number(only.has(a)));
+  return inOrder;
+}
+
+/**
+ * The waiting files to resolve next.
+ *
+ * A batch that has started is finished, so with `sizeOf` it is kept short: on VS
+ * Code sixteen files by path took a question 5 s of a budget of 0.7 s, and 330
+ * others were left all the same (T-20). The smallest first gets the most files
+ * done. Files of `only` that fit one batch are taken whole, whatever their size,
+ * since the question then has every link it asked for.
+ */
+export function nextBatch(waiting: Iterable<string>, only: ReadonlySet<string> | undefined, sizeOf: ((path: string) => number) | undefined): string[] {
+  const inOrder = askedFirst(waiting, only);
+  if (sizeOf === undefined) return inOrder.slice(0, REPAIR_BATCH);
+  const asked = only === undefined ? [] : inOrder.filter((path) => only.has(path));
+  if (asked.length > 0 && asked.length <= REPAIR_BATCH) return asked;
+  const batch: string[] = [];
+  let bytes = 0;
+  for (const { path, size } of (asked.length > 0 ? asked : inOrder).map((each) => ({ path: each, size: sizeOf(each) })).sort((a, b) => a.size - b.size)) {
+    bytes += size;
+    if (batch.length === REPAIR_BATCH || (batch.length > 0 && bytes > REPAIR_BATCH_BYTES)) break;
+    batch.push(path);
+  }
+  return batch;
 }
 
 /** Thrown by {@link repairEdgesAfterWrites} when it was asked to stop, and did. */
@@ -265,7 +306,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const fresh = [...new Set(paths)].filter((path) => input.canReResolve(path) && !writtenPaths.has(path) && !asked.has(path));
     if (fresh.length === 0) return;
     for (const path of fresh) asked.add(path);
-    const records = await unlessGivenWay(canGiveWay ? input.giveWay : undefined, () => input.readRecords(fresh));
+    const records = await unlessGivenWay(input.stopReading ?? (canGiveWay ? input.giveWay : undefined), () => input.readRecords(fresh));
     // In the order asked for, whatever order the reader finished in.
     for (const path of fresh) {
       const read = records.get(path);
@@ -456,11 +497,11 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // stopped at the budget; what is left stays recorded.
   const repairStart = Date.now();
   const budgetMs = input.budgetMs ?? Number.POSITIVE_INFINITY;
-  while (waiting.size > 0 && Date.now() - repairStart < budgetMs) {
-    const inOrder = [...waiting].sort();
-    if (only !== undefined) inOrder.sort((a, b) => Number(only.has(b)) - Number(only.has(a)));
-    const batch = inOrder.slice(0, REPAIR_BATCH);
-    if (batch.some((path) => !asked.has(path))) await extractForReResolve(inOrder.slice(0, Math.max(REPAIR_BATCH, input.readAhead ?? 0)));
+  while (waiting.size > 0 && Date.now() - repairStart < budgetMs && input.stopReading?.aborted !== true) {
+    const batch = nextBatch(waiting, only, input.sizeOf);
+    if (batch.some((path) => !asked.has(path))) {
+      await extractForReResolve(input.readAhead === undefined ? batch : askedFirst(waiting, only).slice(0, input.readAhead));
+    }
     for (const path of batch) waiting.delete(path);
     const batchData = await prepareReResolve(batch);
     filesReResolved += batchData.filter((file) => !writtenPaths.has(file.filePath)).length;
