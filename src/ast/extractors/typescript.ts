@@ -877,7 +877,7 @@ function typeNamesOf(node: SyntaxNode): string[] {
       if (first !== null && nodeType(first) === 'identifier') names.add(first.text);
     } else if (type === 'type_query') {
       // `typeof a.b.c` is asked about `a`.
-      let queried = within.namedChildren[0] ?? null;
+      let queried = nodeNamedChildren(within)[0] ?? null;
       while (queried !== null && nodeType(queried) === 'member_expression') queried = queried.childForFieldName('object');
       if (queried !== null && nodeType(queried) === 'identifier') names.add(queried.text);
     }
@@ -1040,7 +1040,7 @@ function fieldNameOf(name: SyntaxNode | null): string | null {
   const t = nodeType(name);
   if (t === 'string') return name.text.slice(1, -1);
   if (t !== 'computed_property_name') return name.text;
-  const inner = name.namedChildren[0] ?? null;
+  const inner = nodeNamedChildren(name)[0] ?? null;
   if (inner === null) return UNNAMED_MEMBERS;
   if (nodeType(inner) === 'string') return inner.text.slice(1, -1);
   if (nodeType(inner) === 'member_expression' && inner.childForFieldName('object')?.text === 'Symbol') return null;
@@ -1078,7 +1078,7 @@ function isMergedWithNamespace(node: SyntaxNode, className: string): boolean {
   const isTheNamespace = (statement: SyntaxNode): boolean => {
     const t = nodeType(statement);
     if (t === 'internal_module' || t === 'module') return statement.childForFieldName('name')?.text === className;
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner !== null && isTheNamespace(inner);
   };
   return nodeNamedChildren(root).some(isTheNamespace);
@@ -1105,7 +1105,7 @@ function isDeclaredOnce(node: SyntaxNode, name: string): boolean {
   const declares = (statement: SyntaxNode): boolean => {
     const t = nodeType(statement);
     if (t === 'class_declaration' || t === 'abstract_class_declaration' || t === 'interface_declaration') return statement.childForFieldName('name')?.text === name;
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner !== null && declares(inner);
   };
   return nodeNamedChildren(root).filter(declares).length <= 1;
@@ -1191,8 +1191,20 @@ function getLeadingComment(node: SyntaxNode, parentNode: SyntaxNode, src: string
 // Node helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * What a node says of itself, kept once it has been read. Every read is a call
+ * into the binding, and the resolver's questions walk the same ancestors and
+ * siblings for each call in a file: asking again was over half the time
+ * extraction took (D325). The keys are weak, so nothing outlives its tree.
+ */
+const typeOfNode = new WeakMap<SyntaxNode, string>();
+const childrenOfNode = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
+const namedChildrenOfNode = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
+
 function nodeType(node: SyntaxNode): string {
-  return node.type;
+  let type = typeOfNode.get(node);
+  if (type === undefined) typeOfNode.set(node, (type = node.type));
+  return type;
 }
 
 function nodeStartLine(node: SyntaxNode): number {
@@ -1203,12 +1215,16 @@ function nodeEndLine(node: SyntaxNode): number {
   return node.endPosition.row + 1;
 }
 
-function nodeChildren(node: SyntaxNode): SyntaxNode[] {
-  return node.children;
+function nodeChildren(node: SyntaxNode): readonly SyntaxNode[] {
+  let children = childrenOfNode.get(node);
+  if (children === undefined) childrenOfNode.set(node, (children = node.children));
+  return children;
 }
 
-function nodeNamedChildren(node: SyntaxNode): SyntaxNode[] {
-  return node.namedChildren;
+function nodeNamedChildren(node: SyntaxNode): readonly SyntaxNode[] {
+  let children = namedChildrenOfNode.get(node);
+  if (children === undefined) namedChildrenOfNode.set(node, (children = node.namedChildren));
+  return children;
 }
 
 function findChildByType(node: SyntaxNode, type: string): SyntaxNode | null {
@@ -2119,7 +2135,7 @@ function emitDecoratorEdges(
   onCallSite?: (outcome: CallSiteOutcome) => void,
 ): void {
   for (const decorator of decorators) {
-    const call = decorator.namedChildren[0] ?? null;
+    const call = nodeNamedChildren(decorator)[0] ?? null;
     if (call === null || nodeType(call) !== 'call_expression') continue;
     emitCallEdges(fromName, fromLine, null, call, edges, seedFileScope, lines, [], onCallSite);
   }
@@ -2254,7 +2270,7 @@ function namespaceTypeOf(nested: SyntaxNode): SyntaxNode | null {
   while (root.parent !== null) root = root.parent;
   const unwrapped = (statement: SyntaxNode): SyntaxNode => {
     const t = nodeType(statement);
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner === null ? statement : unwrapped(inner);
   };
   const declared = nodeNamedChildren(root).map(unwrapped).filter((d) => (nodeType(d) === 'internal_module' || nodeType(d) === 'module') && d.childForFieldName('name')?.text === namespace.text);
@@ -2329,7 +2345,7 @@ function objectTypesOf(type: SyntaxNode): SyntaxNode[] {
  * see IMPLEMENTATION_PLAN.md's D7 result for the finding.
  */
 function calleeLine(call: SyntaxNode): number {
-  const fn = call.childForFieldName('function') ?? call.namedChildren[0] ?? null;
+  const fn = call.childForFieldName('function') ?? nodeNamedChildren(call)[0] ?? null;
   if (fn !== null && nodeType(fn) === 'member_expression') {
     const property = fn.childForFieldName('property');
     if (property !== null) return property.startPosition.row + 1;
@@ -2512,11 +2528,11 @@ const OWN_CLASS_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set(['this_meth
 
 /** `import('./x')` with a literal specifier, awaited or not; the specifier, or null. */
 function dynamicImportSpecifier(value: SyntaxNode | null): string | null {
-  const call = value !== null && nodeType(value) === 'await_expression' ? value.namedChildren[0] ?? null : value;
+  const call = value !== null && nodeType(value) === 'await_expression' ? nodeNamedChildren(value)[0] ?? null : value;
   if (call === null || nodeType(call) !== 'call_expression') return null;
   const callee = call.childForFieldName('function');
   const args = call.childForFieldName('arguments');
-  const only = args !== null && args.namedChildren.length === 1 ? args.namedChildren[0] ?? null : null;
+  const only = args !== null && nodeNamedChildren(args).length === 1 ? nodeNamedChildren(args)[0] ?? null : null;
   if (callee === null || nodeType(callee) !== 'import' || only === null || nodeType(only) !== 'string') return null;
   return only.text.slice(1, -1);
 }
@@ -2762,7 +2778,7 @@ function isTypeNameOfFile(at: SyntaxNode, name: string): boolean {
     // `import X = a.B`
     if (t === 'import_alias') return findChildByType(statement, 'identifier')?.text === name;
     const exported = t === 'export_statement' ? statement.childForFieldName('declaration') : statement;
-    const declaration = exported !== null && nodeType(exported) === 'ambient_declaration' ? exported.namedChildren[0] ?? null : exported;
+    const declaration = exported !== null && nodeType(exported) === 'ambient_declaration' ? nodeNamedChildren(exported)[0] ?? null : exported;
     return declaration !== null && LOCAL_TYPE_DECLARATION_TYPES.has(nodeType(declaration)) && declaration.childForFieldName('name')?.text === name;
   });
 }
@@ -2781,7 +2797,7 @@ function typeParameterAround(at: SyntaxNode, name: string): SyntaxNode | null {
       outside = NESTED_CLASS_TYPES.has(nodeType(node)) ? node : PARAMETER_TYPES.has(nodeType(node)) ? node.parent?.parent ?? null : null;
     }
     if (outside !== null && node.id === outside.id) continue;
-    const list = findChildByType(node, 'type_parameters');
+    const list = node.childForFieldName('type_parameters');
     const found = list === null ? undefined : nodeNamedChildren(list).find((p) => p.childForFieldName('name')?.text === name);
     if (found !== undefined) return found;
   }
@@ -3220,7 +3236,7 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
 /** `new X()` as a construction, and `new ns.X()` as one placed by that namespace import. */
 function constructionIn(value: SyntaxNode | null): Construction | null {
   if (value === null || nodeType(value) !== 'new_expression') return null;
-  const ctor = value.childForFieldName('constructor') ?? value.namedChildren[0] ?? null;
+  const ctor = value.childForFieldName('constructor') ?? nodeNamedChildren(value)[0] ?? null;
   if (ctor === null) return null;
   if (nodeType(ctor) === 'identifier') return { className: ctor.text, at: value };
   // `new ns.X()`: a class named through a namespace import, which is a class of
@@ -3300,7 +3316,7 @@ const isSameNode = (a: SyntaxNode | null, b: SyntaxNode): boolean =>
 /** `node` without the brackets and `!` written around it. */
 function unwrapped(node: SyntaxNode | null): SyntaxNode | null {
   let at = node;
-  while (at !== null && (nodeType(at) === 'parenthesized_expression' || nodeType(at) === 'non_null_expression')) at = at.namedChildren[0] ?? null;
+  while (at !== null && (nodeType(at) === 'parenthesized_expression' || nodeType(at) === 'non_null_expression')) at = nodeNamedChildren(at)[0] ?? null;
   return at;
 }
 
@@ -3311,7 +3327,7 @@ function readThrough(node: SyntaxNode): readonly SyntaxNode[] {
     read.push(at);
     const t = nodeType(at);
     at = t === 'member_expression' || t === 'subscript_expression' ? at.childForFieldName('object')
-      : t === 'non_null_expression' || t === 'parenthesized_expression' ? at.namedChildren[0] ?? null
+      : t === 'non_null_expression' || t === 'parenthesized_expression' ? nodeNamedChildren(at)[0] ?? null
       : t === 'call_expression' ? at.childForFieldName('function')
       : null;
   }
@@ -3356,7 +3372,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
   };
   // The condition of a statement is written in brackets that are the statement's.
   const bracketed = (node: SyntaxNode | null): SyntaxNode | null =>
-    node !== null && nodeType(node) === 'parenthesized_expression' ? node.namedChildren[0] ?? null : node;
+    node !== null && nodeType(node) === 'parenthesized_expression' ? nodeNamedChildren(node)[0] ?? null : node;
   /** The parts of `node` that are a condition, each without the brackets that are the statement's. */
   const conditionsOf = (node: SyntaxNode, t: string): readonly (SyntaxNode | null)[] => {
     if (t === 'binary_expression') {
@@ -3410,7 +3426,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
     }
     const conditions = conditionsOf(node, t);
     for (const child of nodeNamedChildren(node)) {
-      const held = nodeType(child) === 'parenthesized_expression' ? child.namedChildren[0] ?? child : child;
+      const held = nodeType(child) === 'parenthesized_expression' ? nodeNamedChildren(child)[0] ?? child : child;
       if (conditions.some((c) => isSameNode(c, child))) visit(child, tests, at);
       else if (conditions.some((c) => isSameNode(c, held))) visit(held, tests, at);
       else visit(child, tests, condition);
@@ -3425,7 +3441,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
 /** Whether the receiver of `call`, as it is written, is tested or assigned to before the call. */
 function isReceiverTested(call: SyntaxNode): boolean {
   const written = call.childForFieldName('function');
-  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const callee = written !== null && nodeType(written) === 'await_expression' ? nodeNamedChildren(written)[0] ?? null : written;
   const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
   if (receiver === null) return false;
   const byScope = testsByTree.get(call.tree) ?? testsOfTree(call.tree.rootNode);
@@ -3450,7 +3466,7 @@ const CONDITION_PARENTS = new Set(['if_statement', 'while_statement', 'do_statem
  */
 function isReceiverQueried(call: SyntaxNode): boolean {
   const written = call.childForFieldName('function');
-  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const callee = written !== null && nodeType(written) === 'await_expression' ? nodeNamedChildren(written)[0] ?? null : written;
   const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
   if (receiver === null) return false;
   const text = withoutSpace(receiver);
@@ -4734,7 +4750,7 @@ function isInAFieldInitializer(node: SyntaxNode): boolean {
  * receiver `a` for `new a.B()`, and null for anything else.
  */
 function parseConstructed(expr: SyntaxNode): ParsedCallee | null {
-  const ctor = expr.childForFieldName('constructor') ?? expr.namedChildren[0] ?? null;
+  const ctor = expr.childForFieldName('constructor') ?? nodeNamedChildren(expr)[0] ?? null;
   if (ctor === null) return null;
   if (nodeType(ctor) === 'identifier') return { receiver: null, method: ctor.text };
   if (nodeType(ctor) !== 'member_expression') return null;
@@ -4746,12 +4762,12 @@ function parseConstructed(expr: SyntaxNode): ParsedCallee | null {
 
 /** Extract `{ receiver, method }` from a call expression, or null if unhandled. */
 function parseCallee(call: SyntaxNode): ParsedCallee | null {
-  const written = call.childForFieldName('function') ?? call.namedChildren[0] ?? null;
+  const written = call.childForFieldName('function') ?? nodeNamedChildren(call)[0] ?? null;
   if (written === null) return null;
   // tree-sitter-typescript 0.23.2 reads `await f<T>(x)` as `(await f)<T>(x)`,
   // so the function of the call is the await expression (D103). A written
   // `(await f)(x)` is a parenthesized expression and does not come here.
-  const fn = nodeType(written) === 'await_expression' ? (written.namedChildren[0] ?? null) : written;
+  const fn = nodeType(written) === 'await_expression' ? (nodeNamedChildren(written)[0] ?? null) : written;
   if (fn === null) return null;
 
   if (nodeType(fn) === 'identifier') {
@@ -4769,7 +4785,7 @@ function parseCallee(call: SyntaxNode): ParsedCallee | null {
 /** `method` called on the expression `objectNode`, as `parseCallee` reads what is before the dot. */
 function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | null {
   // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
-  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' && !isJsDocCast(objectNode) ? (objectNode.namedChildren[0] ?? null) : objectNode);
+  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' && !isJsDocCast(objectNode) ? (nodeNamedChildren(objectNode)[0] ?? null) : objectNode);
   if (constructed !== null) return { receiver: null, method, constructed };
   const receiver = receiverString(objectNode);
   if (receiver !== null) return { receiver, method };
@@ -4784,7 +4800,7 @@ function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | n
 function unwrapValue(node: SyntaxNode): SyntaxNode {
   const t = nodeType(node);
   if (isJsDocCast(node)) return node;
-  const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? node.namedChildren[0] : undefined;
+  const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? nodeNamedChildren(node)[0] : undefined;
   return inner === undefined ? node : unwrapValue(inner);
 }
 
@@ -4815,7 +4831,7 @@ const JSDOC_CAST = /@(?:type|satisfies)\b/;
  */
 function castTypeName(node: SyntaxNode): string | null {
   if (nodeType(node) !== 'as_expression') return null;
-  const type = node.namedChildren[node.namedChildren.length - 1];
+  const type = nodeNamedChildren(node)[nodeNamedChildren(node).length - 1];
   if (type === undefined || nodeType(type) !== 'type_identifier') return null;
   return UNCASTABLE_TYPES.has(type.text) ? null : type.text;
 }
@@ -4850,7 +4866,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
     let called = false;
     let written: readonly (SyntaxNode | null)[] | null = null;
     if (nodeType(node) === 'await_expression') {
-      const inner = node.namedChildren[0];
+      const inner = nodeNamedChildren(node)[0];
       if (inner === undefined) return null;
       awaited = true;
       node = unwrapValue(inner);
@@ -4865,7 +4881,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
         const closing = closingParenthesisIn(node, objectNode);
         if (closing !== null && closing.id !== node.parent?.id) return null; // by `id`, not by object (D324)
         awaited = closing !== null;
-        fn = fn.namedChildren[0] ?? null;
+        fn = nodeNamedChildren(fn)[0] ?? null;
       }
       if (fn === null) return null;
       called = true;
@@ -4925,9 +4941,9 @@ function closingParenthesisIn(node: SyntaxNode, within: SyntaxNode): SyntaxNode 
  */
 function unwrapAwaitedReceiver(node: SyntaxNode): SyntaxNode {
   if (nodeType(node) !== 'parenthesized_expression') return node;
-  const inner = node.namedChildren[0];
+  const inner = nodeNamedChildren(node)[0];
   if (inner === undefined || nodeType(inner) !== 'await_expression') return node;
-  const awaited = inner.namedChildren[0];
+  const awaited = nodeNamedChildren(inner)[0];
   return awaited ?? node;
 }
 

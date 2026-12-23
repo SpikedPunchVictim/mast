@@ -6,6 +6,7 @@
 | s01 | Does `core.fsmonitor` start a daemon per worktree? | `spikes/s01-git-cost-and-seed/fsmonitor.sh` | `fsmonitor-n8n.out.txt` |
 | s02 | Which replaced files does an mtime comparison miss? | `spikes/s02-change-detection/check.sh` | `check.out.txt`, `check-after-fix.out.txt` |
 | s03 | Does extraction depend on whether the binding returns one object per node? | `spikes/s03-node-identity/identity.mjs` | `before.out.txt`, `after.out.txt` |
+| s04 | Why is an index slower than the figure on record, and since when? | `spikes/s04-index-time/extract-time.mjs`, `top.mjs`, `callers.mjs` | `results.txt` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

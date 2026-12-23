@@ -60,6 +60,9 @@ wrong and what output it gave. The index schema is versioned apart from the pack
 
 ### Fixed
 
+- **Reading a file's symbols and calls is faster.** Extraction had become about five times slower
+  in 0.5.0, most of all on large files. It takes a little over half the time it did in 0.6.0 on
+  936 files of vscode, with the same output (D325).
 - **The same file always gives the same calls.** Whether some calls were stored depended on when
   the garbage collector ran, so two indexes of one tree could differ and neither said so. In
   0.5.0 and 0.6.0 this could drop a call made on an awaited generic call,

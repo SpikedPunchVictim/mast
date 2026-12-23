@@ -1,0 +1,18 @@
+2026-12-22, one machine under other load (load average 8 to 11), one run each.
+
+Full vscode index alone, before the fix (f02500e8909):
+files: 11786 indexed, 0 skipped  chunks: +239241 -0  duration: 702334ms   (593 s user CPU, 1.68 GB)
+
+`mast index` on 940 files of vscode, by version (edges stored):
+v0.2.0  12340ms (16952)    v0.3.0  10542ms (16952)    v0.4.1  11280ms (16952)
+v0.5.0  28273ms (25434)    v0.6.0  27893ms (25472)    82b57af 32454ms (25488)
+
+Extraction only, the 936 .ts files of the same set:
+v0.4.1 4.6s    82b57af 22.5s
+
+extract-time.mjs, before and after the fix; `out` is a hash of everything extracted:
+vscode cut     22.6s -> 13.0s   out=ecc1ca95e0 both
+nest packages   3.3s ->  2.4s   out=ca3f427150 both
+
+Reads into the binding, one class of 100 and of 400 methods (node-reads.test.ts):
+before 107221 and 906421    after 6083 and 24527
