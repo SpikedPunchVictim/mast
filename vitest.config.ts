@@ -37,6 +37,7 @@ export default defineConfig({
       'eval/__tests__/scale-rank-check.test.mjs',
     ],
     environment: 'node',
+    globalSetup: ['src/__tests__/temp-folder.ts'],
     // The runner's default of 5 s is a speed nobody chose for any test here, and a test
     // that runs the compiler or indexes a project many times passes it alone and fails it
     // when the machine is busy: a different test in each of four gate runs (D200, D202).
