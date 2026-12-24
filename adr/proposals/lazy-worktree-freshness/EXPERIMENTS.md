@@ -33,6 +33,22 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-23, T-21
 
+### X-19 — Does starting mast through `npx` slow its answers? — no; it can slow the start
+- **Why.** A committed `.mcp.json` that runs `npx -y @spikedpunch/mast@<version> serve` works in a new worktree with
+  nothing installed. The question was whether it delays queries.
+- **Setup.** `spikes/s19-npx-start/npx-cost.mjs`: published 0.6.0, the same files each way, a nest worktree, two runs
+  each in the order a b c c b a, load 10 to 14. Every answer checked, 866 KB of them in each run.
+- **150 questions.** Direct: median 28.1 and 29.7 ms, p95 35.7 and 39.2. `npx`: 28.0 and 30.1, p95 36.6 and 44.4.
+  `npx --offline`: 28.4 and 30.9, p95 32.8 and 41.6. First question 326 to 376 ms for all three.
+- **Until ready.** Direct 0.56 and 0.64 s; `npx` 7.0 and 8.4 s; offline 6.4 and 6.9 s.
+- **Where that goes.** npm reads every globally installed package first, and this machine's global folder is slow to
+  read. `--version` three times each, in turns: 6.2, 5.4, 6.0 s; with an empty global folder 0.80, 0.68, 0.67 s.
+- **Memory.** `npx` stays running beside mast: 349 to 526 MB for the two together, 201 and 210 MB for mast alone.
+  Not measured with an empty global folder.
+- **Nothing was left running** after the client closed, in any run.
+- **Not measured.** The first download on a normal connection beyond one run (14 s), Linux, Windows.
+- **Trap.** A first version of this test had no index to answer from and looked the same. Check the answers.
+
 ### X-18 — Read the index file through when the first question arrives — kept, for large indexes
 - **Why.** In X-17 two questions made the same 29,400 SQL calls, in 5.1 s and in 1.3 s. A copied index, which is what
   a new worktree gets, starts with nothing of it in memory.
