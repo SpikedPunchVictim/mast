@@ -65,7 +65,21 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **Time.** Renaming `extname` in `resources.ts` on vscode, command line, load 33 to 46, so elapsed times settle nothing.
   Files linked again 1,188 to 63; user CPU 47 to 74 s before, 8.1 to 9.2 s now (three runs). The first edit to a file whose face was stored by an older build links all again, once.
   Undone, the graph equals the original.
-- **Two results thrown away.** Two copies of the timing script ran on one index at once.
+- **Checks of the final prototype, all equal to a full index.** Replays: mast 100 commits, 12,663 rows; n8n 60, 495,163; vscode 40,
+  1,700,996. 402 generated sequences (seeds 100-300, 1000-1200). `member-grid.mjs`, 66 edits there and back, run again after the fix for `then`.
+  mast's own suite: 3,832 passed and 2 failed, both in `stopped-while-linking.test.ts` (a 60 s limit under load, and its clean-up). That file alone passes.
+- **Questions to a running server** (`s21/ask-change.mjs`, vscode, shipped prototype prototype shipped, load 14 to 17), straight after the method
+  `extname` of `resources.ts` was renamed. None of the three asked about changed. Callers found, and time:
+
+  | Asked | Settled | Shipped | Prototype |
+  |---|---|---|---|
+  | `ExtUri.basename`, first | 474 | 46 and 85, in 12.1 and 5.7 s | 474 and 474, in 4.0 and 3.9 s |
+  | `ExtUri.joinPath` | 410 | 70 and 147, in 4.9 and 1.5 s | 410 and 410, in 0.7 and 2.7 s |
+  | `ExtUri.isEqual` | 1,265 | 157 and 244, in 3.4 and 1.8 s | 1,265 and 1,265, in 1.4 and 1.8 s |
+
+  Files waiting after the first answer: 1,001 and 969, against 27 and 42. The shipped answers say they are incomplete.
+- **Two results thrown away.** Two copies of the timing script ran on one index at once. A first server run asked for `basename`, a constant,
+  which has 0 callers at any time: it showed nothing about completeness, and led to D341.
 
 ### X-22 — Linking only the files that use what changed — shipped 2026-12-24 as T-26
 
