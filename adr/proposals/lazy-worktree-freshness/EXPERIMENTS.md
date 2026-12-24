@@ -18,6 +18,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 |---|---|---|
 | Copying the log back less often, or never (`wal_autocheckpoint`) | Commits get cheaper and the run does not: the work moves to closing the database. Four tests, on 940 vscode files, n8n and vscode | s04, s06, s08, X-09 |
 | A larger database cache in the server | Looked like 9.6 s against 14 s until the runs were taken in turns; then no better | s08 |
+| A text index that keeps no text (FTS5 contentless) | Smaller, but its row count drifts with every edit and rankings with it | X-13 |
 | No full-text merging at commit | Commits 4.8 to 2.9 s, CPU of the run unchanged | s08 |
 | One commit for several files, inside a server | Unsafe: a question in the same process waits for the event loop the writer needs | T-5e |
 | Keeping symbol ids when a file is rewritten | Would spare at most 363 of 1,964 files. Rejected three times | s04 |
@@ -30,6 +31,26 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
 
 ## 2026-12-23, T-21
+
+### X-14 — A text index that reads the `chunks` table (FTS5 external content) — promising, needs a schema change
+- **Why.** Every chunk's text is stored twice: 92.8 MB in `chunks` and 89.6 MB in `chunk_fts`'s own copy, of the
+  441 MB n8n index.
+- **Setup.** `spikes/s15-text-index/ftsext.mjs`: 15,000 n8n chunks, load about 15. One run, with four rounds of
+  writing 113 files again, alternating which goes first.
+- **Results.** 347 of 347 queries equal in rows, order, score and snippet; the integrity check against the table
+  passes. Size of table and index 71.6 to 56.2 MB. Writing again: 1,006, 1,316, 844 and 661 ms with its own copy;
+  258, 1,003, 267 and 155 ms without. First write 4.5 and 3.2 s. Query time equal.
+- **It needs** a stable integer key on `chunks`, and the old text handed over when a row is deleted, before the
+  `chunks` row goes. A wrong hand-over corrupts the index silently, so a test has to run the integrity check.
+- **Not measured.** The whole of mast with it: these are bare tables.
+
+### X-13 — A text index without any copy (FTS5 contentless, `contentless_delete`) — rejected
+- **Setup.** `ftsopt.mjs` and `ftsdiff.mjs`, SQLite 3.53.2.
+- **Results.** `chunk_fts` 239 to 162 MB and `identifier_fts` 51 to 22 MB. Fresh, all queries are equal. After a
+  tenth of the files were written again, 207 of 347 scores differ and 8 orders.
+- **Why.** The stored row count, which bm25 uses, is not reduced by a delete: 16,433 against 15,000. `optimize`
+  does not mend it. An index that has seen edits would rank differently from a full one. It cannot give the
+  snippet either.
 
 ### X-12 — Would another local database suit mast better? — no, by reasoning; not benchmarked
 - **Needs.** Many tiny lookups, small frequent writes, text search, several processes on one file, no server.
@@ -50,6 +71,9 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   6.0; linking by batch 5.7 and 5.9; writing by batch 5.3 and 5.5; both by batch 5.1 and 4.2.
 - **n8n, full index**, one run side by side: 82.5 s as it is and 73.9 s with both by batch; system time 37.9 and
   32.3 s; user CPU 70.7 and 70.0 s; peak memory 1,064 and 1,177 MB. All graphs are equal.
+- **Inside a server it fails.** The same build answering `mast_callers` after an edit on vscode stopped with
+  "cannot start a transaction within a transaction" and "database is locked", and answered from stored rows. Its
+  times there mean nothing. Only the standalone `mast index` can use it.
 - **Before building.** Writing by batch is unsafe inside a server (T-5e). Linking by batch holds SQLite's write
   lock for longer, so the effect on a question that refreshes one file meanwhile has to be checked.
 
