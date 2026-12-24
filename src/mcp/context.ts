@@ -1,6 +1,7 @@
 import type { Db } from '../graph/db.js';
 import type { ChunkStore } from '../store/sqliteChunkStore.js';
 import type { ResolvedConfig } from '../store/config.js';
+import type { KeptRecords } from '../indexer/kept-records.js';
 import type { FreshnessProbe } from './freshness-probe.js';
 
 // ---------------------------------------------------------------------------
@@ -40,6 +41,8 @@ export interface AppContext {
    * silence, never as zero.
    */
   readonly freshness?: FreshnessProbe;
+  /** Parsed files the server keeps between edits, shared by all that link files of this index. */
+  readonly keptRecords?: KeptRecords;
   /** Overrides `WAITING_FILES_BUDGET_MS`; tests hold it at 0 to keep files waiting. */
   readonly waitingFilesBudgetMs?: number;
   /**

@@ -151,12 +151,13 @@ export interface WaitingForSymbol {
 export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, transitive = false): Promise<WaitingForSymbol | undefined> {
   const { db, config } = ctx;
   const budgetMs = ctx.waitingFilesBudgetMs ?? WAITING_FILES_BUDGET_MS;
+  const kept = ctx.keptRecords === undefined ? {} : { keptRecords: ctx.keptRecords };
   const startedAt = Date.now();
   const naming = await waitingFilesNaming(db, config, symbol);
-  if (naming.length > 0 && budgetMs > 0) await resolveWaitingFiles(db, config, { only: naming, budgetMs });
+  if (naming.length > 0 && budgetMs > 0) await resolveWaitingFiles(db, config, { only: naming, budgetMs, ...kept });
   if (transitive) {
     const left = budgetMs - (Date.now() - startedAt);
-    if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left });
+    if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left, ...kept });
     return undefined;
   }
   // The files importing an unannounced file are not on the list yet, so no

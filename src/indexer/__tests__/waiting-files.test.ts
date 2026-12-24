@@ -4,6 +4,7 @@ import { openDatabase, type Db } from '../../graph/db.js';
 import { listPendingEdgeRepairs } from '../../graph/importer-repair.js';
 import { withLock } from '../../store/lock.js';
 import { runIndex } from '../index.js';
+import { createKeptRecords, type KeptRecords } from '../kept-records.js';
 import { resolveWaitingFiles, waitingFilesNaming } from '../waiting-files.js';
 import { configFor, editFile, expectGraphEqualsFullIndex, indexFull, makeProject, writeFiles } from './graph-fixture.js';
 
@@ -114,5 +115,50 @@ describe('files waiting to be resolved again, for one symbol', () => {
 
     expect(new Set(leftAt).size).toBeGreaterThan(2);
     await expectGraphEqualsFullIndex(dir);
+  });
+
+  describe('given records to keep', () => {
+    let kept: KeptRecords;
+    let parsed: string[];
+    beforeEach(() => {
+      const records = createKeptRecords(1_000_000);
+      parsed = [];
+      kept = { ...records, get generation() { return records.generation; }, put: (path, ...rest) => { parsed.push(path); records.put(path, ...rest); } };
+    });
+    const editAgain = async (): Promise<void> => {
+      editFile(dir, 'src/a.ts', FILES['src/a.ts'].replaceAll('return 1', 'return 3'));
+      await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
+      parsed = [];
+    };
+
+    it('parses a file once for two questions with an edit between them', async () => {
+      const only = ['src/u-alpha.ts'];
+      await resolveWaitingFiles(db, configFor(dir), { only, budgetMs: undefined, keptRecords: kept });
+      const first = parsed;
+      await editAgain();
+
+      await resolveWaitingFiles(db, configFor(dir), { only, budgetMs: undefined, keptRecords: kept });
+
+      expect({ first, second: parsed }).toEqual({ first: only, second: [] });
+      await runIndex(configFor(dir), { incremental: true });
+      await expectGraphEqualsFullIndex(dir);
+    });
+
+    it('parses it again when it was edited', async () => {
+      const only = ['src/u-alpha.ts'];
+      await resolveWaitingFiles(db, configFor(dir), { only, budgetMs: undefined, keptRecords: kept });
+      await editAgain();
+      editFile(dir, 'src/u-alpha.ts', `import { alpha, beta } from './a.js';\nexport function ua(): void { alpha(); beta(); }\n`);
+
+      await resolveWaitingFiles(db, configFor(dir), { only, budgetMs: undefined, keptRecords: kept });
+
+      expect(parsed).toEqual(only);
+    });
+
+    it('does not keep what the background reads', async () => {
+      await resolveWaitingFiles(db, configFor(dir), { budgetMs: undefined, keptRecords: kept });
+
+      expect(parsed).toEqual([]);
+    });
   });
 });

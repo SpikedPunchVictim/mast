@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { countTokens as anthropicCountTokens } from '@anthropic-ai/tokenizer';
+import { getTokenizer } from '@anthropic-ai/tokenizer';
 
 // ---------------------------------------------------------------------------
 // Token counting (@anthropic-ai/tokenizer — claude-2 era, approximate)
@@ -22,15 +22,24 @@ export const TOKENIZER_LABEL =
   '@anthropic-ai/tokenizer (claude-2 era, approximate for current models)';
 
 /**
+ * The one tokenizer of this process. The package's own `countTokens` builds
+ * its vocabulary anew for each text, which took 24 of the 26 ms a source file
+ * of VS Code cost; a first question counts up to 33 texts.
+ */
+let tokenizer: ReturnType<typeof getTokenizer> | undefined;
+
+/**
  * Count tokens in `text` using `@anthropic-ai/tokenizer`.
  *
  * Used for `ToolStats.tokens_returned` and `tokens_full_file_upper_bound`.
  * Counts are approximate for current models — see {@link TOKENIZER_LABEL}.
- * The tokenizer loads its vocab table on first call and caches it in memory;
- * subsequent calls are fast (microseconds).
+ * The first call builds the vocabulary; a later one takes about 2 ms for a
+ * source file. The count is the one `countTokens` of the package gives, which
+ * normalises the text and reads special tokens in the same way.
  */
 export function countTokens(text: string): number {
-  return anthropicCountTokens(text);
+  tokenizer ??= getTokenizer();
+  return tokenizer.encode(text.normalize('NFKC'), 'all').length;
 }
 
 /**
@@ -130,12 +139,10 @@ function cacheTouch(absolutePath: string, entry: FullFileCacheEntry): void {
  * Test-only seam: seeds the full-file cache via the real `cacheTouch` insert
  * + evict path, without paying for real tokenization.
  *
- * F8 raised {@link FULL_FILE_BOUND_CACHE_LIMIT} to 8192. Profiling showed
- * `countTokens` costs ~22ms/call *regardless of content length* (a fixed
- * per-invocation floor, not an I/O or content-size cost), so proving
- * eviction still fires once the raised bound is exceeded — by driving 8192+
- * real reads through {@link estimateFullFileBound} — would cost minutes and
- * dwarf the very call this change speeds up. Seeding through `cacheTouch`
+ * F8 raised {@link FULL_FILE_BOUND_CACHE_LIMIT} to 8192, and proving eviction
+ * still fires past it by driving 8192+ real reads through
+ * {@link estimateFullFileBound} would take far longer than the rest of the
+ * suite's telemetry tests. Seeding through `cacheTouch`
  * exercises the exact same insert-and-evict-oldest branch production code
  * uses; only the (irrelevant, for this purpose) cost of real tokenization is
  * skipped. Not used by any non-test code.

@@ -1,17 +1,16 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { extractFile } from '../extract.js';
+import { SyntaxNode } from '../syntax-tree.js';
 
 /**
- * Extraction time is mostly calls into the tree-sitter binding. Reading one is
- * counted here instead of timed, so the test says the same on a busy machine
- * (D325).
+ * Placing each call of a class by reading the whole class again made a class of
+ * 400 methods take 900,000 reads (D325). They are counted here instead of
+ * timed, so the test says the same on a busy machine.
  */
-const COUNTED = ['type', 'children', 'namedChildren'] as const;
-const { SyntaxNode } = createRequire(import.meta.url)('tree-sitter') as { SyntaxNode: { prototype: object } };
+const COUNTED = ['children', 'namedChildren'] as const;
 
 /** A class of `methods` methods, each making calls on a parameter and on a field. */
 const classOf = (methods: number): string => {
@@ -19,7 +18,7 @@ const classOf = (methods: number): string => {
   return ["import type { Log, Tool } from './tool.js';", 'export class Big {', '  constructor(private readonly log: Log) {}', ...body, '}', ''].join('\n');
 };
 
-describe('how often extraction reads a node through the binding', () => {
+describe('how often extraction reads the children of a node', () => {
   const original = new Map(COUNTED.map((name) => [name, Object.getOwnPropertyDescriptor(SyntaxNode.prototype, name)]));
   let root: string;
   let reads = 0;
@@ -28,7 +27,7 @@ describe('how often extraction reads a node through the binding', () => {
     root = mkdtempSync(join(tmpdir(), 'mast-node-reads-'));
     for (const [name, descriptor] of original) {
       const read = descriptor?.get;
-      if (read === undefined) throw new Error(`the binding has no getter named ${name}`);
+      if (read === undefined) throw new Error(`a node has no getter named ${name}`);
       Object.defineProperty(SyntaxNode.prototype, name, {
         configurable: true,
         get(this: unknown): unknown {

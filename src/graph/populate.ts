@@ -1,4 +1,5 @@
 import { EdgeType, NAMESPACE_PARENT, PARENT_EDGE_TYPES, sql, type Db } from './db.js';
+import { once, onceParentsAreIn, remembering } from './pass-memory.js';
 import type { ChainStep, Chunk, Language, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, EventSignature, ObjectProperty } from '../ast/types.js';
 import { RETURNED, TYPED_AS, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNTYPED } from '../ast/types.js';
 import type { IdentifierRow, StarReExportRecord } from '../ast/extractor.js';
@@ -884,7 +885,7 @@ const NAMES_EVERY_CLASS_HAS: ReadonlySet<string> = new Set(['name', 'length', 'p
  */
 async function refusesAClass(db: Db, typeId: number | null): Promise<boolean> {
   if (typeId === null) return false;
-  const row = await db.selectFrom('symbols').select(['file_id', 'name']).where('id', '=', typeId).executeTakeFirst();
+  const row = await symbolOf(db, typeId);
   if (row === undefined) return false;
   // An interface declared twice needs what either declaration does, whichever
   // comes first. An alias is not asked: one of its parts may be any function.
@@ -930,7 +931,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       // constant: the function's file may not have said yet.
       const maker_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, member.madeBy.importModule), member.madeBy.name, null, 'value');
       const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, 'type');
-      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      const type = type_id === null ? undefined : await symbolOf(db, type_id);
       if (maker_id !== null && type_id !== null && type !== undefined && TYPE_KINDS_WITH_MEMBERS.includes(type.kind)) {
         made.push({ file_id: file.id, name: member.name, is_exported: member.madeBy.isExported ? 1 : 0, maker_id, type_id });
       }
@@ -941,7 +942,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
       // evidence. Whether the type has the method is asked when the constant
       // is called: a type above it may declare it, in another file.
       const type_id = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, member.constructed === true ? 'value' : 'type');
-      const type = type_id === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', type_id).executeTakeFirst();
+      const type = type_id === null ? undefined : await symbolOf(db, type_id);
       // `new X()` makes what the value `X` constructs. A class row is that
       // value; an interface row of the name says nothing of it, since the
       // value may be a constant set to another class, which has no row (D206).
@@ -987,7 +988,7 @@ async function insertMemberTypes(db: Db, filePath: string, records: readonly Edg
     const key = `${meaning}::${record.toName}::${String(record.importModule)}`;
     if (!typeRows.has(key)) {
       const placed = await resolveQualifiedNameScoped(db, file.id, importPlacerFor(imports, record.importModule), record.toName, null, meaning);
-      const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+      const row = placed === null ? undefined : await symbolOf(db, placed);
       // `new X()` makes what the value `X` constructs, which an interface of the name does not say (D206).
       typeRows.set(key, row !== undefined && (meaning === 'value' ? CONSTRUCTED_KINDS : TYPE_KINDS_WITH_MEMBERS).includes(row.kind) ? placed : null);
     }
@@ -1109,7 +1110,7 @@ async function augmentedRowsAmong(db: Db, ids: readonly number[]): Promise<{ id:
  * list, and the lookups that ask are made for every name resolved.
  */
 async function filesExportingRowless(db: Db, name: string): Promise<number[]> {
-  const rows = await db.selectFrom('constant_types').select('file_id').where('name', '=', name).execute();
+  const rows = await once(db, `rowless ${name}`, () => db.selectFrom('constant_types').select('file_id').where('name', '=', name).execute());
   return rows.map((row) => row.file_id);
 }
 
@@ -1783,12 +1784,11 @@ export async function insertGraphEdges(
   files: readonly FileEdgeData[],
   runBatch: EdgeBatchRunner = (work) => work(),
 ): Promise<void> {
-  const inBatches = async <T>(items: readonly T[], each: (item: T) => Promise<void>): Promise<void> => {
+  const inBatches = async <T>(items: readonly T[], each: (item: T) => Promise<void>, memory?: { readonly parentsAreIn: boolean }): Promise<void> => {
     for (let i = 0; i < items.length; i += EDGE_BATCH_SIZE) {
       const batch = items.slice(i, i + EDGE_BATCH_SIZE);
-      await runBatch(async () => {
-        for (const item of batch) await each(item);
-      });
+      const work = async (): Promise<void> => { for (const item of batch) await each(item); };
+      await runBatch(() => memory === undefined ? work() : remembering(db, memory.parentsAreIn, work));
     }
   };
 
@@ -1812,12 +1812,13 @@ export async function insertGraphEdges(
 
   await inBatches(files, (file) => insertConstantNames(db, file.filePath, file.edges));
   await inBatches(files, (file) => insertModuleAugmentations(db, file.filePath, file.edges));
+  // From here on only edges of other types, member types and what goes with them are written.
   await inBatches(files, async (file) => {
     await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType !== 'RE_EXPORTS' && e.edgeType !== 'POTENTIAL_CALL'));
-  });
+  }, { parentsAreIn: false });
   await inBatches(files, async (file) => {
     await insertEdges(db, file.filePath, file.edges.filter((e) => e.edgeType === 'POTENTIAL_CALL'));
-  });
+  }, { parentsAreIn: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -2010,14 +2011,14 @@ async function resolveInheritedMember(
     ? await resolveSameFileScoped(db, fromFileId, className)
     : await resolveQualifiedNameScoped(db, fromFileId, placeImport, className);
   if (current === null) return null;
-  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
+  const own = await symbolOf(db, current);
   if (own === undefined || await declaresField(db, own.file_id, own.name, side, member.slice(1))) return null;
   // A type alias is read for a receiver declared with it and for nothing else:
   // `X.m()`, `super.m()` and `new X()` name the value `X`, which is another row's.
   const isDeclaredType = resolution === 'field_type' || resolution === 'parameter_type';
   if (own.kind === ALIAS_KIND && (side === 'static' || !isDeclaredType)) return null;
 
-  const found = await memberAbove(db, { id: current, ...own }, member, side, new Set(), reads, crossing);
+  const found = await memberAbove(db, own, member, side, new Set(), reads, crossing);
   return typeof found === 'number' ? found : null;
 }
 
@@ -2042,9 +2043,9 @@ async function resolveEveryMember(
   if (side !== 'instance' || dot === -1 || (resolution !== 'field_type' && resolution !== 'parameter_type')) return null;
   const current = await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot));
   if (current === null) return null;
-  const own = await db.selectFrom('symbols').select(['name', 'file_id', 'kind']).where('id', '=', current).executeTakeFirst();
+  const own = await symbolOf(db, current);
   if (own === undefined || own.kind !== ALIAS_KIND) return null;
-  const found = await everyMemberAbove(db, { id: current, ...own }, toName.slice(dot), new Set());
+  const found = await everyMemberAbove(db, own, toName.slice(dot), new Set());
   const rows = found === null ? [] : [...new Set(found)];
   return rows.length > 1 ? rows : null;
 }
@@ -2085,14 +2086,14 @@ async function everyMemberAbove(db: Db, alias: WalkRow, member: string, passed: 
 
 /** The rows a row names as its parents, in the order they are written. */
 function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file_id: number; kind: string; edge_type: string; resolution: string | null }[]> {
-  return db
-    .selectFrom('edges as e')
-    .innerJoin('symbols as p', 'p.id', 'e.to_id')
-    .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type', 'e.resolution'])
-    .where('e.from_id', '=', id)
-    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
-    .orderBy(sql`e.rowid`, 'asc')
-    .execute();
+  return onceParentsAreIn(db, `parents ${String(id)}`, () => db
+      .selectFrom('edges as e')
+      .innerJoin('symbols as p', 'p.id', 'e.to_id')
+      .select(['p.id', 'p.name', 'p.file_id', 'p.kind', 'e.edge_type', 'e.resolution'])
+      .where('e.from_id', '=', id)
+      .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+      .orderBy(sql`e.rowid`, 'asc')
+      .execute());
 }
 
 /**
@@ -2104,7 +2105,7 @@ function parentsOf(db: Db, id: number): Promise<{ id: number; name: string; file
  * keeping the edge, as it was before this rule.
  */
 async function isReachedOnlyThroughNamespace(db: Db, ids: readonly number[], targetId: number): Promise<boolean> {
-  const target = ids.length === 0 ? undefined : await db.selectFrom('symbols').select(['name', 'file_id']).where('id', '=', targetId).executeTakeFirst();
+  const target = ids.length === 0 ? undefined : await symbolOf(db, targetId);
   if (target === undefined || !target.name.includes('.')) return false;
   const ownerName = target.name.slice(0, target.name.lastIndexOf('.'));
   const seen = new Set<number>(ids);
@@ -2337,18 +2338,18 @@ function partsAnswer(known: (readonly number[])[], parts: readonly number[]): nu
  */
 function memberTypeProbe(db: Db, step: ChainStep, side: MemberSide, carried: CarriedArgument[], several: (readonly number[])[]): Probe {
   return async (row) => {
-    const stored = await db
-      .selectFrom('member_types as m')
-      .innerJoin('symbols as o', 'o.id', 'm.owner_id')
-      .select(['m.owner_id', 'm.part', 'm.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
-      .where('o.file_id', '=', row.file_id)
-      .where('o.name', '=', row.name)
-      .where('m.member', '=', step.member)
-      .where('m.is_static', '=', side === 'static' ? 1 : 0)
-      .where('m.is_call', '=', step.called === true ? 1 : 0)
-      .orderBy('m.owner_id')
-      .orderBy('m.part')
-      .execute();
+    const stored = await onceParentsAreIn(db, `member type ${String(row.file_id)} ${side} ${String(step.called === true)} ${step.member} ${row.name}`, () => db
+        .selectFrom('member_types as m')
+        .innerJoin('symbols as o', 'o.id', 'm.owner_id')
+        .select(['m.owner_id', 'm.part', 'm.type_id', 'm.awaited', 'm.is_self', 'm.argument', 'm.type_argument'])
+        .where('o.file_id', '=', row.file_id)
+        .where('o.name', '=', row.name)
+        .where('m.member', '=', step.member)
+        .where('m.is_static', '=', side === 'static' ? 1 : 0)
+        .where('m.is_call', '=', step.called === true ? 1 : 0)
+        .orderBy('m.owner_id')
+        .orderBy('m.part')
+        .execute());
     // What each row of the name says, its parts in the order written.
     const saidBy = new Map<number, typeof stored>();
     for (const each of stored) saidBy.set(each.owner_id, [...(saidBy.get(each.owner_id) ?? []), each]);
@@ -2442,7 +2443,7 @@ async function valueThroughChain(
   if (rootSide === null || dot === -1) return null;
   const className = edge.toName.slice(0, dot);
   const rowOf = (id: number | null): Promise<WalkRow | undefined> =>
-    id === null ? Promise.resolve(undefined) : db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', id).executeTakeFirst();
+    id === null ? Promise.resolve(undefined) : symbolOf(db, id);
   /** What the parts of a value answer: the first of them, in the order written, that says anything. */
   const ask = async (rows: readonly WalkRow[], onSide: MemberSide, probe: Probe): Promise<number | 'stop' | null> => {
     for (const row of rows) {
@@ -2550,7 +2551,7 @@ async function valueThroughChain(
 async function constructsAClass(db: Db, fromFileId: number, placeImport: ImportPlacer, toName: string): Promise<boolean> {
   const dot = toName.indexOf('.');
   const placed = dot === -1 ? null : await resolveQualifiedNameScoped(db, fromFileId, placeImport, toName.slice(0, dot), null, 'value');
-  const row = placed === null ? undefined : await db.selectFrom('symbols').select('kind').where('id', '=', placed).executeTakeFirst();
+  const row = placed === null ? undefined : await symbolOf(db, placed);
   return row !== undefined && CONSTRUCTED_KINDS.includes(row.kind);
 }
 
@@ -2572,7 +2573,7 @@ async function resolveBoundConstant(db: Db, fromFileId: number, placeImport: Imp
       .$if(exportedOnly, (qb) => qb.where('is_exported', '=', 1))
       .execute(),
   );
-  const type = bound === null ? undefined : await db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', bound.type_id).executeTakeFirst();
+  const type = bound === null ? undefined : await symbolOf(db, bound.type_id);
   if (bound === null || type === undefined) return null;
   reads.set(type.id, type.file_id);
   const probe = methodProbe(db, `.${bound.member}`, 'instance');
@@ -2828,13 +2829,20 @@ async function constantTypeOf(db: Db, placeImport: ImportPlacer, name: string): 
   return only === undefined || others.length > 0 ? null : only[1];
 }
 
+/** The symbol with this id. */
+function symbolOf(db: Db, id: number): Promise<{ readonly id: number; readonly name: string; readonly file_id: number; readonly kind: string } | undefined> {
+  return once(db, `symbol ${String(id)}`, () =>
+    db.selectFrom('symbols').select(['id', 'name', 'file_id', 'kind']).where('id', '=', id).executeTakeFirst());
+}
+
 /**
  * Whether a row called `name` in the file lists `field` among its fields of
  * that side, or has a field there that nobody could name (`UNNAMED_MEMBERS`),
  * which may be this one.
  */
 async function declaresField(db: Db, fileId: number, name: string, side: MemberSide, field: string): Promise<boolean> {
-  const rows = await db.selectFrom('symbols').select('fields').where('file_id', '=', fileId).where('name', '=', name).execute();
+  const rows = await once(db, `fields ${String(fileId)} ${name}`, () =>
+    db.selectFrom('symbols').select('fields').where('file_id', '=', fileId).where('name', '=', name).execute());
   return rows.some((row) => {
     const names = fieldNamesOf(row.fields)[side];
     return names.includes(field) || names.includes(UNNAMED_MEMBERS);
@@ -2859,17 +2867,17 @@ async function resolveSameFileScoped(
   side: MemberSide | null = null,
   meaning: Meaning = 'value',
 ): Promise<number | null> {
-  const row = await db
-    .selectFrom('symbols')
-    .select('id')
-    .where('name', '=', toName)
-    .where('file_id', '=', fromFileId)
-    .where('kind', '!=', 'export')
-    .$if(side !== null, (q) => q.where(IS_STATIC, '=', side === 'static' ? 1 : 0))
-    .orderBy(IS_A_TYPE, orderOf(meaning))
-    .orderBy('line', 'asc')
-    .orderBy('id', 'asc')
-    .executeTakeFirst();
+  const row = await once(db, `same file ${String(fromFileId)} ${String(side)} ${meaning} ${toName}`, () => db
+      .selectFrom('symbols')
+      .select('id')
+      .where('name', '=', toName)
+      .where('file_id', '=', fromFileId)
+      .where('kind', '!=', 'export')
+      .$if(side !== null, (q) => q.where(IS_STATIC, '=', side === 'static' ? 1 : 0))
+      .orderBy(IS_A_TYPE, orderOf(meaning))
+      .orderBy('line', 'asc')
+      .orderBy('id', 'asc')
+      .executeTakeFirst());
   return row?.id ?? null;
 }
 
@@ -2879,15 +2887,15 @@ async function resolveSameFileScoped(
  * name when there is one only (see `fromRowOf`).
  */
 async function resolveMemberRow(db: Db, fileId: number, toName: string, line: number | undefined): Promise<number | null> {
-  const rows = await db
-    .selectFrom('symbols')
-    .select(['id', 'line'])
-    .where('name', '=', toName)
-    .where('file_id', '=', fileId)
-    .where('kind', '!=', 'export')
-    .orderBy('line', 'asc')
-    .orderBy('id', 'asc')
-    .execute();
+  const rows = await once(db, `member rows ${String(fileId)} ${toName}`, () => db
+      .selectFrom('symbols')
+      .select(['id', 'line'])
+      .where('name', '=', toName)
+      .where('file_id', '=', fileId)
+      .where('kind', '!=', 'export')
+      .orderBy('line', 'asc')
+      .orderBy('id', 'asc')
+      .execute());
   const onLine = line === undefined ? undefined : rows.find((r) => r.line === line);
   if (onLine !== undefined) return onLine.id;
   return rows.length === 1 || line === undefined ? (rows[0]?.id ?? null) : null;
@@ -2921,19 +2929,19 @@ function orderOf(meaning: Meaning): 'asc' | 'desc' {
  * once, by the value, and an `implements` that comes through it means the type.
  */
 async function rowOfMeaning(db: Db, id: number, meaning: Meaning): Promise<number> {
-  const row = await db.selectFrom('symbols').select(['file_id', 'name']).where('id', '=', id).executeTakeFirst();
+  const row = await symbolOf(db, id);
   if (row === undefined) return id;
-  const meant = await db
-    .selectFrom('symbols')
-    .select('id')
-    .where('file_id', '=', row.file_id)
-    .where('name', '=', row.name)
-    .where('kind', '!=', 'export')
-    .orderBy(IS_A_TYPE, orderOf(meaning))
-    .orderBy(sql<number>`CASE WHEN id = ${id} THEN 0 ELSE 1 END`, 'asc')
-    .orderBy('line', 'asc')
-    .orderBy('id', 'asc')
-    .executeTakeFirst();
+  const meant = await once(db, `meant ${String(id)} ${meaning}`, () => db
+      .selectFrom('symbols')
+      .select('id')
+      .where('file_id', '=', row.file_id)
+      .where('name', '=', row.name)
+      .where('kind', '!=', 'export')
+      .orderBy(IS_A_TYPE, orderOf(meaning))
+      .orderBy(sql<number>`CASE WHEN id = ${id} THEN 0 ELSE 1 END`, 'asc')
+      .orderBy('line', 'asc')
+      .orderBy('id', 'asc')
+      .executeTakeFirst());
   return meant?.id ?? id;
 }
 
@@ -2960,13 +2968,13 @@ async function resolveQualifiedNameScoped(
     return resolveInFileOrReExportChain(db, lookup.resolvedPath, toName, side, meaning);
   }
 
-  const sameFileType = await db
-    .selectFrom('symbols')
-    .select('id')
-    .where('name', '=', typeName)
-    .where('file_id', '=', fromFileId)
-    .where('kind', '!=', 'export')
-    .executeTakeFirst();
+  const sameFileType = await once(db, `declared in ${String(fromFileId)} ${typeName}`, () => db
+      .selectFrom('symbols')
+      .select('id')
+      .where('name', '=', typeName)
+      .where('file_id', '=', fromFileId)
+      .where('kind', '!=', 'export')
+      .executeTakeFirst());
   if (sameFileType !== undefined) {
     return resolveSameFileScoped(db, fromFileId, toName, side, meaning);
   }
@@ -3087,12 +3095,22 @@ function importResolvedPathFor(
  * `side`, for a `Type.member` name, keeps the lookup to the type's static
  * members or to its instance ones.
  */
-export async function resolveInFileOrReExportChain(
+export function resolveInFileOrReExportChain(
   db: Db,
   resolvedPath: string,
   toName: string,
   side: 'static' | 'instance' | null = null,
   meaning: Meaning = 'value',
+): Promise<number | null> {
+  return once(db, `exported ${resolvedPath}\n${toName} ${String(side)} ${meaning}`, () => findInFileOrReExportChain(db, resolvedPath, toName, side, meaning));
+}
+
+async function findInFileOrReExportChain(
+  db: Db,
+  resolvedPath: string,
+  toName: string,
+  side: 'static' | 'instance' | null,
+  meaning: Meaning,
 ): Promise<number | null> {
   // The import resolver (`src/indexer/import-resolver.ts`) always returns an
   // extension-inclusive path, but prefix matching mirrors the existing
@@ -3129,11 +3147,7 @@ export async function resolveInFileOrReExportChain(
     // The member is stored under the name its type was declared with, which a
     // renaming re-export (`export { Column as DslColumn }`) makes differ from
     // the name the import uses (D105).
-    const owner = await db
-      .selectFrom('symbols')
-      .select(['file_id', 'name'])
-      .where('id', '=', ownerId)
-      .executeTakeFirst();
+    const owner = await symbolOf(db, ownerId);
     if (owner === undefined) return null;
     const member = await db
       .selectFrom('symbols')

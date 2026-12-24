@@ -2201,6 +2201,10 @@ stored and this run removed: a run that writes or deletes any file removes all o
 (§10.3.2). Both are `0` when the pass never ran. A nonzero count beside fewer verified
 callers means the pass's results are gone, not that the code stopped calling.
 
+`chunk_count` is counted by a full index. An incremental run adds what it wrote to the stored
+count and takes off what it removed, so two runs at once can leave the stored number slightly
+off; `mast_status` and `mast status` count the table each time.
+
 `parse_errors > 0` means one or more files were skipped due to tree-sitter parse failures. `write_errors > 0` means a file parsed successfully but its chunk/graph/FTS write failed — a distinct failure mode from a parse error (a chunk-store write failure must never be conflated with an unparseable file). The agent should call `mast_status` for details, or check the mast server log for the specific file paths.
 
 **When used:** immediately after the agent writes or edits files, before querying for
@@ -2439,7 +2443,9 @@ feedback signal without humans needing to inspect logs.
 
 mast uses **tree-sitter** with `tree-sitter-typescript` for all AST operations.
 tree-sitter is chosen over the TypeScript Compiler API for speed (C library, no
-tsc overhead) and extensibility to other languages via grammar plugins.
+tsc overhead) and extensibility to other languages via grammar plugins. Each parsed tree is
+copied once into plain JavaScript objects, which is what the extractors read: a read of a
+tree-sitter node is a call into the C library, and those were most of what extraction cost.
 
 ### 10.1 Chunking Strategy
 

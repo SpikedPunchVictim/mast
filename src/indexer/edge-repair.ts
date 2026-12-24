@@ -2,10 +2,10 @@ import type { extractFile } from '../ast/extract.js';
 import { PARENT_EDGE_TYPES, type Db } from '../graph/db.js';
 import {
   changedExports,
-  classesAtOrBelow,
   classesWithChangedParents,
   clearEdgeRepairsPending,
   findChainReaders,
+  findClassesAtOrBelow,
   findFilesShadowedBy,
   findImportersOfFiles,
   findImportersOfNames,
@@ -20,12 +20,12 @@ import {
   namesExportedThrough,
   ownersWithChangedMemberTypes,
   readExportSurface,
-  readHierarchy,
   readMemberTypes,
+  readParents,
   replaceImports,
   type ClassRef,
   type ExportSurface,
-  type Hierarchy,
+  type ParentRef,
 } from '../graph/importer-repair.js';
 import {
   clearOutgoingEdges,
@@ -78,11 +78,13 @@ export interface EdgeRepairMemo {
    */
   readonly unannounced: Set<string>;
   /**
-   * Which class extends which, read before the first removal. A write removes
-   * the `EXTENDS` edges into the file it re-writes, and the classes that lost
-   * one are found by comparing with this.
+   * What each class in `parentPaths` extended when its file was last looked at.
+   * A write removes the `EXTENDS` edges into the file it re-writes, and the
+   * classes that lost one are found by comparing with this. Only the files
+   * whose edges can change are read: every edge of a large index took seconds.
    */
-  hierarchy: Hierarchy | undefined;
+  readonly parents: Map<string, { child: ClassRef; parents: ParentRef[] }>;
+  readonly parentPaths: Set<string>;
   /**
    * What the members of each owner in `memberTypePaths` were stored as when the
    * file was last looked at: before the first removal for a holder, since a
@@ -100,7 +102,7 @@ export interface EdgeRepairMemo {
 }
 
 export function newEdgeRepairMemo(): EdgeRepairMemo {
-  return { holders: new Set(), reExportingHolders: new Set(), lookedAt: new Set(), surfaces: new Map(), unannounced: new Set(), hierarchy: undefined, memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
+  return { holders: new Set(), reExportingHolders: new Set(), lookedAt: new Set(), surfaces: new Map(), unannounced: new Set(), parents: new Map(), parentPaths: new Set(), memberTypes: new Map(), memberTypePaths: new Set(), augmentedModules: new Set() };
 }
 
 /** Reads the member types of the files of `paths` that `memo` does not have yet. */
@@ -109,6 +111,29 @@ async function rememberMemberTypes(db: Db, memo: EdgeRepairMemo, paths: readonly
   if (fresh.length === 0) return;
   for (const path of fresh) memo.memberTypePaths.add(path);
   for (const [key, entry] of await readMemberTypes(db, fresh)) memo.memberTypes.set(key, entry);
+}
+
+/** Reads what the classes of the files of `paths` extend, for the files `memo` does not have yet. */
+async function rememberParents(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<void> {
+  const fresh = paths.filter((path) => !memo.parentPaths.has(path));
+  if (fresh.length === 0) return;
+  for (const path of fresh) memo.parentPaths.add(path);
+  for (const [key, entry] of await readParents(db, fresh)) memo.parents.set(key, entry);
+}
+
+/**
+ * The classes in `paths` whose parents are not what `memo` has, and `memo`
+ * brought up to date. In a file `memo` never looked at, such as a new one,
+ * every class with a parent counts as changed.
+ */
+async function parentChanges(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<ClassRef[]> {
+  const looked = new Set(paths);
+  const before = new Map([...memo.parents].filter(([, entry]) => looked.has(entry.child.path)));
+  const now = await readParents(db, [...looked]);
+  for (const key of before.keys()) memo.parents.delete(key);
+  for (const [key, entry] of now) memo.parents.set(key, entry);
+  for (const path of looked) memo.parentPaths.add(path);
+  return classesWithChangedParents(before, now);
 }
 
 /**
@@ -132,13 +157,13 @@ async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly s
  * waiting list no later than the removal commits (D327).
  */
 export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<readonly string[]> {
-  memo.hierarchy ??= await readHierarchy(db);
   const holders = await findFilesWithEdgesInto(db, paths);
   for (const holder of holders) memo.holders.add(holder);
   // The files about to go as well: a constant one of them exports has no row
   // for a reader to have left a `chain_reads` row on, so its readers are
   // found by what the file stores before and after.
   await rememberMemberTypes(db, memo, [...holders, ...paths]);
+  await rememberParents(db, memo, [...holders, ...paths]);
   for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
   const unannounced = new Set(await listUnannouncedFiles(db));
   for (const path of paths) {
@@ -330,6 +355,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
           const records = reExtracted.get(path);
           if (records === undefined) continue;
           await rememberMemberTypes(db, memo, [path]);
+          await rememberParents(db, memo, [path]);
           await clearOutgoingEdges(db, path);
           await replaceImports(db, path, records.imports);
           prepared.push({ filePath: path, edges: records.edges, starReExports: records.starReExports });
@@ -439,11 +465,8 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // such a call are the one declaring a class at or below the changed one and
   // the ones importing it. They are looked for after every group resolved,
   // because resolving a file again can itself change what its classes extend.
-  let hierarchy = memo.hierarchy ?? (await readHierarchy(db));
-  const filesToResolveAfter = async (changed: readonly ClassRef[], justResolved: ReadonlySet<string>): Promise<string[]> => {
-    const now = await readHierarchy(db);
-    const affected = classesAtOrBelow([...changed, ...classesWithChangedParents(hierarchy, now)], now);
-    hierarchy = now;
+  const filesToResolveAfter = async (changed: readonly ClassRef[], paths: readonly string[], justResolved: ReadonlySet<string>): Promise<string[]> => {
+    const affected = await findClassesAtOrBelow(db, [...changed, ...(await parentChanges(db, memo, paths))]);
     if (affected.length === 0) return [];
     const declaring = [...new Set(affected.map((ref) => ref.path))];
     const importing = await findImportersOfNames(db, { names: [...new Set(affected.map((ref) => ref.name))], sources: declaring });
@@ -488,7 +511,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // From here `memo` is brought up to date with what is recorded a step later,
   // so stopping in between would lose it.
   canGiveWay = false;
-  await queue(await filesToResolveAfter(changedClasses, new Set([...reExporterPaths, ...writtenPaths])));
+  await queue(await filesToResolveAfter(changedClasses, [...new Set([...memo.parentPaths, ...writtenPaths])], new Set([...reExporterPaths, ...writtenPaths])));
   await queue(await readersOfChangedMemberTypes([...memo.memberTypePaths], new Set([...reExporterPaths, ...writtenPaths])));
   await inLock(() => clearEdgeRepairsPending(db, [...reExporterPaths, ...writtenPaths]));
 
@@ -507,7 +530,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     filesReResolved += batchData.filter((file) => !writtenPaths.has(file.filePath)).length;
     await insertGraphEdges(db, batchData, inLock);
     if (batchData.some((file) => file.edges.some((edge) => PARENT_EDGE_TYPES.includes(edge.edgeType)))) {
-      await queue(await filesToResolveAfter([], new Set(batch)));
+      await queue(await filesToResolveAfter([], batch, new Set(batch)));
     }
     await queue(await readersOfChangedMemberTypes(batch, new Set(batch)));
     await inLock(() => clearEdgeRepairsPending(db, batch));

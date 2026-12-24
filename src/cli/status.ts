@@ -7,6 +7,7 @@ import { freshnessCause } from '../indexer/index.js';
 import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
 import { measureFreshness, stalePathsSample, type IndexFreshness } from '../indexer/freshness.js';
 import { openDatabase } from '../graph/db.js';
+import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 
 export interface StatusReport {
   readonly state_dir: string;
@@ -99,8 +100,10 @@ export async function buildStatus(
   // was never indexed.
   const db = openDatabase(config.resolved_state_dir);
   let freshness: IndexFreshness;
+  let chunkCount: number;
   try {
     freshness = await measureFreshness(config, db);
+    chunkCount = await new SqliteChunkStore(db).chunkCount();
   } finally {
     await db.destroy();
   }
@@ -116,7 +119,7 @@ export async function buildStatus(
     index_mast_version: stampedMastVersion(stamp),
     last_indexed: meta?.last_indexed ?? null,
     indexed_files: meta?.file_count ?? null,
-    chunk_count: meta?.chunk_count ?? null,
+    chunk_count: chunkCount,
     stale_files: freshness.total,
     stale_breakdown: {
       changed: freshness.stale,

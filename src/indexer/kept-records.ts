@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import type { Db } from '../graph/db.js';
 import type { ReResolveRecords } from './edge-repair.js';
 
 /**
@@ -7,7 +9,9 @@ import type { ReResolveRecords } from './edge-repair.js';
  * took 5.7 s to parse on one thread, one alone 1.5 s.
  *
  * A record says where each import points, which depends on what other files
- * there are. So it holds only until a file is added or deleted: `clear` then.
+ * there are. So it holds only until a file is added or deleted: `clear` then,
+ * and call `clearIfFilesDiffer` before a `get`, since another process can index
+ * a new file first, and this one then never sees it as added (D337).
  */
 export interface KeptRecords {
   /** Goes up with every `clear`. A read begun before one must not be `put` after it. */
@@ -17,6 +21,8 @@ export interface KeptRecords {
   /** @param size bytes of the file, which its records grow with. */
   put(path: string, contentHash: string, size: number, records: ReResolveRecords): void;
   clear(): void;
+  /** Clears when `db` holds other files than at the last call. */
+  clearIfFilesDiffer(db: Db): Promise<void>;
 }
 
 /** @param maxBytes the size the files kept may have together. The longest unused go first. */
@@ -25,10 +31,17 @@ export function createKeptRecords(maxBytes: number): KeptRecords {
   const kept = new Map<string, { readonly contentHash: string; readonly size: number; readonly records: ReResolveRecords }>();
   let bytes = 0;
   let generation = 0;
+  let files: string | undefined;
 
   const drop = (path: string): void => {
     bytes -= kept.get(path)?.size ?? 0;
     kept.delete(path);
+  };
+
+  const clear = (): void => {
+    kept.clear();
+    bytes = 0;
+    generation++;
   };
 
   return {
@@ -51,10 +64,13 @@ export function createKeptRecords(maxBytes: number): KeptRecords {
         drop(oldest);
       }
     },
-    clear: () => {
-      kept.clear();
-      bytes = 0;
-      generation++;
+    clear,
+    clearIfFilesDiffer: async (db) => {
+      const hash = createHash('sha1');
+      for (const { path } of await db.selectFrom('files').select('path').orderBy('path').execute()) hash.update(path).update('\n');
+      const now = hash.digest('hex');
+      if (files !== now) clear();
+      files = now;
     },
   };
 }

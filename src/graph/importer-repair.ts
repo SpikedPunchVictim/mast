@@ -1,6 +1,6 @@
 import { WHOLE_MODULE, type EdgeRecord, type ImportRecord } from '../ast/types.js';
 import { sql } from 'kysely';
-import { PARENT_EDGE_TYPES_SQL, type Db } from './db.js';
+import { EdgeType, PARENT_EDGE_TYPES, type Db } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { chunkRowsForSqlite, chunkValuesForSqlite } from './sqliteBatch.js';
 import { fieldNamesOf } from './class-fields.js';
@@ -340,7 +340,7 @@ export interface ParentRef extends ClassRef {
 }
 
 /**
- * Each row with a stored parent edge, and its parents in the order they are
+ * Rows with a stored parent edge, and their parents in the order they are
  * written. A parent with no row is there as the row itself, under
  * `UNPLACED_PARENT`. Keyed by `classKey`.
  */
@@ -350,26 +350,29 @@ export function classKey(ref: ClassRef): string {
   return `${ref.path}\n${ref.name}`;
 }
 
-/** Every stored parent edge. Read before a write to know what the write removes. */
-export async function readHierarchy(db: Db): Promise<Hierarchy> {
-  const rows = await db
-    .selectFrom('edges as e')
-    .innerJoin('symbols as child', 'child.id', 'e.from_id')
-    .innerJoin('files as child_f', 'child_f.id', 'child.file_id')
-    .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
-    .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
-    .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
-    .where(sql<boolean>`e.edge_type IN (${sql.raw(PARENT_EDGE_TYPES_SQL)})`)
-    .orderBy(sql`e.rowid`)
-    .execute();
-  const hierarchy = new Map<string, { child: ClassRef; parents: ParentRef[] }>();
-  for (const row of rows) {
-    const child = { path: row.childPath, name: row.childName };
-    const entry = hierarchy.get(classKey(child)) ?? { child, parents: [] };
-    entry.parents.push({ path: row.parentPath, name: row.parentName, edgeType: row.edgeType });
-    hierarchy.set(classKey(child), entry);
+/** The stored parent edges of the classes declared in `paths`. Read before a write to know what the write removes. */
+export async function readParents(db: Db, paths: readonly string[]): Promise<Map<string, { child: ClassRef; parents: ParentRef[] }>> {
+  const read = new Map<string, { child: ClassRef; parents: ParentRef[] }>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const rows = await db
+      .selectFrom('files as child_f')
+      .innerJoin('symbols as child', 'child.file_id', 'child_f.id')
+      .innerJoin('edges as e', 'e.from_id', 'child.id')
+      .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
+      .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
+      .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
+      .where('child_f.path', 'in', batch)
+      .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+      .orderBy(sql`e.rowid`)
+      .execute();
+    for (const row of rows) {
+      const child = { path: row.childPath, name: row.childName };
+      const entry = read.get(classKey(child)) ?? { child, parents: [] };
+      entry.parents.push({ path: row.parentPath, name: row.parentName, edgeType: row.edgeType });
+      read.set(classKey(child), entry);
+    }
   }
-  return hierarchy;
+  return read;
 }
 
 /**
@@ -397,23 +400,31 @@ export function classesWithChangedParents(before: Hierarchy, after: Hierarchy): 
  * it re-writes: a class that lost an edge that way is one whose parents
  * changed, so the caller already has it in `classes`.
  */
-export function classesAtOrBelow(classes: readonly ClassRef[], hierarchy: Hierarchy): ClassRef[] {
-  const children = new Map<string, ClassRef[]>();
-  for (const { child, parents } of hierarchy.values()) {
-    for (const parent of parents) {
-      const list = children.get(classKey(parent));
-      if (list === undefined) children.set(classKey(parent), [child]);
-      else list.push(child);
-    }
-  }
+export async function findClassesAtOrBelow(db: Db, classes: readonly ClassRef[]): Promise<ClassRef[]> {
   const found = new Map(classes.map((ref) => [classKey(ref), ref]));
-  const queue = [...found.values()];
-  for (let ref = queue.pop(); ref !== undefined; ref = queue.pop()) {
-    for (const child of children.get(classKey(ref)) ?? []) {
-      if (found.has(classKey(child))) continue;
-      found.set(classKey(child), child);
-      queue.push(child);
+  for (let level = [...found.values()]; level.length > 0; ) {
+    const below: ClassRef[] = [];
+    const wanted = new Set(level.map(classKey));
+    for (const names of chunkValuesForSqlite([...new Set(level.map((ref) => ref.name))])) {
+      const rows = await db
+        .selectFrom('symbols as parent')
+        .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
+        .innerJoin('edges as e', 'e.to_id', 'parent.id')
+        .innerJoin('symbols as child', 'child.id', 'e.from_id')
+        .innerJoin('files as child_f', 'child_f.id', 'child.file_id')
+        .select(['parent_f.path as parentPath', 'parent.name as parentName', 'child_f.path as path', 'child.name as name'])
+        .distinct()
+        .where('parent.name', 'in', names)
+        .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+        .execute();
+      for (const { parentPath, parentName, path, name } of rows) {
+        const child = { path, name };
+        if (!wanted.has(classKey({ path: parentPath, name: parentName })) || found.has(classKey(child))) continue;
+        found.set(classKey(child), child);
+        below.push(child);
+      }
     }
+    level = below;
   }
   return [...found.values()];
 }

@@ -604,7 +604,7 @@ export interface IndexMeta {
   mast_version?: string;
   last_indexed: string | null;   // ISO 8601, null when never indexed
   file_count: number;
-  chunk_count: number;
+  chunk_count: number;           // a close estimate after an incremental run; `mast status` counts
   parse_errors?: number;         // files skipped in the last index run due to parse failures
   write_errors?: number;         // files skipped in the last index run due to chunk-store write failures — never conflated with parse_errors (GITNEXUS_COMPARISON.md §15.3 item 3)
   seed_commit?: string;          // git rev baked into Docker seed layer

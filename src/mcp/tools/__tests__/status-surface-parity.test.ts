@@ -18,7 +18,7 @@
 // asserts the agreement rather than either implementation, so a future
 // divergence fails here regardless of which side moves.
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
@@ -44,7 +44,7 @@ type Paths = { changed: string[]; unindexed: string[]; deleted: string[] };
 /** Call the registered `mast_status` handler and parse its JSON payload. */
 async function callMcpStatus(config: ReturnType<typeof resolveConfig>): Promise<{
   stale_files: number; index_fresh: boolean; freshness_cause: string | null;
-  stale_breakdown: Breakdown; stale_paths: Paths;
+  stale_breakdown: Breakdown; stale_paths: Paths; chunk_count: number;
 }> {
   const db = openDatabase(config.resolved_state_dir);
   try {
@@ -74,6 +74,7 @@ async function callMcpStatus(config: ReturnType<typeof resolveConfig>): Promise<
       freshness_cause: parsed['freshness_cause'] as string | null,
       stale_breakdown: parsed['stale_breakdown'] as Breakdown,
       stale_paths: parsed['stale_paths'] as Paths,
+      chunk_count: parsed['chunk_count'] as number,
     };
   } finally {
     await db.destroy();
@@ -84,11 +85,11 @@ async function callMcpStatus(config: ReturnType<typeof resolveConfig>): Promise<
 async function bothSurfaces(config: ReturnType<typeof resolveConfig>, projectRoot: string): Promise<{
   cli: {
     stale_files: number | null; index_fresh: boolean; freshness_cause: string | null;
-    stale_breakdown: Breakdown | null; stale_paths: Paths | null;
+    stale_breakdown: Breakdown | null; stale_paths: Paths | null; chunk_count: number | null;
   };
   mcp: {
     stale_files: number; index_fresh: boolean; freshness_cause: string | null;
-    stale_breakdown: Breakdown; stale_paths: Paths;
+    stale_breakdown: Breakdown; stale_paths: Paths; chunk_count: number;
   };
 }> {
   const mcp = await callMcpStatus(config);
@@ -104,6 +105,7 @@ async function bothSurfaces(config: ReturnType<typeof resolveConfig>, projectRoo
         unindexed: [...cli.stale_paths.unindexed],
         deleted: [...cli.stale_paths.deleted],
       },
+      chunk_count: cli.chunk_count,
     },
     mcp,
   };
@@ -189,6 +191,43 @@ describe('mast status and mast_status agree', () => {
     // between "not in the codebase" and "never made it into the index".
     expect(cli.index_fresh).toBe(false);
     expect(cli.stale_files).toBe(1);
+  });
+});
+
+describe('the chunk count', () => {
+  /** The chunks in the index, which is what the number is of. */
+  async function chunksStored(config: ReturnType<typeof resolveConfig>): Promise<number> {
+    const db = openDatabase(config.resolved_state_dir);
+    try {
+      return await new SqliteChunkStore(db).chunkCount();
+    } finally {
+      await db.destroy();
+    }
+  }
+
+  const stampOf = (config: ReturnType<typeof resolveConfig>): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(config.resolved_state_dir, 'index.json'), 'utf-8')) as Record<string, unknown>;
+
+  it('is counted when asked for, since a file read again on its own does not update index.json', async () => {
+    const config = await seedIndexed();
+    writeFileSync(join(config.resolved_state_dir, 'index.json'), JSON.stringify({ ...stampOf(config), chunk_count: 999 }));
+
+    const { cli, mcp } = await bothSurfaces(config, dir);
+
+    expect([cli.chunk_count, mcp.chunk_count]).toEqual([await chunksStored(config), await chunksStored(config)]);
+  });
+
+  it('in index.json follows files that are added, edited and deleted', async () => {
+    const config = await seedIndexed();
+    writeFileSync(join(dir, 'src', 'two.ts'), 'export function two(): number { return 2; }\nexport class Pair {}\n');
+    writeFileSync(join(dir, 'src', 'three.ts'), 'export function three(): number { return 3; }\n');
+    await runIndex(config, { incremental: true });
+    writeFileSync(join(dir, 'src', 'two.ts'), 'export function two(): number { return 22; }\nexport class Pair {}\nexport class Third {}\n');
+    rmSync(join(dir, 'src', 'good.ts'));
+
+    await runIndex(config, { incremental: true });
+
+    expect(stampOf(config)['chunk_count']).toBe(await chunksStored(config));
   });
 });
 

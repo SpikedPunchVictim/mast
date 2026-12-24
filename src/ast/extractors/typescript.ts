@@ -1194,40 +1194,24 @@ function getLeadingComment(node: SyntaxNode, parentNode: SyntaxNode, src: string
 // Node helpers
 // ---------------------------------------------------------------------------
 
-/**
- * What a node says of itself, kept once it has been read. Every read is a call
- * into the binding, and the resolver's questions walk the same ancestors and
- * siblings for each call in a file: asking again was over half the time
- * extraction took (D325). The keys are weak, so nothing outlives its tree.
- */
-const typeOfNode = new WeakMap<SyntaxNode, string>();
-const childrenOfNode = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
-const namedChildrenOfNode = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
-
 function nodeType(node: SyntaxNode): string {
-  let type = typeOfNode.get(node);
-  if (type === undefined) typeOfNode.set(node, (type = node.type));
-  return type;
+  return node.type;
 }
 
 function nodeStartLine(node: SyntaxNode): number {
-  return node.startPosition.row + 1;
+  return node.startLine;
 }
 
 function nodeEndLine(node: SyntaxNode): number {
-  return node.endPosition.row + 1;
+  return node.endLine;
 }
 
 function nodeChildren(node: SyntaxNode): readonly SyntaxNode[] {
-  let children = childrenOfNode.get(node);
-  if (children === undefined) childrenOfNode.set(node, (children = node.children));
-  return children;
+  return node.children;
 }
 
 function nodeNamedChildren(node: SyntaxNode): readonly SyntaxNode[] {
-  let children = namedChildrenOfNode.get(node);
-  if (children === undefined) namedChildrenOfNode.set(node, (children = node.namedChildren));
-  return children;
+  return node.namedChildren;
 }
 
 function findChildByType(node: SyntaxNode, type: string): SyntaxNode | null {
@@ -1883,7 +1867,7 @@ export function extractEdges(
   // loads, and the file's own row is its caller (R-15). Not in a file the
   // parser could not read: a function cut short leaves its body up here, and
   // its calls are not the file's.
-  const isWhole = !parsedTree.rootNode.hasError;
+  const isWhole = !parsedTree.hasError;
   const emitTopLevelCalls = (code: SyntaxNode): void => {
     if (isWhole) emitCallEdges(FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, null, code, edges, seedFileScope, lines, [], onCallSite);
   };
@@ -2367,9 +2351,9 @@ function calleeLine(call: SyntaxNode): number {
   const fn = call.childForFieldName('function') ?? nodeNamedChildren(call)[0] ?? null;
   if (fn !== null && nodeType(fn) === 'member_expression') {
     const property = fn.childForFieldName('property');
-    if (property !== null) return property.startPosition.row + 1;
+    if (property !== null) return property.startLine;
   }
-  return call.startPosition.row + 1;
+  return call.startLine;
 }
 
 /**
@@ -4248,11 +4232,10 @@ function promiseCallbackTypes(
 function enclosingParams(node: SyntaxNode, bodyNode: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
   const scopes: SyntaxNode[] = [];
   for (let n = node.parent; n !== null; n = n.parent) {
-    // By `id`: the binding may return one node as two objects (D324).
-    if (n.id === paramsNode?.id) break;
+    if (n === paramsNode) break;
     if (NESTED_FUNCTION_TYPES.has(nodeType(n))) scopes.push(n);
     // A field initializer can itself be a function, with parameters of its own.
-    if (n.id === bodyNode.id) break;
+    if (n === bodyNode) break;
   }
   const declared = new Map<string, string | null>();
   for (const scope of scopes.reverse()) for (const [name, type] of declaredParams(scope)) declared.set(name, type);
@@ -4900,7 +4883,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
       // is none in the chain, and a later step otherwise, which is not read.
       if (fn !== null && nodeType(fn) === 'await_expression' && !awaited) {
         const closing = closingParenthesisIn(node, objectNode);
-        if (closing !== null && closing.id !== node.parent?.id) return null; // by `id`, not by object (D324)
+        if (closing !== null && closing !== node.parent) return null;
         awaited = closing !== null;
         fn = nodeNamedChildren(fn)[0] ?? null;
       }

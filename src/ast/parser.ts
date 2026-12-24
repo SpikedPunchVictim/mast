@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import type { Tree } from 'tree-sitter';
+import { copyTree, type GrammarNames, type Tree } from './syntax-tree.js';
 
 // tree-sitter ships a CJS-only native addon; createRequire loads it from ESM.
 const require = createRequire(import.meta.url);
@@ -16,7 +16,10 @@ const { typescript: tsGrammar, tsx: tsxGrammar } = require('tree-sitter-typescri
   tsx: Language;
 };
 
-export type { Tree, SyntaxNode } from 'tree-sitter';
+export type { Tree, SyntaxNode } from './syntax-tree.js';
+
+const tsNames: GrammarNames = { kinds: new Map(), fields: new Map() };
+const tsxNames: GrammarNames = { kinds: new Map(), fields: new Map() };
 
 // The LanguageExtractor contract lives in ../extractor.ts. It is deliberately
 // parser-agnostic — tree-sitter is an implementation detail of the extractors
@@ -27,5 +30,5 @@ export function parseSource(src: string, extension: string): Tree {
   const parser = new Parser();
   // setLanguage accepts an opaque native grammar object (typed `any` upstream).
   parser.setLanguage(extension === '.tsx' ? tsxGrammar : tsGrammar);
-  return parser.parse(src);
+  return copyTree(src, parser.parse(src), extension === '.tsx' ? tsxNames : tsNames);
 }

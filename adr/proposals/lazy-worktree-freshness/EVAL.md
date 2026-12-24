@@ -12,6 +12,7 @@
 | s06 | What does indexing only the changed files cost, and what shortens it? | `spikes/s06-changed-files/changed-only.mjs`, `patch.mjs`, `parallel-extract.mjs` | `RESULTS.md` |
 | s07 | How long does a callers question take while files are waiting, and is it right? | `spikes/s07-callers-tool/ask.mjs` | to be run again; no output kept |
 | s08 | What does the first question in a new worktree cost, and what do many worktrees cost one server? | `spikes/s08-many-worktrees/first.mjs`, `hashcost.mjs`, `accept.mjs` | `RESULTS.md` |
+| s13 | Does a copy of the syntax tree in plain objects say what tree-sitter says, and what does it save? | `spikes/s13-copied-tree/treecmp.mjs`, `outcmp.mjs`, `exprof.mjs`, `copy.cjs` | `RESULTS.md` |
 | — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23/` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are

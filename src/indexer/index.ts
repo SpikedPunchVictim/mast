@@ -205,7 +205,7 @@ export interface IndexOptions {
   readonly parallelExtractor?: ParallelExtractor | null;
   /**
    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
-   * reads (`isFileUnchanged`, the final `chunkCount()`) and, via
+   * reads (`isFileUnchanged`, a full run's final `chunkCount()`) and, via
    * `populateFile`'s `chunkWriter` param, for the per-file chunk WRITE too —
    * see `graph/populate.ts`'s `ChunkWriter` docstring for why a rejection
    * from the override still rolls back the whole per-file transaction.
@@ -901,6 +901,7 @@ async function runIndexCounted(
       ...(threads === null ? {} : { readAhead: THREAD_READ_AHEAD }),
       readRecords: async (paths) => {
         const read = new Map<string, ReResolveRecords>();
+        await options.keptRecords?.clearIfFilesDiffer(db);
         const entries = paths.flatMap((path) => walkedByPath.get(path) ?? []).filter((entry) => {
           const records = keptFor(entry);
           if (records !== undefined) read.set(entry.relativePath, records);
@@ -974,7 +975,13 @@ async function runIndexCounted(
     const newManifest = buildManifest(freshEntries);
     writeFileSync(manifestPath, JSON.stringify(newManifest, null, 2));
 
-    const chunkCount = await chunkStore.chunkCount();
+    // Counting reads an index the size of the project (0.2 s for the 240,000
+    // chunks of VS Code), after every edit. So an incremental run adds up what
+    // it wrote. A file read again outside of a run is not in the sum: whoever
+    // reports the number counts (`mast status`, `mast_status`).
+    const chunkCount = options.incremental && stamp.kind === 'current'
+      ? Math.max(0, stamp.meta.chunk_count + chunksAdded - chunksRemoved)
+      : await chunkStore.chunkCount();
     const meta: IndexMeta = {
       schema_version: CURRENT_SCHEMA_VERSION,
       // The same constant the writer lease records as its identity, so the two

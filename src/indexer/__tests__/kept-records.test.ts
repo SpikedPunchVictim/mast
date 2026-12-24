@@ -102,4 +102,15 @@ describe('a run given the records of the runs before it', () => {
     expect(read).toContain('src/barrel.ts');
     await expectGraphEqualsFullIndex(dir);
   });
+
+  it('parses it again when another process has indexed the new file already', async () => {
+    writeFiles(dir, { 'src/late.ts': 'export function second(): void {}\n' });
+    await runIndex(configFor(dir), { incremental: true });
+    editFile(dir, 'src/a.ts', 'export function first(): void {}\n');
+
+    await run();
+
+    expect(read).toContain('src/barrel.ts');
+    await expectGraphEqualsFullIndex(dir);
+  });
 });

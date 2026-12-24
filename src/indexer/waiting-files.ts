@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { extractFile } from '../ast/extract.js';
+import { gitBlobHash } from '../store/file-stamp.js';
 import { isRetryableBusySnapshot } from '../graph/busy.js';
 import type { Db } from '../graph/db.js';
 import { listPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
@@ -12,6 +13,7 @@ import { isStateDirOutsideWorktree } from '../store/worktree.js';
 import { GaveWay, newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
 import { areWorthThreads, sharedExtractionPool } from './extraction-pool.js';
 import { getImportResolver } from './import-resolver.js';
+import type { KeptRecords } from './kept-records.js';
 
 // ---------------------------------------------------------------------------
 // The files on the waiting list (`edge_repair_pending`), outside an index run
@@ -111,6 +113,12 @@ export interface ResolveWaitingOptions {
   readonly budgetMs: number | undefined;
   /** Aborted to make it end early: at once while it reads files, otherwise after the batch it is writing. */
   readonly giveWay?: AbortSignal;
+  /**
+   * Records to use in place of parsing a file that has not changed. Those of
+   * `only` are added: the next question after an edit tends to need the same
+   * ones. Those of the whole list are not, or it would push out all the others.
+   */
+  readonly keptRecords?: KeptRecords;
 }
 
 /**
@@ -138,6 +146,7 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
       const unannounced = new Set(await listUnannouncedFiles(db));
       const only = new Set((options.only ?? await listPendingEdgeRepairs(db)).filter((path) => !unannounced.has(path)));
       if (only.size === 0) return;
+      await options.keptRecords?.clearIfFilesDiffer(db);
       await withBoundedWriteWait(db, (conn) =>
         repairEdgesAfterWrites(conn, {
           memo: newEdgeRepairMemo(),
@@ -145,7 +154,7 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
           deleted: [],
           only,
           canReResolve: (path) => !unannounced.has(path) && existsSync(join(config.resolved_project_root, path)),
-          readRecords: (paths) => readRecords(config, paths),
+          readRecords: (paths) => readRecords(config, paths, options.keptRecords, options.only !== undefined),
           budgetMs: options.budgetMs,
           sizeOf: (path) => {
             const size = sizes.get(path) ?? sizeOnDisk(config.resolved_project_root, path);
@@ -167,15 +176,39 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
 
 const sizeOnDisk = (root: string, path: string): number => statSync(join(root, path), { throwIfNoEntry: false })?.size ?? 0;
 
-async function readRecords(config: ResolvedConfig, paths: readonly string[]): Promise<ReadonlyMap<string, ReResolveRecords>> {
+function keptRecordsOf(kept: KeptRecords | undefined, root: string, path: string): ReResolveRecords | undefined {
+  if (kept === undefined) return undefined;
+  try {
+    return kept.get(path, gitBlobHash(readFileSync(join(root, path))));
+  } catch {
+    return undefined; // gone or unreadable, which reading it below finds too
+  }
+}
+
+async function readRecords(
+  config: ResolvedConfig,
+  paths: readonly string[],
+  kept: KeptRecords | undefined,
+  keep: boolean,
+): Promise<ReadonlyMap<string, ReResolveRecords>> {
   const root = config.resolved_project_root;
-  const pool = areWorthThreads(paths.map((path) => sizeOnDisk(root, path))) ? sharedExtractionPool() : null;
   const read = new Map<string, ReResolveRecords>();
-  await Promise.all(paths.map(async (path) => {
+  const toParse = paths.filter((path) => {
+    const records = keptRecordsOf(kept, root, path);
+    if (records !== undefined) read.set(path, records);
+    return records === undefined;
+  });
+  const pool = areWorthThreads(toParse.map((path) => sizeOnDisk(root, path))) ? sharedExtractionPool() : null;
+  const generation = kept?.generation;
+  const add = (path: string, result: ReturnType<typeof extractFile>): void => {
+    read.set(path, result);
+    if (keep && kept?.generation === generation) kept?.put(path, result.contentHash, result.size, result);
+  };
+  await Promise.all(toParse.map(async (path) => {
     const absolutePath = join(root, path);
     if (pool === null) {
       try {
-        read.set(path, extractFile(absolutePath, root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth));
+        add(path, extractFile(absolutePath, root, config.context_lines, config.chunk_split_threshold, config.markdown_heading_depth));
       } catch {
         // mid-write; its edges into other files are left as they are
       }
@@ -190,7 +223,7 @@ async function readRecords(config: ResolvedConfig, paths: readonly string[]): Pr
     });
     if (!outcome.ok) return;
     if (outcome.miscased !== undefined) getImportResolver(root).addMiscased(outcome.miscased);
-    read.set(path, outcome.result);
+    add(path, outcome.result);
   }));
   return read;
 }

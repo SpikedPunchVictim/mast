@@ -26,8 +26,15 @@ now stored with its size, its content hash and the time of its last status chang
   TypeScript 5. On n8n the pass takes 41 to 44 s, from 94 to 103 s. The compiler is a program built for
   each platform; where there is none, `--checker` says so and exits 1, and everything else works.
   `peak_rss_mb` does not count the compiler's process.
-- **An edit no longer reads the whole index for a few rows.** Class parents and exported namespaces
-  have an index of their own. On VS Code that saves about 0.8 s when the index is not in memory, and
+- **Extracting a file takes less than half the time.** The syntax tree is copied once into plain
+  objects instead of being read through the parser's binding. The output is the same for all of nest and
+  n8n and a third of VS Code. A full index of nest uses about 30% less CPU and 14% less memory.
+- **Every MCP answer returns about 25 ms sooner.** The tokenizer that counts an answer's size was built
+  again for each count.
+- **"Who calls this?" straight after an edit asks the database less than half as many questions**: 29,860
+  from 68,174 for one on VS Code. `mast_status` and `mast status` now count the chunks each time.
+- **An edit no longer reads the whole index for a few rows**, such as class parents and exported
+  namespaces. On VS Code that saves about 0.8 s when the index is not in memory, and
   close to nothing when it is.
 - **A search no longer waits for the links of the edit before it.** `mast serve` stops linking when a
   search, `mast_exports` or `mast_project_skeleton` arrives, answers, and finishes the links after. On

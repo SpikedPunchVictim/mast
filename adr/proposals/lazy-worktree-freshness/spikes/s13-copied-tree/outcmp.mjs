@@ -1,0 +1,7 @@
+// Throwaway spike (T-21). usage: outcmp.mjs <old> <new> <repo> <part> <parts>: whole extraction results compared, and the time of each
+import { readFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { join } from 'node:path'; import { isDeepStrictEqual } from 'node:util';
+const [a, b, repo, part, parts] = process.argv.slice(2); const A = (await import(a + '/dist/ast/extract.js')).extractFile, B = (await import(b + '/dist/ast/extract.js')).extractFile;
+const files = execFileSync('git', ['-C', repo, 'ls-files', '*.ts', '*.tsx', '*.js', '*.jsx', '*.md'], { maxBuffer: 1e9 }).toString().split('\n').filter(Boolean).filter((_, i) => i % parts === Number(part));
+let ta = 0, tb = 0, n = 0, kb = 0; const bad = [], threw = []; const run = (f, x) => { const s = performance.now(); let r; try { r = f(x, repo, 3, 4096, 2); } catch (e) { r = String(e); } return [r, performance.now() - s]; };
+for (const f of files) { const p = join(repo, f); let len; try { len = readFileSync(p).length; } catch { continue; } if (len > 1.5e6) continue; const [x, i] = run(A, p), [y, j] = run(B, p); ta += i; tb += j; n++; kb += len / 1024; if (typeof x === 'string') threw.push(f); if (!isDeepStrictEqual(x, y)) bad.push(f); }
+console.log(repo.split('/').at(-1), part, n, 'files', Math.round(kb), 'KB; old', Math.round(ta), 'ms, new', Math.round(tb), 'ms; differ', bad.length, bad.slice(0, 8).join(' '), '| threw in old', threw.length);

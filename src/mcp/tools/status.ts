@@ -38,7 +38,7 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         watch_mode: watchedPaths !== null ? 'watch' : ctx.refreshesOnQuery === true ? 'lazy' : null,
         last_indexed:   meta?.last_indexed ?? null,
         indexed_files:  meta?.file_count ?? 0,
-        chunk_count:    meta?.chunk_count ?? 0,
+        chunk_count:    await ctx.chunkStore.chunkCount(),
         stale_files,
         stale_breakdown: {
           changed:   freshness.stale,

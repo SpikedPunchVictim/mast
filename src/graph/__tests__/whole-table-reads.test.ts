@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase, type Db } from '../db.js';
-import { findImportersOfNames, readHierarchy } from '../importer-repair.js';
+import { findClassesAtOrBelow, findImportersOfNames, readParents } from '../importer-repair.js';
 
 /**
- * Every edit runs these two. Reading all of `edges` or `imports` for a few rows
+ * Every edit runs these. Reading all of `edges` or `imports` for a few rows
  * took seconds on a large index that is not in memory (T-5g).
  */
 describe('what an edit reads of the whole index', () => {
@@ -43,9 +43,14 @@ describe('what an edit reads of the whole index', () => {
     }
   }
 
-  it('finds the parent edges by their index', async () => {
-    const plans = await plansOf('"edges"', () => readHierarchy(db));
-    expect(plans).toEqual([expect.stringContaining('idx_edges_parent')]);
+  it('finds what the classes of a file extend without reading every edge', async () => {
+    const plans = await plansOf('"edges"', () => readParents(db, ['a.ts']));
+    expect(plans).toEqual([expect.not.stringContaining('SCAN')]);
+  });
+
+  it('finds the classes below one without reading every edge', async () => {
+    const plans = await plansOf('"edges"', () => findClassesAtOrBelow(db, [{ path: 'a.ts', name: 'A' }]));
+    expect(plans).toEqual([expect.not.stringContaining('SCAN')]);
   });
 
   it('finds the exported namespaces by their index', async () => {

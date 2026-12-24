@@ -18,7 +18,7 @@ import type { AppContext } from './context.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
 import { registerAllTools } from './register-tools.js';
 import { createCaptureServer } from './capture-server.js';
-import { createIndexDrain, createIndexSync, openServedRoot } from './root-index.js';
+import { createIndexDrain, createIndexRecords, createIndexSync, openServedRoot } from './root-index.js';
 import { createTurns } from './turns.js';
 import { createWorktreePreparer } from './worktree-preparer.js';
 import { registerRoutedTools } from './root-routing.js';
@@ -315,22 +315,24 @@ export async function serve(options: ServeOptions): Promise<void> {
   // time (D158).
   let watchHandle: WatchHandle | null = null;
 
+  const keptRecords = createIndexRecords();
   const ctx: AppContext = {
     db,
     chunkStore,
     config,
     sessionId: randomUUID(),
     freshness,
+    keptRecords,
     refreshesOnQuery: refreshesOnQuery(options),
     watch: { watchedPathCount: () => watchHandle?.watchedPathCount() ?? null },
   };
 
   // A background run leaves the files it had no time for on the waiting list.
   const turns = createTurns();
-  const repairDrain = createIndexDrain(config, turns);
+  const repairDrain = createIndexDrain(config, turns, keptRecords);
 
   const sync = refreshesOnQuery(options)
-    ? createIndexSync(config, db, freshness, repairDrain, turns, () => startupRun)
+    ? createIndexSync(config, db, freshness, repairDrain, turns, () => startupRun, keptRecords)
     : null;
   let startupRun = Promise.resolve();
   const capture = createCaptureServer();
