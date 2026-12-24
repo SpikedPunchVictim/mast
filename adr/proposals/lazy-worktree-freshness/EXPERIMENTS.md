@@ -33,6 +33,18 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-23, T-21
 
+### X-20 — The benchmark again, after T-19 to T-23 — faster everywhere
+- **Setup.** `eval-suite/benchmark.mjs` on commit `0eb29fb`, three runs of each repository, one after the other. Other
+  programs used 1 to 3 of 12 cores; the first run had 1.5 to 5, so part of the gain may be the quieter machine.
+- **Full index.** nest 3.6 → 2.5 s, n8n 75 → 38 s, vscode 226 → 110 s. Peak memory on vscode 2.6 → 2.0 GB.
+- **Index on disk.** 18 → 15, 441 → 352 and 1,382 → 1,121 MB; this does not depend on load.
+- **Search right after an edit, median / slowest of 10.** nest 170 / 310 → 50 / 86 ms, n8n 611 / 759 → 443 / 503 ms,
+  vscode 1.1 / 7.2 s → 0.50 / 0.96 s.
+- **"Who calls this?" straight after `resources.ts` and then `agentService.ts`, vscode, three runs** (`spikes/s14-after-an-edit/pair3.mjs`).
+  3.1, 2.9 and 2.8 s, against 9.9 to 10.4 s before. Not complete: 251 files naming the function were still waiting,
+  239 when it was asked again, and the answer reports the count. This is the next thing worth working on.
+- A run started earlier the same evening was thrown away for vscode: a Rust build on the machine took up to 8.6 cores.
+
 ### X-19 — Does starting mast through `npx` slow its answers? — no; it can slow the start
 - **Why.** A committed `.mcp.json` that runs `npx -y @spikedpunch/mast@<version> serve` works in a new worktree with
   nothing installed. The question was whether it delays queries.

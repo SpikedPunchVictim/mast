@@ -21,7 +21,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s17 | How much time does one commit for a batch of files save in a full index? | `spikes/s17-one-commit-per-batch/turns.sh` | `EXPERIMENTS.md`, X-16 |
 | s18 | What does linking again cost in the database, does reading the index file through help the first questions, and which copies drop SQLite's locks? | `spikes/s18-warm-index/relink.mjs`, `first-questions.mjs`, `dropped-locks.mjs` | `EXPERIMENTS.md`, X-17 and X-18 |
 | s19 | Does starting mast through `npx` slow its answers or its start? | `spikes/s19-npx-start/npx-cost.mjs` | `EXPERIMENTS.md`, X-19 |
-| — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23/` |
+| — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23-second-run/`; the first run, before T-19 to T-23, is `benchmark-2026-12-23/` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

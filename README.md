@@ -57,10 +57,10 @@ the way an AI assistant asks them.
 
 | | nest | n8n | VS Code |
 |---|---:|---:|---:|
-| Full index | 3.6 s | 75 s | 3 min 46 s |
-| Incremental, nothing changed | 0.36 s | 0.68 s | 0.74 s |
-| Peak memory, full index | 620 MB | 1.8 GB | 2.6 GB |
-| Index on disk | 18 MB | 441 MB | 1.4 GB |
+| Full index | 2.5 s | 38 s | 1 min 50 s |
+| Incremental, nothing changed | 0.30 s | 0.59 s | 0.50 s |
+| Peak memory, full index | 512 MB | 1.3 GB | 2.0 GB |
+| Index on disk | 15 MB | 352 MB | 1.1 GB |
 
 **What an assistant waits for an answer, and the tokens it saves.** Times are the median and 95th
 percentile of 50 questions, and each includes checking the whole repository for changed files first.
@@ -69,22 +69,22 @@ That is the most an assistant would read without mast, so the real saving is sma
 
 | | nest | n8n | VS Code | Tokens saved, up to |
 |---|---:|---:|---:|---:|
-| Who calls this? (`mast_callers`) | 43 / 254 ms | 211 / 495 ms | 173 / 398 ms | 92% / 97% / **99%** |
-| Show its signature (`mast_signature`) | 46 / 58 ms | 226 / 406 ms | 284 / 743 ms | 88% / 89% / **99%** |
-| What implements this? (`mast_implementors`) | 40 / 85 ms | 213 / 231 ms | 183 / 322 ms | 89% / 96% / 97% |
-| What does this file export? (`mast_exports`) | 42 / 52 ms | 209 / 247 ms | 182 / 382 ms | 95% / 87% / 93% |
-| Search by name (`mast_search`) | 144 / 281 ms | 336 / 499 ms | 448 / 754 ms | 71% / 84% / 90% |
-| Search by words (`mast_search`) | 69 / 184 ms | 393 / 489 ms | 400 / 584 ms | 75% / 84% / 98% |
+| Who calls this? (`mast_callers`) | 16 / 21 ms | 180 / 224 ms | 145 / 260 ms | 92% / 97% / **99%** |
+| Show its signature (`mast_signature`) | 17 / 25 ms | 184 / 205 ms | 151 / 242 ms | 88% / 89% / **99%** |
+| What implements this? (`mast_implementors`) | 15 / 22 ms | 178 / 214 ms | 141 / 170 ms | 89% / 96% / 97% |
+| What does this file export? (`mast_exports`) | 17 / 24 ms | 183 / 260 ms | 150 / 264 ms | 95% / 87% / 93% |
+| Search by name (`mast_search`) | 21 / 28 ms | 213 / 262 ms | 281 / 548 ms | 71% / 84% / 90% |
+| Search by words (`mast_search`) | 20 / 24 ms | 232 / 267 ms | 249 / 368 ms | 75% / 84% / 98% |
 | **All 300 questions** | | | | **80% / 87% / 95%** |
 
 On VS Code those 300 answers came to 974,007 tokens, against 20,708,490 for the files.
 
 **Straight after an edit.** A search for what was just added found it all 30 times. The median and
-slowest of 10 were 170 / 310 ms on nest, 611 / 759 ms on n8n and 1.1 / 7.2 s on VS Code. The 7.2 s
-followed an edit to a file that 1,120 others use, whose linking the search waited for. Since then a
-search interrupts that linking: the same ten edits, run again on the old and the new version, gave a
-slowest answer of 7.0 s and 1.6 s. The linking is still done before the next "who calls this?" is
-answered, and that one took about 10 s when asked straight after both edits.
+slowest of 10 were 50 / 86 ms on nest, 443 / 503 ms on n8n and 498 / 963 ms on VS Code. "Who calls
+this?" can take longer, because links have to be brought up to date first. The hardest case tried, on
+VS Code right after editing a file that 1,120 others use and then a second one, took about 3 s. That
+answer was not complete: about 250 files that mention the function were still to be linked. mast
+reports that count with the answer, and links the rest in the background.
 
 **Tokens for one answer**, against reading those files in full.
 
@@ -102,9 +102,8 @@ VS Code), and calls whose target is not a plain name or property (12,607).
 
 **Conditions.** Measured on 2026-12-23 with the code that will become 1.0.0, on an Apple M2 Pro
 (12 cores, 16 GB) with Node 24.18, at nest `c3bc75c97`, n8n `9d9e9bf97e` and VS Code `f02500e8909`.
-Index times are the median of three runs. Other programs were using 1.5 to 5 of the 12 cores, so an
-idle machine should do better. Lines include blanks and comments. The raw results are in
-`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-23/`. To measure a repository of your own,
+Index times are the median of three runs. Other programs were using 1 to 3 of the 12 cores. Lines include blanks and comments. The raw results are in
+`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-23-second-run/`. To measure a repository of your own,
 from a built checkout of mast:
 
 ```bash
@@ -480,7 +479,7 @@ which looks exactly like absent from the repository. Treat an empty result as "M
 not find it", never as "it does not exist" — `mast skill` says this to the model too.
 
 **Add `.mast/` to `.gitignore`.** It is derived state, it is large, and it is
-machine-specific — on n8n, a 14k-file monorepo, it is 441 MB, almost all of it `graph.db`.
+machine-specific — on n8n, a 14k-file monorepo, it is 352 MB, almost all of it `graph.db`.
 Ignore the whole directory, including `.mast/config.json`: that file is a *resolved*
 snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
 nothing on anyone else's machine. The file meant to be committed is `mast.config.json` at
@@ -510,8 +509,8 @@ Resolution order is `--state-dir` → `MAST_STATE_DIR` → `mast.config.json` �
 `mast status` prints the directory it resolved, and says so plainly when nothing has been
 indexed there.
 
-**Scale.** VS Code, 3.6 million lines, takes just under four minutes to index from nothing and
-1.4 GB on disk. After that only changed files are indexed. See [Benchmarks](#benchmarks).
+**Scale.** VS Code, 3.6 million lines, takes just under two minutes to index from nothing and
+1.1 GB on disk. After that only changed files are indexed. See [Benchmarks](#benchmarks).
 
 ## CLI Reference
 
