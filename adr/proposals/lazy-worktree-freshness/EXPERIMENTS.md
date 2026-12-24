@@ -33,7 +33,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
-### X-22 — Linking only the files that use what changed — prototype holds, not built
+### X-22 — Linking only the files that use what changed — shipped 2026-12-24 as T-26
 
 - **Question.** When an edit does change what others see, every file with a link into it is linked again. How many of
   them have a link to the declaration that changed, or to its class or another member of it?
@@ -68,7 +68,25 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **No gain when a member goes or is renamed.** An older rule, separate from this one, links every importer of a class whose members changed.
 - **Tests.** 5 existing ones fail: each expects users of an untouched declaration to be queued. The one that stopped before
   its comparison with a full index passes it.
-- **Not tested.** Questions to a running server; the full test suite outside `src/indexer`, `src/mcp` and `src/graph`.
+- **Changed for the build.** A face now starts with its layout: one of the old layout can be as long as two
+  entries of the new, and would then have kept every link. A name counts as changed with any name around it, not only the first.
+- **Questions to a running server** (`ask-change.mjs`, vscode, old new new old, load 12 to 26). "Who calls this?" straight
+  after the signature of `extname` changed, then about `basename`, which did not:
+
+  | Question | Before | Now |
+  |---|---|---|
+  | `extname`, 48 callers | 5.9 to 9.6 s, 16 found, 29 files that name it left | 1.9 to 3.0 s, 25 found, 17 left |
+  | `basename`, 474 callers | 1.9 to 2.0 s, 97 found, 278 left | 2.7 to 3.0 s, all found, 0 left |
+  | `basename` after the edit was undone, 6 s later | 1.9 to 2.0 s, 76 to 102 found | 0.4 s, all found |
+
+  The answer still says how many files are left. Of the 40 files to link, the first
+  question leaves 17: it links for 700 ms at most (`WAITING_FILES_BUDGET_MS`), a limit set when hundreds waited. Not tried: a longer one.
+- **The shipped code, checked again.** Real commits replayed one at a time, then compared with a full index: mast 100
+  (12,663 rows), n8n 60 (495,163), vscode 40 (1,700,996), no row different. 402 random edit sequences pass (seeds 100-300
+  and 1000-1200). The command-line times above are the prototype's; they were not taken again.
+- **The tests, tried on eight broken versions.** The 89 edits are now tests. Caught: old layout accepted, `chain_reads` left out, only the
+  exact name compared, a re-export counted by name, every link kept (by a test added for it), and the code before. Not caught: `member_types`
+  left out, and a parent counted by name. Other rules cover both today; they stay as a second guard.
 
 ### X-21 — Keeping the links into a file whose outward face did not change — shipped 2026-12-24 as T-25
 - **Idea.** Re-writing a file deletes the links into it, so every file that holds one is linked again. When

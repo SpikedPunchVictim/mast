@@ -1,4 +1,5 @@
 import type { extractFile } from '../ast/extract.js';
+import type { StillRight } from '../graph/file-face.js';
 import { PARENT_EDGE_TYPES, type Db } from '../graph/db.js';
 import {
   changedExports,
@@ -30,6 +31,7 @@ import {
 import {
   clearOutgoingEdges,
   findFilesWithEdgesInto,
+  findUsersOfChanged,
   readAugmentedModules,
   insertGraphEdges,
   insertReExportFiles,
@@ -155,17 +157,21 @@ async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly s
  * Call it BEFORE the write or delete, in the same critical section. Returns the
  * files that hold an edge into one of `paths`, for the caller to put on the
  * waiting list no later than the removal commits (D327). The write puts back the
- * links into the files of `keeping`, so their holders are not among them.
+ * links that `keeping` says are still right, so of the files that hold links into
+ * one of its files, only those that use something changed are among them.
  */
-export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[], keeping: ReadonlySet<string> = new Set()): Promise<readonly string[]> {
-  const holders = await findFilesWithEdgesInto(db, paths.filter((path) => !keeping.has(path)));
+export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[], keeping: ReadonlyMap<string, StillRight> = new Map()): Promise<readonly string[]> {
+  const holders = new Set(await findFilesWithEdgesInto(db, paths.filter((path) => !keeping.has(path))));
+  for (const [path, isStillRight] of keeping) {
+    for (const user of await findUsersOfChanged(db, path, isStillRight)) holders.add(user);
+  }
   for (const holder of holders) memo.holders.add(holder);
   // The files about to go as well: a constant one of them exports has no row
   // for a reader to have left a `chain_reads` row on, so its readers are
   // found by what the file stores before and after.
   await rememberMemberTypes(db, memo, [...holders, ...paths]);
   await rememberParents(db, memo, [...holders, ...paths]);
-  for (const holder of await findReExporters(db, holders)) memo.reExportingHolders.add(holder);
+  for (const holder of await findReExporters(db, [...holders])) memo.reExportingHolders.add(holder);
   const unannounced = new Set(await listUnannouncedFiles(db));
   for (const path of paths) {
     // Taken over from a run that gave way: what importers last saw is what the

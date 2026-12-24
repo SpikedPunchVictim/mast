@@ -10,6 +10,7 @@ import { readStoredTypePointers, restoreStoredTypePointers } from './stored-type
 import { namesExportedAs } from './exported-as.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { fieldNamesOf } from './class-fields.js';
+import type { StillRight } from './file-face.js';
 import { eventsOf, paramsOf, propertiesOf } from './symbol-params.js';
 import type { ParamSignature } from '../ast/types.js';
 
@@ -213,11 +214,11 @@ async function timed<T>(
  */
 export interface PopulateFileOptions {
   /**
-   * What other files can see of this one (`faceOf`), and whether the links they
+   * What other files can see of this one (`faceOf`), and which of the links they
    * hold into it are still right and are to be put back (`filesKeepingLinks`).
    * Left out, no face is stored and the links go, for the caller to resolve again.
    */
-  readonly face?: { readonly text: string; readonly keepsLinks: boolean };
+  readonly face?: { readonly text: string; readonly keepsLinks: StillRight | undefined };
   /** See {@link ChunkWriter} — test-only chunk-write substitution. */
   readonly chunkWriter?: ChunkWriter;
   /** When supplied, this call's four write regions are accumulated into it. */
@@ -633,7 +634,7 @@ async function writePopulatedFileRows(
   // Before the delete below, whose cascade would take some of them uncounted.
   const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
 
-  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id, { everyLink: options.face?.keepsLinks === true }));
+  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id, { keepsLinks: options.face?.keepsLinks }));
 
   // Delete-and-replace: FK cascades remove symbols, edges, imports.
   const file = await timed(spans, 'rest', async () => {
@@ -1652,6 +1653,38 @@ export async function readAugmentedModules(db: Db, paths: readonly string[]): Pr
     for (const row of rows) modules.add(row.module_path);
   }
   return [...modules];
+}
+
+// Named, because the parser mast reads its own source with cannot read `sql<{ … }>` before a template (D340).
+interface PathRow { readonly path: string }
+
+/**
+ * The other files that refer to a declaration of `path` whose links are no longer
+ * right. Every table in which one file's rows point at another's symbols is read:
+ * a file can depend on a declaration it holds no edge to, such as the type half
+ * way along a chained call.
+ */
+export async function findUsersOfChanged(db: Db, path: string, isStillRight: StillRight): Promise<ReadonlySet<string>> {
+  const declared = await db
+    .selectFrom('symbols')
+    .innerJoin('files', 'files.id', 'symbols.file_id')
+    .select(['symbols.id', 'symbols.name'])
+    .where('files.path', '=', path)
+    .execute();
+  const users = new Set<string>();
+  for (const { id } of declared.filter(({ name }) => !isStillRight(name))) {
+    const { rows } = await sql<PathRow>`
+      SELECT path FROM files WHERE path <> ${path} AND id IN (
+        SELECT s.file_id FROM edges e JOIN symbols s ON s.id = e.from_id WHERE e.to_id = ${id}
+        UNION SELECT s.file_id FROM member_types m JOIN symbols s ON s.id = m.owner_id WHERE m.type_id = ${id}
+        UNION SELECT file_id FROM constant_types WHERE type_id = ${id}
+        UNION SELECT file_id FROM made_constants WHERE maker_id = ${id}
+        UNION SELECT file_id FROM made_constants WHERE type_id = ${id}
+        UNION SELECT file_id FROM bound_constants WHERE type_id = ${id}
+        UNION SELECT from_file_id FROM chain_reads WHERE to_id = ${id})`.execute(db);
+    for (const row of rows) users.add(row.path);
+  }
+  return users;
 }
 
 /**

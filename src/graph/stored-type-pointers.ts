@@ -1,5 +1,6 @@
 import type { Selectable } from 'kysely';
 import { EdgeType, PARENT_EDGE_TYPES, sql, type Db, type MastDatabase } from './db.js';
+import type { StillRight } from './file-face.js';
 import { chunkRowsForSqlite } from './sqliteBatch.js';
 
 // ---------------------------------------------------------------------------
@@ -49,19 +50,20 @@ export interface StoredTypePointers {
   readonly constants: readonly Row<'constant_types'>[];
   readonly made: readonly Row<'made_constants'>[];
   readonly bound: readonly Row<'bound_constants'>[];
-  /** The parents other files' classes name, or with `everyLink` every edge into the file. */
+  /** The parents other files' classes name, or with `keepsLinks` every edge still right. */
   readonly edges: readonly (Row<'edges'> & { readonly rowid: number })[];
-  /** Empty without `everyLink`. */
+  /** Empty without `keepsLinks`. */
   readonly reads: readonly Row<'chain_reads'>[];
-  /** Empty without `everyLink`. */
+  /** Empty without `keepsLinks`. */
   readonly stars: readonly Row<'re_export_files'>[];
 }
 
 /**
  * Reads what other files store about the rows of `fileId`. Call before they are deleted.
- * `everyLink` also reads their calls and re-exports, which are true only for a file that keeps its face.
+ * With `keepsLinks` it also reads their calls and re-exports, and of the calls keeps those it says are still right.
  */
-export async function readStoredTypePointers(db: Db, fileId: number, { everyLink }: { readonly everyLink: boolean }): Promise<StoredTypePointers> {
+export async function readStoredTypePointers(db: Db, fileId: number, { keepsLinks }: { readonly keepsLinks: StillRight | undefined }): Promise<StoredTypePointers> {
+  const everyLink = keepsLinks !== undefined;
   const ownRows = db.selectFrom('symbols').select('id').where('file_id', '=', fileId);
   const members = await db.selectFrom('member_types').selectAll().where('type_id', 'in', ownRows).where('owner_id', 'not in', ownRows).execute();
   const constants = await db.selectFrom('constant_types').selectAll().where('type_id', 'in', ownRows).where('file_id', '!=', fileId).execute();
@@ -82,7 +84,18 @@ export async function readStoredTypePointers(db: Db, fileId: number, { everyLink
   const stars = !everyLink ? [] : await db.selectFrom('re_export_files').selectAll().where('to_file_id', '=', fileId).where('from_file_id', '!=', fileId).execute();
 
   const isEmpty = [members, constants, made, bound, edges, reads].every((rows) => rows.length === 0);
-  return { targets: isEmpty ? new Map<number, Target>() : await readTargets(db, fileId), members, constants, made, bound, edges, reads, stars };
+  const targets = isEmpty ? new Map<number, Target>() : await readTargets(db, fileId);
+  // A parent goes back whatever changed, as it always did. Of the rest, what points at a changed declaration is dropped.
+  const isStillRight = (id: number): boolean => {
+    const target = targets.get(id);
+    return target !== undefined && keepsLinks?.(target.name) === true;
+  };
+  const parents: ReadonlySet<string> = new Set([...PARENT_EDGE_TYPES, EdgeType.IMPLEMENTS]);
+  return {
+    targets, members, constants, made, bound, stars,
+    edges: edges.filter((edge) => parents.has(edge.edge_type) || isStillRight(edge.to_id)),
+    reads: reads.filter((read) => isStillRight(read.to_id)),
+  };
 }
 
 /** Points the rows in `pointers` at the new rows of the same file, now `fileId`. Call after its symbols are inserted. */

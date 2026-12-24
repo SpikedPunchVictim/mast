@@ -30,8 +30,12 @@ export default function main(): void {}
   'src/u-thrice.ts': `import { thrice } from './again.js';\nexport function ut(): void { thrice(); }\n`,
 };
 
-/** A changed return type: after an edit to a body alone, no caller has to be linked again. */
-const aReturning = (value: number): string => FILES['src/a.ts'].replaceAll(': number { return 1', `: ${String(value)} { return ${String(value)}`);
+/** Every declaration changed: only the users of one that did are linked again. */
+const aReturning = (value: number): string =>
+  FILES['src/a.ts']
+    .replaceAll(': number { return 1', `: ${String(value)} { return ${String(value)}`)
+    .replaceAll(': void', `: void | ${String(value)}`)
+    .replace('readonly n: number', `readonly n: number | '${String(value)}'`);
 
 describe('files waiting to be resolved again, for one symbol', () => {
   let dir: string;

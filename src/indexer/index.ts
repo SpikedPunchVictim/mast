@@ -545,7 +545,7 @@ async function runIndexCounted(
   // a query during this run is told its answer may be short, and a run that
   // stops here leaves a list the next one finishes (D327). The links into a file
   // of `keeping` are put back by its write, so nobody waits for those.
-  const rememberAndRecord = async (paths: readonly string[], keeping?: ReadonlySet<string>): Promise<void> => {
+  const rememberAndRecord = async (paths: readonly string[], keeping?: Awaited<ReturnType<typeof filesKeepingLinks>>): Promise<void> => {
     await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths, keeping));
   };
 
@@ -791,7 +791,7 @@ async function runIndexCounted(
       const faces = new Map(parsed.map((item) => [item.entry.relativePath, faceOf(item.result)]));
       const keeping = options.incremental
         ? await filesKeepingLinks(db, faces)
-        : new Set<string>();
+        : new Map<string, never>();
       if (options.incremental) {
         await rememberAndRecord(parsed.map((item) => item.entry.relativePath), keeping);
       }
@@ -815,7 +815,7 @@ async function runIndexCounted(
         };
         const fileOptions: FileToPopulate['options'] = {
           ...populateOptions,
-          face: { text: faces.get(entry.relativePath) ?? faceOf(result), keepsLinks: keeping.has(entry.relativePath) },
+          face: { text: faces.get(entry.relativePath) ?? faceOf(result), keepsLinks: keeping.get(entry.relativePath) },
           replacesMtime: rows.get(entry.relativePath)?.mtime,
           // Its own edges go in only once every file is written.
           ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),

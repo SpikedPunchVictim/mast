@@ -9,6 +9,9 @@ import { configFor, editFile, expectGraphEqualsFullIndex, indexFull, makeProject
 const records = (name: string): { edges: []; starReExports: []; imports: { module: string; symbols: string[]; isExternal: boolean; resolvedPath: null }[] } =>
   ({ edges: [], starReExports: [], imports: [{ module: name, symbols: [], isExternal: true, resolvedPath: null }] });
 
+/** `text` in a file with a class whose parent is new with each `n`, which has every user of the file linked again. */
+const withParent = (n: number, text: string): string => `class Base${String(n)} {}\nexport class Own extends Base${String(n)} {}\n${text}`;
+
 describe('records kept between runs', () => {
   it('are given back for the content they were read from, and for no other', () => {
     const kept = createKeptRecords(100);
@@ -59,20 +62,20 @@ describe('a run given the records of the runs before it', () => {
     dir = makeProject('kept-records');
     kept = createKeptRecords(1_000_000);
     writeFiles(dir, {
-      'src/a.ts': 'export function first(): void {}\n',
+      'src/a.ts': withParent(1, 'export function first(): void {}\n'),
       'src/barrel.ts': `export * from './a.js';\nexport { second } from './late.js';\n`,
       'src/late/index.ts': 'export function second(): void {}\n',
       'src/zuse.ts': `import { first, added, second } from './barrel.js';\nexport function use(): void { first(); added(); second(); }\n`,
     });
     await indexFull(dir);
-    // `first` changes, so that the barrel has to be linked again, and is parsed for it.
-    editFile(dir, 'src/a.ts', 'export function first(): number { return 1; }\nexport function added(): void {}\n');
+    // The barrel has to be linked again, and is parsed for it.
+    editFile(dir, 'src/a.ts', withParent(2, 'export function first(): number { return 1; }\nexport function added(): void {}\n'));
     await run();
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it('does not parse an unchanged barrel again', async () => {
-    editFile(dir, 'src/a.ts', 'export function first(): void {}\nexport function other(): void {}\n');
+    editFile(dir, 'src/a.ts', withParent(3, 'export function first(): void {}\nexport function other(): void {}\n'));
 
     await run();
 
@@ -82,7 +85,7 @@ describe('a run given the records of the runs before it', () => {
   });
 
   it('parses a barrel that was edited', async () => {
-    editFile(dir, 'src/a.ts', 'export function first(): void {}\nexport function other(): void {}\n');
+    editFile(dir, 'src/a.ts', withParent(3, 'export function first(): void {}\nexport function other(): void {}\n'));
     editFile(dir, 'src/barrel.ts', `export { first } from './a.js';\n`);
 
     await run();
@@ -95,7 +98,7 @@ describe('a run given the records of the runs before it', () => {
     ['added', (): void => { writeFiles(dir, { 'src/late.ts': 'export function second(): void {}\n' }); }],
     ['deleted', (): void => { rmSync(join(dir, 'src/late'), { recursive: true }); }],
   ])('parses it again when a file is %s, which can change where its imports point', async (_, change) => {
-    editFile(dir, 'src/a.ts', 'export function first(): void {}\n');
+    editFile(dir, 'src/a.ts', withParent(3, 'export function first(): void {}\n'));
     change();
 
     await run();
@@ -107,7 +110,7 @@ describe('a run given the records of the runs before it', () => {
   it('parses it again when another process has indexed the new file already', async () => {
     writeFiles(dir, { 'src/late.ts': 'export function second(): void {}\n' });
     await runIndex(configFor(dir), { incremental: true });
-    editFile(dir, 'src/a.ts', 'export function first(): void {}\n');
+    editFile(dir, 'src/a.ts', withParent(3, 'export function first(): void {}\n'));
 
     await run();
 

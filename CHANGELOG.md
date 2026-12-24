@@ -22,6 +22,11 @@ index no longer keeps a second copy of your source.
   commits that was 68% of the edits to files others use on VS Code, and 58% on n8n. After editing a VS Code file that 1,120
   others use and then a second one, "who calls this?" takes 2.1 to 2.2 s, from 3.2 to 3.3 s, and no
   longer leaves files that name the function unlinked, where it left 251. The index is 0.5% larger.
+- **An edit that other files can see makes only the files that use what changed be linked again.** Before,
+  it was every file that used the edited one. Changing the signature of a method in a VS Code file that 1,120 others use
+  takes 3.5 to 4.7 s to index if few call it and 6.8 to 8.9 s if many do, from 29 to 38 s. "Who calls this?" about
+  another method of that file, asked straight after, finds all 474 callers, where it found 97 and said
+  278 files were left. Renaming or removing a member of a class is no faster yet.
 - **`mast serve` no longer watches files in a git repository.** Each question first compares the files
   on disk with the index and indexes what changed, so an idle session holds no watcher and uses no CPU,
   however many worktrees or sessions are open. Pass `--watch` to get the watcher back in the main

@@ -416,9 +416,10 @@ CREATE TABLE IF NOT EXISTS chain_reads (
 );
 
 CREATE TABLE IF NOT EXISTS file_faces (
-  -- Hashes of what other files can see of the file: its declarations, what they are made
-  -- of, and what it re-exports. Not bodies or lines (§10.3.1, "A re-written file that looks
-  -- the same to others"). No row for a file an older mast indexed.
+  -- `2:`, then hashes of what other files can see of the file: its declarations, what they are
+  -- made of, and what it re-exports, each after a hash of the name it is about. Not bodies or
+  -- lines (§10.3.1, "A re-written file, all or part of which looks the same to others").
+  -- No row for a file an older mast indexed.
   file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
   face     TEXT NOT NULL
 );
@@ -3859,8 +3860,8 @@ write that follows waits at most 200 ms for another writer, as the re-write
 itself does (§7.6); if one loses that wait the work stops, the tool still
 answers, and the files stay recorded.
 
-**A re-written file that looks the same to others.** Re-writing a file deletes the rows
-others point at. If everything other files could see of it is still there (each
+**A re-written file, all or part of which looks the same to others.** Re-writing a file deletes
+the rows others point at. If everything other files could see of it is still there (each
 declaration with its kind, export flag and declaration hash, the edges that say what it is
 made of, and what the file re-exports), the edges, chain reads and star rows they hold into it are
 put back in the same transaction, by the kind and name of what they point at, and their
@@ -3868,7 +3869,14 @@ files are not resolved again. Something added does not prevent this: a file that
 reach the new name is found by the name. The comparison reads the text of the file only,
 never which file a specifier leads to, so such a file is to others what a file that was not
 written is, and the rules here apply to it as to one. It is not done for a file whose own edges an
-earlier run left undone, nor for one with no `file_faces` row.
+earlier run left undone, nor for one with no `file_faces` row or one in another layout.
+
+If some of it changed, the same is done for the declarations that did not, and only the files
+with a reference to one that did are resolved again: an edge, a chain read, or a stored type of a
+member, a constant or its maker. A member changes with the class or namespace around it. A changed
+parent, `implements` or re-export counts as a change to all of the file, because the row a file
+points at is then not always the name it went through: a caller of `b` from `export { a as b }`
+points at `a`.
 
 Two more cases apply when a file is added. A relative `export *` that matched no
 indexed file is recorded in `star_reexport_unresolved`, and the barrels recorded

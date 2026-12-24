@@ -124,6 +124,15 @@ describe('the links into a file that is written again', () => {
       await expectGraphEqualsFullIndex(dir);
     });
 
+    it('are made again when the stored face is laid out as it was before it held names', async () => {
+      // As long as two entries of today, which name nothing the file declares.
+      await db.updateTable('file_faces').set({ face: '0123456789ab'.repeat(3) }).where('file_id', 'in', db.selectFrom('files').select('id').where('path', '=', 'src/m.ts')).execute();
+
+      const result = await runIndex(configFor(dir), { incremental: true });
+
+      expect(result.filesReResolved).toBe(3);
+    });
+
     it('are kept when the files that hold them are written in the same run', async () => {
       editFile(dir, 'src/direct.ts', CALLERS['src/direct.ts'].replace('fn(); new', 'new'));
       editFile(dir, 'src/barrel.ts', `export { fn, Box as Crate } from './m.js';\n`);
