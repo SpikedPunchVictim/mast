@@ -31,6 +31,35 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
 | Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
+## 2026-12-24, T-21
+
+### X-21 — Keeping the links into a file whose outward face did not change — open, prototype only
+- **Idea.** Re-writing a file deletes the links into it, so every file that holds one is linked again. When
+  everything other files can see of it (declarations, what they are made of, re-exports; not bodies or
+  lines) is still there, put the links back by kind and name, as D326 does for stored types, and queue
+  nobody. A new table `file_faces` holds a hash per outward fact; an index without it behaves as before.
+- **Not the idea rejected in June** (keeping row ids), though it has the same aim. `--checker` results, one
+  reason then, are now cleared by every write.
+- **How often it applies** (`spikes/s20-keep-links/face.mjs`, last 60 commits, edits to files others link to).
+  vscode 71 of 104 edits, 63% of the files that would be linked again; n8n 94 of 163, and 57%.
+- **A narrower name filter would not help.** Of 371 waiting files with `basename` in their text, 289 call it.
+- **One edit to `resources.ts`, command line, one run each.** 26.6 s and 1,188 files linked again without, 2.6 s and
+  38 with. The two graphs are equal, 500,654 links.
+- **`resources.ts`, then `agentService.ts`, then who calls `ExtUri.basename`** (`pair3.mjs`, same build with the change
+  off and on, two runs each in turns, load 4 to 5). 3.06 and 2.87 s with 245 files naming it unlinked; 1.31 and
+  1.41 s with none. Server memory 1,304 and 1,277 MB; 760 and 767 MB.
+- **First try had no effect in the server.** After an interrupted run, the check for changed classes ran before
+  the file's own types were back, took all of them for dropped, and queued about 1,000 files. Linking such a
+  file in the first pass fixes it. Today's code has the same order, hidden because those files are queued anyway.
+- **Accuracy.** `eval-suite/replay-check.mjs` with the prototype, real commits indexed one at a time and then compared with
+  a full index: mast 100 commits, 13,718 rows; n8n 60, 481,178 rows; vscode 40, 1,689,210 rows. No difference in
+  any. `spikes/s20-keep-links/attack.mjs`, 21 edits made to turn a kept link wrong: all equal to a full index,
+  10 of them edits that do change the caller's answer.
+- **Tests.** 25 fail with the prototype. The two looked at expect links to be dropped, or the new table to be listed;
+  most of the others use a body edit to put files on the waiting list. Each is to be read before this ships.
+- **Not tested.** Edits arriving while a run is linking, beyond the pair above; an index built before the change.
+- **Cost.** Index 0.5% larger on vscode; one full index took 113 s, from 110 s.
+
 ## 2026-12-23, T-21
 
 ### X-20 — The benchmark again, after T-19 to T-23 — faster everywhere
