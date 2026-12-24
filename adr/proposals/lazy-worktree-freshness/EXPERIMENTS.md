@@ -1,0 +1,135 @@
+# ADR 024 — experiment log
+
+What was tried to make mast faster, newest first, whether or not it was kept. `TASKS.md` says what was
+decided and `EVAL.md` lists the scripts; this file is where to look before trying something again.
+
+**An entry gives** the question, the setup (build, repository, runs, load), the numbers, and the verdict:
+*kept*, *dropped*, *no effect*, or *open*. Add it when the result is read, not at the end of the work.
+
+**Reading the numbers.** "Load" is the machine's load average on 12 cores. Above about 10, compare only
+runs made at the same time or alternating, and prefer CPU time to elapsed time. "After an edit" means:
+start `mast serve` on a copy of a clean vscode index, append a function to `agentService.ts`, ask at once
+who calls `ExtUri.basename`, and repeat. `7.4/0` is 7.4 s with 0 files naming the symbol left unlinked.
+The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how to call it.
+
+## Tried and not worth trying again
+
+| Idea | What happened | Where |
+|---|---|---|
+| Copying the log back less often, or never (`wal_autocheckpoint`) | Commits get cheaper and the run does not: the work moves to closing the database. Four tests, on 940 vscode files, n8n and vscode | s04, s06, s08, X-09 |
+| A larger database cache in the server | Looked like 9.6 s against 14 s until the runs were taken in turns; then no better | s08 |
+| No full-text merging at commit | Commits 4.8 to 2.9 s, CPU of the run unchanged | s08 |
+| One commit for several files, inside a server | Unsafe: a question in the same process waits for the event loop the writer needs | T-5e |
+| Keeping symbol ids when a file is rewritten | Would spare at most 363 of 1,964 files. Rejected three times | s04 |
+| Freshness through `git status` | 2 to 7 times slower than mast's own walk | s01 |
+| `core.fsmonitor` | Starts one daemon per checkout, which is what this work removes | s01 |
+| A parse cache on disk shared by worktrees | Not built: cannot help changed files, and threads help both | s06 |
+| More than 4 parsing threads | 6 is faster on some sets; 4 is the limit so that many worktrees do not take the machine | s06 |
+| An index on names that covers every column | As fast as the plain one, 14.0 MB instead of 2.4 MB | s11 |
+| Linking 64 parsed files in one timed slice | Parsed files are thrown away when the slice ends early: up to 124 s of CPU against 58 s | s10 |
+| TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
+
+## 2026-12-23, T-21
+
+### X-12 — Would another local database suit mast better? — no, by reasoning; not benchmarked
+- **Needs.** Many tiny lookups, small frequent writes, text search, several processes on one file, no server.
+- **Measured here.** Common lookups take 3 to 7 microseconds. SQL was 1.15 s of a 2.56 s question after an edit
+  (X-07), so an instant database would save under half of it.
+- **From general knowledge, not tested.** DuckDB is built for scans and not for several writing processes; LMDB
+  and RocksDB have no queries or text search; Tantivy would be a second store that can disagree with the first
+  after a crash (ADR 006 is why there is one). The spec records that SQLite replaced KuzuDB.
+- **Look again if** questions start following long call chains, or repositories are many times vscode's size. Try
+  the graph in memory with SQLite on disk first.
+
+### X-11 — Fewer commits: files grouped when written and when linked — open, promising
+- **Found by** sampling a full n8n index: the main thread was in `pwrite` for 34% of samples and `fsync` for 10%.
+  A file is one commit when written; when linked there is no transaction, so each insert and delete is one.
+- **Setup.** A throwaway build of ef8a2d1. Writing: one commit for each batch of 16 files, a savepoint for each
+  file. Linking: one commit for each file, or for each batch of 16.
+- **nest, full index**, two rounds, load rising to 23, user CPU: as it is 5.6 and 6.0 s; linking by file 6.1 and
+  6.0; linking by batch 5.7 and 5.9; writing by batch 5.3 and 5.5; both by batch 5.1 and 4.2.
+- **n8n, full index**, one run side by side: 82.5 s as it is and 73.9 s with both by batch; system time 37.9 and
+  32.3 s; user CPU 70.7 and 70.0 s; peak memory 1,064 and 1,177 MB. All graphs are equal.
+- **Before building.** Writing by batch is unsafe inside a server (T-5e). Linking by batch holds SQLite's write
+  lock for longer, so the effect on a question that refreshes one file meanwhile has to be checked.
+
+### X-10 — A larger cache, or memory-mapping, for a full `mast index` — dropped, no effect
+- **Question.** A full n8n index uses 37 to 57 s of system time. Is it SQLite reading pages back through its
+  default cache of 16 MB? s08 had answered for the server only; E1-AB in `FINDINGS.md` found about 2%.
+- **Setup.** Build ef8a2d1, three full indexes side by side, load about 16, the existing `mast index` flags.
+- **Result.** Default 153.5 s, system 56.9 s, peak 817 MB. `--cache-size-mib 256`: 159.3 s, 59.3 s, 1,265 MB.
+  `--mmap-size-mib 1024`: 145.5 s, 57.1 s, 976 MB. All three graphs are equal.
+- **Verdict.** System time did not move, so it comes from something else.
+
+### X-09 — A larger SQLite log before it is copied back (`wal_autocheckpoint`) — dropped, no effect
+- **Question.** Commits are 0.14 to 0.2 s of a question after an edit. SQLite copies its log into the
+  database after every 1,000 pages (4 MB), inside whichever commit crosses that. Would less often be faster?
+- **This was a repeat.** s04, s06 and s08 had each tested it with the same answer, and only ADR 013, which
+  calls it untried, was read first. That is why this log exists.
+- **nest, full index**, three runs each, load 17 to 21, user CPU: 4.6 to 5.1 s at 1,000 pages, 4.4 to 5.6 s
+  at 4,000, 4.4 to 5.8 s at 16,000. No effect; its database is small.
+- **n8n, full index**, side by side, one run each: 99.7 s at 1,000 pages and 96.8 s at 16,000; user CPU 76.7
+  and 78.4 s, system 39.3 and 37.0 s. The graphs are equal.
+- **vscode, after an edit**, alternating, load 17 falling to 9: at 1,000 pages 6.2 3.6 3.2 and 4.8 2.9 2.6 s; at
+  16,000 pages 4.5 2.8 2.4 and 4.2 3.3 4.2 s. All with 0 left unlinked. The ranges overlap.
+- **Verdict.** 3% on one pair is within the noise, and the log would grow from 4 to 64 MB for each index.
+
+### X-08 — Faster full-text deletes on the first edit — dropped
+0.4 s of the first question on vscode. The delete already goes by row range, so what is left is reading
+those rows from disk once per session. Nothing to gain by changing the query.
+
+### X-07 — Where a question after an edit spends its time now — informs what is next
+Build ef8a2d1, vscode, third edit, load about 20. 28,836 queries, 1.15 s of SQL in 2.56 s. The largest: commits
+215 ms, edge inserts 155, edge deletes 147, import inserts 82, chain-read inserts 75, member-type deletes 57.
+The CPU profile is flat. Repeated lookups are no longer the cost; writing is.
+
+### X-06 — Copying the syntax tree into plain objects — kept
+Extraction takes less than half the time, with identical output for 27,476 files. Numbers and the one known
+difference are in `spikes/s13-copied-tree/RESULTS.md`. Answers after an edit, build before and after,
+alternating, load 16 to 18: before 11.0/10 13.3/0 8.0/0 and 7.4/10 7.7/10 15.9/0; after 9.1/10 5.3/0 4.4/0 and
+10.8/10 8.1/10 9.7/0. The ranges overlap, so elapsed time does not settle it. Later runs of the new build alone:
+5.6/0 3.7/0 3.0/0 and 5.1/0 3.0/0 3.1/0.
+
+### X-05 — One tokenizer per process — kept
+The tokenizer package builds a new one for each count. 304 texts: 7,814 ms before and 601 ms after, no count
+different. Every tool answer saves at least 24 ms.
+
+### X-04 — Not counting every chunk on each run — kept
+0.17 to 0.25 s of each question on vscode. An incremental run now adjusts the stored number, and status counts
+the table. After four edits and an incremental run the stored number was 239,241, equal to the table.
+
+### X-03 — Remembering lookups within one locked batch — kept
+Queries for one question went from 68,174 to 29,860 and process CPU from 2.7 to 2.1 s. The memory is emptied
+when a batch ends, since another process may write between batches. vscode after four undone edits equalled
+the index before them: 500,654 edges, 128,838 imports, 104 star rows, 194,962 symbols, 0 different.
+
+### X-02 — Reading class parents only for the files touched — kept
+Replaced reading every parent edge in the graph, and made the index added for that read unnecessary, so it
+was removed before any release. `whole-table-reads.test.ts` fails if a query scans a table again.
+
+### X-01 — What extraction spends its time on — led to X-06
+1.7 to 2.2 ms per KB whatever the size of the file, so nothing in it grows faster than the file. Parsing is
+0.078 ms per KB. Calls into the tree-sitter binding were 30 to 33% of the CPU and garbage collection 23%.
+
+## Before this log
+
+| What was tried | Result | Verdict | Where |
+|---|---|---|---|
+| Copying the main checkout's index into a new worktree | Same graph as a full index on n8n and vscode | kept | s08, s10 |
+| Reading each node through the binding once | vscode extraction 22.6 to 13.0 s | kept, replaced by X-06 | s04 |
+| Letting the question choose which files to link | 40 of 40 and 31 of 31 symbols right; median 0.87 s on n8n | kept | s05, s07 |
+| Compiling each SQL text once | n8n changed files about 15 to 13 s | kept | s06 |
+| Parsing in four threads | n8n catch-up 46.9 to 23.7 s with the row above; peak memory 1.46 to 1.92 GB | kept | s06 |
+| Taking file hashes from git for a new worktree | 13,985 n8n files: 0.9 to 1.4 s from git, 25 to 26 s reading them; all hashes agree | kept | s08 |
+| Answering a search before linking | Kept, though it did not meet the 10 s limit alone | kept | s09 |
+| Preparing recent worktrees in the background | First question on n8n from refused at 10 s to 0.9 and 1.1 s | kept | s10 |
+| An index on declaration names | One word 52 to 13 ms, first read 1,206 to 17 ms | kept | s11 |
+| Walking the tree once per question | n8n median about 0.65 to 0.41 s | kept | s11 |
+| Letting a search interrupt linking (T-19) | vscode slowest search 7.0 to 1.6 s; the callers question after it takes longer | kept | `TASKS.md` |
+| Keeping parsed records of files that re-export (T-20) | 0.96 s of parsing saved per edit | kept | `TASKS.md` |
+| TypeScript 7 behind `--checker` | n8n 94 to 103 s down to 41 to 44 s | kept | s12, ADR 025 |
+
+**Profiling trap.** `node --cpu-prof` can hang the extraction threads as they start (s10). Profile the main
+thread through the inspector instead, as `profmain.mjs` does.
+
+Experiments older than ADR 024 are in `FINDINGS.md`, which lists the refuted hypotheses.
