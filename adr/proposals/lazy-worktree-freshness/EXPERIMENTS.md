@@ -33,6 +33,18 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
+### X-22 — Linking only the files that use what changed — promising, not built
+
+- **Question.** When an edit does change what others see, every file with a link into it is linked again. How many of
+  them have a link to the declaration that changed, or to its class or another member of it?
+- **How.** `spikes/s21-changed-names/changed-names.mjs`, last 60 commits, links as in the index of the newest one.
+- **Result.** vscode: 33 such edits, 610 files linked again, 97 of them use what changed. n8n: 69 edits, 418
+  files, 228. For `languages.ts` on vscode it is 2 of 123.
+- **What this does not show.** These are upper bounds on the saving. A name that was removed or renamed is gone from the newest index,
+  so its users are not counted. Nor are files that only read the declaration on the way to
+  another one (`chain_reads`), or that reach it through a parent class. A build has to link those too.
+- **Next.** Count those as well, then try it against the 38 edits of X-21 and the replays.
+
 ### X-21 — Keeping the links into a file whose outward face did not change — shipped 2026-12-24 as T-25
 - **Idea.** Re-writing a file deletes the links into it, so every file that holds one is linked again. When
   everything other files can see of it (declarations, what they are made of, re-exports; not bodies or
@@ -71,6 +83,8 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   and 1,415 files for those two edits undone.
 - **The final code, replayed.** The same commits, faces compared too: mast 14,011 rows, n8n 495,163, vscode
   1,700,996. No difference.
+- **An index built before the change** (nest) opens without a rebuild. The first edit to a file with 120 users linked
+  them again and stored its face; the second linked none, 603 ms and 80 ms. The result equals a full index.
 - **The final code, generated edits.** 201 random edit sequences (`MAST_GENERATED_SEEDS=100-300`) equal a full index.
 - **Cost.** Index 0.5% larger on vscode; one full index took 113 s, from 110 s.
 
