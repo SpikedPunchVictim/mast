@@ -123,7 +123,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
   // refreshes.
   if (options.reindex === true) {
     const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
-    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true }));
+    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
     try {
       const result = await reindex(config);
       warn(

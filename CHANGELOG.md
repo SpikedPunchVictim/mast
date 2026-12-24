@@ -27,6 +27,8 @@ index no longer keeps a second copy of your source.
   TypeScript 5. On n8n the pass takes 41 to 44 s, from 94 to 103 s. The compiler is a program built for
   each platform; where there is none, `--checker` says so and exits 1, and everything else works.
   `peak_rss_mb` does not count the compiler's process.
+- **The first `mast index` of a repository is about a fifth faster**: on n8n 41 s, from 48 to 55 s. It saves
+  16 files at a time. A file that cannot be saved still costs only itself.
 - **Extracting a file takes less than half the time.** The syntax tree is copied once into plain
   objects instead of being read through the parser's binding. The output is the same for all of nest and
   n8n and a third of VS Code. A full index of nest uses about 30% less CPU and 14% less memory.

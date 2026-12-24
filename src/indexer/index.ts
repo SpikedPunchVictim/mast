@@ -16,6 +16,9 @@ import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js'
 import { openDatabase, readPragmaValue, type Db, type OpenDatabaseOptions } from '../graph/db.js';
 import {
   populateFile,
+  populateFiles,
+  inOneCommit,
+  type FileToPopulate,
   insertGraphEdges,
   removeDeletedFiles,
   removeCheckerResults,
@@ -203,6 +206,13 @@ export interface IndexOptions {
    * null extracts everything on this thread. Not used with `extractFileFn`.
    */
   readonly parallelExtractor?: ParallelExtractor | null;
+  /**
+   * Commits each batch of files as one when it builds an index from scratch,
+   * which is faster (T-5e). Only for a process that does nothing else with the
+   * index, so never inside a server. Over a finished index it has no effect:
+   * another process may be answering from that one, and refreshing files in it.
+   */
+  readonly oneCommitPerBatch?: boolean;
   /**
    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
    * reads (`isFileUnchanged`, a full run's final `chunkCount()`) and, via
@@ -435,6 +445,7 @@ async function runIndexCounted(
   // would be skipped as unchanged and never reach the edge pass (D137).
   const overFinishedIndex = stamp.kind === 'current';
   const options: IndexOptions = overFinishedIndex ? requested : { ...requested, incremental: false };
+  const oneCommitPerBatch = requested.oneCommitPerBatch === true && !overFinishedIndex;
 
   const lockOptions = {
     // The same 5 s in all, asked often: a server finishing its waiting files
@@ -778,30 +789,42 @@ async function runIndexCounted(
       if (options.incremental) {
         await rememberAndRecord(parsed.map((item) => item.entry.relativePath));
       }
-      for (const { entry, result, stamp } of parsed) {
+      const toWrite = parsed.map(({ entry, result, stamp }) => {
         // `stamp` is the PRE-parse stamp captured in the parse loop above
         // (F12 invariant 1) — carried through untouched, NOT re-stat'd here.
         // Re-statting at this point (the prior ordering) is exactly the bug:
         // it reads disk state AFTER doExtract already read the content, so a
         // concurrent edit landing in between gets stamped as newer-than-content.
+        const data: FileToPopulate['data'] = {
+          filePath: entry.relativePath,
+          language: result.language,
+          mtime: stamp.mtime,
+          ctime: stamp.ctime,
+          size: result.size,
+          contentHash: result.contentHash,
+          chunks: result.chunks,
+          imports: result.imports,
+          symbols: result.symbols,
+          identifierRows: result.identifierRows,
+        };
+        const fileOptions: FileToPopulate['options'] = {
+          ...populateOptions,
+          replacesMtime: rows.get(entry.relativePath)?.mtime,
+          // Its own edges go in only once every file is written.
+          ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
+        };
+        return { entry, result, data, options: fileOptions };
+      });
+      // When one file fails, none of the batch is stored, and the loop below
+      // writes each by itself. That names the one that failed and keeps the rest,
+      // so the error is reported there and not here.
+      const together = oneCommitPerBatch
+        ? await populateFiles(db, toWrite, options.writeSpans).catch(() => undefined)
+        : undefined;
+      for (const [i, { entry, result, data, options: fileOptions }] of toWrite.entries()) {
         try {
-          const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } = await populateFile(db, {
-            filePath: entry.relativePath,
-            language: result.language,
-            mtime: stamp.mtime,
-            ctime: stamp.ctime,
-            size: result.size,
-            contentHash: result.contentHash,
-            chunks: result.chunks,
-            imports: result.imports,
-            symbols: result.symbols,
-            identifierRows: result.identifierRows,
-          }, {
-            ...populateOptions,
-            replacesMtime: rows.get(entry.relativePath)?.mtime,
-            // Its own edges go in only once every file is written.
-            ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
-          });
+          const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } =
+            together?.[i] ?? await populateFile(db, data, fileOptions);
           if (!written) {
             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
             // rejected this write: some other writer — a concurrent JIT
@@ -946,7 +969,11 @@ async function runIndexCounted(
     edgeRepairsPending = repaired.pending;
     filesReResolved = repaired.filesReResolved;
   } else {
-    await insertGraphEdges(db, edgeData, inLock);
+    if (oneCommitPerBatch) {
+      await db.connection().execute((conn) => insertGraphEdges(conn, edgeData, (work) => inLock(() => inOneCommit(conn, work))));
+    } else {
+      await insertGraphEdges(db, edgeData, inLock);
+    }
     // A file this run failed on stays recorded: the edges it held into the others are gone.
     await inLock(() => clearEdgeRepairsPending(db, edgeData.map((file) => file.filePath)));
   }

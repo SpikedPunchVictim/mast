@@ -32,6 +32,19 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-23, T-21
 
+### X-16 — One commit for a batch of files, as built for `mast index` (T-5e) — kept
+- **Why.** X-11 found it with a throwaway build, in runs side by side; X-15 then showed that such runs hide elapsed
+  time. This is the built change against the build before it (`f82e4ac`), in turns, with `spikes/s17-one-commit-per-batch/turns.sh`.
+- **What differs from X-11.** Only a build with no finished index under it is grouped, writing and linking alike. There
+  is no savepoint for each file: when one fails, the batch is undone and each of its files written by itself.
+- **nest, full index**, four each, order a b b a a b b a, load about 8, a large deletion running throughout: 3.6, 3.6, 3.7,
+  3.5 s before; 2.6, 2.9, 3.2, 2.9 s after. System time 1.7 to 1.8 s and 1.2 to 1.5 s.
+- **n8n, full index**, two each, order a b b a, load about 6: 48.0 and 54.7 s before; 41.2 and 40.8 s after. System time
+  19.3 and 23.9 s; 14.9 and 16.2 s. User CPU 59.5 and 61.3 s; 56.6 and 57.7 s. Peak memory 1,125 and 1,246 MB; 1,032
+  and 1,313 MB.
+- **Graphs** are equal on both.
+- **Not measured.** vscode; writing and linking apart; a full run over a finished index, which is not grouped.
+
 ### X-15 — The text index reading `chunks`, in the whole of mast (T-22) — smaller, not faster
 - **Why.** X-14 found it on bare tables; this is the built change against the build before it (`ef8a2d1`).
 - **Size of `graph.db`.** nest 19.1 to 15.8 MB, n8n 462.7 to 368.8 MB, vscode 1,449 to 1,175 MB: 17 to 20% less.

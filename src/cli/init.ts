@@ -73,7 +73,7 @@ export function registerInitCommand(program: Command): void {
       process.stdout.write(`Initialised ${config.resolved_state_dir}\n`);
 
       if (opts.index) {
-        const result = await runIndex(config, { incremental: false });
+        const result = await runIndex(config, { incremental: false, oneCommitPerBatch: true });
         process.stdout.write(
           `Indexed ${result.filesIndexed} files, ${result.chunksAdded} chunks in ${result.durationMs}ms` +
           (result.parseErrors > 0 ? ` (${result.parseErrors} parse errors — check stderr)` : '') +

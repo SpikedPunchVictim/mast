@@ -376,24 +376,80 @@ export async function populateFile(
   data: Omit<FileIndexData, 'edges'>,
   options: PopulateFileOptions = {},
 ): Promise<PopulateFileResult> {
+  return inImmediateTransaction(db, options.spans, (conn) => writeFileAndMarks(conn, data, options));
+}
+
+/** One file for {@link populateFiles}. */
+export interface FileToPopulate {
+  readonly data: Omit<FileIndexData, 'edges'>;
+  readonly options: PopulateFileOptions;
+}
+
+/**
+ * {@link populateFile} for several files in one transaction: all are stored, or
+ * this throws and none is. The results are in the order of `files`.
+ *
+ * For a process that does nothing else with the index (T-5e). It keeps every
+ * other user of `db` waiting until the last file is in, and SQLite's write lock
+ * for as long, which a refresh for a question would not wait out.
+ */
+export async function populateFiles(db: Db, files: readonly FileToPopulate[], spans?: WriteSpansMs): Promise<PopulateFileResult[]> {
+  return inImmediateTransaction(db, spans, async (conn) => {
+    const results: PopulateFileResult[] = [];
+    for (const { data, options } of files) results.push(await writeFileAndMarks(conn, data, options));
+    return results;
+  });
+}
+
+/**
+ * Commits what `work` writes through `conn` as one, or none of it. `conn` must
+ * be a connection held alone (`db.connection()`), and `work` must use no other.
+ */
+export async function inOneCommit<T>(conn: Db, work: () => Promise<T>): Promise<T> {
+  await sql`begin immediate`.execute(conn);
+  try {
+    const result = await work();
+    await sql`commit`.execute(conn);
+    return result;
+  } catch (err) {
+    await sql`rollback`.execute(conn);
+    throw err;
+  }
+}
+
+async function writeFileAndMarks(
+  conn: Db,
+  data: Omit<FileIndexData, 'edges'>,
+  options: PopulateFileOptions,
+): Promise<PopulateFileResult> {
+  const result = await writePopulatedFileRows(conn, data, options);
+  if (result.written && options.pendingEdgeRepairs !== undefined) {
+    await markEdgeRepairsPending(conn, options.pendingEdgeRepairs);
+    await markUnannounced(conn, data.filePath);
+  }
+  return result;
+}
+
+/** Runs `work` as {@link populateFile} describes: `BEGIN IMMEDIATE`, on the connection alone. */
+async function inImmediateTransaction<T>(db: Db, spans: WriteSpansMs | undefined, work: (conn: Db) => Promise<T>): Promise<T> {
   // Stamped before `db.connection()` so the `txn` span includes the connection
   // checkout itself — Kysely serialises every acquisition on one
   // `ConnectionMutex` (see the doc comment above), so that wait is real.
-  const enteredAt = options.spans === undefined ? 0 : performance.now();
+  const enteredAt = spans === undefined ? 0 : performance.now();
 
   return db.connection().execute(async (conn) => {
-    if (options.spans !== undefined) options.spans.txn += performance.now() - enteredAt;
+    if (spans !== undefined) spans.txn += performance.now() - enteredAt;
 
     // The busy_timeout toggle must happen INSIDE this exclusive connection
     // window (see the doc comment above) so no unrelated statement on the
     // shared connection ever runs with the short value — pragmas are cheap
     // and synchronous, so bracketing the transaction with them costs nothing
     // measurable.
-    await timed(options.spans, 'txn', () =>
+    await timed(spans, 'txn', () =>
       sql.raw(`pragma busy_timeout = ${IMMEDIATE_WRITE_BUSY_TIMEOUT_MS}`).execute(conn));
 
     try {
-      await timed(options.spans, 'txn', () => sql`begin immediate`.execute(conn));
+      await timed(spans, 'txn', () => sql`begin immediate`.execute(conn));
     } catch (err) {
       // BEGIN IMMEDIATE itself lost the busy_timeout wait — no transaction
       // was ever opened, so there is nothing to roll back. Restore the
@@ -403,15 +459,11 @@ export async function populateFile(
     }
 
     try {
-      const result = await writePopulatedFileRows(conn, data, options);
-      if (result.written && options.pendingEdgeRepairs !== undefined) {
-        await markEdgeRepairsPending(conn, options.pendingEdgeRepairs);
-        await markUnannounced(conn, data.filePath);
-      }
+      const result = await work(conn);
       // Timed as its own region because this is where FTS5 actually writes its
       // segments — `fts5SyncMethod` runs at COMMIT (sqlite3.c:262278), not
       // inside the INSERT statements above.
-      await timed(options.spans, 'commit', () => sql`commit`.execute(conn));
+      await timed(spans, 'commit', () => sql`commit`.execute(conn));
       return result;
     } catch (err) {
       await sql`rollback`.execute(conn);
@@ -420,7 +472,7 @@ export async function populateFile(
       // Runs after both the commit and the rollback branches above — see the
       // doc comment's "checks out the underlying connection exclusively"
       // paragraph for why this must land before the connection is released.
-      await timed(options.spans, 'txn', () =>
+      await timed(spans, 'txn', () =>
         sql.raw(`pragma busy_timeout = ${DEFAULT_BUSY_TIMEOUT_MS}`).execute(conn));
     }
   });

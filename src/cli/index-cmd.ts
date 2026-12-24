@@ -208,6 +208,7 @@ export function registerIndexCommand(program: Command): void {
 
       const result = await runIndex(config, {
         incremental,
+        oneCommitPerBatch: true,
         onProgress,
         dbOptions,
         ...(writeSpans !== undefined ? { writeSpans } : {}),
