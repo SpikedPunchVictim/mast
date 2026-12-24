@@ -58,7 +58,7 @@ function fileData(filePath: string, mtime = 1_700_000_000, count = 5): Omit<File
 
 const ftsRows = async (db: Db, filePath: string): Promise<number> => {
   const r = await db
-    .selectFrom('chunk_fts')
+    .selectFrom('identifier_fts')
     .select((eb) => eb.fn.count<number>('chunk_id').as('c'))
     .where('file_path', '=', filePath)
     .executeTakeFirst();

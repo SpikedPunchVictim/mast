@@ -98,7 +98,7 @@ export async function removeCheckerResults(db: Db): Promise<CheckerResultCounts>
  * (`indexer/__tests__/write-failures.test.ts`) inject a chunk-store failure
  * with an in-memory fake — since the call happens INSIDE this function's own
  * `BEGIN IMMEDIATE` transaction, a rejection here still rolls back everything
- * else the transaction already wrote (symbols/imports/chunk_fts/identifier_fts),
+ * else the transaction already wrote (symbols/imports/chunks/identifier_fts),
  * proving the same atomicity the production (no-override) path gets from
  * writing straight to the shared `chunks` table. Structurally compatible with
  * `ChunkStore.replaceChunksForFile` (store/sqliteChunkStore.js) without this
@@ -445,10 +445,8 @@ interface FtsBlock {
  */
 const EMPTY_FTS_BLOCK: FtsBlock = { lo: 0, hi: -1 };
 
-type FtsTable = 'chunk_fts' | 'identifier_fts';
-
 /**
- * Reserves the next `rowCount` rowids in `table`.
+ * Reserves the next `rowCount` rowids in `identifier_fts`.
  *
  * SQLite assigns an unspecified rowid as `max(rowid) + 1`, so reserving is just
  * reading that maximum — `SEARCH ... INDEX 192:`, measured at 0.0008 ms on a
@@ -457,17 +455,18 @@ type FtsTable = 'chunk_fts' | 'identifier_fts';
  * (Deleting first would lower the maximum and hand back rowids the old block
  * still occupies.) Reserving early only ever leaves gaps, which cost nothing.
  */
-async function reserveFtsBlock(trx: Db, table: FtsTable, rowCount: number): Promise<FtsBlock> {
+async function reserveIdentifierBlock(trx: Db, rowCount: number): Promise<FtsBlock> {
   if (rowCount === 0) return EMPTY_FTS_BLOCK;
   const result = await sql<{ m: number | null }>`
-    SELECT max(rowid) AS m FROM ${sql.table(table)}
+    SELECT max(rowid) AS m FROM identifier_fts
   `.execute(trx);
   const lo = (result.rows[0]?.m ?? 0) + 1;
   return { lo, hi: lo + rowCount - 1 };
 }
 
 /**
- * Removes one file's rows from an FTS5 table, using its recorded rowid block.
+ * Removes one file's rows from `identifier_fts`, using its recorded rowid block.
+ * (`chunk_fts` needs none of this: triggers on `chunks` remove its rows.)
  *
  * Issued as one `WHERE rowid = ?` per row rather than a single
  * `WHERE rowid BETWEEN ? AND ?`, which looks equivalent and is not: FTS5
@@ -485,12 +484,10 @@ async function reserveFtsBlock(trx: Db, table: FtsTable, rowCount: number): Prom
  * branch that fires on no real input is worse than the branch it replaces.
  *
  * Raw SQL because `rowid` is a column Kysely's schema models only as an
- * insert-time hint; `sql.table` takes a literal from {@link FtsTable}, never
- * caller input.
+ * insert-time hint.
  */
-async function deleteFtsRowidBlock(
+async function deleteIdentifierBlock(
   trx: Db,
-  table: FtsTable,
   block: FtsBlock,
   filePath: string,
 ): Promise<void> {
@@ -500,11 +497,11 @@ async function deleteFtsRowidBlock(
     // Fall back to the scan this change exists to remove: slow, but correct,
     // and self-healing because the row is about to be rewritten with a block.
     // Never skipped — skipping would leave stale rows findable.
-    await sql`DELETE FROM ${sql.table(table)} WHERE file_path = ${filePath}`.execute(trx);
+    await sql`DELETE FROM identifier_fts WHERE file_path = ${filePath}`.execute(trx);
     return;
   }
   for (let rowid = block.lo; rowid <= block.hi; rowid++) {
-    await sql`DELETE FROM ${sql.table(table)} WHERE rowid = ${rowid}`.execute(trx);
+    await sql`DELETE FROM identifier_fts WHERE rowid = ${rowid}`.execute(trx);
   }
 }
 
@@ -536,21 +533,21 @@ async function writePopulatedFileRows(
   // the OLD block is still readable.
   const existing = await timed(spans, 'rest', () => trx
     .selectFrom('files')
-    .select(['id', 'mtime', 'chunk_fts_lo', 'chunk_fts_hi', 'ident_fts_lo', 'ident_fts_hi'])
+    .select(['id', 'mtime', 'ident_fts_lo', 'ident_fts_hi'])
     .where('path', '=', data.filePath)
     .executeTakeFirst());
 
   // Whether this file has rows in the index already, which a missing `files` row does not
-  // settle. `chunk_fts` and `identifier_fts` are FTS5 virtual tables: the cascade that
-  // removes `symbols`/`edges`/`imports` with the `files` row does not touch them, so an
+  // settle. `identifier_fts` is an FTS5 virtual table: the cascade that
+  // removes `symbols`/`edges`/`imports` with the `files` row does not touch it, so an
   // index written before D034 could hold a file's FTS rows with no `files` row at all —
-  // the hole `failed-file-retry.test.ts` heals. Their blocks live on the `files` row, so
-  // with no row the only way to find them is `deleteFtsRowidBlock`'s scan of the whole
+  // the hole `failed-file-retry.test.ts` heals. Their block lives on the `files` row, so
+  // with no row the only way to find them is `deleteIdentifierBlock`'s scan of the whole
   // table. `chunks` carries `file_path` on an index and survives the same cascade, so it
   // answers for the price of one lookup — but only while it still holds the file's OLD
   // rows, which is why this is read here and not at the delete below: the chunk write
   // between them replaces those rows, and after it every new file of a cold index would
-  // answer yes and scan `chunk_fts`.
+  // answer yes and scan `identifier_fts`.
   const hasStoredRows = existing !== undefined || (await timed(spans, 'rest', () => trx
     .selectFrom('chunks')
     .select('chunk_id')
@@ -572,11 +569,8 @@ async function writePopulatedFileRows(
   }
 
   // Reserved before the old rows are deleted, so the new block cannot overlap
-  // rows that are still present — see `reserveFtsBlock`. The two tables get
-  // different counts for the same file (markdown chunks produce no identifier
-  // rows), so they are reserved independently.
-  const chunkBlock = await timed(spans, 'rest', () => reserveFtsBlock(trx, 'chunk_fts', data.chunks.length));
-  const identBlock = await timed(spans, 'rest', () => reserveFtsBlock(trx, 'identifier_fts', data.identifierRows.length));
+  // rows that are still present — see `reserveIdentifierBlock`.
+  const identBlock = await timed(spans, 'rest', () => reserveIdentifierBlock(trx, data.identifierRows.length));
 
   // Before the delete below, whose cascade would take some of them uncounted.
   const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
@@ -596,8 +590,6 @@ async function writePopulatedFileRows(
         ctime: data.ctime ?? null,
         size: data.size ?? null,
         content_hash: data.contentHash ?? null,
-        chunk_fts_lo: chunkBlock.lo,
-        chunk_fts_hi: chunkBlock.hi,
         ident_fts_lo: identBlock.lo,
         ident_fts_hi: identBlock.hi,
         written_by: CURRENT_SCHEMA_VERSION,
@@ -726,22 +718,17 @@ async function writePopulatedFileRows(
   //
   // `hasStoredRows` rather than `existing !== undefined`: a file with no `files` row but
   // FTS rows of its own is exactly the hole above, and skipping the delete there left the
-  // old rows to be found beside the new ones — one chunk with two `chunk_fts` rows, which
+  // old rows to be found beside the new ones — one chunk with two rows, which
   // is the duplication D228 is about and which the dump could not see until D229 (D269).
-  // With no row the block is unknown, and `deleteFtsRowidBlock` falls back to the scan it
+  // With no row the block is unknown, and `deleteIdentifierBlock` falls back to the scan it
   // was written for.
   //
   // `skipFtsDeletes` is E1-FTS's arm G, retained because it is the instrument of
   // a completed experiment. It is unconditional and unsafe outside a cold build.
   if (options.skipFtsDeletes !== true && hasStoredRows) {
     await timed(spans, 'fts_del', async () => {
-      await deleteFtsRowidBlock(
-        trx, 'chunk_fts',
-        { lo: existing?.chunk_fts_lo ?? null, hi: existing?.chunk_fts_hi ?? null },
-        data.filePath,
-      );
-      await deleteFtsRowidBlock(
-        trx, 'identifier_fts',
+      await deleteIdentifierBlock(
+        trx,
         { lo: existing?.ident_fts_lo ?? null, hi: existing?.ident_fts_hi ?? null },
         data.filePath,
       );
@@ -751,21 +738,6 @@ async function writePopulatedFileRows(
   // Batch-insert all chunks in one statement instead of one INSERT per chunk
   // — further batched under the parameter ceiling, same as above.
   await timed(spans, 'fts_ins', async () => {
-    if (data.chunks.length > 0) {
-      // Explicit rowids, so the block recorded on `files` above is true by
-      // construction rather than inferred from SQLite's assignment order.
-      const chunkFtsRows = data.chunks.map((chunk, i) => ({
-        rowid: (chunkBlock.lo ?? 0) + i,
-        content: chunk.content,
-        symbol_name: chunk.symbol_name,
-        chunk_id: chunk.chunk_id,
-        file_path: data.filePath,
-      }));
-      for (const batch of chunkRowsForSqlite(chunkFtsRows)) {
-        await trx.insertInto('chunk_fts').values(batch).execute();
-      }
-    }
-
     if (data.identifierRows.length > 0) {
       const identifierFtsRows = data.identifierRows.map((row, i) => ({
         rowid: (identBlock.lo ?? 0) + i,
@@ -784,7 +756,7 @@ async function writePopulatedFileRows(
 
 /**
  * Default (production) chunk write, inline in `trx` — delete-then-insert by
- * `file_path`, same shape as the `chunk_fts` block above. Returns the count
+ * `file_path`, which the triggers on `chunks` follow in `chunk_fts`. Returns the count
  * of rows removed (§ `IndexResult.chunksRemoved`).
  */
 async function replaceChunksInline(
@@ -3537,22 +3509,17 @@ export async function removeDeletedFiles(db: Db, deletedPaths: readonly string[]
 
       // Read before `files` is deleted below — the row is the only record of
       // which rowids this file owns. A path with no `files` row yields no
-      // block, and `deleteFtsRowidBlock` then falls back to the scan, so a
+      // block, and `deleteIdentifierBlock` then falls back to the scan, so a
       // caller passing an unknown path still gets correct (if slow) cleanup.
       const block = await trx
         .selectFrom('files')
-        .select(['chunk_fts_lo', 'chunk_fts_hi', 'ident_fts_lo', 'ident_fts_hi'])
+        .select(['ident_fts_lo', 'ident_fts_hi'])
         .where('path', '=', filePath)
         .executeTakeFirst();
 
       await trx.deleteFrom('chunks').where('file_path', '=', filePath).execute();
-      await deleteFtsRowidBlock(
-        trx, 'chunk_fts',
-        { lo: block?.chunk_fts_lo ?? null, hi: block?.chunk_fts_hi ?? null },
-        filePath,
-      );
-      await deleteFtsRowidBlock(
-        trx, 'identifier_fts',
+      await deleteIdentifierBlock(
+        trx,
         { lo: block?.ident_fts_lo ?? null, hi: block?.ident_fts_hi ?? null },
         filePath,
       );

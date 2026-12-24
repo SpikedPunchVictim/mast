@@ -209,8 +209,8 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 `index.json` example:
 ```json
 {
-  "schema_version": "1.5.0",
-  "index_schema_version": "1.5.0",
+  "schema_version": "1.6.0",
+  "index_schema_version": "1.6.0",
   "index_mast_version": "0.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
@@ -460,17 +460,21 @@ CREATE TABLE IF NOT EXISTS imports (
                                  -- (since 1.4.0)
 );
 
--- FTS5 with built-in content: stores content directly alongside the index structures.
--- snippet() works without any external table. Indexing inserts/updates/deletes directly
--- on chunk_fts; no sync logic required. Content duplication vs the `chunks` table is
--- acceptable at monorepo scale (~1-2 GB of source) and eliminates a whole class of
--- consistency bugs.
+-- FTS5 with external content (since 1.6.0): the index holds the words, and reads the text
+-- and the other columns from the `chunks` row whose `id` is its rowid. Nothing writes to
+-- chunk_fts by name: triggers on `chunks` add and remove its rows, because FTS5 has to be
+-- given the OLD text of a row that goes and reports nothing when it gets another. A SELECT
+-- from chunk_fts without MATCH is answered from `chunks`, so it cannot show a difference;
+-- `INSERT INTO chunk_fts(chunk_fts, rank) VALUES('integrity-check', 1)` does.
 -- trigram tokenizer: substring matching for camelCase identifiers, prose, and partial
 -- queries. Used by mast_search BM25 ranking via bm25(chunk_fts) (returns negative scores).
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
   content,
   symbol_name UNINDEXED,   -- stored for retrieval; trigram on content already surfaces symbol names
   chunk_id    UNINDEXED,
+  file_path   UNINDEXED,
+  content       = 'chunks',
+  content_rowid = 'id',
   tokenize    = 'trigram'
 );
 
@@ -608,10 +612,7 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
    On success: run the two-pass walk and extract chunks with type, symbol, `is_exported`,
    and `declaration_hash` metadata.
 5. Write chunks to the `chunks` table. Delete and replace all existing chunks for the
-   same `file_path`. Update `chunk_fts`: `DELETE FROM chunk_fts WHERE chunk_id = ?`
-   for removed chunks, `INSERT INTO chunk_fts(content, symbol_name, chunk_id) VALUES
-   (?, ?, ?)` for new/changed chunks. No external table or trigger is needed — FTS5
-   built-in content handles everything. Multi-row inserts here (and for `symbols`,
+   same `file_path`. Triggers on `chunks` keep `chunk_fts` in step. Multi-row inserts here (and for `symbols`,
    `imports`, `identifier_fts`, and `edges`) are batched under SQLite's 32,766
    bound-parameter ceiling, batch-by-batch inside the same per-file transaction
    (`graph/sqliteBatch.ts`), so file size never caps how many chunks get indexed
@@ -837,7 +838,7 @@ whose mark is not this version's is treated as changed: an incremental run
 queues it and does not skip it as unchanged, and `measureFreshness` counts it
 under `changed`. The refresh on a read does not look at the mark.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.5.0"`). A
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.6.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -855,7 +856,10 @@ reader relies on the new ones. An old index stays readable in that case and is
 still wrong: a file is re-written only when it changes, so the rest keep what the
 old version stored. 1.4.0 is such a bump (repair relies on `reexport_aliases`
 rows, D112; `mast_signature` on `imports.aliases`). 1.5.0 is another: a `files` row
-without a content hash cannot be compared with the file.
+without a content hash cannot be compared with the file. 1.6.0 changes the tables
+themselves: `chunk_fts` reads its text from `chunks`. Until such an index is rebuilt,
+`openDatabase` puts temporary triggers on the old tables, so that a read that refreshes
+one file keeps them right.
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -1139,8 +1143,8 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.5.0
-index_schema_version: 1.5.0
+schema_version: 1.6.0
+index_schema_version: 1.6.0
 index_mast_version: 0.6.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
@@ -2222,7 +2226,7 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.5.0",
+  "schema_version": "1.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,

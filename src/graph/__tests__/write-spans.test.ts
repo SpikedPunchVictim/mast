@@ -219,7 +219,7 @@ describe('skipFtsDeletes — arm G, the causal test and the fix rehearsal', () =
     await populateFile(db, fileData('a.ts', 1_700_000_000, 3), { skipFtsDeletes: true });
     await populateFile(db, fileData('a.ts', 1_700_000_100, 3), { skipFtsDeletes: true });
 
-    const rows = await db.selectFrom('chunk_fts').select('chunk_id').execute();
+    const rows = await db.selectFrom('identifier_fts').select('chunk_id').execute();
     expect(rows).toHaveLength(6); // 3 stale + 3 fresh — the index is now wrong
 
     const guarded = await db
@@ -234,7 +234,7 @@ describe('skipFtsDeletes — arm G, the causal test and the fix rehearsal', () =
     await populateFile(db, fileData('a.ts', 1_700_000_000, 3));
     await populateFile(db, fileData('a.ts', 1_700_000_100, 3));
 
-    const rows = await db.selectFrom('chunk_fts').select('chunk_id').execute();
+    const rows = await db.selectFrom('identifier_fts').select('chunk_id').execute();
     expect(rows).toHaveLength(3);
   });
 });

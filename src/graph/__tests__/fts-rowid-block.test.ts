@@ -17,8 +17,11 @@
  * The fix records the contiguous rowid block each file owns, because a rowid is
  * the one column FTS5 will seek on. The invariant every test here defends:
  *
- *   **`files.chunk_fts_lo/hi` bound exactly the rowids of that file's
- *   `chunk_fts` rows, and no other file's.**
+ *   **`files.ident_fts_lo/hi` bound exactly the rowids of that file's
+ *   `identifier_fts` rows, and no other file's.**
+ *
+ * `chunk_fts` had a block of its own until schema 1.6.0. Triggers on `chunks`
+ * keep it now, and `chunk-search-sync.test.ts` pins that.
  *
  * The second clause is the dangerous one. A block that is too wide does not
  * fail loudly — it silently deletes a neighbouring file's search rows, and the
@@ -72,13 +75,6 @@ function fileData(
 
 type Block = { lo: number | null; hi: number | null };
 
-const chunkBlock = async (db: Db, path: string): Promise<Block> => {
-  const r = await db.selectFrom('files')
-    .select(['chunk_fts_lo as lo', 'chunk_fts_hi as hi'])
-    .where('path', '=', path).executeTakeFirstOrThrow();
-  return r;
-};
-
 const identBlock = async (db: Db, path: string): Promise<Block> => {
   const r = await db.selectFrom('files')
     .select(['ident_fts_lo as lo', 'ident_fts_hi as hi'])
@@ -87,9 +83,9 @@ const identBlock = async (db: Db, path: string): Promise<Block> => {
 };
 
 /** Actual rowids a file occupies, read straight from the virtual table. */
-const rowidsIn = async (db: Db, table: 'chunk_fts' | 'identifier_fts', path: string): Promise<number[]> => {
+const rowidsIn = async (db: Db, path: string): Promise<number[]> => {
   const rows = await sql<{ rowid: number }>`
-    SELECT rowid FROM ${sql.table(table)} WHERE file_path = ${path} ORDER BY rowid
+    SELECT rowid FROM identifier_fts WHERE file_path = ${path} ORDER BY rowid
   `.execute(db);
   return rows.rows.map((r) => r.rowid);
 };
@@ -108,31 +104,31 @@ describe('the FTS rowid block', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('bounds exactly the chunk_fts rowids the file owns', async () => {
+  it('bounds exactly the rowids the file owns', async () => {
     await populateFile(db, fileData('a.ts', 1_700_000_000, 5));
 
-    const rowids = await rowidsIn(db, 'chunk_fts', 'a.ts');
-    const block = await chunkBlock(db, 'a.ts');
+    const rowids = await rowidsIn(db, 'a.ts');
+    const block = await identBlock(db, 'a.ts');
 
     expect(block).toEqual({ lo: rowids[0], hi: rowids[rowids.length - 1] });
   });
 
-  it('bounds the identifier_fts rowids independently of the chunk_fts block', async () => {
-    // Three chunks, one identifier row — the markdown shape. A single shared
-    // block would be wrong for one of the two tables.
+  it('counts identifier rows and not chunks', async () => {
+    // Three chunks, one identifier row: a block sized by chunks would take in
+    // two rows of the next file.
     await populateFile(db, fileData('a.ts', 1_700_000_000, 3, 1));
 
-    const rowids = await rowidsIn(db, 'identifier_fts', 'a.ts');
+    const rowids = await rowidsIn(db, 'a.ts');
     expect(rowids).toHaveLength(1);
     expect(await identBlock(db, 'a.ts')).toEqual({ lo: rowids[0], hi: rowids[0] });
   });
 
   it('moves the block when the file is re-indexed', async () => {
     await populateFile(db, fileData('a.ts', 1_700_000_000, 5));
-    const before = await chunkBlock(db, 'a.ts');
+    const before = await identBlock(db, 'a.ts');
 
     await populateFile(db, fileData('a.ts', 1_700_000_100, 2));
-    const after = await chunkBlock(db, 'a.ts');
+    const after = await identBlock(db, 'a.ts');
 
     expect(after).toEqual({ lo: (before.hi ?? 0) + 1, hi: (before.hi ?? 0) + 2 });
   });
@@ -142,12 +138,12 @@ describe('the FTS rowid block', () => {
   it('leaves a neighbouring file untouched when one file is re-indexed', async () => {
     await populateFile(db, fileData('a.ts', 1_700_000_000, 5));
     await populateFile(db, fileData('b.ts', 1_700_000_000, 5));
-    const bBefore = await rowidsIn(db, 'chunk_fts', 'b.ts');
+    const bBefore = await rowidsIn(db, 'b.ts');
 
     await populateFile(db, fileData('a.ts', 1_700_000_100, 3));
 
-    expect(await rowidsIn(db, 'chunk_fts', 'b.ts')).toEqual(bBefore);
-    expect(await rowidsIn(db, 'chunk_fts', 'a.ts')).toHaveLength(3);
+    expect(await rowidsIn(db, 'b.ts')).toEqual(bBefore);
+    expect(await rowidsIn(db, 'a.ts')).toHaveLength(3);
   });
 
   // Databases indexed before Stage 4.6 have NULL blocks. They must still be
@@ -155,13 +151,12 @@ describe('the FTS rowid block', () => {
   it('still removes stale rows for a file whose block predates the column', async () => {
     await populateFile(db, fileData('a.ts', 1_700_000_000, 5));
     await db.updateTable('files')
-      .set({ chunk_fts_lo: null, chunk_fts_hi: null, ident_fts_lo: null, ident_fts_hi: null })
+      .set({ ident_fts_lo: null, ident_fts_hi: null })
       .where('path', '=', 'a.ts').execute();
 
     await populateFile(db, fileData('a.ts', 1_700_000_100, 2));
 
-    expect(await rowidsIn(db, 'chunk_fts', 'a.ts')).toHaveLength(2);
-    expect(await rowidsIn(db, 'identifier_fts', 'a.ts')).toHaveLength(2);
+    expect(await rowidsIn(db, 'a.ts')).toHaveLength(2);
   });
 });
 
@@ -192,17 +187,10 @@ describe('a file with no rows in an FTS table', () => {
       VALUES (${PLANTED_ROWID}, 'planted', 'planted', ${path})
     `.execute(db);
   };
-  const plantChunkRow = async (path: string): Promise<void> => {
-    await sql`
-      INSERT INTO chunk_fts (rowid, content, symbol_name, chunk_id, file_path)
-      VALUES (${PLANTED_ROWID}, 'planted', 'planted', 'planted', ${path})
-    `.execute(db);
-  };
 
   it('records an empty block, which is not the NULL of a row that predates the columns', async () => {
     await populateFile(db, fileData('empty.ts', 1_700_000_000, 0));
 
-    expect(await chunkBlock(db, 'empty.ts')).toEqual({ lo: 0, hi: -1 });
     expect(await identBlock(db, 'empty.ts')).toEqual({ lo: 0, hi: -1 });
   });
 
@@ -212,44 +200,32 @@ describe('a file with no rows in an FTS table', () => {
 
     await populateFile(db, fileData('notes.md', 1_700_000_100, 5, 0));
 
-    expect(await rowidsIn(db, 'identifier_fts', 'notes.md')).toEqual([PLANTED_ROWID]);
+    expect(await rowidsIn(db, 'notes.md')).toEqual([PLANTED_ROWID]);
   });
 
-  it('is re-written without scanning chunk_fts by path, when it has no chunks', async () => {
+  it('is deleted without scanning by path', async () => {
     await populateFile(db, fileData('empty.ts', 1_700_000_000, 0));
-    await plantChunkRow('empty.ts');
-
-    await populateFile(db, fileData('empty.ts', 1_700_000_100, 0));
-
-    expect(await rowidsIn(db, 'chunk_fts', 'empty.ts')).toEqual([PLANTED_ROWID]);
-  });
-
-  it('is deleted without scanning either table by path', async () => {
-    await populateFile(db, fileData('empty.ts', 1_700_000_000, 0));
-    await plantChunkRow('empty.ts');
     await plantIdentifierRow('empty.ts');
 
     await removeDeletedFiles(db, ['empty.ts']);
 
-    expect(await rowidsIn(db, 'chunk_fts', 'empty.ts')).toEqual([PLANTED_ROWID]);
-    expect(await rowidsIn(db, 'identifier_fts', 'empty.ts')).toEqual([PLANTED_ROWID]);
+    expect(await rowidsIn(db, 'empty.ts')).toEqual([PLANTED_ROWID]);
   });
 
   it('owns exactly its rows through empty, then five chunks, then empty again', async () => {
     await populateFile(db, fileData('a.ts', 1_700_000_000, 0));
     await populateFile(db, fileData('b.ts', 1_700_000_000, 3));
-    const neighbour = await rowidsIn(db, 'chunk_fts', 'b.ts');
+    const neighbour = await rowidsIn(db, 'b.ts');
 
     await populateFile(db, fileData('a.ts', 1_700_000_100, 5));
-    const filled = await rowidsIn(db, 'chunk_fts', 'a.ts');
-    const filledBlock = await chunkBlock(db, 'a.ts');
+    const filled = await rowidsIn(db, 'a.ts');
+    const filledBlock = await identBlock(db, 'a.ts');
     await populateFile(db, fileData('a.ts', 1_700_000_200, 0));
 
     expect(filled).toHaveLength(5);
     expect(filledBlock).toEqual({ lo: filled[0], hi: filled[4] });
-    expect(await rowidsIn(db, 'chunk_fts', 'a.ts')).toEqual([]);
-    expect(await rowidsIn(db, 'identifier_fts', 'a.ts')).toEqual([]);
-    expect(await chunkBlock(db, 'a.ts')).toEqual({ lo: 0, hi: -1 });
-    expect(await rowidsIn(db, 'chunk_fts', 'b.ts')).toEqual(neighbour);
+    expect(await rowidsIn(db, 'a.ts')).toEqual([]);
+    expect(await identBlock(db, 'a.ts')).toEqual({ lo: 0, hi: -1 });
+    expect(await rowidsIn(db, 'b.ts')).toEqual(neighbour);
   });
 });

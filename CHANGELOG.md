@@ -11,8 +11,9 @@ and 1.0.0 change it.
 
 ## [Unreleased]
 
-**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.5.0: each file is
-now stored with its size, its content hash and the time of its last status change.
+**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.6.0: each file is
+now stored with its size, its content hash and the time of its last status change, and the search
+index no longer keeps a second copy of your source.
 
 ### Changed
 

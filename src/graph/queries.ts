@@ -554,7 +554,7 @@ export async function queryImplementors(
  *   3. Global fallback — any exported interface/type/class in the index
  *
  * External types (no resolved_path in the imports table) are omitted.
- * The signature is taken from `chunk_fts.content`; long content is truncated
+ * The signature is taken from `chunks.content`; long content is truncated
  * to `SIGNATURE_LIMIT` characters to keep responses compact.
  */
 export async function resolveTypeContext(
@@ -671,12 +671,7 @@ function exportedNameOf(
   return written > renamed ? localName : null;
 }
 
-/**
- * Fetch chunk content from `chunk_fts` and build a `TypeContextEntry`.
- *
- * FTS5 UNINDEXED columns support equality predicates in queries that do not
- * use MATCH — this is a plain predicate scan, not a full-text search.
- */
+/** Fetch the text of the symbol's first chunk and build a `TypeContextEntry`. */
 async function buildEntry(
   db: Db,
   name: string,
@@ -685,10 +680,11 @@ async function buildEntry(
   signatureLimit: number,
 ): Promise<TypeContextEntry> {
   const rows = await db
-    .selectFrom('chunk_fts')
+    .selectFrom('chunks')
     .select('content')
     .where('symbol_name', '=', name)
     .where('file_path', '=', filePath)
+    .orderBy('id')
     .limit(1)
     .execute();
 

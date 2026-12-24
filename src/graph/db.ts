@@ -16,7 +16,7 @@ type BoolCol = ColumnType<number, 0 | 1, 0 | 1>;
 
 /**
  * One end of the rowid block a file's rows occupy in an FTS5 virtual table
- * (see {@link FilesTable.chunk_fts_lo}). Nullable, and optional on insert, so
+ * (see {@link FilesTable.ident_fts_lo}). Nullable, and optional on insert, so
  * that a row written before this column existed reads back as SQL NULL. A file
  * that produced no rows is not NULL: it records the empty range `lo 0, hi -1`,
  * because a delete that finds NULL scans the whole table (D082).
@@ -34,10 +34,10 @@ interface FilesTable {
   /** Git blob id of the bytes this row was made from. */
   readonly content_hash: ColumnType<string | null, string | null | undefined, string | null>;
   /**
-   * Inclusive bounds of the contiguous `chunk_fts` rowid block this file owns:
-   * `0` and `-1` when the file has no rows there, NULL when the row was
-   * written before Stage 4.6 added the column (or before D082's fix, for a
-   * file with no rows).
+   * Inclusive bounds of the contiguous `identifier_fts` rowid block this file
+   * owns: `0` and `-1` when the file has no rows there (markdown never has),
+   * NULL when the row was written before Stage 4.6 added the column (or before
+   * D082's fix, for a file with no rows).
    *
    * This exists because FTS5 cannot answer `WHERE file_path = ?` with anything
    * but a full table scan — `xBestIndex` refuses equality constraints on
@@ -45,17 +45,8 @@ interface FilesTable {
    * file (measured: 3.0 ms at T1 rising to 151.6 ms at T9, exponent 1.32).
    * A rowid is the one column FTS5 *will* seek on, so recording the block
    * turns that delete into O(rows-in-this-file). See `populate.ts`
-   * `deleteFtsRowidBlock` for why the deletes are issued one rowid at a time
+   * `deleteIdentifierBlock` for why the deletes are issued one rowid at a time
    * rather than as a single `BETWEEN` range.
-   */
-  readonly chunk_fts_lo: FtsRowidCol;
-  /** Upper bound of the `chunk_fts` block — see {@link FilesTable.chunk_fts_lo}. */
-  readonly chunk_fts_hi: FtsRowidCol;
-  /**
-   * Bounds of the `identifier_fts` block. Tracked separately from the
-   * `chunk_fts` block because the two tables receive different row counts for
-   * the same file: markdown chunks produce no identifier rows at all
-   * (measured across the E1 ladder — FINDINGS.md §1.4).
    */
   readonly ident_fts_lo: FtsRowidCol;
   /** Upper bound of the `identifier_fts` block — see {@link FilesTable.ident_fts_lo}. */
@@ -379,6 +370,8 @@ interface MetricsDailyTable {
  * unchanged by the store swap.
  */
 interface ChunksTable {
+  /** What `chunk_fts` finds the row by. Declared, so that nothing renumbers it. */
+  readonly id: Generated<number>;
   readonly chunk_id: string;
   readonly file_path: string;
   readonly start_line: number;
@@ -395,16 +388,11 @@ interface ChunksTable {
 /**
  * FTS5 virtual table for BM25 full-text search over chunk content.
  *
- * `content` is the full-text indexed column (trigram tokeniser).
- * All other columns are UNINDEXED — stored but not full-text indexed.
- * `file_path` enables filtered deletes and upserts without a LIKE prefix hack.
+ * `content` is the full-text indexed column (trigram tokeniser). Every column is
+ * read from the `chunks` row whose `id` is this row's `rowid`; the index holds
+ * no copy. Never written to by name: `CHUNK_SEARCH_TRIGGERS` does it.
  */
 interface ChunkFtsTable {
-  /**
-   * FTS5's implicit rowid, surfaced so `populate.ts` can assign it explicitly
-   * rather than let SQLite pick. Optional on insert — every writer other than
-   * the block allocator lets SQLite assign as before.
-   */
   readonly rowid: ColumnType<number, number | undefined, number>;
   readonly content: string;
   readonly symbol_name: string | null;
@@ -470,8 +458,6 @@ CREATE TABLE IF NOT EXISTS files (
   path         TEXT NOT NULL UNIQUE,
   language     TEXT NOT NULL,
   mtime        REAL NOT NULL,
-  chunk_fts_lo INTEGER,
-  chunk_fts_hi INTEGER,
   ident_fts_lo INTEGER,
   ident_fts_hi INTEGER,
   written_by   TEXT,
@@ -602,7 +588,8 @@ CREATE TABLE IF NOT EXISTS imports (
 );
 
 CREATE TABLE IF NOT EXISTS chunks (
-  chunk_id      TEXT PRIMARY KEY,
+  id            INTEGER PRIMARY KEY,
+  chunk_id      TEXT NOT NULL UNIQUE,
   file_path     TEXT NOT NULL,
   start_line    INTEGER NOT NULL,
   end_line      INTEGER NOT NULL,
@@ -623,6 +610,8 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
   symbol_name UNINDEXED,
   chunk_id    UNINDEXED,
   file_path   UNINDEXED,
+  content       = 'chunks',
+  content_rowid = 'id',
   tokenize    = 'trigram'
 );
 
@@ -764,6 +753,46 @@ export function readPragmaValue(
 }
 
 /**
+ * Keeps `chunk_fts` in step with `chunks`, whose text it reads and does not
+ * copy. Triggers, because every way of writing a chunk then does it, and
+ * because FTS5 must be handed the old text of a row that goes: with any other
+ * text it removes the wrong words and reports nothing.
+ */
+const CHUNK_SEARCH_TRIGGERS = `
+CREATE TRIGGER IF NOT EXISTS chunks_after_insert AFTER INSERT ON chunks BEGIN
+  INSERT INTO chunk_fts (rowid, content, symbol_name, chunk_id, file_path)
+  VALUES (new.id, new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_after_delete AFTER DELETE ON chunks BEGIN
+  INSERT INTO chunk_fts (chunk_fts, rowid, content, symbol_name, chunk_id, file_path)
+  VALUES ('delete', old.id, old.content, old.symbol_name, old.chunk_id, old.file_path);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_after_update AFTER UPDATE OF id, content ON chunks BEGIN
+  INSERT INTO chunk_fts (chunk_fts, rowid, content, symbol_name, chunk_id, file_path)
+  VALUES ('delete', old.id, old.content, old.symbol_name, old.chunk_id, old.file_path);
+  INSERT INTO chunk_fts (rowid, content, symbol_name, chunk_id, file_path)
+  VALUES (new.id, new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+`;
+
+/**
+ * The same for an index older than schema 1.6.0, whose `chunk_fts` has its own
+ * copy of the text and its own rowids. Such an index is rebuilt by the first
+ * index run or server start, but a CLI read can refresh one file before that.
+ * Temporary, so that an older mast using the same index, which writes both
+ * tables itself, does not write every row twice.
+ */
+const OLD_CHUNK_SEARCH_TRIGGERS = `
+CREATE TEMP TRIGGER old_chunks_after_insert AFTER INSERT ON main.chunks BEGIN
+  INSERT INTO chunk_fts (content, symbol_name, chunk_id, file_path)
+  VALUES (new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+CREATE TEMP TRIGGER old_chunks_after_delete AFTER DELETE ON main.chunks BEGIN
+  DELETE FROM chunk_fts WHERE chunk_id = old.chunk_id;
+END;
+`;
+
+/**
  * Statements one connection keeps compiled. An index run on a large repository
  * uses about 150 shapes of query, and several hundred texts once each length of
  * an `IN (…)` list is counted.
@@ -803,6 +832,9 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
 
   // Apply schema DDL synchronously — safe at startup, idempotent.
   sqlite.exec(SCHEMA_DDL);
+
+  const chunksHaveKey = sqlite.prepare('PRAGMA table_info(chunks)').all().some((c) => (c as { name: string }).name === 'id');
+  sqlite.exec(chunksHaveKey ? CHUNK_SEARCH_TRIGGERS : OLD_CHUNK_SEARCH_TRIGGERS);
 
   // Backward-compatible column additions for the edges table. `CREATE TABLE IF
   // NOT EXISTS` will not add columns to a pre-existing table, so migrate them
@@ -867,8 +899,6 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
     sqlite.prepare('PRAGMA table_info(files)').all().map((c) => (c as { name: string }).name),
   );
   for (const [name, ddl] of [
-    ['chunk_fts_lo', 'ALTER TABLE files ADD COLUMN chunk_fts_lo INTEGER'],
-    ['chunk_fts_hi', 'ALTER TABLE files ADD COLUMN chunk_fts_hi INTEGER'],
     ['ident_fts_lo', 'ALTER TABLE files ADD COLUMN ident_fts_lo INTEGER'],
     ['ident_fts_hi', 'ALTER TABLE files ADD COLUMN ident_fts_hi INTEGER'],
     // The schema version that wrote the row (D142). No default: a row from
@@ -950,6 +980,7 @@ export function clearDerivedTables(
         sqlite.exec(`DROP TABLE IF EXISTS "${name.replaceAll('"', '""')}"`);
       }
       sqlite.exec(SCHEMA_DDL);
+      sqlite.exec(CHUNK_SEARCH_TRIGGERS);
       sqlite.exec('COMMIT');
     } catch (err) {
       if (sqlite.inTransaction) sqlite.exec('ROLLBACK');

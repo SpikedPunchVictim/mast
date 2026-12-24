@@ -7,6 +7,7 @@ import { sql } from 'kysely';
 import { expect } from 'vitest';
 import { resolveConfig, type ResolvedConfig } from '../../store/config.js';
 import { openDatabase } from '../../graph/db.js';
+import { checkChunkSearchIndex } from '../../graph/__tests__/chunk-search-check.js';
 import { runIndex } from '../index.js';
 
 // ---------------------------------------------------------------------------
@@ -406,6 +407,19 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
 }
 
 /**
+ * The rows of `chunk_fts` read back from `chunks`, so the dump above cannot see
+ * one whose words are missing or left behind. FTS5's own comparison can.
+ */
+async function expectChunkSearchInStep(config: ResolvedConfig): Promise<void> {
+  const db = openDatabase(config.resolved_state_dir);
+  try {
+    await checkChunkSearchIndex(db);
+  } finally {
+    await db.destroy();
+  }
+}
+
+/**
  * T1. Requires the stored graph of `projectDir` to equal a fresh full index of
  * the same tree, built into a state directory of its own so the stored graph
  * is not disturbed. `withChunks: false` is for a test whose own chunk store is
@@ -422,6 +436,7 @@ export async function expectGraphEqualsFullIndex(
     const fresh = await dumpGraph(configFor(projectDir, freshStateDir), { withResolution: true });
     expect(stored).toEqual(fresh);
     const storedRows = await dumpStoredRows(configFor(projectDir));
+    await expectChunkSearchInStep(configFor(projectDir));
     const freshRows = await dumpStoredRows(configFor(projectDir, freshStateDir));
     const withoutChunks = (rows: StoredRowsDump): StoredRowsDump => ({ ...rows, chunks: [], chunkFts: [], identifierFts: [] });
     expect(options.withChunks ? storedRows : withoutChunks(storedRows)).toEqual(

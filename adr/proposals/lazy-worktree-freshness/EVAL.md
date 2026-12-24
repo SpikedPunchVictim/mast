@@ -17,6 +17,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s13 | Does a copy of the syntax tree in plain objects say what tree-sitter says, and what does it save? | `spikes/s13-copied-tree/treecmp.mjs`, `outcmp.mjs`, `exprof.mjs`, `copy.cjs` | `RESULTS.md` |
 | s14 | What does a question straight after an edit cost, and where does the time go? | `spikes/s14-after-an-edit/rounds2.mjs` (time), `rounds-sql.mjs` (queries), `rounds-pm.mjs` with `tl.mjs`, `ptop.mjs` (CPU), `pair3.mjs` (two files), `dumpcmp.py` (two graphs equal?) | `EXPERIMENTS.md` |
 | s15 | Can the text index do without its own copy of the source? | `spikes/s15-text-index/ftsext.mjs` (reads `chunks`), `ftsopt.mjs` and `ftsdiff.mjs` (no copy at all) | `EXPERIMENTS.md` |
+| s16 | Does the text index without its copy change size, time or answers in the whole of mast? | `spikes/s16-external-content/{searchdiff.mjs,rewrite.sh}` | `EXPERIMENTS.md`, X-15 |
 | — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23/` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are

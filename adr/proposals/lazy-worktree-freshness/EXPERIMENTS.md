@@ -32,7 +32,25 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-23, T-21
 
-### X-14 — A text index that reads the `chunks` table (FTS5 external content) — promising, needs a schema change
+### X-15 — The text index reading `chunks`, in the whole of mast (T-22) — smaller, not faster
+- **Why.** X-14 found it on bare tables; this is the built change against the build before it (`ef8a2d1`).
+- **Size of `graph.db`.** nest 19.1 to 15.8 MB, n8n 462.7 to 368.8 MB, vscode 1,449 to 1,175 MB: 17 to 20% less.
+- **Answers.** Graphs equal on nest and n8n. Whole searches identical, scores and snippets included: nest 205 of 205,
+  n8n 151 of 151 (after 111 files were written again and put back), vscode 61 of 61. The integrity check passes on
+  n8n and vscode after the edits.
+- **Time: no gain found.** Load 9 to 26 throughout.
+  - Full index. nest, three each in turns: 3.80, 2.68, 2.63 s before; 3.38, 2.58, 2.95 s after. n8n at the same
+    time: 197.7 and 196.8 s, user CPU 86.1 and 86.1 s.
+  - 131 n8n files written again, in turns: 4.80, 4.58, 3.97, 4.82 s before; 4.73, 4.32, 5.05, 4.89 s after. User CPU
+    5.3 to 5.6 s and 5.5 to 5.9 s.
+  - Callers after an edit on vscode, four in a row, twice in turns: 6.5 3.0 4.4 4.4 and 3.7 3.7 3.3 3.2 s before;
+    7.7 5.3 6.1 3.8 and 3.3 2.8 3.0 3.2 s after. The order of the pair decides which looks better.
+- **Why X-14 did not carry over.** Not measured. X-14 timed only the text-index writes, which are a small part of
+  what mast does for a file.
+- **Trap.** Two builds started together ended within milliseconds of each other on n8n, three times: most likely
+  they wait for the same disk. That comparison shows CPU, not elapsed time. `rewrite.sh` takes turns.
+
+### X-14 — A text index that reads the `chunks` table (FTS5 external content) — led to X-15
 - **Why.** Every chunk's text is stored twice: 92.8 MB in `chunks` and 89.6 MB in `chunk_fts`'s own copy, of the
   441 MB n8n index.
 - **Setup.** `spikes/s15-text-index/ftsext.mjs`: 15,000 n8n chunks, load about 15. One run, with four rounds of
