@@ -33,7 +33,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
-### X-22 — Linking only the files that use what changed — promising, not built
+### X-22 — Linking only the files that use what changed — prototype holds, not built
 
 - **Question.** When an edit does change what others see, every file with a link into it is linked again. How many of
   them have a link to the declaration that changed, or to its class or another member of it?
@@ -43,7 +43,32 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **What this does not show.** These are upper bounds on the saving. A name that was removed or renamed is gone from the newest index,
   so its users are not counted. Nor are files that only read the declaration on the way to
   another one (`chain_reads`), or that reach it through a parent class. A build has to link those too.
-- **Next.** Count those as well, then try it against the 38 edits of X-21 and the replays.
+- **Counted again with those** (`affected.mjs`), in an index from before the commits. By member, so that a changed method
+  affects its own users and a changed class line all of it: vscode 603 files to 54 (32 edits), n8n 406 to 260 (67). By
+  whole class: 181 and 277.
+- **Prototype** (`prototype.diff`, on 0612ac4). Each entry of a face also says which name it is about. Links to names whose
+  entries are all still there are put back; users of the others are queued, by every table that points at a row. A
+  changed parent or re-export counts for the whole file.
+- **A hole, found by the equivalence tests and closed.** With `export { a as b }` a caller of `b` has its edge
+  on `a`. When `b` moved to `c`, only `b` had changed, and nobody was recorded as using it. The recorded target is not
+  always the name a caller went through. Re-exports and renamed exports therefore count for the whole file.
+- **Looking for more of that kind.** `grid.mjs`: 29 files that each reach the declarations of one module another way, and two behind a subclass, 89 edits to one
+  declaration each, there and back: 178 comparisons with a full index, no difference. 620 files linked again, 2,713 by the
+  shipped code. It can fail: with `chain_reads` left out of the lookup, 4 of the 60 tried differ.
+- **Other checks.** The 38 edits of X-21 and 402 generated sequences (seeds 100-300, 1000-1200) equal a full index. So do the
+  replays: mast 100 commits, 14,072 rows; n8n 60, 495,163; vscode 40, 1,700,996.
+- **Time**, vscode, one edit to `resources.ts` from the command line (`time-change.sh`, old new new old, load 11 to 17). Undone, all equal the original.
+
+  | Change | Shipped | Prototype | Files linked again |
+  |---|---|---|---|
+  | Signature of `extname` | 29.9 to 31.6 s | 3.5 to 4.7 s | 1,123 to 40 |
+  | Signature of `joinPath` | 28.9 to 37.5 s | 6.8 to 8.9 s | 1,123 to 220 |
+  | A method renamed | 38.6 to 41.4 s | 37.3 to 38.8 s | 1,190 to 1,188 |
+
+- **No gain when a member goes or is renamed.** An older rule, separate from this one, links every importer of a class whose members changed.
+- **Tests.** 5 existing ones fail: each expects users of an untouched declaration to be queued. The one that stopped before
+  its comparison with a full index passes it.
+- **Not tested.** Questions to a running server; the full test suite outside `src/indexer`, `src/mcp` and `src/graph`.
 
 ### X-21 — Keeping the links into a file whose outward face did not change — shipped 2026-12-24 as T-25
 - **Idea.** Re-writing a file deletes the links into it, so every file that holds one is linked again. When
