@@ -151,6 +151,9 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **Calls at the top level of a file are no longer dropped because of code elsewhere in it** (D340). mast's parser reads
+  some valid code as an error, such as an object type before a template, and one such spot hid every top-level
+  call in the file. Run `mast index` once if your index was built by a pre-release of 1.0.0.
 - **`mast install-hooks` no longer replaces your git hooks** (D338). It wrote over an existing `post-commit` or
   `post-checkout` without a word. It now adds its lines to a shell hook and leaves any other alone, saying so.
   It also works in a linked worktree, where it crashed, and with `core.hooksPath` or Husky, where it reported

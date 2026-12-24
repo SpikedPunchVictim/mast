@@ -1,3 +1,4 @@
+import { mayHaveLooseBodies } from '../unreadable-code.js';
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
@@ -1864,10 +1865,9 @@ export function extractEdges(
   emitModuleAugmentations(topLevel, edges);
 
   // What is written outside every declaration with a row runs as the file
-  // loads, and the file's own row is its caller (R-15). Not in a file the
-  // parser could not read: a function cut short leaves its body up here, and
-  // its calls are not the file's.
-  const isWhole = !parsedTree.hasError;
+  // loads, and the file's own row is its caller (R-15). Not where a function
+  // cut short may have left its body up here: its calls are not the file's.
+  const isWhole = !mayHaveLooseBodies(parsedTree);
   const emitTopLevelCalls = (code: SyntaxNode): void => {
     if (isWhole) emitCallEdges(FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, null, code, edges, seedFileScope, lines, [], onCallSite);
   };

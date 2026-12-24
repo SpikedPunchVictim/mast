@@ -2584,8 +2584,10 @@ exported, has no chunk, and is excluded from symbol lookups. `mast_callers` and
 `mast_rename_impact` show it as `caller_symbol: "<top level>"` with the file and the line of
 the call. An edge is one per caller and callee, so a file that calls one function many times
 at its top level has one verified caller, at the first of the calls, and the chunks of the
-others stay in `potential_matches`. A file the parser could not read whole gets no such row: a
-function cut short leaves its body at the top level.
+others stay in `potential_matches`. A file gets no such row when a parse error may have left the body
+of a function at the top level: an error at the top level itself, a missing brace, or an error that holds
+a brace without its partner. An error that stays inside one body does not count (D340): the grammar
+reads some valid code as one, such as an object type before a template.
 
 **A named import that is then exported (2026-10-07, D108).**
 `import { Foo as F } from './x'; export { F as Bar };` is recorded as
