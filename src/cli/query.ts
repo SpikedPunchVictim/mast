@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z, ZodError } from 'zod';
 import type { Command } from 'commander';
+import { seedFromMainCheckout } from '../store/seed.js';
 import { resolveConfig, type ResolvedConfig } from '../store/config.js';
 import { runIndex, type IndexResult } from '../indexer/index.js';
 import { openDatabase } from '../graph/db.js';
@@ -87,6 +88,21 @@ export interface RunQueryOptions {
 }
 
 /**
+ * Gives a new worktree its index the way `mast serve` does: a copy of the main
+ * checkout's, then the files that differ. Returns false, having written nothing,
+ * when there is nothing to copy: a full index can take minutes, and starting one
+ * is `mast index`'s to do, not a search's.
+ */
+async function startFromMainCheckout(config: ResolvedConfig, options: RunQueryOptions): Promise<boolean> {
+  if (!seedFromMainCheckout(config)) return false;
+  const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+  warn('[mast] new worktree: copied the index of the main checkout, now bringing it up to date');
+  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
+  await reindex(config);
+  return true;
+}
+
+/**
  * Dispatch a single CLI query through the exact registered MCP tool handler
  * and return its serialized response text — byte-identical to what an MCP
  * client would receive for the same tool + args.
@@ -109,7 +125,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
   // read semantics) is explicitly out of scope; this is only a guard against
   // openDatabase's own create-on-open side effect.
   const graphDbPath = join(config.resolved_state_dir, 'graph.db');
-  if (!existsSync(graphDbPath)) {
+  if (!existsSync(graphDbPath) && !(await startFromMainCheckout(config, options))) {
     throw new QueryError(
       `no index found at ${config.resolved_state_dir}; run \`mast init\` / \`mast index\` first`,
     );

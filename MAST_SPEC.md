@@ -1256,6 +1256,8 @@ Error behavior (all exit 1, message to stderr):
 - **Args that fail the tool's own zod schema** — the zod issues.
 - **State dir with no `graph.db`** (never-indexed project) —
   ``no index found at <state_dir>; run `mast init` / `mast index` first``.
+  In a linked worktree whose main checkout has an index, the command copies that one and brings it up to
+  date instead, and says so on stderr (ADR 022).
   This is `mast query`'s own fail-fast guard, parallel to `mast serve`'s
   `--no-startup-reindex` refusal (M6 Part A, §7.4). Because `mast query`
   dispatches through the same registered tool handlers, the M6 Part B
@@ -1266,9 +1268,16 @@ Error behavior (all exit 1, message to stderr):
 
 ### `mast install-hooks [path]`
 
-Write git hooks into `<path>/.git/hooks/`:
-- `post-commit` → `mast index <path> --incremental`
-- `post-checkout` → `mast index <path> --incremental`
+Install `post-commit` and `post-checkout` hooks that run `mast index` incrementally on the checkout they
+fire in (§11.3). `<path>` is the top directory of a checkout, linked worktrees included.
+
+- The directory is the one git reports (`git rev-parse --git-path hooks`), so `core.hooksPath` and the
+  directory worktrees share are followed. Husky's generated `.husky/_` stands for `.husky`. A directory
+  outside the repository is refused: exit 1, nothing written.
+- A shell hook that exists is kept, and mast's marked block goes above its own lines, where an `exit`
+  cannot skip it. A second run changes nothing.
+- A hook that is a link, is not a shell script, is not executable, or holds half a block is left as it
+  is. The command names it on stderr with the block to add, and exits 1.
 
 For developer ergonomics outside the SDD pipeline. Not required for the automated
 pipeline.
@@ -4057,16 +4066,19 @@ the next scheduled reindex or the watcher (§11.4, on by default) reaches it. Th
 
 Installed by `mast install-hooks`:
 
-**`.git/hooks/post-commit`**
-```bash
-#!/bin/sh
-mast index "$(git rev-parse --show-toplevel)" --incremental
-```
+Both hooks hold this block, below the shebang and above anything that was there:
 
-**`.git/hooks/post-checkout`**
 ```bash
-#!/bin/sh
-mast index "$(git rev-parse --show-toplevel)" --incremental
+# >>> mast >>>
+# Brings the mast index up to date. Written by `mast install-hooks`.
+mast_bin=mast
+if [ -x node_modules/.bin/mast ]; then mast_bin=node_modules/.bin/mast; fi
+if command -v "$mast_bin" >/dev/null 2>&1; then
+  "$mast_bin" index "$(git rev-parse --show-toplevel)" --incremental || echo "mast: the index was not updated" >&2
+else
+  echo "mast: not installed here, so the index was not updated" >&2
+fi
+# <<< mast <<<
 ```
 
 Not required for the automated SDD pipeline — the startup hook covers the same

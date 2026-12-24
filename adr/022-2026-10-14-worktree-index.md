@@ -91,6 +91,27 @@ rather than compares roots.
    index — rows, the stamp and the lock markers — not every incidental byte a server touches
    in the directory it was pointed at.
 
+## Amendment, 2026-12-23: a worktree finds mast through `npx`, and setup writes it
+
+Decision 4 is replaced, by the user. It rejected `npx -y @spikedpunch/mast@<version>` because it "can
+fetch over the network at every start", and left `.mcp.json` as guidance.
+
+- **Measured** (X-19 in `proposals/lazy-worktree-freshness/EXPERIMENTS.md`): at a fixed version `npx`
+  starts from npm's cache, offline too, and answers take as long as with an installed mast. What it
+  costs is the start (0.7 to 0.9 s, and 5 to 8 s where many packages are installed globally) and the
+  memory of `npx` itself.
+- **`mast setup claude` writes that server into the project's `.mcp.json`.** It touches only an entry it
+  would have written, moves its version up and never down, and leaves out a source checkout, whose
+  version may not be published. A global install is the faster choice and is documented as that.
+- **The copy of the main checkout's index is made by the first `mast search` or `mast query` too**, not
+  only by `mast serve` and `mast index --incremental`. With nothing to copy they still refuse: a full
+  index can take minutes, and a search should not start one.
+- **The state directory ignores itself in git**, through a `.gitignore` in it, when mast makes the
+  directory or it is called `.mast`. In any other directory the file could hide what else is there.
+
+Not done: a `mast worktree add` command, since `git worktree add` now needs nothing after it. Not
+tested: Windows, where Claude Code may need `cmd /c` in front of `npx`.
+
 ## Not decided here
 
 - **A subagent that Claude Code puts in a worktree** uses its parent session's server,

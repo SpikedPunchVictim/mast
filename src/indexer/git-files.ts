@@ -88,7 +88,7 @@ async function git(cwd: string, ...args: readonly string[]): Promise<readonly st
 }
 
 /** A git hook runs with variables that name its own repository, which may be another one. */
-function withoutGitOverrides(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function withoutGitOverrides(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(env).filter(([name]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|PREFIX|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)$/.test(name)),
   );

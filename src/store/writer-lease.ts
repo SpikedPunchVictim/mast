@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { z } from 'zod';
 import { STALE_MS } from './lock.js';
+import { ensureStateDir } from './state-dir.js';
 
 /**
  * The writer lease of ADR 021: at most one `mast serve` per state directory
@@ -121,7 +122,7 @@ class FileWriterLease implements WriterLease {
     // proper-lockfile needs its target to exist. Same marker creation as
     // `initLockMarkers`; done here so a lease works on a directory `mast init`
     // never saw.
-    mkdirSync(this.stateDir, { recursive: true });
+    ensureStateDir(this.stateDir);
     writeFileSync(this.lockTarget, '', { flag: 'a' });
   }
 

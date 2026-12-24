@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { QueryError, runQuery } from '../../cli/query.js';
 import { extractFile } from '../../ast/extract.js';
 import { openDatabase } from '../../graph/db.js';
 import { bootstrapState } from '../../mcp/startup.js';
@@ -41,8 +42,8 @@ describe('a new linked worktree of an indexed checkout', () => {
     rmSync(worktree, { recursive: true, force: true });
   });
 
-  function git(...args: string[]): void {
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: main, env: { PATH: process.env['PATH'] } });
+  function git(...args: string[]): string {
+    return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: main, encoding: 'utf-8', env: { PATH: process.env['PATH'] } }).trim();
   }
 
   function configOf(root: string): ResolvedConfig {
@@ -61,6 +62,36 @@ describe('a new linked worktree of an indexed checkout', () => {
       rmSync(copy, { recursive: true, force: true });
     }
   }
+
+  it('answers the first question asked from the command line', async () => {
+    editFile(worktree, 'src/a.ts', 'export function onlyInTheWorktree(): number { return 1; }\n');
+    const said: string[] = [];
+
+    const answer = await runQuery('mast_search', JSON.stringify({ query: 'onlyInTheWorktree' }), { path: worktree, warn: (message) => said.push(message) });
+
+    expect(answer).toContain('src/a.ts');
+    expect(said).toEqual([expect.stringContaining('copied the index of the main checkout')]);
+    await expectWorktreeEqualsFullIndex();
+  });
+
+  it('is told to index when the main checkout has nothing to copy', async () => {
+    rmSync(join(main, '.mast'), { recursive: true, force: true });
+
+    await expect(runQuery('mast_search', '{"query":"fn"}', { path: worktree })).rejects.toThrow(QueryError);
+
+    expect(existsSync(join(worktree, '.mast'))).toBe(false);
+  });
+
+  it('can be removed without --force once it is indexed', async () => {
+    writeFiles(main, { '.gitignore': '' });
+    git('commit', '-qam', 'ignore nothing');
+    git('-C', worktree, 'checkout', '-q', '--detach', git('rev-parse', 'HEAD'));
+    await runIndex(configOf(worktree), { incremental: true });
+
+    git('worktree', 'remove', worktree);
+
+    expect(existsSync(worktree)).toBe(false);
+  });
 
   /** Runs an incremental index of the worktree and returns the files it parsed. */
   async function parsedByFirstRun(): Promise<string[]> {

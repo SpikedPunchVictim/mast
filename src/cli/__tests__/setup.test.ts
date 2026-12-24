@@ -41,7 +41,7 @@ function sandbox(): Sandbox {
     run: (harness, flags = {}, env = {}) =>
       runSetup(
         { harness, projectRoot: root, global: false, check: false, remove: false, dryRun: false, ...flags },
-        { installKind: 'global', home, cliEntry: ENTRY, skillText: SKILL, ...env },
+        { installKind: 'global', version: '1.2.0', isTemporary: false, home, cliEntry: ENTRY, skillText: SKILL, ...env },
         io,
       ),
     read: (path) => readFileSync(path, 'utf8'),
@@ -53,6 +53,110 @@ const put = (path: string, text: string): void => {
   writeFileSync(path, text);
 };
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
+
+describe('mast setup claude, and the .mcp.json every worktree gets', () => {
+  const server = (version: string) => ({ type: 'stdio', command: 'npx', args: ['-y', `@spikedpunch/mast@${version}`, 'serve'] });
+  let sb: Sandbox;
+  let file: string;
+  beforeEach(() => {
+    sb = sandbox();
+    file = join(sb.root, '.mcp.json');
+  });
+
+  it('starts this version of mast with npx, which needs nothing installed', () => {
+    expect(sb.run('claude')).toBe(0);
+
+    expect(json(file)).toEqual({ mcpServers: { mast: server('1.2.0') } });
+  });
+
+  it('keeps the other servers and settings in the file, in their order', () => {
+    put(file, '{\n    "mcpServers": { "other": { "command": "x", "env": { "A": "1" } } },\n    "note": 1\n}\n');
+
+    sb.run('claude');
+
+    expect(json(file)).toEqual({ mcpServers: { other: { command: 'x', env: { A: '1' } }, mast: server('1.2.0') }, note: 1 });
+    expect(Object.keys(json(file) as object)).toEqual(['mcpServers', 'note']);
+  });
+
+  it('moves an older version up and keeps what was added to the entry', () => {
+    put(file, JSON.stringify({ mcpServers: { mast: { command: 'npx', args: ['-y', '@spikedpunch/mast@1.0.0', 'serve', '--no-watch'], env: { A: '1' } } } }));
+
+    sb.run('claude');
+
+    expect(json(file)).toEqual({ mcpServers: { mast: { command: 'npx', args: ['-y', '@spikedpunch/mast@1.2.0', 'serve', '--no-watch'], env: { A: '1' } } } });
+  });
+
+  it.each([
+    ['a newer version', server('1.10.0')],
+    ['a global mast', { command: 'mast', args: ['serve'] }],
+    ['a version somebody left open', { command: 'npx', args: ['@spikedpunch/mast@latest', 'serve'] }],
+  ])('does not replace %s', (_what, entry) => {
+    const text = JSON.stringify({ mcpServers: { mast: entry } });
+    put(file, text);
+
+    expect(sb.run('claude')).toBe(0);
+
+    expect(sb.read(file)).toBe(text);
+  });
+
+  it('writes nothing the second time', () => {
+    sb.run('claude');
+    sb.writes.length = 0;
+
+    expect(sb.run('claude')).toBe(0);
+
+    expect(sb.writes).toEqual([]);
+  });
+
+  it.each([['not JSON', '{ nope'], ['a list of servers', '{"mcpServers":[1]}'], ['a list', '[]']])('leaves a file that is %s alone and exits 1', (_what, text) => {
+    put(file, text);
+
+    expect(sb.run('claude')).toBe(1);
+
+    expect(sb.read(file)).toBe(text);
+  });
+
+  it('reports a missing or older entry under --check, and writes nothing', () => {
+    expect(sb.run('claude', { check: true })).toBe(1);
+    expect(sb.out).toContain(`${file}: not installed`);
+    expect(existsSync(file)).toBe(false);
+
+    sb.run('claude');
+    expect(sb.run('claude', { check: true })).toBe(0);
+    expect(sb.run('claude', { check: true }, { version: '1.3.0' })).toBe(1);
+  });
+
+  it('--remove takes out only the entry it wrote, and a file left with nothing in it', () => {
+    sb.run('claude');
+    sb.run('claude', { remove: true });
+    expect(existsSync(file)).toBe(false);
+
+    const own = JSON.stringify({ mcpServers: { mast: { command: 'mast', args: ['serve'] } } });
+    put(file, own);
+    sb.run('claude', { remove: true });
+    expect(sb.read(file)).toBe(own);
+  });
+
+  it('is left out of --global, and by a source checkout whose version may not be published', () => {
+    sb.run('claude', { global: true });
+    sb.run('claude', {}, { installKind: 'source' });
+
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('run through npx, writes the server but no hook that would look for an installed mast', () => {
+    expect(sb.run('claude', {}, { isTemporary: true })).toBe(0);
+
+    expect(existsSync(file)).toBe(true);
+    expect(existsSync(join(sb.root, '.claude', 'settings.json'))).toBe(false);
+    expect(sb.out.join('\n')).toContain('npm install -g');
+  });
+
+  it('refuses hooks for another harness when run through npx', () => {
+    expect(sb.run('cursor', {}, { isTemporary: true })).toBe(1);
+    expect(sb.writes).toEqual([]);
+  });
+});
 
 describe('mast setup claude', () => {
   let sb: Sandbox;
@@ -123,7 +227,7 @@ describe('mast setup claude', () => {
 
     const hooks = (json(file) as { hooks: { SessionStart: { hooks: { command: string }[] }[] } }).hooks;
     expect(hooks.SessionStart).toEqual([{ hooks: [{ type: 'command', command: 'mast hook claude session-start', timeout: 30 }] }]);
-    expect(sb.out.at(-1)).toBe(`${file}: updated`);
+    expect(sb.out).toContain(`${file}: updated`);
   });
 
   it('drops a second copy of its own entry', () => {

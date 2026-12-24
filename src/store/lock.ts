@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.js';
+import { ensureStateDir } from './state-dir.js';
 
 // Stage 7.1 (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion") removed
 // the 'vectors' lock type along with runEmbed, its only acquirer — 'structure'
@@ -69,7 +70,7 @@ function markerPath(stateDir: string, type: LockType): string {
  * it prepares the directory, and it does not hold the lock.
  */
 export function initLockMarkers(stateDir: string): void {
-  mkdirSync(stateDir, { recursive: true });
+  ensureStateDir(stateDir);
   for (const type of ['structure'] as const) {
     writeFileSync(markerPath(stateDir, type), '', { flag: 'a' });
   }

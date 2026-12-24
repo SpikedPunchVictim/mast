@@ -254,26 +254,44 @@ claude mcp add mast -- mast serve
 Add `--scope project` to write `.mcp.json` into the repository so your team picks it up
 from the checkout.
 
-To prime the agent at session start and remind it before a search: `mast setup claude`.
+`mast setup claude` does the same with a fixed version that needs no install, and adds hooks that prime
+the agent at session start and remind it before a search.
 
 ### Git worktrees
 
-A committed `.mcp.json` is used in every worktree of the repository, so it should start a
-`mast` that every worktree can find. **Install mast globally** and use `"command": "mast"`.
-A path into `node_modules` (`node node_modules/@spikedpunch/mast/dist/cli/index.js serve`)
-fails in a new worktree until its dependencies are installed, and that session gets no mast
-tools. Keep `--state-dir` relative (or leave it out), so each worktree gets its own index.
-A new worktree starts from a copy of the main checkout's index, so only the files that differ
-are parsed. Nothing is watched there: each question first compares the files on disk with the
-index and brings in what changed.
+Set up once, in the main checkout. Every worktree made afterwards needs nothing:
+
+```bash
+npx -y @spikedpunch/mast@1.0.0 setup claude   # writes .mcp.json
+git add .mcp.json && git commit -m "Add mast"
+npx -y @spikedpunch/mast@1.0.0 index          # new worktrees start from a copy of this index
+```
+
+Claude Code reads the committed `.mcp.json` in every worktree, and asks once before it starts a
+server from it:
 
 ```json
 {
   "mcpServers": {
-    "mast": { "type": "stdio", "command": "mast", "args": ["serve"] }
+    "mast": { "type": "stdio", "command": "npx", "args": ["-y", "@spikedpunch/mast@1.0.0", "serve"] }
   }
 }
 ```
+
+- **Nothing has to be installed.** The first start downloads that version, and later ones use npm's
+  cache. Answers take as long as with an installed mast.
+- **Starting is slower.** `npx` took 0.7 to 0.9 s here, and 5 to 8 s with many global npm packages. It
+  also stays running beside mast, which added 150 to 300 MB. If that matters, install mast globally
+  (`npm install -g @spikedpunch/mast`) and use `"command": "mast"` with `"args": ["serve"]`.
+- **Avoid a path into `node_modules`.** It fails in a new worktree until its dependencies are installed,
+  and that session gets no mast tools.
+- **Leave out `--state-dir`, or keep it relative,** so each worktree gets its own index.
+
+A new worktree starts from a copy of the main checkout's index, so only the files that differ are
+parsed. That happens at the agent's first question or the first `mast search`, whichever comes first.
+Nothing is watched: each question first compares the files on disk with the index and brings in what
+changed. To have the index ready when `git worktree add` finishes, install mast and run
+`mast install-hooks` once.
 
 **One server answers for every worktree.** A subagent that Claude Code runs in a worktree talks to
 its parent session's server. Every tool takes an optional `root`: pass the worktree's path and the
@@ -478,17 +496,17 @@ JavaScript only. A symbol defined in Python, Go, Java, or Rust is absent from th
 which looks exactly like absent from the repository. Treat an empty result as "MAST did
 not find it", never as "it does not exist" — `mast skill` says this to the model too.
 
-**Add `.mast/` to `.gitignore`.** It is derived state, it is large, and it is
-machine-specific — on n8n, a 14k-file monorepo, it is 352 MB, almost all of it `graph.db`.
-Ignore the whole directory, including `.mast/config.json`: that file is a *resolved*
-snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
+**Git ignores `.mast/` by itself.** mast puts a `.gitignore` in it, because it is derived state,
+it is large, and it is machine-specific — on n8n, a 14k-file monorepo, it is 352 MB, almost all
+of it `graph.db`. Do not commit any of it, including `.mast/config.json`: that file is a
+*resolved* snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
 nothing on anyone else's machine. The file meant to be committed is `mast.config.json` at
 the project root — see the next paragraph.
 
-**If you move the index, move the ignore rule with it.** `.mast/` is the default location,
-not the only one: a `state_dir` in `mast.config.json`, a `MAST_STATE_DIR` in the
-environment, or a `--state-dir` flag all put the index somewhere else, and a `.gitignore`
-naming `.mast/` then protects nothing.
+**If you move the index into a directory that already exists, ignore it yourself.** A `state_dir`
+in `mast.config.json`, a `MAST_STATE_DIR` in the environment, or a `--state-dir` flag can all name
+one. mast adds its `.gitignore` only to a directory it makes or one called `.mast`, because
+anywhere else it could hide your own files from git.
 
 **A custom index location is not remembered between runs.** `--state-dir` applies to the
 one command you pass it to. Path settings are deliberately never read back out of a
@@ -701,7 +719,9 @@ Prints a column-aligned table: tool name, call count, tokens returned, average d
 
 ### `mast install-hooks [path]`
 
-Install git `post-commit` / `post-checkout` hooks that run `mast index --incremental` automatically, so the index stays fresh across commits and branch switches without a manual step.
+Install git `post-commit` / `post-checkout` hooks that run `mast index --incremental` automatically, so the index stays fresh across commits and branch switches without a manual step. They serve every worktree of the repository, so `git worktree add` leaves the new one indexed.
+
+A shell hook that is already there is kept, and mast's lines go in above its own. A hook mast cannot safely add to (not a shell script, a link, or not executable) is left as it is, and the command prints the lines to add and exits 1. `core.hooksPath` is followed, and with Husky the hooks go into `.husky/`; a hooks directory outside the repository is refused, because other repositories may use it.
 
 ---
 
@@ -811,7 +831,7 @@ before a built-in search, and rules files for harnesses that read them. `<harnes
 
 | harness | project file (default) | `--global` |
 |---|---|---|
-| `claude` | `.claude/settings.json` | `~/.claude/settings.json` |
+| `claude` | `.claude/settings.json` and `.mcp.json` | `~/.claude/settings.json` only |
 | `cursor` | `.cursor/hooks.json` and `.cursor/rules/mast.mdc` | `~/.cursor/hooks.json` only; Cursor has no user-level rules file, and a note says so |
 | `vscode` | `.github/hooks/mast.json` | `~/.copilot/hooks/mast.json` |
 | `windsurf` | `.windsurf/rules/mast.md`, or `.devin/rules/mast.md` if a `.devin` directory exists | refused (exit 1) |
@@ -825,6 +845,11 @@ Options:
   --remove    Remove what mast installed
   --dry-run   Print what would be written, and write nothing
 ```
+
+For `claude`, the project's `.mcp.json` gets a `mast` server that runs this version through `npx`. Other
+servers in the file are kept, and so is a `mast` entry that starts mast some other way. Running the
+command after an upgrade moves the version up, never down. Hooks run `mast` itself, so when `setup` is
+run through `npx` they are left out, with a note, until mast is installed.
 
 `claude` and `cursor` get both hooks (`mast hook <harness> session-start` and
 `mast hook <harness> search`). **`vscode` gets the session primer only:** VS Code ignores hook

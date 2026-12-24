@@ -66,6 +66,14 @@ index no longer keeps a second copy of your source.
 
 ### Added
 
+- **`mast setup claude` also writes the repository's `.mcp.json`**, with a server that runs this version of
+  mast through `npx`. Commit it, and every clone and every worktree has mast with nothing to install. Other
+  servers are kept, and so is a `mast` entry that starts it some other way.
+- **A new worktree is searchable from the command line straight away.** The first `mast search` or `mast query`
+  copies the main checkout's index and brings it up to date, as `mast serve` does. It used to say there was no
+  index.
+- **Git ignores the index by itself.** mast puts a `.gitignore` in `.mast/`, and in a directory of another name
+  that it makes. `git worktree remove` no longer needs `--force` because of the index.
 - **Calls made at the top level of a file have a caller.** Code outside every function and class,
   such as `registerThing(...)` as a statement or `export const x = make(...)`, was only ever a possible
   match. `mast_callers` and `mast_rename_impact` now list it as a verified caller named `<top level>`,
@@ -133,6 +141,12 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **`mast install-hooks` no longer replaces your git hooks** (D338). It wrote over an existing `post-commit` or
+  `post-checkout` without a word. It now adds its lines to a shell hook and leaves any other alone, saying so.
+  It also works in a linked worktree, where it crashed, and with `core.hooksPath` or Husky, where it reported
+  success for a directory git does not read. Run it again to update hooks it installed before.
+- **`npx @spikedpunch/mast setup` no longer writes hooks that cannot run** (D339). They called `mast`, which npx
+  does not leave installed.
 - **"Who calls this?" straight after an edit links the files it needs before it answers** (D336).
   Background linking took the lock first, so the question gave up on it and reported files still
   waiting. On VS Code an answer after an edit of a file 107 others use left 18 of them, and now none.

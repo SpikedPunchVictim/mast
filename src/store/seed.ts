@@ -1,9 +1,10 @@
-import { copyFileSync, constants, existsSync, linkSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, constants, existsSync, linkSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Sqlite from 'better-sqlite3';
 import { resolveConfig, type ResolvedConfig } from './config.js';
 import { readIndexStamp } from './index-stamp.js';
 import { isStateDirOutsideWorktree, mainCheckoutPathOf } from './worktree.js';
+import { ensureStateDir } from './state-dir.js';
 
 /** What a file's rows depend on besides its bytes. A copy made under another value would keep the old rows. */
 const ROWS_DEPEND_ON = ['chunk_split_threshold', 'context_lines', 'markdown_heading_depth'] as const;
@@ -34,7 +35,7 @@ export function seedFromMainCheckout(config: ResolvedConfig): boolean {
   const source = join(mainConfig.resolved_state_dir, 'graph.db');
   if (stamp.kind !== 'current' || !existsSync(source)) return false;
 
-  mkdirSync(config.resolved_state_dir, { recursive: true });
+  ensureStateDir(config.resolved_state_dir);
   const copy = join(config.resolved_state_dir, `graph.seed-${String(process.pid)}.db`);
   try {
     if (!copyDatabase(source, copy)) return false;
