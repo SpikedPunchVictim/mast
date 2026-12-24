@@ -159,7 +159,7 @@ export const DUMPED_TABLES = [
   'files', 'symbols', 'edges', 'imports', 'chunks', 'chunk_fts', 'identifier_fts',
   're_export_files', 'reexport_aliases', 'star_reexport_unresolved',
   'member_types', 'constant_types', 'made_constants', 'bound_constants',
-  'module_augmentations', 'chain_reads',
+  'module_augmentations', 'chain_reads', 'file_faces',
 ];
 
 /** The tables of the schema no line is written for, and why each is left out. */
@@ -214,7 +214,7 @@ export function realTablesOf(masterRows) {
 export function linesOf({
   files, symbols, edges, imports, chunks, chunkFts, identifierFts,
   stars, reexportAliases, unresolvedStars,
-  memberTypes, constantTypes, madeConstants, boundConstants, moduleAugmentations, chainReads,
+  memberTypes, constantTypes, madeConstants, boundConstants, moduleAugmentations, chainReads, fileFaces,
 }) {
   return [
     ...files.map((f) => `file|${f.p}|${f.l}|${f.w}`),
@@ -233,6 +233,7 @@ export function linesOf({
     ...boundConstants.map((c) => `bound_constant|${c.f}:${c.n}|${c.x}|${c.m}|${c.tf}:${c.tn}@${c.tl}`),
     ...moduleAugmentations.map((a) => `module_augmentation|${a.f}|${a.m}|${a.n}`),
     ...chainReads.map((r) => `chain_read|${r.f}|${r.tf}:${r.tn}@${r.tl}`),
+    ...fileFaces.map((r) => `file_face|${r.f}|${r.x}`),
   ];
 }
 
@@ -325,6 +326,8 @@ async function dumpGraph(mast, stateDir) {
       SELECT f.path AS f, tf.path AS tf, t.name AS tn, t.line AS tl
       FROM chain_reads r JOIN files f ON f.id = r.from_file_id
       JOIN symbols t ON t.id = r.to_id JOIN files tf ON tf.id = t.file_id`.execute(db);
+    const fileFaces = await sql`
+      SELECT f.path AS f, a.face AS x FROM file_faces a JOIN files f ON f.id = a.file_id`.execute(db);
     return {
       lines: linesOf({
         files: files.rows, edges: edges.rows, stars: stars.rows, imports: imports.rows,
@@ -332,7 +335,7 @@ async function dumpGraph(mast, stateDir) {
         chunks: chunks.rows, chunkFts: chunkFts.rows, identifierFts: identifierFts.rows,
         memberTypes: memberTypes.rows, constantTypes: constantTypes.rows, madeConstants: madeConstants.rows,
         boundConstants: boundConstants.rows, moduleAugmentations: moduleAugmentations.rows,
-        chainReads: chainReads.rows,
+        chainReads: chainReads.rows, fileFaces: fileFaces.rows,
       }),
       unclassifiedTables: unclassified,
     };

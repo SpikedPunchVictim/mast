@@ -28,7 +28,8 @@ const FILES = {
   'src/target.ts': `export function compute(): number { return 1; }\nexport interface Port { open(): void }\n`,
   'src/zz-user.ts': `import { compute, type Port } from './target.js';\nexport function use(): number { return compute(); }\nexport class Adapter implements Port { open(): void {} }\n`,
 };
-const TARGET_EDITED = `export function compute(): number { return 2; }\nexport interface Port { open(): void }\n`;
+// A changed return type: after an edit to a body alone, no caller has to be linked again.
+const TARGET_EDITED = `export function compute(): 2 { return 2; }\nexport interface Port { open(): void }\n`;
 
 const EDGE_TOOLS = [
   { tool: 'mast_callers', args: { symbol: 'compute', include_potential: false } },
@@ -137,7 +138,7 @@ describe('the signal that files are waiting to be resolved again', () => {
 
   it('a question about another symbol leaves the file waiting and says the answer should stand', async () => {
     writeFiles(dir, { 'src/other.ts': `export function unrelated(): void {}\n` });
-    editFile(dir, 'src/target.ts', TARGET_EDITED.replace('2', '3'));
+    editFile(dir, 'src/target.ts', TARGET_EDITED.replaceAll('2', '3'));
     await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
     budget.ms = undefined;
 

@@ -15,6 +15,9 @@ import { configFor, editFile, indexFull, makeProject, writeFiles } from '../../i
 
 const TYPE_FILE = `export class Engine { start(): void {} }\nexport interface Ref<T> { get(): T }\nexport declare function make<T>(name: string): Ref<T>;\n`;
 
+/** Moved down a line, with `make` changed: if others saw no change, no file would have to wait. */
+const TYPE_FILE_EDITED = `// moved down a line\n${TYPE_FILE.replace('name: string', 'name: string | number')}`;
+
 const FILES = {
   'src/engine.ts': TYPE_FILE,
   'src/car.ts': `import { Engine } from './engine.js';\nexport class Car { engine: Engine = new Engine(); }\nexport interface Garage { spare(): Promise<Engine>; }\n`,
@@ -62,7 +65,7 @@ describe('the types unchanged files store, after the file that declares them is 
 
   it('still point at the type while the files wait to be resolved again', async () => {
     const before = await read();
-    editFile(dir, 'src/engine.ts', `// moved down a line\n${TYPE_FILE}`);
+    editFile(dir, 'src/engine.ts', TYPE_FILE_EDITED);
 
     const result = await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
 
@@ -73,7 +76,7 @@ describe('the types unchanged files store, after the file that declares them is 
   it('let a changed file place a call to an inherited member while the subclass waits', async () => {
     writeFiles(dir, { 'src/user.ts': `export {};\n` });
     await runIndex(configFor(dir), { incremental: true });
-    editFile(dir, 'src/engine.ts', `// moved down a line\n${TYPE_FILE}`);
+    editFile(dir, 'src/engine.ts', TYPE_FILE_EDITED);
     editFile(dir, 'src/user.ts', `import { Turbo } from './turbo.js';\nexport function go(t: Turbo): void { t.start(); }\n`);
 
     await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });

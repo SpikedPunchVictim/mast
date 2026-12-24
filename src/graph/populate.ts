@@ -212,6 +212,12 @@ async function timed<T>(
  * would otherwise have to be threaded past it in a fixed order.
  */
 export interface PopulateFileOptions {
+  /**
+   * What other files can see of this one (`faceOf`), and whether the links they
+   * hold into it are still right and are to be put back (`filesKeepingLinks`).
+   * Left out, no face is stored and the links go, for the caller to resolve again.
+   */
+  readonly face?: { readonly text: string; readonly keepsLinks: boolean };
   /** See {@link ChunkWriter} — test-only chunk-write substitution. */
   readonly chunkWriter?: ChunkWriter;
   /** When supplied, this call's four write regions are accumulated into it. */
@@ -627,7 +633,7 @@ async function writePopulatedFileRows(
   // Before the delete below, whose cascade would take some of them uncounted.
   const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
 
-  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id));
+  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id, { everyLink: options.face?.keepsLinks === true }));
 
   // Delete-and-replace: FK cascades remove symbols, edges, imports.
   const file = await timed(spans, 'rest', async () => {
@@ -705,6 +711,10 @@ async function writePopulatedFileRows(
     });
   }
 
+  const { face } = options;
+  if (face !== undefined) {
+    await timed(spans, 'rest', () => trx.insertInto('file_faces').values({ file_id: fileId, face: face.text }).execute());
+  }
   if (storedTypes !== undefined) await timed(spans, 'rest', () => restoreStoredTypePointers(trx, storedTypes, fileId));
 
   // Insert imports. Same batching as symbols above.

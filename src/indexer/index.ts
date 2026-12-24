@@ -24,6 +24,7 @@ import {
   removeCheckerResults,
   type FileEdgeData,
 } from '../graph/populate.js';
+import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
 import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles, listUnannouncedFiles, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
 import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
 import { extractFile, type ExtractResult } from '../ast/extract.js';
@@ -542,9 +543,10 @@ async function runIndexCounted(
   let outOfWalk: string[] = [];
   // The files about to lose edges go on the waiting list before the rows go, so
   // a query during this run is told its answer may be short, and a run that
-  // stops here leaves a list the next one finishes (D327).
-  const rememberAndRecord = async (paths: readonly string[]): Promise<void> => {
-    await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths));
+  // stops here leaves a list the next one finishes (D327). The links into a file
+  // of `keeping` are put back by its write, so nobody waits for those.
+  const rememberAndRecord = async (paths: readonly string[], keeping?: ReadonlySet<string>): Promise<void> => {
+    await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths, keeping));
   };
 
   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
@@ -786,8 +788,12 @@ async function runIndexCounted(
       // still fails to index — it just fails loudly and is correctly
       // classified, instead of silently amputating the file under a WARN and
       // a miscounted `parseErrors`.
+      const faces = new Map(parsed.map((item) => [item.entry.relativePath, faceOf(item.result)]));
+      const keeping = options.incremental
+        ? await filesKeepingLinks(db, faces)
+        : new Set<string>();
       if (options.incremental) {
-        await rememberAndRecord(parsed.map((item) => item.entry.relativePath));
+        await rememberAndRecord(parsed.map((item) => item.entry.relativePath), keeping);
       }
       const toWrite = parsed.map(({ entry, result, stamp }) => {
         // `stamp` is the PRE-parse stamp captured in the parse loop above
@@ -809,6 +815,7 @@ async function runIndexCounted(
         };
         const fileOptions: FileToPopulate['options'] = {
           ...populateOptions,
+          face: { text: faces.get(entry.relativePath) ?? faceOf(result), keepsLinks: keeping.has(entry.relativePath) },
           replacesMtime: rows.get(entry.relativePath)?.mtime,
           // Its own edges go in only once every file is written.
           ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),

@@ -30,6 +30,9 @@ export default function main(): void {}
   'src/u-thrice.ts': `import { thrice } from './again.js';\nexport function ut(): void { thrice(); }\n`,
 };
 
+/** A changed return type: after an edit to a body alone, no caller has to be linked again. */
+const aReturning = (value: number): string => FILES['src/a.ts'].replaceAll(': number { return 1', `: ${String(value)} { return ${String(value)}`);
+
 describe('files waiting to be resolved again, for one symbol', () => {
   let dir: string;
   let db: Db;
@@ -38,7 +41,7 @@ describe('files waiting to be resolved again, for one symbol', () => {
     dir = makeProject('waiting-files');
     writeFiles(dir, FILES);
     await indexFull(dir);
-    editFile(dir, 'src/a.ts', FILES['src/a.ts'].replaceAll('return 1', 'return 2'));
+    editFile(dir, 'src/a.ts', aReturning(2));
     await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
     db = openDatabase(configFor(dir).resolved_state_dir);
   });
@@ -103,7 +106,7 @@ describe('files waiting to be resolved again, for one symbol', () => {
     const leftAt: number[] = [];
 
     for (let looks = 0; looks < 6; looks++) {
-      editFile(dir, 'src/a.ts', FILES['src/a.ts'].replaceAll('return 1', `return ${String(looks + 3)}`));
+      editFile(dir, 'src/a.ts', aReturning(looks + 3));
       await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
       const { signal } = new AbortController();
       let looked = 0;
@@ -126,7 +129,7 @@ describe('files waiting to be resolved again, for one symbol', () => {
       kept = { ...records, get generation() { return records.generation; }, put: (path, ...rest) => { parsed.push(path); records.put(path, ...rest); } };
     });
     const editAgain = async (): Promise<void> => {
-      editFile(dir, 'src/a.ts', FILES['src/a.ts'].replaceAll('return 1', 'return 3'));
+      editFile(dir, 'src/a.ts', aReturning(3));
       await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
       parsed = [];
     };

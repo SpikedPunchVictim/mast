@@ -81,10 +81,11 @@ On VS Code those 300 answers came to 974,007 tokens, against 20,708,490 for the 
 
 **Straight after an edit.** A search for what was just added found it all 30 times. The median and
 slowest of 10 were 50 / 86 ms on nest, 443 / 503 ms on n8n and 498 / 963 ms on VS Code. "Who calls
-this?" can take longer, because links have to be brought up to date first. The hardest case tried, on
-VS Code right after editing a file that 1,120 others use and then a second one, took about 3 s. That
-answer was not complete: about 250 files that mention the function were still to be linked. mast
-reports that count with the answer, and links the rest in the background.
+this?" can take longer, because links have to be brought up to date first. After
+adding a function to a VS Code file that 1,120 others use, and one to a second file, it took about 2.2 s and
+the answer was complete. If the edit changes or removes something other files can use, those files have
+to be linked again, and an answer given before that is done can be incomplete. mast reports how many files are left with
+the answer, and links them in the background.
 
 **Tokens for one answer**, against reading those files in full.
 

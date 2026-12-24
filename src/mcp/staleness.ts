@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
+import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { extractFile } from '../ast/extract.js';
 import { populateFile, withBoundedWriteWait } from '../graph/populate.js';
@@ -241,12 +242,19 @@ export async function checkAndRefreshIfStale(
 
   // The write below deletes this file's rows and, by cascade, every edge other
   // files hold into them. What is needed to put those back is read first
-  // (D080). Read once: a write attempt that fails deletes nothing.
+  // (D080). Read once: a write attempt that fails deletes nothing. When nothing
+  // others can see of the file has changed, the write puts their edges back.
   const memo = newEdgeRepairMemo();
+  const face = faceOf(result);
+  let keeping: ReadonlySet<string> | undefined;
   const totalAttempts = MAX_POPULATE_RETRIES + 1;
   for (let attempt = 1; attempt <= totalAttempts; attempt++) {
     try {
-      if (attempt === 1) await rememberBeforeRemoval(db, memo, [filePath]);
+      if (keeping === undefined) {
+        const kept = await filesKeepingLinks(db, new Map([[filePath, face]]));
+        await rememberBeforeRemoval(db, memo, [filePath], kept);
+        keeping = kept;
+      }
       const { written } = await populateFileImpl(db, {
         filePath,
         language: result.language,
@@ -261,6 +269,7 @@ export async function checkAndRefreshIfStale(
       }, {
         // Committed with the write: the file, whose own edges the write
         // deleted, and the files that held edges into it.
+        face: { text: face, keepsLinks: keeping.has(filePath) },
         pendingEdgeRepairs: [filePath, ...memo.holders],
         replacesMtime: storedMtime,
       });

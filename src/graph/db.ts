@@ -414,6 +414,12 @@ interface IdentifierFtsTable {
   readonly file_path: string;
 }
 
+/** What other files can see of each file (see `graph/file-face.ts`). No row for a file an older mast indexed. */
+export interface FileFacesTable {
+  readonly file_id: number;
+  readonly face: string;
+}
+
 // ---------------------------------------------------------------------------
 // Database interface — maps table names to their row types
 // ---------------------------------------------------------------------------
@@ -430,6 +436,7 @@ export interface MastDatabase {
   readonly bound_constants: BoundConstantsTable;
   readonly module_augmentations: ModuleAugmentationsTable;
   readonly chain_reads: ChainReadsTable;
+  readonly file_faces: FileFacesTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
   readonly reexport_aliases: ReexportAliasesTable;
@@ -551,6 +558,11 @@ CREATE TABLE IF NOT EXISTS module_augmentations (
   PRIMARY KEY (module_path, name, file_id)
 );
 CREATE INDEX IF NOT EXISTS idx_module_augmentations_file ON module_augmentations(file_id);
+
+CREATE TABLE IF NOT EXISTS file_faces (
+  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  face     TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,

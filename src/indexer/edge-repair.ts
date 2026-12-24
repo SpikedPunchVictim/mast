@@ -154,10 +154,11 @@ async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly s
  * Records into `memo` what the removal of `paths`' rows is about to destroy.
  * Call it BEFORE the write or delete, in the same critical section. Returns the
  * files that hold an edge into one of `paths`, for the caller to put on the
- * waiting list no later than the removal commits (D327).
+ * waiting list no later than the removal commits (D327). The write puts back the
+ * links into the files of `keeping`, so their holders are not among them.
  */
-export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<readonly string[]> {
-  const holders = await findFilesWithEdgesInto(db, paths);
+export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[], keeping: ReadonlySet<string> = new Set()): Promise<readonly string[]> {
+  const holders = await findFilesWithEdgesInto(db, paths.filter((path) => !keeping.has(path)));
   for (const holder of holders) memo.holders.add(holder);
   // The files about to go as well: a constant one of them exports has no row
   // for a reader to have left a `chain_reads` row on, so its readers are
@@ -494,11 +495,14 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // Files that re-export are resolved in full, with the written files,
   // whatever the budget — see `findReExporters`.
   const reExporters = await findReExporters(db, toReResolve);
-  const reExporterPaths = toReResolve.filter((path) => reExporters.has(path));
+  // A file an earlier run wrote and did not link has none of its own types stored.
+  // Compared before they are back, every one of them would look dropped.
+  const unlinked = new Set(leftUnannounced);
+  const reExporterPaths = toReResolve.filter((path) => reExporters.has(path) || unlinked.has(path));
   const reExporterData = await prepareReResolve(reExporterPaths);
   let filesReResolved = reExporterData.length;
   edgeData.push(...reExporterData);
-  const waiting = new Set(toReResolve.filter((path) => !reExporters.has(path)));
+  const waiting = new Set(toReResolve.filter((path) => !reExporters.has(path) && !unlinked.has(path)));
   await insertGraphEdges(db, edgeData, inLock);
 
   // What a group put out of date is recorded before the group is taken off

@@ -17,6 +17,11 @@ index no longer keeps a second copy of your source.
 
 ### Changed
 
+- **An edit that other files cannot see no longer makes them be linked again.** When a file is saved with its
+  declarations and exports as they were, or with some added, the links into it are kept. In recent
+  commits that was 68% of the edits to files others use on VS Code, and 58% on n8n. After editing a VS Code file that 1,120
+  others use and then a second one, "who calls this?" takes 2.1 to 2.2 s, from 3.2 to 3.3 s, and no
+  longer leaves files that name the function unlinked, where it left 251. The index is 0.5% larger.
 - **`mast serve` no longer watches files in a git repository.** Each question first compares the files
   on disk with the index and indexes what changed, so an idle session holds no watcher and uses no CPU,
   however many worktrees or sessions are open. Pass `--watch` to get the watcher back in the main

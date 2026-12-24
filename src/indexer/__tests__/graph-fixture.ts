@@ -287,6 +287,7 @@ export interface StoredRowsDump {
   /** One line per file row: the schema version that wrote it (D142). */
   readonly fileMarks: readonly string[];
   /** One line per stored member type: the owner, the member, and the row of its type. */
+  readonly faces: readonly string[];
   readonly memberTypes: readonly string[];
   /** One line per row a file's chain walks read. */
   readonly chainReads: readonly string[];
@@ -306,6 +307,7 @@ export interface StoredRowsDump {
  */
 export const DUMPED_TABLES: readonly string[] = [
   'files', 'symbols', 'edges', 're_export_files', 'imports',
+  'file_faces',
   'reexport_aliases', 'star_reexport_unresolved', 'chunks', 'chunk_fts', 'identifier_fts',
   'member_types', 'constant_types', 'made_constants', 'bound_constants',
   'module_augmentations', 'chain_reads',
@@ -377,6 +379,8 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
         WHERE COALESCE(e.resolution, '') != 'checker'`),
       fileMarks: await lines(sql<{ line: string }>`
         SELECT path || ' written by ' || COALESCE(written_by, 'another version') AS line FROM files`),
+      faces: await lines(sql<{ line: string }>`
+        SELECT f.path || ' shows ' || a.face AS line FROM file_faces a JOIN files f ON f.id = a.file_id`),
       memberTypes: await lines(MEMBER_TYPE_LINES),
       chainReads: await lines(sql<{ line: string }>`
         SELECT f.path || ' read ' || tf.path || ':' || ts.name || '@' || ts.line AS line

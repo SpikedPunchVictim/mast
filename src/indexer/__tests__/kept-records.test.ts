@@ -65,7 +65,8 @@ describe('a run given the records of the runs before it', () => {
       'src/zuse.ts': `import { first, added, second } from './barrel.js';\nexport function use(): void { first(); added(); second(); }\n`,
     });
     await indexFull(dir);
-    editFile(dir, 'src/a.ts', 'export function first(): void {}\nexport function added(): void {}\n');
+    // `first` changes, so that the barrel has to be linked again, and is parsed for it.
+    editFile(dir, 'src/a.ts', 'export function first(): number { return 1; }\nexport function added(): void {}\n');
     await run();
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });

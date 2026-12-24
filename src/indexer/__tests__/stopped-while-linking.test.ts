@@ -55,6 +55,13 @@ const editMany: Edit = (dir) => {
   writeFiles(dir, { 'src/fresh.ts': `import { late } from './b.js';\nexport function fresh(): void { late(); }\n` });
 };
 
+/** Others see no change in the first two, so the links into them are kept. */
+const editBodies: Edit = (dir) => {
+  editFile(dir, 'src/base.ts', 'export class Root { ping(): void { void 0; } }\nexport class Base extends Root { run(): void { void 0; } }\n');
+  editFile(dir, 'src/g.ts', '// moved\nexport function fn(): void { void 0; }\nexport function named(): void {}\n');
+  editFile(dir, 'src/zthrough.ts', `import { fn } from './b.js';\nexport function through(): void { fn(); fn(); }\n`);
+};
+
 /** Far more than the edit above needs; a loop that reaches it has stopped nowhere. */
 const MOST_STEPS = 80;
 
@@ -79,6 +86,7 @@ describe('a run stopped part way through linking', () => {
   it.each([
     ['several edits', editMany],
     ['a deletion', deleteOnly],
+    ['edits inside bodies', editBodies],
   ])('is made good by the next run wherever the process died, after %s', async (_, edit) => {
     let steps = 0;
     for (; steps < MOST_STEPS; steps++) {
@@ -101,6 +109,8 @@ describe('a run stopped part way through linking', () => {
   it.each<[string, Edit, Edit]>([
     ['nothing else changed', editMany, (): void => undefined],
     ['nothing else changed after a deletion', deleteOnly, (): void => undefined],
+    ['nothing else changed after edits inside bodies', editBodies, (): void => undefined],
+    ['a body was put back and a declaration dropped', editBodies, (at: string): void => { editFile(at, 'src/base.ts', 'export class Root {}\nexport class Base extends Root { run(): void {} }\n'); }],
     ['the file was edited again', editMany, (at: string): void => { editFile(at, 'src/a.ts', `export { named } from './g.js';\nexport function later(): void {}\n`); }],
     ['the file was put back', editMany, (at: string): void => { editFile(at, 'src/a.ts', BEFORE['src/a.ts'] ?? ''); }],
   ])('is made good by the next run wherever it gave way, when %s', async (_, edit, meanwhile) => {

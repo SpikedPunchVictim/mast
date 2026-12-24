@@ -28,7 +28,8 @@ describe('an incremental run stopped after its first batch of writes', () => {
       ...Object.fromEntries(FILLERS.map((path) => [path, 'export const v = 1;\n'])),
     });
     await indexFull(dir);
-    editFile(dir, 'src/a.ts', `export function fn(): number { return 2; }\nexport class Base {}\nexport function late(): void {}\n`);
+    // A changed return type: after an edit to a body alone, no caller has to be linked again.
+    editFile(dir, 'src/a.ts', `export function fn(): 2 { return 2; }\nexport class Base {}\nexport function late(): void {}\n`);
     for (const path of FILLERS) editFile(dir, path, 'export const v = 2;\n');
 
     await expect(

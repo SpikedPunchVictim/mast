@@ -32,7 +32,8 @@ const filesWith = (barrel: string): Record<string, string> => ({
   'src/zb.ts': CALLER('b'),
   'src/zc.ts': CALLER('c'),
 });
-const X_EDITED = `export function fn(): number { return 2; }\n`;
+// A changed return type: after an edit to a body alone, no caller has to be linked again.
+const X_EDITED = `export function fn(): 2 { return 2; }\n`;
 
 // Both kinds of barrel: a star barrel loses its only row when the file behind
 // it is re-written, so it has to be recognised as a barrel before that.

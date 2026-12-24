@@ -21,7 +21,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | A text index that keeps no text (FTS5 contentless) | Smaller, but its row count drifts with every edit and rankings with it | X-13 |
 | No full-text merging at commit | Commits 4.8 to 2.9 s, CPU of the run unchanged | s08 |
 | One commit for several files, inside a server | Unsafe: a question in the same process waits for the event loop the writer needs | T-5e |
-| Keeping symbol ids when a file is rewritten | Would spare at most 363 of 1,964 files. Rejected three times | s04 |
+| Keeping symbol ids when a file is rewritten | Would spare at most 363 of 1,964 files. Rejected three times. Keeping the links by name instead was worth it: X-21 | s04 |
 | Freshness through `git status` | 2 to 7 times slower than mast's own walk | s01 |
 | `core.fsmonitor` | Starts one daemon per checkout, which is what this work removes | s01 |
 | A parse cache on disk shared by worktrees | Not built: cannot help changed files, and threads help both | s06 |
@@ -33,7 +33,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
-### X-21 — Keeping the links into a file whose outward face did not change — open, prototype only
+### X-21 — Keeping the links into a file whose outward face did not change — shipped 2026-12-24 as T-25
 - **Idea.** Re-writing a file deletes the links into it, so every file that holds one is linked again. When
   everything other files can see of it (declarations, what they are made of, re-exports; not bodies or
   lines) is still there, put the links back by kind and name, as D326 does for stored types, and queue
@@ -55,9 +55,23 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   a full index: mast 100 commits, 13,718 rows; n8n 60, 481,178 rows; vscode 40, 1,689,210 rows. No difference in
   any. `spikes/s20-keep-links/attack.mjs`, 21 edits made to turn a kept link wrong: all equal to a full index,
   10 of them edits that do change the caller's answer.
-- **Tests.** 25 fail with the prototype. The two looked at expect links to be dropped, or the new table to be listed;
-  most of the others use a body edit to put files on the waiting list. Each is to be read before this ships.
-- **Not tested.** Edits arriving while a run is linking, beyond the pair above; an index built before the change.
+- **Tests.** 35 failed, not the 25 first counted, which left out `src/mcp/tools`. Each was read: all but the
+  table inventory used a body edit to put files on the waiting list, and now change a declaration.
+- **17 more edits, that add something,** since an addition counts as no change: equal to a full index, all 17.
+  All 38 are now cases of `links-kept.test.ts`.
+- **What the prototype had wrong.** Its face held the file each specifier leads to, which changes when another
+  file is created or deleted, so the stored face went out of date without its file being written. The links were
+  still right in every case. Found by adding the face to the dumps the equivalence tests compare: 47 tests
+  failed. The face now depends on the text of the file only.
+- **The final code, timed.** Same two edits and questions, the build before and the final one, two runs each in turns,
+  load 5.6 to 6: 3.3 and 3.2 s with 251 files naming the function unlinked; 2.1 and 2.2 s with none. Server memory 1,387
+  and 1,312 MB; 868 and 873 MB. The prototype, run again beside it, also took 2.1 s, so the 1.3 to 1.4 s
+  above was a faster moment, not faster code. With the edits undone, the index equals the original.
+- **Still slow.** Taking a declaration away again, even one nobody uses, links all users of the file again: 29.7 s
+  and 1,415 files for those two edits undone.
+- **The final code, replayed.** The same commits, faces compared too: mast 14,011 rows, n8n 495,163, vscode
+  1,700,996. No difference.
+- **The final code, generated edits.** 201 random edit sequences (`MAST_GENERATED_SEEDS=100-300`) equal a full index.
 - **Cost.** Index 0.5% larger on vscode; one full index took 113 s, from 110 s.
 
 ## 2026-12-23, T-21

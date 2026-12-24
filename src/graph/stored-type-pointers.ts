@@ -17,12 +17,28 @@ import { chunkRowsForSqlite } from './sqliteBatch.js';
 // The source of those files has not changed, so the row is still true if the
 // re-written file still declares the name as the same kind of thing. Only its
 // id is out of date. If it does not, the row is dropped, as before.
+//
+// When nothing other files can see of the file has changed (`file-face.ts`), the
+// same holds for every link into it, and all of them are kept.
 // ---------------------------------------------------------------------------
 
 /** A declaration as text, which stays the same when its row id does not. */
 interface Target {
   readonly name: string;
   readonly kind: string;
+  /** Which of the declarations with this kind and name it is. */
+  readonly nth: number;
+}
+
+/** The declarations of one file by row id, read in the order they were written. */
+async function readTargets(db: Db, fileId: number): Promise<Map<number, Target>> {
+  const symbols = await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).orderBy('id').execute();
+  const seen = new Map<string, number>();
+  return new Map(symbols.map(({ id, name, kind }) => {
+    const nth = seen.get(`${kind} ${name}`) ?? 0;
+    seen.set(`${kind} ${name}`, nth + 1);
+    return [id, { name, kind, nth }];
+  }));
 }
 
 type Row<T extends keyof MastDatabase> = Selectable<MastDatabase[T]>;
@@ -33,11 +49,19 @@ export interface StoredTypePointers {
   readonly constants: readonly Row<'constant_types'>[];
   readonly made: readonly Row<'made_constants'>[];
   readonly bound: readonly Row<'bound_constants'>[];
-  readonly parents: readonly (Row<'edges'> & { readonly rowid: number })[];
+  /** The parents other files' classes name, or with `everyLink` every edge into the file. */
+  readonly edges: readonly (Row<'edges'> & { readonly rowid: number })[];
+  /** Empty without `everyLink`. */
+  readonly reads: readonly Row<'chain_reads'>[];
+  /** Empty without `everyLink`. */
+  readonly stars: readonly Row<'re_export_files'>[];
 }
 
-/** Reads what other files store about the rows of `fileId`. Call before they are deleted. */
-export async function readStoredTypePointers(db: Db, fileId: number): Promise<StoredTypePointers> {
+/**
+ * Reads what other files store about the rows of `fileId`. Call before they are deleted.
+ * `everyLink` also reads their calls and re-exports, which are true only for a file that keeps its face.
+ */
+export async function readStoredTypePointers(db: Db, fileId: number, { everyLink }: { readonly everyLink: boolean }): Promise<StoredTypePointers> {
   const ownRows = db.selectFrom('symbols').select('id').where('file_id', '=', fileId);
   const members = await db.selectFrom('member_types').selectAll().where('type_id', 'in', ownRows).where('owner_id', 'not in', ownRows).execute();
   const constants = await db.selectFrom('constant_types').selectAll().where('type_id', 'in', ownRows).where('file_id', '!=', fileId).execute();
@@ -46,27 +70,29 @@ export async function readStoredTypePointers(db: Db, fileId: number): Promise<St
   const byType = await db.selectFrom('made_constants').selectAll().where('type_id', 'in', ownRows).where('file_id', '!=', fileId).execute();
   const made = [...new Map([...byMaker, ...byType].map((row) => [`${String(row.file_id)} ${row.name}`, row])).values()];
   const bound = await db.selectFrom('bound_constants').selectAll().where('type_id', 'in', ownRows).where('file_id', '!=', fileId).execute();
-  const parents = await db
+  const edges = await db
     .selectFrom('edges')
     .selectAll()
     .select(sql<number>`rowid`.as('rowid'))
     .where('to_id', 'in', ownRows)
     .where('from_id', 'not in', ownRows)
-    .where('edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.IMPLEMENTS])
+    .$if(!everyLink, (qb) => qb.where('edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.IMPLEMENTS]))
     .execute();
+  const reads = !everyLink ? [] : await db.selectFrom('chain_reads').selectAll().where('to_id', 'in', ownRows).where('from_file_id', '!=', fileId).execute();
+  const stars = !everyLink ? [] : await db.selectFrom('re_export_files').selectAll().where('to_file_id', '=', fileId).where('from_file_id', '!=', fileId).execute();
 
-  const isEmpty = members.length + constants.length + made.length + bound.length + parents.length === 0;
-  const symbols = isEmpty ? [] : await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).execute();
-  return { targets: new Map(symbols.map(({ id, name, kind }) => [id, { name, kind }])), members, constants, made, bound, parents };
+  const isEmpty = [members, constants, made, bound, edges, reads].every((rows) => rows.length === 0);
+  return { targets: isEmpty ? new Map<number, Target>() : await readTargets(db, fileId), members, constants, made, bound, edges, reads, stars };
 }
 
 /** Points the rows in `pointers` at the new rows of the same file, now `fileId`. Call after its symbols are inserted. */
 export async function restoreStoredTypePointers(db: Db, pointers: StoredTypePointers, fileId: number): Promise<void> {
+  for (const batch of chunkRowsForSqlite(pointers.stars.map((row) => ({ ...row, to_file_id: fileId })))) {
+    await db.insertInto('re_export_files').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
   if (pointers.targets.size === 0) return;
-  const key = ({ name, kind }: Target): string => `${kind} ${name}`;
-  const current = new Map<string, number>();
-  const symbols = await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).orderBy('id').execute();
-  for (const symbol of symbols) if (!current.has(key(symbol))) current.set(key(symbol), symbol.id);
+  const key = ({ name, kind, nth }: Target): string => `${kind} ${name} ${String(nth)}`;
+  const current = new Map([...(await readTargets(db, fileId))].map(([id, target]) => [key(target), id]));
 
   /** The row `id` is now, itself if it belongs to a file not re-written, or undefined if it is declared no more. */
   const moved = (id: number): number | undefined => {
@@ -98,15 +124,22 @@ export async function restoreStoredTypePointers(db: Db, pointers: StoredTypePoin
   for (const batch of chunkRowsForSqlite(withType(pointers.bound))) {
     await db.insertInto('bound_constants').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
+  const reads = pointers.reads.flatMap((row) => {
+    const to_id = moved(row.to_id);
+    return to_id === undefined ? [] : [{ ...row, to_id }];
+  });
+  for (const batch of chunkRowsForSqlite(reads)) {
+    await db.insertInto('chain_reads').values(batch).onConflict((oc) => oc.doNothing()).execute();
+  }
   // A type's parents are read in the order it names them, which is the order of
   // their rowids. Each edge goes back under the one it had: at the end of the
   // table it would come after a parent written later, whose member of the same
   // name would then be taken as the one inherited. The rowid is free, since
   // nothing is inserted between the delete and this in the one transaction.
-  for (const { rowid, from_id, to_id, edge_type, resolution, call_line, context, one_of } of pointers.parents) {
-    const parent = moved(to_id);
-    if (parent === undefined) continue;
+  for (const { rowid, from_id, to_id, edge_type, resolution, call_line, context, one_of } of pointers.edges) {
+    const target = moved(to_id);
+    if (target === undefined) continue;
     await sql`INSERT INTO edges (rowid, from_id, to_id, edge_type, resolution, call_line, context, one_of)
-      VALUES (${rowid}, ${from_id}, ${parent}, ${edge_type}, ${resolution}, ${call_line}, ${context}, ${one_of})`.execute(db);
+      VALUES (${rowid}, ${from_id}, ${target}, ${edge_type}, ${resolution}, ${call_line}, ${context}, ${one_of})`.execute(db);
   }
 }

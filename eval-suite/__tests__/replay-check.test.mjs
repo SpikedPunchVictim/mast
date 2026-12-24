@@ -57,6 +57,7 @@ describe('linesOf', () => {
     boundConstants: [{ f: 'a.ts', n: 'k', x: 0, m: 'run', tf: 'b.ts', tn: 'T', tl: 7 }],
     moduleAugmentations: [{ f: 'a.ts', m: './b', n: 'T' }],
     chainReads: [{ f: 'a.ts', tf: 'b.ts', tn: 'T', tl: 7 }],
+    fileFaces: [{ f: 'a.ts', x: '0123456789ab' }],
   };
   // One changed column per case: the lines must differ, or the replay cannot see it (D134).
   // Every column of every dumped table is here but the ids, `chunks.file_mtime`, and
@@ -100,10 +101,11 @@ describe('linesOf', () => {
     ['an augmented module', 'moduleAugmentations', { m: './c' }],
     ['the type an augmentation names', 'moduleAugmentations', { n: 'U' }],
     ['a chain read', 'chainReads', { tn: 'U' }],
+    ['what a file shows others', 'fileFaces', { x: 'ba9876543210' }],
   ];
 
   it('gives one line per row', () => {
-    expect(linesOf(tables)).toHaveLength(16);
+    expect(linesOf(tables)).toHaveLength(17);
   });
 
   it.each(changes)('gives another line when %s changes', (_what, table, change) => {

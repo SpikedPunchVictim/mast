@@ -170,7 +170,7 @@ describe('runIndex with threads', () => {
     writeFileSync(join(root, 'hub.ts'), 'export function hub(): void {}\n');
     for (let i = 0; i < FILES; i++) writeFileSync(join(root, `f${i}.ts`), `import { hub } from './hub.js';\nexport function run${i}(): void { hub(); }\n`);
     await runIndex(config('many'), { incremental: false, parallelExtractor: null });
-    writeFileSync(join(root, 'hub.ts'), 'export const before = 1;\nexport function hub(): void {}\n');
+    writeFileSync(join(root, 'hub.ts'), 'export function hub(): number { return 1; }\n');
     const extractor = counting(pool());
 
     await runIndex(config('many'), { incremental: true, parallelExtractor: extractor });
