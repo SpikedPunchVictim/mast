@@ -24,6 +24,8 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23-second-run/`; the first run, before T-19 to T-23, is `benchmark-2026-12-23/` |
 | s20 | Can links into an edited file be kept when nothing other files see of it changed? | `spikes/s20-keep-links/face.mjs`, `attack.mjs`, `prototype.diff` | X-21 in `EXPERIMENTS.md` |
 | s21 | When an edit does change what others see, how many of its users use what changed? | `spikes/s21-changed-names/changed-names.mjs`, `affected.mjs`, `grid.mjs`, `time-change.sh`, `ask-change.mjs`, `prototype.diff` | X-22 in `EXPERIMENTS.md` |
+| s22 | When a class member is renamed or removed, which files have to be linked again? How common are such edits? | `spikes/s22-changed-members/member-grid.mjs`, `only-tie.mjs`, `member-edits.mjs`, `unreadable.mjs` (D340), `prototype.diff` | X-23 in `EXPERIMENTS.md` |
+| s23 | When a file has a parse error, which of its top-level calls can be trusted? | `spikes/s23-unreadable-code/lost-calls.mjs`, `leak-fuzz.mjs` | X-24 in `EXPERIMENTS.md` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

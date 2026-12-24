@@ -33,6 +33,40 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
+### X-24 — When a file has a parse error, which of its top-level calls can be trusted — shipped 2026-12-24 as D340
+
+- **Question.** One parse error anywhere hid every top-level call of a file. How many calls is that, and can they be given back safely?
+- **How many** (`spikes/s23-unreadable-code/lost-calls.mjs`, tests included): n8n 86 files and 653 calls, vscode 41 and 297, nest 2 and 5.
+- **Rule.** Refuse only when the error is at the top level, a brace is missing, or an error holds an unpaired brace. Gives
+  back 648, 107 and 5 calls. The rest on vscode are in files with an error at the top level.
+- **Can it be wrong?** `leak-fuzz.mjs` breaks one token inside a body of a real file (non-test files of n8n and nest, two seeds, 9,600 breaks,
+  6,310 unreadable) and asks the extractor who makes each call: none moved from a declaration to the file.
+  The first version of the rule missed a tree whose root is the error; the fuzz found it.
+- **A first fuzz was wrong**, not the rule: it compared calls by their text, which changes when a callback inside is broken.
+- **Not checked.** Whether the calls given back resolve to the right function; they go through the same resolver as others.
+
+### X-23 — Linking only the files that use a member that was renamed, added or removed — open, prototype
+
+- **Question.** After T-26, renaming a member of a class still links nearly every user of its file again. Why, and can it be narrowed?
+- **Why: two causes, and removing one alone gains little.** (1) The rules for importers cut `Class.member` to `Class` and
+  queue every file that declares or imports it, or a class below it. (2) The edge that says a class has a member
+  was filed under the class in the face, so one renamed member made the class and all its members count as changed.
+  Filtering (1) alone: 1,188 files to 1,120. The first guess at (2), that `implements` was the cause, was wrong.
+- **Prototype** (`spikes/s22-changed-members/prototype.diff`, on fa417b3). A changed member counts only for files that contain
+  its name, and the edge is filed under the member. The text is read from disk and trusted only when its hash is the
+  indexed one; otherwise the file counts. Members that code reaches without naming them, `constructor` and `then`, count for the whole class.
+- **Two holes, found and closed.** `const open = box.open.bind(box)`: a file calling `open()` never names the member
+  when the constant is called something else, so importers of bound constants are followed (found by `only-tie.mjs`). `await x` calls `then` (found by
+  mast's own `awaited-receiver-edges.test.ts`).
+- **A check that proved too little.** `member-grid.mjs`, 66 edits, passed even with a filter that rejected every file: its files had
+  other ties to the class. `only-tie.mjs` uses files whose only tie is one call, and counts files that go from no link to one, so it can fail.
+- **How common.** `member-edits.mjs`, last 60 commits, edits to a file that add, remove or rename a member: vscode 24 of 207, n8n 29 of 456. Edits
+  that change a class's or interface's recorded fields and no member: 26 and 33. Those still link all users of the class again; not attempted.
+- **Time.** Renaming `extname` in `resources.ts` on vscode, command line, load 33 to 46, so elapsed times settle nothing.
+  Files linked again 1,188 to 63; user CPU 47 to 74 s before, 8.1 to 9.2 s now (three runs). The first edit to a file whose face was stored by an older build links all again, once.
+  Undone, the graph equals the original.
+- **Two results thrown away.** Two copies of the timing script ran on one index at once.
+
 ### X-22 — Linking only the files that use what changed — shipped 2026-12-24 as T-26
 
 - **Question.** When an edit does change what others see, every file with a link into it is linked again. How many of
