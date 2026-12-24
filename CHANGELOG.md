@@ -32,6 +32,9 @@ index no longer keeps a second copy of your source.
 - **Extracting a file takes less than half the time.** The syntax tree is copied once into plain
   objects instead of being read through the parser's binding. The output is the same for all of nest and
   n8n and a third of VS Code. A full index of nest uses about 30% less CPU and 14% less memory.
+- **The first questions about a large index are answered sooner.** `mast serve` reads the index into memory
+  when the first one arrives. On VS Code, "who calls this?" as the first question on a new copy took 5.1 to
+  6.2 s, from 6.0 to 9.4 s. On n8n, whose index is a third of the size, there was no difference.
 - **Every MCP answer returns about 25 ms sooner.** The tokenizer that counts an answer's size was built
   again for each count.
 - **"Who calls this?" straight after an edit asks the database less than half as many questions**: 29,860

@@ -1070,7 +1070,8 @@ looking gets a round of its own, because that one may have passed the file it is
 at most 10 s. If the round is not done by then, or failed, the answer comes from what is stored and a
 second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
 does none of this and serves the index as it is; `--no-startup-reindex` alone skips only the startup
-run.
+run. The first question about an index also starts a short process that reads `graph.db` through, so
+that it is in memory; it is skipped for a file larger than a quarter of the machine's memory.
 
 **Worktrees are prepared before they are asked about** (ADR 024). A server that brings its index up
 to date at query time, started in the main checkout, looks for linked worktrees after its startup

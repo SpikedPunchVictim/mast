@@ -47,6 +47,18 @@ describe('bringing an index up to date before a question is answered', () => {
     slow.open();
   });
 
+  it('announces the first question once, and not the preparing before it', async () => {
+    const onFirstQuestion = vi.fn();
+    const sync = createQueryTimeSync({ round: () => Promise.resolve(), waitMs: WAIT_MS, onWarn: () => undefined, onFirstQuestion });
+
+    await sync.prepare();
+    expect(onFirstQuestion).not.toHaveBeenCalled();
+    await sync.beforeQuery();
+    await sync.beforeQuery();
+
+    expect(onFirstQuestion).toHaveBeenCalledTimes(1);
+  });
+
   it('answers from the stored index when a round fails, and says so', async () => {
     const warnings: string[] = [];
     const sync = createQueryTimeSync({ round: () => Promise.reject(new Error('locked')), waitMs: WAIT_MS, onWarn: (m) => warnings.push(m) });

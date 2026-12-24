@@ -30,6 +30,8 @@ export interface QueryTimeSyncOptions {
   /** The longest a question waits. The round goes on without it. */
   readonly waitMs: number;
   readonly onWarn: (message: string) => void;
+  /** Called once, when the first question arrives. Preparing does not count: it is for a checkout nobody may ask about. */
+  readonly onFirstQuestion?: () => void;
 }
 
 interface Round {
@@ -51,6 +53,7 @@ export function createQueryTimeSync(options: QueryTimeSyncOptions): QueryTimeSyn
   let current: Round | null = null;
   let next: Promise<Round | null> | null = null;
   let stopped = false;
+  let asked = false;
 
   const start = (spare = false): Round | null => {
     if (stopped) return null;
@@ -85,6 +88,10 @@ export function createQueryTimeSync(options: QueryTimeSyncOptions): QueryTimeSyn
         return round.done;
       };
       if (stopped) return false;
+      if (!asked) {
+        asked = true;
+        options.onFirstQuestion?.();
+      }
       if (current === null) return within(options.waitMs, ready(start()));
       current.waitedSince ??= Date.now();
       current.want();

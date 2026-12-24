@@ -61,6 +61,12 @@ function copyDatabase(source: string, copy: string): boolean {
     // follows a commit, so the file and its log stay a matching pair.
     from.exec('BEGIN IMMEDIATE');
     // A clone where the file system has them (APFS, Btrfs): no bytes are copied.
+    //
+    // Never `-shm` as well. Closing a handle on a file drops this process's
+    // POSIX locks on it, and the server may have this index open. Without the
+    // lock on `graph.db` the log is still safe; without the one on `-shm` too,
+    // the next process to close the index deletes the log, and what this one
+    // writes afterwards is lost while it reports success (ADR 024, X-18).
     copyFileSync(source, copy, constants.COPYFILE_FICLONE);
     if (existsSync(`${source}-wal`)) copyFileSync(`${source}-wal`, `${copy}-wal`, constants.COPYFILE_FICLONE);
     from.exec('ROLLBACK');

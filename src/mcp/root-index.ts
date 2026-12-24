@@ -9,6 +9,7 @@ import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+import { warmIndex } from '../store/warm-index.js';
 import { createCaptureServer } from './capture-server.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
 import { createQueryTimeSync, type QueryTimeSync } from './query-time-sync.js';
@@ -104,6 +105,7 @@ export function createIndexSync(
     },
     waitMs: QUERY_WAIT_MS,
     onWarn: warn,
+    onFirstQuestion: () => { void warmIndex(config.resolved_state_dir); },
   });
 }
 

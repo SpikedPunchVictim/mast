@@ -19,6 +19,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s15 | Can the text index do without its own copy of the source? | `spikes/s15-text-index/ftsext.mjs` (reads `chunks`), `ftsopt.mjs` and `ftsdiff.mjs` (no copy at all) | `EXPERIMENTS.md` |
 | s16 | Does the text index without its copy change size, time or answers in the whole of mast? | `spikes/s16-external-content/{searchdiff.mjs,rewrite.sh}` | `EXPERIMENTS.md`, X-15 |
 | s17 | How much time does one commit for a batch of files save in a full index? | `spikes/s17-one-commit-per-batch/turns.sh` | `EXPERIMENTS.md`, X-16 |
+| s18 | What does linking again cost in the database, does reading the index file through help the first questions, and which copies drop SQLite's locks? | `spikes/s18-warm-index/relink.mjs`, `first-questions.mjs`, `dropped-locks.mjs` | `EXPERIMENTS.md`, X-17 and X-18 |
 | — | How long does indexing take, and how long does an agent wait? The source of the README's Benchmarks section | `eval-suite/benchmark.mjs` | `benchmark-2026-12-23/` |
 
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are

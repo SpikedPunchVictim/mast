@@ -29,8 +29,33 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | An index on names that covers every column | As fast as the plain one, 14.0 MB instead of 2.4 MB | s11 |
 | Linking 64 parsed files in one timed slice | Parsed files are thrown away when the slice ends early: up to 124 s of CPU against 58 s | s10 |
 | TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
+| Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
 ## 2026-12-23, T-21
+
+### X-18 — Read the index file through when the first question arrives — kept, for large indexes
+- **Why.** In X-17 two questions made the same 29,400 SQL calls, in 5.1 s and in 1.3 s. A copied index, which is what
+  a new worktree gets, starts with nothing of it in memory.
+- **Trial**, vscode, index of 1.2 GB, order cold, warm, warm, cold, load 8 to 12, with the SQL timer loaded. File read
+  through beforehand (0.26 s): first question 3.7 and 3.8 s, from 5.2 and 4.9 s; second 1.8 and 1.7 s, from 2.2 and 2.4 s.
+- **As built** (`first-questions.mjs`), four each in the order a b b a a b b a, a fresh copy and a new server each time,
+  the edit and the question sent before anything else, so the read runs beside the question:
+  - vscode, load 7 to 13. First callers 9.4, 6.4, 6.6, 6.0 s before; 5.5, 6.2, 5.1, 5.3 s after. The search after it 1.14,
+    0.75, 0.80, 0.95 s; 0.69, 0.73, 0.61, 0.59 s. The next two callers: no clear difference (means 3.8 and 3.6 s).
+  - n8n, 366 MB, load 8 to 12. First callers 2.8, 1.8, 1.8, 2.0 s before; 2.8, 2.0, 1.9, 1.6 s after: no effect found.
+- **Not measured.** An index pushed out of memory by other programs later in a session: it is read once per server.
+- **Trap: never read or copy `graph.db` inside a process that has it open.** Closing any handle on a file drops every
+  POSIX lock the process holds on it. `dropped-locks.mjs`, on macOS with SQLite 3.53.2: after `copyFileSync` or a read,
+  the lock on `graph.db` is gone, and none of the three things tried by another process did damage. After a recursive
+  copy of the folder, which takes `-shm` too, another process that closes the index deletes the live log, and a later
+  write reports success and is seen by nobody. mast copies in this way only the index baked into a Docker image, which
+  nothing has open; the copy for a worktree leaves `-shm` out. The read is therefore made by a process of its own.
+
+### X-17 — What could writing only the changed links save? — dropped before building
+- **Setup.** `relink.mjs`, T-5e build, vscode, four edits with 6 s between them, load 10 to 14, one run.
+- **Results.** Deleting from and inserting into `edges` took 291 of 7,955 ms, 578 of 8,897, 460 of 4,447 and 205 of
+  2,093. All commits of the question, whatever they write, took 950, 461, 272 and 142 ms.
+- **What it showed instead.** Questions 2 and 4 made 29,451 and 29,440 calls, in 5,072 and 1,263 ms. That led to X-18.
 
 ### X-16 — One commit for a batch of files, as built for `mast index` (T-5e) — kept
 - **Why.** X-11 found it with a throwaway build, in runs side by side; X-15 then showed that such runs hide elapsed
