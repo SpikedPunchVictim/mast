@@ -239,7 +239,7 @@ export function lostWriterLeaseMessage(watches: boolean): string {
 
 /** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
 export interface StartupLeaseOptions {
-  /** `watch` as serve() resolved it: `false` in a git repository unless `--watch` was passed. */
+  /** `watch` as serve() resolved it: `false` unless `--watch` was passed. */
   readonly watch: boolean;
   /** The startup work. Must settle whether or not it succeeded. */
   readonly startup: Promise<void>;

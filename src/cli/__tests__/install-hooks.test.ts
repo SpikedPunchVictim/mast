@@ -186,6 +186,23 @@ describe('mast install-hooks', () => {
     expect(existsSync(join(other, '.git', 'hooks', 'post-commit'))).toBe(false);
   });
 
+  it('says so, and changes nothing, when git is not installed', () => {
+    vi.stubEnv('PATH', join(base, 'nothing-here'));
+
+    expect(install(repo)).toBe(1);
+    expect(err.join('\n')).toContain('git was not found');
+  });
+
+  it("passes on git's own reason when git refuses the checkout", () => {
+    const bin = join(base, 'bin');
+    mkdirSync(bin, { recursive: true });
+    putHook(join(bin, 'git'), '#!/bin/sh\necho "fatal: detected dubious ownership in repository" >&2\nexit 128\n');
+    vi.stubEnv('PATH', `${bin}:${process.env['PATH'] ?? ''}`);
+
+    expect(install(repo)).toBe(1);
+    expect(err.join('\n')).toContain('detected dubious ownership');
+  });
+
   it('refuses a directory that is not the top of a checkout', () => {
     const plain = join(base, 'plain');
     mkdirSync(plain);

@@ -137,7 +137,7 @@ Three step keys cover it:
 
 | step | does |
 |---|---|
-| `{ serve: { args: [...], waitForWatcher } }` | Opens ONE long-lived `mast serve`. Every later `mcpCall` routes through it until it is closed. `args` is passed verbatim and nothing is defaulted — including `--no-watch`, so a scenario testing the watcher can leave it on. `waitForWatcher: true` blocks until the server reports its watcher ready. |
+| `{ serve: { args: [...], waitForWatcher } }` | Opens ONE long-lived `mast serve`. Every later `mcpCall` routes through it until it is closed. `args` is passed verbatim and nothing is defaulted, so a scenario testing the watcher passes `--watch`. `waitForWatcher: true` blocks until the server reports its watcher ready. |
 | `{ serveStop: {} }` | Closes it. The runner also closes any open session in a `finally`, so a scenario that throws cannot leak a watcher-holding process into the next working copy. |
 | `retry: { timeoutMs, intervalMs }` | On an `mcpCall`, polls its `expect` to a deadline. |
 | `timeoutMs` | On a `run`, raises that command's cap above the 5-minute default. Rejected anywhere else, because a cap nothing reads is worse than no cap. |

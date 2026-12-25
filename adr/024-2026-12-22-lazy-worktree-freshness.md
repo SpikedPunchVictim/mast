@@ -136,3 +136,16 @@ next call, the watching ones after 2.5 s.
 ## Not measured
 
 The parse cache; ctime as a signal; Linux.
+
+## Amended 2026-12-24, approved by the user
+
+**Nothing is watched unless `--watch` is given, outside git too.** A watching server does not compare
+the disk at a question, so for up to about a second after an edit it answered from the old index and
+did not say so (D344). The comparison does not need git: on the files of VS Code a question took a
+median of 381 ms without a repository and 350 ms with one, at a load of about 14, and 28 ms with
+`--watch`. In a linked worktree `--watch` is still ignored.
+
+**One `--watch`, not one per kind.** `--watch-git` and `--watch-files` were considered. A watch on
+`.git` sees commits and branch switches but no edits, so each question would have to compare the disk
+all the same, and the hooks of `mast install-hooks` already index after both. If a second kind is ever
+needed, `--watch` can take an optional value without breaking a config that passes it bare.

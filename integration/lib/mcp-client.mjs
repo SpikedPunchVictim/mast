@@ -143,8 +143,8 @@ export async function openMcpSession(installRoot, workingDir, serveArgs = []) {
      * was flaky under load (D061).
      */
     waitForWatcher(timeoutMs = 30_000) {
-      if (serveArgs.includes('--no-watch')) {
-        throw new Error(`waitForWatcher on a session started with --no-watch: no watcher will ever be ready`);
+      if (!serveArgs.includes('--watch')) {
+        throw new Error(`waitForWatcher on a session started without --watch: no watcher will ever be ready`);
       }
       return waitForStderr('[mast] watch: watching for changes', timeoutMs);
     },

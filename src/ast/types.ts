@@ -1544,7 +1544,7 @@ export interface StatusResult {
   /**
    * How many OS watches this server's file watch holds — one for the whole project
    * on the current backend — or null when the server answering holds no watch: one
-   * in a git repository without `--watch`, one whose watcher has stopped, or a one-shot
+   * without `--watch`, one whose watcher has stopped, or a one-shot
    * `mast query`, which never has one.
    *
    * The field exists for D158: on 2026-10-09 six servers of 0.4.0 held 94,528 of this

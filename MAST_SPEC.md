@@ -41,9 +41,9 @@ the pre-deletion system is preserved at the git tag
 - Code generation or explanation.
 - PR review, wiki generation, story generation.
 - A persistent background daemon — freshness is handled by the startup check and
-  `mast_reindex`, and in a git repository by a comparison with the disk at each
+  `mast_reindex`, and by a comparison with the disk at each
   question (§8, `mast serve`, and ADR 024). *Narrow carve-out:* `mast serve`'s file watcher
-  (§11.4), which runs only outside a git repository or with `--watch`. It is
+  (§11.4), which runs only with `--watch`. It is
   scoped to the serve process lifetime (not a daemon) and is a
   discovery-freshness optimization. JIT staleness handling (§9.0) guarantees
   line-coordinate and content correctness for already-indexed files without
@@ -1029,9 +1029,9 @@ Options:
   --state-dir <dir>       State directory
   --no-startup-reindex    Skip the startup staleness check (not recommended)
   --watch                 Watch source files and incrementally reindex on change
-                          (the default only outside a git repository — see §11.4)
+                          (see §11.4)
   --no-watch              Do not watch; each question first brings the index up to
-                          date (the default in a git repository)
+                          date (the default)
 ```
 
 The server runs until the parent process (Claude CLI) closes stdin.
@@ -1044,9 +1044,9 @@ state dir with the startup reindex left enabled (the default) is unaffected
 and starts normally, as does `--no-startup-reindex` against an already-indexed
 state dir (including one indexed over a genuinely empty file set).
 
-**In a git repository the server does not watch** (since 1.0.0, ADR 024): each question first
-compares the files on disk with the index. `--watch` turns the watcher on in the main checkout, and
-a folder outside git is watched unless `--no-watch` is passed (§11.4). Where there is a watcher, on
+**The server does not watch unless asked** (since 1.0.0, ADR 024): each question first
+compares the files on disk with the index. `--watch` turns the watcher on, except in a linked
+worktree (§11.4). Where there is a watcher, on
 stdin close, SIGTERM or SIGINT the watcher's work stops, the subscription is
 released — measured on nest at 10 to 13 ms end to end including the exit
 (ADR 023 stage 3), against the 22 to 25 s the per-path chokidar watches cost to
@@ -1072,7 +1072,7 @@ files with a new stamp, git gives the hash of each file it finds unmodified (`gi
 run has ended `index.json` carries `awaiting_first_run`, and every read refuses the index: its rows
 describe another checkout (D329). `--no-startup-reindex` copies nothing.
 
-**Freshness at query time** (ADR 024). Where nothing watches, which is the default in a git repository,
+**Freshness at query time** (ADR 024). Where nothing watches, which is the default,
 each tool call first walks the project and compares it with the index, and indexes only when
 something differs. Calls that arrive together share one round; a call that arrives while a round is
 looking gets a round of its own, because that one may have passed the file it is about. A call waits
@@ -4115,7 +4115,7 @@ fi
 Not required for the automated SDD pipeline — the startup hook covers the same
 scenario (files changed since last index).
 
-### 11.4 File Watching — `mast serve` (default outside a git repository, `--watch` to opt in)
+### 11.4 File Watching — `mast serve` (`--watch`)
 
 JIT re-parse (§9.0) keeps every already-indexed file correct on read, and is
 structurally blind to a file that was never indexed. Something has to look for
@@ -4123,13 +4123,14 @@ those, or a file created mid-session is invisible to every read tool and
 `mast_search` returns `{"results":[]}` for symbols that plainly exist on disk —
 the §0 failure mode. Two things can:
 
-- **A comparison at each question** (§8, `mast serve`), the default in a git repository
+- **A comparison at each question** (§8, `mast serve`), the default
   since 1.0.0. It holds nothing between questions, so many sessions and
   worktrees at once cost nothing while idle (ADR 024).
-- **A watcher**, the default outside a git repository, and in a main checkout
-  with `--watch`. It was the default everywhere from 2026-09-03 until 1.0.0.
+- **A watcher**, with `--watch`. It was the default everywhere from 2026-09-03 until 1.0.0.
   Each question is then spared the comparison, which took 13 ms on nest and
-  about 0.15 s on n8n and vscode. A linked worktree never watches.
+  about 0.15 s on n8n and vscode. In return an answer in the first second or so
+  after an edit can miss it, and nothing in the answer says so (D344). A linked
+  worktree never watches.
 
 The watcher lives and dies with the serve process, so it does not reopen the §3
 no-daemon non-goal.
@@ -4265,7 +4266,7 @@ TypeScript (Node.js LTS). Rationale:
 | Locking | `proper-lockfile` | PID-based advisory lock; set `stale: 10000` (10s) to handle abrupt container exits |
 | CLI | `commander` | Standard TS CLI |
 | File walking | `fast-glob` | Glob pattern support for `exclude_patterns` |
-| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4: outside a git repository, or with `--watch`) |
+| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4: with `--watch`) |
 | Token counting | `@anthropic-ai/tokenizer` | Counts `tokens_returned`/`tokens_full_file_upper_bound` for `_stats` (§14.5) |
 | Identifiers | `uuid` | Per-`mast serve`-session `session_id` for metrics attribution |
 

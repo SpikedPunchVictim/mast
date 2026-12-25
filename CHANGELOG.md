@@ -32,10 +32,11 @@ index no longer keeps a second copy of your source.
   63 files again instead of 1,188. "Who calls this?" about another method of that file, asked straight
   after, finds all 474 callers, where it found 46 and then 85. Changing a field of a class still links
   every file that uses the class.
-- **`mast serve` no longer watches files in a git repository.** Each question first compares the files
+- **`mast serve` no longer watches files unless `--watch` is given.** Each question first compares the files
   on disk with the index and indexes what changed, so an idle session holds no watcher and uses no CPU,
   however many worktrees or sessions are open. Pass `--watch` to get the watcher back in the main
-  checkout; a config that already passes it keeps it. Folders outside git are still watched.
+  checkout; a config that already passes it keeps it. With it, an answer can miss an edit of the last second without
+  saying so (D344).
   `--no-startup-reindex` alone now skips only the startup run; with `--no-watch` it still serves the
   index exactly as it is.
 - **`mast index --checker` uses TypeScript 7** in place of 5, and installing mast no longer installs
@@ -156,6 +157,8 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **`mast install-hooks` says what is wrong when git is missing or refuses the checkout**, and no longer prints a
+  stack trace (D343). Everything else in mast works without git, apart from `respect_gitignore`, which says so.
 - **Links are no longer lost when a file changes and then changes back while mast is linking** (D342). A file
   linked from a text that was gone a moment later, as after an undo or a branch switch, counted as
   unchanged and kept the links of that text, with nothing to say so.

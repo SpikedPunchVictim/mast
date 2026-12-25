@@ -49,7 +49,13 @@ export function installHooks(root: string, io: InstallHooksIo): number {
     io.err(`mast: ${root} is not the top directory of a git checkout`);
     return 1;
   }
-  const hooksDir = hooksDirectoryOf(root);
+  let hooksDir: string;
+  try {
+    hooksDir = hooksDirectoryOf(root);
+  } catch (caught) {
+    io.err(`mast: no hooks were installed: ${whyGitFailed(caught)}`);
+    return 1;
+  }
   if (!isInRepository(hooksDir, root)) {
     io.err(
       `mast: git takes this repository's hooks from ${hooksDir}, which is outside it and may serve other repositories. ` +
@@ -86,9 +92,16 @@ export function installHooks(root: string, io: InstallHooksIo): number {
 /** Where git takes the hooks of the checkout at `root` from, `core.hooksPath` and worktrees included. */
 function hooksDirectoryOf(root: string): string {
   const path = execFileSync('git', ['rev-parse', '--git-path', 'hooks'], {
-    cwd: root, encoding: 'utf-8', env: withoutGitOverrides(process.env),
+    cwd: root, encoding: 'utf-8', env: withoutGitOverrides(process.env), stdio: ['ignore', 'pipe', 'pipe'],
   });
   return resolve(root, path.replace(/\n$/, ''));
+}
+
+function whyGitFailed(caught: unknown): string {
+  if (!(caught instanceof Error)) return String(caught);
+  if ('code' in caught && caught.code === 'ENOENT') return 'git was not found. Install it, or put it on the PATH';
+  // Git's own words, where it had any: what is wrong with the checkout, and often what to do.
+  return 'stderr' in caught && typeof caught.stderr === 'string' && caught.stderr !== '' ? caught.stderr.trim() : caught.message;
 }
 
 function isInRepository(directory: string, root: string): boolean {

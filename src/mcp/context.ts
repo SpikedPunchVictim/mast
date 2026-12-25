@@ -50,7 +50,7 @@ export interface AppContext {
    *
    * Optional, and absent is a real configuration rather than an oversight, on the
    * same reading as `freshness` above: a one-shot `mast query` holds no watch, and
-   * neither does a server in a git repository without `--watch`, or
+   * neither does a server without `--watch`, or
    * one whose watcher has stopped. Absent means *no watch here*, which
    * `mast_status` renders as `null` and never as zero.
    *

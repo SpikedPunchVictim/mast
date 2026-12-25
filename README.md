@@ -613,19 +613,22 @@ Start the MCP server over stdio.
 Options:
   --state-dir <dir>         State directory
   --no-startup-reindex      Skip the startup staleness check (not recommended)
-  --watch                   Watch source files and incrementally reindex on change
-                             (the default only outside a git repository)
+  --watch                   Watch source files and incrementally reindex on change;
+                             a question straight after an edit may miss it
   --no-watch                Do not watch; each question first brings the index up to
-                             date (the default in a git repository)
+                             date (the default)
 ```
 
-**In a git repository nothing is watched.** Each question first compares the files on disk with the
+**Nothing is watched unless you ask.** Each question first compares the files on disk with the
 index and indexes what changed, waiting up to 10 seconds. An answer that could not wait for all of it
 says so in a second text block. So an idle session costs nothing, however many are open.
 
 - `--watch` turns the file watcher on in the main checkout. In a git worktree (`git worktree add`) it
   is ignored: a config that passes it is usually committed, and would start one watcher per worktree.
-- A folder outside git is watched by default. A watcher failure (EMFILE, permissions) logs a warning
+- Git itself does not have to be installed. Only `respect_gitignore` and `mast install-hooks` need it, and say so.
+- With `--watch`, questions do not wait for the comparison, which takes about 0.15 s on VS Code. In
+  return, for up to about a second after an edit an answer can miss it without saying so. A watcher
+  failure (EMFILE, permissions) logs a warning
   and the server keeps serving.
 - `--no-watch` together with `--no-startup-reindex` serves the index exactly as it is.
 

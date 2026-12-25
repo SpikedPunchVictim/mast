@@ -101,9 +101,9 @@ export function validateScenario(scenario, sourcePath) {
       if (step.serve.waitForWatcher !== undefined && typeof step.serve.waitForWatcher !== 'boolean') {
         fail(`step ${i}: 'serve.waitForWatcher' must be a boolean`);
       }
-      // Waiting for a watcher that was explicitly disabled can only ever time out.
-      if (step.serve.waitForWatcher === true && (step.serve.args ?? []).includes('--no-watch')) {
-        fail(`step ${i}: 'serve.waitForWatcher' with '--no-watch' — no watcher will ever be ready`);
+      // Waiting for a watcher that was not asked for can only ever time out.
+      if (step.serve.waitForWatcher === true && !(step.serve.args ?? []).includes('--watch')) {
+        fail(`step ${i}: 'serve.waitForWatcher' without '--watch' — no watcher will ever be ready`);
       }
     }
 
