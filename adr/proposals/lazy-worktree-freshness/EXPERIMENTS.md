@@ -29,10 +29,41 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | An index on names that covers every column | As fast as the plain one, 14.0 MB instead of 2.4 MB | s11 |
 | Linking 64 parsed files in one timed slice | Parsed files are thrown away when the slice ends early: up to 124 s of CPU against 58 s | s10 |
 | TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
+| Not linking callers again when only the text of a signature changed | 2 of 56 files spared over 60 vscode commits, 11 of 260 on n8n | X-27 |
+| Making the linking of hundreds of files for one question faster | One of 417 real edits needs it. Half of them affect one file or none | X-27 |
 | After a class's fields change, linking only the files that name a changed field | At most 36 files spared over 207 vscode edits and 98 over 456 on n8n | X-25 |
 | Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
 ## 2026-12-24, T-21
+
+### X-28 — What a question costs after an ordinary edit
+
+- **How.** `spikes/s26-how-wide/usual-edit.mjs`: a line is added at the end of a file, then "who calls this?" is asked. The build with
+  the 2 s limit, one run each, load 10 to 14.
+- **Result.** vscode, three files: 0.73, 1.03 and 0.83 s; with nothing changed 0.29 and 0.41 s. n8n: 0.54, 0.48 and 0.62 s; with nothing
+  changed 0.38 and 0.22 s. In a profiled run the last vscode edit and the question after it held 0.24 s of SQL together, of which 0.18 s
+  removes the old rows and commits.
+- **Not settled.** The second question after an edit took about as long as the first (0.69 to 1.15 s on vscode, 0.43 to 0.55 s on n8n),
+  though nothing had changed; 0.37 s in the profiled run. One run on a busy machine cannot say whether that is real.
+
+### X-27 — How often does an edit make over a hundred files wait? — almost never, so left as it is
+
+- **Question.** After a changed signature of `joinPath` in vscode a first answer is still short with a limit of 2 s (X-26). Where does the time go,
+  and is it worth making faster?
+- **Where it goes.** `eval-suite/profile.mjs`, one question with no limit, load 15, one run: 14.1 s for about 220 files. SQL 6.6 s,
+  of which 3.6 s deletes, writes and commits rows, 1.3 s of that in one commit for each file; parsing about 1.9 s. Timing every statement slows the run.
+- **How often.** `spikes/s26-how-wide/how-wide.mjs`, the last 200 commits of each, edits that change something others see:
+
+  | | Edits | Files affected by one, median | Largest | Over 100 |
+  |---|---|---|---|---|
+  | vscode | 156 | 1 | 76 | 0 |
+  | n8n | 261 | 1 | 866, then 44 | 1 |
+
+- **The text of a signature.** It counts as a change even when no link depends on it. With `HIDE_SIGNATURE=1`, over 60 commits: vscode 56 files
+  to 54, n8n 260 to 249. Not worth the risk of a link that depends on it after all.
+- **What this does not show.** The index is of the newest commit, so users of a name that was removed are not counted, nor are the files that
+  name a member that was added or removed (T-27). A commit is also not one edit: an agent may pass through wider ones on the way.
+- **Decision.** Dropped. The edit of X-26 is a stress test, not a usual one, and its answer says that it is short.
 
 ### X-26 — A longer limit on linking for a question — shipped 2026-12-24, 2 s
 

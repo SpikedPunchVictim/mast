@@ -26,6 +26,9 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s21 | When an edit does change what others see, how many of its users use what changed? | `spikes/s21-changed-names/changed-names.mjs`, `affected.mjs`, `grid.mjs`, `time-change.sh`, `ask-change.mjs`, `prototype.diff` | X-22 in `EXPERIMENTS.md` |
 | s22 | When a class member is renamed or removed, which files have to be linked again? How common are such edits? | `spikes/s22-changed-members/member-grid.mjs`, `only-tie.mjs`, `member-edits.mjs`, `unreadable.mjs` (D340), `ask-tool.mjs` (D341), `prototype.diff` | X-23 in `EXPERIMENTS.md` |
 | s23 | When a file has a parse error, which of its top-level calls can be trusted? | `spikes/s23-unreadable-code/lost-calls.mjs`, `leak-fuzz.mjs` | X-24 in `EXPERIMENTS.md` |
+| s24 | When a class's fields change, how many files are linked again without need? | `spikes/s24-changed-fields/field-edits.mjs` | X-25 in `EXPERIMENTS.md` |
+| s25 | How long may a question spend linking files before it is answered? | `spikes/s25-question-limit/limits.sh`, `n8n-limits.sh` | X-26 in `EXPERIMENTS.md` |
+| s26 | How many files does a real edit affect, and what does a question cost after an ordinary one? | `spikes/s26-how-wide/how-wide.mjs`, `usual-edit.mjs` | X-27 and X-28 in `EXPERIMENTS.md` |
 
 The scripts worth keeping were rewritten as tools in `eval-suite/`, where its README describes
 them. The ones above stay as they were run.
