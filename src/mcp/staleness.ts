@@ -302,6 +302,7 @@ export async function checkAndRefreshIfStale(
           written: [{ filePath, edges: records.edges, starReExports: records.starReExports }],
           deleted: [],
           canReResolve: (path) => existsSync(join(config.resolved_project_root, path)),
+          projectRoot: config.resolved_project_root,
           readRecords: (paths) => {
             const read = new Map<string, ReResolveRecords>();
             for (const path of paths) {

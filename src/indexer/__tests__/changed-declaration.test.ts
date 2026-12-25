@@ -74,6 +74,20 @@ const USERS: readonly (readonly [string, string])[] = [
   [`import * as m from './m.js';`, `m.viaFactory().field.other()`],
   [`import {viaFactory} from './barrel.js';`, `viaFactory().open().run()`],
   [`import {shared} from './barrel.js';`, `shared.hid().run()`],
+  [`import {Box} from './m.js';`, `const { open, field } = new Box(); open().run(); field.run()`],
+  [`import {Box} from './m.js';`, `const o = { ...new Box() }; o.field.run()`],
+  [`import {Box} from './m.js';`, `new Box()['open']().run()`],
+  [`import {Box} from './m.js';`, `const k = 'open' as const; new Box()[k]().run()`],
+  [`import {Box} from './m.js';`, `(null as unknown as Readonly<Box>).open().run()`],
+  [`import {Box} from './m.js';`, `(null as unknown as Pick<Box, 'open'>).open().run()`],
+  [`import {Box} from './m.js';`, `(null as unknown as ReturnType<Box['open']>).run()`],
+  [`import {Box} from './m.js';`, `new Box()?.open?.().run()`],
+  [`import {Box} from './m.js';`, `const b: Partial<Box> = new Box(); b.field!.run()`],
+  [`import {Box, Child} from './m.js';`, `const x: Box | Child = new Child(); x.open().run()`],
+  [`import type {Shape, Wide} from './m.js';`, `const s = null as unknown as Wide; s.get().run(); s.extra.run()`],
+  [`import * as m from './m.js';`, `new m.Box().open().run(); m.Box.of().field.run()`],
+  [`import {Box as Q} from './m.js';`, `new Q().open().run(); Q.of()`],
+  [`import {Box} from './barrel.js';`, `new Box().open(); Box.of().open().run()`],
 ];
 
 const FILES: Readonly<Record<string, string>> = {
@@ -117,6 +131,77 @@ const EDITS = LINES.flatMap((line, at) =>
         .map(({ what, line: shown, changed }) => ({ what, line: shown, text: [...LINES.slice(0, at), changed, ...LINES.slice(at + 1)].join('\n') })),
 );
 
+/** Members added, removed, renamed or made something else: the line of the module, and what it becomes. */
+const MEMBER_EDITS: readonly (readonly [what: string, line: number, becomes: string])[] = [
+  ['Box.open removed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden();  hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open renamed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open2(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open retyped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): B { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open static flipped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); static open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open private', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); private open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open made a field', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open = (): A => { return this.field; }; hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.open made a getter', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); get open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.hid removed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; }  static of(): Box { return new Box(); } }`],
+  ['Box.hid renamed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid2(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.hid retyped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): B { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.hid static flipped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } static hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.hid private', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } private hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.hid made a field', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid = (): Hidden => { return this.p; }; static of(): Box { return new Box(); } }`],
+  ['Box.hid made a getter', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } get hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.of removed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; }  }`],
+  ['Box.of renamed', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of2(): Box { return new Box(); } }`],
+  ['Box.of retyped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): B { return new Box(); } }`],
+  ['Box.of static flipped', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } of(): Box { return new Box(); } }`],
+  ['Box.of private', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } private static of(): Box { return new Box(); } }`],
+  ['Box.field removed', 6, `export class Box {  private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.field renamed', 6, `export class Box { field2: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.field retyped', 6, `export class Box { field: B = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.field static flipped', 6, `export class Box { static field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Box.field private', 6, `export class Box { private field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } static of(): Box { return new Box(); } }`],
+  ['Child.more removed', 7, `export class Child extends Box {  }`],
+  ['Child.more renamed', 7, `export class Child extends Box { more2(): A { return this.open(); } }`],
+  ['Child.more retyped', 7, `export class Child extends Box { more(): B { return this.open(); } }`],
+  ['Child.more made a field', 7, `export class Child extends Box { more = (): A => { return this.open(); }; }`],
+  ['Child.more made a getter', 7, `export class Child extends Box { get more(): A { return this.open(); } }`],
+  ['Gen.get removed', 8, `export class Gen<X> { val: X = null as never;  }`],
+  ['Gen.get renamed', 8, `export class Gen<X> { val: X = null as never; get2(): X { return this.val; } }`],
+  ['Gen.get retyped', 8, `export class Gen<X> { val: X = null as never; get(): B { return this.val; } }`],
+  ['Gen.get static flipped', 8, `export class Gen<X> { val: X = null as never; static get(): X { return this.val; } }`],
+  ['Gen.get private', 8, `export class Gen<X> { val: X = null as never; private get(): X { return this.val; } }`],
+  ['Gen.get made a field', 8, `export class Gen<X> { val: X = null as never; get = (): X => { return this.val; }; }`],
+  ['Gen.get made a getter', 8, `export class Gen<X> { val: X = null as never; get get(): X { return this.val; } }`],
+  ['Gen.val removed', 8, `export class Gen<X> {  get(): X { return this.val; } }`],
+  ['Gen.val renamed', 8, `export class Gen<X> { val2: X = null as never; get(): X { return this.val; } }`],
+  ['Gen.val retyped', 8, `export class Gen<X> { val: B = null as never; get(): X { return this.val; } }`],
+  ['Gen.val static flipped', 8, `export class Gen<X> { static val: X = null as never; get(): X { return this.val; } }`],
+  ['Gen.val private', 8, `export class Gen<X> { private val: X = null as never; get(): X { return this.val; } }`],
+  ['Hidden.run removed', 1, `class Hidden {  deep(): A { return null as never; } }`],
+  ['Hidden.run renamed', 1, `class Hidden { run2(): void {} deep(): A { return null as never; } }`],
+  ['Hidden.run retyped', 1, `class Hidden { run(): B {} deep(): A { return null as never; } }`],
+  ['Hidden.run made a field', 1, `class Hidden { run = (): void => {}; deep(): A { return null as never; } }`],
+  ['Hidden.run made a getter', 1, `class Hidden { get run(): void {} deep(): A { return null as never; } }`],
+  ['Shape.get removed', 4, `interface Shape { item: A;  nested: { inner: A } }`],
+  ['Shape.get renamed', 4, `interface Shape { item: A; get2(): A; nested: { inner: A } }`],
+  ['Shape.get retyped', 4, `interface Shape { item: A; get(): B; nested: { inner: A } }`],
+  ['Shape.item removed', 4, `interface Shape {  get(): A; nested: { inner: A } }`],
+  ['Shape.item renamed', 4, `interface Shape { item2: A; get(): A; nested: { inner: A } }`],
+  ['Shape.item retyped', 4, `interface Shape { item: B; get(): A; nested: { inner: A } }`],
+  ['Wide.extra removed', 5, `export interface Wide extends Shape {  }`],
+  ['Wide.extra renamed', 5, `export interface Wide extends Shape { extra2: A }`],
+  ['Wide.extra retyped', 5, `export interface Wide extends Shape { extra: B }`],
+  ['Child overrides open', 7, `export class Child extends Box { open(): B { return null as never; } more(): A { return this.open(); } }`],
+  ['Child overrides field', 7, `export class Child extends Box { field: B = null as never; more(): A { return this.open(); } }`],
+  ['Child static of', 7, `export class Child extends Box { static of(): Child { return new Child(); } more(): A { return this.open(); } }`],
+  ['Box constructor', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } constructor() {} static of(): Box { return new Box(); } }`],
+  ['Box constructor field', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } constructor(public extra: A = null as never) {} static of(): Box { return new Box(); } }`],
+  ['Box index signature', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } [k: string]: unknown; static of(): Box { return new Box(); } }`],
+  ['Box run added', 6, `export class Box { field: A = null as never; private p: Hidden = new Hidden(); open(): A { return this.field; } hid(): Hidden { return this.p; } run(): void {} static of(): Box { return new Box(); } }`],
+  ['Ns member added', 21, `export namespace Ns { export function f(): A { return null as never; } export const c = new A(); export class Box { open(): B { return null as never; } } }`],
+  ['Ns.f gone', 21, `export namespace Ns {  export const c = new A(); }`],
+  ['second interface body', 22, `export interface Box { late(): A }
+export enum Kind { x, y }`],
+  ['Kind.x gone', 22, `export enum Kind { y }`],
+];
+
 describe('the files linked again when one declaration changes', () => {
   let dir: string;
 
@@ -126,6 +211,16 @@ describe('the files linked again when one declaration changes', () => {
     await indexFull(dir);
   });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+  it.each(MEMBER_EDITS)('leave the links of a full index: %s, and back', async (_what, line, becomes) => {
+    editFile(dir, 'src/m.ts', [...LINES.slice(0, line), becomes, ...LINES.slice(line + 1)].join('\n'));
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
+
+    editFile(dir, 'src/m.ts', MODULE);
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
+  });
 
   it.each(EDITS)('leave the links of a full index: $what in $line, and back', async ({ text }) => {
     editFile(dir, 'src/m.ts', text);

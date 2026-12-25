@@ -928,6 +928,7 @@ async function runIndexCounted(
       written: edgeData,
       deleted: allDeleted,
       canReResolve: (path) => walkedByPath.has(path) && !failedPaths.has(path),
+      projectRoot: config.resolved_project_root,
       ...(threads === null ? {} : { readAhead: THREAD_READ_AHEAD }),
       readRecords: async (paths) => {
         const read = new Map<string, ReResolveRecords>();

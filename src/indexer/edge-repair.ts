@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { extractFile } from '../ast/extract.js';
+import { chunkValuesForSqlite } from '../graph/sqliteBatch.js';
+import { gitBlobHash } from '../store/file-stamp.js';
 import type { StillRight } from '../graph/file-face.js';
 import { PARENT_EDGE_TYPES, type Db } from '../graph/db.js';
 import {
@@ -9,6 +13,7 @@ import {
   findClassesAtOrBelow,
   findFilesShadowedBy,
   findImportersOfFiles,
+  findConstantsBoundTo,
   findImportersOfNames,
   withRowlessNames,
   findReExporters,
@@ -197,6 +202,8 @@ export interface EdgeRepairInput {
   readonly deleted: readonly string[];
   /** False for a file that must not be resolved again: gone from the project, or failed this run. */
   readonly canReResolve: (path: string) => boolean;
+  /** Where the paths of the index are, to read whether a file names a member. */
+  readonly projectRoot: string;
   /** Parses files for their records. One that cannot be read is left out of the result. */
   readonly readRecords: (paths: readonly string[]) => Promise<ReadonlyMap<string, ReResolveRecords>>;
   /**
@@ -233,6 +240,38 @@ export interface EdgeRepairInput {
    * file has lost its edges, and what is not done keeps its place on the list.
    */
   readonly stopReading?: AbortSignal;
+}
+
+/** Members code reaches without writing their name: `new Box()`, and `await box`. */
+const REACHED_UNWRITTEN: ReadonlySet<string> = new Set(['constructor', 'then']);
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+/**
+ * Those of `paths` whose text has one of `names`. A file whose text is not the
+ * one in the index counts as one that has: put back later, it is not read again.
+ */
+async function filesNaming(db: Db, root: string, paths: readonly string[], names: ReadonlySet<string>): Promise<string[]> {
+  const found: string[] = [];
+  for (const batch of chunkValuesForSqlite([...paths])) {
+    const rows = await db.selectFrom('files').select(['path', 'content_hash']).where('path', 'in', batch).execute();
+    for (const { path, content_hash: hash } of rows) {
+      const bytes = readIfThere(join(root, path));
+      if (bytes === null || hash === null || gitBlobHash(bytes) !== hash) found.push(path);
+      else {
+        const text = bytes.toString('utf8');
+        if ([...names].some((name) => text.includes(name))) found.push(path);
+      }
+    }
+  }
+  return found;
+}
+
+function readIfThere(path: string): Buffer | null {
+  try {
+    return readFileSync(path);
+  } catch {
+    return null;
+  }
 }
 
 /** `waiting` by path, those of `only` before the rest. */
@@ -433,6 +472,10 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const changedStarTargets = new Set<string>();
   // A class that gained or lost a member, or came or went itself.
   const changedClasses: ClassRef[] = [];
+  // One that is still there, with another set of members.
+  const classesWithChangedMembers: ClassRef[] = [];
+  const changedMembers = new Set<string>();
+  const memberNames = new Set<string>();
   await extractForReResolve(leftUnannounced);
   for (const path of new Set([...input.deleted, ...writtenPaths, ...leftUnannounced])) {
     const records = writtenData.get(path) ?? reExtracted.get(path);
@@ -441,18 +484,28 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const changes = unannounced.has(path) ? [changedExports(before, null), changedExports(null, after)] : [changedExports(before, after)];
     for (const changed of changes) {
       for (const name of changed.names) {
+        const [owner = name, ...rest] = name.split('.');
+        const last = rest.at(-1);
+        if (last !== undefined && !REACHED_UNWRITTEN.has(last) && IDENTIFIER.test(last)) {
+          changedMembers.add(name);
+          memberNames.add(last);
+          classesWithChangedMembers.push({ path, name: owner });
+          continue;
+        }
         changedNames.add(name);
-        changedClasses.push({ path, name: name.split('.', 1)[0] ?? name });
+        changedClasses.push({ path, name: owner });
       }
       for (const target of changed.starTargets) changedStarTargets.add(target);
     }
   }
   for (const name of await namesExportedThrough(db, [...changedStarTargets, ...shadowed])) changedNames.add(name);
-  const importers = await findImportersOfNames(db, {
-    names: [...changedNames],
-    sources: [...input.deleted, ...writtenPaths, ...leftUnannounced, ...memo.holders, ...shadowed],
-  });
-  for (const path of importers) candidates.add(path);
+  const sources = [...input.deleted, ...writtenPaths, ...leftUnannounced, ...memo.holders, ...shadowed];
+  for (const path of await findImportersOfNames(db, { names: [...changedNames], sources })) candidates.add(path);
+  for (const path of await filesNaming(db, input.projectRoot, await findImportersOfNames(db, { names: [...changedMembers], sources }), memberNames)) candidates.add(path);
+  // `const open = box.open.bind(box)` gives the member a name of its own, and a file that calls it by that names no member.
+  const bound = await findConstantsBoundTo(db, memberNames);
+  const callingBound = await findImportersOfNames(db, { names: bound.map((ref) => ref.name), sources: bound.map((ref) => ref.path) });
+  for (const path of callingBound) candidates.add(path);
 
   // Recorded before any of it is done, so a process that stops here leaves a
   // list the next run picks up instead of edges nobody knows are missing. A
@@ -472,8 +525,8 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // such a call are the one declaring a class at or below the changed one and
   // the ones importing it. They are looked for after every group resolved,
   // because resolving a file again can itself change what its classes extend.
-  const filesToResolveAfter = async (changed: readonly ClassRef[], paths: readonly string[], justResolved: ReadonlySet<string>): Promise<string[]> => {
-    const affected = await findClassesAtOrBelow(db, [...changed, ...(await parentChanges(db, memo, paths))]);
+  const filesUsing = async (changed: readonly ClassRef[], justResolved: ReadonlySet<string>, members?: ReadonlySet<string>): Promise<string[]> => {
+    const affected = await findClassesAtOrBelow(db, changed);
     if (affected.length === 0) return [];
     const declaring = [...new Set(affected.map((ref) => ref.path))];
     const importing = await findImportersOfNames(db, { names: [...new Set(affected.map((ref) => ref.name))], sources: declaring });
@@ -481,8 +534,12 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
     const reading = await findChainReaders(db, affected);
     // A file in the group just resolved had its calls resolved after the
     // group's `EXTENDS` edges went in, so it is current.
-    return [...new Set([...declaring, ...importing, ...reading])].filter((path) => input.canReResolve(path) && !justResolved.has(path));
+    const holding = [...new Set([...declaring, ...importing, ...reading])];
+    const affectedFiles = members === undefined ? holding : [...new Set([...(await filesNaming(db, input.projectRoot, holding, members)), ...callingBound])];
+    return affectedFiles.filter((path) => input.canReResolve(path) && !justResolved.has(path));
   };
+  const filesToResolveAfter = async (changed: readonly ClassRef[], paths: readonly string[], justResolved: ReadonlySet<string>): Promise<string[]> =>
+    filesUsing([...changed, ...(await parentChanges(db, memo, paths))], justResolved);
   // A chained call is placed by the member types other files store, so it is
   // out of date when one of the owners it read stores another type now. Each
   // look compares with the last one, not with the start: a holder not yet
@@ -522,6 +579,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   // so stopping in between would lose it.
   canGiveWay = false;
   await queue(await filesToResolveAfter(changedClasses, [...new Set([...memo.parentPaths, ...writtenPaths])], new Set([...reExporterPaths, ...writtenPaths])));
+  await queue(await filesUsing(classesWithChangedMembers, new Set([...reExporterPaths, ...writtenPaths]), memberNames));
   await queue(await readersOfChangedMemberTypes([...memo.memberTypePaths], new Set([...reExporterPaths, ...writtenPaths])));
   await inLock(() => clearEdgeRepairsPending(db, [...reExporterPaths, ...writtenPaths]));
 

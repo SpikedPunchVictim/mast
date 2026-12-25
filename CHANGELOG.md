@@ -26,7 +26,12 @@ index no longer keeps a second copy of your source.
   it was every file that used the edited one. Changing the signature of a method in a VS Code file that 1,120 others use
   takes 3.5 to 4.7 s to index if few call it and 6.8 to 8.9 s if many do, from 29 to 38 s. "Who calls this?" about
   another method of that file, asked straight after, finds all 474 callers, where it found 97 and said
-  278 files were left. Renaming or removing a member of a class is no faster yet.
+  278 files were left.
+- **Adding, removing or renaming a method makes only the files that name it be linked again.** Before, it
+  was every file that imported the class. Renaming a method in a VS Code file that 1,120 others use links
+  63 files again instead of 1,188. "Who calls this?" about another method of that file, asked straight
+  after, finds all 474 callers, where it found 46 and then 85. Changing a field of a class still links
+  every file that uses the class.
 - **`mast serve` no longer watches files in a git repository.** Each question first compares the files
   on disk with the index and indexes what changed, so an idle session holds no watcher and uses no CPU,
   however many worktrees or sessions are open. Pass `--watch` to get the watcher back in the main

@@ -154,6 +154,7 @@ export async function resolveWaitingFiles(db: Db, config: ResolvedConfig, option
           deleted: [],
           only,
           canReResolve: (path) => !unannounced.has(path) && existsSync(join(config.resolved_project_root, path)),
+          projectRoot: config.resolved_project_root,
           readRecords: (paths) => readRecords(config, paths, options.keptRecords, options.only !== undefined),
           budgetMs: options.budgetMs,
           sizeOf: (path) => {

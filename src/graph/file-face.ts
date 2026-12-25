@@ -61,6 +61,12 @@ function entry(name: string, text: string): string {
   return hash(name, NAME_LENGTH) + hash(text, HASH_LENGTH);
 }
 
+/** The name an edge is a fact about. That a class has a member is about the member: its other members are as they were. */
+function subjectOf(edge: VisibleParts['edges'][number]): string {
+  if (WHOLE_FILE_EDGES.has(edge.edgeType)) return WHOLE_FILE;
+  return edge.edgeType === EdgeType.PARENT_OF ? edge.toName : edge.fromName;
+}
+
 /**
  * What other files can see of `file`, as sorted hashes of its declarations, what
  * they are made of, and what it re-exports, each after a hash of the name it is
@@ -83,7 +89,7 @@ export function faceOf(file: VisibleParts): string {
     // A call is inside a body. Every other edge says what a declaration is.
     ...file.edges
       .filter((edge) => !edge.edgeType.includes('CALL'))
-      .map((edge) => entry(WHOLE_FILE_EDGES.has(edge.edgeType) ? WHOLE_FILE : edge.fromName, `edge ${JSON.stringify(edge, shownOnly)}`)),
+      .map((edge) => entry(subjectOf(edge), `edge ${JSON.stringify(edge, shownOnly)}`)),
     ...file.starReExports.map((star) => entry(WHOLE_FILE, `star ${JSON.stringify(star, shownOnly)}`)),
     ...file.imports
       .filter((imported) => imported.exportedAs !== undefined)

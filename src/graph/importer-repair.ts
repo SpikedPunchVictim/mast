@@ -211,6 +211,15 @@ function bindsWholeModule(aliasesJson: string | null): boolean {
   }
 }
 
+/** The constants bound to a member with one of `members` as its name (`const run = tool.run.bind(tool)`), of whatever class. */
+export async function findConstantsBoundTo(db: Db, members: Iterable<string>): Promise<{ path: string; name: string }[]> {
+  const found: { path: string; name: string }[] = [];
+  for (const batch of chunkValuesForSqlite([...members])) {
+    found.push(...await db.selectFrom('bound_constants as c').innerJoin('files as f', 'f.id', 'c.file_id').select(['f.path', 'c.name']).where('c.member', 'in', batch).execute());
+  }
+  return found;
+}
+
 export interface ImporterQuery {
   /** Names that changed, as stored: `fn`, `Class`, `Class.method`. */
   readonly names: readonly string[];

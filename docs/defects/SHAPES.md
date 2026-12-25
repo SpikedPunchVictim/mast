@@ -642,7 +642,7 @@ for the one defect (D288). A check at that sensitivity would need a prose model 
 
 ## S-15 — Two reads of one thing, compared as if they were one object
 
-**Instances**: D324 (two sites). **Rung**: test, for the extractor.
+**Instances**: D324 (two sites), D342. **Rung**: test, for the extractor.
 
 A library that wraps native or remote data can return a new wrapper for a thing it has already
 handed out. `===` on two wrappers then asks "is this the same read?", not "is this the same thing?".
