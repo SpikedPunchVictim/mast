@@ -36,6 +36,43 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, the first scan of a repository
 
+### X-32 — Fewer commits while an index is built from scratch — promising
+
+- **Question.** A full index commits after every 16 files, in the write pass and in each of the five link passes: 4,476 commits on vscode
+  and 5,361 on n8n. What do fewer save, and is the lighter protection of X-29 still needed then?
+- **How.** `spikes/s27-first-scan/commits.sh`: a throwaway build that holds one transaction open over several batches of 16. In turns,
+  a b c c b a, two runs each, elapsed time. The cache is 256 MiB wherever the journal is in memory.
+
+  | Log kept, as it is today | n8n | vscode |
+  |---|---|---|
+  | 16 files a commit (today) | 52, 49 s | 155, 156 s |
+  | 256 files | 45, 44 s | 139, 135 s |
+  | 1,024 files | 39, 40 s | 130, 131 s |
+
+- **One commit for writing and one for linking**, in another session: with the log 41 and 43 s on n8n, 130 and 141 s on vscode; journal
+  in memory 33 and 33 s, 109 and 113 s. In that session 1,024 files with the log gave 38 and 41 s on n8n.
+- **An earlier session at a higher load**, journal in memory: n8n 72 and 100 s as it is, 40 and 54 s with one commit; vscode 212 and 157 s,
+  114 and 115 s.
+- **Peak memory**, last session: n8n 0.99 and 0.95 GB as it is, 0.95 and 1.14 GB at 1,024 files; vscode 1.94 and 1.77 GB, 1.59 and 2.04 GB.
+- **Graphs** equal to today's, one index compared for 256 files (vscode), 1,024 files and one commit (both repositories).
+- **Verdict.** Keep the log and commit less often. The journal in memory would save about 17% more, for a file that a stopped run can damage.
+- **Before building.** Another process waits for the open transaction and gives up after 5 s. A commit after a set time and not after a
+  number of files bounds that wait: 1,024 files a commit was about 70 commits in 131 s on vscode, one in 1.9 s on average.
+
+### X-31 — Bigger batches, and secondary indexes made late — dropped
+
+- **How.** `spikes/s27-first-scan/groups.sh`, journal in memory and 256 MiB of cache, in turns, two runs each.
+
+  | | n8n | vscode |
+  |---|---|---|
+  | As in X-29 | 45, 36 s | 201, 305 s |
+  | 1,024 files in a link batch | 42, 32 s | 174, 229 s |
+  | The same, and three indexes made after the files are written | 35, 35 s | 190, 264 s |
+  | The same, and 128 files in a write batch | 56, 51 s | not run |
+
+- A bigger write batch waits for more files to be parsed before it can write. Making the indexes took 0.8 to 1.2 s on n8n and 10 to 20 s
+  on vscode. The link batches gain by their fewer commits, which X-32 has without changing the batch.
+
 ### X-30 — Another parser: oxc or swc-next in place of tree-sitter — dropped
 
 - **How.** `spikes/s27-first-scan/other-parsers.mjs`, oxc-parser 0.164.0 and @swc-next/core 0.12.0, on 294 vscode files (5,266 KB), median of
@@ -49,7 +86,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   `eval-suite/compare-engines.mjs` lists what two builds read differently. Tried on a quarter of the files: n8n with two equal builds, no
   difference in 4,910; vscode against a build from before D340, 9 files of 4,165 and 401 calls the older one lost.
 
-### X-29 — Lighter database settings while an index is built from scratch — open
+### X-29 — Lighter database settings while an index is built from scratch — dropped for X-32
 
 - **Question.** A profiled full n8n index held 69 s of SQL in 117 s, 22 s of it in 5,361 commits, and 47 s of system time. A first index
   protects nothing: if it is interrupted it can be built again. What do `journal_mode = MEMORY` and `synchronous = OFF` save?
@@ -66,6 +103,9 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - `synchronous = OFF` alone, with the log kept, gave nest 9.8 and 7.4 s. X-10 found no gain from a larger cache with the log kept.
 - **Memory**, peak: n8n 0.80 and 0.97 GB as it is, 1.17 and 1.39 GB; vscode 1.51 and 1.44 GB, 1.57 and 1.52 GB. **Graphs** compared with the
   index as it is, one of each kind: all equal.
+- **Why the cache did not help vscode.** With the journal in memory, SQLite walks its page cache after every commit
+  (`pcache1TruncateUnsafe`, from `pager_end_transaction`; not with the log). In three 4 s samples that was 14 to 31% of the main thread,
+  and a larger cache makes it dearer. Writing the same pages again at each commit was the next largest. Both go by the number of commits.
 - **Before building.** Stopping such a run, also with ctrl-C, can leave a damaged file. It has to be built beside the index and moved
   into place when whole.
 
