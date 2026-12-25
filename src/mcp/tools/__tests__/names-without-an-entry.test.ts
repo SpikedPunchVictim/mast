@@ -136,6 +136,17 @@ describe.each(['mast_callers', 'mast_rename_impact'])('%s, asked for a name with
     expect(answer.no_entry_hint).toContain('No indexed code');
   });
 
+  it('does not blame the spelling when nothing is indexed at all', async () => {
+    await db.deleteFrom('files').execute();
+    await db.deleteFrom('chunks').execute();
+    await db.deleteFrom('symbols').execute();
+
+    const answer = await ask({ symbol: 'nowhere' });
+
+    expect(answer).toHaveProperty('index_empty', true);
+    expect(answer).not.toHaveProperty('no_entry_hint');
+  });
+
   it('names the file that declares it when the file given does not', async () => {
     const answer = await ask({ symbol: 'plain', file_path: 'src/use.ts' });
 

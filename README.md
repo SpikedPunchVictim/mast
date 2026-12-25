@@ -453,7 +453,9 @@ it on the next `serve` or `index`, and says so in one line. Until then `mast sea
 another version wrote. Usage metrics are kept. An index built by a *newer* MAST is never
 emptied: the older one stops and says to upgrade. Nothing is lost that cannot be rebuilt,
 but on a large monorepo the rebuild is minutes, and it is better known in advance than
-discovered as an unexplained stall.
+discovered as an unexplained stall. Running `mast index` once, before you open an agent
+session, is the quickest way through it: a server that rebuilds saves each file by itself, so
+that it can answer meanwhile.
 
 If mast's hooks, rules files or skill blocks are installed in the project (or hook files
 under your home directory), the report ends with an "After upgrading" block listing the
@@ -937,7 +939,7 @@ in the ordinary case, so read it, don't test for it.
 |---|---|---|
 | `stale` | per result of `mast_search`, `mast_implementors` | this result's file changed on disk since it was indexed. The content and line numbers shown may be out of date; no re-parse was attempted (see [JIT Staleness Checks](#jit-staleness-checks)) |
 | `file_busy_returning_stale_cache` | `mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact` | a re-parse *was* attempted and lost to a concurrent writer, so the previous chunk was returned. Contended, not wrong by design — retry shortly |
-| `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched |
+| `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched. A note beside the answer says whether to ask again, because this server is building the index, or to call `mast_reindex` |
 | `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found. The count is re-measured in the background when a call finds it older than 30 seconds, and no call waits for it, so it lags by 30 seconds or more: a file created moments ago is not in it yet, and an absent field means "none measured", not "none". After creating files, call `mast_reindex` |
 | `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget; the server finishes them between other work). The tool first resolves those that name the symbol you asked about, for up to 0.7 s. `pending_edge_repairs_naming_symbol` is how many of those are still left: at `0` the answer is not expected to change; above it, the answer may miss an entry, so ask again or run `mast_reindex`. A transitive answer has no such count |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |

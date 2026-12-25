@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { isIndexRunInFlight } from '../indexer/index.js';
 import type { ResolvedConfig } from '../store/config.js';
 import type { ToolResult } from './capture-server.js';
 import { configForRoot } from './roots.js';
@@ -15,12 +16,20 @@ export const READS_NO_LINKS: ReadonlySet<string> = new Set(['mast_search', 'mast
 const BEHIND =
   'mast: this answer may miss recent changes. The index is still catching up with the files on disk; ask again in a moment, or call mast_reindex to wait for it.';
 
+const EMPTY_AND_INDEXING =
+  'mast: nothing is indexed yet, so this says nothing about the code. The index is being built; ask again in a moment.';
+
+const EMPTY =
+  'mast: nothing is indexed, so this says nothing about the code. Call mast_reindex, and if the index is still empty, check that this is the right checkout (pass `root` for another) and what mast.config.json includes.';
+
 export interface RootRoutingOptions {
   /** The checkout the server runs in, which a call without `root` asks about. */
   readonly home: ServedRoot;
   readonly homeConfig: ResolvedConfig;
   readonly others: ServedRoots;
   readonly turns: Turns;
+  /** Whether this process is indexing. Default: {@link isIndexRunInFlight}. */
+  readonly isIndexing?: () => boolean;
 }
 
 /** Registers every tool of `home` with an optional `root`, and answers each call from the checkout it names (ADR 024, T-8). */
@@ -39,13 +48,20 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
         const handler = from.tools.get(name)?.handler;
         if (handler === undefined) throw new Error(`no tool named ${name}`);
         const result = await handler(args);
-        return current ? result : withNote(result, BEHIND);
+        if (!current) return withNote(result, BEHIND);
+        if (!isFromEmptyIndex(result)) return result;
+        return withNote(result, (options.isIndexing ?? isIndexRunInFlight)() ? EMPTY_AND_INDEXING : EMPTY);
       });
       const config = asked === undefined ? options.homeConfig : configForRoot(options.homeConfig, asked);
       const result = await (config === options.homeConfig ? answer(options.home) : options.others.use(config, answer));
       return { content: [...result.content] };
     });
   }
+}
+
+/** Quotes inside an answer's strings are escaped, so source that has this text is not taken for the field. */
+function isFromEmptyIndex(result: ToolResult): boolean {
+  return result.content[0]?.text.includes('"index_empty":true') === true;
 }
 
 /** Beside the answer, not in it: some tools answer with an array, which has no place for a field. */

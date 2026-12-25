@@ -71,7 +71,9 @@ export async function withServer({ build = THIS_BUILD, repo, state, flags = [], 
     const response = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: 300_000 });
     const text = response.content[0]?.text ?? '';
     const failed = response.isError === true;
-    return { ms: Math.round(performance.now() - from), failed, text, body: failed ? undefined : JSON.parse(text) };
+    // What the server says beside the answer, such as that the index is still catching up.
+    const notes = response.content.slice(1).map((part) => part.text);
+    return { ms: Math.round(performance.now() - from), failed, text, notes, body: failed ? undefined : JSON.parse(text) };
   };
   try {
     return await work({ ask, pid: transport.pid, log: () => log });

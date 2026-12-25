@@ -34,6 +34,36 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | After a class's fields change, linking only the files that name a changed field | At most 36 files spared over 207 vscode edits and 98 over 456 on n8n | X-25 |
 | Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
+## 2026-12-25
+
+### X-33 — X-32 built for real: commit by time, not after 16 files — not faster on vscode, held back
+
+- **Question.** X-32's prototype committed after 1,024 files. The build keeps a transaction open for about 2 s with the lock held, so that no
+  other process waits longer than that. Does it keep the gain?
+- **How.** `spikes/s27-first-scan/commit-by-time.diff`, against mast without it. `written.py` counts what macOS charges to the
+  process. Other projects kept the machine busy, load 8 to 20, so elapsed time settles little. One run each:
+
+  | | Written to disk | Read from disk | Instructions | Elapsed |
+  |---|---|---|---|---|
+  | nest, as it is | 0.18 GB | 0.02 GB | 46 G | 6.4 s |
+  | nest, by time | 0.04 GB | 0.00 GB | 43 G | 3.7 s |
+  | n8n, as it is | 6.40 GB | 0.98 GB | 772 G | 102 s |
+  | n8n, by time | 2.49 GB | 1.14 GB | 738 G | 82 s |
+  | n8n, by time, no savepoints | 2.22 GB | 1.42 GB | 732 G | 95 s |
+  | n8n, X-32's prototype | 1.89 GB | 3.03 GB | 765 G | 135 s |
+  | vscode, as it is | 19.16 GB | 39.11 GB | 2,454 G | 702 s |
+  | vscode, by time | 14.29 GB | 55.47 GB | 2,630 G | 860 s |
+  | vscode, by time, no savepoints | 12.61 GB | 76.20 GB | 2,850 G | 1,004 s |
+  | vscode, X-32's prototype | 4.78 GB | 44.25 GB | 2,473 G | 730 s |
+
+- **Earlier vscode runs**, elapsed, in turns: as it is 174 and 564 s, by time 220 and 439 s. With a savepoint for each file, 277 and 207 s
+  against 187 and 173 s.
+- **Graphs.** The version with a savepoint for each file equals the index as it is on nest, n8n and vscode. So does the version in the
+  patch, on n8n and vscode.
+- **Not explained.** Why it writes three times what the prototype does on vscode. A slow run holds more spans of 2 s, so more commits; that is a
+  guess. The large reads suggest that the machine was short of memory for its file cache.
+- **Decision.** Not shipped. To try again: a quiet machine, the prototype and the patch in turns, and a limit in files as well as in time.
+
 ## 2026-12-24, the first scan of a repository
 
 ### X-32 — Fewer commits while an index is built from scratch — promising

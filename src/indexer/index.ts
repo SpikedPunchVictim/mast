@@ -407,6 +407,14 @@ export function isIndexRunInFlight(): boolean {
   return indexRunsInFlight > 0;
 }
 
+/** Another process finished an index while this run was building one from scratch. */
+class FinishedByAnotherError extends Error {
+  constructor(stateDir: string) {
+    super(`another process finished the index in ${stateDir}`);
+    this.name = 'FinishedByAnotherError';
+  }
+}
+
 export async function runIndex(config: ResolvedConfig, requested: IndexOptions): Promise<IndexResult> {
   // Before the run touches anything at all: a worktree writes only its own index
   // (D279). This is the one place every coarse *index* write passes through —
@@ -420,6 +428,10 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
   indexRunsInFlight++;
   try {
     return await runIndexCounted(config, requested);
+  } catch (err) {
+    // What this run set out to make is there. What is left is what changed since.
+    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true });
+    throw err;
   } finally {
     indexRunsInFlight--;
   }
@@ -468,6 +480,16 @@ async function runIndexCounted(
       return Promise.resolve();
     });
   }
+  /**
+   * For a build from scratch, under the lock: `mast serve` started beside a first
+   * `mast index` finds no index either, and waits for the lock. Without this it read
+   * every file again over the index that was finished while it waited (D346).
+   */
+  const giveWayToFinished = async (): Promise<void> => {
+    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
+    await db.destroy();
+    throw new FinishedByAnotherError(config.resolved_state_dir);
+  };
   const doExtract = options.extractFileFn ?? extractFile;
   const threads = options.extractFileFn !== undefined ? null : options.parallelExtractor === undefined ? sharedExtractionPool() : options.parallelExtractor;
   const extractInThread = (extractor: ParallelExtractor, path: string): Promise<ExtractOutcome> => extractor.extract({
@@ -769,6 +791,7 @@ async function runIndexCounted(
       if (options.writeSpans !== undefined) {
         options.writeSpans.lock += performance.now() - lockAcquireStart;
       }
+      await giveWayToFinished();
       // populateFile now writes chunks + symbols + edges + imports + FTS in
       // ONE per-file transaction (M1, §15.1) — a failure anywhere in it rolls
       // back everything for that file, so there is no separate "chunk store
@@ -898,7 +921,10 @@ async function runIndexCounted(
     await options.betweenBatches?.();
     return withLock(config.resolved_state_dir, 'structure', lockOptions, work);
   };
-  await inLock(() => { markFilesWritten(config.resolved_state_dir); return Promise.resolve(); });
+  await inLock(async () => {
+    await giveWayToFinished();
+    markFilesWritten(config.resolved_state_dir);
+  });
   options.onFilesWritten?.();
   const edgeData: FileEdgeData[] = [...edgeDataByFile].map(([filePath, data]) => ({
     filePath,

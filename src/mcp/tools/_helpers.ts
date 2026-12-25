@@ -282,6 +282,8 @@ export async function answerWithoutEntry(ctx: AppContext, name: string, filePath
   const { candidates, truncatedMatchCount } = includePotential
     ? await collectPotentialMatchCandidates(ctx.db, ctx.chunkStore, name, [])
     : { candidates: [], truncatedMatchCount: undefined };
+  // Over an empty index no name is there, however it is spelled.
+  if (candidates.length === 0 && await isIndexEmpty(ctx)) return { matches: [], fields: {} };
   return {
     matches: candidates.map((c) => ({ file_path: c.file_path, line: c.start_line, context: c.chunk_symbol_name ?? '', reason: 'identifier_match_no_resolved_edge' })),
     ...(truncatedMatchCount === undefined ? {} : { truncatedMatchCount }),
