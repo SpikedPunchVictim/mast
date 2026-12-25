@@ -42,6 +42,12 @@ export function seedFromMainCheckout(config: ResolvedConfig): boolean {
     // Before the rows are, so nothing can read them as this worktree's own
     // (D329): reads refuse this stamp until a run has written the next one.
     replaceJsonFile(join(config.resolved_state_dir, 'index.json'), { ...stamp.meta, awaiting_first_run: true });
+    // What the copied links were made with, which this branch may have changed. One left
+    // here by an earlier index would describe other links.
+    const settings = join(config.resolved_state_dir, 'import_settings.json');
+    rmSync(settings, { force: true });
+    const theirs = join(mainConfig.resolved_state_dir, 'import_settings.json');
+    if (existsSync(theirs)) copyFileSync(theirs, settings);
     // `link` fails where `rename` would replace: another server starting here
     // may have made an index since, and have it open.
     linkSync(copy, target);

@@ -33,7 +33,8 @@ import { seedFromMainCheckout } from '../store/seed.js';
 import { ctimeToStore, gitBlobHash, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
 import { areWorthThreads, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
 import type { KeptRecords } from './kept-records.js';
-import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
+import { markFilesToResolveAgain, importSettingsKey, readImportSettings, sameImportSettings, storedImportSettings, storeImportSettings } from './import-settings.js';
+import { walkWithSettings, buildManifest, diffManifest, type FileEntry, type ProjectWalk } from './walker.js';
 import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
 import type { IndexFreshness } from './freshness.js';
@@ -179,7 +180,7 @@ export interface IndexOptions {
    * The walk the caller made a moment ago, used in place of another. A file
    * changed since is left for the next run, and one that is gone is skipped.
    */
-  readonly walked?: readonly FileEntry[];
+  readonly walked?: ProjectWalk;
   /** Awaited before each batch, with no lock held, so that a run nobody waits for can pause. */
   readonly betweenBatches?: () => Promise<void>;
   /**
@@ -549,6 +550,7 @@ async function runIndexCounted(
     contextLines: config.context_lines,
     chunkSplitThreshold: config.chunk_split_threshold,
     markdownHeadingDepth: config.markdown_heading_depth,
+    settingsKey: importSettingsKey(config.resolved_project_root),
   });
   /** What the threads made of a file, thrown or returned as `doExtract` would have. */
   const settled = (outcome: ExtractOutcome): ReturnType<typeof extractFile> => {
@@ -599,7 +601,7 @@ async function runIndexCounted(
     ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
     : {};
 
-  const currentFiles = options.walked ?? await walkProject(config);
+  const { files: currentFiles, settingsFiles } = options.walked ?? await walkWithSettings(config);
   const { stale, added, deleted } = diffManifest(currentFiles, prevManifest);
 
   let chunksRemoved = 0;
@@ -660,6 +662,19 @@ async function runIndexCounted(
       chunksRemoved += await removeDeletedFiles(db, outOfWalk);
     }
   });
+
+  const importSettings = readImportSettings(config.resolved_project_root, settingsFiles);
+  if (options.incremental) {
+    const before = storedImportSettings(config.resolved_state_dir);
+    if (!sameImportSettings(before, importSettings)) {
+      options.keptRecords?.clear();
+      await inStructureLock(async () => {
+        await markFilesToResolveAgain(db, config.resolved_project_root, before, importSettings);
+        // Last, so that a run stopped before it finds the change again.
+        storeImportSettings(config.resolved_state_dir, importSettings);
+      });
+    }
+  }
 
   // An incremental run's work set is the manifest diff PLUS any walked file
   // with no `files` row. The manifest alone is not sufficient: a run that
@@ -1134,6 +1149,7 @@ async function runIndexCounted(
       parse_errors: parseErrors > 0 ? parseErrors : undefined,
       write_errors: writeErrors > 0 ? writeErrors : undefined,
     };
+    storeImportSettings(config.resolved_state_dir, importSettings);
     replaceJsonFile(join(config.resolved_state_dir, 'index.json'), meta);
   });
 

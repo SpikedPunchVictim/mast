@@ -3,9 +3,13 @@
 import { parentPort } from 'node:worker_threads';
 import { extractFile } from '../ast/extract.js';
 import type { ExtractJob, WorkerReply } from './extraction-pool.js';
-import { getImportResolver } from './import-resolver.js';
+import { clearImportResolverCache, getImportResolver } from './import-resolver.js';
+
+let settingsKey: string | undefined;
 
 function run(job: ExtractJob): WorkerReply['outcome'] {
+  if (settingsKey !== undefined && settingsKey !== job.settingsKey) clearImportResolverCache();
+  settingsKey = job.settingsKey;
   try {
     const result = extractFile(job.path, job.projectRoot, job.contextLines, job.chunkSplitThreshold, job.markdownHeadingDepth);
     // This thread has a resolver of its own, so what it noticed is sent along.

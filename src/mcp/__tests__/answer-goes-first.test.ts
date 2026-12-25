@@ -30,6 +30,7 @@ it('begins no spare work until a question is answered, not only until the index 
         },
       }]]),
       prepare: () => Promise.resolve(),
+      isOnDisk: () => true,
       close: () => Promise.resolve(),
     },
   });

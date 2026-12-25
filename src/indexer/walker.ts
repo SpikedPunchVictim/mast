@@ -91,6 +91,19 @@ function unreadableDirectoryError(err: unknown, projectRoot: string): UserError 
  * @throws UserError when a directory in the walk cannot be read.
  */
 export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
+  return [...(await walkWithSettings(config)).files];
+}
+
+export interface ProjectWalk {
+  readonly files: readonly FileEntry[];
+  /** Every tsconfig.json and package.json met on the way, absolute: they decide where imports lead. */
+  readonly settingsFiles: readonly string[];
+}
+
+const isSettingsFile = (path: string): boolean => path.endsWith('/tsconfig.json') || path.endsWith('/package.json');
+
+/** {@link walkProject}, and the files beside the source that say where its imports lead. */
+export async function walkWithSettings(config: MastConfig): Promise<ProjectWalk> {
   // No `dot: true`: a dot directory is walked only when `include_dot_dirs` names
   // it, which `walkPatterns` turns into a pattern of its own (ADR 018).
   const patterns = walkPatterns(config.file_extensions, config.include_dot_dirs);
@@ -104,7 +117,7 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
 
   let paths: string[];
   try {
-    paths = await fg(patterns, {
+    paths = await fg([...patterns, '**/{tsconfig,package}.json'], {
       cwd: config.project_root,
       ignore: [
         ...config.exclude_patterns,
@@ -117,6 +130,9 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   } catch (err) {
     throw unreadableDirectoryError(err, config.project_root) ?? err;
   }
+
+  const settingsFiles = paths.filter(isSettingsFile);
+  paths = paths.filter((path) => !isSettingsFile(path));
 
   const entries: FileEntry[] = [];
   for (const absPath of paths) {
@@ -139,7 +155,7 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   // D1: localeCompare is locale-sensitive and would make "deterministic"
   // depend on the host locale — plain code-unit comparison does not.
   entries.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
-  return entries;
+  return { files: entries, settingsFiles };
 }
 
 /**

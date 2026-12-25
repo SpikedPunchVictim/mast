@@ -91,6 +91,63 @@ describe('one server for every worktree of a repository', () => {
     expect(await ask('mast_status', { root: worktree })).toContain(JSON.stringify(resolveConfig({ projectRoot: realpathSync(worktree) }).resolved_state_dir));
   });
 
+  /** A connection goes on reading an index that is gone from disk, and nothing in the answer would say so (D350). */
+  it.each(['the main checkout', 'a worktree'])('stops answering from an index that was deleted, in %s', async (which) => {
+    const root = which === 'a worktree' ? worktree : main;
+    await ask('mast_callers', { symbol: 'target', root });
+    rmSync(join(root, '.mast'), { recursive: true });
+    writeFiles(root, { 'src/c.ts': "import { target } from './a.js';\nexport function newCaller(): number { return target(); }\n" });
+
+    expect(await ask('mast_callers', { symbol: 'target', root })).toContain('newCaller');
+  });
+
+  it('indexes nothing in a checkout it was asked to serve as it is', async () => {
+    writeFiles(main, { 'src/c.ts': "import { target } from './a.js';\nexport function newCaller(): number { return target(); }\n" });
+    const asItIs = await openServedRoot(resolveConfig({ projectRoot: main }), createTurns(), { servesAsIs: true });
+    try {
+      expect(await asItIs.beforeQuery()).toBe(true);
+      const answer = await asItIs.tools.get('mast_callers')?.handler({ symbol: 'target' });
+
+      expect(JSON.stringify(answer)).toContain('callsIt');
+      expect(JSON.stringify(answer)).not.toContain('newCaller');
+    } finally {
+      await asItIs.close();
+    }
+  });
+
+  it('links a worktree by its own tsconfig.json, not by the one its copied index was made with', async () => {
+    const leadingTo = (dir: string): string => JSON.stringify({ compilerOptions: { paths: { '@app/*': [`./${dir}/*`] } } });
+    writeFiles(main, {
+      'tsconfig.json': leadingTo('old'),
+      'old/m.ts': 'export function fromOld(): number { return 1; }\n',
+      'new/m.ts': 'export function fromNew(): number { return 2; }\n',
+      'src/use.ts': "import { fromNew } from '@app/m';\nexport function usesNew(): number { return fromNew(); }\n",
+    });
+    git(main, 'add', '.');
+    git(main, 'commit', '-qm', 'two');
+    await indexFull(main);
+    const second = `${main}-wt2`;
+    git(main, 'worktree', 'add', '-q', '--detach', second);
+    try {
+      writeFiles(second, { 'tsconfig.json': leadingTo('new') });
+
+      const answer = JSON.parse((await ask('mast_callers', { symbol: 'fromNew', root: second })).split('\n')[0] ?? '') as { verified_callers: readonly { caller_symbol: string }[] };
+
+      expect(answer.verified_callers.map((caller) => caller.caller_symbol)).toEqual(['usesNew']);
+    } finally {
+      rmSync(second, { recursive: true, force: true });
+    }
+  });
+
+  it('answers for a worktree made again at the same path', async () => {
+    await ask('mast_callers', { symbol: 'target', root: worktree });
+    git(main, 'worktree', 'remove', '--force', worktree);
+    git(main, 'worktree', 'add', '-q', '--detach', worktree);
+    writeFiles(worktree, { 'src/c.ts': "import { target } from './a.js';\nexport function newCaller(): number { return target(); }\n" });
+
+    expect(await ask('mast_callers', { symbol: 'target', root: worktree })).toContain('newCaller');
+  });
+
   it('takes a directory inside a checkout to mean that checkout', async () => {
     const homeConfig = resolveConfig({ projectRoot: main });
 

@@ -3538,10 +3538,10 @@ export async function insertReExportFiles(
     .executeTakeFirst();
   if (fromFile === undefined) return;
 
-  // A relative star that matches no indexed file is recorded, so that the run
-  // which later adds the file can find this barrel again (D090).
+  // A star that matches no indexed file is recorded, so that the run which later adds
+  // the file can find this barrel again (D090). One through an alias or of a package
+  // too: only its module name can say that the file added is the one it means.
   const recordUnresolved = async (module: string): Promise<void> => {
-    if (!module.startsWith('.')) return;
     await db
       .insertInto('star_reexport_unresolved')
       .values({ file_id: fromFile.id, module })

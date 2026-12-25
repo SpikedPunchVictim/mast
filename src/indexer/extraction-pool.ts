@@ -11,6 +11,8 @@ export interface ExtractJob {
   readonly contextLines: number;
   readonly chunkSplitThreshold: number;
   readonly markdownHeadingDepth: number;
+  /** Names the import settings to resolve with; a thread reads them again when it changes. */
+  readonly settingsKey: string;
 }
 
 export type ExtractOutcome =

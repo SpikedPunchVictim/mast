@@ -4,7 +4,7 @@ import { openDatabase } from '../../graph/db.js';
 import { resolveConfig } from '../../store/config.js';
 import { measureFreshness } from '../freshness.js';
 import { runIndex } from '../index.js';
-import { walkProject } from '../walker.js';
+import { walkWithSettings } from '../walker.js';
 import { indexFull, makeProject, writeFiles } from './graph-fixture.js';
 
 describe('an index run handed the walk its caller just made', () => {
@@ -21,7 +21,7 @@ describe('an index run handed the walk its caller just made', () => {
     const config = resolveConfig({ projectRoot: dir });
     writeFiles(dir, { 'src/found.ts': 'export const found = 1;\n' });
     rmSync(`${dir}/src/gone.ts`);
-    const walked = await walkProject(config);
+    const walked = await walkWithSettings(config);
     writeFiles(dir, { 'src/later.ts': 'export const later = 1;\n' });
 
     await runIndex(config, { incremental: true, walked });

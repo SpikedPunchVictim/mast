@@ -11,6 +11,8 @@ export interface ServedRoot {
   beforeQuery(reads?: IndexReads): Promise<boolean>;
   /** Brings its index up to date, links included, giving way to every question. */
   prepare(): Promise<void>;
+  /** False once its index file was removed or replaced: what it answers from is gone from disk (D350). */
+  isOnDisk(): boolean;
   /** Ends its background work and closes its index. */
   close(): Promise<void>;
 }
@@ -30,10 +32,14 @@ export const MAX_OPEN_ROOTS = 8;
 
 interface Entry {
   readonly root: Promise<ServedRoot>;
+  /** The checkout once it is open. */
+  opened: ServedRoot | null;
   readonly projectRoot: string;
   users: number;
   /** A question used it, so it stays open for the next one. */
   asked: boolean;
+  /** Its index file is gone, and another entry has its place. */
+  replaced: boolean;
 }
 
 export function createServedRoots(
@@ -47,7 +53,7 @@ export function createServedRoots(
   const closing = new Map<string, Promise<void>>();
 
   const closeEntry = (key: string, entry: Entry): void => {
-    entries.delete(key);
+    if (entries.get(key) === entry) entries.delete(key);
     const closed = entry.root
       // One that never opened has nothing to close, and its question was told why.
       .then((root) => root.close(), () => undefined)
@@ -67,9 +73,23 @@ export function createServedRoots(
     for (const [key, entry] of [...gone, ...kept.slice(0, excess)]) closeEntry(key, entry);
   };
 
+  const openEntry = (key: string, config: ResolvedConfig, asked: boolean): Entry => {
+    const root = (closing.get(key) ?? Promise.resolve()).then(() => open(config));
+    const entry: Entry = { root, opened: null, projectRoot: key, users: 0, asked, replaced: false };
+    root.then((opened) => { entry.opened = opened; }, () => undefined);
+    return entry;
+  };
+
   const run = async <T>(config: ResolvedConfig, asked: boolean, work: (root: ServedRoot) => Promise<T>): Promise<T> => {
     const key = config.resolved_project_root;
-    const entry = entries.get(key) ?? { root: (closing.get(key) ?? Promise.resolve()).then(() => open(config)), projectRoot: key, users: 0, asked };
+    const known = entries.get(key);
+    // Closed once its last question has its answer; this one does not wait for that.
+    if (known?.opened?.isOnDisk() === false) {
+      entries.delete(key);
+      if (known.users === 0) closeEntry(key, known);
+      else known.replaced = true;
+    }
+    const entry = entries.get(key) ?? openEntry(key, config, asked);
     entry.asked ||= asked;
     entries.delete(key);
     entries.set(key, entry);
@@ -82,6 +102,7 @@ export function createServedRoots(
       throw err;
     } finally {
       entry.users--;
+      if (entry.replaced && entry.users === 0) closeEntry(key, entry);
       closeIdle();
     }
   };

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { countPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
 import { openDatabase, type Db } from '../graph/db.js';
 import { measureFreshness } from '../indexer/freshness.js';
-import { walkProject } from '../indexer/walker.js';
+import { walkWithSettings } from '../indexer/walker.js';
+import { readImportSettings, sameImportSettings, storedImportSettings } from '../indexer/import-settings.js';
 import { runIndex, type UnfinishedLinking } from '../indexer/index.js';
 import { createKeptRecords, type KeptRecords } from '../indexer/kept-records.js';
 import { resolveWaitingFiles } from '../indexer/waiting-files.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
+import { watchIndexFile } from '../store/index-file.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 import { warmIndex } from '../store/warm-index.js';
 import { createCaptureServer } from './capture-server.js';
@@ -72,9 +74,10 @@ export function createIndexSync(
       await underWay();
       const stamp = readIndexStamp(config.resolved_state_dir);
       const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
-      const walked = comparable ? await walkProject(config) : undefined;
+      const walked = comparable ? await walkWithSettings(config) : undefined;
       if (mayBeUnlinked && comparable) mayBeUnlinked = (await listUnannouncedFiles(db)).length > 0;
-      if (!mayBeUnlinked && walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
+      const importsMoved = walked !== undefined && !sameImportSettings(storedImportSettings(config.resolved_state_dir), readImportSettings(config.resolved_project_root, walked.settingsFiles));
+      if (!importsMoved && !mayBeUnlinked && walked !== undefined && (await measureFreshness(config, db, walked.files)).total === 0) return;
       const resume = unfinished;
       unfinished = undefined;
       mayBeUnlinked = true;
@@ -109,21 +112,30 @@ export function createIndexSync(
   });
 }
 
-/** Opens the index of a checkout the server was not started in. */
-export async function openServedRoot(config: ResolvedConfig, turns: Turns): Promise<ServedRoot> {
+/**
+ * Opens the index of a checkout the server was not started in, or the one it was, once
+ * the file it had open is gone.
+ *
+ * @param options `servesAsIs`: nothing is indexed, as `mast serve` was asked to.
+ */
+export async function openServedRoot(config: ResolvedConfig, turns: Turns, options: { readonly servesAsIs?: boolean } = {}): Promise<ServedRoot> {
+  const refreshesOnQuery = options.servesAsIs !== true;
   await bootstrapState(config);
   const db = openDatabase(config.resolved_state_dir);
+  const isOnDisk = watchIndexFile(config.resolved_state_dir);
   const freshness = createFreshnessProbe(config, db);
   const keptRecords = createIndexRecords();
   const drain = createIndexDrain(config, turns, keptRecords);
   const sync = createIndexSync(config, db, freshness, drain, turns, undefined, keptRecords);
   const { server, tools } = createCaptureServer();
-  registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, keptRecords, refreshesOnQuery: true });
+  registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, keptRecords, refreshesOnQuery });
   return {
     tools,
+    isOnDisk,
     // Awaited from here too: a question may wait for a round that preparing began.
-    beforeQuery: (reads) => turns.awaited(() => sync.beforeQuery(reads)),
+    beforeQuery: (reads) => refreshesOnQuery ? turns.awaited(() => sync.beforeQuery(reads)) : Promise.resolve(true),
     prepare: async () => {
+      if (!refreshesOnQuery) return;
       // Nothing could be copied: indexing every file is for a question to ask for.
       if (readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
       await sync.prepare();

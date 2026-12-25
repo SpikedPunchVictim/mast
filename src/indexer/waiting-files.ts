@@ -13,6 +13,7 @@ import { isStateDirOutsideWorktree } from '../store/worktree.js';
 import { GaveWay, newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
 import { areWorthThreads, sharedExtractionPool } from './extraction-pool.js';
 import { getImportResolver } from './import-resolver.js';
+import { importSettingsKey } from './import-settings.js';
 import type { KeptRecords } from './kept-records.js';
 
 // ---------------------------------------------------------------------------
@@ -221,6 +222,7 @@ async function readRecords(
       contextLines: config.context_lines,
       chunkSplitThreshold: config.chunk_split_threshold,
       markdownHeadingDepth: config.markdown_heading_depth,
+      settingsKey: importSettingsKey(root),
     });
     if (!outcome.ok) return;
     if (outcome.miscased !== undefined) getImportResolver(root).addMiscased(outcome.miscased);

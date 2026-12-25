@@ -10,7 +10,7 @@ describe('an answer from an index with nothing in it', () => {
   async function askOver(body: object, isIndexing: boolean): Promise<string[]> {
     const home = createCaptureServer();
     home.server.tool('mast_search', 'search', {}, () => Promise.resolve({ content: [{ type: 'text' as const, text: JSON.stringify(body) }] }));
-    const served: ServedRoot = { tools: home.tools, beforeQuery: () => Promise.resolve(true), prepare: () => Promise.resolve(), close: () => Promise.resolve() };
+    const served: ServedRoot = { tools: home.tools, beforeQuery: () => Promise.resolve(true), prepare: () => Promise.resolve(), isOnDisk: () => true, close: () => Promise.resolve() };
     const routed = createCaptureServer();
     registerRoutedTools(routed.server, {
       home: served,

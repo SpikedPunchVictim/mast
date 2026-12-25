@@ -200,6 +200,7 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 ├── index.json               # Index metadata: last_indexed, file_count, schema_version
 ├── file_manifest.json       # {path: mtime} snapshot from last index run
 ├── run.lock                 # Held for one whole index run, so that no two work here in turns (§7.6)
+├── import_settings.json     # The aliases and workspace packages the links were made with (§13.7)
 ├── structure.lock              # Advisory write lock for coarse writers (index, mast_reindex, manifest)
 ├── watch-snapshot           # The file watch's own bookmark, in the event source's format. Meaningless
                            # after a restart and overwritten at every start; it is what lets the watch
@@ -1092,7 +1093,9 @@ looking gets a round of its own, because that one may have passed the file it is
 at most 10 s. If the round is not done by then, or failed, the answer comes from what is stored and a
 second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
 does none of this and serves the index as it is; `--no-startup-reindex` alone skips only the startup
-run. The first question about an index also starts a short process that reads `graph.db` through, so
+run. Before each question the server also checks that `graph.db` is still the file it opened. If it was
+deleted or replaced, as when a worktree is removed and made again at the same path, the server opens
+the one there now (D350). The first question about an index also starts a short process that reads `graph.db` through, so
 that it is in memory; it is skipped for a file larger than a quarter of the machine's memory.
 
 **Worktrees are prepared before they are asked about** (ADR 024). A server that brings its index up
@@ -4452,8 +4455,18 @@ This is nearer to the compiler's rule, not the same:
 - A `tsconfig.json` with no `paths` (after `extends`) is passed over for the next one
   up. The compiler would stop there.
 - Only files named `tsconfig.json` are read, not `tsconfig.build.json` or others.
-- Matchers are built once per process, so `mast serve` does not see an edited
-  `tsconfig.json` until it restarts.
+- An `extends` that names an installed package is read, but a change to that package is
+  not noticed until a `tsconfig.json` changes or the process ends.
+
+**When the settings change** (D351). `import_settings.json` holds the aliases and the workspace
+packages that the stored links were made with. Every incremental run, and every question to a server
+that does not watch, compares them with what is on disk. Where they differ, the files that name a
+module by something that changed are parsed again, and the files that use those are linked again.
+With `--watch`, an edit to a `tsconfig*.json`, `package.json` or `pnpm-workspace.yaml` in the project
+starts a run. A half-written `tsconfig.json` counts as one with no aliases, with a warning.
+
+**When the file comes later** (D358). An import by an alias or a package name that led to no file is
+linked when a file it can mean is added, as a relative import is.
 
 **2. pnpm workspace package names** (e.g. `@kluster-kinetic-01/shared`)
 

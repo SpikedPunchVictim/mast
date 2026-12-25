@@ -163,6 +163,16 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **A server no longer answers from an index that is gone.** After a worktree was removed and made again
+  at the same path, or `git clean -xdf` deleted `.mast/`, `mast serve` went on answering from the old
+  index and said nothing. It now opens the index that is there, or makes one (D350).
+- **Links follow a change to `tsconfig.json` or a workspace package.** When `paths` or a package's entry
+  file changed, callers went missing until a full index. The files that import by a name that now leads
+  elsewhere are linked again at the next question or `mast index` (D351).
+- **An import through an alias or of a workspace package may come before its file.** It was not linked
+  when the file was made (D358).
+- **A `tsconfig.json` that cannot be read, at the root, is reported and passed over**, as one in a
+  subdirectory was.
 - **Two index runs at once no longer lose callers.** They took turns in one index, and one could link a
   file through a class the other was in the middle of rewriting. The link was then missing until the
   next full index, with nothing to say so. Runs now wait for each other, and a server started during the

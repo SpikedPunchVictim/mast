@@ -414,7 +414,7 @@ function buildTsconfigMatchers(projectRoot: string): (fromDir: string) => MatchP
     if (dir === projectRoot || parent === dir || !isInside(dir, projectRoot)) {
       // `loadConfig` itself walks upward from here, so a project root below
       // its tsconfig still finds it, as it always has.
-      matcher = buildTsconfigMatcher(projectRoot);
+      matcher = matcherOrWarning(projectRoot);
     } else {
       matcher = nestedMatcher(dir) ?? lookup(parent);
     }
@@ -434,7 +434,10 @@ function buildTsconfigMatchers(projectRoot: string): (fromDir: string) => MatchP
  * reported once (the caller caches the result per directory) and passed over.
  */
 function nestedMatcher(dir: string): MatchPath | null {
-  if (!existsSync(join(dir, 'tsconfig.json'))) return null;
+  return existsSync(join(dir, 'tsconfig.json')) ? matcherOrWarning(dir) : null;
+}
+
+function matcherOrWarning(dir: string): MatchPath | null {
   try {
     return buildTsconfigMatcher(dir);
   } catch (err) {
@@ -478,6 +481,27 @@ interface WorkspacePackage {
   readonly subpathEntries: ReadonlyMap<string, readonly string[]>;
   /** The directory of each of `entries`, package-relative (`dist/cjs`). */
   readonly rootEntryDirs: ReadonlySet<string>;
+}
+
+/** What resolving reads of a package, in a form that can be stored and compared. */
+interface PackageReading extends Pick<WorkspacePackage, 'dir' | 'main' | 'entries'> {
+  readonly name: string;
+  readonly subpaths: readonly (readonly [string, readonly string[]])[];
+}
+
+export interface WorkspaceReading {
+  /** The first of each name. */
+  readonly packages: readonly PackageReading[];
+  /** Every file that says which packages there are and what they lead to. */
+  readonly files: readonly string[];
+}
+
+/** Reads the workspace packages from disk, whatever a resolver made earlier has kept. */
+export function readWorkspacePackages(projectRoot: string): WorkspaceReading {
+  const workspaceRoot = findWorkspaceRoot(projectRoot);
+  if (workspaceRoot === null) return { packages: [], files: [] };
+  const packages = [...buildWorkspaceMap(projectRoot)].map(([name, { dir, main, entries, subpathEntries }]) => ({ name, dir, main, entries, subpaths: [...subpathEntries] }));
+  return { packages, files: [join(workspaceRoot, 'pnpm-workspace.yaml'), ...packages.map(({ dir }) => join(dir, 'package.json'))] };
 }
 
 function buildWorkspaceMap(projectRoot: string): ReadonlyMap<string, WorkspacePackage> {

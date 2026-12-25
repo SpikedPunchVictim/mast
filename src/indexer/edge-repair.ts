@@ -33,6 +33,7 @@ import {
   type ExportSurface,
   type ParentRef,
 } from '../graph/importer-repair.js';
+import { reachedByName } from './import-settings.js';
 import {
   clearOutgoingEdges,
   findFilesWithEdgesInto,
@@ -450,7 +451,10 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   const added = [...[...writtenPaths].filter((path) => !memo.surfaces.has(path) || unannounced.has(path)), ...leftUnannounced.filter((path) => !memo.surfaces.has(path))];
   // A deleted file is the same case from the other side: what it stood in
   // front of is where those specifiers point now (D095).
-  const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted]);
+  const byName = await reachedByName(db, input.projectRoot, [...added, ...input.deleted]);
+  const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted, ...byName.rivals]);
+  for (const path of [...byName.importers, ...byName.barrels]) candidates.add(path);
+  await extractForReResolve(byName.barrels);
   if (added.length > 0) {
     const barrels = await listFilesWithUnresolvedStars(db);
     const importingNothingYet = await listFilesWithUnresolvedImports(db);

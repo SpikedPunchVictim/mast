@@ -8,6 +8,7 @@ import { createFileWriterLease, type WriterLease } from '../store/writer-lease.j
 import { createWriterRole } from './writer-role.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
+import { watchIndexFile } from '../store/index-file.js';
 import { runIndex, isIndexRunInFlight, stopWaitingForOtherRuns, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
 import { leaveNowOnSecondSignal, leaveWhenWorkIsDone, signalHandler } from './shutdown.js';
@@ -296,6 +297,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   assertServableIndex(config, { noStartupReindex: options.noStartupReindex });
 
   const db = openDatabase(config.resolved_state_dir);
+  const isOnDisk = watchIndexFile(config.resolved_state_dir);
 
   // M1 (eval/GITNEXUS_COMPARISON.md §15.1): chunks live in graph.db's
   // `chunks` table — `SqliteChunkStore` wraps the same `db` connection every
@@ -337,7 +339,10 @@ export async function serve(options: ServeOptions): Promise<void> {
   let startupRun = Promise.resolve();
   const capture = createCaptureServer();
   registerAllTools(capture.server, ctx);
-  const others = createServedRoots((other) => openServedRoot(other, turns));
+  const others = createServedRoots((other) => openServedRoot(other, turns, {
+    // The home index, made again since: the user asked for that one to be served as it is.
+    servesAsIs: options.servesIndexAsIs === true && other.resolved_project_root === config.resolved_project_root,
+  }));
   const preparer = sync === null
     ? null
     : createWorktreePreparer({ homeConfig: config, others, turns, onWarn: (message) => { process.stderr.write(`${message}\n`); } });
@@ -348,6 +353,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       tools: capture.tools,
       beforeQuery: (reads) => sync === null ? Promise.resolve(true) : turns.awaited(() => sync.beforeQuery(reads)),
       prepare: () => sync?.prepare() ?? Promise.resolve(),
+      isOnDisk,
       close: () => Promise.resolve(),
     },
     homeConfig: config,

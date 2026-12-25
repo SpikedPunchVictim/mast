@@ -53,7 +53,7 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
         return withNote(result, (options.isIndexing ?? isIndexRunInFlight)() ? EMPTY_AND_INDEXING : EMPTY);
       });
       const config = asked === undefined ? options.homeConfig : configForRoot(options.homeConfig, asked);
-      const result = await (config === options.homeConfig ? answer(options.home) : options.others.use(config, answer));
+      const result = await (config === options.homeConfig && options.home.isOnDisk() ? answer(options.home) : options.others.use(config, answer));
       return { content: [...result.content] };
     });
   }

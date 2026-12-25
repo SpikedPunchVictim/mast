@@ -633,6 +633,8 @@ says so in a second text block. So an idle session costs nothing, however many a
   failure (EMFILE, permissions) logs a warning
   and the server keeps serving.
 - `--no-watch` together with `--no-startup-reindex` serves the index exactly as it is.
+- A change to `paths` in `tsconfig.json`, or to a workspace package, needs no restart: the files it affects
+  are linked again. If `.mast/` is deleted while the server runs, it makes a new index.
 
 A server that does not watch, started in the main checkout, also indexes the repository's worktrees
 before anyone asks about them: one at a time, pausing while a question is being answered, and only

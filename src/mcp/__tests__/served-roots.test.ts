@@ -9,12 +9,15 @@ describe('the checkouts a server keeps open', () => {
   let base: string;
   const opened: string[] = [];
   const closed: string[] = [];
+  /** The checkouts whose index file is still the one that was opened. */
+  let isOnDisk = true;
 
   beforeEach(() => { base = mkdtempSync(join(tmpdir(), 'mast-served-')); });
   afterEach(() => {
     rmSync(base, { recursive: true, force: true });
     opened.length = 0;
     closed.length = 0;
+    isOnDisk = true;
   });
 
   const configOf = (name: string): ResolvedConfig => {
@@ -23,10 +26,12 @@ describe('the checkouts a server keeps open', () => {
   };
   const roots = (max: number): ReturnType<typeof createServedRoots> => createServedRoots((config) => {
     opened.push(config.resolved_project_root);
+    const isFirst = opened.length === 1;
     return Promise.resolve({
       tools: new Map(),
       beforeQuery: () => Promise.resolve(true),
       prepare: () => Promise.resolve(),
+      isOnDisk: () => !isFirst || isOnDisk,
       close: () => { closed.push(config.resolved_project_root); return Promise.resolve(); },
     });
   }, max);
@@ -43,6 +48,23 @@ describe('the checkouts a server keeps open', () => {
 
     expect(closed).toEqual([b.resolved_project_root]);
     expect(opened).toHaveLength(3);
+  });
+
+  it('opens one again whose index file is gone, and closes the old one once its last question is answered', async () => {
+    const served = roots(5);
+    const a = configOf('a');
+
+    await served.use(a, async () => {
+      isOnDisk = false;
+      await served.use(a, nothing);
+      expect(opened).toHaveLength(2);
+      expect(closed).toEqual([]);
+    });
+    expect(closed).toHaveLength(1);
+
+    await served.use(a, nothing);
+    expect(opened).toHaveLength(2);
+    expect(closed).toHaveLength(1);
   });
 
   it('never closes one that is answering', async () => {
@@ -87,7 +109,8 @@ describe('the checkouts a server keeps open', () => {
       return Promise.resolve({
         tools: new Map(),
         beforeQuery: () => Promise.resolve(true),
-      prepare: () => Promise.resolve(),
+        prepare: () => Promise.resolve(),
+        isOnDisk: () => true,
         close: () => new Promise<void>((resolve) => { finishClosing = () => { log.push(`closed ${name}`); resolve(); }; }),
       });
     }, 1);

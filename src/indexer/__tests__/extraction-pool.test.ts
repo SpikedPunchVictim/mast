@@ -42,7 +42,7 @@ function pool(options: { url?: URL; threads?: number; idleMs?: number } = {}): E
   return made;
 }
 
-const job = (name: string): ExtractJob => ({ path: join(root, name), projectRoot: root, contextLines: 3, chunkSplitThreshold: 100, markdownHeadingDepth: 2 });
+const job = (name: string): ExtractJob => ({ path: join(root, name), projectRoot: root, contextLines: 3, chunkSplitThreshold: 100, markdownHeadingDepth: 2, settingsKey: 'same' });
 
 /** Each file calls into the next one, so every file has an edge another file's rows decide. */
 function writeProject(body: string): void {
@@ -231,4 +231,20 @@ describe('whether files are worth starting threads for', () => {
   ])('%s', (_, sizes, expected) => {
     expect(areWorthThreads(sizes)).toBe(expected);
   });
+});
+
+it('has a thread read the import settings again once they are said to have changed', async () => {
+  const lead = (dir: string): void => { writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: { '@app/*': [`./${dir}/*`] } } })); };
+  for (const dir of ['old', 'new']) {
+    mkdirSync(join(root, dir));
+    writeFileSync(join(root, dir, 'm.ts'), 'export const m = 1;\n');
+  }
+  writeFileSync(join(root, 'use.ts'), "import { m } from '@app/m';\nexport const n = m;\n");
+  const one = pool({ threads: 1 });
+  const leadsTo = async (settingsKey: string): Promise<string> => JSON.stringify(await one.extract({ ...job('use.ts'), settingsKey }));
+
+  lead('old');
+  expect(await leadsTo('before')).toContain('old/m.ts');
+  lead('new');
+  expect(await leadsTo('after')).toContain('new/m.ts');
 });

@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises';
-import { extname, join, relative, resolve } from 'node:path';
+import { basename, extname, join, relative, resolve } from 'node:path';
 import { createParcelWatcherFactory } from './parcel-watcher.js';
 import { canonicalPath } from '../store/paths.js';
 import type { ResolvedConfig } from '../store/config.js';
@@ -172,17 +172,21 @@ export function watchPathFilter(config: ResolvedConfig): WatchPathFilter {
   };
 }
 
+/** A `tsconfig.json`, or one it may extend; a package.json; the list of workspace packages. */
+const SETTINGS_FILE = /^(?:tsconfig.*\.json|package\.json|pnpm-workspace\.yaml)$/;
+
 /**
  * True when a filesystem event for `absPath` should feed the scheduler.
  * Mirrors the walker's allowlist/denylist so watch mode indexes exactly the
- * set of files a manual `mast index` run would.
+ * set of files a manual `mast index` run would, and also takes the files that
+ * decide where imports lead: the run they start links their importers again.
  *
  * `absPath` must be absolute; the caller resolves it once, because the same string
  * is also given to whatever decides the `PathKind`.
  */
 export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boolean {
   if (isInStateDir(filter, absPath)) return false;
-  if (!filter.extensions.includes(extname(absPath))) return false;
+  if (!filter.extensions.includes(extname(absPath)) && !SETTINGS_FILE.test(basename(absPath))) return false;
   const rel = relative(filter.projectRoot, absPath);
   if (leavesRoot(rel)) return false;
   if (!isFileInDotScope(rel, filter.dotDirs)) return false;

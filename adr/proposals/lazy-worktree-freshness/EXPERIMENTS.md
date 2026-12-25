@@ -36,7 +36,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
-### X-38 — A replaced index, and changed import settings — prototype right, waiting for a decision
+### X-38 — A replaced index, and changed import settings — built
 
 - **Question.** Can a server notice that its index was deleted or made again (D350), and a run that `paths` or a workspace package's
   entry leads elsewhere (D351), and what does each question pay for it?
@@ -61,6 +61,11 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   takes 0.4 to 1.0 ms, and collecting them in the walk changes it by about 1 ms on vscode.
 - **Cost once.** An index without stored settings links every file that uses an alias or a package again: 7,327 files in 86 s on n8n,
   1,061 in 107 s on vscode, on a busy machine. Only indexes made from the 1.0.0 branch meet this, since older ones are rebuilt.
+- **As built.** The walk returns the settings files beside the sources. With `--no-watch --no-startup-reindex` a replaced index is
+  opened again and still served as it is, where the prototype indexed it. With `--watch`, an edit to a settings file starts a run;
+  the prototype waited for the next source edit. The stored settings are checked when read. The grid is now
+  `import-settings.test.ts` (80 comparisons, and 4 cases of a file made after an import of it): on the code before, 41 tests of the
+  three changed files failed, and without the part for D358 alone, 14 do.
 - **Not covered.** An `extends` that names a package is not followed: an install that changes it goes unnoticed. Two answers cut by
   `limit` can show other rows after files were linked again, as after any edit.
 - **Traps.** One process keeps what its resolver read, so a full index made in the process under test can be wrong in the same way; the

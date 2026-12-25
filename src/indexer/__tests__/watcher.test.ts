@@ -263,6 +263,12 @@ describe('shouldWatchPath', () => {
     expect(shouldWatchPath(containing, '/work/proj/src/index.ts')).toBe(true);
   });
 
+  it('accepts the files that decide where imports lead (D351)', () => {
+    for (const name of ['tsconfig.json', 'tsconfig.base.json', 'packages/a/package.json', 'pnpm-workspace.yaml']) {
+      expect(shouldWatchPath(filter, `/proj/${name}`)).toBe(true);
+    }
+  });
+
   it('rejects unwatched extensions', () => {
     expect(shouldWatchPath(filter, '/proj/image.png')).toBe(false);
   });

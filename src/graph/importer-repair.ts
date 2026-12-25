@@ -613,8 +613,9 @@ export async function listFilesWithUnresolvedImports(db: Db): Promise<string[]> 
 }
 
 /**
- * Paths of the files holding an `export *` whose module matched no indexed
- * file. When a file is added, any of them may be the barrel that names it.
+ * Paths of the files holding an `export *` of a relative path that matched no indexed
+ * file. When a file is added, any of them may be the barrel that names it. The ones
+ * through an alias or of a package are found by `reachedByName`.
  */
 export async function listFilesWithUnresolvedStars(db: Db): Promise<string[]> {
   const rows = await db
@@ -622,6 +623,7 @@ export async function listFilesWithUnresolvedStars(db: Db): Promise<string[]> {
     .innerJoin('files as f', 'f.id', 'u.file_id')
     .select('f.path')
     .distinct()
+    .where('u.module', 'like', '.%')
     .execute();
   return rows.map((row) => row.path);
 }
