@@ -34,6 +34,7 @@ checkout they are given.
 | `compare-builds.mjs` | Is one build faster than another at a full index, and is the graph the same? | `node eval-suite/compare-builds.mjs <git checkout> <build a> <build b>` |
 | `profile.mjs` | Where does a run, or one question, spend its time? SQL per statement, and a CPU profile | `node --import ./eval-suite/profile.mjs dist/cli/index.js index <dir> --state-dir <dir>` |
 | `parse-errors.mjs` | Which files does the parser read as broken? For before and after a grammar upgrade. Needs no `dist/` | `node eval-suite/parse-errors.mjs <git checkout>` |
+| `compare-engines.mjs` | Do two parsers, grammar versions or extractors read the same out of every file of a repository? | `node eval-suite/compare-engines.mjs <git checkout> <build a> <build b>` |
 | `gate-snapshot.mjs` | Does the gate pass on what is staged, while the working tree moves on? With `--linux`, in Docker | `node eval-suite/gate-snapshot.mjs [--linux]` |
 
 `workbench.mjs` holds what they share: a scratch clone, a timed index run and a real server

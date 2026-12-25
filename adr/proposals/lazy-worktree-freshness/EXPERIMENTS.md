@@ -34,6 +34,41 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | After a class's fields change, linking only the files that name a changed field | At most 36 files spared over 207 vscode edits and 98 over 456 on n8n | X-25 |
 | Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
+## 2026-12-24, the first scan of a repository
+
+### X-30 — Another parser: oxc or swc-next in place of tree-sitter — dropped
+
+- **How.** `spikes/s27-first-scan/other-parsers.mjs`, oxc-parser 0.164.0 and @swc-next/core 0.12.0, on 294 vscode files (5,266 KB), median of
+  five rounds in turns, tree walked.
+- **Speed.** oxc with raw transfer 0.064 ms/KB, without 0.156; tree-sitter with mast's copy of the tree 0.313; the whole of mast's
+  extraction 0.628. swc-next is not measured: the script made it read the files as JavaScript.
+- **Files with a syntax error**, four short ones: tree-sitter keeps the statements it can read, oxc returned an empty program for all four and
+  swc-next threw. A file is often in that state while an agent edits it.
+- **Verdict.** Dropped. Extraction runs in threads beside the database work, which is what a first scan waits for (X-29).
+- **Kept for the next time.** `parser-boundary.test.ts` holds tree-sitter to the two modules that load it, and
+  `eval-suite/compare-engines.mjs` lists what two builds read differently. Tried on a quarter of the files: n8n with two equal builds, no
+  difference in 4,910; vscode against a build from before D340, 9 files of 4,165 and 401 calls the older one lost.
+
+### X-29 — Lighter database settings while an index is built from scratch — open
+
+- **Question.** A profiled full n8n index held 69 s of SQL in 117 s, 22 s of it in 5,361 commits, and 47 s of system time. A first index
+  protects nothing: if it is interrupted it can be built again. What do `journal_mode = MEMORY` and `synchronous = OFF` save?
+- **How.** `spikes/s27-first-scan/settings.sh`, in turns, load 9 to 16, elapsed time. "Cache" is `cache_size` of 256 MiB.
+
+  | | As it is | Memory journal | Memory journal and cache |
+  |---|---|---|---|
+  | nest | 9.5, 8.2 s | 4.6, 7.0 s | 8.2, 7.4 s |
+  | n8n | 142, 58 s | 55, 50 s | 41, 40 s |
+  | vscode | 204, 215 s | not run | 169, 202 s |
+
+- **vscode, profiled** with the journal in memory and the cache: 137 s, of which 82 s in SQL. 4,476 commits took 25.5 s, inserting symbols
+  22.5 s, chunks 13.9 s, files 4.6 s, edges 2.6 s. The main thread was idle for 10.6 s.
+- `synchronous = OFF` alone, with the log kept, gave nest 9.8 and 7.4 s. X-10 found no gain from a larger cache with the log kept.
+- **Memory**, peak: n8n 0.80 and 0.97 GB as it is, 1.17 and 1.39 GB; vscode 1.51 and 1.44 GB, 1.57 and 1.52 GB. **Graphs** compared with the
+  index as it is, one of each kind: all equal.
+- **Before building.** Stopping such a run, also with ctrl-C, can leave a damaged file. It has to be built beside the index and moved
+  into place when whole.
+
 ## 2026-12-24, T-21
 
 ### X-28 — What a question costs after an ordinary edit
