@@ -353,7 +353,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331, D333, D341, D351, D352, D353, D354. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331, D333, D341, D351, D352, D353, D354, D358. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -563,7 +563,7 @@ one file.
 
 ## S-12 — A test's time limit that claims a speed nobody meant
 
-**Instances**: D064, D200, D202, D286, D345. **Rung**: the default limits are set for the suite (`testTimeout` and `hookTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
+**Instances**: D064, D200, D202, D286, D345, D359. **Rung**: the default limits are set for the suite (`testTimeout` and `hookTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
 
 A test of "this ends up right" also fails when it is slow, by a limit its author did not choose:
 the runner's default, or a wait written for an idle machine. It passes every time it is run alone

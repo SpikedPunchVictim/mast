@@ -38,13 +38,19 @@ describe('bringing an index up to date before a question is answered', () => {
     const slow = gate();
     const sync = createQueryTimeSync({ round: () => slow.promise, waitMs: WAIT_MS, onWarn: () => undefined });
 
-    const first = await sync.beforeQuery();
-    const asked = Date.now();
-    const second = await sync.beforeQuery();
+    // On a clock that stands still, a second question that waited would never be let go.
+    vi.useFakeTimers();
+    try {
+      const asked = sync.beforeQuery();
+      await vi.advanceTimersByTimeAsync(WAIT_MS);
+      const first = await asked;
+      const second = await sync.beforeQuery();
 
-    expect([first, second]).toEqual([false, false]);
-    expect(Date.now() - asked).toBeLessThan(WAIT_MS);
-    slow.open();
+      expect([first, second]).toEqual([false, false]);
+    } finally {
+      vi.useRealTimers();
+      slow.open();
+    }
   });
 
   it('announces the first question once, and not the preparing before it', async () => {

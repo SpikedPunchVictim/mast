@@ -36,6 +36,36 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-38 — A replaced index, and changed import settings — prototype right, waiting for a decision
+
+- **Question.** Can a server notice that its index was deleted or made again (D350), and a run that `paths` or a workspace package's
+  entry leads elsewhere (D351), and what does each question pay for it?
+- **How.** `spikes/s30-import-settings/prototype.diff` holds both. The server compares the device and inode of `graph.db` with those it
+  opened, and opens it again if they differ. The settings the links were made with are kept in `import_settings.json` beside the
+  index; when they change, only the files that name a changed alias or package are linked again.
+- **D350, `spikes/s31-replaced-index/replaced.mjs`.** With `--watch`, `--no-watch`, `--no-startup-reindex` and none, the first answer
+  after the deletion is right. Before, it was still old after 8 s. Also right: 60 questions with the deletion among them, and 12
+  worktrees made again on another branch, more than a server keeps open.
+- **D351, `spikes/s30-import-settings/grid.mjs`.** 10 specifiers, each imported in 13 ways and used through barrels, against 41 edits of
+  settings and files. After each edit and each undo, compared with a full index: 46 of 83 differ before, 0 of 83 with the prototype.
+- **What the grid found in the first version**, all closed: users of `export * as ns` through an alias that led nowhere; a tsconfig.json
+  that cannot be parsed; workspace files made or deleted; `export *` through an alias; two targets for one alias.
+- **D358, found by the grid and older than all this.** An import through an alias or of a workspace package, written before its file
+  exists, is not linked when the file is made (`target-later.mjs`). The prototype closes it.
+- **Real commits that touch settings files** (`settings-commits.mjs`): 30 of nest, 25 of n8n and 10 of vscode, each graph equal to a full
+  index. **They are equal without the prototype too**, where that was run (nest, n8n): these commits bump versions or
+  bring their users along. Two on n8n made the prototype link 68 and 171 files again, 6.3 and 14.3 s in all.
+- **Cost per question** (`ask-cost.mjs`, 60 questions a turn, in turns a b b a, a busy machine): no difference that stands out. Median on
+  vscode in ms, as it is 817, 858, 774, 511; prototype 736, 845, 519, 520. On n8n 445 and 967;
+  prototype 404 and 386. In the same process, comparing 137 to 207 settings files
+  takes 0.4 to 1.0 ms, and collecting them in the walk changes it by about 1 ms on vscode.
+- **Cost once.** An index without stored settings links every file that uses an alias or a package again: 7,327 files in 86 s on n8n,
+  1,061 in 107 s on vscode, on a busy machine. Only indexes made from the 1.0.0 branch meet this, since older ones are rebuilt.
+- **Not covered.** An `extends` that names a package is not followed: an install that changes it goes unnoticed. Two answers cut by
+  `limit` can show other rows after files were linked again, as after any edit.
+- **Traps.** One process keeps what its resolver read, so a full index made in the process under test can be wrong in the same way; the
+  grid clears it. `rmSync` can fail with `ENOTEMPTY` while a server writes there, which looked like a crash of the server.
+
 ### X-37 — One index run at a time, as built — kept
 
 - **Question.** Does the lock in mast itself close D348 and D349 on large repositories, and with several servers?

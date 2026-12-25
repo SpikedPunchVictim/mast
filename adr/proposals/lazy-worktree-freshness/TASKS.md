@@ -55,3 +55,5 @@ that changes it.
 | T-28 | Keep the tools made for this work in `eval-suite/`, and run the gate on Linux in Docker | tools done 2026-12-24: seven tools and a shared helper, listed in `eval-suite/README.md`. The whole gate passes on Linux (Node 24 in Docker) since 673581a, D345 |
 | T-29 | A first scan that commits by time instead of after 16 files | done 2026-12-25: 28% faster on nest, 32% on n8n, 12% on vscode, X-35. Held back at first, X-33. Two defects found on the way are fixed: D346, D347 |
 | T-30 | One index run works on an index at a time and the others wait for it (D348, D349) | done 2026-12-25, X-34, X-36, X-37 |
+| T-31 | A server notices that its index was deleted or made again (D350) | prototype right, waiting for a decision, X-38 |
+| T-32 | Links follow a change to tsconfig.json or a workspace package, and a file made after an import of it (D351, D358) | prototype right, waiting for a decision, X-38 |
