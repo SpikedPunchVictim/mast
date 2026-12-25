@@ -36,6 +36,24 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-34 — One process builds a first index, the others wait for it — works, not yet in mast
+
+- **Question.** Two processes that find no finished index both build one, in turns in one file (D348). What if the first claims the
+  build and the others wait?
+- **How.** `spikes/s28-one-builder/prototype.diff`: a second lock file, held only while an index is built from scratch. A run that finds it held waits, then
+  goes on from the finished index, or builds it if the holder died. One run each, load 13 to 25.
+
+  | | Without | With |
+  |---|---|---|
+  | n8n, `mast index` with a server started 6 s into it | 716 s | 268 s |
+  | n8n, until the server answers without a warning | 726 s | 271 s |
+  | nest, two servers started at once, until each answers without a warning | 22.4 and 26.5 s | 8.6 and 8.9 s |
+
+  Alone, n8n took 102 s earlier that night. Not measured again at the same load.
+- **When the first one stops**, on nest (`cases.mjs`): killed, the second took over and was done 20.0 s after it started, about 10 s of it waiting for the claim to
+  go stale. Interrupted, 11.0 s. Both graphs equal one built undisturbed. A server whose client leaves while it waits ends at once.
+- **What is left.** Tests. An answer given while the server waits still reports every file as unindexed until the build ends.
+
 ### X-33 — X-32 built for real: commit by time, not after 16 files — not faster on vscode, held back
 
 - **Question.** X-32's prototype committed after 1,024 files. The build keeps a transaction open for about 2 s with the lock held, so that no

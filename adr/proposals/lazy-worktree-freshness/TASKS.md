@@ -54,3 +54,4 @@ that changes it.
 | T-27 | Link again only the files that use a member that was renamed, added or removed | done. 1,188 files to 63 on vscode. The targeted edits are permanent tests: `changed-member.test.ts` and the member edits in `changed-declaration.test.ts`. A changed field still links every user of the class. See X-23 |
 | T-28 | Keep the tools made for this work in `eval-suite/`, and run the gate on Linux in Docker | tools done 2026-12-24: seven tools and a shared helper, listed in `eval-suite/README.md`. The whole gate passes on Linux (Node 24 in Docker) since 673581a, D345 |
 | T-29 | A first scan that commits by time instead of after 16 files | built 2026-12-25 and held back: not faster on vscode, X-33. The patch is `spikes/s27-first-scan/commit-by-time.diff`. Needs a quiet machine. Two defects found on the way are fixed: D346, D347 |
+| T-30 | One process builds a first index and the others wait for it (D348) | prototype done 2026-12-25, X-34 |

@@ -1,0 +1,108 @@
+diff --git a/src/indexer/index.ts b/src/indexer/index.ts
+index cd226b6..fb2fd04 100644
+--- a/src/indexer/index.ts
++++ b/src/indexer/index.ts
+@@ -6,6 +6,7 @@ import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
+ // The package version, from the one module that reads it out of the manifest —
+ // the same source `mcp/server.ts` gives the writer lease as its identity.
+ import { CLI_VERSION } from '../cli/version.js';
++import { claimBuild, type ReleaseBuildClaim } from '../store/build-claim.js';
+ import { NewerIndexError, readIndexStamp, rebuildNotice, markFilesWritten } from '../store/index-stamp.js';
+ import { clearDerivedState } from '../store/derived-state.js';
+ import { unmodifiedBlobs } from './git-files.js';
+@@ -415,6 +416,30 @@ class FinishedByAnotherError extends Error {
+   }
+ }
+ 
++const CLAIM_RETRY_MS = 200;
++
++/**
++ * Two processes that both find no finished index both built one, in turns in one
++ * file (D348). The second now waits: it goes on from the finished index, or builds
++ * it if the first died. Not counted as a run in flight, so a server whose client
++ * leaves meanwhile does not wait for another process's build.
++ */
++async function claimOrWait(config: ResolvedConfig): Promise<{ readonly release: ReleaseBuildClaim | null; readonly hasWaited: boolean }> {
++  const isFinished = (): boolean => { const { kind } = readIndexStamp(config.resolved_state_dir); return kind === 'current' || kind === 'newer'; };
++  for (let hasWaited = false; ; hasWaited = true) {
++    if (isFinished()) return { release: null, hasWaited };
++    const release = await claimBuild(config.resolved_state_dir);
++    if (release !== null) {
++      // Finished between the look above and the claim.
++      if (!isFinished()) return { release, hasWaited };
++      await release();
++      return { release: null, hasWaited: true };
++    }
++    if (!hasWaited) process.stderr.write('[mast] another mast process is building this index: waiting for it\n');
++    await new Promise((resolve) => { setTimeout(resolve, CLAIM_RETRY_MS); });
++  }
++}
++
+ export async function runIndex(config: ResolvedConfig, requested: IndexOptions): Promise<IndexResult> {
+   // Before the run touches anything at all: a worktree writes only its own index
+   // (D279). This is the one place every coarse *index* write passes through —
+@@ -425,14 +450,17 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
+   // function, and `--no-index` never calls it at all, so it applies the same
+   // predicate itself, ahead of its own first write (D291).
+   if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
++  const { release, hasWaited } = await claimOrWait(config);
++  const options = hasWaited ? { ...requested, incremental: true } : requested;
+   indexRunsInFlight++;
+   try {
+-    return await runIndexCounted(config, requested);
++    return await runIndexCounted(config, options);
+   } catch (err) {
+     // What this run set out to make is there. What is left is what changed since.
+     if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true });
+     throw err;
+   } finally {
++    await release?.();
+     indexRunsInFlight--;
+   }
+ }
+diff --git a/src/store/build-claim.ts b/src/store/build-claim.ts
+new file mode 100644
+index 0000000..ac352d9
+--- /dev/null
++++ b/src/store/build-claim.ts
+@@ -0,0 +1,40 @@
++import { writeFileSync } from 'node:fs';
++import { join } from 'node:path';
++import lockfile from 'proper-lockfile';
++import { STALE_MS } from './lock.js';
++import { ensureStateDir } from './state-dir.js';
++
++/** The lock target. The library's lock directory is `<marker>.lock`. */
++const BUILD_MARKER = 'build';
++
++/** Gives the claim back. Never throws: a claim that was lost is not this process's to give. */
++export type ReleaseBuildClaim = () => Promise<void>;
++
++/**
++ * Claims the building of an index from scratch, or answers null while another
++ * run holds the claim. A holder that dies loses it after {@link STALE_MS}.
++ */
++export async function claimBuild(stateDir: string, staleMs = STALE_MS): Promise<ReleaseBuildClaim | null> {
++  ensureStateDir(stateDir);
++  const target = join(stateDir, BUILD_MARKER);
++  writeFileSync(target, '', { flag: 'a' });
++  let isLost = false;
++  try {
++    const release = await lockfile.lock(target, {
++      stale: staleMs,
++      retries: 0,
++      // Called from a timer, where a throw would end the process. The run goes on:
++      // every batch still takes the `structure` lock, and gives way to a finished index.
++      onCompromised: () => { isLost = true; },
++    });
++    return async () => {
++      if (isLost) return;
++      await release().catch((err: unknown) => {
++        process.stderr.write(`[mast] could not release the claim on building the index: ${String(err)}\n`);
++      });
++    };
++  } catch (err) {
++    if (err instanceof Error && 'code' in err && err.code === 'ELOCKED') return null;
++    throw err;
++  }
++}
