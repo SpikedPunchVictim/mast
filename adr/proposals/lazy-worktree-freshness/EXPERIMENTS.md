@@ -29,9 +29,45 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 | An index on names that covers every column | As fast as the plain one, 14.0 MB instead of 2.4 MB | s11 |
 | Linking 64 parsed files in one timed slice | Parsed files are thrown away when the slice ends early: up to 124 s of CPU against 58 s | s10 |
 | TypeScript 7 as the default engine | About 1 GB for each worktree | s12 |
+| After a class's fields change, linking only the files that name a changed field | At most 36 files spared over 207 vscode edits and 98 over 456 on n8n | X-25 |
 | Writing only the links that changed when a file is linked again | Deleting and inserting links is 4 to 10% of a question, so that is the most it could save, a share of the commits aside. The order of the rows also breaks ties | X-17 |
 
 ## 2026-12-24, T-21
+
+### X-26 — A longer limit on linking for a question — open, waits for a decision
+
+- **Question.** "Who calls this?" links the waiting files that name the symbol for at most 700 ms. The limit was set to stay under 1 s
+  after one edit, when hundreds of files waited. Does a longer one give a whole first answer?
+- **How.** `spikes/s25-question-limit/limits.sh`, 27c6091 with the limit at 700, 2,000 and 4,000 ms, in the order a b c c b a, on vscode. The signature
+  of one method of `resources.ts` changes, that method is asked about at once, then `ExtUri.basename`, which did not change; then the same with the edit undone.
+  So each figure is of four answers. Load 11 to 21: the counts can be trusted more than the times.
+- **Result.** Every answer that was short said so.
+
+  | Asked | 700 ms | 2,000 ms | 4,000 ms |
+  |---|---|---|---|
+  | `extname`, 48 callers | 15 to 25 found, 2.1 to 4.9 s | 48 in all four, 2.8 to 6.1 s | 48 in all four, 3.2 to 5.8 s |
+  | `basename` after it, 474 callers | all found, 3.5 to 16.6 s | all found, 0.5 to 0.9 s | all found, 0.4 to 0.8 s |
+  | `joinPath`, 410 callers | 89 to 108 found, 3.6 to 4.6 s | 144 to 211 found, 6.0 to 8.7 s | 197 to 275 found, 7.2 to 14.9 s |
+  | `basename` after it | all found, 1.6 to 3.0 s | all found, 6.6 to 8.9 s | all found, 6.1 to 17.1 s |
+
+- **Reading.** 2 s is enough when some tens of files wait, and the next question is then quick. When more than a hundred wait
+  no limit tried is enough, and both questions take longer. 4 s gains nothing over 2 s in the first case.
+
+### X-25 — Linking only the files that name a class field that changed — dropped, too little to gain
+
+- **Question.** After T-27 a change to a class's or interface's recorded fields still links every user of it again. What would narrowing save?
+- **How.** `spikes/s24-changed-fields/field-edits.mjs`, last 60 commits, declarations of which only the fields changed. Users come from
+  an existing index, with those of the members and of the classes below.
+- **Result.** vscode, 207 edits: 24 such declarations, 13 with users, 36 files linked again, 2 of them contain a changed name. n8n, 456 edits:
+  25, 17, 98 and 9. The largest single case is 36 files (`InstanceAiContext`).
+- **Why dropped.** That is under one file an edit. A file can also depend on a field without naming it, so the rule would need more
+  exceptions, each a way to leave a wrong link.
+- **Not counted.** Declarations the index does not hold, and edits that changed the fields and something else of the same declaration.
+
+### The gate on Linux — passes
+
+- `node eval-suite/gate-snapshot.mjs --linux`, Node 24 in Docker, 4 CPUs and 4 GB, on 673581a: 249 files, 3,984 tests, all passed, 331 s for the tests.
+- The two runs before it, with other containers on Docker's 8 cores, failed on time limits only. One cause was not load (D345).
 
 ### X-24 — When a file has a parse error, which of its top-level calls can be trusted — shipped 2026-12-24 as D340
 
