@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { assertProjectRootIsDirectory, resolveConfig } from '../store/config.js';
-import { runIndex } from '../indexer/index.js';
+import { runIndex, BUILD_COMMIT_AFTER_MS } from '../indexer/index.js';
 import { newWriteSpans } from '../graph/populate.js';
 import { openDatabase, type OpenDatabaseOptions } from '../graph/db.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
@@ -208,7 +208,7 @@ export function registerIndexCommand(program: Command): void {
 
       const result = await runIndex(config, {
         incremental,
-        oneCommitPerBatch: true,
+        commitAfterMs: BUILD_COMMIT_AFTER_MS,
         onProgress,
         dbOptions,
         ...(writeSpans !== undefined ? { writeSpans } : {}),

@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
 import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
-import { runIndex } from '../indexer/index.js';
+import { runIndex, BUILD_COMMIT_AFTER_MS } from '../indexer/index.js';
 import { DEFAULT_FILE_EXTENSIONS } from '../store/defaults.js';
 
 /** Splits a comma-separated CLI flag value, trimming entries and dropping empties. */
@@ -73,7 +73,7 @@ export function registerInitCommand(program: Command): void {
       process.stdout.write(`Initialised ${config.resolved_state_dir}\n`);
 
       if (opts.index) {
-        const result = await runIndex(config, { incremental: false, oneCommitPerBatch: true });
+        const result = await runIndex(config, { incremental: false, commitAfterMs: BUILD_COMMIT_AFTER_MS });
         process.stdout.write(
           `Indexed ${result.filesIndexed} files, ${result.chunksAdded} chunks in ${result.durationMs}ms` +
           (result.parseErrors > 0 ? ` (${result.parseErrors} parse errors — check stderr)` : '') +

@@ -16,17 +16,17 @@ import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js'
 import { openDatabase, readPragmaValue, type Db, type OpenDatabaseOptions } from '../graph/db.js';
 import {
   populateFile,
-  populateFiles,
-  inOneCommit,
+  populateFileInTransaction,
   type FileToPopulate,
   insertGraphEdges,
   removeDeletedFiles,
   removeCheckerResults,
   type FileEdgeData,
 } from '../graph/populate.js';
+import { CommitWindow, CommitWindowLostError } from '../graph/commit-window.js';
 import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
 import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles, listUnannouncedFiles, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
-import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
+import type { CheckerResultCounts, PopulateFileOptions, PopulateFileResult, WriteSpansMs } from '../graph/populate.js';
 import { extractFile, type ExtractResult } from '../ast/extract.js';
 import { seedFromMainCheckout } from '../store/seed.js';
 import { ctimeToStore, gitBlobHash, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
@@ -37,6 +37,12 @@ import { getImportResolver, type MiscasedImportReport } from './import-resolver.
 import type { IndexMeta, FreshnessCause } from '../ast/types.js';
 import type { IndexFreshness } from './freshness.js';
 import { GaveWay, newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites, type EdgeRepairMemo, type ReResolveRecords } from './edge-repair.js';
+
+/**
+ * How long `mast index` keeps a transaction open while it builds from scratch.
+ * Another process waits for it, and gives up after 5 s.
+ */
+export const BUILD_COMMIT_AFTER_MS = 2_000;
 
 export interface IndexResult {
   readonly filesIndexed: number;
@@ -208,12 +214,13 @@ export interface IndexOptions {
    */
   readonly parallelExtractor?: ParallelExtractor | null;
   /**
-   * Commits each batch of files as one when it builds an index from scratch,
-   * which is faster (T-5e). Only for a process that does nothing else with the
-   * index, so never inside a server. Over a finished index it has no effect:
+   * Builds an index from scratch in transactions that stay open this many
+   * milliseconds, which is faster than one per file (X-32). Callers pass
+   * {@link BUILD_COMMIT_AFTER_MS}. Only for a process that does nothing else with
+   * the index, so never inside a server. Over a finished index it has no effect:
    * another process may be answering from that one, and refreshing files in it.
    */
-  readonly oneCommitPerBatch?: boolean;
+  readonly commitAfterMs?: number;
   /**
    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
    * reads (`isFileUnchanged`, a full run's final `chunkCount()`) and, via
@@ -425,12 +432,14 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
   // function, and `--no-index` never calls it at all, so it applies the same
   // predicate itself, ahead of its own first write (D291).
   if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
+  let building: CommitWindow | undefined;
   indexRunsInFlight++;
   try {
-    return await runIndexCounted(config, requested);
+    return await runIndexCounted(config, requested, (window) => { building = window; });
   } catch (err) {
+    await building?.abandon();
     // What this run set out to make is there. What is left is what changed since.
-    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true });
+    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true }, () => undefined);
     throw err;
   } finally {
     indexRunsInFlight--;
@@ -440,6 +449,7 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
 async function runIndexCounted(
   config: ResolvedConfig,
   requested: IndexOptions,
+  onWindow: (window: CommitWindow) => void,
 ): Promise<IndexResult> {
   const startMs = Date.now();
   // initLockMarkers is idempotent — safe to call on every run so that
@@ -458,7 +468,6 @@ async function runIndexCounted(
   // would be skipped as unchanged and never reach the edge pass (D137).
   const overFinishedIndex = stamp.kind === 'current';
   const options: IndexOptions = overFinishedIndex ? requested : { ...requested, incremental: false };
-  const oneCommitPerBatch = requested.oneCommitPerBatch === true && !overFinishedIndex;
 
   const lockOptions = {
     // The same 5 s in all, asked often: a server finishing its waiting files
@@ -480,16 +489,6 @@ async function runIndexCounted(
       return Promise.resolve();
     });
   }
-  /**
-   * For a build from scratch, under the lock: `mast serve` started beside a first
-   * `mast index` finds no index either, and waits for the lock. Without this it read
-   * every file again over the index that was finished while it waited (D346).
-   */
-  const giveWayToFinished = async (): Promise<void> => {
-    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
-    await db.destroy();
-    throw new FinishedByAnotherError(config.resolved_state_dir);
-  };
   const doExtract = options.extractFileFn ?? extractFile;
   const threads = options.extractFileFn !== undefined ? null : options.parallelExtractor === undefined ? sharedExtractionPool() : options.parallelExtractor;
   const extractInThread = (extractor: ParallelExtractor, path: string): Promise<ExtractOutcome> => extractor.extract({
@@ -509,6 +508,23 @@ async function runIndexCounted(
   // Opening the db handle is connection setup, not a graph/chunk-store
   // mutation — no lock needed.
   const db = openDatabase(config.resolved_state_dir, options.dbOptions ?? {});
+
+  const window = requested.commitAfterMs === undefined || overFinishedIndex ? undefined : new CommitWindow(db, {
+    commitAfterMs: requested.commitAfterMs,
+    inLock: (work) => withLock(config.resolved_state_dir, 'structure', lockOptions, work),
+    onCommit: (ms) => { if (options.writeSpans !== undefined) options.writeSpans.commit += ms; },
+  });
+  if (window !== undefined) onWindow(window);
+  /**
+   * For a build from scratch, under the lock: `mast serve` started beside a first
+   * `mast index` finds no index either, and waits for the lock. Without this it read
+   * every file again over the index that was finished while it waited (D346).
+   */
+  const giveWayToFinished = async (): Promise<void> => {
+    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
+    await db.destroy();
+    throw new FinishedByAnotherError(config.resolved_state_dir);
+  };
 
   const hasFileRows =
     mustEmpty || (await db.selectFrom('files').select('path').limit(1).executeTakeFirst()) !== undefined;
@@ -786,12 +802,13 @@ async function runIndexCounted(
 
     // Write phase — LOCKED, scoped to this batch only (F1). Bounds how long
     // any caller (including a concurrent JIT re-parse) can be starved to
-    // roughly one batch's writes, not the whole run.
-    await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
+    // roughly one batch's writes, not the whole run. A build from scratch has no
+    // such caller to answer to, and `window` holds the lock over several batches.
+    const writeBatch = async (): Promise<void> => {
+      await giveWayToFinished();
       if (options.writeSpans !== undefined) {
         options.writeSpans.lock += performance.now() - lockAcquireStart;
       }
-      await giveWayToFinished();
       // populateFile now writes chunks + symbols + edges + imports + FTS in
       // ONE per-file transaction (M1, §15.1) — a failure anywhere in it rolls
       // back everything for that file, so there is no separate "chunk store
@@ -845,16 +862,23 @@ async function runIndexCounted(
         };
         return { entry, result, data, options: fileOptions };
       });
-      // When one file fails, none of the batch is stored, and the loop below
-      // writes each by itself. That names the one that failed and keeps the rest,
-      // so the error is reported there and not here.
-      const together = oneCommitPerBatch
-        ? await populateFiles(db, toWrite, options.writeSpans).catch(() => undefined)
-        : undefined;
+      // One savepoint for the batch and not one for each file: FTS5 writes what it has
+      // gathered at every savepoint. When a file fails, the batch is undone and the loop
+      // below writes each by itself, which names the one that failed and keeps the rest.
+      const together = await window?.run(async () => {
+        const results: PopulateFileResult[] = [];
+        for (const { data, options: fileOptions } of toWrite) results.push(await populateFileInTransaction(db, data, fileOptions));
+        return results;
+      }).catch((err: unknown) => {
+        if (err instanceof CommitWindowLostError) throw err;
+        return undefined;
+      });
       for (const [i, { entry, result, data, options: fileOptions }] of toWrite.entries()) {
         try {
           const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } =
-            together?.[i] ?? await populateFile(db, data, fileOptions);
+            together?.[i] ?? (window === undefined
+              ? await populateFile(db, data, fileOptions)
+              : await window.run(() => populateFileInTransaction(db, data, fileOptions)));
           if (!written) {
             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
             // rejected this write: some other writer — a concurrent JIT
@@ -876,6 +900,8 @@ async function runIndexCounted(
           filesIndexed++;
           chunksAdded += result.chunks.length;
         } catch (err) {
+          // Files counted as stored went with it: this run has nothing to finish.
+          if (err instanceof CommitWindowLostError) throw err;
           process.stderr.write(`[mast] ERROR: chunk store write failed for ${entry.path} — file will be absent from the index: ${String(err)}\n`);
           writeErrors++;
           failedPaths.add(entry.relativePath);
@@ -900,7 +926,13 @@ async function runIndexCounted(
           .execute();
       }
       lockBodyEnd = performance.now();
-    });
+    };
+    if (window === undefined) {
+      await withLock(config.resolved_state_dir, 'structure', lockOptions, writeBatch);
+    } else {
+      await writeBatch();
+      await window.commitIfDue();
+    }
     if (options.writeSpans !== undefined) {
       options.writeSpans.lock += performance.now() - lockBodyEnd;
     }
@@ -916,6 +948,7 @@ async function runIndexCounted(
   // the time this starts, so every cross-file edge target this run could
   // produce already exists, independent of how pass 2's own lock acquisitions
   // are chunked.
+  await window?.commit();
   const edgesStart = Date.now();
   const inLock = async <T>(work: () => Promise<T>): Promise<T> => {
     await options.betweenBatches?.();
@@ -1003,8 +1036,15 @@ async function runIndexCounted(
     edgeRepairsPending = repaired.pending;
     filesReResolved = repaired.filesReResolved;
   } else {
-    if (oneCommitPerBatch) {
-      await db.connection().execute((conn) => insertGraphEdges(conn, edgeData, (work) => inLock(() => inOneCommit(conn, work))));
+    if (window !== undefined) {
+      await insertGraphEdges(db, edgeData, async (work) => {
+        // No savepoint: a batch of links that fails fails the run, and all of it is undone.
+        await window.begin();
+        const result = await work();
+        await window.commitIfDue();
+        return result;
+      });
+      await window.commit();
     } else {
       await insertGraphEdges(db, edgeData, inLock);
     }

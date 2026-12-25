@@ -628,9 +628,11 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
    (Stage 4.5 S1 — `adr/011-2026-08-17-indexing-scale.md`).
 6. Populate `graph.db` from AST imports and relationships, wrapped in a single
    transaction per file (delete-and-replace). `mast index`, `mast init` and a query with `--reindex`,
-   when no finished index is there, commit a batch of 16 files as one instead, and the edges of a
-   batch likewise; if a file of a batch fails, the batch is undone and each of its files written by
-   itself, so only that file is lost. A server never does this. Record `RE_EXPORTS` edges from
+   when no finished index is there, instead keep a transaction open for about 2 s
+   (`BUILD_COMMIT_AFTER_MS`) and `structure.lock` with it, over the files and later over their edges; each
+   batch of 16 files is a savepoint; if a file fails, the batch is undone and each of its files written by
+   itself, so only that file is lost. If SQLite ends the transaction, as on a full
+   disk, the run fails and the next one starts over. A server never does this. Record `RE_EXPORTS` edges from
    `export { x }` clauses and `re_export_files` rows from `export * from '...'`
    clauses.
 7. **Stability hash optimisation (incremental only):** the `declaration_hash`

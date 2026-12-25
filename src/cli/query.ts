@@ -5,7 +5,7 @@ import { z, ZodError } from 'zod';
 import type { Command } from 'commander';
 import { seedFromMainCheckout } from '../store/seed.js';
 import { resolveConfig, type ResolvedConfig } from '../store/config.js';
-import { runIndex, type IndexResult } from '../indexer/index.js';
+import { runIndex, BUILD_COMMIT_AFTER_MS, type IndexResult } from '../indexer/index.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 import type { AppContext } from '../mcp/context.js';
@@ -97,7 +97,7 @@ async function startFromMainCheckout(config: ResolvedConfig, options: RunQueryOp
   if (!seedFromMainCheckout(config)) return false;
   const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
   warn('[mast] new worktree: copied the index of the main checkout, now bringing it up to date');
-  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
+  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
   await reindex(config);
   return true;
 }
@@ -139,7 +139,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
   // refreshes.
   if (options.reindex === true) {
     const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
-    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
+    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
     try {
       const result = await reindex(config);
       warn(

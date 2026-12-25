@@ -383,48 +383,20 @@ export async function populateFile(
   data: Omit<FileIndexData, 'edges'>,
   options: PopulateFileOptions = {},
 ): Promise<PopulateFileResult> {
-  return inImmediateTransaction(db, options.spans, (conn) => writeFileAndMarks(conn, data, options));
+  return inImmediateTransaction(db, options.spans, (conn) => populateFileInTransaction(conn, data, options));
 }
 
-/** One file for {@link populateFiles}. */
+/** One file for {@link populateFile}. */
 export interface FileToPopulate {
   readonly data: Omit<FileIndexData, 'edges'>;
   readonly options: PopulateFileOptions;
 }
 
 /**
- * {@link populateFile} for several files in one transaction: all are stored, or
- * this throws and none is. The results are in the order of `files`.
- *
- * For a process that does nothing else with the index (T-5e). It keeps every
- * other user of `db` waiting until the last file is in, and SQLite's write lock
- * for as long, which a refresh for a question would not wait out.
+ * {@link populateFile} as part of a transaction that the caller opened on `conn`
+ * and will commit, and in which it undoes what a failed file left.
  */
-export async function populateFiles(db: Db, files: readonly FileToPopulate[], spans?: WriteSpansMs): Promise<PopulateFileResult[]> {
-  return inImmediateTransaction(db, spans, async (conn) => {
-    const results: PopulateFileResult[] = [];
-    for (const { data, options } of files) results.push(await writeFileAndMarks(conn, data, options));
-    return results;
-  });
-}
-
-/**
- * Commits what `work` writes through `conn` as one, or none of it. `conn` must
- * be a connection held alone (`db.connection()`), and `work` must use no other.
- */
-export async function inOneCommit<T>(conn: Db, work: () => Promise<T>): Promise<T> {
-  await sql`begin immediate`.execute(conn);
-  try {
-    const result = await work();
-    await sql`commit`.execute(conn);
-    return result;
-  } catch (err) {
-    await sql`rollback`.execute(conn);
-    throw err;
-  }
-}
-
-async function writeFileAndMarks(
+export async function populateFileInTransaction(
   conn: Db,
   data: Omit<FileIndexData, 'edges'>,
   options: PopulateFileOptions,

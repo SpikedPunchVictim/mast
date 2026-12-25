@@ -36,6 +36,23 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-35 — X-33 again on a quiet machine — faster on all three, kept
+
+- **Question.** X-33 held the commit by time back after one run on a busy machine, slower on vscode. Is it?
+- **How.** Two builds of `d7b32f7` that differ only in `spikes/s27-first-scan/commit-by-time.diff`; `mast index` from nothing, in turns
+  a b b a, load 4 to 9, median 5.6. Elapsed time, both runs:
+
+  | | 16 files a commit | By time | Instructions |
+  |---|---|---|---|
+  | nest | 2.8, 2.8 s | 2.0, 2.0 s | 45 to 42 G |
+  | n8n | 50.7, 53.8 s | 35.9, 35.4 s | 745 to 709 G |
+  | vscode | 121.0, 116.9 s | 104.8, 105.5 s | 2,001 to 1,952 G |
+
+  Peak memory: n8n 1,208 and 1,195 MB, then 1,168 and 1,322; vscode 1,621 and 1,829 MB, then 2,146 and 1,801. Two runs do not settle it.
+- **Graphs.** The first pair of each repository holds the same rows.
+- **Verdict.** Kept. What X-33 saw on vscode, 860 s against 702 s at load 8 to 20, was not looked into: a machine short of memory
+  may gain nothing or lose.
+
 ### X-34 — One process builds a first index, the others wait for it — works, not yet in mast
 
 - **Question.** Two processes that find no finished index both build one, in turns in one file (D348). What if the first claims the
