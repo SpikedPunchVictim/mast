@@ -36,6 +36,32 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-36 — What one index run at a time costs a server that is asked meanwhile — nothing measurable
+
+- **Question.** D349 would be closed by letting one whole index run work on an index at a time. Do questions to a server get slower, since
+  the server's own update then waits for the other run?
+- **How.** `spikes/s29-one-run-at-a-time/ask-during-run.mjs` on n8n: edit indexed files, start `mast index` in another process, and ask
+  who calls `deepCopy` (81 callers) every 100 ms. The throwaway build takes a folder as a lock around `runIndex`; the other is the same
+  source, `ce76399`, without it. In turns a b b a, load 5 to 7.
+
+  | | As it is | One run at a time |
+  |---|---|---|
+  | 1 file edited, `--incremental` beside it: first question | 443, 411 ms | 402, 388 ms |
+  | 300 files edited, the same: first question | 3.6, 3.5 s | 3.3, 3.2 s |
+  | the same: the other run | 4.8, 5.6 s | 3.7, 3.7 s |
+  | 300 files edited, no other run: first question | 3.2, 3.4 s | 3.4, 3.5 s |
+  | Full index beside it, an edit about every 10 s (one run each): slowest question | 12.9 s | 11.5 s |
+  | the same: questions over 1 s | 13 of 52 | 4 of 82 |
+  | the same: the full index | 95 s | 73 s |
+
+- **While a full index runs**, the answer falls to a few callers and climbs back, with either build. Each such answer carried a warning.
+- **With the lock held by hand**, the first question after an edit waits the 10 s a question may wait, and later ones answer at once
+  from the old index, with a warning.
+- **A first round of this was thrown away.** The script edited the first files by name, which were tests that mast does not index, so
+  the server had nothing to do. It now stops unless each file it edits is in the index.
+- **Not measured.** vscode, several servers at once, and whether D349 stays closed on n8n.
+- **Verdict.** Cost is no reason against it. Not in mast.
+
 ### X-35 — X-33 again on a quiet machine — faster on all three, kept
 
 - **Question.** X-33 held the commit by time back after one run on a busy machine, slower on vscode. Is it?
