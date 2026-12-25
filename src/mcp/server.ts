@@ -8,7 +8,7 @@ import { createFileWriterLease, type WriterLease } from '../store/writer-lease.j
 import { createWriterRole } from './writer-role.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
-import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
+import { runIndex, isIndexRunInFlight, stopWaitingForOtherRuns, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
 import { leaveNowOnSecondSignal, leaveWhenWorkIsDone, signalHandler } from './shutdown.js';
 import { deferSignalExitToOwner } from '../store/lock.js';
@@ -499,6 +499,8 @@ export async function serve(options: ServeOptions): Promise<void> {
     if (leaveStarted) return;
     leaveStarted = true;
     leaving = true;
+    // Before anything waits for this server's runs: one may be in line behind another process's.
+    stopWaitingForOtherRuns();
     void leaveWhenWorkIsDone({
       // The role stops polling first, so no attempt takes the lease during the
       // wait for an index run. The lease is released last, in `closeIndex`, so

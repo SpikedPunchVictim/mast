@@ -1,10 +1,10 @@
-import { copyFileSync, constants, existsSync, linkSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, constants, existsSync, linkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Sqlite from 'better-sqlite3';
 import { resolveConfig, type ResolvedConfig } from './config.js';
 import { readIndexStamp } from './index-stamp.js';
 import { isStateDirOutsideWorktree, mainCheckoutPathOf } from './worktree.js';
-import { ensureStateDir } from './state-dir.js';
+import { ensureStateDir, replaceJsonFile } from './state-dir.js';
 
 /** What a file's rows depend on besides its bytes. A copy made under another value would keep the old rows. */
 const ROWS_DEPEND_ON = ['chunk_split_threshold', 'context_lines', 'markdown_heading_depth'] as const;
@@ -41,7 +41,7 @@ export function seedFromMainCheckout(config: ResolvedConfig): boolean {
     if (!copyDatabase(source, copy)) return false;
     // Before the rows are, so nothing can read them as this worktree's own
     // (D329): reads refuse this stamp until a run has written the next one.
-    writeFileSync(join(config.resolved_state_dir, 'index.json'), JSON.stringify({ ...stamp.meta, awaiting_first_run: true }, null, 2));
+    replaceJsonFile(join(config.resolved_state_dir, 'index.json'), { ...stamp.meta, awaiting_first_run: true });
     // `link` fails where `rename` would replace: another server starting here
     // may have made an index since, and have it open.
     linkSync(copy, target);

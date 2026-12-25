@@ -4,11 +4,12 @@ import lockfile from 'proper-lockfile';
 import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.js';
 import { ensureStateDir } from './state-dir.js';
 
-// Stage 7.1 (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion") removed
-// the 'vectors' lock type along with runEmbed, its only acquirer — 'structure'
-// is the only lock type left. Kept as a union of one (rather than a bare
-// string) so call sites' `type: LockType` parameters need no signature change.
-export type LockType = 'structure';
+/**
+ * `structure` is held for one batch of writes at a time, so that others get a turn.
+ * `run` is held for a whole index run, so that no two work on one index in turn (D349).
+ * A run takes `run` first and `structure` inside it, never the other way round.
+ */
+export type LockType = 'structure' | 'run';
 
 /**
  * proper-lockfile's staleness window. Exported so the writer lease (ADR 021)
@@ -71,7 +72,7 @@ function markerPath(stateDir: string, type: LockType): string {
  */
 export function initLockMarkers(stateDir: string): void {
   ensureStateDir(stateDir);
-  for (const type of ['structure'] as const) {
+  for (const type of ['structure', 'run'] as const) {
     writeFileSync(markerPath(stateDir, type), '', { flag: 'a' });
   }
 }
@@ -118,6 +119,14 @@ function markerNamesThisProcess(marker: string): boolean {
   }
 }
 
+/**
+ * For the holder of a lock, between two pieces of work: whether the lock is still its own.
+ * Seen at once, where the library notices a take-over only at its next refresh.
+ */
+export function stillHoldsLock(stateDir: string, type: LockType): boolean {
+  return markerNamesThisProcess(markerPath(stateDir, type));
+}
+
 /** Withdraws this process's claim, leaving the marker present and empty. */
 function clearHolderPid(marker: string): void {
   try {
@@ -128,10 +137,17 @@ function clearHolderPid(marker: string): void {
 }
 
 export interface AcquireOptions {
-  /** Number of additional retries after the first attempt (default: 5). */
+  /**
+   * Number of additional retries after the first attempt (default: 5). `Infinity` waits
+   * for as long as another holds the lock; any other failure is then thrown at once.
+   */
   maxRetries?: number;
   /** Milliseconds between retries (default: 1000). */
   retryIntervalMs?: number;
+  /** Called once, when the lock turns out to be held by another. */
+  onWait?: () => void;
+  /** Aborted to stop waiting for the lock: its reason is thrown. Does nothing once the lock is held. */
+  signal?: AbortSignal;
   /**
    * Label identifying the calling workflow in lock metrics (e.g.
    * `'index-run'`, `'jit-staleness'`) — the signal that distinguishes a
@@ -189,6 +205,8 @@ export async function acquireLock(
     caller = 'unknown',
     sink = createFileLockMetricsSink(stateDir),
     staleMs = STALE_MS,
+    onWait,
+    signal,
   } = options;
   const marker = markerPath(stateDir, type);
   const attemptStartMs = Date.now();
@@ -237,8 +255,11 @@ export async function acquireLock(
       };
     } catch (err) {
       lastError = err;
+      if (maxRetries === Infinity && (err as NodeJS.ErrnoException).code !== 'ELOCKED') throw err;
+      if (attempt === 0) onWait?.();
       if (attempt < maxRetries) {
         await new Promise<void>((res) => setTimeout(res, retryIntervalMs));
+        signal?.throwIfAborted();
       }
     }
   }

@@ -14,5 +14,5 @@ function start(name, args, stdin = 'ignore') {
   const b = start('second index', ['index', repo, '--state-dir', st]); await pause(1000); a.child.kill('SIGKILL'); console.log(await a.done); console.log(await b.done); }
 { const st = `${base}-leave`; const a = start('builder', ['index', repo, '--state-dir', st]); await pause(700);
   const s = start('server whose client leaves', ['serve', '--state-dir', st], 'pipe'); await pause(1200); s.child.stdin.end(); console.log(await s.done); console.log(await a.done); }
-{ const st = `${base}-term`; const a = start('interrupted builder', ['index', repo, '--state-dir', st]); await pause(1500);
-  const b = start('index after ctrl-C', ['index', repo, '--state-dir', st]); await pause(1000); a.child.kill('SIGINT'); console.log(await a.done); console.log(await b.done); }
+{ const st = `${base}-term`; const a = start('interrupted builder', ['index', repo, '--state-dir', st]); await pause(600);
+  const b = start('index after ctrl-C', ['index', repo, '--state-dir', st]); await pause(400); a.child.kill('SIGINT'); console.log(await a.done); console.log(await b.done); }

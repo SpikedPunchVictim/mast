@@ -163,6 +163,13 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **Two index runs at once no longer lose callers.** They took turns in one index, and one could link a
+  file through a class the other was in the middle of rewriting. The link was then missing until the
+  next full index, with nothing to say so. Runs now wait for each other, and a server started during the
+  first `mast index` waits for that index in place of building a second one. An index that may have
+  lost links this way is repaired by one `mast index` (D348, D349).
+- **Servers that start at the same moment on a new index all stay up.** Now and then one ended with
+  `Unexpected end of JSON input` or `database is locked` (D356, D357).
 - **`mast install-hooks` says what is wrong when git is missing or refuses the checkout**, and no longer prints a
   stack trace (D343). Everything else in mast works without git, apart from `respect_gitignore`, which says so.
 - **Links are no longer lost when a file changes and then changes back while mast is linking** (D342). A file

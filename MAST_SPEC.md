@@ -199,6 +199,7 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
                              # on every resolution — §4, F9)
 ├── index.json               # Index metadata: last_indexed, file_count, schema_version
 ├── file_manifest.json       # {path: mtime} snapshot from last index run
+├── run.lock                 # Held for one whole index run, so that no two work here in turns (§7.6)
 ├── structure.lock              # Advisory write lock for coarse writers (index, mast_reindex, manifest)
 ├── watch-snapshot           # The file watch's own bookmark, in the event source's format. Meaningless
                            # after a restart and overwritten at every start; it is what lets the watch
@@ -602,8 +603,8 @@ LIMIT 1;
 
 Indexing is a single phase — there is no separate embedding step. `runIndex`:
 
-1. Acquire `structure.lock` — see §7.6. Exit with error if lock cannot be
-   acquired within the configured timeout.
+1. Acquire `run.lock` for the whole run, waiting for as long as another run holds it, then
+   `structure.lock` for one batch of writes at a time — see §7.6.
 2. Walk project files matching `file_extensions`, respecting `exclude_patterns`.
    Dot directories are entered only where `include_dot_dirs` names them (§4.1).
    The state directory is never walked when it is below the project root, whatever it
@@ -903,7 +904,17 @@ typical single-file write this completes in <500ms.
 
 ### 7.6 Write Locking
 
-Coarse writes are coordinated by **one advisory file lock**, managed by `proper-lockfile`:
+Coarse writes are coordinated by **two advisory file locks**, managed by `proper-lockfile`:
+
+- **`<state_dir>/run.lock`** — held by `runIndex` from start to end, whoever calls it. Another
+  run waits for as long as that takes, and says so on stderr after 1 s. It then works from what it
+  finds: a run that set out to build a first index goes on as an incremental one if the index was
+  finished meanwhile, and one that was handed a walk of the project walks again. Before each batch
+  of writes the run checks that the lock is still its own, and stops if it is not. A server that is
+  closing gives up a run that still waits. Without this lock two runs worked in turns, which could
+  lose links for good (`docs/defects/LEDGER.md` D349) and built a first index twice (D348).
+  Taken before `structure.lock`, never inside it. A server's linking of waiting files does not
+  take it: the run records those files again at its end.
 
 - **`<state_dir>/structure.lock`** — held during chunk parsing, graph population, and
   FTS index writes (`chunks` table, `graph.db`, `chunk_fts`, `identifier_fts`) for

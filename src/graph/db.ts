@@ -804,6 +804,29 @@ CREATE TEMP TRIGGER old_chunks_after_delete AFTER DELETE ON main.chunks BEGIN
 END;
 `;
 
+const WAL_SWITCH_LIMIT_MS = 5_000;
+
+/**
+ * Switches a new database to WAL, and does nothing to one that is in it already.
+ *
+ * Tried again while another process has the file locked: SQLite does not apply the busy
+ * timeout to this switch, so of several servers that started at once on a new index, one
+ * could end with `database is locked` (D357). Blocks the thread, as SQLite's own wait does.
+ */
+function switchToWal(sqlite: Sqlite.Database): void {
+  const giveUpAt = Date.now() + WAL_SWITCH_LIMIT_MS;
+  for (;;) {
+    try {
+      sqlite.pragma('journal_mode = WAL');
+      return;
+    } catch (err) {
+      const isLocked = err instanceof Sqlite.SqliteError && err.code.startsWith('SQLITE_BUSY');
+      if (!isLocked || Date.now() >= giveUpAt) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
+
 /**
  * Statements one connection keeps compiled. An index run on a large repository
  * uses about 150 shapes of query, and several hundred texts once each length of
@@ -815,7 +838,7 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   const sqlite = new Sqlite(join(stateDir, 'graph.db'));
 
   // WAL + FK must be set on the raw connection before Kysely wraps it.
-  sqlite.pragma('journal_mode = WAL');
+  switchToWal(sqlite);
   sqlite.pragma('foreign_keys = ON');
   // busy_timeout was never set (found during E7, eval/GITNEXUS_COMPARISON.md
   // Stage 1 F11 notes): without it, a statement that hits SQLITE_BUSY (e.g. a

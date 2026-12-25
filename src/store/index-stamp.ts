@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { replaceJsonFile } from './state-dir.js';
 import { z } from 'zod';
 import type { IndexMeta } from '../ast/types.js';
 import { UserError } from '../user-error.js';
@@ -189,10 +190,8 @@ export function markFilesWritten(stateDir: string): void {
   if (stamp.kind !== 'current' || stamp.meta.awaiting_first_run !== true) return;
   const { awaiting_first_run: _, ...meta } = stamp.meta;
   const path = join(stateDir, 'index.json');
-  const next = `${path}.${String(process.pid)}`;
-  writeFileSync(next, JSON.stringify({ ...meta, awaiting_links: true }, null, 2));
-  // In one step: a read that caught half a stamp would pass the guard.
-  renameSync(next, path);
+  // A read that caught half a stamp would pass the guard.
+  replaceJsonFile(path, { ...meta, awaiting_links: true });
 }
 
 /**

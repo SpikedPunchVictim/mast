@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import type { ResolvedConfig } from '../store/config.js';
@@ -9,9 +9,10 @@ import { CLI_VERSION } from '../cli/version.js';
 import { NewerIndexError, readIndexStamp, rebuildNotice, markFilesWritten } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 import { unmodifiedBlobs } from './git-files.js';
-import { initLockMarkers, withLock } from '../store/lock.js';
+import { initLockMarkers, LockCompromisedError, stillHoldsLock, withLock } from '../store/lock.js';
 import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
 import type { LockMetricsSink } from '../store/lockMetrics.js';
+import { replaceJsonFile } from '../store/state-dir.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
 import { openDatabase, readPragmaValue, type Db, type OpenDatabaseOptions } from '../graph/db.js';
 import {
@@ -414,11 +415,47 @@ export function isIndexRunInFlight(): boolean {
   return indexRunsInFlight > 0;
 }
 
-/** Another process finished an index while this run was building one from scratch. */
-class FinishedByAnotherError extends Error {
-  constructor(stateDir: string) {
-    super(`another process finished the index in ${stateDir}`);
-    this.name = 'FinishedByAnotherError';
+/** How often a run that waits for another looks whether it is its turn. */
+const RUN_LOCK_RETRY_MS = 50;
+/** A wait worth telling a person about. Runs after an edit are over sooner. */
+const TELL_AFTER_MS = 1_000;
+
+const leaving = new AbortController();
+
+/**
+ * For a process that is about to end: every run of its own that still waits for another
+ * process's run fails now, and none waits again. A run that has begun is not touched.
+ */
+export function stopWaitingForOtherRuns(): void {
+  leaving.abort(new Error('this process is closing, so it no longer waits for the other index run'));
+}
+
+/**
+ * Runs `run` once no other index run works on this index. Waits for as long as that takes:
+ * a run that dies loses its place after 10 s. `hasWaited` is false when nobody was in the way.
+ *
+ * Two runs in turns lost links for good (D349), and two that both built a first index took
+ * several times as long as one (D348).
+ */
+async function inItsTurn<T>(config: ResolvedConfig, sink: LockMetricsSink | undefined, run: (hasWaited: boolean) => Promise<T>): Promise<T> {
+  let hasWaited = false;
+  let tell: NodeJS.Timeout | undefined;
+  const onWait = (): void => {
+    hasWaited = true;
+    tell = setTimeout(() => { process.stderr.write('[mast] another index run is working on this index: waiting for it to end\n'); }, TELL_AFTER_MS);
+  };
+  try {
+    return await withLock(
+      config.resolved_state_dir,
+      'run',
+      { maxRetries: Infinity, retryIntervalMs: RUN_LOCK_RETRY_MS, caller: 'whole-run', onWait, signal: leaving.signal, ...(sink === undefined ? {} : { sink }) },
+      () => {
+        clearTimeout(tell);
+        return run(hasWaited);
+      },
+    );
+  } finally {
+    clearTimeout(tell);
   }
 }
 
@@ -432,15 +469,27 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
   // function, and `--no-index` never calls it at all, so it applies the same
   // predicate itself, ahead of its own first write (D291).
   if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
-  let building: CommitWindow | undefined;
   indexRunsInFlight++;
   try {
-    return await runIndexCounted(config, requested, (window) => { building = window; });
-  } catch (err) {
-    await building?.abandon();
-    // What this run set out to make is there. What is left is what changed since.
-    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true }, () => undefined);
-    throw err;
+    // initLockMarkers is idempotent — safe to call on every run so that
+    // `mast index` works even without a prior `mast init`.
+    initLockMarkers(config.resolved_state_dir);
+    const isFinished = (): boolean => readIndexStamp(config.resolved_state_dir).kind === 'current';
+    const wasFinished = isFinished();
+    return await inItsTurn(config, requested.lockMetricsSink, async (hasWaited) => {
+      // Looked at before the wait, so it may miss what the other run has indexed since.
+      const { walked: _walked, ...rest } = requested;
+      const options = hasWaited ? rest : requested;
+      // What this run set out to make is there now. What is left is what changed since (D346).
+      const isMadeByAnother = !wasFinished && isFinished();
+      let building: CommitWindow | undefined;
+      try {
+        return await runIndexCounted(config, isMadeByAnother ? { ...options, incremental: true } : options, (window) => { building = window; });
+      } catch (err) {
+        await building?.abandon();
+        throw err;
+      }
+    });
   } finally {
     indexRunsInFlight--;
   }
@@ -452,10 +501,6 @@ async function runIndexCounted(
   onWindow: (window: CommitWindow) => void,
 ): Promise<IndexResult> {
   const startMs = Date.now();
-  // initLockMarkers is idempotent — safe to call on every run so that
-  // `mast index` works even without a prior `mast init`.
-  initLockMarkers(config.resolved_state_dir);
-
   // What the run does with each stamp is the table in
   // adr/proposals/schema-rebuild/PROPOSAL.md, design 3. `mast serve` checks at
   // startup; a git hook's incremental run is often first after an upgrade, and
@@ -478,10 +523,17 @@ async function runIndexCounted(
     caller: 'index-run',
     sink: options.lockMetricsSink,
   };
+  // The run's place is looked at again before every write: a process that was held up for
+  // so long that another took over must not go on writing beside it.
+  const inStructureLock = <T>(work: () => Promise<T>): Promise<T> =>
+    withLock(config.resolved_state_dir, 'structure', lockOptions, () => {
+      if (!stillHoldsLock(config.resolved_state_dir, 'run')) throw new LockCompromisedError('run', 'another index run has begun');
+      return work();
+    });
   // Under the lock, and before the manifest is read below: a run that cannot
   // take the lock fails here with the old index untouched (D127).
   if (mustEmpty) {
-    await withLock(config.resolved_state_dir, 'structure', lockOptions, () => {
+    await inStructureLock(() => {
       clearDerivedState(config.resolved_state_dir);
       // An unreadable stamp is left as it is: the next run finds it unreadable
       // again if this one dies.
@@ -511,21 +563,10 @@ async function runIndexCounted(
 
   const window = requested.commitAfterMs === undefined || overFinishedIndex ? undefined : new CommitWindow(db, {
     commitAfterMs: requested.commitAfterMs,
-    inLock: (work) => withLock(config.resolved_state_dir, 'structure', lockOptions, work),
+    inLock: (work) => inStructureLock(work),
     onCommit: (ms) => { if (options.writeSpans !== undefined) options.writeSpans.commit += ms; },
   });
   if (window !== undefined) onWindow(window);
-  /**
-   * For a build from scratch, under the lock: `mast serve` started beside a first
-   * `mast index` finds no index either, and waits for the lock. Without this it read
-   * every file again over the index that was finished while it waited (D346).
-   */
-  const giveWayToFinished = async (): Promise<void> => {
-    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
-    await db.destroy();
-    throw new FinishedByAnotherError(config.resolved_state_dir);
-  };
-
   const hasFileRows =
     mustEmpty || (await db.selectFrom('files').select('path').limit(1).executeTakeFirst()) !== undefined;
   const notice = rebuildNotice(stamp, hasFileRows);
@@ -587,7 +628,7 @@ async function runIndexCounted(
     await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths, keeping));
   };
 
-  await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
+  await inStructureLock(async () => {
     if (options.incremental) {
       await rememberAndRecord(deleted);
       // Recorded now, because a run that gives way writes the manifest: the next
@@ -673,7 +714,7 @@ async function runIndexCounted(
       return false;
     });
     if (restamped.length > 0) {
-      await withLock(config.resolved_state_dir, 'structure', lockOptions, () => db.transaction().execute(async (trx) => {
+      await inStructureLock(() => db.transaction().execute(async (trx) => {
         for (const { path, stamp, content_hash, size } of restamped) {
           // Only the row that was compared: another writer may have replaced it since.
           await trx.updateTable('files').set({ ...stamp, size }).where('path', '=', path).where('content_hash', '=', content_hash).execute();
@@ -805,7 +846,6 @@ async function runIndexCounted(
     // roughly one batch's writes, not the whole run. A build from scratch has no
     // such caller to answer to, and `window` holds the lock over several batches.
     const writeBatch = async (): Promise<void> => {
-      await giveWayToFinished();
       if (options.writeSpans !== undefined) {
         options.writeSpans.lock += performance.now() - lockAcquireStart;
       }
@@ -928,7 +968,7 @@ async function runIndexCounted(
       lockBodyEnd = performance.now();
     };
     if (window === undefined) {
-      await withLock(config.resolved_state_dir, 'structure', lockOptions, writeBatch);
+      await inStructureLock(writeBatch);
     } else {
       await writeBatch();
       await window.commitIfDue();
@@ -952,11 +992,11 @@ async function runIndexCounted(
   const edgesStart = Date.now();
   const inLock = async <T>(work: () => Promise<T>): Promise<T> => {
     await options.betweenBatches?.();
-    return withLock(config.resolved_state_dir, 'structure', lockOptions, work);
+    return inStructureLock(work);
   };
-  await inLock(async () => {
-    await giveWayToFinished();
+  await inLock(() => {
     markFilesWritten(config.resolved_state_dir);
+    return Promise.resolve();
   });
   options.onFilesWritten?.();
   const edgeData: FileEdgeData[] = [...edgeDataByFile].map(([filePath, data]) => ({
@@ -1059,7 +1099,7 @@ async function runIndexCounted(
   // invariant 2 in the runIndex WHY-comment for why this re-stats every file
   // instead of reusing `currentFiles`' run-start walk snapshot, and why it
   // needs the lock at all (to not race a JIT write that is already in flight).
-  await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
+  await inStructureLock(async () => {
     // Files this run failed on are withheld: a manifest entry asserts "the
     // index reflects this file at this mtime", which is false for them. Leaving
     // the entry out makes the next run see the file as new and retry it, and —
@@ -1074,7 +1114,7 @@ async function runIndexCounted(
         ...readStampOr(entry),
       }));
     const newManifest = buildManifest(freshEntries);
-    writeFileSync(manifestPath, JSON.stringify(newManifest, null, 2));
+    replaceJsonFile(manifestPath, newManifest);
 
     // Counting reads an index the size of the project (0.2 s for the 240,000
     // chunks of VS Code), after every edit. So an incremental run adds up what
@@ -1094,10 +1134,7 @@ async function runIndexCounted(
       parse_errors: parseErrors > 0 ? parseErrors : undefined,
       write_errors: writeErrors > 0 ? writeErrors : undefined,
     };
-    writeFileSync(
-      join(config.resolved_state_dir, 'index.json'),
-      JSON.stringify(meta, null, 2),
-    );
+    replaceJsonFile(join(config.resolved_state_dir, 'index.json'), meta);
   });
 
   phase.finalise = Date.now() - finaliseStart;
@@ -1429,5 +1466,5 @@ export function markIndexCleared(stateDir: string, stamped: IndexMeta): void {
 
 /** Write `index.json` to the state directory. */
 export function writeIndexMeta(stateDir: string, meta: IndexMeta): void {
-  writeFileSync(join(stateDir, 'index.json'), JSON.stringify(meta, null, 2));
+  replaceJsonFile(join(stateDir, 'index.json'), meta);
 }

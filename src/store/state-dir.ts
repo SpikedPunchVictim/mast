@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 /**
@@ -19,4 +19,15 @@ export function ensureStateDir(stateDir: string): void {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
   }
+}
+
+/**
+ * Writes `value` to the JSON file `path` in one step. Several processes share a state
+ * directory: a plain write empties the file first, and a server starting at that moment
+ * read nothing and ended with a stack trace (D356).
+ */
+export function replaceJsonFile(path: string, value: unknown): void {
+  const next = `${path}.${String(process.pid)}`;
+  writeFileSync(next, JSON.stringify(value, null, 2));
+  renameSync(next, path);
 }

@@ -32,6 +32,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s27 | What would make the first scan of a repository faster: database settings, fewer commits, another parser? | `spikes/s27-first-scan/settings.sh`, `groups.sh`, `commits.sh`, `other-parsers.mjs`; the change that commits by time, as it went into mast: `commit-by-time.diff`; `written.py` counts bytes written and instructions; `server-during-scan.mjs` | X-29 to X-33 and X-35 in `EXPERIMENTS.md` |
 | s28 | Can one process build a first index while the others wait for it? | `spikes/s28-one-builder/prototype.diff`, `cases.mjs`, `two-servers.mjs`; also `spikes/s27-first-scan/server-during-scan.mjs` | X-34 in `EXPERIMENTS.md` |
 | s29 | Do questions to a server get slower when only one index run may work at a time? | `spikes/s29-one-run-at-a-time/ask-during-run.mjs` | X-36 in `EXPERIMENTS.md` |
+| s29 | Does one run at a time hold on n8n with many processes? | `spikes/s29-one-run-at-a-time/many-writers.mjs`; also `docs/defects/repro/2026-12-25-bug-hunt/par2.mjs` and the scripts of s28 | X-37 in `EXPERIMENTS.md` |
 
 The scripts worth keeping were rewritten as tools in `eval-suite/`, where its README describes
 them. The ones above stay as they were run.

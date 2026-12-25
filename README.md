@@ -1319,20 +1319,23 @@ All tools are ready to serve as soon as Step 3 completes — there is no reduced
 
 ### Concurrency Model
 
-Two locks and one SQLite rule keep several `mast` processes on one index from damaging it:
+Three locks and one SQLite rule keep several `mast` processes on one index from damaging it:
 
 - **The writer lease** (`writer`) — held by one `mast serve` per state directory for as long
   as it runs, or only for its startup work if it does not watch. The holder runs the startup
   reindex and the file watcher; the other servers answer every read tool and try for the
   lease every 5 seconds, so one of them takes over when the holder ends (ADR 021).
+- **The `run` lock** — held for one whole index run, from whichever process. A second `mast index`,
+  or a server that has files to index, waits until the first has ended. A question to that server
+  waits 10 seconds at most, then is answered with a note that it may miss recent changes.
 - **The `structure` lock** — held for one batch of writes at a time by an index run, from
   whichever process, and for up to about a second by a server that resolves files left waiting
   after a change. It stops two of them changing the graph at once.
-- **A query-time refresh of one changed file takes neither.** It writes that file in one
+- **A query-time refresh of one changed file takes none of them.** It writes that file in one
   short SQLite transaction. If the database stays busy it gives up, and the answer comes from
   the stored rows with `file_busy_returning_stale_cache: true`.
 
-Both locks use `proper-lockfile`. One that a crashed process left behind counts as free after
+All three use `proper-lockfile`. One that a crashed process left behind counts as free after
 10 seconds.
 
 ### Storage Layout

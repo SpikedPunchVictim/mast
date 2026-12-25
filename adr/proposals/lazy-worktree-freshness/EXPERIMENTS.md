@@ -36,6 +36,32 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-37 — One index run at a time, as built — kept
+
+- **Question.** Does the lock in mast itself close D348 and D349 on large repositories, and with several servers?
+- **How.** The build of this change against `ce76399`. Afterwards every graph was compared with the one it should equal.
+- **Two or three index runs at once**, small projects (`par2.mjs`): 0 bad rounds of 55.
+- **n8n, `spikes/s29-one-run-at-a-time/many-writers.mjs`.** Two servers asked without pause while 13 index runs follow 200 classes that are
+  edited and restored. One run each, one after the other, load 10 to 27, and other tests ran beside both:
+
+  | | Before | Now |
+  |---|---|---|
+  | All of it | 865 s | 30 s |
+  | Questions: median, slowest | 0.46 s, 42.7 s | 3.6 s, 5.1 s |
+  | The graph at the end | one row too many | equal |
+
+  The median rose because a question now waits for its turn behind a run that is nearly always there. The row is an
+  `UNPLACED_PARENT` for a class that has its parent.
+- **vscode, a server started 6 s into the first `mast index`** (one run, load 8 to 14): the index took 194 s, the server was
+  up to date 1.5 s after it, and the graph is equal. Every answer before that carried a warning.
+- **nest.** A killed run is replaced after about 10 s, one stopped with Ctrl-C at once, a server that is closed while it
+  waits ends in 1.3 s. Four servers started at once on no index answer in full after 3.7 s. All graphs equal.
+- **Found on the way.** Servers started at the same moment could crash (D356, D357).
+- **Trap.** `ExtUri.basename` has two declarations in vscode. Asked without a file, mast answered for the one with 26 callers, and
+  names the one with 474 under `other_declarations`.
+- **Not measured.** More than two servers on n8n or vscode, Windows, a network drive.
+- **Verdict.** Kept.
+
 ### X-36 — What one index run at a time costs a server that is asked meanwhile — nothing measurable
 
 - **Question.** D349 would be closed by letting one whole index run work on an index at a time. Do questions to a server get slower, since

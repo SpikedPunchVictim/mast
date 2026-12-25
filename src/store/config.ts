@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { MastConfig } from '../ast/types.js';
 import { ConfigEnvSchema } from '../env.js';
 import { DEFAULT_FILE_EXTENSIONS, DEFAULT_STATE_DIR } from './defaults.js';
 import { normalizeDotDirs } from '../indexer/scope.js';
 import { UserError } from '../user-error.js';
-import { ensureStateDir } from './state-dir.js';
+import { ensureStateDir, replaceJsonFile } from './state-dir.js';
 
 // 1.6.0 (2026-12-23): `chunk_fts` reads its text from `chunks` and keeps no copy
 // (T-22). `chunks` gained the key it is read by, so an old table cannot be used.
@@ -378,5 +378,5 @@ export function loadStateConfig(stateDir: string): Partial<MastConfig> | null {
 /** Write the resolved config to `<stateDir>/config.json`. */
 export function writeStateConfig(stateDir: string, config: ResolvedConfig): void {
   ensureStateDir(stateDir);
-  writeFileSync(join(stateDir, 'config.json'), JSON.stringify(config, null, 2));
+  replaceJsonFile(join(stateDir, 'config.json'), config);
 }
