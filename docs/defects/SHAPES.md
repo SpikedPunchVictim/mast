@@ -353,7 +353,7 @@ sits in the join between the instrument and the registration — a place neither
 
 ## S-07 — Absence read as evidence
 
-**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331, D333, D341. **Rung**: brief.
+**Instances**: D001, D002, D010, D017, D045, D048, D049, D071, D079, D082, D084, D087, D090, D091, D092, D093, D095, D100, D102, D108, D112, D115, D119, D134, D135, D137, D145, D147, D174, D186, D189, D192, D203, D233, D249, D269, D272, D304, D331, D333, D341, D351, D352, D353, D354. **Rung**: brief.
 
 The package's severity zero, generalised past code. D010 registered an experiment whose answer was
 already committed and unread for four days — "we have no result" was actually "we did not look".
@@ -642,7 +642,7 @@ for the one defect (D288). A check at that sensitivity would need a prose model 
 
 ## S-15 — Two reads of one thing, compared as if they were one object
 
-**Instances**: D324 (two sites), D342. **Rung**: test, for the extractor.
+**Instances**: D324 (two sites), D342, D350. **Rung**: test, for the extractor.
 
 A library that wraps native or remote data can return a new wrapper for a thing it has already
 handed out. `===` on two wrappers then asks "is this the same read?", not "is this the same thing?".
@@ -672,3 +672,17 @@ are large. Several such helpers added over a release look like general slowness,
 
 > **Ask**: how many times is this called for one file, and how much does one call read? If both grow
 > with the input, where is the answer kept?
+
+---
+
+## S-17 — A decision that outlives the lock it was made under
+
+**Instances**: D346, D348, D349. **Rung**: brief.
+
+A long run takes its lock for one step at a time, so that others get their turn. Each step is safe. What
+the run learned in one step and acts on in a later one is not: that no index is finished, that a
+class has no parent, that a file needs nothing more. In between, another process has changed it. Every
+test with one process passes, and with two the outcome depends on timing.
+
+> **Ask**: list what this run read before it last gave up the lock and still relies on. For each, what
+> happens if another process changed it in the gap, and does the run look again?
