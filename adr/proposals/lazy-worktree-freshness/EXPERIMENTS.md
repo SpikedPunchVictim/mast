@@ -43,8 +43,10 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **Result.** vscode, three files: 0.73, 1.03 and 0.83 s; with nothing changed 0.29 and 0.41 s. n8n: 0.54, 0.48 and 0.62 s; with nothing
   changed 0.38 and 0.22 s. In a profiled run the last vscode edit and the question after it held 0.24 s of SQL together, of which 0.18 s
   removes the old rows and commits.
-- **Not settled.** The second question after an edit took about as long as the first (0.69 to 1.15 s on vscode, 0.43 to 0.55 s on n8n),
-  though nothing had changed; 0.37 s in the profiled run. One run on a busy machine cannot say whether that is real.
+- **The second question is slower too, if it is asked at once.** `second-question.mjs`, 12 edits each, load 11 to 17, medians. vscode: nothing
+  changed 0.40 s, second question at once 0.69 s, a second later 0.36 s. n8n: 0.33, 0.63 and 0.38 s. The likely cause, read in the code
+  and not measured: after a run mast walks the folder again in the background to measure freshness, and the two overlap.
+- **Decision.** Left as it is. An agent seldom asks again within a second of an answer.
 
 ### X-27 — How often does an edit make over a hundred files wait? — almost never, so left as it is
 
