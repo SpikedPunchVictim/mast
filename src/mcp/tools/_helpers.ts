@@ -1,4 +1,4 @@
-import { countPendingEdgeRepairs, listUnannouncedFiles } from '../../graph/importer-repair.js';
+import { countPendingEdgeRepairs, listPendingEdgeRepairs, listUnannouncedFiles } from '../../graph/importer-repair.js';
 import type { Db } from '../../graph/db.js';
 import type { ResolvedConfig } from '../../store/config.js';
 import { methodsBehindConstants } from '../../graph/populate.js';
@@ -182,7 +182,8 @@ export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, tr
  *
  * `asked` is what {@link resolveWaitingFilesFor} returned for the symbol the
  * answer is about. With it the response also says how many of the waiting
- * files name that symbol, which is what decides whether the answer can change.
+ * files name that symbol. A file that names it can hold a link to it; one that
+ * does not can still decide the answer, as a re-export or a subclass (D352).
  */
 export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingForSymbol): Promise<PendingEdgeRepairsFields> {
   const pending = await countPendingEdgeRepairs(ctx.db);
@@ -198,10 +199,29 @@ export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingFo
     pending_edge_repairs: pending,
     pending_edge_repairs_naming_symbol: asked.naming,
     pending_edge_repairs_hint: asked.naming === 0
-      ? `${waiting}. None of them names "${asked.symbol}", so this answer is not expected to change.`
+      ? `${waiting}. None of them names "${asked.symbol}", but one that links it to another file, such as a re-export or a subclass, may still change this answer. ` +
+        'Ask again in a moment, or run mast_reindex to finish them all.'
       : `${waiting}, and ${String(asked.naming)} of them name(s) "${asked.symbol}", so this answer may be incomplete. ` +
         'Ask again to have more of them done, or run mast_reindex to finish them all.',
   };
+}
+
+/**
+ * Links the waiting files among `paths` before a tool answers from their
+ * imports (D353), for as long as {@link resolveWaitingFilesFor} may take.
+ * Returns whether the imports of any of them may still be out of date.
+ */
+export async function areStillWaiting(ctx: AppContext, paths: readonly string[]): Promise<boolean> {
+  const { db, config } = ctx;
+  const asked = new Set(paths);
+  const only = (await listPendingEdgeRepairs(db)).filter((path) => asked.has(path));
+  const budgetMs = ctx.waitingFilesBudgetMs ?? WAITING_FILES_BUDGET_MS;
+  if (only.length > 0 && budgetMs > 0) {
+    await resolveWaitingFiles(db, config, { only, budgetMs, ...(ctx.keptRecords === undefined ? {} : { keptRecords: ctx.keptRecords }) });
+  }
+  // The files importing an unannounced file are not on the list yet (D328).
+  if ((await listUnannouncedFiles(db)).length > 0) return true;
+  return only.length > 0 && (await listPendingEdgeRepairs(db)).some((path) => asked.has(path));
 }
 
 /** How many other declaring files a response lists; past this only their number is given. */

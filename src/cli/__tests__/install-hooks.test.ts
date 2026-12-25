@@ -54,6 +54,17 @@ const gitWithPath = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf-8', env: { ...env, PATH: process.env['PATH'] }, stdio: 'pipe' });
 
 describe('mast install-hooks', () => {
+  it('keeps every byte of a hook that is not UTF-8 (D355)', () => {
+    const path = join(repo, '.git/hooks/post-commit');
+    const theirs = Buffer.from('# caf\xe9\necho theirs\n', 'latin1');
+    putHook(path, '');
+    writeFileSync(path, Buffer.concat([Buffer.from('#!/bin/sh\n'), theirs]));
+
+    install(repo);
+
+    expect(readFileSync(path).includes(theirs)).toBe(true);
+  });
+
   it('installs hooks that git runs, for the checkout they fire in', () => {
     const log = stubMast();
 

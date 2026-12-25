@@ -75,6 +75,10 @@ index no longer keeps a second copy of your source.
   symbol asked about, for up to 2 s, and a new field, `pending_edge_repairs_naming_symbol`,
   says how many of those are left. `mast serve` finishes the rest in the background; before,
   they waited for the next change or for `mast_reindex`.
+- **`mast_dependencies` and `mast_signature` are right straight after an edit.** They link the file asked
+  about first, and carry `pending_edge_repairs` when they cannot. `mast_callers` no longer says that an
+  answer is "not expected to change" while files wait: a re-export or a subclass could still change it.
+- **`mast install-hooks` keeps every byte of a hook that is not UTF-8.**
 
 - **Searches no longer read every chunk to match a declaration's name.** On a repository of 14,000
   files each symbol-like word took about 50 ms, and over a second right after an edit; it now takes

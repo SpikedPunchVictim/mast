@@ -8,7 +8,7 @@ import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from 
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { querySymbolByName, resolveTypeContext } from '../../graph/queries.js';
 import { extractFileSignatures, type ExtractedSignature } from '../../ast/extract.js';
-import { jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT , unindexedFilesField} from './_helpers.js';
+import { areStillWaiting, jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
 
 // TypeScript built-in types that are never worth resolving as user-defined types.
 const BUILTIN_TYPES = new Set([
@@ -56,6 +56,11 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
       const symbols = allSymbols.slice(0, limit);
       const resultsTruncated = allSymbols.length > limit ? allSymbols.length : undefined;
 
+      // Type context is found through the imports of the declaring files. The
+      // re-exports it follows from there can be waiting too, so what is said
+      // about waiting files below covers them all (D353).
+      await areStillWaiting(ctx, symbols.map((sym) => sym.file_path));
+
       // Parse each referenced file at most once for its signatures.
       const sigsByFile = new Map<string, readonly ExtractedSignature[]>();
       const sigsFor = (relPath: string): readonly ExtractedSignature[] => {
@@ -68,6 +73,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
       };
 
       const results: SignatureResult[] = [];
+      let namesTypes = false;
       for (const sym of symbols) {
         // Per-result busy flag: when file_path is omitted, each symbol's own
         // file is JIT-refreshed independently, so its busy status must not
@@ -92,6 +98,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
         // word of the type text, which missed `userId` and `My_Shape` and took
         // a property key for a type (D149).
         const typeNames = (sig?.typeNames ?? []).filter((name) => !BUILTIN_TYPES.has(name));
+        if (typeNames.length > 0) namesTypes = true;
         const typeContext = await resolveTypeContext(ctx.db, typeNames, sym.file_path);
 
         results.push({
@@ -133,6 +140,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
           : {}),
         ...unindexedFilesField(ctx, 'named-lookup', results.length === 0),
         ...indexEmptyField,
+        ...(namesTypes ? await pendingEdgeRepairsField(ctx) : {}),
         _stats: buildToolStats('mast_signature', tokens, tokensFullFileBound, filesReferenced, durationMs),
       };
       // Identity pairs — the "did this signature call target a symbol/file

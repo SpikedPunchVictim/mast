@@ -142,7 +142,7 @@ describe('the signal that files are waiting to be resolved again', () => {
     });
   });
 
-  it('a question about another symbol leaves the file waiting and says the answer should stand', async () => {
+  it('a question about another symbol leaves the file waiting and says that it does not name the symbol', async () => {
     writeFiles(dir, { 'src/other.ts': `export function unrelated(): void {}\n` });
     editFile(dir, 'src/target.ts', TARGET_EDITED.replaceAll('2', '3'));
     await runIndex(configFor(dir), { incremental: true, edgeRepairBudgetMs: 0 });
@@ -151,7 +151,7 @@ describe('the signal that files are waiting to be resolved again', () => {
     const response = await call('mast_callers', { symbol: 'unrelated' });
 
     expect({ waiting: response['pending_edge_repairs'], naming: response['pending_edge_repairs_naming_symbol'], hint: response['pending_edge_repairs_hint'] })
-      .toEqual({ waiting: 1, naming: 0, hint: expect.stringContaining('not expected to change') });
+      .toEqual({ waiting: 1, naming: 0, hint: expect.stringContaining('None of them names "unrelated"') });
   });
 
   it.each(EDGE_TOOLS)('$tool carries nothing once mast_reindex has run', async ({ tool, args }) => {

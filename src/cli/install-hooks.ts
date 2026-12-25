@@ -80,7 +80,7 @@ export function installHooks(root: string, io: InstallHooksIo): number {
       io.out(`${path}: already up to date`);
     } else {
       mkdirSync(directory, { recursive: true });
-      writeFileSync(path, plan.text);
+      writeFileSync(path, plan.text, 'latin1');
       // git skips a hook that is not executable. Husky's are run by `sh`.
       if (!isHusky) chmodSync(path, 0o755);
       io.out(`${path}: ${plan.status}`);
@@ -117,7 +117,9 @@ function planHook(path: string, isHusky: boolean): HookPlan {
   if (entry === undefined) return { kind: 'write', text: isHusky ? BLOCK : `#!/bin/sh\n${BLOCK}`, status: 'installed' };
   if (entry.isSymbolicLink()) return { kind: 'refuse', why: 'is a link to another file' };
 
-  const text = readFileSync(path, 'utf-8');
+  // One character for each byte, so that a hook in any encoding comes back as it
+  // was (D355). mast's own block is ASCII.
+  const text = readFileSync(path, 'latin1');
   if (text === BEFORE_1_0) return { kind: 'write', text: `#!/bin/sh\n${BLOCK}`, status: 'updated' };
   // Making it executable would switch on a hook someone switched off.
   if (!isHusky && (statSync(path).mode & 0o111) === 0) return { kind: 'refuse', why: 'is not executable, so git does not run it' };

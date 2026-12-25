@@ -6,7 +6,7 @@ import type { DependenciesResponse } from '../../ast/types.js';
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { queryDependencies } from '../../graph/queries.js';
-import { jitRefreshFile, isIndexEmpty , unindexedFilesField} from './_helpers.js';
+import { jitRefreshFile, areStillWaiting, isIndexEmpty, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
 
 export function registerDependenciesTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -20,6 +20,7 @@ export function registerDependenciesTool(server: McpServer, ctx: AppContext): vo
       const start = Date.now();
 
       const { busy } = await jitRefreshFile(ctx.db, ctx.config, args.file_path);
+      const isWaiting = await areStillWaiting(ctx, [args.file_path]);
 
       const imports = await queryDependencies(ctx.db, args.file_path);
 
@@ -39,6 +40,7 @@ export function registerDependenciesTool(server: McpServer, ctx: AppContext): vo
         ...(busy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...unindexedFilesField(ctx, 'named-lookup', imports.length === 0),
         ...indexEmptyField,
+        ...(isWaiting ? await pendingEdgeRepairsField(ctx) : {}),
         _stats: buildToolStats('mast_dependencies', tokens, tokensFullFileBound, [args.file_path], durationMs),
       };
       void recordToolCall(ctx.db, {

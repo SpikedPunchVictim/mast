@@ -955,6 +955,13 @@ export interface SignatureResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero, with {@link CallersResponse.pending_edge_repairs}'s
+   * meaning: a `type_context` may be missing an entry or give an old one (D353).
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
 }
 
@@ -1144,7 +1151,8 @@ export interface CallersResponse extends NameWithoutEntryFields {
   readonly pending_edge_repairs?: number;
   /**
    * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * it. 0 does not settle the answer: a re-export or a subclass can decide
+   * it without naming the symbol (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
@@ -1259,7 +1267,8 @@ export interface RenameImpactResponse extends NameWithoutEntryFields {
   readonly pending_edge_repairs?: number;
   /**
    * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * it. 0 does not settle the answer: a re-export or a subclass can decide
+   * it without naming the symbol (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
@@ -1314,6 +1323,13 @@ export interface DependenciesResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero, with {@link CallersResponse.pending_edge_repairs}'s
+   * meaning: the imports of the file asked about may be out of date (D353).
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
 }
 
@@ -1385,7 +1401,8 @@ export interface ImplementorsResponse {
   readonly pending_edge_repairs?: number;
   /**
    * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 means the answer is not expected to change. Absent on a transitive
+   * it. 0 does not settle the answer: a re-export or a subclass can decide
+   * it without naming the symbol (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
