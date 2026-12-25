@@ -237,7 +237,7 @@ export function linesOf({
   ];
 }
 
-async function loadMast() {
+export async function loadMast() {
   const dist = dirname(dirname(MAST_BIN));
   const mod = (path) => import(pathToFileURL(join(dist, path)).href);
   const { resolveConfig } = await mod('store/config.js');
@@ -251,7 +251,7 @@ async function loadMast() {
  * Every row of the index that an index run writes, as `linesOf` writes it, and the tables
  * of the schema that are in neither `DUMPED_TABLES` nor `TABLES_WITHOUT_LINES`.
  */
-async function dumpGraph(mast, stateDir) {
+export async function dumpGraph(mast, stateDir) {
   const { openDatabase, sql } = mast;
   const db = openDatabase(stateDir);
   try {

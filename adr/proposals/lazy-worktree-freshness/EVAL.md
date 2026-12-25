@@ -27,5 +27,18 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s22 | When a class member is renamed or removed, which files have to be linked again? How common are such edits? | `spikes/s22-changed-members/member-grid.mjs`, `only-tie.mjs`, `member-edits.mjs`, `unreadable.mjs` (D340), `ask-tool.mjs` (D341), `prototype.diff` | X-23 in `EXPERIMENTS.md` |
 | s23 | When a file has a parse error, which of its top-level calls can be trusted? | `spikes/s23-unreadable-code/lost-calls.mjs`, `leak-fuzz.mjs` | X-24 in `EXPERIMENTS.md` |
 
+The scripts worth keeping were rewritten as tools in `eval-suite/`, where its README describes
+them. The ones above stay as they were run.
+
+| Tool | Made from |
+|---|---|
+| `compare-indexes.mjs` | s14 `dumpcmp.py` |
+| `ask-after-edit.mjs` | s21 `ask-change.mjs` |
+| `worktrees.mjs` | s08 `accept.mjs` |
+| `profile.mjs` | s14 `sqlwin.mjs`, `profmain.mjs` |
+| `compare-builds.mjs` | s17 `turns.sh` |
+| `parse-errors.mjs` | s22 `unreadable.mjs` |
+| `mutants.mjs`, `gate-snapshot.mjs` | scripts used while building T-25 to T-27, not saved before |
+
 None writes into `eval/results/`. The full indexes in s01 ran two at a time, so their times are
 not comparable with the ones in `FINDINGS.md`.

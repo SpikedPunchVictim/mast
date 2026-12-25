@@ -14,7 +14,7 @@
  * over one commit ask the same questions. Close other programs: the load average is in the
  * result for a reader to judge by, and nothing here corrects for it.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -23,6 +23,7 @@ import { parseArgs } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import Database from 'better-sqlite3';
+import { timedIndex } from './workbench.mjs';
 
 const SUITE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(SUITE, '..', 'dist', 'cli', 'index.js');
@@ -50,16 +51,7 @@ const spread = (times) => {
 };
 const say = (label, value) => process.stdout.write(`${label.padEnd(26)}${typeof value === 'object' ? JSON.stringify(value) : value}\n`);
 
-/** Runs the CLI under `time`, for the peak memory of the process. */
-function index(...flags) {
-  const mac = process.platform === 'darwin';
-  const from = performance.now();
-  const run = spawnSync('/usr/bin/time', [mac ? '-l' : '-v', process.execPath, CLI, 'index', repo, '--state-dir', state, ...flags], { encoding: 'utf8', maxBuffer: 1 << 28 });
-  const ms = performance.now() - from;
-  if (run.status !== 0) throw new Error(`mast index failed: ${run.stderr.slice(-2000)}`);
-  const peak = mac ? Number(/(\d+)\s+maximum resident/.exec(run.stderr)?.[1]) / 2 ** 20 : Number(/Maximum resident set size.*: (\d+)/.exec(run.stderr)?.[1]) / 1024;
-  return { ms, peakMb: Math.round(peak) };
-}
+const index = (...flags) => timedIndex({ repo, state, flags });
 
 /** `count` rows at even steps through `rows`. */
 const sample = (rows, count) => Array.from({ length: Math.min(count, rows.length) }, (_, i) => rows[Math.floor((i * rows.length) / Math.min(count, rows.length))]);

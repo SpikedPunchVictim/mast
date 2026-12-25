@@ -1,0 +1,10 @@
+{
+  "tests": ["src/indexer/__tests__/changed-member.test.ts"],
+  "mutants": [
+    { "name": "trusts the text on disk though it is not the indexed one", "file": "src/indexer/edge-repair.ts", "from": " || gitBlobHash(bytes) !== hash", "to": "" },
+    { "name": "forgets members reached without writing their name", "file": "src/indexer/edge-repair.ts", "from": "new Set(['constructor', 'then'])", "to": "new Set()" },
+    { "name": "forgets constants bound to a member", "file": "src/indexer/edge-repair.ts", "from": "await findConstantsBoundTo(db, memberNames)", "to": "(await findConstantsBoundTo(db, memberNames)).slice(0, 0)" },
+    { "name": "does not follow the class after linking", "file": "src/indexer/edge-repair.ts", "from": "  await queue(await filesUsing(classesWithChangedMembers, ", "to": "  if (Date.now() < 0) await queue(await filesUsing(classesWithChangedMembers, " },
+    { "name": "links files that do not name the member", "file": "src/indexer/edge-repair.ts", "from": "if ([...names].some((name) => text.includes(name))) found.push(path);", "to": "found.push(path); void text;" }
+  ]
+}
