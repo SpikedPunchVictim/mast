@@ -43,6 +43,13 @@ export default defineConfig({
     // when the machine is busy: a different test in each of four gate runs (D200, D202).
     // A test that hangs still fails, later.
     testTimeout: 30_000,
+    // The same limit for setup: hooks here copy and index whole projects, as the tests do.
+    // At Vitest's default of 10 s, four of them timed out in a loaded Linux container.
+    hookTimeout: 30_000,
+    // TypeScript is CommonJS, but its text mentions `import` and `export`, so Vitest takes it
+    // for a module and converts all 9 MB of it. In a Linux container that went past Vitest's
+    // 60 s limit three times out of three. Node loads it as it is.
+    server: { deps: { external: [/\/node_modules\/typescript\//] } },
     clearMocks: true,
     restoreMocks: true,
     // Run each test file in a forked child process rather than a worker thread.

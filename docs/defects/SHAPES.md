@@ -563,7 +563,7 @@ one file.
 
 ## S-12 — A test's time limit that claims a speed nobody meant
 
-**Instances**: D064, D200, D202, D286. **Rung**: the default limit is set for the suite (`testTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
+**Instances**: D064, D200, D202, D286, D345. **Rung**: the default limits are set for the suite (`testTimeout` and `hookTimeout` in `vitest.config.ts`); a wait written into a test stays a brief.
 
 A test of "this ends up right" also fails when it is slow, by a limit its author did not choose:
 the runner's default, or a wait written for an idle machine. It passes every time it is run alone

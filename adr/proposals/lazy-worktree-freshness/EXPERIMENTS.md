@@ -45,7 +45,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **A first fuzz was wrong**, not the rule: it compared calls by their text, which changes when a callback inside is broken.
 - **Not checked.** Whether the calls given back resolve to the right function; they go through the same resolver as others.
 
-### X-23 — Linking only the files that use a member that was renamed, added or removed — open, prototype
+### X-23 — Linking only the files that use a member that was renamed, added or removed — shipped 2026-12-24 as T-27
 
 - **Question.** After T-26, renaming a member of a class still links nearly every user of its file again. Why, and can it be narrowed?
 - **Why: two causes, and removing one alone gains little.** (1) The rules for importers cut `Class.member` to `Class` and
@@ -80,6 +80,12 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
   Files waiting after the first answer: 1,001 and 969, against 27 and 42. The shipped answers say they are incomplete.
 - **Two results thrown away.** Two copies of the timing script ran on one index at once. A first server run asked for `basename`, a constant,
   which has 0 callers at any time: it showed nothing about completeness, and led to D341.
+- **The shipped build (d9b2a45), all equal to a full index.** n8n 60 commits, 495,170 rows; vscode 40, 1,701,055; 402 generated
+  sequences (seeds 100-300, 1000-1200). mast 100 commits, 12,663 rows, on
+  27c6091, which also holds the fix for D342.
+- **The same questions to the shipped build**, one run, on a loaded machine: 474, 410 and 1,265 callers after the rename, in 4.4, 7.8 and
+  6.6 s, with 42, 28 and 1 files waiting. The times are longer than the prototype's and settle nothing at that load. Straight after
+  the rename was undone, `ExtUri.basename` took 12.0 s and found 473 of 474, with 1 file waiting, and said so.
 
 ### X-22 — Linking only the files that use what changed — shipped 2026-12-24 as T-26
 
