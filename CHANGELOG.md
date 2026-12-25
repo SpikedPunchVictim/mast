@@ -72,7 +72,7 @@ index no longer keeps a second copy of your source.
   peak (about 0.95 GB instead of 0.65 GB for those 251 files), and the threads stop when idle.
 - **Files left waiting after a large change no longer hold up an answer.** `mast_callers`,
   `mast_implementors` and `mast_rename_impact` first resolve the waiting files that name the
-  symbol asked about, for up to 0.7 s, and a new field, `pending_edge_repairs_naming_symbol`,
+  symbol asked about, for up to 2 s, and a new field, `pending_edge_repairs_naming_symbol`,
   says how many of those are left. `mast serve` finishes the rest in the background; before,
   they waited for the next change or for `mast_reindex`.
 

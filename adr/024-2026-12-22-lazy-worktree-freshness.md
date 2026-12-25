@@ -149,3 +149,9 @@ median of 381 ms without a repository and 350 ms with one, at a load of about 14
 `.git` sees commits and branch switches but no edits, so each question would have to compare the disk
 all the same, and the hooks of `mast install-hooks` already index after both. If a second kind is ever
 needed, `--watch` can take an optional value without breaking a config that passes it bare.
+
+**A question may spend 2 s linking, not 0.7.** This gives up part of the 1 s agreed for a question after
+one edited file. With 0.7 s the first answer about a function just changed in a widely used file was
+often short, though it said so: 15 to 25 of 48 callers on VS Code. With 2 s it was whole in all four tries there
+and in all eight on n8n. Where more than a hundred files wait it is still short, and the wait is
+longer. A question with no file waiting is as before. Measured in X-26 of `EXPERIMENTS.md`.

@@ -7,6 +7,7 @@ import { runIndex } from '../../../indexer/index.js';
 import { configFor, editFile, indexFull, makeProject, writeFiles } from '../../../indexer/__tests__/graph-fixture.js';
 import { buildStatus } from '../../../cli/status.js';
 import type { AppContext } from '../../context.js';
+import { WAITING_FILES_BUDGET_MS } from '../_helpers.js';
 import { registerCallersTool } from '../callers.js';
 import { registerImplementorsTool } from '../implementors.js';
 import { registerReindexTool } from '../reindex.js';
@@ -36,6 +37,11 @@ const EDGE_TOOLS = [
   { tool: 'mast_implementors', args: { interface_name: 'Port' } },
   { tool: 'mast_rename_impact', args: { symbol: 'compute' } },
 ];
+
+// Agreed with the user, and paid by every question straight after an edit (ADR 024, X-26).
+it('spends at most 2 s linking files before it answers', () => {
+  expect(WAITING_FILES_BUDGET_MS).toBe(2_000);
+});
 
 describe('the signal that files are waiting to be resolved again', () => {
   let dir: string;

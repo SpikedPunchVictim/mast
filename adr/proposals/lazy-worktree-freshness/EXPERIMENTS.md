@@ -34,7 +34,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-24, T-21
 
-### X-26 — A longer limit on linking for a question — open, waits for a decision
+### X-26 — A longer limit on linking for a question — shipped 2026-12-24, 2 s
 
 - **Question.** "Who calls this?" links the waiting files that name the symbol for at most 700 ms. The limit was set to stay under 1 s
   after one edit, when hundreds of files waited. Does a longer one give a whole first answer?
@@ -52,6 +52,15 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 - **Reading.** 2 s is enough when some tens of files wait, and the next question is then quick. When more than a hundred wait
   no limit tried is enough, and both questions take longer. 4 s gains nothing over 2 s in the first case.
+- **n8n, 700 against 2,000 ms** (`n8n-limits.sh`, order a b b a, load 12 to 20), two edits to `packages/workflow/src/utils.ts`, then
+  `jsonParse`, which did not change. Four answers a cell again; `jsonParse` was whole in all sixteen.
+
+  | Asked | 700 ms | 2,000 ms |
+  |---|---|---|
+  | `deepCopy`, 81 callers | 36, 67, 81, 81 found, 0.9 to 1.9 s | 81 in all four, 0.9 to 2.7 s |
+  | `updateDisplayOptions`, 152 callers | 98, 152, 152, 152 found, 0.9 to 3.5 s | 152 in all four, 0.8 to 2.0 s |
+
+- **Decision.** 2 s, by the user, who accepted that some questions straight after an edit then take more than the 1 s agreed for T-9.
 
 ### X-25 — Linking only the files that name a class field that changed — dropped, too little to gain
 

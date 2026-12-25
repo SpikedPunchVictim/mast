@@ -131,10 +131,12 @@ export async function jitRefreshFile(
 
 /**
  * Milliseconds a question about one symbol spends resolving waiting files
- * before it is answered. Under the 1 s a query may wait after one edit (ADR
- * 024, T-9), with room for the answer itself.
+ * before it is answered. At 700 ms a question about a function changed in a
+ * widely used file found 15 to 25 of its 48 callers; at 2 s all of them, and the
+ * next question was quick. Longer gains little: with over a hundred files
+ * waiting, 4 s was not enough either (ADR 024, X-26).
  */
-export const WAITING_FILES_BUDGET_MS = 700;
+export const WAITING_FILES_BUDGET_MS = 2_000;
 
 /** What {@link resolveWaitingFilesFor} left undone for one symbol. */
 export interface WaitingForSymbol {

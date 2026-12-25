@@ -3849,7 +3849,7 @@ clears them at its end (D328).
 The three edge tools do not wait for the whole list. A file that links to `X`
 contains the name `X`, or a name `X` is re-exported under, or imports it as a
 default. Before answering about `X` a tool resolves the waiting files for which
-one of those holds, for at most 700 ms (`indexer/waiting-files.ts`), and says how
+one of those holds, for at most 2 s (`indexer/waiting-files.ts`), and says how
 many it left. It leaves `unannounced` files to the run that wrote them, and while
 there are any gives no count of those naming `X`. It holds the `structure` lock while it does, because an index run
 finds the files about to lose edges by the edges they hold.
