@@ -11,12 +11,12 @@ import type {
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_callers',
-    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many). When several files declare the name and no file_path is given, the callers are of the one in answered_for; other_declarations lists the rest with their verified_count — ask again with file_path for those.',
+    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many). When several files declare the name and no file_path is given, the callers are of the one in answered_for; other_declarations lists the rest with their verified_count — ask again with file_path for those. no_entry_hint says why nothing is verified for a constant that is not a function; calls_recorded_under names the method to ask for when it is bound to one.',
     {
       symbol: z.string().describe('Symbol name whose callers to find'),
       file_path: z.string().nullable().optional().describe('File that defines the symbol (disambiguates overloaded names)'),
@@ -40,14 +40,13 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
       const symbols = await querySymbolByName(ctx.db, args.symbol, filePath ?? undefined);
 
       if (symbols.length === 0) {
-        const noSymbolFiles = filePath != null ? [filePath] : [];
-        // M6 (§13.8 item 4): both sets are unconditionally empty on this
-        // branch (no symbol to look up callers of), so the only question is
-        // whether the index itself is empty.
-        const indexEmptyField = await isIndexEmpty(ctx) ? { index_empty: true as const } : {};
+        const { matches, truncatedMatchCount, fields } = await answerWithoutEntry(ctx, args.symbol, filePath, args.include_potential !== false);
+        const noSymbolFiles = [...new Set([...(filePath != null ? [filePath] : []), ...matches.map((m) => m.file_path)])];
+        const indexEmptyField = matches.length === 0 && await isIndexEmpty(ctx) ? { index_empty: true as const } : {};
         const response: CallersResponse = {
           verified_callers: [],
-          potential_matches: [],
+          potential_matches: matches,
+          ...fields,
           // §9.0 TOCTOU policy: omitted when false, never present-and-false.
           ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
           ...indexEmptyField,
@@ -55,13 +54,14 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
           ...(await pendingEdgeRepairsField(ctx)),
           summary: {
             verified_count: 0,
-            potential_count: 0,
+            potential_count: matches.length,
             transitive: args.transitive ?? false,
             checker_classified_non_call_site: 0,
             checker_classified_different_declaration: 0,
+            ...(truncatedMatchCount !== undefined ? { potential_truncated: truncatedMatchCount } : {}),
           },
           _stats: buildToolStats(
-            'mast_callers', 0,
+            'mast_callers', matches.length === 0 ? 0 : countTokens(JSON.stringify({ verified_callers: [], potential_matches: matches })),
             estimateFullFileBound(noSymbolFiles, ctx.config.resolved_project_root),
             noSymbolFiles,
             Date.now() - start,
@@ -129,6 +129,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
         ...(await pendingEdgeRepairsField(ctx, waiting)),
         ...(await otherDeclarationsField(ctx, symbols)),
+        ...(filePath === null ? await callsRecordedUnderField(ctx, args.symbol, null) : {}),
         summary: {
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,

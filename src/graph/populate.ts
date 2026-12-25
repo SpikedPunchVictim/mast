@@ -2643,9 +2643,41 @@ async function resolveBoundConstant(db: Db, fromFileId: number, placeImport: Imp
   const type = bound === null ? undefined : await symbolOf(db, bound.type_id);
   if (bound === null || type === undefined) return null;
   reads.set(type.id, type.file_id);
-  const probe = methodProbe(db, `.${bound.member}`, 'instance');
+  return methodOn(db, type, bound.member, reads);
+}
+
+/** The method `member` of `type`, or of the nearest type above it that declares it. Null when a field of the name is nearer. */
+async function methodOn(db: Db, type: WalkRow, member: string, reads?: Map<number, number>): Promise<number | null> {
+  const probe = methodProbe(db, `.${member}`, 'instance');
   const found = (await probe(type)) ?? (await firstAbove(db, type, 'instance', probe, new Set(), reads));
   return typeof found === 'number' ? found : null;
+}
+
+/** A constant set to a method bound to its value, and the row that calls of the constant are recorded under. */
+export interface BoundConstantTarget {
+  readonly constant_file_path: string;
+  readonly method_id: number;
+}
+
+/**
+ * The constants called `name` that are bound to a method, each with that
+ * method's row, found as {@link resolveBoundConstant} finds it for a call.
+ */
+export async function methodsBehindConstants(db: Db, name: string): Promise<BoundConstantTarget[]> {
+  const constants = await db
+    .selectFrom('bound_constants as c')
+    .innerJoin('files as f', 'f.id', 'c.file_id')
+    .select(['f.path', 'c.type_id', 'c.member'])
+    .where('c.name', '=', name)
+    .orderBy('f.path')
+    .execute();
+  const targets: BoundConstantTarget[] = [];
+  for (const constant of constants) {
+    const type = await symbolOf(db, constant.type_id);
+    const method = type === undefined ? null : await methodOn(db, type, constant.member);
+    if (method !== null) targets.push({ constant_file_path: constant.path, method_id: method });
+  }
+  return targets;
 }
 
 /**

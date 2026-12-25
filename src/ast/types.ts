@@ -1064,6 +1064,28 @@ export const FILE_TOP_LEVEL = '<top level>';
 /** The line of that row: before the first, since the row is of no one place in the file. */
 export const FILE_TOP_LEVEL_LINE = 0;
 
+/** The method that calls of a constant are recorded under, when it is set to that method bound to a value (D341). */
+export interface CallsRecordedUnder {
+  /** The file that declares the constant. */
+  readonly constant_file_path: string;
+  /** What to ask for instead, with `file_path`. */
+  readonly symbol: string;
+  readonly file_path: string;
+  /** Direct verified callers of the method, through this constant or any other way. */
+  readonly verified_count: number;
+}
+
+/** What a tool that answers from edges adds for a name mast may have no entry for (D341). */
+export interface NameWithoutEntryFields {
+  /**
+   * Present only when mast has no entry for the name, as for a constant that
+   * is not a function: why no caller is verified, and what to do about it.
+   */
+  readonly no_entry_hint?: string;
+  /** Present only when a constant of the name is set to a bound method, `tool.run.bind(tool)`. */
+  readonly calls_recorded_under?: readonly CallsRecordedUnder[];
+}
+
 /** A file that declares the name asked about and was not answered for (D331). */
 export interface OtherDeclaration {
   readonly file_path: string;
@@ -1072,7 +1094,7 @@ export interface OtherDeclaration {
   readonly verified_count: number;
 }
 
-export interface CallersResponse {
+export interface CallersResponse extends NameWithoutEntryFields {
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
   /**
@@ -1194,7 +1216,7 @@ export interface BarrelExportSite {
  * symbols table, callers from POTENTIAL_CALL edges, review sites from
  * identifier_fts, barrels from RE_EXPORTS + re_export_files.
  */
-export interface RenameImpactResponse {
+export interface RenameImpactResponse extends NameWithoutEntryFields {
   readonly symbol: string;
   readonly declaration_sites: readonly DeclarationSite[];
   readonly verified_callers: readonly VerifiedCaller[];

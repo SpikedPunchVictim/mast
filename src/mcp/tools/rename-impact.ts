@@ -13,7 +13,7 @@ import type {
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 /**
  * Compose the "N verified sites, M review-required sites, K barrel exports"
@@ -31,7 +31,7 @@ function buildChecklist(verified: number, potential: number, barrels: number): s
 export function registerRenameImpactTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_rename_impact',
-    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped). When several files declare the name and no file_path is given, the call sites are of the one in answered_for; other_declarations lists the rest with their verified_count.',
+    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped). When several files declare the name and no file_path is given, the call sites are of the one in answered_for; other_declarations lists the rest with their verified_count. no_entry_hint says why nothing is verified for a constant that is not a function.',
     {
       symbol: z.string().describe('Symbol to be renamed (methods qualified as ClassName.methodName)'),
       file_path: z.string().nullable().optional().describe('File that declares the symbol (disambiguates duplicate names)'),
@@ -100,6 +100,11 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
           via: b.via,
         }));
       }
+      const withoutEntry = target === undefined ? await answerWithoutEntry(ctx, args.symbol, filePath) : undefined;
+      if (withoutEntry !== undefined) {
+        potential_matches = withoutEntry.matches;
+        potentialTruncated = withoutEntry.truncatedMatchCount;
+      }
 
       const filesReferenced = [
         ...new Set([
@@ -134,13 +139,14 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
         ...(await pendingEdgeRepairsField(ctx, waiting)),
         ...(await otherDeclarationsField(ctx, symbols)),
+        ...(withoutEntry?.fields ?? (filePath === null ? await callsRecordedUnderField(ctx, args.symbol, null) : {})),
         summary: {
           declaration_count: declaration_sites.length,
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,
           barrel_count: barrel_exports.length,
           checklist:
-            target === undefined
+            target === undefined && potential_matches.length === 0
               ? `Symbol "${args.symbol}" not found in the index — nothing to rename.`
               : buildChecklist(verified_callers.length, potential_matches.length, barrel_exports.length),
           checker_classified_non_call_site: checkerClassifiedNonCallSite,

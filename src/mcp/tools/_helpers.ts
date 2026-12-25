@@ -1,8 +1,10 @@
 import { countPendingEdgeRepairs, listUnannouncedFiles } from '../../graph/importer-repair.js';
 import type { Db } from '../../graph/db.js';
 import type { ResolvedConfig } from '../../store/config.js';
-import { queryVerifiedCallers, type SymbolRow } from '../../graph/queries.js';
-import type { OtherDeclaration, PendingEdgeRepairsFields } from '../../ast/types.js';
+import { methodsBehindConstants } from '../../graph/populate.js';
+import { querySymbolByName, queryVerifiedCallers, type SymbolRow } from '../../graph/queries.js';
+import { collectPotentialMatchCandidates } from '../../search/potential-matches.js';
+import type { CallsRecordedUnder, NameWithoutEntryFields, OtherDeclaration, PendingEdgeRepairsFields, PotentialMatch } from '../../ast/types.js';
 import { resolveWaitingFiles, waitingFilesNaming } from '../../indexer/waiting-files.js';
 import type { AppContext } from '../context.js';
 import { checkAndRefreshIfStale, type StalenessCheckResult } from '../staleness.js';
@@ -235,4 +237,65 @@ export async function otherDeclarationsField(ctx: AppContext, symbols: readonly 
     other_declarations: listed.slice(0, MAX_OTHER_DECLARATIONS),
     ...(listed.length > MAX_OTHER_DECLARATIONS ? { other_declarations_total: listed.length } : {}),
   };
+}
+
+/**
+ * `calls_recorded_under` for the constants called `name`, or nothing when none
+ * is bound to a method. Only the one in `filePath` when that file has one: the
+ * file asked about may also be one that imports or re-exports the constant.
+ */
+export async function callsRecordedUnderField(ctx: AppContext, name: string, filePath: string | null): Promise<Pick<NameWithoutEntryFields, 'calls_recorded_under'>> {
+  const all = await methodsBehindConstants(ctx.db, name);
+  const own = all.filter((target) => target.constant_file_path === filePath);
+  const targets = own.length > 0 ? own : all;
+  const listed: CallsRecordedUnder[] = [];
+  for (const { constant_file_path, method_id } of targets) {
+    const method = await ctx.db
+      .selectFrom('symbols as s')
+      .innerJoin('files as f', 'f.id', 's.file_id')
+      .select(['s.name', 'f.path'])
+      .where('s.id', '=', method_id)
+      .executeTakeFirst();
+    if (method === undefined) continue;
+    listed.push({ constant_file_path, symbol: method.name, file_path: method.path, verified_count: (await queryVerifiedCallers(ctx.db, [method_id], false)).length });
+  }
+  return listed.length === 0 ? {} : { calls_recorded_under: listed };
+}
+
+export interface NameWithoutEntry {
+  readonly matches: readonly PotentialMatch[];
+  readonly truncatedMatchCount?: number;
+  readonly fields: NameWithoutEntryFields;
+}
+
+/**
+ * What to answer for a name no row of `symbols` has (D341). A constant that is
+ * not a function has none, so finding no row says nothing of whether the name
+ * is used: the places that write it are looked up, and the response says why
+ * none of them is verified.
+ */
+export async function answerWithoutEntry(ctx: AppContext, name: string, filePath: string | null, includePotential = true): Promise<NameWithoutEntry> {
+  const [elsewhere] = filePath === null ? [] : await querySymbolByName(ctx.db, name);
+  const recorded = await callsRecordedUnderField(ctx, name, filePath);
+  const { candidates, truncatedMatchCount } = includePotential
+    ? await collectPotentialMatchCandidates(ctx.db, ctx.chunkStore, name, [])
+    : { candidates: [], truncatedMatchCount: undefined };
+  return {
+    matches: candidates.map((c) => ({ file_path: c.file_path, line: c.start_line, context: c.chunk_symbol_name ?? '', reason: 'identifier_match_no_resolved_edge' })),
+    ...(truncatedMatchCount === undefined ? {} : { truncatedMatchCount }),
+    fields: {
+      no_entry_hint: elsewhere !== undefined && recorded.calls_recorded_under === undefined
+        ? `${String(filePath)} does not declare "${name}". ${elsewhere.file_path} does: ask again with that file_path, or with none.`
+        : noEntryHint(name, recorded.calls_recorded_under !== undefined, includePotential, candidates.length),
+      ...recorded,
+    },
+  };
+}
+
+function noEntryHint(name: string, isBound: boolean, includePotential: boolean, found: number): string {
+  if (includePotential && found === 0 && !isBound) return `No indexed code has the name "${name}". Check its spelling.`;
+  const why = `mast has no entry for "${name}" here, as for any constant that is not a function, so it verifies none of its callers`;
+  if (isBound) return `${why}. It is a constant bound to a method: ask again with the symbol and file_path in calls_recorded_under.`;
+  if (!includePotential) return `${why}. Ask again without include_potential: false for the places that write the name.`;
+  return `${why}. This does not mean it is unused: potential_matches has the places that write the name.`;
 }

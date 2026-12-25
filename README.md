@@ -940,6 +940,7 @@ in the ordinary case, so read it, don't test for it.
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `answered_for`, `other_declarations` | `mast_callers`, `mast_rename_impact` | several files declare the name and no `file_path` was given: the callers are those of the file in `answered_for`, and the other files are listed with how many callers each has. Ask again with `file_path` for one of them |
+| `no_entry_hint`, `calls_recorded_under` | `mast_callers`, `mast_rename_impact` | mast has no entry for the name, as for a constant that is not a function, so 0 verified callers does not mean unused: `potential_matches` has the places that write it. When the constant is a bound method (`const run = tool.run.bind(tool)`), `calls_recorded_under` names the method to ask for |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
 | `truncated` | a `type_context` entry of `mast_signature` | that referenced type's declaration was clipped at 50 lines. The one signal that *is* always present, as a boolean |
 

@@ -177,6 +177,10 @@ index no longer keeps a second copy of your source.
   `file_path` they answer for one of them, and could report 0 callers of a test fixture's copy with
   nothing about the function that had 196. `answered_for` now names the file, and
   `other_declarations` lists the others with how many callers each has.
+- **The same two tools no longer make a constant look unused (D341).** For one that is not a function, such as
+  `export const LIMIT = 5`, they answered 0 callers and "nothing to rename". They now list the places that
+  write the name, and `no_entry_hint` says why none is verified. For a constant bound to a method,
+  `calls_recorded_under` names the method its calls are recorded under.
 - **An index run that is stopped halfway no longer loses calls.** Each changed file is written
   before the files that call it are resolved again, and until every changed file was written
   nothing recorded which those were. A run killed in between, such as when a session ended during
