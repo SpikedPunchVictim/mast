@@ -192,7 +192,7 @@ export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths:
 }
 
 /** The part of a file's extraction that resolving it again needs. */
-export type ReResolveRecords = Pick<ReturnType<typeof extractFile>, 'edges' | 'starReExports' | 'imports'>;
+export type ReResolveRecords = Pick<ReturnType<typeof extractFile>, 'edges' | 'starReExports' | 'imports' | 'contentHash'>;
 
 export interface EdgeRepairInput {
   readonly memo: EdgeRepairMemo;
@@ -272,6 +272,15 @@ function readIfThere(path: string): Buffer | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Makes the next run write `path` again if its links were just read from another
+ * text than the one in the index. Should that text come back, the file would
+ * otherwise count as unchanged and keep the links of the other (D342).
+ */
+async function forgetStampOfOtherText(db: Db, path: string, linkedFrom: string): Promise<void> {
+  await db.updateTable('files').set({ content_hash: null, mtime: 0 }).where('path', '=', path).where('content_hash', '!=', linkedFrom).execute();
 }
 
 /** `waiting` by path, those of `only` before the rest. */
@@ -404,6 +413,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
           await rememberParents(db, memo, [path]);
           await clearOutgoingEdges(db, path);
           await replaceImports(db, path, records.imports);
+          await forgetStampOfOtherText(db, path, records.contentHash);
           prepared.push({ filePath: path, edges: records.edges, starReExports: records.starReExports });
         }
       });

@@ -57,7 +57,7 @@ export function createKeptRecords(maxBytes: number): KeptRecords {
       drop(path);
       if (size > maxBytes) return;
       // Named one by one: a whole parse result also holds the file's text and chunks.
-      kept.set(path, { contentHash, size, records: { edges, starReExports, imports } });
+      kept.set(path, { contentHash, size, records: { edges, starReExports, imports, contentHash } });
       bytes += size;
       for (const oldest of kept.keys()) {
         if (bytes <= maxBytes) break;

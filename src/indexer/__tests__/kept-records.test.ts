@@ -6,8 +6,8 @@ import { runIndex } from '../index.js';
 import { createKeptRecords, type KeptRecords } from '../kept-records.js';
 import { configFor, editFile, expectGraphEqualsFullIndex, indexFull, makeProject, writeFiles } from './graph-fixture.js';
 
-const records = (name: string): { edges: []; starReExports: []; imports: { module: string; symbols: string[]; isExternal: boolean; resolvedPath: null }[] } =>
-  ({ edges: [], starReExports: [], imports: [{ module: name, symbols: [], isExternal: true, resolvedPath: null }] });
+const records = (name: string): { contentHash: string; edges: []; starReExports: []; imports: { module: string; symbols: string[]; isExternal: boolean; resolvedPath: null }[] } =>
+  ({ contentHash: 'h1', edges: [], starReExports: [], imports: [{ module: name, symbols: [], isExternal: true, resolvedPath: null }] });
 
 /** `text` in a file with a class whose parent is new with each `n`, which has every user of the file linked again. */
 const withParent = (n: number, text: string): string => `class Base${String(n)} {}\nexport class Own extends Base${String(n)} {}\n${text}`;

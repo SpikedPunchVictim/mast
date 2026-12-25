@@ -156,6 +156,9 @@ index no longer keeps a second copy of your source.
 
 ### Fixed
 
+- **Links are no longer lost when a file changes and then changes back while mast is linking** (D342). A file
+  linked from a text that was gone a moment later, as after an undo or a branch switch, counted as
+  unchanged and kept the links of that text, with nothing to say so.
 - **Calls at the top level of a file are no longer dropped because of code elsewhere in it** (D340). mast's parser reads
   some valid code as an error, such as an object type before a template, and one such spot hid every top-level
   call in the file. Run `mast index` once if your index was built by a pre-release of 1.0.0.
