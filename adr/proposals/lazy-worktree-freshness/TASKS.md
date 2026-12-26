@@ -65,3 +65,4 @@ that changes it.
 | T-38 | Second bug hunt, files of the user that mast damages (D376 to D378) | done |
 | T-39 | Second bug hunt, settings and watching: moved folders, a changed or deleted `mast.config.json`, values that cannot work (D368, D374, D375, D384, D385) | done: the design is in ADR 024, amended 2026-12-25 |
 | T-40 | Second bug hunt, the rest (D382, D386 to D394) | done |
+| T-41 | Say how many calls of `.m` could not be linked when `Class.m` is asked about | proposed: X-43 |

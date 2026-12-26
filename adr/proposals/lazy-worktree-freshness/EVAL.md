@@ -38,6 +38,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s32 | What does it cost a question to link the waiting files that carry its answer without naming the symbol? | `spikes/s32-files-that-carry-the-answer/ask-commits.mjs`, `prototype.diff`, `few-left.diff`; `eval-suite/ask-after-edit.mjs` | X-40 in `EXPERIMENTS.md` |
 | s33 | What do filters inside the ranking query change, in results and in time? | `spikes/s33-filters-in-query/ask-both.mjs` | X-41 in `EXPERIMENTS.md` |
 | s34 | Which verdicts of `--checker` change when every use is judged? | `spikes/s34-checker-uses/compare.py` | X-42 in `EXPERIMENTS.md` |
+| s35 | How many calls of a method does an answer leave unmentioned, and what does counting them cost? | `spikes/s35-unlinked-calls/as-built.mjs`, `places.mjs`, `count.mjs` | X-43 in `EXPERIMENTS.md` |
 
 The scripts worth keeping were rewritten as tools in `eval-suite/`, where its README describes
 them. The ones above stay as they were run.

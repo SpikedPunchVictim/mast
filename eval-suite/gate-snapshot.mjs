@@ -15,7 +15,7 @@
  * replaces `pnpm gate`, to repeat what failed; what it shows is not a gate result. On a busy
  * machine the slowest tests can time out; repeat those files before blaming Linux.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { realpathSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -35,9 +35,34 @@ const IN_CONTAINER = [
   options.run,
 ].join('\n');
 
+/**
+ * Runs a command in a process group of its own and gives its exit code. When this
+ * program is stopped, so is the whole group: test workers ignore SIGTERM, and those
+ * of a stopped gate ran on for 38 minutes.
+ */
+async function runGroup(command, args, spawnOptions = {}) {
+  const child = spawn(command, args, { ...spawnOptions, stdio: 'inherit', detached: true });
+  const signalGroup = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+    } catch (err) {
+      // The group has ended. macOS says EPERM while its last process is being cleared away.
+      if (err.code !== 'ESRCH' && err.code !== 'EPERM') throw err;
+    }
+  };
+  // SIGTERM first, so that docker stops its container.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { signalGroup('SIGTERM'); });
+  const status = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', (code) => { resolve(code ?? 1); });
+  });
+  signalGroup('SIGKILL');
+  return status;
+}
+
 const tree = git(THIS_BUILD, 'write-tree');
 const commit = git(THIS_BUILD, 'commit-tree', tree, '-p', 'HEAD', '-m', 'gate snapshot');
-await inScratch('gate', (folder) => {
+await inScratch('gate', async (folder) => {
   const at = join(folder, 'mast');
   // By URL, which writes new object files. A plain clone links to those here, and git's own
   // upkeep leaves some of them readable by their owner only.
@@ -45,15 +70,14 @@ await inScratch('gate', (folder) => {
   git(at, 'fetch', '--quiet', THIS_BUILD, commit);
   git(at, 'checkout', '--quiet', '--detach', commit);
   console.log(`tree ${tree}${options.linux ? ` on ${options.image}` : ''}`);
-  let run;
+  let status;
   if (options.linux) {
-    run = spawnSync('docker', ['run', '--rm', '--init', '--user', 'node', '--cpus', options.cpus, '--memory', options.memory,
-      '--env', 'COREPACK_ENABLE_DOWNLOAD_PROMPT=0', '--env', 'CI=1', '--volume', `${at}:/snapshot:ro`, options.image, 'bash', '-c', IN_CONTAINER], { stdio: 'inherit' });
+    status = await runGroup('docker', ['run', '--rm', '--init', '--user', 'node', '--cpus', options.cpus, '--memory', options.memory,
+      '--env', 'COREPACK_ENABLE_DOWNLOAD_PROMPT=0', '--env', 'CI=1', '--volume', `${at}:/snapshot:ro`, options.image, 'bash', '-c', IN_CONTAINER]);
   } else {
     symlinkSync(realpathSync(join(THIS_BUILD, 'node_modules')), join(at, 'node_modules'));
-    run = spawnSync('bash', ['-c', options.run], { cwd: at, stdio: 'inherit' });
+    status = await runGroup('bash', ['-c', options.run], { cwd: at });
   }
-  if (run.error !== undefined) throw run.error;
-  console.log(`${options.run === 'pnpm gate' ? 'gate' : 'run'} exit ${run.status} for tree ${tree}`);
-  process.exitCode = run.status ?? 1;
+  console.log(`${options.run === 'pnpm gate' ? 'gate' : 'run'} exit ${status} for tree ${tree}`);
+  process.exitCode = status;
 });

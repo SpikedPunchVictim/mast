@@ -36,6 +36,34 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-43 — Say how many calls of `.m` mast could not link (`Class.m`) — proposed
+
+Asked for `Draft.save`, `mast_callers` neither verifies nor mentions `raw.save()` where `raw` is `any`. ADR 007 chose
+qualified names over listing every `.save`, which mixes classes. A count lists nothing, and says that the answer is short.
+
+`spikes/s35-unlinked-calls/as-built.mjs`: the lines with `.m(` in code, less those in a piece of code with a linked call of
+some `.m`, found with the text index. No schema change. Stops at 1,000 pieces. 400 random methods each, indexes of
+schema 1.6.0, load 9:
+
+| | nest | n8n | vscode |
+|---|---|---|---|
+| Methods sampled | 373 | 398 | 400 |
+| Unlinked calls: none / 1 to 10 / more | 234 / 95 / 44 | 230 / 110 / 58 | 194 / 123 / 83 |
+| Median, p90, most | 0, 12, 133 | 0, 39, 3,100 | 1, 78, 1,156 |
+| Stopped at the cap | 0 | 3 | 22 |
+| No verified caller; of these with unlinked calls | 176; 77 | 172; 90 | 162; 93 |
+| Added time: median, p90, most (ms) | 0, 1, 18 | 6, 19, 196 | 28, 134, 743 |
+
+- `places.mjs` prints the lines behind small counts. About 25 methods read by eye, not judged by the compiler: some are
+  calls of the method asked about (`this.applicationConfig.addGlobalPipe(pipe)` in nest, whose name one class declares), others
+  are of a library or another class. So the count is "may be", never "are".
+- It misses calls not written `.m(`: `.m<T>(`, `.m?.(`, a line break. 2.3% of calls in nest, 0.5% in n8n, 1.5% in vscode, by a
+  regular expression over random pieces.
+- It also misses an unlinked call in a piece that has a linked call of some `.m`: the index keeps one line per caller and
+  callee. Not measured.
+- Finding the links by scanning every symbol name takes most of a second per method on vscode. Going from the files hit does not.
+- `count.mjs` is the first version. It counts pieces, Markdown included, and so counts too many.
+
 ### X-42 — Every use judged by the compiler, not the first call (D369, D370, D371, D395) — built
 
 `--checker` with the group 1 build and with the fixes, compared by `spikes/s34-checker-uses/compare.py`.
