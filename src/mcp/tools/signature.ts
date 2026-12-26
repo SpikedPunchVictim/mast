@@ -6,7 +6,7 @@ import { assertIndexOfThisVersion } from '../../store/index-stamp.js';
 import type { SignatureResult, SignatureResponse } from '../../ast/types.js';
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
-import { querySymbolByName, resolveTypeContext } from '../../graph/queries.js';
+import { queryPartlyReadFiles, querySymbolByName, resolveTypeContext } from '../../graph/queries.js';
 import { extractFileSignatures, type ExtractedSignature } from '../../ast/extract.js';
 import { areStillWaiting, jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
 
@@ -128,6 +128,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
       const indexEmptyField = results.length === 0 && await isIndexEmpty(ctx)
         ? { index_empty: true as const }
         : {};
+      const partlyRead = results.length === 0 ? await queryPartlyReadFiles(ctx.db) : { count: 0, paths: [] };
       const response: SignatureResponse = {
         results,
         // Omitted when nothing was capped — never present-and-false (F10's convention).
@@ -140,6 +141,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
           : {}),
         ...unindexedFilesField(ctx, 'named-lookup', results.length === 0),
         ...indexEmptyField,
+        ...(partlyRead.count > 0 ? { partly_read_files: partlyRead } : {}),
         ...(namesTypes ? await pendingEdgeRepairsField(ctx) : {}),
         _stats: buildToolStats('mast_signature', tokens, tokensFullFileBound, filesReferenced, durationMs),
       };

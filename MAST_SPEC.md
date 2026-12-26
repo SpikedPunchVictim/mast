@@ -211,8 +211,8 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 `index.json` example:
 ```json
 {
-  "schema_version": "1.7.0",
-  "index_schema_version": "1.7.0",
+  "schema_version": "1.8.0",
+  "index_schema_version": "1.8.0",
   "index_mast_version": "0.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
@@ -272,7 +272,8 @@ CREATE TABLE IF NOT EXISTS files (
   mtime    REAL NOT NULL,
   ctime    REAL,                 -- NULL when too recent to trust: the next check reads the file
   size     INTEGER,
-  content_hash TEXT              -- git blob id of the bytes the rows were made from (since 1.5.0)
+  content_hash TEXT,             -- git blob id of the bytes the rows were made from (since 1.5.0)
+  partly_read INTEGER            -- 1 when the parser could not read part of the file (since 1.8.0, D381)
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -864,7 +865,7 @@ whose mark is not this version's is treated as changed: an incremental run
 queues it and does not skip it as unchanged, and `measureFreshness` counts it
 under `changed`. The refresh on a read does not look at the mark.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.7.0"`). A
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.8.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -886,7 +887,10 @@ without a content hash cannot be compared with the file. 1.6.0 changes the table
 themselves: `chunk_fts` reads its text from `chunks`. Until such an index is rebuilt,
 `openDatabase` puts temporary triggers on the old tables, so that a read that refreshes
 one file keeps them right. 1.7.0 stores a `declare module` block that leads to no file,
-which an older index left out (D354).
+which an older index left out (D354). 1.8.0 reads more out of the same files (unnamed
+default exports, every name of a `const` statement, JSX in `.js` and `.jsx`, names in any
+alphabet, code fences in lists: D360 to D364 and D380) and marks a file that could only be
+read in part.
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -1183,8 +1187,8 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.7.0
-index_schema_version: 1.7.0
+schema_version: 1.8.0
+index_schema_version: 1.8.0
 index_mast_version: 0.6.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
@@ -1688,7 +1692,19 @@ subtree to avoid noise from unrelated packages.
 
 ### `mast_exports`
 
-All exported symbols from a single file with type signatures. No function bodies.
+All a single file exports, with type signatures. No function bodies.
+
+It lists what the file declares and also what it exports by naming it (D361):
+`export { x } from`, `export * as ns from`, `export { x }` of an import,
+`export default x` (as `default`), `export = x` (as `export=`), namespaces and
+`export import`. An entry that comes from another module has that module in
+`from`. The names behind `export * from` are not repeated: `exports_all_of` lists
+those modules. CommonJS (`module.exports`) is not read. `partly_read: true` says
+that part of the file could not be parsed, so exports may be missing (D381);
+`mast_signature` gives `partly_read_files` (`{ count, paths }`) with an empty
+answer, and `mast_status` always. The mark is for an error that can move or hide a
+declaration, not for every parse error: tree-sitter reads some valid code as one
+(D340).
 
 **Input:**
 ```json
@@ -2277,7 +2293,7 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.7.0",
+  "schema_version": "1.8.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,
@@ -2575,11 +2591,17 @@ namespace or a function has no chunk of its own, and its methods have none eithe
 **Type aliases are NOT decomposed**: `type T = { m(): void }` is one chunk and `m`
 has no row.
 
-**Anonymous default exports** (`export default function () {}`, `export default {}`):
-`symbol_name` is set to the filename without extension (e.g., `handler` for
-`handler.ts`). This is a heuristic and `mast_search` will surface these via FTS
-on the filename. A future v2 may resolve the alias from importers, but v1 keeps it
-simple.
+**Anonymous default exports** (`export default function () {}`, `export default {}`,
+`export default defineConfig({})`, `export = {}`; D360): `symbol_name` is the
+filename without extension (`handler` for `handler.ts`), or `default` when that
+holds a dot or is a name the file already declares or imports. A function or a
+class has a row in `symbols` too, flagged `is_default_export`, so callers that
+import it link to it, and a class's methods are `handler.run`. Any other value is
+a `block` chunk with no row; the calls inside it have its name as their caller.
+
+**Several names in one statement** (D361). In `export const a = 1, b = 2` the
+statement's chunk carries `a`. `b` has a chunk of its own when it is exported or is
+a function, and so does each name a destructuring pattern binds.
 
 **Named default exports** (2026-10-09, D148). `export default function main`,
 `export default class K` and `export default name;` flag the row of the
@@ -2587,7 +2609,7 @@ declaration (`symbols.is_default_export`); `is_exported` is unchanged by the
 last form. The name `default`, in `export { default as x } from` and
 `import { default as x }`, is looked up by that flag and not by name. An
 `export *` does not pass a default export on. A default export that is an
-expression has no flagged row and gets no edge. `import x from` is stored as
+expression other than a function or a class has no flagged row and gets no edge. `import x from` is stored as
 `import { default as x }` and placed the same way (D130).
 
 **Re-export aliases** (`export { foo as bar } from './x'`): the extractor
@@ -2713,6 +2735,9 @@ Rules:
   CommonMark runs it to the end of the document and every later heading is
   lost. The departure is narrow — a single bare closer further down still
   closes it, as in CommonMark.
+- A fence may open on the line of a list item, after its markers (`- ```sh`,
+  D380). It closes on a fence indented at most three spaces past the item's text,
+  or where a line indented less than that text ends the item.
 - Leading front matter — `---` on line 1 through the next `---` — holds no
   headings (D215). It stays in the preamble chunk's content. With no closing
   `---`, line 1 is an ordinary line. A document that opens with a `---` rule

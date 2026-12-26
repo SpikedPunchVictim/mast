@@ -791,16 +791,30 @@ export interface ExportsInput {
 }
 
 export interface ExportEntry {
+  /** `default` for `export default x`, `export=` for `export = x`. A default without a name has its file's. */
   readonly name: string;
   readonly kind: string;
   readonly signature: string;
   readonly line: number;
   readonly doc: string | null;
+  /** The module it is exported from, as written. Absent when this file declares it. */
+  readonly from?: string;
+}
+
+/** Files the parser could not read all of, so that what they declare may be missing (D381). */
+export interface PartlyReadFiles {
+  readonly count: number;
+  /** The first few, by path. */
+  readonly paths: readonly string[];
 }
 
 export interface ExportsResponse {
   readonly file_path: string;
   readonly exports: readonly ExportEntry[];
+  /** Modules of `export * from`, as written: what they export is exported here too, and is not in `exports`. */
+  readonly exports_all_of?: readonly string[];
+  /** Part of the file could not be read, and exports may be missing from the list (D381). */
+  readonly partly_read?: true;
   /**
    * The REAL, uncapped number of exported symbols in the file, present ONLY when the response was
    * capped to `limit` — never present-and-equal-to-the-page-size, and never
@@ -955,6 +969,8 @@ export interface SignatureResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /** On an empty answer: the symbol may be declared in a file that could only be read in part (D381). */
+  readonly partly_read_files?: PartlyReadFiles;
   /**
    * Present only when above zero, with {@link CallersResponse.pending_edge_repairs}'s
    * meaning: a `type_context` may be missing an entry or give an old one (D353).
@@ -1606,6 +1622,8 @@ export interface StatusResult {
   readonly stale_paths: StalePaths;
   readonly parse_errors: number;
   readonly write_errors: number;
+  /** Read, but not all of it: declarations in these files may be missing (D381). `parse_errors` counts files that could not be read at all. */
+  readonly partly_read_files: PartlyReadFiles;
   /**
    * Indexed files whose edges are waiting to be resolved again after another
    * file changed. Not counted in `stale_files`. While it is above zero,

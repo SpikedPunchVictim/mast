@@ -1,3 +1,4 @@
+import { isIdentifier } from '../ast/identifier.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { extractFile } from '../ast/extract.js';
@@ -248,7 +249,6 @@ export interface EdgeRepairInput {
 
 /** Members code reaches without writing their name: `new Box()`, and `await box`. */
 const REACHED_UNWRITTEN: ReadonlySet<string> = new Set(['constructor', 'then']);
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /**
  * Those of `paths` whose text has one of `names`. A file whose text is not the
@@ -507,7 +507,7 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
       for (const name of changed.names) {
         const [owner = name, ...rest] = name.split('.');
         const last = rest.at(-1);
-        if (last !== undefined && !REACHED_UNWRITTEN.has(last) && IDENTIFIER.test(last)) {
+        if (last !== undefined && !REACHED_UNWRITTEN.has(last) && isIdentifier(last)) {
           changedMembers.add(name);
           memberNames.add(last);
           classesWithChangedMembers.push({ path, name: owner });

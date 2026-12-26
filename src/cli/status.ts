@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import type { StaleBreakdown, StalePaths } from '../ast/types.js';
+import type { PartlyReadFiles, StaleBreakdown, StalePaths } from '../ast/types.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { freshnessCause } from '../indexer/index.js';
 import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
 import { measureFreshness, stalePathsSample, type IndexFreshness } from '../indexer/freshness.js';
 import { openDatabase } from '../graph/db.js';
+import { queryPartlyReadFiles } from '../graph/queries.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 
 export interface StatusReport {
@@ -41,6 +42,7 @@ export interface StatusReport {
   readonly stale_paths: StalePaths | null;
   readonly parse_errors: number | null;
   readonly write_errors: number | null;
+  readonly partly_read_files: PartlyReadFiles | null;
   /** See `StatusResult.pending_edge_repairs`. `null` when there is no index. */
   readonly pending_edge_repairs: number | null;
   readonly index_fresh: boolean;
@@ -88,6 +90,7 @@ export async function buildStatus(
       stale_paths: null,
       parse_errors: null,
       write_errors: null,
+      partly_read_files: null,
       pending_edge_repairs: null,
       index_fresh: false,
       freshness_cause: 'not_initialised',
@@ -101,9 +104,11 @@ export async function buildStatus(
   const db = openDatabase(config.resolved_state_dir);
   let freshness: IndexFreshness;
   let chunkCount: number;
+  let partlyRead: PartlyReadFiles;
   try {
     freshness = await measureFreshness(config, db);
     chunkCount = await new SqliteChunkStore(db).chunkCount();
+    partlyRead = await queryPartlyReadFiles(db);
   } finally {
     await db.destroy();
   }
@@ -129,6 +134,7 @@ export async function buildStatus(
     stale_paths: stalePathsSample(freshness),
     parse_errors: meta?.parse_errors ?? null,
     write_errors: meta?.write_errors ?? null,
+    partly_read_files: partlyRead,
     pending_edge_repairs: freshness.pendingEdgeRepairs,
     index_fresh: stampCause === null && freshness.total === 0 && freshness.pendingEdgeRepairs === 0,
     // The stamp first — see the same line in `mcp/tools/status.ts`.
@@ -195,6 +201,7 @@ export function registerStatusCommand(program: Command): void {
         ...stalePathLines(status),
         `parse_errors:   ${String(status.parse_errors)}`,
         `write_errors:   ${String(status.write_errors)}`,
+        ...partlyReadLines(status.partly_read_files),
         `pending_edge_repairs: ${String(status.pending_edge_repairs)}`,
         `index_fresh:    ${String(status.index_fresh)}`,
         `freshness_cause: ${status.freshness_cause ?? 'none'}`,
@@ -257,4 +264,10 @@ function formatAge(date: Date): string {
   if (seconds < 3_600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3_600)}h`;
   return `${Math.floor(seconds / 86_400)}d`;
+}
+
+function partlyReadLines(files: PartlyReadFiles | null): readonly string[] {
+  if (files === null || files.count === 0) return [];
+  const more = files.count > files.paths.length ? ', …' : '';
+  return [`partly_read_files: ${String(files.count)}  (not all of the code could be parsed: ${files.paths.join(', ')}${more})`];
 }

@@ -1015,7 +1015,7 @@ All exported symbols from a single file with type signatures and TSDoc.
 }
 ```
 
-**Returns:** `{ file_path, exports: [{ name, kind, signature, line, doc }], _stats }`.
+**Returns:** `{ file_path, exports: [{ name, kind, signature, line, doc, from? }], exports_all_of?, partly_read?, _stats }`. Names re-exported from another module carry it in `from`. `exports_all_of` lists the modules of `export *`; ask about those files for their names. `partly_read` says that part of the file could not be parsed, so exports may be missing.
 
 **Why:** The natural follow-up to `mast_project_skeleton`. Once an assistant knows which file is relevant, `mast_exports` gives full signatures without the function bodies — enough to understand the public surface of a module without paying for the implementation.
 
@@ -1172,7 +1172,7 @@ Health snapshot of the index.
 // no inputs
 ```
 
-**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies` and `mast_signature` may miss a link from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
+**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, partly_read_files, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `partly_read_files` (`{ count, paths }`) are files with code the parser could not read, usually half-written ones: what they declare may be missing. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies` and `mast_signature` may miss a link from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
 
 `index_fresh` is `true` only when the index has been run at least once, `index_schema_version` (the version that built the index) equals `schema_version` (this binary's), `stale_files = 0` and `pending_edge_repairs = 0`. `freshness_cause` is `null` when fresh, and otherwise one of:
 

@@ -59,7 +59,7 @@ that changes it.
 | T-32 | Links follow a change to tsconfig.json or a workspace package, and a file made after an import of it (D351, D358) | done, X-38 |
 | T-33 | A `declare module` block follows the file it names when that is added or replaced (D354), schema 1.7.0 | done |
 | T-34 | A question also links the waiting files that carry its answer without naming the symbol (D352) | done, X-40 |
-| T-35 | Second bug hunt, what changes the index format, under one version: unnamed default exports, `export =`, JSX in `.js`, non-ASCII names, namespaces, casts, Markdown fences in lists, files read in part (D360, D361, D362, D364, D372, D373, D380, D381) | proposed |
+| T-35 | Second bug hunt, what changes the index format, under one version: unnamed default exports, `export =`, JSX in `.js`, non-ASCII names, namespaces, casts, Markdown fences in lists, files read in part (D360, D361, D362, D364, D372, D373, D380, D381) | done |
 | T-36 | Second bug hunt, answers that are empty without a word: filters after the cut, short names, path spelling, file patterns, constants, skeleton scope (D363 to D367, D379, D383) | proposed |
 | T-37 | Second bug hunt, `--checker`: wrong neighbour, first call only, real uses dropped (D369 to D371) | proposed |
 | T-38 | Second bug hunt, files of the user that mast damages (D376 to D378) | proposed |

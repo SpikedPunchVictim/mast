@@ -3,6 +3,7 @@ import type { AppContext } from '../context.js';
 import type { StatusResult } from '../../ast/types.js';
 import { freshnessCause } from '../../indexer/index.js';
 import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../../store/index-stamp.js';
+import { queryPartlyReadFiles } from '../../graph/queries.js';
 import { measureFreshness, stalePathsSample } from '../../indexer/freshness.js';
 import { CURRENT_SCHEMA_VERSION } from '../../store/config.js';
 import { CLI_VERSION } from '../../cli/version.js';
@@ -48,6 +49,7 @@ export function registerStatusTool(server: McpServer, ctx: AppContext): void {
         stale_paths:    stalePathsSample(freshness),
         parse_errors:   meta?.parse_errors ?? 0,
         write_errors:   meta?.write_errors ?? 0,
+        partly_read_files: await queryPartlyReadFiles(ctx.db),
         pending_edge_repairs: freshness.pendingEdgeRepairs,
         index_fresh:
           meta !== null && stampCause === null && stale_files === 0 && freshness.pendingEdgeRepairs === 0,

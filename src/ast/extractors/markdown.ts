@@ -33,6 +33,8 @@ const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]+(.*?)(?:[ \t]+#+)?)?[ \t]*\r?$/;
  * match `\r`, and a fence ending in one would otherwise never match or never be bare.
  */
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*?)\s*$/;
+/** One or more list markers and the space after them. Four spaces before the first make it code, not a list. */
+const LIST_MARKERS_RE = /^ {0,3}(?:(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})+/;
 
 /** Front matter delimiter: `---` alone on its line. */
 const FRONT_MATTER_RE = /^---\s*$/;
@@ -99,7 +101,7 @@ export class MarkdownExtractor implements LanguageExtractor {
 
   extract(src: string, filePath: string, fileMtime: number, options: ExtractorOptions): FileExtraction {
     const chunks = this.extractChunks(src, filePath, fileMtime, options.chunkSplitThreshold, options.markdownHeadingDepth);
-    return { language: 'markdown', chunks, symbols: [], imports: [], edges: [], identifierRows: [], starReExports: [] };
+    return { language: 'markdown', chunks, symbols: [], imports: [], edges: [], identifierRows: [], starReExports: [], partlyRead: false };
   }
 
   extractChunks(
@@ -206,6 +208,11 @@ export function scanMarkdown(src: string): MarkdownScan {
       }
       continue;
     }
+    const inList = parseListFence(lines[i] ?? '');
+    if (inList !== undefined) {
+      i = lastLineOfListFence(lines, i, inList);
+      continue;
+    }
     // An opener nothing below can close is read as text, not as a fence running to the end
     // of the file as CommonMark has it: in both files where this fires on the roots measured
     // (D216, spike s51), running to the end would drop headings the author wrote.
@@ -288,6 +295,41 @@ function parseFence(line: string): Fence | undefined {
   // CommonMark: a backtick fence's info string holds no backtick, so ```inline``` is code text.
   if (marker.startsWith('`') && info.includes('`')) return undefined;
   return { char: marker.charAt(0), length: marker.length, isBare: info.trim() === '' };
+}
+
+interface ListFence extends Fence {
+  /** The column the text of the list item starts at. */
+  readonly indent: number;
+}
+
+/** A fence opened on the line of a list item's marker: `- \`\`\`js`, `1. ~~~`, `- - \`\`\``. */
+function parseListFence(line: string): ListFence | undefined {
+  const markers = LIST_MARKERS_RE.exec(line)?.[0];
+  const fence = markers === undefined ? undefined : parseFence(line.slice(markers.length));
+  return markers === undefined || fence === undefined ? undefined : { ...fence, indent: columnsOf(markers) };
+}
+
+/**
+ * The last line of the code a list item's fence opens (D380). As CommonMark
+ * has it, the closing fence may be indented as far as the item's text and
+ * three more, and a line indented less than that text ends the item, and the
+ * code with it, whether or not a closing fence was seen.
+ */
+function lastLineOfListFence(lines: readonly string[], openedAt: number, fence: ListFence): number {
+  for (let i = openedAt + 1; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '') continue;
+    const indent = columnsOf(/^[ \t]*/.exec(line)?.[0] ?? '');
+    if (indent < fence.indent) return i - 1;
+    const closing = indent <= fence.indent + 3 ? parseFence(line.trimStart()) : undefined;
+    if (closing !== undefined && closing.isBare && closing.char === fence.char && closing.length >= fence.length) return i;
+  }
+  return lines.length - 1;
+}
+
+/** The width of `text` on screen, a tab going to the next multiple of four. */
+function columnsOf(text: string): number {
+  return [...text].reduce((column, char) => (char === '\t' ? column + 4 - (column % 4) : column + 1), 0);
 }
 
 /**

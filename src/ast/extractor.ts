@@ -53,6 +53,11 @@ export interface FileExtraction {
    */
   readonly identifierRows: readonly IdentifierRow[];
   readonly starReExports: readonly StarReExportRecord[];
+  /**
+   * The parser could not read part of the file, and what it declares may be
+   * missing here or stand inside another declaration (D381).
+   */
+  readonly partlyRead: boolean;
 }
 
 /** Per-run knobs passed to every extractor; each reads what applies to it. */

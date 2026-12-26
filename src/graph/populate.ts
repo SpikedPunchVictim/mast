@@ -31,6 +31,7 @@ export interface FileIndexData {
   readonly size?: number;
   /** Git blob id of the bytes the rest was read from. */
   readonly contentHash?: string;
+  readonly partlyRead?: boolean;
   readonly chunks: readonly Chunk[];
   readonly imports: readonly ImportRecord[];
   readonly symbols: readonly SymbolRecord[];
@@ -621,6 +622,7 @@ async function writePopulatedFileRows(
         ctime: data.ctime ?? null,
         size: data.size ?? null,
         content_hash: data.contentHash ?? null,
+        partly_read: data.partlyRead === true ? 1 : 0,
         ident_fts_lo: identBlock.lo,
         ident_fts_hi: identBlock.hi,
         written_by: CURRENT_SCHEMA_VERSION,

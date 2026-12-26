@@ -7,6 +7,11 @@ import { normalizeDotDirs } from '../indexer/scope.js';
 import { UserError } from '../user-error.js';
 import { ensureStateDir, replaceJsonFile } from './state-dir.js';
 
+// 1.8.0 (2026-12-25): what a file is read as changed, in ways no column shows:
+// unnamed default exports, every name of a `const` statement, JSX in `.js`,
+// names in any alphabet, code fences in lists (D360-D364, D372, D373, D380).
+// `files.partly_read` marks a file the parser could not read all of (D381).
+//
 // 1.7.0 (2026-12-25): `module_augmentations` has a row for a `declare module`
 // block that leads to no file, and the specifier of each (D354). An index
 // without them never learns that the file was added.
@@ -54,7 +59,7 @@ import { ensureStateDir, replaceJsonFile } from './state-dir.js';
 // 1.1.0: vectors.lance gained a `content_hash` column so re-embedding is keyed
 // on chunk content, not just chunk_id (H1). A bump forces the §7.4 Step 2 wipe
 // so an old vectors table (without the column) is rebuilt rather than read.
-export const CURRENT_SCHEMA_VERSION = '1.7.0';
+export const CURRENT_SCHEMA_VERSION = '1.8.0';
 
 const DEFAULTS: MastConfig = {
   state_dir: DEFAULT_STATE_DIR,

@@ -11,7 +11,7 @@ and 1.0.0 change it.
 
 ## [Unreleased]
 
-**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.7.0: each file is
+**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.8.0: each file is
 now stored with its size, its content hash and the time of its last status change, the search
 index no longer keeps a second copy of your source, and every `declare module` block is recorded.
 
@@ -167,6 +167,22 @@ index no longer keeps a second copy of your source, and every `declare module` b
 
 ### Fixed
 
+- **A default export without a name is indexed.** `export default defineConfig({…})`, an object, an arrow
+  function, an unnamed function or class, and `export = {…}` were left out: search found nothing in such a
+  file, and nothing called it. They now go by the name of the file (D360).
+- **`mast_exports` lists all a file exports.** It gave `[]` for a file that only re-exports, and lost `b` of
+  `export const a = 1, b = 2`. Re-exported names now come with the module they are `from`, the modules of
+  `export *` are in `exports_all_of`, and a namespace has its name. A constant and a type of one name no
+  longer both show the type (D361, D379).
+- **JSX in `.js` and `.jsx` files is read.** Most of such a component file was lost (D362).
+- **Half-written files say so.** When the parser cannot read part of a file, what is declared there may be
+  missing. `mast_exports`, `mast_status` and an empty `mast_signature` answer now report it, and calls in a
+  class's `static {}` block are kept (D381).
+- **Names in any alphabet count as names** in the lists behind possible matches (D364, in part).
+- **Markdown: a code fence on the line of a list item is seen.** A comment in it became a heading, and the
+  next real heading was lost (D380).
+- **Two rare wrong callers are gone:** a call between two blocks of one namespace, and a cast to a type
+  parameter or local type that shares an imported class's name (D372, D373).
 - **A server no longer answers from an index that is gone.** After a worktree was removed and made again
   at the same path, or `git clean -xdf` deleted `.mast/`, `mast serve` went on answering from the old
   index and said nothing. It now opens the index that is there, or makes one (D350).

@@ -21,6 +21,12 @@ export type { Tree, SyntaxNode } from './syntax-tree.js';
 const tsNames: GrammarNames = { kinds: new Map(), fields: new Map() };
 const tsxNames: GrammarNames = { kinds: new Map(), fields: new Map() };
 
+/**
+ * The files JSX may be written in. In any of them `<T>x` is JSX and no type
+ * assertion, and JavaScript has none to lose; a `.ts` file does (D362).
+ */
+const JSX_EXTENSIONS: ReadonlySet<string> = new Set(['.tsx', '.jsx', '.js', '.mjs', '.cjs']);
+
 // The LanguageExtractor contract lives in ../extractor.ts. It is deliberately
 // parser-agnostic — tree-sitter is an implementation detail of the extractors
 // that need it — so this module only exposes parsing helpers.
@@ -29,6 +35,7 @@ const tsxNames: GrammarNames = { kinds: new Map(), fields: new Map() };
 export function parseSource(src: string, extension: string): Tree {
   const parser = new Parser();
   // setLanguage accepts an opaque native grammar object (typed `any` upstream).
-  parser.setLanguage(extension === '.tsx' ? tsxGrammar : tsGrammar);
-  return copyTree(src, parser.parse(src), extension === '.tsx' ? tsxNames : tsNames);
+  const isJsx = JSX_EXTENSIONS.has(extension);
+  parser.setLanguage(isJsx ? tsxGrammar : tsGrammar);
+  return copyTree(src, parser.parse(src), isJsx ? tsxNames : tsNames);
 }

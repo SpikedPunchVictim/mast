@@ -1,3 +1,4 @@
+import type { PartlyReadFiles } from '../ast/types.js';
 import { sql } from 'kysely';
 import type { Db } from './db.js';
 import { EdgeType, SymbolKind } from './db.js';
@@ -729,4 +730,12 @@ export async function queryProjectSkeleton(
   }
 
   return q.orderBy('f.path', 'asc').orderBy('s.line', 'asc').execute();
+}
+
+const PARTLY_READ_PATHS = 5;
+
+/** The files the parser could not read all of (D381). */
+export async function queryPartlyReadFiles(db: Db): Promise<PartlyReadFiles> {
+  const rows = await db.selectFrom('files').select('path').where('partly_read', '=', 1).orderBy('path').execute();
+  return { count: rows.length, paths: rows.slice(0, PARTLY_READ_PATHS).map((r) => r.path) };
 }

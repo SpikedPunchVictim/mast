@@ -1,6 +1,7 @@
+import { identifiersIn } from '../identifier.js';
 import { mayHaveLooseBodies } from '../unreadable-code.js';
 import { createHash } from 'node:crypto';
-import { extname } from 'node:path';
+import { basename, extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
 import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ObjectProperty, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
@@ -77,7 +78,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
     // The default export has a name of its own, and `default` finds it by this
     // flag. Every top-level row of the name: a class merged with an interface
     // is exported as both (D148).
-    const defaultName = defaultExportName(nodeChildren(tree.rootNode));
+    const defaultName = defaultExportName(nodeChildren(tree.rootNode), filePath);
     const symbols = [
       ...symbolsFromChunks(chunks).map((s) => (s.name === defaultName ? { ...s, isDefaultExport: true as const } : s)),
       ...markerSymbols,
@@ -144,7 +145,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
       return [{ chunk_id: chunk.chunk_id, identifiers }];
     });
 
-    return { language, chunks, symbols, imports, edges, identifierRows, starReExports };
+    return { language, chunks, symbols, imports, edges, identifierRows, starReExports, partlyRead: mayHaveLooseBodies(tree) };
   }
 
   extractChunks(
@@ -171,15 +172,13 @@ export class TypeScriptExtractor implements LanguageExtractor {
       if (nodeType(node) === 'export_statement') {
         const decl = getWrappedDeclaration(node);
         if (decl !== null) {
-          const name = getDeclName(decl);
-          if (name !== null) {
+          for (const name of declaredNames(decl)) {
             exportedNames.add(name);
             knownDeclNames.add(name);
           }
         }
       } else {
-        const name = getDeclName(unwrapAmbient(node));
-        if (name !== null) knownDeclNames.add(name);
+        for (const name of declaredNames(unwrapAmbient(node))) knownDeclNames.add(name);
       }
     }
 
@@ -226,7 +225,12 @@ export class TypeScriptExtractor implements LanguageExtractor {
 
       if (t === 'export_statement') {
         const decl = getWrappedDeclaration(node);
-        if (decl === null) continue; // export { } or export * from — no direct chunk
+        if (decl === null) {
+          const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+          // Null for `export { }`, `export * from` and `export default name`: what they export has its own chunk.
+          if (unnamed !== null) emitUnnamedDefault(node, unnamed, chunks, { lines, src, filePath, fileMtime, contextLines, chunkSplitThreshold, language: lang });
+          continue;
+        }
         declNode = decl;
         isExported = true;
       } else {
@@ -252,6 +256,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
         contextLines,
         chunkSplitThreshold,
         lang,
+        exportedNames,
       );
     }
 
@@ -287,6 +292,30 @@ export class TypeScriptExtractor implements LanguageExtractor {
 // Chunk emission
 // ---------------------------------------------------------------------------
 
+function emitUnnamedDefault(
+  statement: SyntaxNode,
+  { value, name, kind }: UnnamedDefault,
+  chunks: Chunk[],
+  file: Pick<PushChunksOpts, 'lines' | 'filePath' | 'fileMtime' | 'contextLines' | 'chunkSplitThreshold' | 'language'> & { readonly src: string },
+): void {
+  const { src, ...where } = file;
+  if (kind !== 'value') {
+    emitChunksForNode(value, true, chunks, where.lines, src, where.filePath, where.fileMtime, where.contextLines, where.chunkSplitThreshold, where.language, new Set(), name);
+    return;
+  }
+  pushChunks(chunks, {
+    ...where,
+    chunkType: 'block',
+    symbolName: name,
+    parentSymbol: null,
+    isExported: true,
+    startLine: nodeStartLine(statement),
+    endLine: nodeEndLine(statement),
+    declarationHash: declHashOf(statement, src),
+    bodyHash: bodyHashOf(statement, src),
+  });
+}
+
 function emitChunksForNode(
   node: SyntaxNode,
   isExported: boolean,
@@ -298,6 +327,10 @@ function emitChunksForNode(
   contextLines: number,
   chunkSplitThreshold: number,
   language: Language,
+  /** The names the file exports, for a statement that declares several. */
+  exportedNames: ReadonlySet<string> = new Set(),
+  /** What a default export with no name is called. */
+  defaultName: string | null = null,
 ): void {
   const t = nodeType(node);
   const startLine = nodeStartLine(node);
@@ -307,8 +340,11 @@ function emitChunksForNode(
   // is a block; only the ambient one is a function.
   switch (isAmbientFunction(node) ? 'function_declaration' : t) {
     case 'function_declaration':
-    case 'generator_function_declaration': {
-      const name = node.childForFieldName('name')?.text ?? null;
+    case 'generator_function_declaration':
+    case 'arrow_function':
+    case 'function_expression':
+    case 'generator_function': {
+      const name = defaultName ?? node.childForFieldName('name')?.text ?? null;
       pushChunks(chunks, {
         chunkType: 'function',
         symbolName: name,
@@ -331,14 +367,12 @@ function emitChunksForNode(
 
     case 'lexical_declaration':
     case 'variable_declaration': {
-      const declarator = findChildByType(node, 'variable_declarator');
-      if (declarator === null) break;
-      const valNode = declarator.childForFieldName('value');
-      const isFunc = isFunctionValue(valNode);
-      const name = declarator.childForFieldName('name')?.text ?? null;
+      const declarators = declaratorsOf(node);
+      const first = declarators[0];
+      if (first === undefined) break;
       pushChunks(chunks, {
-        chunkType: isFunc ? 'function' : 'block',
-        symbolName: name,
+        chunkType: first.fn !== null ? 'function' : 'block',
+        symbolName: first.names[0] ?? null,
         parentSymbol: null,
         isExported,
         startLine,
@@ -351,14 +385,39 @@ function emitChunksForNode(
         language,
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
-        ...(isFunc && valNode !== null ? { params: paramsOfDeclaration(valNode) } : {}),
+        ...(first.fn !== null ? { params: paramsOfDeclaration(first.fn) } : {}),
+      });
+      // The statement's chunk has one name. Another name of it that can be
+      // asked for, an export or a function, has a chunk of its own (D361).
+      const isExportStatement = node.parent !== null && nodeType(node.parent) === 'export_statement';
+      declarators.flatMap((declarator) => declarator.names.map((name) => ({ declarator, name }))).slice(1).forEach(({ declarator, name }) => {
+        const isNameExported = isExportStatement || exportedNames.has(name);
+        if (!isNameExported && declarator.fn === null) return;
+        const declaratorLine = nodeStartLine(declarator.node);
+        chunks.push({
+          chunk_id: sha256(`${filePath}:${declaratorLine}:${name}`),
+          file_path: filePath,
+          start_line: declaratorLine,
+          end_line: nodeEndLine(declarator.node),
+          content: expandContent(lines, declaratorLine, nodeEndLine(declarator.node), contextLines),
+          chunk_type: declarator.fn !== null ? 'function' : 'block',
+          symbol_name: name,
+          parent_symbol: null,
+          is_exported: isNameExported,
+          language,
+          file_mtime: fileMtime,
+          declaration_hash: declHashOf(declarator.node, src),
+          body_hash: bodyHashOf(declarator.node, src),
+          ...(declarator.fn === null ? {} : { params: paramsOfDeclaration(declarator.fn) }),
+        });
       });
       break;
     }
 
+    case 'class':
     case 'class_declaration':
     case 'abstract_class_declaration': {
-      const className = node.childForFieldName('name')?.text ?? null;
+      const className = defaultName ?? node.childForFieldName('name')?.text ?? null;
       const bodyNode = node.childForFieldName('body') ?? findChildByType(node, 'class_body');
 
       // Synthesized class_shell chunk
@@ -385,6 +444,14 @@ function emitChunksForNode(
       // Method chunks
       if (bodyNode !== null && className !== null) {
         for (const member of nodeNamedChildren(bodyNode)) {
+          // The shell holds signatures only, so this is where the block's text is found.
+          if (nodeType(member) === 'class_static_block') {
+            pushChunks(chunks, {
+              chunkType: 'block', symbolName: null, parentSymbol: className, isExported: false, startLine: nodeStartLine(member), endLine: nodeEndLine(member),
+              lines, filePath, fileMtime, contextLines, chunkSplitThreshold, language, declarationHash: declHashOf(member, src), bodyHash: bodyHashOf(member, src),
+            });
+            continue;
+          }
           if (!isMethodMember(member, bodyNode)) continue;
           const methodName = member.childForFieldName('name')?.text ?? null;
           if (methodName === null) continue;
@@ -711,12 +778,13 @@ export interface ExtractedSignature {
  * every top-level symbol and class method in `tree`. Used by `mast_signature`
  * and `mast_exports` so they report the declaration, not the function body.
  */
-export function extractSignatures(tree: Tree, src: string): ExtractedSignature[] {
+export function extractSignatures(tree: Tree, src: string, filePath: string): ExtractedSignature[] {
   const out: ExtractedSignature[] = [];
   const root = tree.rootNode;
 
   for (const node of nodeChildren(root)) {
-    const decl = topLevelDeclaration(node);
+    const unnamed = unnamedDefaultOf(node, nodeChildren(root), filePath);
+    const decl = topLevelDeclaration(node) ?? (unnamed === null || unnamed.kind === 'value' ? null : unnamed.value);
     if (decl === null) continue;
     // Doc precedes the `export` or `declare` wrapper when there is one.
     const docHost = node;
@@ -726,20 +794,22 @@ export function extractSignatures(tree: Tree, src: string): ExtractedSignature[]
     const t = isAmbient ? 'function_declaration' : nodeType(decl);
 
     switch (t) {
+      case 'arrow_function':
+        if (unnamed !== null) out.push(arrowSignatureFor(unnamed.name, decl, decl, docHost, root, src));
+        break;
       case 'function_declaration':
-      case 'generator_function_declaration': {
-        const name = decl.childForFieldName('name')?.text;
+      case 'generator_function_declaration':
+      case 'function_expression':
+      case 'generator_function': {
+        const name = unnamed?.name ?? decl.childForFieldName('name')?.text;
         if (name !== undefined) out.push(signatureFor(name, decl, docHost, root, src));
         break;
       }
       case 'lexical_declaration':
       case 'variable_declaration': {
-        const declarator = findChildByType(decl, 'variable_declarator');
-        const value = declarator?.childForFieldName('value') ?? null;
-        const name = declarator?.childForFieldName('name')?.text ?? null;
-        if (name !== null && value !== null && isFunctionValue(value)) {
-          out.push(arrowSignatureFor(name, decl, value, docHost, root, src));
-        }
+        declaratorsOf(decl).forEach(({ node: declarator, names: [name], fn }, index) => {
+          if (name !== undefined && fn !== null) out.push(arrowSignatureFor(name, index === 0 ? decl : declarator, fn, docHost, root, src));
+        });
         break;
       }
       case 'interface_declaration':
@@ -763,9 +833,10 @@ export function extractSignatures(tree: Tree, src: string): ExtractedSignature[]
         }
         break;
       }
+      case 'class':
       case 'class_declaration':
       case 'abstract_class_declaration': {
-        const className = decl.childForFieldName('name')?.text;
+        const className = unnamed?.name ?? decl.childForFieldName('name')?.text;
         if (className === undefined) break;
         out.push({
           name: className,
@@ -1279,21 +1350,95 @@ function unwrapAmbient(node: SyntaxNode): SyntaxNode {
 
 /**
  * The name of the declaration a file exports as its default: the one written
- * after `export default`, or the identifier in `export default name;`. Null
- * when the file has no default export, or exports an expression or an unnamed
- * function or class. `export { name as default }` is a local alias and is not
+ * after `export default`, the identifier in `export default name;`, or what an
+ * unnamed function or class is called. Null when the file has no default
+ * export, or exports another expression. `export { name as default }` is a local alias and is not
  * read here.
  */
-function defaultExportName(topLevel: readonly SyntaxNode[]): string | null {
+function defaultExportName(topLevel: readonly SyntaxNode[], filePath: string): string | null {
   for (const node of topLevel) {
     if (nodeType(node) !== 'export_statement') continue;
     if (!nodeChildren(node).some((child) => nodeType(child) === 'default')) continue;
     const declared = getWrappedDeclaration(node)?.childForFieldName('name')?.text;
     if (declared !== undefined) return declared;
     const value = node.childForFieldName('value');
-    return value !== null && nodeType(value) === 'identifier' ? value.text : null;
+    if (value !== null && nodeType(value) === 'identifier') return value.text;
+    const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+    return unnamed === null || unnamed.kind === 'value' ? null : unnamed.name;
   }
   return null;
+}
+
+/** A default export that has no name of its own (D360). */
+interface UnnamedDefault {
+  /** The function, class or value, out of any brackets around it. */
+  readonly value: SyntaxNode;
+  readonly name: string;
+  /** A function and a class have a symbol. Any other value is a block, as a constant is. */
+  readonly kind: 'function' | 'class' | 'value';
+}
+
+/**
+ * What `statement` exports as the default under no name: a function or class
+ * written without one, or a value that is no name of the file
+ * (`defineConfig({…})`, `export = {…}`). It is called after the file.
+ *
+ * It is called `default` where the file's name would be taken for something
+ * else: a name the file declares or imports, or, with a dot in it
+ * (`cat.service`), the member of a class. No declaration can be called that.
+ */
+function unnamedDefaultOf(statement: SyntaxNode, topLevel: readonly SyntaxNode[], filePath: string): UnnamedDefault | null {
+  if (nodeType(statement) !== 'export_statement' || getWrappedDeclaration(statement) !== null) return null;
+  if (!nodeChildren(statement).some((child) => nodeType(child) === 'default' || nodeType(child) === '=')) return null;
+  let value = nodeNamedChildren(statement).find((child) => nodeType(child) !== 'comment' && nodeType(child) !== 'decorator');
+  while (value !== undefined && nodeType(value) === 'parenthesized_expression') {
+    value = nodeNamedChildren(value).find((child) => nodeType(child) !== 'comment');
+  }
+  if (value === undefined || nodeType(value) === 'identifier') return null;
+  const fileName = basename(filePath, extname(filePath));
+  const isTaken = fileName.includes('.') || namesInFileScope(topLevel).has(fileName);
+  const kind = isFunctionValue(value) ? 'function' : nodeType(value) === 'class' ? 'class' : 'value';
+  return { value, name: isTaken ? 'default' : fileName, kind };
+}
+
+/** Every name declared or imported at the top of a file. */
+function namesInFileScope(topLevel: readonly SyntaxNode[]): ReadonlySet<string> {
+  const names = new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]);
+  for (const node of topLevel) {
+    const declaration = topLevelDeclaration(node);
+    if (declaration === null) continue;
+    for (const name of declaredNames(declaration)) names.add(name);
+  }
+  return names;
+}
+
+/** The names a declaration declares: several for `const a = 1, { b, c: d } = x`, and one or none for any other. */
+function declaredNames(declaration: SyntaxNode): readonly string[] {
+  if (isVariableDeclaration(declaration)) return declaratorsOf(declaration).flatMap(({ names }) => names);
+  const name = getDeclName(declaration);
+  return name === null ? [] : [name];
+}
+
+function isVariableDeclaration(node: SyntaxNode): boolean {
+  return nodeType(node) === 'lexical_declaration' || nodeType(node) === 'variable_declaration';
+}
+
+interface Declarator {
+  readonly node: SyntaxNode;
+  readonly names: readonly string[];
+  /** The function the declarator's one name is, when its value is one. */
+  readonly fn: SyntaxNode | null;
+}
+
+function declaratorsOf(declaration: SyntaxNode): readonly Declarator[] {
+  return nodeNamedChildren(declaration)
+    .filter((child) => nodeType(child) === 'variable_declarator')
+    .map((node) => {
+      const target = node.childForFieldName('name');
+      const value = node.childForFieldName('value');
+      const isOneName = target !== null && nodeType(target) === 'identifier';
+      return { node, names: target === null ? [] : namesBoundBy(target), fn: isOneName && isFunctionValue(value) ? value : null };
+    });
 }
 
 /** The declaration a top-level node holds, under `export`, `declare`, both or neither. */
@@ -1538,11 +1683,7 @@ function getDeclName(node: SyntaxNode): string | null {
     return node.childForFieldName('name')?.text ?? null;
   }
 
-  if (t === 'lexical_declaration' || t === 'variable_declaration') {
-    const declarator = findChildByType(node, 'variable_declarator');
-    if (declarator === null) return null;
-    return declarator.childForFieldName('name')?.text ?? null;
-  }
+  if (isVariableDeclaration(node)) return declaratorsOf(node)[0]?.names[0] ?? null;
 
   return null;
 }
@@ -1848,8 +1989,7 @@ export function extractEdges(
     if (nodeType(node) === 'import_statement') continue;
     const decl = topLevelDeclaration(node);
     if (decl === null) continue;
-    const name = getDeclName(decl);
-    if (name !== null) sameFileNames.push(name);
+    sameFileNames.push(...declaredNames(decl));
   }
 
   const seedFileScope = (env: LocalTypeEnvironment): void => {
@@ -1875,7 +2015,16 @@ export function extractEdges(
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
     if (declNode === null) {
-      if (nodeType(node) !== 'import_statement') emitTopLevelCalls(node);
+      const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+      const body = unnamed?.value.childForFieldName('body') ?? null;
+      if (unnamed?.kind === 'class') {
+        emitClassEdges(unnamed.value, edges, seedFileScope, lines, onCallSite, isJavaScript, unnamed.name);
+      } else if (unnamed?.kind === 'function' && body !== null) {
+        const params = unnamed.value.childForFieldName('parameters') ?? unnamed.value.childForFieldName('parameter');
+        emitCallEdges(unnamed.name, nodeStartLine(unnamed.value), params, body, edges, seedFileScope, lines, [], onCallSite);
+      } else if (nodeType(node) !== 'import_statement') {
+        emitTopLevelCalls(node);
+      }
       continue;
     }
     const t = nodeType(declNode);
@@ -1892,19 +2041,19 @@ export function extractEdges(
       if (name !== null && body !== null) {
         emitCallEdges(name, nodeStartLine(declNode), declNode.childForFieldName('parameters'), body, edges, seedFileScope, lines, [], onCallSite);
       }
-    } else if (t === 'lexical_declaration' || t === 'variable_declaration') {
-      const declarator = findChildByType(declNode, 'variable_declarator');
-      const value = declarator?.childForFieldName('value') ?? null;
-      const name = declarator?.childForFieldName('name')?.text ?? null;
-      if (name !== null && value !== null && isFunctionValue(value)) {
-        const body = value.childForFieldName('body');
-        if (body !== null) {
-          const params = value.childForFieldName('parameters') ?? value.childForFieldName('parameter');
-          emitCallEdges(name, nodeStartLine(declNode), params, body, edges, seedFileScope, lines, [], onCallSite);
+    } else if (isVariableDeclaration(declNode)) {
+      const declarators = declaratorsOf(declNode);
+      if (declarators.every(({ fn }) => fn === null)) emitTopLevelCalls(declNode);
+      else declarators.forEach(({ node: declarator, names: [name], fn }, index) => {
+        if (fn === null || name === undefined) {
+          emitTopLevelCalls(declarator);
+          return;
         }
-      } else {
-        emitTopLevelCalls(declNode);
-      }
+        const body = fn.childForFieldName('body');
+        // The line its row is stored with: the statement's for the first name.
+        const line = nodeStartLine(index === 0 ? declNode : declarator);
+        if (body !== null) emitCallEdges(name, line, fn.childForFieldName('parameters') ?? fn.childForFieldName('parameter'), body, edges, seedFileScope, lines, [], onCallSite);
+      });
     } else {
       emitTopLevelCalls(declNode);
     }
@@ -1990,8 +2139,9 @@ function emitClassEdges(
   lines: readonly string[],
   onCallSite?: (outcome: CallSiteOutcome) => void,
   isJavaScript = false,
+  defaultName: string | null = null,
 ): void {
-  const className = classNode.childForFieldName('name')?.text ?? null;
+  const className = defaultName ?? classNode.childForFieldName('name')?.text ?? null;
   if (className === null) return;
   const classLine = nodeStartLine(classNode);
 
@@ -2077,6 +2227,12 @@ function emitClassEdges(
         // A static field's initializer has the class for its `this`, as a static method has.
         emitCallEdges(className, classLine, null, value, edges, seedFileScope, lines, classScopeBindings, onCallSite, isStaticMember(member), fieldSources, fieldLiterals);
       }
+      continue;
+    }
+    if (mt === 'class_static_block') {
+      // It runs as the class is made and has no name: its calls are the class's, as a static field's are (D381).
+      const block = findChildByType(member, 'statement_block');
+      if (block !== null) emitCallEdges(className, classLine, null, block, edges, seedFileScope, lines, classScopeBindings, onCallSite, true, fieldSources, fieldLiterals);
       continue;
     }
     if (!isMethodMember(member, bodyNode)) continue;
@@ -3136,6 +3292,28 @@ function withOwnName(params: Set<string>, bodyNode: SyntaxNode): Set<string> {
   return ownName === undefined ? params : new Set([...params, ownName]);
 }
 
+/** The names exported by the other blocks of the namespace `block` is one of. One in another file is not seen. */
+function exportedByOtherBlocks(block: SyntaxNode): readonly string[] {
+  const name = block.childForFieldName('name')?.text;
+  let statement = block;
+  while (statement.parent !== null && NAMESPACE_WRAPPERS.has(nodeType(statement.parent))) statement = statement.parent;
+  return nodeNamedChildren(statement.parent ?? statement)
+    .map((sibling) => {
+      let inner = sibling;
+      for (let held = nodeNamedChildren(inner)[0]; held !== undefined && NAMESPACE_WRAPPERS.has(nodeType(inner)); held = nodeNamedChildren(inner)[0]) inner = held;
+      return inner;
+    })
+    .filter((sibling) => (nodeType(sibling) === 'internal_module' || nodeType(sibling) === 'module') && sibling !== block && sibling.childForFieldName('name')?.text === name)
+    .flatMap((sibling) => nodeNamedChildren(sibling.childForFieldName('body') ?? sibling))
+    .filter((child) => nodeType(child) === 'export_statement')
+    .flatMap((child) => {
+      const declared = getWrappedDeclaration(child);
+      return declared === null ? [] : declaredNames(declared);
+    });
+}
+
+const NAMESPACE_WRAPPERS: ReadonlySet<string> = new Set(['export_statement', 'expression_statement', 'ambient_declaration']);
+
 /** The nodes that bound a `let`, a `const`, a function or a class declared directly in them. */
 const BLOCK_SCOPE_TYPES = new Set(['statement_block', 'switch_body', 'for_statement', 'for_in_statement', 'catch_clause']);
 
@@ -3210,6 +3388,11 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
       const bindsAnElement = isOf && (kind === 'const' || kind === 'let') && left !== null && nodeType(left) === 'identifier' && right !== null;
       if (bindsAnElement) declare(left, node, null, new Map(), right, ownThis, true);
       else declare(left, kind === 'var' ? fn : node);
+    }
+    if (t === 'internal_module' || t === 'module') {
+      const body = node.childForFieldName('body');
+      // What another block of the namespace exports is in scope in this one (D372).
+      if (body !== null) for (const name of exportedByOtherBlocks(node)) found.push({ name, scope: body, isNestedParam: false, constructed: null, imported: null });
     }
     if (t === 'catch_clause') declare(node.childForFieldName('parameter'), node);
     // The grammar has no `using` declaration, and reads `using x = v` as an
@@ -4303,14 +4486,15 @@ const DEFAULTED_PATTERN_TYPES = new Set(['assignment_pattern', 'object_assignmen
 
 /**
  * Every name a binding pattern binds (`x`, `{ a, b: c }`, `[d, ...e]`). A
- * default value (`{ a = make() }`) is an expression, and no name in it is
- * bound.
+ * default value (`{ a = make() }`) and a computed key (`{ [key]: a }`) are
+ * expressions, and no name in them is bound.
  */
 function namesBoundBy(pattern: SyntaxNode): string[] {
   const bound: string[] = [];
   const visit = (node: SyntaxNode): void => {
     const nt = nodeType(node);
     if (nt === 'identifier' || nt === 'shorthand_property_identifier_pattern') bound.push(node.text);
+    if (nt === 'computed_property_name') return;
     if (DEFAULTED_PATTERN_TYPES.has(nt)) {
       const left = node.childForFieldName('left');
       if (left !== null) visit(left);
@@ -4837,7 +5021,8 @@ function castTypeName(node: SyntaxNode): string | null {
   if (nodeType(node) !== 'as_expression') return null;
   const type = nodeNamedChildren(node)[nodeNamedChildren(node).length - 1];
   if (type === undefined || nodeType(type) !== 'type_identifier') return null;
-  return UNCASTABLE_TYPES.has(type.text) ? null : type.text;
+  // A type parameter, or a type a block around declares, is not the file's of that name (D373).
+  return UNCASTABLE_TYPES.has(type.text) || instanceNameOf(type, false) === null ? null : type.text;
 }
 
 /** The names a cast to them says nothing about what the value is a member of. */
@@ -5849,17 +6034,10 @@ function emitModuleAugmentations(topLevel: readonly SyntaxNode[], edges: EdgeRec
 /**
  * Extract all identifier tokens from chunk content for `identifier_fts`.
  * Returns a whitespace-separated, deduplicated list of identifier strings.
- * Uses a word-boundary regex — sufficient for the unicode61 tokeniser's
- * identifier-boundary separators.
+ * The unicode61 tokeniser takes `$` for a separator, so `a$` is found as `a`.
  */
 export function extractIdentifiers(content: string): string {
-  const re = /\b[A-Za-z_$][A-Za-z0-9_$]*\b/g;
-  const seen = new Set<string>();
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) {
-    seen.add(m[0]);
-  }
-  return [...seen].join(' ');
+  return [...new Set(identifiersIn(content))].join(' ');
 }
 
 /**

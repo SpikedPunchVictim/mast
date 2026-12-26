@@ -903,6 +903,7 @@ async function runIndexCounted(
           ctime: stamp.ctime,
           size: result.size,
           contentHash: result.contentHash,
+          partlyRead: result.partlyRead,
           chunks: result.chunks,
           imports: result.imports,
           symbols: result.symbols,

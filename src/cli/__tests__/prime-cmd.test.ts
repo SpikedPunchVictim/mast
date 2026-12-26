@@ -26,6 +26,7 @@ const fresh: StatusReport = {
   parse_errors: 0,
   write_errors: 0,
   pending_edge_repairs: 0,
+  partly_read_files: { count: 0, paths: [] },
   index_fresh: true,
   freshness_cause: null,
 };
@@ -66,6 +67,7 @@ const uninitialised: StatusReport = {
   parse_errors: null,
   write_errors: null,
   pending_edge_repairs: null,
+  partly_read_files: null,
   index_fresh: false,
   freshness_cause: 'not_initialised',
 };

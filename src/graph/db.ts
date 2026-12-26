@@ -33,6 +33,8 @@ interface FilesTable {
   readonly size: ColumnType<number | null, number | null | undefined, number | null>;
   /** Git blob id of the bytes this row was made from. */
   readonly content_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  /** 1 when the parser could not read part of the file, and declarations may be missing (D381). */
+  readonly partly_read: ColumnType<number | null, number | null | undefined, number | null>;
   /**
    * Inclusive bounds of the contiguous `identifier_fts` rowid block this file
    * owns: `0` and `-1` when the file has no rows there (markdown never has),
@@ -472,7 +474,8 @@ CREATE TABLE IF NOT EXISTS files (
   written_by   TEXT,
   ctime        REAL,
   size         INTEGER,
-  content_hash TEXT
+  content_hash TEXT,
+  partly_read  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -953,6 +956,7 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
     ['ctime', 'ALTER TABLE files ADD COLUMN ctime REAL'],
     ['size', 'ALTER TABLE files ADD COLUMN size INTEGER'],
     ['content_hash', 'ALTER TABLE files ADD COLUMN content_hash TEXT'],
+    ['partly_read', 'ALTER TABLE files ADD COLUMN partly_read INTEGER'],
   ] as const) {
     if (!fileColumns.has(name)) sqlite.exec(ddl);
   }

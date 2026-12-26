@@ -1,3 +1,5 @@
+import { listExports, type ExportList } from './export-list.js';
+import { mayHaveLooseBodies } from './unreadable-code.js';
 import { extname } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 import { parseSource } from './parser.js';
@@ -178,8 +180,29 @@ export function extractFileSignatures(absPath: string): readonly ExtractedSignat
   try {
     const src = readFileSync(absPath, 'utf-8');
     const tree = parseSource(src, extension);
-    return extractSignatures(tree, src);
+    return extractSignatures(tree, src, absPath);
   } catch {
     return [];
+  }
+}
+
+/** What a file exports, as it is on disk. */
+export interface FileExports extends ExportList {
+  readonly signatures: readonly ExtractedSignature[];
+  /** @see {@link FileExtraction.partlyRead} */
+  readonly partlyRead: boolean;
+}
+
+/** Nothing for a file that is not TypeScript or JavaScript, or cannot be read. */
+export function readFileExports(absPath: string): FileExports {
+  const nothing: FileExports = { signatures: [], listed: [], stars: [], partlyRead: false };
+  const extension = extname(absPath);
+  if (!(EXT_TO_EXTRACTOR.get(extension) instanceof TypeScriptExtractor)) return nothing;
+  try {
+    const src = readFileSync(absPath, 'utf-8');
+    const tree = parseSource(src, extension);
+    return { ...listExports(tree), signatures: extractSignatures(tree, src, absPath), partlyRead: mayHaveLooseBodies(tree) };
+  } catch {
+    return nothing;
   }
 }
