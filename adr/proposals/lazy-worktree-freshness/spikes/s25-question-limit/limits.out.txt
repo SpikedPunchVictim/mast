@@ -1,0 +1,72 @@
+== limit 700 run 1 ExtUri.extname load 19.28 19.49 18.59
+edited    2060 ms  ExtUri.extname: 15 of 48 callers, says 25 files wait
+edited   11983 ms  ExtUri.basename: 474 of 474 callers, says 7 files wait
+undone    4145 ms  ExtUri.extname: 15 of 48 callers, says 25 files wait
+undone   16617 ms  ExtUri.basename: 474 of 474 callers, says 8 files wait
+server memory 74 MB
+== limit 700 run 1 ExtUri.joinPath load 17.52 19.00 18.48
+edited    4606 ms  ExtUri.joinPath: 89 of 410 callers, says 167 files wait
+edited    2025 ms  ExtUri.basename: 474 of 474 callers, says 140 files wait
+undone    4597 ms  ExtUri.joinPath: 89 of 410 callers, says 167 files wait
+undone    3035 ms  ExtUri.basename: 474 of 474 callers, says 140 files wait
+server memory 206 MB
+== limit 2000 run 1 ExtUri.extname load 19.48 19.29 18.64
+edited    6092 ms  ExtUri.extname: 48 of 48 callers
+edited     760 ms  ExtUri.basename: 474 of 474 callers
+undone    3812 ms  ExtUri.extname: 48 of 48 callers
+undone     856 ms  ExtUri.basename: 474 of 474 callers
+server memory 304 MB
+== limit 2000 run 1 ExtUri.joinPath load 17.21 18.75 18.47
+edited    6453 ms  ExtUri.joinPath: 167 of 410 callers, says 119 files wait
+edited    8477 ms  ExtUri.basename: 474 of 474 callers, says 51 files wait
+undone    6492 ms  ExtUri.joinPath: 167 of 410 callers, says 119 files wait
+undone    6569 ms  ExtUri.basename: 474 of 474 callers, says 65 files wait
+server memory 160 MB
+== limit 4000 run 1 ExtUri.extname load 12.40 17.06 17.86
+edited    5036 ms  ExtUri.extname: 48 of 48 callers
+edited     432 ms  ExtUri.basename: 474 of 474 callers
+undone    3151 ms  ExtUri.extname: 48 of 48 callers
+undone     646 ms  ExtUri.basename: 474 of 474 callers
+server memory 319 MB
+== limit 4000 run 1 ExtUri.joinPath load 11.29 16.43 17.61
+edited    8241 ms  ExtUri.joinPath: 275 of 410 callers, says 56 files wait
+edited    6064 ms  ExtUri.basename: 474 of 474 callers, says 16 files wait
+undone    7213 ms  ExtUri.joinPath: 211 of 410 callers, says 92 files wait
+undone    9366 ms  ExtUri.basename: 474 of 474 callers, says 34 files wait
+server memory 286 MB
+== limit 4000 run 2 ExtUri.extname load 17.74 17.25 17.83
+edited    5811 ms  ExtUri.extname: 48 of 48 callers
+edited     559 ms  ExtUri.basename: 474 of 474 callers
+undone    3741 ms  ExtUri.extname: 48 of 48 callers
+undone     814 ms  ExtUri.basename: 474 of 474 callers
+server memory 274 MB
+== limit 4000 run 2 ExtUri.joinPath load 17.22 17.15 17.77
+edited   12982 ms  ExtUri.joinPath: 197 of 410 callers, says 104 files wait
+edited   17081 ms  ExtUri.basename: 474 of 474 callers, says 51 files wait
+undone   14937 ms  ExtUri.joinPath: 197 of 410 callers, says 104 files wait
+undone   15358 ms  ExtUri.basename: 474 of 474 callers, says 51 files wait
+server memory 198 MB
+== limit 2000 run 2 ExtUri.extname load 19.83 17.60 17.83
+edited    4840 ms  ExtUri.extname: 48 of 48 callers
+edited     463 ms  ExtUri.basename: 474 of 474 callers
+undone    2830 ms  ExtUri.extname: 48 of 48 callers
+undone     788 ms  ExtUri.basename: 474 of 474 callers
+server memory 328 MB
+== limit 2000 run 2 ExtUri.joinPath load 19.54 17.76 17.88
+edited    6035 ms  ExtUri.joinPath: 144 of 410 callers, says 135 files wait
+edited    6652 ms  ExtUri.basename: 474 of 474 callers, says 77 files wait
+undone    8693 ms  ExtUri.joinPath: 211 of 410 callers, says 92 files wait
+undone    8855 ms  ExtUri.basename: 474 of 474 callers, says 28 files wait
+server memory 230 MB
+== limit 700 run 2 ExtUri.extname load 15.66 17.04 17.61
+edited    4873 ms  ExtUri.extname: 15 of 48 callers, says 25 files wait
+edited    9273 ms  ExtUri.basename: 474 of 474 callers, says 7 files wait
+undone    2416 ms  ExtUri.extname: 25 of 48 callers, says 17 files wait
+undone    3476 ms  ExtUri.basename: 474 of 474 callers
+server memory 230 MB
+== limit 700 run 2 ExtUri.joinPath load 20.81 18.18 18.00
+edited    4409 ms  ExtUri.joinPath: 108 of 410 callers, says 151 files wait
+edited    1573 ms  ExtUri.basename: 474 of 474 callers, says 125 files wait
+undone    3582 ms  ExtUri.joinPath: 108 of 410 callers, says 151 files wait
+undone    1666 ms  ExtUri.basename: 474 of 474 callers, says 117 files wait
+server memory 236 MB

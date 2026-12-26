@@ -56,8 +56,8 @@ describe('controlling doc chunks in mast_search', () => {
     expect(await paths({ language: 'markdown' })).toEqual(['NOTES.md']);
   });
 
-  it("chunk_type 'doc' is a post-filter: it can return fewer than limit where language 'markdown' does not", async () => {
-    expect(await paths({ chunk_type: 'doc', limit: 1 })).toEqual([]);
+  it("chunk_type 'doc' finds docs behind better matches in code, as language 'markdown' does", async () => {
+    expect(await paths({ chunk_type: 'doc', limit: 1 })).toEqual(['NOTES.md']);
     expect(await paths({ language: 'markdown', limit: 1 })).toEqual(['NOTES.md']);
   });
 });

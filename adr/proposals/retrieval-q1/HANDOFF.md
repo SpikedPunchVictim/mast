@@ -288,7 +288,7 @@ unblocked). Priorities:
 
 **P0 — staleness honesty gaps (Stage 1, In Progress):**
 - **F14**: `mast_signature` drops the busy flag when the symbol query returns 0 results
-  (`signature.ts:55` vs `:76`) — a stale index reads as "symbol doesn't exist". Small. —
+  (`signature.ts` vs `:76`) — a stale index reads as "symbol doesn't exist". Small. —
   **DONE 2026-08-07**
 - **F7**: staleness stat-and-flag for `mast_search` / `mast_implementors`. —
   **DONE 2026-08-07**
@@ -298,7 +298,7 @@ unblocked). Priorities:
   plan before designing. — **DONE 2026-08-07**
 
 **P0-adjacent — scale write correctness (Stage 4.5 S1, added 2026-08-07):** batch
-`replaceChunksForFile`'s single multi-row INSERT (`sqliteChunkStore.ts:82`) —
+`replaceChunksForFile`'s single multi-row INSERT (`sqliteChunkStore.ts`) —
 SQLite's 32,766-parameter ceiling silently caps a file at ~2,979 chunks for
 orchestration that gates on exit code only. — **DONE 2026-08-07**
 
@@ -606,7 +606,7 @@ multi-seed T1 sensitivity.
 ## 5. Known defects — fix before any repeat, do not grade around them
 
 - **Harvester/prompt mismatch (confirmed, `eval/ab-agent-prompt.md`).** The agent prompt asks
-  agents to "find the code this describes"; `ab-build-tasks.mjs:88-104` grades against the
+  agents to "find the code this describes"; `ab-build-tasks.mjs` grades against the
   *first uniquely-resolving backticked identifier* — a symbol the line *mentions*, not the
   one it is *about*. This made T01/T04/T06 false failures. Align one to the other and
   pre-register a referent-ambiguity rule. (`b = c = 0` is unaffected — both arms gave
@@ -616,9 +616,9 @@ multi-seed T1 sensitivity.
   AMENDMENT 3; implement Wilcoxon before reusing the scorer.
 - **McNemar:** the registration's worked example is one-sided, the implementation two-sided.
   Moot at b = c = 0; fix the registration text before the next run.
-- **`hybrid.ts:55`** defaults `chunkStore` to the RETIRED Lance chunk table. Any new caller
+- **`hybrid.ts`** defaults `chunkStore` to the RETIRED Lance chunk table. Any new caller
   omitting it gets zero results with no error. Always pass it explicitly.
-- **`hybrid.ts:102-104`** swallows embedder failure and silently returns `mode: "lexical"`.
+- **`hybrid.ts`** swallows embedder failure and silently returns `mode: "lexical"`.
   Any hybrid-arm harness must assert `mode` per call or it can decay mid-experiment.
 - **`runSelfCheck` (Q1/SCALE instrument) under-counts its own mismatch tally** — it excludes
   reconstruction failures and mode-integrity failures from the count it reports. Gate 2's
@@ -634,7 +634,7 @@ multi-seed T1 sensitivity.
   default; it was copied into `eval/results/` by hand for the committed record. Any script
   that imports `RESULTS_DIR` from `paths.mjs` needs its output copied in the same way, or the
   gate evidence silently lives outside the repo.
-- **`sqliteChunkStore.replaceChunksForFile` (`src/store/sqliteChunkStore.ts:55-70`) issues one
+- **`sqliteChunkStore.replaceChunksForFile` (`src/store/sqliteChunkStore.ts`) issues one
   unbatched multi-row `INSERT`** for all of a file's chunks. At 11 columns/row, SQLite's
   32,766-parameter ceiling caps a single file at ~2,979 chunks; a larger file's insert rolls
   back **entirely** — loud (`write_errors` increments, CLI exit code 1), not silent, but
@@ -669,7 +669,7 @@ multi-seed T1 sensitivity.
   §5 class "the summary field and the data disagree".
 - **`declex-score.mjs` omits the registered esc-arm harm contrast from its output** — it emits
   only fire rates + a match-count distribution for the escape sweep (`computeEscapeCapSweep`,
-  `declex-score.mjs:488-507`), not the registration's promised "reported descriptively in its
+  `declex-score.mjs`), not the registration's promised "reported descriptively in its
   place" harm contrast for when both off-strata are HARM-NULL. The adversarial results review
   computed it by hand with the registered per-query block bootstrap — every cell came back
   harmful (see §2 item 6, caveat i). **Fix the scorer to emit this contrast natively before

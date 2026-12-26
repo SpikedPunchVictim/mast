@@ -1,0 +1,5 @@
+== n8n, one edited file, all repairs done
+packages/cli/src/commands/start.ts  files: 1 indexed, 13984 skipped  chunks: +14 -13  duration: 676ms
+packages/cli/src/services/user.service.ts  files: 1 indexed, 13984 skipped  chunks: +16 -15  duration: 920ms  re_resolved: 14
+packages/workflow/src/interfaces.ts  files: 1 indexed, 13984 skipped  chunks: +534 -533  duration: 23054ms  re_resolved: 3079
+nothing changed  files: 0 indexed, 13985 skipped  chunks: +0 -0  duration: 543ms

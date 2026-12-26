@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { z, ZodError, type ZodRawShape } from 'zod';
+import { z, ZodError } from 'zod';
 import type { Command } from 'commander';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { seedFromMainCheckout } from '../store/seed.js';
 import { resolveConfig, type ResolvedConfig } from '../store/config.js';
-import { runIndex, type IndexResult } from '../indexer/index.js';
+import { runIndex, BUILD_COMMIT_AFTER_MS, type IndexResult } from '../indexer/index.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+import { holdToolCalls, writeHeldToolCalls } from '../telemetry/metrics.js';
 import type { AppContext } from '../mcp/context.js';
 import { registerAllTools } from '../mcp/register-tools.js';
+import { createCaptureServer } from '../mcp/capture-server.js';
 
 /**
  * D0 (IMPLEMENTATION_PLAN.md "Stage 4: Determinism, hygiene, and the
@@ -24,40 +26,6 @@ import { registerAllTools } from '../mcp/register-tools.js';
  * exit 1, distinct from a tool-internal error propagating unchanged.
  */
 export class QueryError extends Error {}
-
-// The one shape every `registerXTool(server, ctx)` handler in src/mcp/tools/
-// *.ts actually returns — verified by direct inspection of all 11 call sites.
-type ToolResult = { readonly content: readonly [{ readonly type: 'text'; readonly text: string }] };
-type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
-
-interface CapturedTool {
-  readonly schemaShape: ZodRawShape;
-  readonly handler: ToolHandler;
-}
-
-/**
- * Structural stand-in for `McpServer` that records each tool's zod schema
- * shape and handler instead of opening a real MCP transport.
- *
- * `registerAllTools` only ever calls the 4-argument
- * `tool(name, description, schemaShape, handler)` overload — every
- * `registerXTool` in `mcp/tools/*.ts` uses exactly this call shape, and
- * `mcp/tools/__tests__/tools.test.ts`'s `createMockServer` already narrows
- * the same way to unit-test handlers without a transport. `as unknown as
- * McpServer` is the one pre-approved narrowing for this file (task brief,
- * "Capture-server dispatch") — `capture` is not, and never claims to be, a
- * real `McpServer`; it implements only the single method every register
- * function calls.
- */
-function createCaptureServer(): { readonly server: McpServer; readonly tools: ReadonlyMap<string, CapturedTool> } {
-  const tools = new Map<string, CapturedTool>();
-  const capture = {
-    tool(name: string, _description: string, schemaShape: ZodRawShape, handler: ToolHandler): void {
-      tools.set(name, { schemaShape, handler });
-    },
-  };
-  return { server: capture as unknown as McpServer, tools };
-}
 
 /**
  * Every tool name the MCP surface registers, sorted.
@@ -121,6 +89,21 @@ export interface RunQueryOptions {
 }
 
 /**
+ * Gives a new worktree its index the way `mast serve` does: a copy of the main
+ * checkout's, then the files that differ. Returns false, having written nothing,
+ * when there is nothing to copy: a full index can take minutes, and starting one
+ * is `mast index`'s to do, not a search's.
+ */
+async function startFromMainCheckout(config: ResolvedConfig, options: RunQueryOptions): Promise<boolean> {
+  if (!seedFromMainCheckout(config)) return false;
+  const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+  warn('[mast] new worktree: copied the index of the main checkout, now bringing it up to date');
+  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
+  await reindex(config);
+  return true;
+}
+
+/**
  * Dispatch a single CLI query through the exact registered MCP tool handler
  * and return its serialized response text — byte-identical to what an MCP
  * client would receive for the same tool + args.
@@ -143,7 +126,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
   // read semantics) is explicitly out of scope; this is only a guard against
   // openDatabase's own create-on-open side effect.
   const graphDbPath = join(config.resolved_state_dir, 'graph.db');
-  if (!existsSync(graphDbPath)) {
+  if (!existsSync(graphDbPath) && !(await startFromMainCheckout(config, options))) {
     throw new QueryError(
       `no index found at ${config.resolved_state_dir}; run \`mast init\` / \`mast index\` first`,
     );
@@ -157,7 +140,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
   // refreshes.
   if (options.reindex === true) {
     const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
-    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true }));
+    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
     try {
       const result = await reindex(config);
       warn(
@@ -166,8 +149,8 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
         `-${String(result.chunksRemoved)} chunks (${String(result.durationMs)} ms)`,
       );
     } catch (err) {
-      // Never fatal. `runIndex` takes `structure.lock`, and `mast serve` now
-      // watches by default, so losing the race to a concurrent writer is an
+      // Never fatal. `runIndex` takes `structure.lock`, and a running
+      // `mast serve` takes it too, so losing the race to a concurrent writer is an
       // ordinary outcome. Failing the query over a refresh that did not happen
       // would be a worse answer than a slightly stale one — but staying silent
       // about it would be worse than both, because the caller asked for fresh.
@@ -191,6 +174,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
     // there is no long-lived MCP connection to key session-scoped telemetry
     // (mast_efficiency's "session" scope) to.
     const ctx: AppContext = { db, chunkStore, config, sessionId: randomUUID() };
+    holdToolCalls(db);
 
     const { server, tools } = createCaptureServer();
     registerAllTools(server, ctx);
@@ -216,6 +200,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
     }
 
     const result = await tool.handler(validatedArgs);
+    await writeHeldToolCalls(db);
     return result.content[0].text;
   } finally {
     await db.destroy();

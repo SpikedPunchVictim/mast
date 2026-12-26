@@ -9,6 +9,7 @@ The core design principle: **return exactly the code an assistant needs, nothing
 ## Contents
 
 - [Why MAST?](#why-mast)
+- [Benchmarks](#benchmarks)
 - [Requirements](#requirements)
 - [Install](#install)
 - [Quick Start](#quick-start)
@@ -32,18 +33,96 @@ MAST takes a different approach:
 
 - **AST-level chunking** — every function, class, interface, and type alias is its own chunk. The assistant gets the exact declaration it needs, not the file it happens to live in.
 - **Ranked search** — BM25 (FTS5) handles keyword and identifier queries; a declaration-exact ranker ("ranker D") catches exact-symbol-name queries that BM25's trigram tokenizer can rank inconsistently. Both are fused via Reciprocal Rank Fusion so a chunk that both rankers agree on outranks one that only one of them found.
-- **Structural queries** — "who calls this function?", "what implements this interface?", "what does this file import?" are answered from a pre-built symbol graph, not by grepping source. Answers are instantaneous and structurally correct.
-- **Staleness handling that says what it actually does** — five read tools (`mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact`) re-parse a changed file inline before answering; `mast_search` and `mast_implementors` flag affected results with `stale: true` rather than re-parsing. Both only cover files the index *already knows*: a brand-new file is invisible until a reindex, which is why `mast serve` watches by default and why `mast_search` carries an `unindexed_files` warning when it does not.
+- **Structural queries** — "who calls this function?", "what implements this interface?", "what does this file import?" are answered from a pre-built symbol graph, not by grepping source. A typical answer takes a fraction of a second, even on millions of lines ([Benchmarks](#benchmarks)).
+- **Staleness handling that says what it actually does** — five read tools (`mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact`) re-parse a changed file inline before answering; `mast_search` and `mast_implementors` flag affected results with `stale: true` rather than re-parsing. Both only cover files the index *already knows*: a brand-new file is invisible until a reindex, which is why `mast serve` compares the files on disk with the index at each question (or watches them), and why `mast_search` carries an `unindexed_files` warning when the index is behind.
 - **Token accounting** — every tool response includes `_stats` with the token count returned and the counterfactual "what would a naive full-file read have cost?", giving a concrete measure of efficiency over time.
+
+---
+
+## Benchmarks
+
+Three open-source repositories, indexed whole and then asked questions through a real `mast serve`,
+the way an AI assistant asks them.
+
+| | [nest](https://github.com/nestjs/nest) | [n8n](https://github.com/n8n-io/n8n) | [VS Code](https://github.com/microsoft/vscode) |
+|---|---:|---:|---:|
+| Lines of TypeScript and JavaScript | 56,896 | 1,889,905 | **3,627,506** |
+| Code files | 1,291 | 13,460 | 11,508 |
+| Symbols | 4,533 | 51,060 | 189,279 |
+| Call links (who calls what) | 4,218 | 68,735 | **356,911** |
+| All links, with `extends`, `implements` and the rest | 7,464 | 97,170 | 500,685 |
+| Imports | 3,681 | 52,100 | 128,838 |
+
+**Indexing**
+
+| | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Full index | 2.0 s | 34 s | 1 min 50 s |
+| Incremental, nothing changed | 0.37 s | 0.69 s | 0.57 s |
+| Peak memory, full index | 515 MB | 1.1 GB | 2.1 GB |
+| Index on disk | 15 MB | 355 MB | 1.1 GB |
+
+**What an assistant waits for an answer, and the tokens it saves.** Times are the median and 95th
+percentile of 50 questions, and each includes checking the whole repository for changed files first.
+Tokens saved are against reading in full every file the answer refers to, for nest / n8n / VS Code.
+That is the most an assistant would read without mast, so the real saving is smaller.
+
+| | nest | n8n | VS Code | Tokens saved, up to |
+|---|---:|---:|---:|---:|
+| Who calls this? (`mast_callers`) | 18 / 23 ms | 196 / 270 ms | 188 / 368 ms | 92% / 97% / **99%** |
+| Show its signature (`mast_signature`) | 20 / 30 ms | 198 / 235 ms | 178 / 286 ms | 88% / 88% / **99%** |
+| What implements this? (`mast_implementors`) | 17 / 22 ms | 193 / 214 ms | 162 / 260 ms | 89% / 96% / 97% |
+| What does this file export? (`mast_exports`) | 18 / 24 ms | 198 / 232 ms | 189 / 344 ms | 95% / 85% / 93% |
+| Search by name (`mast_search`) | 24 / 33 ms | 223 / 278 ms | 291 / 428 ms | 71% / 82% / 87% |
+| Search by words (`mast_search`) | 22 / 26 ms | 252 / 287 ms | 239 / 325 ms | 75% / 83% / 96% |
+| **All 300 questions** | | | | **80% / 86% / 94%** |
+
+On VS Code those 300 answers came to 961,992 tokens, against 15,405,843 for the files.
+
+**Straight after an edit.** A search for what was just added found it all 30 times. The median and
+slowest of 10 were 58 / 89 ms on nest, 502 / 589 ms on n8n and 542 / 759 ms on VS Code. "Who calls
+this?" can take longer, because links have to be brought up to date first. After
+adding a function to a VS Code file that 1,120 others use, and one to a second file, it took about 2.2 s and
+the answer was complete. If the edit changes or removes something other files can use, those files have
+to be linked again, and an answer given before that is done can be incomplete. mast reports how many files are left with
+the answer, and links them in the background.
+
+**Tokens for one answer**, against reading those files in full.
+
+| Average per question | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Who calls this? | 432 against 5,175 | 345 against 11,412 | **355 against 53,767** |
+| Show its signature | 205 against 1,752 | 365 against 2,988 | 275 against 23,431 |
+| Search by name | 2,250 against 7,858 | 3,392 against 18,872 | 12,756 against 95,658 |
+
+**Accuracy, checked against the TypeScript compiler.** On VS Code's main project (11,417 files),
+99.9% of the 350,952 call links that could be judged are right (271 are wrong), and mast finds 92.5%
+of the calls the compiler does. On n8n's `cli` package (1,758 files) none of 23,664 is wrong, and it
+finds 96.3%. Not counted: calls in files where mast has no entry for the top-level code (17,278 on
+VS Code), and calls whose target is not a plain name or property (12,607).
+
+**Conditions.** Measured on 2026-12-26 with 1.0.0, on an Apple M2 Pro
+(12 cores, 16 GB) with Node 24.18, at nest `c3bc75c97`, n8n `9d9e9bf97e` and VS Code `f02500e8909`.
+Index times are the median of three runs. Other programs were using 1 to 4 of the 12 cores, the most during
+VS Code. The accuracy figures, and the 2.2 s for "who calls this?" after an edit, are from separate, earlier
+runs on pre-release code. Lines include blanks and comments. The raw results are in
+`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-26/`. To measure a repository of your own,
+from a built checkout of mast:
+
+```bash
+node eval-suite/benchmark.mjs /path/to/git/checkout --name my-repo
+```
 
 ---
 
 ## Requirements
 
 - **Node.js ≥ 22** (this repo pins the version it develops against in `.nvmrc`)
-- **A C++ toolchain**, for the two native modules (`better-sqlite3`, `tree-sitter`).
-  Prebuilt binaries cover most platforms; when none matches your Node ABI, `node-gyp`
-  builds from source and needs:
+- **A C++ toolchain on Linux on ARM**, such as Docker on an Apple silicon Mac: the `linux-arm64` binary that
+  `tree-sitter-typescript` and `tree-sitter-javascript` ship is an Intel one, so they are compiled at install.
+  With pnpm, add `--allow-build=tree-sitter-typescript --allow-build=tree-sitter-javascript` there. The image
+  `node:24` has what is needed; `node:24-slim` does not. Prebuilt binaries cover macOS and Linux on
+  Intel. Where none matches your platform or Node version, `node-gyp` builds from source and needs:
   - **macOS** — `xcode-select --install`
   - **Debian/Ubuntu** — `sudo apt install build-essential python3`
   - **Windows** — install the "Desktop development with C++" workload from Visual Studio
@@ -59,14 +138,21 @@ As a dev dependency of the project you want to index — recommended, because th
 is then pinned in your lockfile alongside everything else:
 
 ```bash
-pnpm add -D @spikedpunch/mast     # or: npm i -D / yarn add -D
+npm i -D @spikedpunch/mast
+pnpm add -D --allow-build=better-sqlite3 @spikedpunch/mast
 ```
 
 Or globally, if you want one `mast` across many checkouts:
 
 ```bash
-pnpm add -g @spikedpunch/mast
+npm i -g @spikedpunch/mast
+pnpm add -g --allow-build=better-sqlite3 @spikedpunch/mast
 ```
+
+mast's database library, `better-sqlite3`, fetches its binary in an install script. pnpm 10 and later skip such
+scripts unless you allow them, and mast cannot start without that one. pnpm also names four other packages whose
+scripts it skipped, and `pnpm add -D` then exits 1. mast is installed and works: those four come with their
+binaries for common platforms. `pnpm approve-builds` settles them.
 
 Verify:
 
@@ -180,28 +266,50 @@ claude mcp add mast -- mast serve
 Add `--scope project` to write `.mcp.json` into the repository so your team picks it up
 from the checkout.
 
-To prime the agent at session start and remind it before a search: `mast setup claude`.
+`mast setup claude` does the same with a fixed version that needs no install, and adds hooks that prime
+the agent at session start and remind it before a search.
 
 ### Git worktrees
 
-A committed `.mcp.json` is used in every worktree of the repository, so it should start a
-`mast` that every worktree can find. **Install mast globally** and use `"command": "mast"`.
-A path into `node_modules` (`node node_modules/@spikedpunch/mast/dist/cli/index.js serve`)
-fails in a new worktree until its dependencies are installed, and that session gets no mast
-tools. Keep `--state-dir` relative (or leave it out), so each worktree gets its own index.
-In a worktree the server builds that index but does not watch for changes; call
-`mast_reindex` after creating or renaming files there.
+Set up once, in the main checkout. Every worktree made afterwards needs nothing:
+
+```bash
+npx -y @spikedpunch/mast@1.0.0 setup claude   # writes .mcp.json
+git add .mcp.json && git commit -m "Add mast"
+npx -y @spikedpunch/mast@1.0.0 index          # new worktrees start from a copy of this index
+```
+
+Claude Code reads the committed `.mcp.json` in every worktree, and asks once before it starts a
+server from it:
 
 ```json
 {
   "mcpServers": {
-    "mast": { "type": "stdio", "command": "mast", "args": ["serve"] }
+    "mast": { "type": "stdio", "command": "npx", "args": ["-y", "@spikedpunch/mast@1.0.0", "serve"] }
   }
 }
 ```
 
-A subagent that Claude Code runs in a worktree still talks to its parent session's server,
-which indexes the parent's checkout.
+- **Nothing has to be installed.** The first start downloads that version, and later ones use npm's
+  cache. Answers take as long as with an installed mast.
+- **Starting is slower.** `npx` took 0.7 to 0.9 s here, and 5 to 8 s with many global npm packages. It
+  also stays running beside mast, which added 150 to 300 MB. If that matters, install mast globally
+  (`npm install -g @spikedpunch/mast`) and use `"command": "mast"` with `"args": ["serve"]`.
+- **Avoid a path into `node_modules`.** It fails in a new worktree until its dependencies are installed,
+  and that session gets no mast tools.
+- **Leave out `--state-dir`, or keep it relative,** so each worktree gets its own index.
+
+A new worktree starts from a copy of the main checkout's index, so only the files that differ are
+parsed. That happens at the agent's first question or the first `mast search`, whichever comes first.
+Nothing is watched: each question first compares the files on disk with the index and brings in what
+changed. To have the index ready when `git worktree add` finishes, install mast and run
+`mast install-hooks` once.
+
+**One server answers for every worktree.** A subagent that Claude Code runs in a worktree talks to
+its parent session's server. Every tool takes an optional `root`: pass the worktree's path and the
+answer comes from that worktree's own index. Without it the answer is about the checkout the server
+was started in. A path in another repository is refused. `mast_status` reports the checkout it
+answered for as `project_root`.
 
 ### Claude Desktop
 
@@ -286,8 +394,8 @@ others Zed reads): `mast setup zed`.
 
 ### Any other MCP client
 
-Run `mast serve` over stdio from the project root. It advertises eleven tools — ten that
-read and `mast_reindex`, which writes — and needs no arguments beyond `serve`.
+Run `mast serve` over stdio from the project root. It advertises every
+tool under [MCP Tool Reference](#mcp-tool-reference), all of which read except `mast_reindex`, and needs no arguments beyond `serve`.
 
 ### Tell the assistant how to use it
 
@@ -356,7 +464,9 @@ it on the next `serve` or `index`, and says so in one line. Until then `mast sea
 another version wrote. Usage metrics are kept. An index built by a *newer* MAST is never
 emptied: the older one stops and says to upgrade. Nothing is lost that cannot be rebuilt,
 but on a large monorepo the rebuild is minutes, and it is better known in advance than
-discovered as an unexplained stall.
+discovered as an unexplained stall. Running `mast index` once, before you open an agent
+session, is the quickest way through it: a server that rebuilds saves each file by itself, so
+that it can answer meanwhile.
 
 If mast's hooks, rules files or skill blocks are installed in the project (or hook files
 under your home directory), the report ends with an "After upgrading" block listing the
@@ -400,17 +510,16 @@ JavaScript only. A symbol defined in Python, Go, Java, or Rust is absent from th
 which looks exactly like absent from the repository. Treat an empty result as "MAST did
 not find it", never as "it does not exist" — `mast skill` says this to the model too.
 
-**Add `.mast/` to `.gitignore`.** It is derived state, it is large, and it is
-machine-specific — on a 14k-file monorepo it is around 420 MB, almost all of it `graph.db`.
-Ignore the whole directory, including `.mast/config.json`: that file is a *resolved*
-snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
-nothing on anyone else's machine. The file meant to be committed is `mast.config.json` at
+**Git ignores `.mast/` by itself.** mast puts a `.gitignore` in it, because it is derived state,
+it is large, and it is machine-specific — on n8n, a 14k-file monorepo, it is 352 MB, almost all
+of it `graph.db`. Do not commit any of it, including `.mast/config.json`: that file holds
+what `mast init` was told on this machine. The file meant to be committed is `mast.config.json` at
 the project root — see the next paragraph.
 
-**If you move the index, move the ignore rule with it.** `.mast/` is the default location,
-not the only one: a `state_dir` in `mast.config.json`, a `MAST_STATE_DIR` in the
-environment, or a `--state-dir` flag all put the index somewhere else, and a `.gitignore`
-naming `.mast/` then protects nothing.
+**If you move the index into a directory that already exists, ignore it yourself.** A `state_dir`
+in `mast.config.json`, a `MAST_STATE_DIR` in the environment, or a `--state-dir` flag can all name
+one. mast adds its `.gitignore` only to a directory it makes or one called `.mast`, because
+anywhere else it could hide your own files from git.
 
 **A custom index location is not remembered between runs.** `--state-dir` applies to the
 one command you pass it to. Path settings are deliberately never read back out of a
@@ -431,9 +540,9 @@ Resolution order is `--state-dir` → `MAST_STATE_DIR` → `mast.config.json` �
 `mast status` prints the directory it resolved, and says so plainly when nothing has been
 indexed there.
 
-**Scale.** A cold index of VS Code — 8,653 files, 152,969 chunks — takes about two
-minutes and produces a 794 MB state directory. Incremental reindexing of a changed file
-is milliseconds.
+**Scale.** VS Code, 3.6 million lines, takes just under two minutes to index from nothing and
+1.1 GB on disk. After that only changed files are indexed. See [Benchmarks](#benchmarks).
+
 ## CLI Reference
 
 ### `mast init [path]`
@@ -474,8 +583,8 @@ amortise one over). Without it, a file created since the last index run is invis
 JIT staleness only re-parses files the index already knows. It is opt-in because it adds
 a whole incremental index run to what is otherwise a single query, and it reports what it
 did on **stderr**, so `--json` consumers keep a parseable stdout. A reindex that loses
-`structure.lock` to a concurrent writer — likelier now that `mast serve` watches by
-default — warns and queries the existing index rather than failing the search.
+`structure.lock` to a concurrent writer — a running `mast serve`, for one
+— warns and queries the existing index rather than failing the search.
 
 **Why:** the fastest way to check what the index actually contains, and the same code path
 the MCP `mast_search` tool uses — it dispatches through the registered handler rather than
@@ -499,10 +608,15 @@ Options:
   --checker            Opt-in TypeScript-checker pass: upgrades heuristic potential_matches
                         into verified caller edges (or drops non-call-site noise). Can take
                         minutes on a large monorepo — not part of the default path. Its
-                        results last until the next index run that writes a file.
+                        results last until the next index run that writes a file. Uses
+                        TypeScript 7, installed with mast, whatever version the project has.
+                        There is no fallback to TypeScript 5: the two can answer differently.
 ```
 
-**Why incremental:** The incremental path diffs the current file manifest against stored mtimes. Only stale, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
+`mast index --help` also lists `--phase-timing`, `--cache-size-mib`, `--mmap-size-mib` and
+`--unsafe-skip-fts-deletes`. They are for measuring mast itself; you do not need them.
+
+**Why incremental:** The incremental path diffs the current file manifest against what the last run recorded. Only changed, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
 
 ---
 
@@ -514,19 +628,30 @@ Start the MCP server over stdio.
 Options:
   --state-dir <dir>         State directory
   --no-startup-reindex      Skip the startup staleness check (not recommended)
-  --no-watch                Do not watch source files (batch/container use)
-  --watch                   Watch source files and incrementally reindex on change
-                             (the default; accepted for compatibility)
+  --watch                   Watch source files and incrementally reindex on change;
+                             a question straight after an edit may miss it
+  --no-watch                Do not watch; each question first brings the index up to
+                             date (the default)
 ```
 
-Watching is **on by default**. JIT staleness only re-parses files the index already knows,
-so without a watcher a file created during a session stays invisible to every read tool
-until something reindexes — and nothing does. A watcher failure (EMFILE, permissions) logs
-a warning and the server keeps serving, so the default cannot stop `serve` from starting.
+**Nothing is watched unless you ask.** Each question first compares the files on disk with the
+index and indexes what changed, waiting up to 10 seconds. An answer that could not wait for all of it
+says so in a second text block. So an idle session costs nothing, however many are open.
 
-In a git worktree (`git worktree add`) the watcher is off, even with `--watch`: each
-worktree gets its own index, but a repository runs one watcher, not one per worktree.
-Call `mast_reindex` after creating or renaming files in a worktree.
+- `--watch` turns the file watcher on in the main checkout. In a git worktree (`git worktree add`) it
+  is ignored: a config that passes it is usually committed, and would start one watcher per worktree.
+- Git itself does not have to be installed. Only `respect_gitignore` and `mast install-hooks` need it, and say so.
+- With `--watch`, questions do not wait for the comparison, which takes about 0.15 s on VS Code. In
+  return, for up to about a second after an edit an answer can miss it without saying so. A watcher
+  failure (EMFILE, permissions) logs a warning
+  and the server keeps serving.
+- `--no-watch` together with `--no-startup-reindex` serves the index exactly as it is.
+- A change to `paths` in `tsconfig.json`, or to a workspace package, needs no restart: the files it affects
+  are linked again. If `.mast/` is deleted while the server runs, it makes a new index.
+
+A server that does not watch, started in the main checkout, also indexes the repository's worktrees
+before anyone asks about them: one at a time, pausing while a question is being answered, and only
+those git has touched in the last three days. It looks for new ones every 30 seconds.
 
 The server implements a four-step startup ladder so MCP clients get a usable server in under a second even for large projects. See [Startup Ladder](#startup-ladder) for details.
 
@@ -583,9 +708,10 @@ otherwise would not), a symbolic link (mast does not follow them), a file, or a 
 directory with nothing walked below it.
 
 The `saved config` line appears when `mast init` or `mast serve` has saved a config in the
-state directory. That file supplies every key `mast.config.json` does not set, so an entry
-you delete from `mast.config.json` keeps applying until you set the key explicitly (`[]`
-for none). This is true of `exclude_patterns` and `file_extensions` as well.
+state directory. It holds the settings given to `mast init` or edited into that file, and
+supplies any key `mast.config.json` does not set. A setting you delete from `mast.config.json`
+goes back to its default. A mast before 1.0.0 saved every setting there, so if a deleted one
+still applies, delete `.mast/config.json`.
 
 **Why:** it is how you test a config change before paying for an index run. It calls the
 same walk `mast index` and `mast status` use, so its answer is what would be indexed. A
@@ -606,16 +732,21 @@ Options:
   --rollup                Collapse raw rows older than --keep-days into daily roll-ups
   --vacuum                Delete daily roll-up rows older than --keep-days
   --keep-days <n>         Retention days (default: 7 for rollup, 90 for vacuum)
+  --by-tool               Break down by tool name (always on)
+  --locks                 Show how long index runs held and waited for the lock, by caller
+  --json                  Machine-readable output
   --state-dir <dir>       State directory
 ```
 
-Prints a column-aligned table: tool name, call count, tokens returned, average duration, and efficiency ratio. Use `--rollup` + `--vacuum` periodically to keep the metrics database from growing unbounded.
+Prints a column-aligned table: tool name, call count, tokens returned, average duration, and efficiency ratio. Use `--rollup` + `--vacuum` periodically to keep the metrics database from growing unbounded. Rolled-up days still count in the table; only their percentiles are gone.
 
 ---
 
 ### `mast install-hooks [path]`
 
-Install git `post-commit` / `post-checkout` hooks that run `mast index --incremental` automatically, so the index stays fresh across commits and branch switches without a manual step.
+Install git `post-commit` / `post-checkout` hooks that run `mast index --incremental` automatically, so the index stays fresh across commits and branch switches without a manual step. They serve every worktree of the repository, so `git worktree add` leaves the new one indexed.
+
+A shell hook that is already there is kept, and mast's lines go in above its own. A hook mast cannot safely add to (not a shell script, a link, or not executable) is left as it is, and the command prints the lines to add and exits 1. `core.hooksPath` is followed, and with Husky the hooks go into `.husky/`; a hooks directory outside the repository is refused, because other repositories may use it.
 
 ---
 
@@ -636,7 +767,7 @@ mast query mast_project_skeleton '{}'
 ```
 
 **Why:** the scripting and debugging surface. `mast search` is the readable front door to
-one tool; this reaches all eleven, and returns exactly what an assistant would receive —
+one tool; this reaches every one, and returns exactly what an assistant would receive —
 so a disagreement between what you see and what the model saw is not possible. Naming a
 tool that does not exist lists the ones that do.
 
@@ -725,7 +856,7 @@ before a built-in search, and rules files for harnesses that read them. `<harnes
 
 | harness | project file (default) | `--global` |
 |---|---|---|
-| `claude` | `.claude/settings.json` | `~/.claude/settings.json` |
+| `claude` | `.claude/settings.json` and `.mcp.json` | `~/.claude/settings.json` only |
 | `cursor` | `.cursor/hooks.json` and `.cursor/rules/mast.mdc` | `~/.cursor/hooks.json` only; Cursor has no user-level rules file, and a note says so |
 | `vscode` | `.github/hooks/mast.json` | `~/.copilot/hooks/mast.json` |
 | `windsurf` | `.windsurf/rules/mast.md`, or `.devin/rules/mast.md` if a `.devin` directory exists | refused (exit 1) |
@@ -739,6 +870,11 @@ Options:
   --remove    Remove what mast installed
   --dry-run   Print what would be written, and write nothing
 ```
+
+For `claude`, the project's `.mcp.json` gets a `mast` server that runs this version through `npx`. Other
+servers in the file are kept, and so is a `mast` entry that starts mast some other way. Running the
+command after an upgrade moves the version up, never down. Hooks run `mast` itself, so when `setup` is
+run through `npx` they are left out, with a note, until mast is installed.
 
 `claude` and `cursor` get both hooks (`mast hook <harness> session-start` and
 `mast hook <harness> search`). **`vscode` gets the session primer only:** VS Code ignores hook
@@ -822,11 +958,15 @@ in the ordinary case, so read it, don't test for it.
 |---|---|---|
 | `stale` | per result of `mast_search`, `mast_implementors` | this result's file changed on disk since it was indexed. The content and line numbers shown may be out of date; no re-parse was attempted (see [JIT Staleness Checks](#jit-staleness-checks)) |
 | `file_busy_returning_stale_cache` | `mast_signature`, `mast_callers`, `mast_exports`, `mast_dependencies`, `mast_rename_impact` | a re-parse *was* attempted and lost to a concurrent writer, so the previous chunk was returned. Contended, not wrong by design — retry shortly |
-| `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched |
+| `index_empty` | the empty answer of any of the eight tools that return a result set | nothing is indexed at all. The answer is empty because there was nothing to answer from, not because nothing matched. A note beside the answer says whether to ask again, because this server is building the index, or to call `mast_reindex` |
 | `unindexed_files` | `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` (always); `mast_signature`, `mast_exports`, `mast_dependencies` (on an empty answer only) | this many files exist on disk and are not in the index. The answer was computed over an incomplete corpus — an empty or thin result may mean "not indexed" rather than "not present". The tools that claim an exhaustive set report it even when they found something, because a short list reads exactly like a complete one; the three that answer about one named thing report it only when that thing was not found. The count is re-measured in the background when a call finds it older than 30 seconds, and no call waits for it, so it lags by 30 seconds or more: a file created moments ago is not in it yet, and an absent field means "none measured", not "none". After creating files, call `mast_reindex` |
-| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget). The answer may miss an entry from one of those files. Run `mast_reindex`, then ask again |
+| `empty_because` | every tool that takes a `file_path`, `directory` or `file_pattern`, on an empty answer | the question could not have found anything: no such file, or a pattern that matches none. The text says which; correct it and ask again |
+| `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies`, `mast_signature`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed (a background run stopped at its time budget; the server finishes them between other work). The tool first resolves those that name the symbol you asked about (for a method, also its class, a subclass or a constant it is bound to), or the files whose imports it reads, for up to 2 s. `pending_edge_repairs_naming_symbol` is how many of those are still left: above `0`, the answer may miss an entry. At `0` it can still change, when a waiting file that names none of these links the symbol to another file. Either way ask again in a moment, or run `mast_reindex`. A transitive answer, `mast_dependencies` and `mast_signature` have no such count |
 | `results_truncated` | `mast_signature`, `mast_implementors` | the list was capped at `limit`; the field carries the real, uncapped total |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
+| `answered_for`, `other_declarations` | `mast_callers`, `mast_rename_impact` | several files declare the name and no `file_path` was given: the callers are those of the file in `answered_for`, and the other files are listed with how many callers each has. Ask again with `file_path` for one of them |
+| `no_entry_hint`, `calls_recorded_under` | `mast_callers`, `mast_rename_impact` | mast has no entry for the name, as for a constant that is not a function, so 0 verified callers does not mean unused: `potential_matches` has the places that write it. When the constant is a bound method (`const run = tool.run.bind(tool)`), `calls_recorded_under` names the method to ask for |
+| `unlinked_calls` | `mast_callers`, `mast_rename_impact`, for a `Class.method` | `count` more lines call a method of that name that mast could not link to any declaration, as `raw.save()` where `raw` is `any`. Any of them may be the method you asked about, or one of another class or a library, so 0 verified callers does not mean unused. With 10 or fewer, `places` lists them: read them. With `at_least`, there were too many to read them all |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
 | `truncated` | a `type_context` entry of `mast_signature` | that referenced type's declaration was clipped at 50 lines. The one signal that *is* always present, as a boolean |
 
@@ -894,7 +1034,7 @@ All exported symbols from a single file with type signatures and TSDoc.
 }
 ```
 
-**Returns:** `{ file_path, exports: [{ name, kind, signature, line, doc }], _stats }`.
+**Returns:** `{ file_path, exports: [{ name, kind, signature, line, doc, from? }], exports_all_of?, partly_read?, _stats }`. Names re-exported from another module carry it in `from`. `exports_all_of` lists the modules of `export *`; ask about those files for their names. `partly_read` says that part of the file could not be parsed, so exports may be missing.
 
 **Why:** The natural follow-up to `mast_project_skeleton`. Once an assistant knows which file is relevant, `mast_exports` gives full signatures without the function bodies — enough to understand the public surface of a module without paying for the implementation.
 
@@ -934,7 +1074,7 @@ Who calls a given symbol, split into verified callers (from the symbol graph) an
 }
 ```
 
-**Returns:** `{ verified_callers[], potential_matches[], summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ verified_callers[], potential_matches[], unlinked_calls?, answered_for?, other_declarations?, other_declarations_total?, summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** Impact analysis before a refactor requires knowing who depends on a symbol. Verified callers are graph-resolved (definitive, no false positives from name collisions). Potential matches are identifier-FTS hits where the call wasn't statically resolvable — they may be false positives but are worth reviewing. Separating the two lets the assistant reason about confidence: if `verified_count` is 3 and `potential_count` is 0, the refactor scope is well-understood. If `potential_count` is 15, there's more uncertainty. Running `mast index --checker` upgrades some potential matches to verified edges (or drops non-call-site noise) — the `checker_classified_*` counts report how many, and are 0 when the checker pass has never run.
 
@@ -985,7 +1125,7 @@ Composed refactor checklist for renaming a symbol: declaration sites, verified c
 }
 ```
 
-**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], unlinked_calls?, answered_for?, other_declarations?, other_declarations_total?, summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** A rename touches more than call sites — barrel re-exports (`export { Foo } from './foo'`, possibly aliased) also need updating, and are easy to miss with a plain caller search. `mast_rename_impact` composes `mast_callers`' machinery with barrel-export detection so the assistant gets one checklist instead of three separate queries.
 
@@ -1037,7 +1177,7 @@ Trigger a synchronous reindex from within an MCP session.
 }
 ```
 
-**Returns:** `{ files_indexed, files_skipped, chunks_added, chunks_removed, parse_errors, write_errors, duration_ms }`.
+**Returns:** `{ files_indexed, files_skipped, chunks_added, chunks_removed, parse_errors, write_errors, stale_write_rejections, miscased_imports, pending_edge_repairs, checker_edges_removed, checker_verdicts_removed, duration_ms }`. `stale_write_rejections` counts files another run had already saved in a newer version, which is not a failure. `miscased_imports` counts imports whose path differs from the file's name only in upper or lower case.
 
 **Why:** Long-running editing sessions accumulate staleness — new symbols and files won't be found by `mast_search` until they're indexed (JIT staleness handling keeps *already-indexed* files' line coordinates correct on read, but can't discover a brand-new file or symbol). `mast_reindex` lets the assistant refresh the index on demand — for example, after a large refactor — without leaving the MCP session. The `full` flag is available when incremental state is suspected to be corrupt.
 
@@ -1051,7 +1191,7 @@ Health snapshot of the index.
 // no inputs
 ```
 
-**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors` and `mast_rename_impact` may miss an edge from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
+**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, partly_read_files, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer, project_root, watch_mode, watched_paths, index_mast_version }`. `project_root` is the checkout the answer is about. `watch_mode` is `lazy` (each question checks for changed files first), `watch` (with `--watch`), or null when this server does neither. `index_mast_version` is the mast that built the index. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `partly_read_files` (`{ count, paths }`) are files with code the parser could not read, usually half-written ones: what they declare may be missing. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies` and `mast_signature` may miss a link from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
 
 `index_fresh` is `true` only when the index has been run at least once, `index_schema_version` (the version that built the index) equals `schema_version` (this binary's), `stale_files = 0` and `pending_edge_repairs = 0`. `freshness_cause` is `null` when fresh, and otherwise one of:
 
@@ -1078,7 +1218,7 @@ Token savings report for the current session or all time.
 ```typescript
 {
   scope:          "session" | "global",
-  since_minutes?: number              // global scope: restrict to last N minutes
+  since_minutes?: number              // restrict to the last N minutes
 }
 ```
 
@@ -1092,7 +1232,9 @@ The `counterfactual` field is a human-readable sentence: *"Would have cost ~14,2
 
 ## Configuration
 
-MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)).
+MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file holds only what `mast init` was given or you edited into it, and supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)). A value that cannot work is refused, with the file and the key named.
+
+A running server reads the settings again at each question, so an edit needs no restart. If it was started with `--watch`, it stops watching at the first change of the settings and compares the files on disk at each question from then on.
 
 | Key                       | Default                                                                     | Description                                                                 |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------|
@@ -1100,6 +1242,7 @@ MAST reads configuration from `mast.config.json` in the project root, environmen
 | `file_extensions`          | `.ts,.tsx,.js,.jsx,.md`                                                     | Source file extensions to index                                            |
 | `exclude_patterns`         | `**/node_modules/**`, `**/dist/**`, `**/build/**`, `**/coverage/**`, `**/.next/**`, `**/.turbo/**`, `.mast/**`, `**/*.test.ts`, `**/*.spec.ts` | Glob patterns to skip. A list you set replaces this one, so copy the entries you still want into it. |
 | `include_dot_dirs`         | `[]`                                                                        | Dot directories to walk, as paths relative to the project root. Dot directories are skipped unless named here; see [Using MAST in a monorepo](#using-mast-in-a-monorepo). |
+| `respect_gitignore`        | `false`                                                                     | Leave out the files git ignores. Tracked files are always kept. Off by default, so generated code that is not committed can be searched. |
 | `rrf_k`                    | `60`                                                                        | Reciprocal Rank Fusion constant (higher = flatter ranking)                 |
 | `declaration_exact_ranker` | `true`                                                                      | Fuse ranker D (declaration-exact match) into `mast_search`. Set `false` to restore BM25-only ranking without a code change. |
 | `chunk_split_threshold`    | `100`                                                                       | Lines above which a declaration is split into overlapping sub-chunks       |
@@ -1163,7 +1306,7 @@ uses is fixed per tool, not decided at runtime:
    immediately** — an unindexed file has no stored mtime to compare against, which is the whole of
    why JIT cannot discover new files.
 2. Calls `stat()` on the file on disk.
-3. If the disk mtime is newer, acquires the `structure.lock` and re-parses the file immediately,
+3. If the disk mtime is different, acquires the `structure.lock` and re-parses the file immediately,
    on the request path — the answer waits for it.
 
 If the lock is held by a concurrent writer the previous chunk is returned with
@@ -1179,7 +1322,8 @@ is expected to re-read or call a re-parsing tool.
 
 Both mechanisms only ever touch files the index **already knows**. Neither can discover a file that
 was never indexed, so a file created during a session is invisible to every read tool until
-something reindexes it — which is why `mast serve` watches by default, and why every
+something reindexes it — which is why `mast serve` compares the disk with the index at each
+question, or watches it, and why every
 primary-result tool reports `unindexed_files` when the index is nonetheless behind.
 
 ### Startup Ladder
@@ -1190,7 +1334,7 @@ primary-result tool reports `unindexed_files` when the index is nonetheless behi
 Step 1  Bootstrap state directory; copy Docker seed layer if present;
         best-effort remove orphaned pre-vector-store state              < 500ms
 Step 2  Schema version check; open SQLite                               < 1s
-Step 3  Register all 11 MCP tools; open stdio transport                 < 500ms
+Step 3  Register the MCP tools; open stdio transport                    < 500ms
 Step 4  Background incremental reindex                                  async
 ```
 
@@ -1198,11 +1342,24 @@ All tools are ready to serve as soon as Step 3 completes — there is no reduced
 
 ### Concurrency Model
 
-One advisory lock coordinates concurrent writers:
+Three locks and one SQLite rule keep several `mast` processes on one index from damaging it:
 
-- **`structure.lock`** — held by `runIndex` and JIT re-parses. Prevents two writers from modifying the SQLite graph simultaneously.
+- **The writer lease** (`writer`) — held by one `mast serve` per state directory for as long
+  as it runs, or only for its startup work if it does not watch. The holder runs the startup
+  reindex and the file watcher; the other servers answer every read tool and try for the
+  lease every 5 seconds, so one of them takes over when the holder ends (ADR 021).
+- **The `run` lock** — held for one whole index run, from whichever process. A second `mast index`,
+  or a server that has files to index, waits until the first has ended. A question to that server
+  waits 10 seconds at most, then is answered with a note that it may miss recent changes.
+- **The `structure` lock** — held for one batch of writes at a time by an index run, from
+  whichever process, and for up to about a second by a server that resolves files left waiting
+  after a change. It stops two of them changing the graph at once.
+- **A query-time refresh of one changed file takes none of them.** It writes that file in one
+  short SQLite transaction. If the database stays busy it gives up, and the answer comes from
+  the stored rows with `file_busy_returning_stale_cache: true`.
 
-The lock uses `proper-lockfile` (POSIX advisory locks via a `.lock` marker file). A 10-second stale lock timeout prevents a crashed process from blocking the system indefinitely. Read tools never acquire a write lock — they may see a briefly inconsistent state during a concurrent reindex, and return `file_busy_returning_stale_cache: true` in that case.
+All three use `proper-lockfile`. One that a crashed process left behind counts as free after
+10 seconds.
 
 ### Storage Layout
 
@@ -1211,8 +1368,9 @@ The lock uses `proper-lockfile` (POSIX advisory locks via a `.lock` marker file)
   graph.db              SQLite — symbols, edges, imports, chunks, FTS5 tables, metrics
   file_manifest.json    mtime snapshot from the last index run
   index.json            schema version, file count, chunk count, last_indexed
-  config.json           resolved config written at init/serve time
-  structure              lock marker (proper-lockfile target)
+  config.json           settings given to `mast init` or edited here
+  structure              marker for the `structure` lock
+  writer                 marker for the writer lease
 ```
 
 ---

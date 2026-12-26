@@ -1,6 +1,8 @@
 import Sqlite from 'better-sqlite3';
 import { join } from 'node:path';
 import { Kysely, SqliteDialect, sql } from 'kysely';
+import { UserError } from '../user-error.js';
+import { withCachedStatements } from './statement-cache.js';
 import type { ColumnType, Generated } from 'kysely';
 
 // ---------------------------------------------------------------------------
@@ -15,7 +17,7 @@ type BoolCol = ColumnType<number, 0 | 1, 0 | 1>;
 
 /**
  * One end of the rowid block a file's rows occupy in an FTS5 virtual table
- * (see {@link FilesTable.chunk_fts_lo}). Nullable, and optional on insert, so
+ * (see {@link FilesTable.ident_fts_lo}). Nullable, and optional on insert, so
  * that a row written before this column existed reads back as SQL NULL. A file
  * that produced no rows is not NULL: it records the empty range `lo 0, hi -1`,
  * because a delete that finds NULL scans the whole table (D082).
@@ -27,11 +29,18 @@ interface FilesTable {
   readonly path: string;
   readonly language: string;
   readonly mtime: number;
+  /** Null when it was too recent to trust: the next check compares the content. */
+  readonly ctime: ColumnType<number | null, number | null | undefined, number | null>;
+  readonly size: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Git blob id of the bytes this row was made from. */
+  readonly content_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  /** 1 when the parser could not read part of the file, and declarations may be missing (D381). */
+  readonly partly_read: ColumnType<number | null, number | null | undefined, number | null>;
   /**
-   * Inclusive bounds of the contiguous `chunk_fts` rowid block this file owns:
-   * `0` and `-1` when the file has no rows there, NULL when the row was
-   * written before Stage 4.6 added the column (or before D082's fix, for a
-   * file with no rows).
+   * Inclusive bounds of the contiguous `identifier_fts` rowid block this file
+   * owns: `0` and `-1` when the file has no rows there (markdown never has),
+   * NULL when the row was written before Stage 4.6 added the column (or before
+   * D082's fix, for a file with no rows).
    *
    * This exists because FTS5 cannot answer `WHERE file_path = ?` with anything
    * but a full table scan — `xBestIndex` refuses equality constraints on
@@ -39,17 +48,8 @@ interface FilesTable {
    * file (measured: 3.0 ms at T1 rising to 151.6 ms at T9, exponent 1.32).
    * A rowid is the one column FTS5 *will* seek on, so recording the block
    * turns that delete into O(rows-in-this-file). See `populate.ts`
-   * `deleteFtsRowidBlock` for why the deletes are issued one rowid at a time
+   * `deleteIdentifierBlock` for why the deletes are issued one rowid at a time
    * rather than as a single `BETWEEN` range.
-   */
-  readonly chunk_fts_lo: FtsRowidCol;
-  /** Upper bound of the `chunk_fts` block — see {@link FilesTable.chunk_fts_lo}. */
-  readonly chunk_fts_hi: FtsRowidCol;
-  /**
-   * Bounds of the `identifier_fts` block. Tracked separately from the
-   * `chunk_fts` block because the two tables receive different row counts for
-   * the same file: markdown chunks produce no identifier rows at all
-   * (measured across the E1 ladder — FINDINGS.md §1.4).
    */
   readonly ident_fts_lo: FtsRowidCol;
   /** Upper bound of the `identifier_fts` block — see {@link FilesTable.ident_fts_lo}. */
@@ -215,11 +215,13 @@ interface ConstantTypesTable {
  * A name that a `declare module '<specifier>' { … }` block in `file_id`
  * declares, with the file the specifier resolves to. The names are those of
  * the classes, interfaces and functions it adds members or overloads to, which
- * the module's own file does not list. A specifier that resolves to no
- * indexed file has no row: nothing in the index can read the name.
+ * the module's own file does not list. A specifier that leads to no file has an
+ * empty `module_path`: the run that adds the file finds the block by its row (D354).
  */
 interface ModuleAugmentationsTable {
   readonly file_id: number;
+  /** As written. Empty in an index older than schema 1.7.0. */
+  readonly module: string;
   readonly module_path: string;
   readonly name: string;
 }
@@ -238,6 +240,8 @@ interface ChainReadsTable {
  */
 interface EdgeRepairPendingTable {
   readonly file_id: number;
+  /** 1 for a file that was written before the files importing it were looked for (D327). */
+  readonly unannounced: ColumnType<number, 0 | 1 | undefined, 0 | 1>;
 }
 
 /**
@@ -367,10 +371,12 @@ interface MetricsDailyTable {
  * (`graph/populate.ts`'s `populateFile`), closing the two-store consistency
  * seam the spike deliberately left open (`store/sqliteChunkStore.ts`'s
  * original SPIKE comment). Column set mirrors `LanceStore`'s chunk schema
- * (`store/lance.ts:12-26`) so every consumer's `ChunkRecord` shape is
+ * (`store/lance.ts`, since deleted) so every consumer's `ChunkRecord` shape is
  * unchanged by the store swap.
  */
 interface ChunksTable {
+  /** What `chunk_fts` finds the row by. Declared, so that nothing renumbers it. */
+  readonly id: Generated<number>;
   readonly chunk_id: string;
   readonly file_path: string;
   readonly start_line: number;
@@ -387,16 +393,11 @@ interface ChunksTable {
 /**
  * FTS5 virtual table for BM25 full-text search over chunk content.
  *
- * `content` is the full-text indexed column (trigram tokeniser).
- * All other columns are UNINDEXED — stored but not full-text indexed.
- * `file_path` enables filtered deletes and upserts without a LIKE prefix hack.
+ * `content` is the full-text indexed column (trigram tokeniser). Every column is
+ * read from the `chunks` row whose `id` is this row's `rowid`; the index holds
+ * no copy. Never written to by name: `CHUNK_SEARCH_TRIGGERS` does it.
  */
 interface ChunkFtsTable {
-  /**
-   * FTS5's implicit rowid, surfaced so `populate.ts` can assign it explicitly
-   * rather than let SQLite pick. Optional on insert — every writer other than
-   * the block allocator lets SQLite assign as before.
-   */
   readonly rowid: ColumnType<number, number | undefined, number>;
   readonly content: string;
   readonly symbol_name: string | null;
@@ -418,6 +419,12 @@ interface IdentifierFtsTable {
   readonly file_path: string;
 }
 
+/** What other files can see of each file (see `graph/file-face.ts`). No row for a file an older mast indexed. */
+export interface FileFacesTable {
+  readonly file_id: number;
+  readonly face: string;
+}
+
 // ---------------------------------------------------------------------------
 // Database interface — maps table names to their row types
 // ---------------------------------------------------------------------------
@@ -434,6 +441,7 @@ export interface MastDatabase {
   readonly bound_constants: BoundConstantsTable;
   readonly module_augmentations: ModuleAugmentationsTable;
   readonly chain_reads: ChainReadsTable;
+  readonly file_faces: FileFacesTable;
   readonly edge_repair_pending: EdgeRepairPendingTable;
   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
   readonly reexport_aliases: ReexportAliasesTable;
@@ -462,11 +470,13 @@ CREATE TABLE IF NOT EXISTS files (
   path         TEXT NOT NULL UNIQUE,
   language     TEXT NOT NULL,
   mtime        REAL NOT NULL,
-  chunk_fts_lo INTEGER,
-  chunk_fts_hi INTEGER,
   ident_fts_lo INTEGER,
   ident_fts_hi INTEGER,
-  written_by   TEXT
+  written_by   TEXT,
+  ctime        REAL,
+  size         INTEGER,
+  content_hash TEXT,
+  partly_read  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -549,11 +559,17 @@ CREATE INDEX IF NOT EXISTS idx_bound_constants_name ON bound_constants(name);
 
 CREATE TABLE IF NOT EXISTS module_augmentations (
   file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module       TEXT NOT NULL,
   module_path  TEXT NOT NULL,
   name         TEXT NOT NULL,
-  PRIMARY KEY (module_path, name, file_id)
+  PRIMARY KEY (file_id, module, name)
 );
-CREATE INDEX IF NOT EXISTS idx_module_augmentations_file ON module_augmentations(file_id);
+CREATE INDEX IF NOT EXISTS idx_module_augmentations_module ON module_augmentations(module_path, name);
+
+CREATE TABLE IF NOT EXISTS file_faces (
+  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  face     TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS chain_reads (
   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
@@ -563,7 +579,8 @@ CREATE TABLE IF NOT EXISTS chain_reads (
 CREATE INDEX IF NOT EXISTS idx_chain_reads_to ON chain_reads(to_id);
 
 CREATE TABLE IF NOT EXISTS edge_repair_pending (
-  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE
+  file_id      INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  unannounced  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS star_reexport_unresolved (
@@ -590,7 +607,8 @@ CREATE TABLE IF NOT EXISTS imports (
 );
 
 CREATE TABLE IF NOT EXISTS chunks (
-  chunk_id      TEXT PRIMARY KEY,
+  id            INTEGER PRIMARY KEY,
+  chunk_id      TEXT NOT NULL UNIQUE,
   file_path     TEXT NOT NULL,
   start_line    INTEGER NOT NULL,
   end_line      INTEGER NOT NULL,
@@ -604,12 +622,15 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chunks_file_path ON chunks(file_path);
+CREATE INDEX IF NOT EXISTS idx_chunks_symbol_name ON chunks(symbol_name);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
   content,
   symbol_name UNINDEXED,
   chunk_id    UNINDEXED,
   file_path   UNINDEXED,
+  content       = 'chunks',
+  content_rowid = 'id',
   tokenize    = 'trigram'
 );
 
@@ -750,11 +771,93 @@ export function readPragmaValue(
   return value;
 }
 
-export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}): Db {
-  const sqlite = new Sqlite(join(stateDir, 'graph.db'));
+/**
+ * Keeps `chunk_fts` in step with `chunks`, whose text it reads and does not
+ * copy. Triggers, because every way of writing a chunk then does it, and
+ * because FTS5 must be handed the old text of a row that goes: with any other
+ * text it removes the wrong words and reports nothing.
+ */
+const CHUNK_SEARCH_TRIGGERS = `
+CREATE TRIGGER IF NOT EXISTS chunks_after_insert AFTER INSERT ON chunks BEGIN
+  INSERT INTO chunk_fts (rowid, content, symbol_name, chunk_id, file_path)
+  VALUES (new.id, new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_after_delete AFTER DELETE ON chunks BEGIN
+  INSERT INTO chunk_fts (chunk_fts, rowid, content, symbol_name, chunk_id, file_path)
+  VALUES ('delete', old.id, old.content, old.symbol_name, old.chunk_id, old.file_path);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_after_update AFTER UPDATE OF id, content ON chunks BEGIN
+  INSERT INTO chunk_fts (chunk_fts, rowid, content, symbol_name, chunk_id, file_path)
+  VALUES ('delete', old.id, old.content, old.symbol_name, old.chunk_id, old.file_path);
+  INSERT INTO chunk_fts (rowid, content, symbol_name, chunk_id, file_path)
+  VALUES (new.id, new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+`;
 
+/**
+ * The same for an index older than schema 1.6.0, whose `chunk_fts` has its own
+ * copy of the text and its own rowids. Such an index is rebuilt by the first
+ * index run or server start, but a CLI read can refresh one file before that.
+ * Temporary, so that an older mast using the same index, which writes both
+ * tables itself, does not write every row twice.
+ */
+const OLD_CHUNK_SEARCH_TRIGGERS = `
+CREATE TEMP TRIGGER old_chunks_after_insert AFTER INSERT ON main.chunks BEGIN
+  INSERT INTO chunk_fts (content, symbol_name, chunk_id, file_path)
+  VALUES (new.content, new.symbol_name, new.chunk_id, new.file_path);
+END;
+CREATE TEMP TRIGGER old_chunks_after_delete AFTER DELETE ON main.chunks BEGIN
+  DELETE FROM chunk_fts WHERE chunk_id = old.chunk_id;
+END;
+`;
+
+const WAL_SWITCH_LIMIT_MS = 5_000;
+
+/**
+ * Switches a new database to WAL, and does nothing to one that is in it already.
+ *
+ * Tried again while another process has the file locked: SQLite does not apply the busy
+ * timeout to this switch, so of several servers that started at once on a new index, one
+ * could end with `database is locked` (D357). Blocks the thread, as SQLite's own wait does.
+ */
+function switchToWal(sqlite: Sqlite.Database): void {
+  const giveUpAt = Date.now() + WAL_SWITCH_LIMIT_MS;
+  for (;;) {
+    try {
+      sqlite.pragma('journal_mode = WAL');
+      return;
+    } catch (err) {
+      const isLocked = err instanceof Sqlite.SqliteError && err.code.startsWith('SQLITE_BUSY');
+      if (!isLocked || Date.now() >= giveUpAt) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
+
+/**
+ * Statements one connection keeps compiled. An index run on a large repository
+ * uses about 150 shapes of query, and several hundred texts once each length of
+ * an `IN (…)` list is counted.
+ */
+const STATEMENTS_KEPT = 256;
+
+export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}): Db {
+  const path = join(stateDir, 'graph.db');
+  const sqlite = new Sqlite(path);
+  try {
+    return connect(sqlite, options);
+  } catch (error) {
+    sqlite.close();
+    const isDamaged = error instanceof Sqlite.SqliteError && /^SQLITE_(NOTADB|CORRUPT)/.test(error.code);
+    if (!isDamaged) throw error;
+    // Not deleted here: another process may have it open, and this is a read for most callers.
+    throw new UserError(`${path} is damaged (${error.message}). Delete it, then run \`mast index\`: it is built from your files`);
+  }
+}
+
+function connect(sqlite: Sqlite.Database, options: OpenDatabaseOptions): Db {
   // WAL + FK must be set on the raw connection before Kysely wraps it.
-  sqlite.pragma('journal_mode = WAL');
+  switchToWal(sqlite);
   sqlite.pragma('foreign_keys = ON');
   // busy_timeout was never set (found during E7, eval/GITNEXUS_COMPARISON.md
   // Stage 1 F11 notes): without it, a statement that hits SQLITE_BUSY (e.g. a
@@ -783,6 +886,9 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
 
   // Apply schema DDL synchronously — safe at startup, idempotent.
   sqlite.exec(SCHEMA_DDL);
+
+  const chunksHaveKey = sqlite.prepare('PRAGMA table_info(chunks)').all().some((c) => (c as { name: string }).name === 'id');
+  sqlite.exec(chunksHaveKey ? CHUNK_SEARCH_TRIGGERS : OLD_CHUNK_SEARCH_TRIGGERS);
 
   // Backward-compatible column additions for the edges table. `CREATE TABLE IF
   // NOT EXISTS` will not add columns to a pre-existing table, so migrate them
@@ -817,6 +923,18 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   // is not rebuilt: its files are filled in as they are next extracted.
   if (!importColumns.has('exported_as')) sqlite.exec('ALTER TABLE imports ADD COLUMN exported_as TEXT');
 
+  // Each edit reads every exported namespace, a few rows of a large table that
+  // takes long to read whole when it is not in memory. Partial, so that no other
+  // query can be led to it and an ordinary insert does not pay.
+  sqlite.exec('CREATE INDEX IF NOT EXISTS idx_imports_exported ON imports(file_id) WHERE exported_as IS NOT NULL');
+
+  // `module_augmentations.module` (schema 1.7.0, D354), for the same reason: a
+  // refresh of one file writes the column.
+  const augmentationColumns = new Set(
+    sqlite.prepare('PRAGMA table_info(module_augmentations)').all().map((c) => (c as { name: string }).name),
+  );
+  if (!augmentationColumns.has('module')) sqlite.exec("ALTER TABLE module_augmentations ADD COLUMN module TEXT NOT NULL DEFAULT ''");
+
   // `symbols.fields` (schema 1.4.0, D115), for the same reason.
   const symbolColumns = new Set(
     sqlite.prepare('PRAGMA table_info(symbols)').all().map((c) => (c as { name: string }).name),
@@ -827,6 +945,13 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   // `symbols.is_default_export` (schema 1.4.0, D148).
   if (!symbolColumns.has('is_default_export')) sqlite.exec('ALTER TABLE symbols ADD COLUMN is_default_export INTEGER');
 
+  // `edge_repair_pending.unannounced` (D327): a list written without it says
+  // nothing about importers, which is what 0 means.
+  const pendingColumns = new Set(
+    sqlite.prepare('PRAGMA table_info(edge_repair_pending)').all().map((c) => (c as { name: string }).name),
+  );
+  if (!pendingColumns.has('unannounced')) sqlite.exec('ALTER TABLE edge_repair_pending ADD COLUMN unannounced INTEGER NOT NULL DEFAULT 0');
+
   // Same additive-migration precedent for the files table's FTS rowid blocks
   // (Stage 4.6). Databases indexed before these columns existed keep working:
   // the columns read back NULL, and `populate.ts` falls back to the old
@@ -835,13 +960,16 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
     sqlite.prepare('PRAGMA table_info(files)').all().map((c) => (c as { name: string }).name),
   );
   for (const [name, ddl] of [
-    ['chunk_fts_lo', 'ALTER TABLE files ADD COLUMN chunk_fts_lo INTEGER'],
-    ['chunk_fts_hi', 'ALTER TABLE files ADD COLUMN chunk_fts_hi INTEGER'],
     ['ident_fts_lo', 'ALTER TABLE files ADD COLUMN ident_fts_lo INTEGER'],
     ['ident_fts_hi', 'ALTER TABLE files ADD COLUMN ident_fts_hi INTEGER'],
     // The schema version that wrote the row (D142). No default: a row from
     // before the column, or from a mast that does not know it, stays NULL.
     ['written_by', 'ALTER TABLE files ADD COLUMN written_by TEXT'],
+    // What the file was when it was read (schema 1.5.0, `store/file-stamp.ts`).
+    ['ctime', 'ALTER TABLE files ADD COLUMN ctime REAL'],
+    ['size', 'ALTER TABLE files ADD COLUMN size INTEGER'],
+    ['content_hash', 'ALTER TABLE files ADD COLUMN content_hash TEXT'],
+    ['partly_read', 'ALTER TABLE files ADD COLUMN partly_read INTEGER'],
   ] as const) {
     if (!fileColumns.has(name)) sqlite.exec(ddl);
   }
@@ -862,7 +990,7 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   }
 
   return new Kysely<MastDatabase>({
-    dialect: new SqliteDialect({ database: sqlite }),
+    dialect: new SqliteDialect({ database: withCachedStatements(sqlite, STATEMENTS_KEPT) }),
   });
 }
 
@@ -914,6 +1042,7 @@ export function clearDerivedTables(
         sqlite.exec(`DROP TABLE IF EXISTS "${name.replaceAll('"', '""')}"`);
       }
       sqlite.exec(SCHEMA_DDL);
+      sqlite.exec(CHUNK_SEARCH_TRIGGERS);
       sqlite.exec('COMMIT');
     } catch (err) {
       if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
@@ -961,6 +1090,8 @@ export const SymbolKind = {
   TYPE:      'type',
   CONST:     'const',
   METHOD:    'method',
+  /** A file's top-level code: the caller of what it calls, and never a name to look up (R-15). */
+  MODULE:    'module',
 } as const;
 
 export type SymbolKind = (typeof SymbolKind)[keyof typeof SymbolKind];

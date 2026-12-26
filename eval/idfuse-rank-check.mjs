@@ -5,7 +5,7 @@
 // run by this session — per the hard constraint, no comparison over the
 // frozen scored query set happens until a later, explicitly-scored phase.
 //
-// Arms (registration table, IMPLEMENTATION_PLAN.md:3008-3013):
+// Arms (registration table, IMPLEMENTATION_PLAN.md):
 //   L       chunk_fts only                              (shipped lexical, RE-RUN in full — no f40f2bf row reuse, AMENDMENT 1 F3)
 //   H       chunk_fts + vectors                          (shipped hybrid, RE-RUN in full)
 //   L+I     chunk_fts + identifier_fts (ranker I)         NEW, decision-bearing (with L)
@@ -88,7 +88,7 @@ const TIERS = ['T1', 'T2', 'T3', 'T4'];
 const ROOT = join(homedir(), '.cache', 'mast-eval');
 
 // PROVENANCE: private helper, not exported by scale-rank-check.mjs
-// (scale-rank-check.mjs:65-67) — replicated verbatim, same pattern as that
+// (scale-rank-check.mjs) — replicated verbatim, same pattern as that
 // file's own `queryAsChunk` replication (its header note, line ~30-34).
 function tierStateDir(tier) {
   return tier === 'T4' ? join(ROOT, 'vscode-state-full') : join(ROOT, `vscode-state-${tier.toLowerCase()}`);
@@ -109,7 +109,7 @@ function tierProjectRoot(tier) {
 
 // PROVENANCE: private helper, replicated verbatim from
 // hybrid.ts's un-exported queryAsChunk (same 10-line data-shaping wrapper the
-// parent's own reconstructPreDedup already replicates, scale-rank-check.mjs:177-183).
+// parent's own reconstructPreDedup already replicates, scale-rank-check.mjs).
 function queryAsChunk(query) {
   return {
     chunk_id: '__query__', file_path: '__query__', start_line: 0, end_line: 0,
@@ -120,7 +120,7 @@ function queryAsChunk(query) {
 
 // ---------------------------------------------------------------------------
 // Arm-aware mode integrity (extends scale-rank-check.mjs's checkModeIntegrity,
-// scale-rank-check.mjs:154-158, to the 3 new arms — cannot reuse it directly:
+// scale-rank-check.mjs, to the 3 new arms — cannot reuse it directly:
 // it throws on any arm outside ['H','L'] and is a committed parent file no
 // modification is permitted to.)
 // ---------------------------------------------------------------------------
@@ -166,15 +166,15 @@ export function validateResultRow(row) {
 // the SAME exported building blocks the parent's reconstructPreDedup uses
 // (searchFts, searchVectors, rrfScore, dedupShellMethodCollisions), with
 // ranker I's map added as a third fusion input. Pool: candidateLimit =
-// limit*4 is computed ONCE (hybrid.ts:59's own convention) and passed
+// limit*4 is computed ONCE (hybrid.ts's own convention) and passed
 // directly to searchVectors AND to searchRankerI (AMENDMENT 1 F8 — both take
 // the caller's already-multiplied limit with no further internal
-// multiplication); chunk_fts additionally doubles internally (fts.ts:92),
+// multiplication); chunk_fts additionally doubles internally (fts.ts),
 // unchanged shipped behaviour.
 // ---------------------------------------------------------------------------
 
 export async function reconstructWithRankerI({ db, lance, chunkStore, embedder, query, limit, arm }) {
-  const candidateLimit = limit * 4; // hybrid.ts:59
+  const candidateLimit = limit * 4; // hybrid.ts
 
   const ftsRows = await searchFts(db, query, { limit: candidateLimit, filePattern: null, language: null });
   const ftsMap = new Map();
@@ -194,7 +194,7 @@ export async function reconstructWithRankerI({ db, lance, chunkStore, embedder, 
         }
       }
     } catch {
-      // Mirrors hybrid.ts:102-104's swallowed embedder failure -> silent
+      // Mirrors hybrid.ts's swallowed embedder failure -> silent
       // fallback to lexical; H+I inherits the same integrity risk H has,
       // which is exactly why mode is asserted per call (checkModeIntegrityIdfuse).
     }
@@ -224,9 +224,9 @@ export async function reconstructWithRankerI({ db, lance, chunkStore, embedder, 
 }
 
 /** Reshape deduped `{chunk, related}` entries (dedupShellMethodCollisions's
- * own return shape, hybrid.ts:246-252) into the SearchResult-like objects
+ * own return shape, hybrid.ts) into the SearchResult-like objects
  * `findRank` (scale-rank-check.mjs) expects — mirrors hybridSearch's own
- * `results` mapping (hybrid.ts:141-160), presentation fields only. */
+ * `results` mapping (hybrid.ts), presentation fields only. */
 function toSearchResults(deduped) {
   return deduped.map(({ chunk, related }) => ({
     file_path: chunk.file_path,
@@ -282,9 +282,9 @@ export async function measureIdfuseCall({ db, lance, chunkStore, embedder, targe
  * Read the raw content at `[startLine, endLine]` (1-indexed, inclusive) from
  * the pinned source checkout — needed to distinguish the declaration's OWN
  * tokens from the context-expansion prefix (`context_lines: 3`,
- * `src/store/config.ts:38`) baked into the chunk's indexed `identifiers` bag.
+ * `src/store/config.ts`) baked into the chunk's indexed `identifiers` bag.
  * Chunk records' own `start_line`/`end_line` are AST boundaries, NOT the
- * expanded region (`src/ast/extractors/typescript.ts:1007-1010`), so this
+ * expanded region (`src/ast/extractors/typescript.ts`), so this
  * slice is strictly narrower than what `identifier_fts` indexed for the chunk.
  */
 function readDeclarationSource(projectRoot, filePath, startLine, endLine) {
@@ -319,7 +319,7 @@ export async function computeF7Diagnostic({ db, target, query, symbolOnly, proje
     .executeTakeFirst();
   if (row === undefined) return empty;
 
-  // unicode61 case-folds at match time (db.ts:286-292) — compare case-insensitively.
+  // unicode61 case-folds at match time (db.ts) — compare case-insensitively.
   const bag = new Set(row.identifiers.split(' ').map((t) => t.toLowerCase()));
   const matched = terms.filter((t) => bag.has(t.toLowerCase()));
   if (matched.length === 0) return empty;
@@ -345,7 +345,7 @@ export async function computeF7Diagnostic({ db, target, query, symbolOnly, proje
 // ---------------------------------------------------------------------------
 
 /** PROVENANCE: private helper, replicated verbatim from scale-rank-check.mjs's
- * un-exported sameOrderedResultsToChunkRecords (scale-rank-check.mjs:344-350). */
+ * un-exported sameOrderedResultsToChunkRecords (scale-rank-check.mjs). */
 function sameOrderedResultsToChunkRecords(searchResults, chunkRecords) {
   if (searchResults.length !== chunkRecords.length) return false;
   for (let i = 0; i < searchResults.length; i++) {

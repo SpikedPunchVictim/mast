@@ -1,3 +1,5 @@
+backend: chokidar
+watched_path_count: 3
 change an existing .ts -> batch
 create a new .ts -> batch
 change the new .ts -> batch

@@ -1,0 +1,6 @@
+# $T/c/n8n  tracked 26341
+Q1 mast walk             13985 files median 159.2 ms, max 166.0 (n=5)
+Q1 git rev-parse HEAD^{tree} median 14.0 ms, max 15.1 (n=5)
+Q1 git status -uall      median 379.3 ms, max 394.0 (n=5)
+Q1 git status -uno       median 178.8 ms, max 204.6 (n=5)
+Q2 walked by mast, not tracked by git 0 []

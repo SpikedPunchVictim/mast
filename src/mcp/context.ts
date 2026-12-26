@@ -1,6 +1,7 @@
 import type { Db } from '../graph/db.js';
 import type { ChunkStore } from '../store/sqliteChunkStore.js';
 import type { ResolvedConfig } from '../store/config.js';
+import type { KeptRecords } from '../indexer/kept-records.js';
 import type { FreshnessProbe } from './freshness-probe.js';
 
 // ---------------------------------------------------------------------------
@@ -40,4 +41,36 @@ export interface AppContext {
    * silence, never as zero.
    */
   readonly freshness?: FreshnessProbe;
+  /** Parsed files the server keeps between edits, shared by all that link files of this index. */
+  readonly keptRecords?: KeptRecords;
+  /** Overrides `WAITING_FILES_BUDGET_MS`; tests hold it at 0 to keep files waiting. */
+  readonly waitingFilesBudgetMs?: number;
+  /**
+   * What this server's file watch holds, for `mast_status` to report (D158).
+   *
+   * Optional, and absent is a real configuration rather than an oversight, on the
+   * same reading as `freshness` above: a one-shot `mast query` holds no watch, and
+   * neither does a server without `--watch`, or
+   * one whose watcher has stopped. Absent means *no watch here*, which
+   * `mast_status` renders as `null` and never as zero.
+   *
+   * A role interface (§4.3) so that `WatchHandle` satisfies it without an adapter
+   * where the watch is held, and so the tool can be tested without a filesystem.
+   */
+  readonly watch?: WatchReport;
+  /** True where each question first brings the index up to date, because nothing watches (ADR 024). */
+  readonly refreshesOnQuery?: boolean;
+}
+
+/**
+ * The part of a watch a reporting surface needs. `mast_status` reads it; nothing
+ * else does.
+ */
+export interface WatchReport {
+  /**
+   * Paths this watch is responsible for, or null when this process holds none —
+   * a watch that has been stopped, or a server that has left. See
+   * `WatchHandle.watchedPathCount` for what the number means.
+   */
+  watchedPathCount(): number | null;
 }

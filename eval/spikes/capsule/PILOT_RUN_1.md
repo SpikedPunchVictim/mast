@@ -108,7 +108,7 @@ telemetry bug — nothing here bears on the instrumentation's correctness either
 
 **Date:** 2026-07-18. One user-approved retry; same arch doc, same kimik27 config, same
 invocation, fresh workspace (so no cache replay — the phase cache is per-build-dir,
-`FileArtifactCache(join(buildDir, "cache"))`, compositionRoot.ts:73). Run 1's workspace
+`FileArtifactCache(join(buildDir, "cache"))`, compositionRoot.ts). Run 1's workspace
 and cache left untouched as evidence.
 
 ## Run 2 parameters (deltas from Run 1 only)
@@ -203,7 +203,7 @@ per-build-dir content-addressed phase cache; toolchain install is skipped
 ("toolchain present").
 
 **Finding — the phase cache does not survive a model switch.** The cache key embeds the
-model id (`orchestrator/src/runPhase.ts:21`:
+model id (`orchestrator/src/runPhase.ts`:
 `sha256(\`${phase.name}@${phase.version}|${modelId}|${stableStringify(input)}\`)`), so
 every kimi-era entry (including the validated decompose, and the `cacheable: true`
 contract/implement tasks) missed, and Sonnet regenerated the design phases from scratch
@@ -369,7 +369,7 @@ attempt 1: fold-runner exited 1: fold-runner: run failed: claude exited 1:
 - The per-build-dir cache holds the completed design phases AND the 11 finished
   interface tasks with workspace-file snapshots (`cache/*:files.json`) — a SAME-model
   re-run into this workspace replays them and continues from the first unfinished
-  contract task. (A model switch would again invalidate everything — runPhase.ts:21.)
+  contract task. (A model switch would again invalidate everything — runPhase.ts.)
 - The failure is environmental ("Unable to connect to API", `api_error_status: null` —
   connection-level, not an HTTP rejection); nothing in fold or the fixes is implicated.
   fold's 3 retry attempts spanned ~15 minutes of the outage before giving up.

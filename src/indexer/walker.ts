@@ -1,17 +1,16 @@
 import fg from 'fast-glob';
-import { statSync } from 'node:fs';
+import { readDiskStamp, type DiskStamp } from '../store/file-stamp.js';
 import { join, resolve } from 'node:path';
 import type { MastConfig } from '../ast/types.js';
 import { stateDirBelowRoot, walkPatterns } from './scope.js';
+import { gitIgnoredFilter } from './git-files.js';
 import { UserError } from '../user-error.js';
 
-export interface FileEntry {
+export interface FileEntry extends DiskStamp {
   /** Absolute path to the file. */
   readonly path: string;
   /** Relative path from project root (used as the stored `file_path`). */
   readonly relativePath: string;
-  /** File mtime in unix seconds. */
-  readonly mtime: number;
 }
 
 /**
@@ -20,6 +19,10 @@ export interface FileEntry {
  * `**`   — matches any sequence including `/`
  * `*`    — matches any sequence not containing `/`
  * `?`    — matches a single non-`/` character
+ * `{a,b}` — matches either, nested or not
+ * A leading `./` is dropped, and a trailing `/` stands for all under it. Every
+ * other character is itself, `[` and `(` too: they are common in the names of
+ * route folders.
  *
  * Lives in the walker (file-discovery domain) because both watch mode and the
  * MCP tools' `file_pattern` filters need the same glob semantics — and because
@@ -36,10 +39,18 @@ export interface FileEntry {
  * regex that matched neither the directory it named nor its contents.
  */
 export function globToRegex(pattern: string): RegExp {
+  return new RegExp(`^${globSource(pattern.replace(/^(?:\.\/)+/, '').replace(/\/$/, '/**'))}$`);
+}
+
+function globSource(pattern: string): string {
   let rx = '';
   let i = 0;
   while (i < pattern.length) {
-    if (pattern.startsWith('**/', i)) {
+    const braces = pattern.startsWith('{', i) ? bracesAt(pattern, i) : null;
+    if (braces !== null) {
+      rx += `(?:${braces.choices.map(globSource).join('|')})`;
+      i = braces.end;
+    } else if (pattern.startsWith('**/', i)) {
       // Optional, so `**\/x` matches a bare `x` at the root — fast-glob's
       // reading of the same pattern.
       rx += '(?:.+/)?';
@@ -58,7 +69,25 @@ export function globToRegex(pattern: string): RegExp {
       i += 1;
     }
   }
-  return new RegExp(`^${rx}$`);
+  return rx;
+}
+
+/** The choices of the `{a,b}` at `start`, and where it ends. Null when it is not closed or has no comma, which is plain text. */
+function bracesAt(pattern: string, start: number): { readonly choices: readonly string[]; readonly end: number } | null {
+  const choices: string[] = [];
+  let depth = 0;
+  let from = start + 1;
+  for (let i = start; i < pattern.length; i += 1) {
+    const char = pattern.charAt(i);
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if ((char === ',' && depth === 1) || depth === 0) {
+      choices.push(pattern.slice(from, i));
+      from = i + 1;
+    }
+    if (depth === 0) return choices.length > 1 ? { choices, end: i + 1 } : null;
+  }
+  return null;
 }
 
 /**
@@ -92,6 +121,19 @@ function unreadableDirectoryError(err: unknown, projectRoot: string): UserError 
  * @throws UserError when a directory in the walk cannot be read.
  */
 export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
+  return [...(await walkWithSettings(config)).files];
+}
+
+export interface ProjectWalk {
+  readonly files: readonly FileEntry[];
+  /** Every tsconfig.json and package.json met on the way, absolute: they decide where imports lead. */
+  readonly settingsFiles: readonly string[];
+}
+
+const isSettingsFile = (path: string): boolean => path.endsWith('/tsconfig.json') || path.endsWith('/package.json');
+
+/** {@link walkProject}, and the files beside the source that say where its imports lead. */
+export async function walkWithSettings(config: MastConfig): Promise<ProjectWalk> {
   // No `dot: true`: a dot directory is walked only when `include_dot_dirs` names
   // it, which `walkPatterns` turns into a pattern of its own (ADR 018).
   const patterns = walkPatterns(config.file_extensions, config.include_dot_dirs);
@@ -101,9 +143,11 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   // `.mast/**`, so one with another name was indexed and then never heard (D076).
   const stateDir = stateDirBelowRoot(config.project_root, resolve(config.project_root, config.state_dir));
 
+  const isGitIgnored = config.respect_gitignore ? await gitIgnoredFilter(config.project_root) : null;
+
   let paths: string[];
   try {
-    paths = await fg(patterns, {
+    paths = await fg([...patterns, '**/{tsconfig,package}.json'], {
       cwd: config.project_root,
       ignore: [
         ...config.exclude_patterns,
@@ -117,17 +161,21 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
     throw unreadableDirectoryError(err, config.project_root) ?? err;
   }
 
+  const settingsFiles = paths.filter(isSettingsFile);
+  paths = paths.filter((path) => !isSettingsFile(path));
+
   const entries: FileEntry[] = [];
   for (const absPath of paths) {
+    const relativePath = absPath
+      .slice(config.project_root.length)
+      .replace(/^\//, '');
+    if (isGitIgnored?.(relativePath) === true) continue;
     try {
-      const stat = statSync(absPath);
-      const relativePath = absPath
-        .slice(config.project_root.length)
-        .replace(/^\//, '');
+      const stamp = readDiskStamp(absPath);
       entries.push({
         path: absPath,
         relativePath,
-        mtime: stat.mtimeMs / 1_000,
+        ...stamp,
       });
     } catch {
       // File disappeared between glob and stat — skip silently.
@@ -137,7 +185,7 @@ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
   // D1: localeCompare is locale-sensitive and would make "deterministic"
   // depend on the host locale — plain code-unit comparison does not.
   entries.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
-  return entries;
+  return { files: entries, settingsFiles };
 }
 
 /**
@@ -173,7 +221,8 @@ export function diffManifest(
     const prevMtime = previousManifest[entry.relativePath];
     if (prevMtime === undefined) {
       added.push(entry);
-    } else if (entry.mtime > prevMtime) {
+    } else if (entry.mtime !== prevMtime) {
+      // Different, not newer: `cp -p`, `mv` and `tar` replace a file under an older mtime (D323).
       stale.push(entry);
     }
   }

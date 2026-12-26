@@ -38,7 +38,7 @@ export const RESULTS_DIR = join(ROOT, 'results');
  * live tree.
  *
  * Why pinned: `chunk_id` is `sha256(file_path + ":" + start_line)`
- * (`ast/types.ts:28`), so ids break on *line drift* — any edit that shifts a
+ * (`ast/types.ts`), so ids break on *line drift* — any edit that shifts a
  * declaration's start line. Pointing at the live, drifting repo (the prior
  * behaviour) silently invalidated every frozen gold target and made
  * cross-time comparison meaningless. See GITNEXUS_COMPARISON.md §14.2.

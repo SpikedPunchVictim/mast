@@ -29,23 +29,23 @@ compares an incremental result with a full index of the same tree. (Counted by g
 Each was opened and read on 2026-10-06.
 
 1. **Keeping symbol ids across a re-write was rejected in June, with the user.**
-   `.history/003-2026-06-02-bug-fixes.md:327-330`; `MAST_SPEC.md` §7.1. The spikes found no
+   `.history/003-2026-06-02-bug-fixes.md`; `MAST_SPEC.md` §7.1. The spikes found no
    need to reopen it (see M2 below).
-2. **Delete-and-replace is the documented model.** `MAST_SPEC.md:2158-2160`. Kept.
-3. **Checker verdicts rely on the cascade.** `src/graph/db.ts:156-166`. Re-run in S0: the
+2. **Delete-and-replace is the documented model.** `MAST_SPEC.md`. Kept.
+3. **Checker verdicts rely on the cascade.** `src/graph/db.ts`. Re-run in S0: the
    verdict an edit deleted was one that had become wrong. Kept: the design below never keeps a
    row across a re-write, so the cascade still clears verdicts.
-4. **Walk order was made repeatable, not irrelevant.** `eval/GITNEXUS_COMPARISON.md:1035-1039`;
-   D003; `MAST_SPEC.md:2198-2200` lists re-exports not resolved at edge time as a resolver gap.
+4. **Walk order was made repeatable, not irrelevant.** `eval/GITNEXUS_COMPARISON.md`;
+   D003; `MAST_SPEC.md` lists re-exports not resolved at edge time as a resolver gap.
    S1 puts a size on it.
 5. **Expanding the write set to importers has a measured bad case.**
-   `eval/GITNEXUS_COMPARISON.md:129-144`: GitNexus pulled 1,028 of 2,030 files into one edit,
+   `eval/GITNEXUS_COMPARISON.md`: GitNexus pulled 1,028 of 2,030 files into one edit,
    23.4 s against mast's 379 ms. S3 reproduces the shape: following barrels by file reaches
    more than 1,000 files for 334 n8n files. The design must not do that.
-6. **Pass 2 is batched under short locks** (F1; `src/indexer/index.ts:555-573`).
-7. **The NULL FTS block was deliberate and is test-pinned** (`src/graph/db.ts:18-20`,
-   `src/graph/__tests__/fts-rowid-block.test.ts:130` and `:161`).
-8. **A new table needs no schema-version bump** (`MAST_SPEC.md:642-653`, `src/graph/db.ts:145-147`).
+6. **Pass 2 is batched under short locks** (F1; `src/indexer/index.ts`).
+7. **The NULL FTS block was deliberate and is test-pinned** (`src/graph/db.ts`,
+   `src/graph/__tests__/fts-rowid-block.test.ts` and `:161`).
+8. **A new table needs no schema-version bump** (`MAST_SPEC.md`, `src/graph/db.ts`).
 
 Items 3, 7 and 8 and ADR 007 were reported by a sweep and not all opened by the author; they
 are to be re-read before the code that depends on them is written.
@@ -132,7 +132,7 @@ Full results: `spikes/sN-*/RESULTS.md`.
    | The edges-phase time, ms/edge, and the post-fix exponent b = 1.0184 | §2.3 | Named re-exports are now resolved to a fixed point before the other edges (S1's own loop needed 3 passes on n8n and a fourth to confirm; the shipped loop was not counted). Cost and scaling of the phase are unmeasured since |
    | vscode: 174,844 edges, 124,878 ms, edges +21.7% against projection | §2.2 | The same two causes |
    | "Incremental re-index is now O(changed file)" | §2.4, and the matching row of §3 | An incremental run now also resolves the files that hold an edge into, or import a changed name from, each changed file. S8: one comment on n8n's package barrel resolves 565 files in 3.3 to 3.6 s. The cost is the changed files plus their dependents, capped at 2 s on background runs only. Separately, the claim did not hold for markdown and chunkless files until M6 (D082) |
-   | E1-SCAN's Gate C, which compares `edge_count` and `potential_call_count` between arms | `eval/e1-scan-score.mjs:26` | Not a published figure, but any E1 instrument re-run against this build is compared with journals written by the old one |
+   | E1-SCAN's Gate C, which compares `edge_count` and `potential_call_count` between arms | `eval/e1-scan-score.mjs` | Not a published figure, but any E1 instrument re-run against this build is compared with journals written by the old one |
 
    Not affected: the 384 ms projection and the 379 ms figure in §2.4 and §3 are records of the
    code before the rowid block, and stay as history. Not checked: whether any §2.5 retrieval
@@ -364,4 +364,4 @@ Each step ends with `pnpm gate`.
 - A third corpus. mast has two star rows and hid D083 completely; n8n is the only corpus with
   barrels.
 - Three reviewer findings were not re-run: the checker's three-line tolerance
-  (`checker-resolver.ts:299`), and two scenarios now listed as rows of T2.
+  (`checker-resolver.ts`), and two scenarios now listed as rows of T2.

@@ -58,6 +58,14 @@ Done.
 
 const extractor = new MarkdownExtractor();
 
+
+/**
+ * A no-break space, written as an escape: the character itself is invisible in a source
+ * file, and `no-irregular-whitespace` refuses one. Which of the two follows a `#` is
+ * exactly what CommonMark's rule and a `\s` disagree about (D230).
+ */
+const NBSP = String.fromCharCode(0xa0);
+
 /** Convenience wrapper with the defaults used by the indexer. */
 function extract(src: string, depth = 2, splitThreshold = 100) {
   return extractor.extractChunks(src, 'doc.md', 1234, splitThreshold, depth);
@@ -138,6 +146,36 @@ describe('MarkdownExtractor', () => {
   it('a --- on line 1 with no closing --- is not front matter', () => {
     const chunks = extract('---\n\n# Title\n\nbody\n');
     expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md', 'doc.md > Title']);
+  });
+
+  // D230: the heading line is CommonMark's, which allows up to three spaces of indent. The
+  // chunker read a `#` at column 0 only, so `  ## Required Changes` — 26 lines in 16 files
+  // of 5,505 across nine corpora, all of them backstage changelogs (measured 2026-10-15) —
+  // started no section at all.
+  it('a heading indented by up to three spaces starts a section', () => {
+    const chunks = extract('# A\n\n  ## Required Changes\n\nbody\n');
+
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > A > Required Changes']);
+  });
+
+  it('a heading indented by four spaces is a code block, and starts no section', () => {
+    const chunks = extract('# A\n\n    ## Not a heading\n');
+
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A']);
+  });
+
+  // CommonMark: the opening # run must be followed by a space, a tab or the end of the line,
+  // so a bare ## is a heading with no text, and `#` before a no-break space is not a heading.
+  it('a bare ## is a section with no text', () => {
+    const chunks = extract('# A\n\n##\n\nbody\n');
+
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A', 'doc.md > A > ']);
+  });
+
+  it('a # followed by a no-break space is not a heading', () => {
+    const chunks = extract(`# A\n\n#${NBSP}B\n`);
+
+    expect(chunks.map((c) => c.symbol_name)).toEqual(['doc.md > A']);
   });
 
   // D216: fences closed on any marker of the same character, whatever its length or info string.

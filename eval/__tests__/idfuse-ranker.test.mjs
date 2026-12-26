@@ -2,10 +2,10 @@
 // § "Q1/IDFUSE ... PRE-REGISTRATION + AMENDMENT 1", Gate B, extended per F1).
 // Fixture db uses the REAL product schema/writer path: `openDatabase` builds
 // the same `identifier_fts` FTS5 table shipped code uses
-// (`src/graph/db.ts:287-292`), and rows are inserted with the SAME shape
-// `populate.ts:205-213` uses (`{ identifiers, chunk_id, file_path }`), with
+// (`src/graph/db.ts`), and rows are inserted with the SAME shape
+// `populate.ts` uses (`{ identifiers, chunk_id, file_path }`), with
 // `identifiers` computed via the REAL `extractIdentifiers`
-// (`src/ast/extractors/typescript.ts:1430-1438`) — not a hand-rolled
+// (`src/ast/extractors/typescript.ts`) — not a hand-rolled
 // tokenizer. No real DB/lance/embedder assets touched; no scored query set
 // touched (probes/fixtures only, per the hard rule).
 //
@@ -114,7 +114,7 @@ describe('searchRankerI — Gate B known-answer fixtures', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  /** Insert one identifier_fts row the same way populate.ts does (populate.ts:205-213),
+  /** Insert one identifier_fts row the same way populate.ts does (populate.ts),
    * deriving `identifiers` via the real extractIdentifiers. */
   async function insertRow(chunkId, filePath, content) {
     await db
@@ -124,7 +124,7 @@ describe('searchRankerI — Gate B known-answer fixtures', () => {
   }
 
   it('(a) dotted Class.method target: the OR-split anchors on the method term alone, even though the class name is absent from the method chunk\'s own bag', async () => {
-    // Mirrors the registration's own scenario (IMPLEMENTATION_PLAN.md:3065-3073):
+    // Mirrors the registration's own scenario (IMPLEMENTATION_PLAN.md):
     // the class shell and its method are separate chunks; the method chunk's
     // identifier bag does not contain the class name.
     await insertRow('shell', 'scrollable.ts', 'class Scrollable {\n  getFutureScrollPosition(): number {}\n}');
@@ -148,7 +148,7 @@ describe('searchRankerI — Gate B known-answer fixtures', () => {
 
     // The ONLY production caller of the near-miss builder feeds
     // splitIdentifierTerms(query) — camelCase-split and lowercased
-    // (fts.ts:170-184). Feeding those split terms through ranker I must find
+    // (fts.ts). Feeding those split terms through ranker I must find
     // NOTHING: the indexed token is the unsplit whole "scancodechord",
     // never sub-split by unicode61.
     const splitTerms = splitIdentifierTerms('ScanCodeChord');

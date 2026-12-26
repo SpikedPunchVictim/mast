@@ -1,12 +1,14 @@
 import type { Command } from 'commander';
-import type { StaleBreakdown, StalePaths } from '../ast/types.js';
+import type { PartlyReadFiles, StaleBreakdown, StalePaths } from '../ast/types.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { freshnessCause } from '../indexer/index.js';
-import { readIndexStamp, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
+import { readIndexStamp, stampedMastVersion, stampedVersion, stampFreshnessCause } from '../store/index-stamp.js';
 import { measureFreshness, stalePathsSample, type IndexFreshness } from '../indexer/freshness.js';
 import { openDatabase } from '../graph/db.js';
+import { queryPartlyReadFiles } from '../graph/queries.js';
+import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
 
 export interface StatusReport {
   readonly state_dir: string;
@@ -24,6 +26,8 @@ export interface StatusReport {
   readonly schema_version: string;
   /** See `StatusResult.index_schema_version`. */
   readonly index_schema_version: string | null;
+  /** See `StatusResult.index_mast_version`. */
+  readonly index_mast_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number | null;
   readonly chunk_count: number | null;
@@ -38,6 +42,7 @@ export interface StatusReport {
   readonly stale_paths: StalePaths | null;
   readonly parse_errors: number | null;
   readonly write_errors: number | null;
+  readonly partly_read_files: PartlyReadFiles | null;
   /** See `StatusResult.pending_edge_repairs`. `null` when there is no index. */
   readonly pending_edge_repairs: number | null;
   readonly index_fresh: boolean;
@@ -76,6 +81,7 @@ export async function buildStatus(
       initialised: false,
       schema_version: CURRENT_SCHEMA_VERSION,
       index_schema_version: null,
+      index_mast_version: null,
       last_indexed: null,
       indexed_files: null,
       chunk_count: null,
@@ -84,6 +90,7 @@ export async function buildStatus(
       stale_paths: null,
       parse_errors: null,
       write_errors: null,
+      partly_read_files: null,
       pending_edge_repairs: null,
       index_fresh: false,
       freshness_cause: 'not_initialised',
@@ -96,8 +103,12 @@ export async function buildStatus(
   // was never indexed.
   const db = openDatabase(config.resolved_state_dir);
   let freshness: IndexFreshness;
+  let chunkCount: number;
+  let partlyRead: PartlyReadFiles;
   try {
     freshness = await measureFreshness(config, db);
+    chunkCount = await new SqliteChunkStore(db).chunkCount();
+    partlyRead = await queryPartlyReadFiles(db);
   } finally {
     await db.destroy();
   }
@@ -110,9 +121,10 @@ export async function buildStatus(
     // From the binary, never from index.json — see StatusResult.schema_version.
     schema_version: CURRENT_SCHEMA_VERSION,
     index_schema_version: stampedVersion(stamp),
+    index_mast_version: stampedMastVersion(stamp),
     last_indexed: meta?.last_indexed ?? null,
     indexed_files: meta?.file_count ?? null,
-    chunk_count: meta?.chunk_count ?? null,
+    chunk_count: chunkCount,
     stale_files: freshness.total,
     stale_breakdown: {
       changed: freshness.stale,
@@ -122,6 +134,7 @@ export async function buildStatus(
     stale_paths: stalePathsSample(freshness),
     parse_errors: meta?.parse_errors ?? null,
     write_errors: meta?.write_errors ?? null,
+    partly_read_files: partlyRead,
     pending_edge_repairs: freshness.pendingEdgeRepairs,
     index_fresh: stampCause === null && freshness.total === 0 && freshness.pendingEdgeRepairs === 0,
     // The stamp first — see the same line in `mcp/tools/status.ts`.
@@ -141,6 +154,8 @@ export function registerStatusCommand(program: Command): void {
       json?: boolean;
     }) => {
       const status = await buildStatus({ path: projectPath, stateDir: opts.stateDir });
+      // Not a crash, and a script that reads only the exit code has to see it.
+      if (!status.initialised) process.exitCode = 1;
 
       if (opts.json) {
         process.stdout.write(JSON.stringify(status, null, 2) + '\n');
@@ -158,7 +173,6 @@ export function registerStatusCommand(program: Command): void {
           'A custom --state-dir is not remembered between runs; set `state_dir` in',
           'mast.config.json or export MAST_STATE_DIR to make it stick.',
         ].join('\n') + '\n');
-        process.exitCode = 1;
         return;
       }
 
@@ -180,6 +194,7 @@ export function registerStatusCommand(program: Command): void {
         `project_root:   ${status.project_root}`,
         `schema_version: ${status.schema_version}`,
         `index_schema_version: ${status.index_schema_version ?? 'unknown (index.json could not be read)'}`,
+        `index_mast_version: ${status.index_mast_version ?? 'unrecorded'}`,
         `last_indexed:   ${status.last_indexed ?? 'never'}${ago}`,
         `indexed_files:  ${String(status.indexed_files)}`,
         `chunk_count:    ${String(status.chunk_count)}`,
@@ -187,6 +202,7 @@ export function registerStatusCommand(program: Command): void {
         ...stalePathLines(status),
         `parse_errors:   ${String(status.parse_errors)}`,
         `write_errors:   ${String(status.write_errors)}`,
+        ...partlyReadLines(status.partly_read_files),
         `pending_edge_repairs: ${String(status.pending_edge_repairs)}`,
         `index_fresh:    ${String(status.index_fresh)}`,
         `freshness_cause: ${status.freshness_cause ?? 'none'}`,
@@ -249,4 +265,10 @@ function formatAge(date: Date): string {
   if (seconds < 3_600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3_600)}h`;
   return `${Math.floor(seconds / 86_400)}d`;
+}
+
+function partlyReadLines(files: PartlyReadFiles | null): readonly string[] {
+  if (files === null || files.count === 0) return [];
+  const more = files.count > files.paths.length ? ', …' : '';
+  return [`partly_read_files: ${String(files.count)}  (not all of the code could be parsed: ${files.paths.join(', ')}${more})`];
 }

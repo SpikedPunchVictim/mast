@@ -1,0 +1,659 @@
+diff --color -ruN a_src/graph/importer-repair.ts b_src/graph/importer-repair.ts
+--- a/src/graph/importer-repair.ts
++++ b/src/graph/importer-repair.ts
+@@ -622,6 +622,7 @@
+     .innerJoin('files as f', 'f.id', 'u.file_id')
+     .select('f.path')
+     .distinct()
++    .where('u.module', 'like', '.%')
+     .execute();
+   return rows.map((row) => row.path);
+ }
+diff --color -ruN a_src/graph/populate.ts b_src/graph/populate.ts
+--- a/src/graph/populate.ts
++++ b/src/graph/populate.ts
+@@ -3538,10 +3538,10 @@
+     .executeTakeFirst();
+   if (fromFile === undefined) return;
+ 
+-  // A relative star that matches no indexed file is recorded, so that the run
+-  // which later adds the file can find this barrel again (D090).
++  // A star that matches no indexed file is recorded, so that the run which later adds
++  // the file can find this barrel again (D090). One through an alias or of a package
++  // too: only its module name can say that the file added is the one it means.
+   const recordUnresolved = async (module: string): Promise<void> => {
+-    if (!module.startsWith('.')) return;
+     await db
+       .insertInto('star_reexport_unresolved')
+       .values({ file_id: fromFile.id, module })
+diff --color -ruN a_src/indexer/edge-repair.ts b_src/indexer/edge-repair.ts
+--- a/src/indexer/edge-repair.ts
++++ b/src/indexer/edge-repair.ts
+@@ -33,6 +33,7 @@
+   type ExportSurface,
+   type ParentRef,
+ } from '../graph/importer-repair.js';
++import { reachedByName } from './import-settings.js';
+ import {
+   clearOutgoingEdges,
+   findFilesWithEdgesInto,
+@@ -450,7 +451,10 @@
+   const added = [...[...writtenPaths].filter((path) => !memo.surfaces.has(path) || unannounced.has(path)), ...leftUnannounced.filter((path) => !memo.surfaces.has(path))];
+   // A deleted file is the same case from the other side: what it stood in
+   // front of is where those specifiers point now (D095).
+-  const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted]);
++  const byName = await reachedByName(db, input.projectRoot, [...added, ...input.deleted]);
++  const shadowed = await findFilesShadowedBy(db, [...added, ...input.deleted, ...byName.rivals]);
++  for (const path of [...byName.importers, ...byName.barrels]) candidates.add(path);
++  await extractForReResolve(byName.barrels);
+   if (added.length > 0) {
+     const barrels = await listFilesWithUnresolvedStars(db);
+     const importingNothingYet = await listFilesWithUnresolvedImports(db);
+diff --color -ruN a_src/indexer/extract-worker.ts b_src/indexer/extract-worker.ts
+--- a/src/indexer/extract-worker.ts
++++ b/src/indexer/extract-worker.ts
+@@ -3,9 +3,13 @@
+ import { parentPort } from 'node:worker_threads';
+ import { extractFile } from '../ast/extract.js';
+ import type { ExtractJob, WorkerReply } from './extraction-pool.js';
+-import { getImportResolver } from './import-resolver.js';
++import { clearImportResolverCache, getImportResolver } from './import-resolver.js';
+ 
++let settingsKey: string | undefined;
++
+ function run(job: ExtractJob): WorkerReply['outcome'] {
++  if (settingsKey !== undefined && settingsKey !== job.settingsKey) clearImportResolverCache();
++  settingsKey = job.settingsKey;
+   try {
+     const result = extractFile(job.path, job.projectRoot, job.contextLines, job.chunkSplitThreshold, job.markdownHeadingDepth);
+     // This thread has a resolver of its own, so what it noticed is sent along.
+diff --color -ruN a_src/indexer/extraction-pool.ts b_src/indexer/extraction-pool.ts
+--- a/src/indexer/extraction-pool.ts
++++ b/src/indexer/extraction-pool.ts
+@@ -11,6 +11,8 @@
+   readonly contextLines: number;
+   readonly chunkSplitThreshold: number;
+   readonly markdownHeadingDepth: number;
++  /** Names the import settings to resolve with; a thread reads them again when it changes. */
++  readonly settingsKey: string;
+ }
+ 
+ export type ExtractOutcome =
+diff --color -ruN a_src/indexer/import-resolver.ts b_src/indexer/import-resolver.ts
+--- a/src/indexer/import-resolver.ts
++++ b/src/indexer/import-resolver.ts
+@@ -414,7 +414,7 @@
+     if (dir === projectRoot || parent === dir || !isInside(dir, projectRoot)) {
+       // `loadConfig` itself walks upward from here, so a project root below
+       // its tsconfig still finds it, as it always has.
+-      matcher = buildTsconfigMatcher(projectRoot);
++      matcher = matcherOrWarning(projectRoot);
+     } else {
+       matcher = nestedMatcher(dir) ?? lookup(parent);
+     }
+@@ -434,7 +434,10 @@
+  * reported once (the caller caches the result per directory) and passed over.
+  */
+ function nestedMatcher(dir: string): MatchPath | null {
+-  if (!existsSync(join(dir, 'tsconfig.json'))) return null;
++  return existsSync(join(dir, 'tsconfig.json')) ? matcherOrWarning(dir) : null;
++}
++
++function matcherOrWarning(dir: string): MatchPath | null {
+   try {
+     return buildTsconfigMatcher(dir);
+   } catch (err) {
+@@ -478,6 +481,14 @@
+   readonly subpathEntries: ReadonlyMap<string, readonly string[]>;
+   /** The directory of each of `entries`, package-relative (`dist/cjs`). */
+   readonly rootEntryDirs: ReadonlySet<string>;
++}
++
++/** The packages, the first of each name, and every file that says which they are. */
++export function readWorkspacePackages(projectRoot: string): { readonly packages: readonly (Omit<WorkspacePackage, 'subpathEntries' | 'rootEntryDirs'> & { readonly name: string; readonly subpaths: readonly (readonly [string, readonly string[]])[] })[]; readonly files: readonly string[] } {
++  const workspaceRoot = findWorkspaceRoot(projectRoot);
++  if (workspaceRoot === null) return { packages: [], files: [] };
++  const packages = [...buildWorkspaceMap(projectRoot)].map(([name, { dir, main, entries, subpathEntries }]) => ({ name, dir, main, entries, subpaths: [...subpathEntries] }));
++  return { packages, files: [join(workspaceRoot, 'pnpm-workspace.yaml'), ...packages.map(({ dir }) => join(dir, 'package.json'))] };
+ }
+ 
+ function buildWorkspaceMap(projectRoot: string): ReadonlyMap<string, WorkspacePackage> {
+diff --color -ruN a_src/indexer/import-settings.ts b_src/indexer/import-settings.ts
+--- a/src/indexer/import-settings.ts
++++ b/src/indexer/import-settings.ts
+@@ -0,0 +1,235 @@
++import { createHash } from 'node:crypto';
++import { existsSync, readFileSync, statSync } from 'node:fs';
++import { dirname, join, normalize, relative, resolve } from 'node:path';
++import { loadConfig } from 'tsconfig-paths';
++import type { Db } from '../graph/db.js';
++import { findImportersOfFiles, markEdgeRepairsPending } from '../graph/importer-repair.js';
++import { replaceJsonFile } from '../store/state-dir.js';
++import { clearImportResolverCache, getImportResolver, readWorkspacePackages } from './import-resolver.js';
++
++// ---------------------------------------------------------------------------
++// What decides where an import that is not a relative path leads: the `paths` of
++// each tsconfig.json, and the names and entries of the workspace packages. An
++// index keeps the ones its links were made with, so that a run can tell which
++// files import something that now leads elsewhere (D351).
++// ---------------------------------------------------------------------------
++
++interface Aliases {
++  /** Project-relative, so that a worktree reads the same as the main checkout. */
++  readonly base: string;
++  readonly paths: Readonly<Record<string, readonly string[]>>;
++  readonly matchAll: boolean;
++}
++
++export interface ImportSettings {
++  /** By project-relative directory of the tsconfig.json; '' is the project root. */
++  readonly aliases: Readonly<Record<string, Aliases>>;
++  readonly packages: Readonly<Record<string, string>>;
++}
++
++const NONE: ImportSettings = { aliases: {}, packages: {} };
++const FILE = 'import_settings.json';
++const byName = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number => (a < b ? -1 : a > b ? 1 : 0);
++
++/** The files `extends` leads to by a relative path. One from a package changes with an install, and is not followed. */
++function extendedBy(file: string, seen: Set<string>): void {
++  if (seen.has(file)) return;
++  let text: string;
++  try { text = readFileSync(file, 'utf-8'); } catch { return; }
++  seen.add(file);
++  const value = /"extends"\s*:\s*(\[[^\]]*\]|"[^"]*")/.exec(text)?.[1] ?? '';
++  for (const [, target] of value.matchAll(/"([^"]*)"/g)) {
++    if (target === undefined || !/^\.{0,2}\//.test(target)) continue;
++    const path = resolve(dirname(file), target);
++    extendedBy(existsSync(path) && statSync(path).isFile() ? path : `${path}.json`, seen);
++  }
++}
++
++function aliasesOf(projectRoot: string, dir: string): Aliases | null {
++  try {
++    const config = loadConfig(dir);
++    if (config.resultType !== 'success' || Object.keys(config.paths).length === 0) return null;
++    return { base: relative(projectRoot, config.absoluteBaseUrl), paths: config.paths, matchAll: config.addMatchAll !== false };
++  } catch {
++    return null; // The resolver passes it over as well, and says so.
++  }
++}
++
++interface Reading { readonly signature: string; readonly files: readonly string[]; readonly settings: ImportSettings }
++const lastReading = new Map<string, Reading>();
++
++const signatureOf = (files: readonly string[]): string =>
++  files.map((file) => { const s = statSync(file, { throwIfNoEntry: false }); return s === undefined ? `${file} -` : `${file} ${s.mtimeMs} ${s.ctimeMs} ${s.size}`; }).join('\n');
++
++/** @param listed every tsconfig.json and package.json the project walk met, absolute. */
++export function readImportSettings(projectRoot: string, listed: readonly string[]): ImportSettings {
++  const last = lastReading.get(projectRoot);
++  const known = [...new Set([...listed, ...(last?.files ?? [])])].sort();
++  if (last !== undefined && last.signature === signatureOf(known)) return last.settings;
++
++  const read = new Set<string>();
++  const aliases: [string, Aliases][] = [];
++  const root = aliasesOf(projectRoot, projectRoot);
++  if (root !== null) aliases.push(['', root]);
++  // Also where there is none: one may be made, and the nearest above is the one used.
++  const above: string[] = [];
++  for (let dir = projectRoot; ; dir = dirname(dir)) {
++    above.push(join(dir, 'tsconfig.json'), join(dir, 'pnpm-workspace.yaml'));
++    if (read.size === 0) extendedBy(join(dir, 'tsconfig.json'), read);
++    if (dirname(dir) === dir) break;
++  }
++  for (const file of listed) {
++    if (!file.endsWith('/tsconfig.json') || dirname(file) === projectRoot) continue;
++    extendedBy(file, read);
++    const own = aliasesOf(projectRoot, dirname(file));
++    if (own !== null) aliases.push([relative(projectRoot, dirname(file)), own]);
++  }
++  const workspace = readWorkspacePackages(projectRoot);
++  const packages = workspace.packages.map(({ name, dir, ...entries }): [string, string] => [name, JSON.stringify([relative(projectRoot, dir), entries])]);
++  const settings: ImportSettings = { aliases: Object.fromEntries(aliases.sort(byName)), packages: Object.fromEntries(packages.sort(byName)) };
++  const files = [...new Set([...listed, ...read, ...workspace.files, ...above])].sort();
++  // Nothing else tells the resolvers of this thread that what they read has changed.
++  if (last !== undefined && JSON.stringify(last.settings) !== JSON.stringify(settings)) clearImportResolverCache();
++  lastReading.set(projectRoot, { signature: signatureOf(files), files, settings });
++  return settings;
++}
++
++const withoutExtension = (path: string): string => path.replace(/(?:\.d)?\.[^./]+$/, '');
++/** What stands for `*` where `text` fits `pattern`; '' where they are the same and there is none. */
++function starOf(pattern: string, text: string): string | null {
++  const star = pattern.indexOf('*');
++  if (star === -1) return pattern === text ? '' : null;
++  const [head, tail] = [pattern.slice(0, star), pattern.slice(star + 1)];
++  return text.length >= head.length + tail.length && text.startsWith(head) && text.endsWith(tail) ? text.slice(head.length, text.length - tail.length) : null;
++}
++
++/**
++ * What an alias or a package name leads to may change when a file is added or deleted.
++ * `importers` had no file for theirs; `rivals` are files, or names for them without an
++ * extension, that an import by the same specifier could have reached instead.
++ */
++export async function reachedByName(db: Db, projectRoot: string, paths: readonly string[]): Promise<{ readonly importers: readonly string[]; readonly barrels: readonly string[]; readonly rivals: readonly string[] }> {
++  const settings = lastReading.get(projectRoot)?.settings;
++  const importers = new Set<string>();
++  const rivals = new Set<string>();
++  if (settings === undefined || paths.length === 0) return { importers: [], barrels: [], rivals: [] };
++  const specifiers = new Set<string>();
++  for (const { base, paths: aliases, matchAll } of Object.values(settings.aliases)) {
++    const patterns = [...Object.entries(aliases), ...(matchAll ? [['*', ['*']] as const] : [])]
++      .map(([key, targets]) => ({ key, targets: [...new Set(targets.flatMap((target) => { const path = normalize(join(base, target)); return [path, withoutExtension(path)]; }))] })); // `./app.config` may be a name without its extension, or with one.
++    for (const path of paths) {
++      const stem = withoutExtension(path);
++      for (const name of stem.endsWith('/index') ? [stem, stem.slice(0, -'/index'.length)] : [stem]) {
++        for (const { key, targets } of patterns) for (const target of targets) {
++          const star = starOf(target, name);
++          if (star === null) continue;
++          const specifier = key.replace('*', star);
++          specifiers.add(specifier);
++          for (const other of patterns) {
++            const theirs = starOf(other.key, specifier);
++            if (theirs !== null) for (const rival of other.targets) rivals.add(`${rival.replace('*', theirs)}.any`);
++          }
++        }
++      }
++    }
++  }
++  const packages = Object.entries(settings.packages).filter(([, stored]) => {
++    const dir = (JSON.parse(stored) as [string])[0];
++    return dir === '' || paths.some((path) => path.startsWith(`${dir}/`));
++  }).map(([name]) => name);
++  if (specifiers.size === 0 && packages.length === 0) return { importers: [], barrels: [], rivals: [...rivals] };
++  const rows = await db.selectFrom('imports as i').innerJoin('files as f', 'f.id', 'i.file_id').select(['i.module', 'i.resolved_path', 'f.path'])
++    .where('i.module', 'not like', '.%').execute();
++  const extension = /\.(?:d\.)?[mc]?[jt]sx?$/;
++  const led = new Map<string, string | null>();
++  for (const { module, resolved_path, path } of rows) {
++    if (specifiers.has(module) || specifiers.has(module.replace(extension, ''))) {
++      if (resolved_path === null) importers.add(path);
++    } else if (packages.some((name) => module === name || module.startsWith(`${name}/`))) {
++      if (!led.has(module)) led.set(module, getImportResolver(projectRoot).resolve(module, path).resolvedPath);
++      if (led.get(module) === resolved_path) continue;
++      if (resolved_path === null) importers.add(path);
++      else rivals.add(`${withoutExtension(resolved_path)}.any`);
++    }
++  }
++  const stars = await db.selectFrom('star_reexport_unresolved as u').innerJoin('files as f', 'f.id', 'u.file_id').select(['u.module', 'f.path'])
++    .where('u.module', 'not like', '.%').execute();
++  const barrels = stars.filter(({ module }) => specifiers.has(module) || specifiers.has(module.replace(extension, ''))
++    || packages.some((name) => module === name || module.startsWith(`${name}/`))).map(({ path }) => path);
++  return { importers: [...importers], barrels: [...new Set(barrels)], rivals: [...rivals] };
++}
++
++/** Names what the resolvers of this process read, for a thread that has one of its own. */
++export function importSettingsKey(projectRoot: string): string {
++  const settings = lastReading.get(projectRoot)?.settings;
++  return settings === undefined ? '' : createHash('sha1').update(JSON.stringify(settings)).digest('hex');
++}
++
++export function storedImportSettings(stateDir: string): ImportSettings {
++  try { return JSON.parse(readFileSync(join(stateDir, FILE), 'utf-8')) as ImportSettings; } catch { return NONE; }
++}
++
++export function storeImportSettings(stateDir: string, settings: ImportSettings): void {
++  replaceJsonFile(join(stateDir, FILE), settings);
++}
++
++export const sameImportSettings = (a: ImportSettings, b: ImportSettings): boolean => JSON.stringify(a) === JSON.stringify(b);
++
++function nearest<T>(from: string, has: (dir: string) => T | undefined): T | undefined {
++  for (let dir = from; ; dir = dirname(dir)) {
++    const at = dir === '.' ? '' : dir;
++    const found = has(at);
++    if (found !== undefined || at === '') return found;
++  }
++}
++
++/** Alias patterns that no longer mean what they did for the files whose nearest tsconfig is this one. */
++function changedPatterns(before: Aliases | undefined, now: Aliases | undefined): string[] {
++  const moved = before?.base !== now?.base;
++  const keys = new Set([...Object.keys(before?.paths ?? {}), ...Object.keys(now?.paths ?? {})]);
++  const changed = [...keys].filter((key) => moved || JSON.stringify(before?.paths[key]) !== JSON.stringify(now?.paths[key]));
++  if ((moved && (before?.matchAll === true || now?.matchAll === true)) || (before?.matchAll ?? false) !== (now?.matchAll ?? false)) changed.push('*');
++  return changed;
++}
++
++const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
++
++/** Says of a file's text whether it names a module by something that changed. Over-approximates: any quoted string counts. */
++export function namesChangedImport(before: ImportSettings, now: ImportSettings): (path: string, text: string) => boolean {
++  const packages = [...new Set([...Object.keys(before.packages), ...Object.keys(now.packages)])]
++    .filter((name) => before.packages[name] !== now.packages[name])
++    .map((name) => `${escaped(name)}(?:/|['"\`])`);
++  const scopes = new Map<string, RegExp | null>();
++  for (const dir of new Set(['', ...Object.keys(before.aliases), ...Object.keys(now.aliases)])) {
++    const patterns = changedPatterns(nearest(dir, (d) => before.aliases[d]), nearest(dir, (d) => now.aliases[d]))
++      .map((key) => { const star = key.indexOf('*'); return star === -1 ? `${escaped(key)}['"\`]` : star === 0 ? '[^./]' : escaped(key.slice(0, star)); });
++    const all = [...packages, ...patterns];
++    scopes.set(dir, all.length === 0 ? null : new RegExp(`['"\`](?:${all.join('|')})`));
++  }
++  return (path, text) => nearest(dirname(path), (dir) => scopes.get(dir))?.test(text) === true;
++}
++
++/**
++ * Has the files that import something which now leads elsewhere parsed again, and
++ * every file that uses one of them linked again: what a file shows to others leaves
++ * out where its own imports lead, so a barrel would look the same as before.
++ */
++export async function markFilesToResolveAgain(db: Db, projectRoot: string, before: ImportSettings, now: ImportSettings): Promise<number> {
++  const names = namesChangedImport(before, now);
++  const files = await db.selectFrom('files').select(['id', 'path']).execute();
++  const marked = files.filter(({ path }) => {
++    try { return names(path, readFileSync(join(projectRoot, path), 'utf-8')); } catch { return false; }
++  });
++  const ids = marked.map(({ id }) => id);
++  await db.transaction().execute(async (trx) => {
++    for (let i = 0; i < ids.length; i += 500) {
++      const some = ids.slice(i, i + 500);
++      await trx.updateTable('files').set({ written_by: null }).where('id', 'in', some).execute();
++      await trx.deleteFrom('file_faces').where('file_id', 'in', some).execute();
++    }
++  });
++  // Also those with no link left to go by: `ns` of `export * as ns from '@app/m'` is no
++  // declaration, so while the alias led nowhere nothing tied its users to this file.
++  await markEdgeRepairsPending(db, await findImportersOfFiles(db, marked.map(({ path }) => path)));
++  return ids.length;
++}
+diff --color -ruN a_src/indexer/index.ts b_src/indexer/index.ts
+--- a/src/indexer/index.ts
++++ b/src/indexer/index.ts
+@@ -33,7 +33,8 @@
+ import { ctimeToStore, gitBlobHash, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
+ import { areWorthThreads, sharedExtractionPool, type ExtractOutcome, type ParallelExtractor } from './extraction-pool.js';
+ import type { KeptRecords } from './kept-records.js';
+-import { walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
++import { markFilesToResolveAgain, importSettingsKey, readImportSettings, sameImportSettings, storedImportSettings, storeImportSettings } from './import-settings.js';
++import { settingsFilesOf, walkProject, buildManifest, diffManifest, type FileEntry } from './walker.js';
+ import { getImportResolver, type MiscasedImportReport } from './import-resolver.js';
+ import type { IndexMeta, FreshnessCause } from '../ast/types.js';
+ import type { IndexFreshness } from './freshness.js';
+@@ -549,6 +550,7 @@
+     contextLines: config.context_lines,
+     chunkSplitThreshold: config.chunk_split_threshold,
+     markdownHeadingDepth: config.markdown_heading_depth,
++    settingsKey: importSettingsKey(config.resolved_project_root),
+   });
+   /** What the threads made of a file, thrown or returned as `doExtract` would have. */
+   const settled = (outcome: ExtractOutcome): ReturnType<typeof extractFile> => {
+@@ -661,6 +663,21 @@
+     }
+   });
+ 
++  const importSettings = readImportSettings(config.resolved_project_root, settingsFilesOf(currentFiles));
++  if (options.incremental) {
++    const before = storedImportSettings(config.resolved_state_dir);
++    if (!sameImportSettings(before, importSettings)) {
++      options.keptRecords?.clear();
++      const t0 = Date.now();
++      const marked = await inStructureLock(async () => {
++        const count = await markFilesToResolveAgain(db, config.resolved_project_root, before, importSettings);
++        storeImportSettings(config.resolved_state_dir, importSettings);
++        return count;
++      });
++      if (process.env['MAST_SETTINGS_LOG'] !== undefined) process.stderr.write(`[mast] settings: ${String(marked)} files to resolve again, found in ${String(Date.now() - t0)} ms\n`);
++    }
++  }
++
+   // An incremental run's work set is the manifest diff PLUS any walked file
+   // with no `files` row. The manifest alone is not sufficient: a run that
+   // failed on a file before 2026-08-20 recorded it as up to date anyway
+@@ -1134,6 +1151,7 @@
+       parse_errors: parseErrors > 0 ? parseErrors : undefined,
+       write_errors: writeErrors > 0 ? writeErrors : undefined,
+     };
++    storeImportSettings(config.resolved_state_dir, importSettings);
+     replaceJsonFile(join(config.resolved_state_dir, 'index.json'), meta);
+   });
+ 
+diff --color -ruN a_src/indexer/waiting-files.ts b_src/indexer/waiting-files.ts
+--- a/src/indexer/waiting-files.ts
++++ b/src/indexer/waiting-files.ts
+@@ -13,6 +13,7 @@
+ import { GaveWay, newEdgeRepairMemo, repairEdgesAfterWrites, type ReResolveRecords } from './edge-repair.js';
+ import { areWorthThreads, sharedExtractionPool } from './extraction-pool.js';
+ import { getImportResolver } from './import-resolver.js';
++import { importSettingsKey } from './import-settings.js';
+ import type { KeptRecords } from './kept-records.js';
+ 
+ // ---------------------------------------------------------------------------
+@@ -221,6 +222,7 @@
+       contextLines: config.context_lines,
+       chunkSplitThreshold: config.chunk_split_threshold,
+       markdownHeadingDepth: config.markdown_heading_depth,
++      settingsKey: importSettingsKey(root),
+     });
+     if (!outcome.ok) return;
+     if (outcome.miscased !== undefined) getImportResolver(root).addMiscased(outcome.miscased);
+diff --color -ruN a_src/indexer/walker.ts b_src/indexer/walker.ts
+--- a/src/indexer/walker.ts
++++ b/src/indexer/walker.ts
+@@ -90,6 +90,11 @@
+  *
+  * @throws UserError when a directory in the walk cannot be read.
+  */
++/** The tsconfig.json and package.json files a walk met beside the source files. */
++const settingsMet = new WeakMap<readonly FileEntry[], readonly string[]>();
++export const settingsFilesOf = (walked: readonly FileEntry[]): readonly string[] => settingsMet.get(walked) ?? [];
++const isSettingsFile = (path: string): boolean => path.endsWith('/tsconfig.json') || path.endsWith('/package.json');
++
+ export async function walkProject(config: MastConfig): Promise<FileEntry[]> {
+   // No `dot: true`: a dot directory is walked only when `include_dot_dirs` names
+   // it, which `walkPatterns` turns into a pattern of its own (ADR 018).
+@@ -104,7 +109,7 @@
+ 
+   let paths: string[];
+   try {
+-    paths = await fg(patterns, {
++    paths = await fg([...patterns, '**/{tsconfig,package}.json'], {
+       cwd: config.project_root,
+       ignore: [
+         ...config.exclude_patterns,
+@@ -118,6 +123,9 @@
+     throw unreadableDirectoryError(err, config.project_root) ?? err;
+   }
+ 
++  const settings = paths.filter(isSettingsFile);
++  paths = paths.filter((path) => !isSettingsFile(path));
++
+   const entries: FileEntry[] = [];
+   for (const absPath of paths) {
+     const relativePath = absPath
+@@ -139,6 +147,7 @@
+   // D1: localeCompare is locale-sensitive and would make "deterministic"
+   // depend on the host locale — plain code-unit comparison does not.
+   entries.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
++  settingsMet.set(entries, settings);
+   return entries;
+ }
+ 
+diff --color -ruN a_src/mcp/root-index.ts b_src/mcp/root-index.ts
+--- a/src/mcp/root-index.ts
++++ b/src/mcp/root-index.ts
+@@ -2,12 +2,14 @@
+ import { countPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
+ import { openDatabase, type Db } from '../graph/db.js';
+ import { measureFreshness } from '../indexer/freshness.js';
+-import { walkProject } from '../indexer/walker.js';
++import { settingsFilesOf, walkProject } from '../indexer/walker.js';
++import { readImportSettings, sameImportSettings, storedImportSettings } from '../indexer/import-settings.js';
+ import { runIndex, type UnfinishedLinking } from '../indexer/index.js';
+ import { createKeptRecords, type KeptRecords } from '../indexer/kept-records.js';
+ import { resolveWaitingFiles } from '../indexer/waiting-files.js';
+ import type { ResolvedConfig } from '../store/config.js';
+ import { isAwaitingFirstRun, readIndexStamp } from '../store/index-stamp.js';
++import { watchIndexFile } from '../store/index-file.js';
+ import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+ import { warmIndex } from '../store/warm-index.js';
+ import { createCaptureServer } from './capture-server.js';
+@@ -74,7 +76,8 @@
+       const comparable = stamp.kind === 'current' && !isAwaitingFirstRun(stamp.meta);
+       const walked = comparable ? await walkProject(config) : undefined;
+       if (mayBeUnlinked && comparable) mayBeUnlinked = (await listUnannouncedFiles(db)).length > 0;
+-      if (!mayBeUnlinked && walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
++      const importsMoved = walked !== undefined && !sameImportSettings(storedImportSettings(config.resolved_state_dir), readImportSettings(config.resolved_project_root, settingsFilesOf(walked)));
++      if (!importsMoved && !mayBeUnlinked && walked !== undefined && (await measureFreshness(config, db, walked)).total === 0) return;
+       const resume = unfinished;
+       unfinished = undefined;
+       mayBeUnlinked = true;
+@@ -113,6 +116,7 @@
+ export async function openServedRoot(config: ResolvedConfig, turns: Turns): Promise<ServedRoot> {
+   await bootstrapState(config);
+   const db = openDatabase(config.resolved_state_dir);
++  const isOnDisk = watchIndexFile(config.resolved_state_dir);
+   const freshness = createFreshnessProbe(config, db);
+   const keptRecords = createIndexRecords();
+   const drain = createIndexDrain(config, turns, keptRecords);
+@@ -121,6 +125,7 @@
+   registerAllTools(server, { db, chunkStore: new SqliteChunkStore(db), config, sessionId: randomUUID(), freshness, keptRecords, refreshesOnQuery: true });
+   return {
+     tools,
++    isOnDisk,
+     // Awaited from here too: a question may wait for a round that preparing began.
+     beforeQuery: (reads) => turns.awaited(() => sync.beforeQuery(reads)),
+     prepare: async () => {
+diff --color -ruN a_src/mcp/root-routing.ts b_src/mcp/root-routing.ts
+--- a/src/mcp/root-routing.ts
++++ b/src/mcp/root-routing.ts
+@@ -53,7 +53,7 @@
+         return withNote(result, (options.isIndexing ?? isIndexRunInFlight)() ? EMPTY_AND_INDEXING : EMPTY);
+       });
+       const config = asked === undefined ? options.homeConfig : configForRoot(options.homeConfig, asked);
+-      const result = await (config === options.homeConfig ? answer(options.home) : options.others.use(config, answer));
++      const result = await (config === options.homeConfig && options.home.isOnDisk() ? answer(options.home) : options.others.use(config, answer));
+       return { content: [...result.content] };
+     });
+   }
+diff --color -ruN a_src/mcp/served-roots.ts b_src/mcp/served-roots.ts
+--- a/src/mcp/served-roots.ts
++++ b/src/mcp/served-roots.ts
+@@ -11,6 +11,8 @@
+   beforeQuery(reads?: IndexReads): Promise<boolean>;
+   /** Brings its index up to date, links included, giving way to every question. */
+   prepare(): Promise<void>;
++  /** False once its index file was removed or replaced: what it answers from is gone from disk (D350). */
++  isOnDisk(): boolean;
+   /** Ends its background work and closes its index. */
+   close(): Promise<void>;
+ }
+@@ -30,10 +32,14 @@
+ 
+ interface Entry {
+   readonly root: Promise<ServedRoot>;
++  /** The checkout once it is open. */
++  opened: ServedRoot | null;
+   readonly projectRoot: string;
+   users: number;
+   /** A question used it, so it stays open for the next one. */
+   asked: boolean;
++  /** Its index file is gone, and another entry has its place. */
++  replaced: boolean;
+ }
+ 
+ export function createServedRoots(
+@@ -47,7 +53,7 @@
+   const closing = new Map<string, Promise<void>>();
+ 
+   const closeEntry = (key: string, entry: Entry): void => {
+-    entries.delete(key);
++    if (entries.get(key) === entry) entries.delete(key);
+     const closed = entry.root
+       // One that never opened has nothing to close, and its question was told why.
+       .then((root) => root.close(), () => undefined)
+@@ -67,9 +73,23 @@
+     for (const [key, entry] of [...gone, ...kept.slice(0, excess)]) closeEntry(key, entry);
+   };
+ 
++  const openEntry = (key: string, config: ResolvedConfig, asked: boolean): Entry => {
++    const root = (closing.get(key) ?? Promise.resolve()).then(() => open(config));
++    const entry: Entry = { root, opened: null, projectRoot: key, users: 0, asked, replaced: false };
++    root.then((opened) => { entry.opened = opened; }, () => undefined);
++    return entry;
++  };
++
+   const run = async <T>(config: ResolvedConfig, asked: boolean, work: (root: ServedRoot) => Promise<T>): Promise<T> => {
+     const key = config.resolved_project_root;
+-    const entry = entries.get(key) ?? { root: (closing.get(key) ?? Promise.resolve()).then(() => open(config)), projectRoot: key, users: 0, asked };
++    const known = entries.get(key);
++    // Closed once its last question has its answer; this one does not wait for that.
++    if (known?.opened?.isOnDisk() === false) {
++      entries.delete(key);
++      if (known.users === 0) closeEntry(key, known);
++      else known.replaced = true;
++    }
++    const entry = entries.get(key) ?? openEntry(key, config, asked);
+     entry.asked ||= asked;
+     entries.delete(key);
+     entries.set(key, entry);
+@@ -82,6 +102,7 @@
+       throw err;
+     } finally {
+       entry.users--;
++      if (entry.replaced && entry.users === 0) closeEntry(key, entry);
+       closeIdle();
+     }
+   };
+diff --color -ruN a_src/mcp/server.ts b_src/mcp/server.ts
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -8,6 +8,7 @@
+ import { createWriterRole } from './writer-role.js';
+ import { openDatabase } from '../graph/db.js';
+ import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
++import { watchIndexFile } from '../store/index-file.js';
+ import { runIndex, isIndexRunInFlight, stopWaitingForOtherRuns, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
+ import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
+ import { leaveNowOnSecondSignal, leaveWhenWorkIsDone, signalHandler } from './shutdown.js';
+@@ -296,6 +297,7 @@
+   assertServableIndex(config, { noStartupReindex: options.noStartupReindex });
+ 
+   const db = openDatabase(config.resolved_state_dir);
++  const isOnDisk = watchIndexFile(config.resolved_state_dir);
+ 
+   // M1 (eval/GITNEXUS_COMPARISON.md §15.1): chunks live in graph.db's
+   // `chunks` table — `SqliteChunkStore` wraps the same `db` connection every
+@@ -348,6 +350,7 @@
+       tools: capture.tools,
+       beforeQuery: (reads) => sync === null ? Promise.resolve(true) : turns.awaited(() => sync.beforeQuery(reads)),
+       prepare: () => sync?.prepare() ?? Promise.resolve(),
++      isOnDisk,
+       close: () => Promise.resolve(),
+     },
+     homeConfig: config,
+diff --color -ruN a_src/store/index-file.ts b_src/store/index-file.ts
+--- a/src/store/index-file.ts
++++ b/src/store/index-file.ts
+@@ -0,0 +1,18 @@
++import { statSync } from 'node:fs';
++import { join } from 'node:path';
++
++const identity = (stateDir: string): string | null => {
++  const stat = statSync(join(stateDir, 'graph.db'), { throwIfNoEntry: false });
++  return stat === undefined ? null : `${stat.dev}:${stat.ino}`;
++};
++
++/**
++ * Whether the `graph.db` just opened is still the one at its path. A connection outlives
++ * the file it was opened on: with the state directory removed, or a worktree made again at
++ * the same path, it goes on answering from the old one (D350). The inode cannot be given
++ * to the new file while the connection holds the old one open.
++ */
++export function watchIndexFile(stateDir: string): () => boolean {
++  const opened = identity(stateDir);
++  return () => identity(stateDir) === opened;
++}
+diff --color -ruN a_src/store/seed.ts b_src/store/seed.ts
+--- a/src/store/seed.ts
++++ b/src/store/seed.ts
+@@ -44,6 +44,9 @@
+     replaceJsonFile(join(config.resolved_state_dir, 'index.json'), { ...stamp.meta, awaiting_first_run: true });
+     // `link` fails where `rename` would replace: another server starting here
+     // may have made an index since, and have it open.
++    // What the copied links were made with, which this branch may have changed.
++    const settings = join(mainConfig.resolved_state_dir, 'import_settings.json');
++    if (existsSync(settings)) copyFileSync(settings, join(config.resolved_state_dir, 'import_settings.json'));
+     linkSync(copy, target);
+   } catch (err) {
+     if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;

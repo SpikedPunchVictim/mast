@@ -99,7 +99,7 @@ describe('formatSearchResults', () => {
    * difference between "no callers" and "the index could not tell you".
    *
    * NOTE the input: a TOP-LEVEL busy flag. `mast_search` does not emit one —
-   * `mcp/tools/search.ts:33` reserves that name for the other tools — so this
+   * `mcp/tools/search.ts` reserves that name for the other tools — so this
    * test passed for two days while the real signals below were all dropped
    * (defect D029). Kept because the formatter is shared-shaped and the branch
    * is real, but it is not evidence about `mast search`; the three tests after
@@ -164,6 +164,12 @@ describe('formatSearchResults — the signals mast_search really emits (D029)', 
     });
     expect(formatSearchResults(empty)).toMatch(/nothing (is )?indexed|index is empty|no index/i);
     expect(formatSearchResults(empty)).not.toEqual(formatSearchResults(miss));
+  });
+
+  it('prints why a search could find nothing, in place of the general advice', () => {
+    const noSuchFiles = JSON.stringify({ results: [], suggestions: [], empty_because: 'no indexed file matches "lib/**"' });
+    expect(formatSearchResults(noSuchFiles)).toContain('no matches: no indexed file matches "lib/**"');
+    expect(formatSearchResults(noSuchFiles)).not.toMatch(/TypeScript/);
   });
 
   it('says which languages are indexed when nothing matched, so absence is not overread', () => {

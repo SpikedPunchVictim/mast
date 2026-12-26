@@ -1,0 +1,12 @@
+== PRAGMAS= CACHE=
+15535 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":966,"parse":4098,"write":5916,"edges":4437,"finalise":116}
+  commits 2193 ms in 372; statements compiled 106967 of 106967
+== PRAGMAS=wal_autocheckpoint=0 CACHE=
+15577 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":634,"parse":4042,"write":4288,"edges":4969,"finalise":166}
+  commits 652 ms in 372; statements compiled 106967 of 106967
+== PRAGMAS= CACHE=1
+12692 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":634,"parse":3952,"write":4763,"edges":3205,"finalise":133}
+  commits 1650 ms in 372; statements compiled 871 of 106967
+== PRAGMAS=wal_autocheckpoint=0;cache_size=-65536 CACHE=1
+12372 ms, 251 indexed, 120 resolved again, 1706 waiting, phases {"walk":631,"parse":3966,"write":3483,"edges":2858,"finalise":64}
+  commits 531 ms in 372; statements compiled 871 of 106967

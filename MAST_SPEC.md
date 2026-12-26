@@ -41,14 +41,14 @@ the pre-deletion system is preserved at the git tag
 - Code generation or explanation.
 - PR review, wiki generation, story generation.
 - A persistent background daemon — freshness is handled by the startup check and
-  `mast_reindex`. *Narrow carve-out:* `mast serve`'s file watcher (§11.4, on by
-  default since 2026-09-03; `--no-watch` opts out, and the SDD pipeline passes
-  it). It is scoped to the serve process lifetime (not a daemon) and is a
-  discovery-freshness optimization — it lets new files and symbols become
-  searchable without waiting for an explicit `mast_reindex`. JIT staleness
-  handling (§9.0) guarantees line-coordinate and content correctness for
-  already-indexed files without it, but is structurally blind to files the
-  index has never seen, which is what the watcher covers.
+  `mast_reindex`, and by a comparison with the disk at each
+  question (§8, `mast serve`, and ADR 024). *Narrow carve-out:* `mast serve`'s file watcher
+  (§11.4), which runs only with `--watch`. It is
+  scoped to the serve process lifetime (not a daemon) and is a
+  discovery-freshness optimization. JIT staleness handling (§9.0) guarantees
+  line-coordinate and content correctness for already-indexed files without
+  either, but is structurally blind to files the index has never seen, which is
+  what the comparison and the watcher cover.
 - Support for non-TypeScript/JavaScript projects in v1 (AST layer is extensible but
   v1 targets the SDD stack).
 
@@ -63,7 +63,11 @@ be known before its own persisted config can be loaded from inside it):
 2. `state_dir` key in `mast.config.json` in the project root
 3. Default: `<project_root>/.mast`
 
-Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `rrf_k`,
+Any of the three may name a directory outside the checkout. In a git worktree that is
+refused for writes, with an error naming the route that supplied the path; the
+`mast serve` section says why (D279).
+
+Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs`, `respect_gitignore`, `rrf_k`,
 `declaration_exact_ranker`, `chunk_split_threshold`, `context_lines`,
 `markdown_heading_depth`) is then resolved in this priority order, highest first:
 
@@ -75,14 +79,19 @@ Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs
    resolution)
 4. Built-in defaults
 
-**Path keys are never taken from the persisted state config.** `<state_dir>/config.json`
-stores a full resolved config, including the ABSOLUTE `state_dir`/`project_root`/
-`resolved_state_dir`/`resolved_project_root` from whichever process last wrote it. The
-SDD pipeline mounts the same workspace volume at different container paths across runs,
-so an absolute path loaded back from a previous container could silently point the
-resolver at a path that doesn't exist (or belongs to an unrelated project) in the
-current one. Only the customisation keys are read from the persisted file; the four
-path keys always come from the current resolution.
+**What the saved file holds.** `<state_dir>/config.json` has the customisation keys that nothing else
+supplies: those given to `mast init`, and any edited into it. A value equal to the default or to the
+one in `mast.config.json` is left out, so a key deleted from `mast.config.json` goes back to its
+default (D375). No path is saved, and one an older mast saved is not read: the same volume may be
+mounted elsewhere.
+
+**Values are checked in both files** and in `--extensions`. One of the wrong type, a `chunk_split_threshold`
+below 1 or an extension with a wildcard is refused with the file and the key named (D384). `ts` is read as `.ts`.
+
+**A running server follows the settings** (D374). It resolves them again for each question and each
+watched change. Once they differ from those it started with, the server's own index and watcher are
+retired for good, and the checkout is served as a worktree is, with the settings as they are then.
+While `mast.config.json` cannot be read, a question gets the error and no answer.
 
 ### 4.1 `mast.config.json`
 
@@ -103,6 +112,7 @@ path keys always come from the current resolution.
     "**/*.spec.ts"
   ],
   "include_dot_dirs": [],
+  "respect_gitignore": false,
   "rrf_k": 60,
   "declaration_exact_ranker": true,
   "chunk_split_threshold": 100,
@@ -147,6 +157,12 @@ throws for one that is empty, absolute, padded with whitespace, has a `..` segme
 a glob character, a pipe or a backslash, or has no dot-leading segment. Symbolic links are not followed,
 so an entry that is one, or sits behind one, walks nothing. The default is empty.
 
+`respect_gitignore` (default `false`, D068) leaves out the files git ignores, on top of
+`exclude_patterns`. Git is asked (`git ls-files --others --ignored --exclude-standard`), so nested
+`.gitignore` files, `.git/info/exclude` and the user's own excludes file all count, and a tracked
+file is kept whatever they say. In a directory that is in no repository it changes nothing. When git
+cannot answer, the walk fails with an error rather than index files that were to be left out.
+
 `markdown_heading_depth` is the maximum ATX heading level that starts a new `doc`
 chunk when indexing markdown files (§10.1). Headings deeper than this fold into
 their enclosing section. The default of 2 means one chunk per `##` section.
@@ -184,19 +200,24 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 
 ```
 <state_dir>/
-├── config.json              # Resolved active config (written at init/serve; read back
-                             # on every resolution — §4, F9)
+├── config.json              # Settings given to `mast init` or edited here (§4)
 ├── index.json               # Index metadata: last_indexed, file_count, schema_version
 ├── file_manifest.json       # {path: mtime} snapshot from last index run
+├── run.lock                 # Held for one whole index run, so that no two work here in turns (§7.6)
+├── import_settings.json     # The aliases and workspace packages the links were made with (§13.7)
 ├── structure.lock              # Advisory write lock for coarse writers (index, mast_reindex, manifest)
+├── watch-snapshot           # The file watch's own bookmark, in the event source's format. Meaningless
+                           # after a restart and overwritten at every start; it is what lets the watch
+                           # report the files written while the subscription was being established (§11.4)
 └── graph.db                 # Knowledge graph, chunks, and FTS5 index (SQLite, WAL mode)
 ```
 
 `index.json` example:
 ```json
 {
-  "schema_version": "1.4.0",
-  "index_schema_version": "1.4.0",
+  "schema_version": "1.8.0",
+  "index_schema_version": "1.8.0",
+  "index_mast_version": "1.0.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
   "chunk_count": 1840
@@ -252,7 +273,11 @@ CREATE TABLE IF NOT EXISTS files (
   id       INTEGER PRIMARY KEY,
   path     TEXT NOT NULL UNIQUE,
   language TEXT NOT NULL,
-  mtime    REAL NOT NULL
+  mtime    REAL NOT NULL,
+  ctime    REAL,                 -- NULL when too recent to trust: the next check reads the file
+  size     INTEGER,
+  content_hash TEXT,             -- git blob id of the bytes the rows were made from (since 1.5.0)
+  partly_read INTEGER            -- 1 when the parser could not read part of the file (since 1.8.0, D381)
 );
 
 CREATE TABLE IF NOT EXISTS symbols (
@@ -397,14 +422,33 @@ CREATE TABLE IF NOT EXISTS chain_reads (
   PRIMARY KEY (from_file_id, to_id)
 );
 
+CREATE TABLE IF NOT EXISTS file_faces (
+  -- `2:`, then hashes of what other files can see of the file: its declarations, what they are
+  -- made of, and what it re-exports, each after a hash of the name it is about. Not bodies or
+  -- lines (§10.3.1, "A re-written file, all or part of which looks the same to others").
+  -- No row for a file an older mast indexed.
+  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  face     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS edge_repair_pending (
   -- Files whose edges wait to be resolved again after another file changed (§10.3.1).
   -- Re-writing or deleting the file removes its entry by cascade.
   file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS module_augmentations (
+  -- A class, interface or function that a `declare module '<module>' { … }` block of the
+  -- file adds to. A call placed by reading one of that name in `module_path` is not placed.
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module       TEXT NOT NULL,   -- as written (since 1.7.0)
+  module_path  TEXT NOT NULL,   -- the file it leads to, or '' for none (since 1.7.0)
+  name         TEXT NOT NULL,
+  PRIMARY KEY (file_id, module, name)
+);
+
 CREATE TABLE IF NOT EXISTS star_reexport_unresolved (
-  -- A relative `export * from` whose module matched no indexed file (§10.3.1).
+  -- An `export * from` whose module matched no indexed file (§10.3.1).
   -- Read when a file is added, to find the barrels that may name it.
   file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   module   TEXT NOT NULL,
@@ -442,17 +486,21 @@ CREATE TABLE IF NOT EXISTS imports (
                                  -- (since 1.4.0)
 );
 
--- FTS5 with built-in content: stores content directly alongside the index structures.
--- snippet() works without any external table. Indexing inserts/updates/deletes directly
--- on chunk_fts; no sync logic required. Content duplication vs the `chunks` table is
--- acceptable at monorepo scale (~1-2 GB of source) and eliminates a whole class of
--- consistency bugs.
+-- FTS5 with external content (since 1.6.0): the index holds the words, and reads the text
+-- and the other columns from the `chunks` row whose `id` is its rowid. Nothing writes to
+-- chunk_fts by name: triggers on `chunks` add and remove its rows, because FTS5 has to be
+-- given the OLD text of a row that goes and reports nothing when it gets another. A SELECT
+-- from chunk_fts without MATCH is answered from `chunks`, so it cannot show a difference;
+-- `INSERT INTO chunk_fts(chunk_fts, rank) VALUES('integrity-check', 1)` does.
 -- trigram tokenizer: substring matching for camelCase identifiers, prose, and partial
 -- queries. Used by mast_search BM25 ranking via bm25(chunk_fts) (returns negative scores).
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
   content,
   symbol_name UNINDEXED,   -- stored for retrieval; trigram on content already surfaces symbol names
   chunk_id    UNINDEXED,
+  file_path   UNINDEXED,
+  content       = 'chunks',
+  content_rowid = 'id',
   tokenize    = 'trigram'
 );
 
@@ -498,8 +546,12 @@ CREATE INDEX IF NOT EXISTS idx_symbols_lookup   ON symbols(name, file_id, line, 
 CREATE INDEX IF NOT EXISTS idx_symbols_file     ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS idx_edges_from       ON edges(from_id);
 CREATE INDEX IF NOT EXISTS idx_edges_to         ON edges(to_id);
+-- Partial: the few parent edges, which every edit reads.
+CREATE INDEX IF NOT EXISTS idx_edges_parent     ON edges(edge_type)
+  WHERE edge_type IN ('EXTENDS', 'MADE_OF', 'ONE_OF', 'UNPLACED_PARENT');
 CREATE INDEX IF NOT EXISTS idx_imports_file     ON imports(file_id);
 CREATE INDEX IF NOT EXISTS idx_imports_resolved ON imports(resolved_path);
+CREATE INDEX IF NOT EXISTS idx_imports_exported ON imports(file_id) WHERE exported_as IS NOT NULL;
 ```
 
 **Recursive CTE example — transitive callers (verified set only):**
@@ -567,8 +619,8 @@ LIMIT 1;
 
 Indexing is a single phase — there is no separate embedding step. `runIndex`:
 
-1. Acquire `structure.lock` — see §7.6. Exit with error if lock cannot be
-   acquired within the configured timeout.
+1. Acquire `run.lock` for the whole run, waiting for as long as another run holds it, then
+   `structure.lock` for one batch of writes at a time — see §7.6.
 2. Walk project files matching `file_extensions`, respecting `exclude_patterns`.
    Dot directories are entered only where `include_dot_dirs` names them (§4.1).
    The state directory is never walked when it is below the project root, whatever it
@@ -580,22 +632,24 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
    Remove its rows from `graph.db` `files` table (cascade deletes symbols, edges, and
    imports), and delete all matching rows from the `chunks` table.
 4. For each file to index (all files on full run; only files where
-   `mtime > manifest[path]` on incremental run): wrap the parse in try/catch. On
+   `mtime !== manifest[path]` on incremental run): wrap the parse in try/catch. On
    tree-sitter error, log at `warn` level with the file path and error message,
    increment `parse_errors`, and skip to the next file. Never abort the full run.
    On success: run the two-pass walk and extract chunks with type, symbol, `is_exported`,
    and `declaration_hash` metadata.
 5. Write chunks to the `chunks` table. Delete and replace all existing chunks for the
-   same `file_path`. Update `chunk_fts`: `DELETE FROM chunk_fts WHERE chunk_id = ?`
-   for removed chunks, `INSERT INTO chunk_fts(content, symbol_name, chunk_id) VALUES
-   (?, ?, ?)` for new/changed chunks. No external table or trigger is needed — FTS5
-   built-in content handles everything. Multi-row inserts here (and for `symbols`,
+   same `file_path`. Triggers on `chunks` keep `chunk_fts` in step. Multi-row inserts here (and for `symbols`,
    `imports`, `identifier_fts`, and `edges`) are batched under SQLite's 32,766
    bound-parameter ceiling, batch-by-batch inside the same per-file transaction
    (`graph/sqliteBatch.ts`), so file size never caps how many chunks get indexed
    (Stage 4.5 S1 — `adr/011-2026-08-17-indexing-scale.md`).
 6. Populate `graph.db` from AST imports and relationships, wrapped in a single
-   transaction per file (delete-and-replace). Record `RE_EXPORTS` edges from
+   transaction per file (delete-and-replace). `mast index`, `mast init` and a query with `--reindex`,
+   when no finished index is there, instead keep a transaction open for about 2 s
+   (`BUILD_COMMIT_AFTER_MS`) and `structure.lock` with it, over the files and later over their edges; each
+   batch of 16 files is a savepoint; if a file fails, the batch is undone and each of its files written by
+   itself, so only that file is lost. If SQLite ends the transaction, as on a full
+   disk, the run fails and the next one starts over. A server never does this. Record `RE_EXPORTS` edges from
    `export { x }` clauses and `re_export_files` rows from `export * from '...'`
    clauses.
 7. **Stability hash optimisation (incremental only):** the `declaration_hash`
@@ -629,7 +683,9 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
 8. Write `file_manifest.json` with the current `{ path: mtime }` snapshot.
 9. Write/update `index.json` with `last_indexed` and `file_count`.
 
-Incremental variant: step 4 skips files where `mtime === manifest[path]`. Steps 3
+Incremental variant: step 4 skips files where `mtime === manifest[path]` and the size and
+ctime are those of the `files` row. A file that differs is read and hashed first; if it holds
+the bytes its row was made from, the row takes the new stamp and the file is not parsed. Steps 3
 (deleted file cleanup) and 8–9 always run.
 
 BM25 search is handled by the `chunk_fts` FTS5 virtual table in `graph.db`, populated
@@ -679,13 +735,17 @@ construction) is symbol-gated and purely lexical-structural:
   is what D did until 2026-08-20 (`docs/defects/LEDGER.md` D031; this bullet read
   "applies no `file_pattern`/`language` pre-filter (same semantics as BM25)",
   and the parenthetical was wrong about BM25 too — BM25 pre-filtered throughout).
-  `chunk_type`/`only_exported` post-filters apply downstream unchanged. When
+  `chunk_type` and `only_exported` are part of both rankers' queries too, since
+  D363: applied afterwards, they emptied a window of better matches of another
+  kind. When
   `declaration_exact_ranker` is off, `mast_search` is BM25-only.
 - `file_pattern` is a **glob**, compiled by `globToRegex` (`indexer/walker.ts`) —
   the same primitive that matches `exclude_patterns` at index time and backs
   `mast_project_skeleton`'s own `file_pattern`, so one pattern selects one set of
   files everywhere. `*` does not cross `/`, `**` does, `?` is a single non-`/`
-  character, matching is case-sensitive, and every other character is literal.
+  character, `{a,b}` is either, a leading `./` is dropped and a trailing `/`
+  means all under it. Matching is case-sensitive, and every other character is
+  literal, `[` and `(` too, which are common in the names of route folders.
 
 Provenance: pre-registered and measured as Q1/DECLEX; shipped per the M2 decision
 memo as F18 (`adr/004-2026-08-06-ranker-d.md`). The measured **escape variant**
@@ -754,7 +814,7 @@ startup
           (mast_search, mast_callers verified+potential, etc.)
 ```
 
-Unless `--no-watch` was passed, the file watcher (§11.4) starts immediately
+Where the server watches (§11.4), the file watcher starts immediately
 after Step 3's transport opens, independent of Step 4.
 
 The freshness probe (`mcp/freshness-probe.ts`) behind `mast_search`'s
@@ -813,7 +873,7 @@ whose mark is not this version's is treated as changed: an incremental run
 queues it and does not skip it as unchanged, and `measureFreshness` counts it
 under `changed`. The refresh on a read does not look at the mark.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.4.0"`). A
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.8.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -830,7 +890,15 @@ A bump is also required when the rows written for an unchanged file change and a
 reader relies on the new ones. An old index stays readable in that case and is
 still wrong: a file is re-written only when it changes, so the rest keep what the
 old version stored. 1.4.0 is such a bump (repair relies on `reexport_aliases`
-rows, D112; `mast_signature` on `imports.aliases`).
+rows, D112; `mast_signature` on `imports.aliases`). 1.5.0 is another: a `files` row
+without a content hash cannot be compared with the file. 1.6.0 changes the tables
+themselves: `chunk_fts` reads its text from `chunks`. Until such an index is rebuilt,
+`openDatabase` puts temporary triggers on the old tables, so that a read that refreshes
+one file keeps them right. 1.7.0 stores a `declare module` block that leads to no file,
+which an older index left out (D354). 1.8.0 reads more out of the same files (unnamed
+default exports, every name of a `const` statement, JSX in `.js` and `.jsx`, names in any
+alphabet, code fences in lists: D360 to D364 and D380) and marks a file that could only be
+read in part.
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -860,7 +928,17 @@ typical single-file write this completes in <500ms.
 
 ### 7.6 Write Locking
 
-Coarse writes are coordinated by **one advisory file lock**, managed by `proper-lockfile`:
+Coarse writes are coordinated by **two advisory file locks**, managed by `proper-lockfile`:
+
+- **`<state_dir>/run.lock`** — held by `runIndex` from start to end, whoever calls it. Another
+  run waits for as long as that takes, and says so on stderr after 1 s. It then works from what it
+  finds: a run that set out to build a first index goes on as an incremental one if the index was
+  finished meanwhile, and one that was handed a walk of the project walks again. Before each batch
+  of writes the run checks that the lock is still its own, and stops if it is not. A server that is
+  closing gives up a run that still waits. Without this lock two runs worked in turns, which could
+  lose links for good (`docs/defects/LEDGER.md` D349) and built a first index twice (D348).
+  Taken before `structure.lock`, never inside it. A server's linking of waiting files does not
+  take it: the run records those files again at its end.
 
 - **`<state_dir>/structure.lock`** — held during chunk parsing, graph population, and
   FTS index writes (`chunks` table, `graph.db`, `chunk_fts`, `identifier_fts`) for
@@ -944,7 +1022,7 @@ Options:
 ```
 
 `--extensions` and `--exclude` are honoured (F9, Stage 3.5): each is a comma-separated
-list, trimmed and with empty entries dropped; `--extensions` additionally normalizes
+list, trimmed and with empty entries dropped, where a comma inside braces belongs to the pattern (D385); `--extensions` additionally normalizes
 bare names to leading-dot form (`py` and `.py` are both accepted). They take priority
 over `mast.config.json` and any previously-persisted `<state_dir>/config.json` — see §4
 for the full priority chain.
@@ -953,7 +1031,7 @@ Creates `<state_dir>/`, writes `config.json`, runs a full index. A `path` that i
 directory is refused before anything is written (`mast index` does the same), and a
 config mast rejects is printed by every command as one line, `mast: <message>`, exit 1. On every subsequent
 `mast init`/`mast index`/`mast serve`/`mast status`/`mast query`/`mast metrics` call
-against the same state directory, the customisation keys in `config.json` are read back
+against the same state directory, the keys in `config.json` are read back
 and applied unless a higher-priority source (CLI flags, `mast.config.json`) overrides
 them (§4).
 
@@ -971,7 +1049,7 @@ Options:
   --checker            Opt-in TypeScript-checker enrichment pass (§10.3.2) —
                         upgrades potential_matches into verified 'checker'
                         edges or drops non-call-site/wrong-declaration noise.
-                        Holds one ts.Program at a time; can take minutes
+                        Holds one project at a time; can take minutes
                         on a large monorepo — not part of the default
                         index path. Its results last until the next index
                         run that writes a file, which removes them.
@@ -987,9 +1065,10 @@ Start the MCP server over stdio.
 Options:
   --state-dir <dir>       State directory
   --no-startup-reindex    Skip the startup staleness check (not recommended)
-  --no-watch              Do not watch source files (batch/container use — see §11.4)
   --watch                 Watch source files and incrementally reindex on change
-                          (the default; accepted for compatibility)
+                          (see §11.4)
+  --no-watch              Do not watch; each question first brings the index up to
+                          date (the default)
 ```
 
 The server runs until the parent process (Claude CLI) closes stdin.
@@ -1002,12 +1081,14 @@ state dir with the startup reindex left enabled (the default) is unaffected
 and starts normally, as does `--no-startup-reindex` against an already-indexed
 state dir (including one indexed over a genuinely empty file set).
 
-Watching is **on by default** as of 2026-09-03 (§11.4); `--no-watch` opts out and
-is what the SDD container passes (§3). `--watch` is still accepted and selects
-the default, so existing MCP client configurations keep working unchanged. On
-stdin close, SIGTERM or SIGINT the watcher's work stops and the server exits once
-an index run in flight has finished, saying so on stderr; the OS watches are not
-closed, as closing them cost 22 to 25 s on nest (D161). A second SIGTERM or SIGINT
+**The server does not watch unless asked** (since 1.0.0, ADR 024): each question first
+compares the files on disk with the index. `--watch` turns the watcher on, except in a linked
+worktree (§11.4). Where there is a watcher, on
+stdin close, SIGTERM or SIGINT the watcher's work stops, the subscription is
+released — measured on nest at 10 to 13 ms end to end including the exit
+(ADR 023 stage 3), against the 22 to 25 s the per-path chokidar watches cost to
+close (D161) — and the server exits once an index run in flight has finished,
+saying so on stderr. A second SIGTERM or SIGINT
 leaves at once with exit code 1, cutting the run off (D259). A watcher startup failure
 logs a warning and the server continues without watch — which is what makes the
 default safe: it cannot prevent the server from starting.
@@ -1017,13 +1098,56 @@ by `git worktree add` is recognised by its `.git` file, whose gitdir holds a `co
 file (a submodule's does not). Such a server still builds and serves an index of its own,
 in its own state directory, and takes that directory's writer lease for its startup
 reindex only, waiting for it if another server holds it, then gives it back (ADR 021,
-decision 8, and D258); only the watcher is left out, so a repository with several worktrees runs one watcher, not one per
-worktree. A file created in a worktree is invisible until `mast_reindex` runs. `mast_search`
-counts it in `unindexed_files` once the freshness probe has measured it, and not before:
-the probe re-measures in the background, at most once per 30 s TTL, and a search returns the
-last measurement without waiting for the next one. A search made soon after the file was
-created can therefore omit the field, and an omitted field is not evidence that nothing is
-unindexed (D239). After creating files, call `mast_reindex` rather than waiting for the signal.
+decision 8, and D258); only the watcher is left out.
+
+**A new worktree is seeded from the main checkout's index** (ADR 024). When the worktree has no
+index and the main checkout has one of this schema, made with the same chunk settings, it is copied
+under that index's write lock, as a clone where the file system has them. The first incremental run
+then compares every file with the hash stored for it and parses only those that differ. From 200
+files with a new stamp, git gives the hash of each file it finds unmodified (`git ls-files --stage`,
+`git diff-files`); the rest, and all of them where git cannot answer, are read. Until that
+run has ended `index.json` carries `awaiting_first_run`, and every read refuses the index: its rows
+describe another checkout (D329). `--no-startup-reindex` copies nothing.
+
+**Freshness at query time** (ADR 024). Where nothing watches, which is the default,
+each tool call first walks the project and compares it with the index, and indexes only when
+something differs. Calls that arrive together share one round; a call that arrives while a round is
+looking gets a round of its own, because that one may have passed the file it is about. A call waits
+at most 10 s. If the round is not done by then, or failed, the answer comes from what is stored and a
+second text block says that it may miss recent changes. `--no-watch` with `--no-startup-reindex`
+does none of this and serves the index as it is; `--no-startup-reindex` alone skips only the startup
+run. Before each question the server also checks that `graph.db` is still the file it opened. If it was
+deleted or replaced, as when a worktree is removed and made again at the same path, the server opens
+the one there now (D350). The first question about an index also starts a short process that reads `graph.db` through, so
+that it is in memory; it is skipped for a file larger than a quarter of the machine's memory.
+
+**Worktrees are prepared before they are asked about** (ADR 024). A server that brings its index up
+to date at query time, started in the main checkout, looks for linked worktrees after its startup
+run and every 30 s after that, reading the records in the git common directory. It indexes each
+once, the most recently used first and one at a time, then closes it. A worktree whose HEAD, index
+and HEAD log git has not written for three days is left alone, and so is every worktree while the
+main checkout has no index to copy. Between batches of files the run pauses while a question is
+being answered, except a question about the worktree being prepared, which waits for the run itself.
+A server started in a linked worktree prepares none.
+
+**One server answers for every worktree of its repository.** Every tool takes an optional `root`,
+a path in the server's own checkout or in another of the same repository, found by the git common
+directory the two share. The answer comes from that checkout's own index, which is opened, and
+seeded if need be, by the first call that names it. Up to eight stay open besides the server's own;
+one more closes the one asked about longest ago, and one whose directory is gone is closed after the
+next call. `root` is refused when it does not exist, when it is in another repository or in none,
+and when its state directory would be another checkout's.
+
+**A worktree writes only its own index.** When the state directory resolves outside the
+checkout — through `--state-dir`, `MAST_STATE_DIR`, or a `mast.config.json` whose
+`state_dir` is absolute and so shared by every worktree of the repository — the writes are
+refused, with an error naming the route that supplied the path. `mast index`, `mast init`,
+`mast_reindex` and the startup reindex all fail and write nothing; exit 1. The server still
+starts and answers reads, because the damage is the write and refusing to start would leave
+the session with no mast tools at all, which is the option ADR 021 rejected for a
+reader-only server. Nothing on disk can tell the two indexes apart afterwards:
+`freshness_cause`'s `root_mismatch` counts content rather than comparing roots, and a
+worktree shares almost every file with its main checkout, so most paths match (D279).
 
 ---
 
@@ -1071,8 +1195,9 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.4.0
-index_schema_version: 1.4.0
+schema_version: 1.8.0
+index_schema_version: 1.8.0
+index_mast_version: 1.0.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
 chunk_count:    1840
@@ -1112,6 +1237,14 @@ there and cannot be read, the line reads `unknown (index.json could not be read)
 and the cause is `stamp_unreadable`; that state is an index, and is not reported
 as "not initialised" (D138).
 
+`index_mast_version` is the build that wrote the index, printed under
+`index_schema_version`, and `unrecorded` when the stamp does not name one. It
+differs from the running binary's version whenever another mast wrote this index —
+after an upgrade, that is the ordinary case and the next index run settles it. It
+is printed because `index_schema_version` cannot show a writer running old code at
+the current schema, which is what produced this repository's three-day edge loss
+(D080, S-2).
+
 ---
 
 ### `mast query <tool> [json] [path]`
@@ -1142,8 +1275,8 @@ which to amortise a TTL-cached measurement. Semantics:
 - **Reports on stderr**, never stdout — the refresh is a side effect of the
   query, not part of its answer, and `--json` consumers must keep a parseable
   stdout.
-- **Never fatal.** The run takes `structure.lock`, and with `mast serve`
-  watching by default (§11.4) losing that race to a concurrent writer is an
+- **Never fatal.** The run takes `structure.lock`, and with a `mast serve`
+  writing it too (§11.4) losing that race to a concurrent writer is an
   ordinary outcome. A failed refresh warns and the query is answered from the
   existing index; failing the query over a refresh that did not happen would
   be a worse answer than a slightly stale one.
@@ -1171,6 +1304,8 @@ Error behavior (all exit 1, message to stderr):
 - **Args that fail the tool's own zod schema** — the zod issues.
 - **State dir with no `graph.db`** (never-indexed project) —
   ``no index found at <state_dir>; run `mast init` / `mast index` first``.
+  In a linked worktree whose main checkout has an index, the command copies that one and brings it up to
+  date instead, and says so on stderr (ADR 022).
   This is `mast query`'s own fail-fast guard, parallel to `mast serve`'s
   `--no-startup-reindex` refusal (M6 Part A, §7.4). Because `mast query`
   dispatches through the same registered tool handlers, the M6 Part B
@@ -1181,9 +1316,16 @@ Error behavior (all exit 1, message to stderr):
 
 ### `mast install-hooks [path]`
 
-Write git hooks into `<path>/.git/hooks/`:
-- `post-commit` → `mast index <path> --incremental`
-- `post-checkout` → `mast index <path> --incremental`
+Install `post-commit` and `post-checkout` hooks that run `mast index` incrementally on the checkout they
+fire in (§11.3). `<path>` is the top directory of a checkout, linked worktrees included.
+
+- The directory is the one git reports (`git rev-parse --git-path hooks`), so `core.hooksPath` and the
+  directory worktrees share are followed. Husky's generated `.husky/_` stands for `.husky`. A directory
+  outside the repository is refused: exit 1, nothing written.
+- A shell hook that exists is kept, and mast's marked block goes above its own lines, where an `exit`
+  cannot skip it. A second run changes nothing.
+- A hook that is a link, is not a shell script, is not executable, or holds half a block is left as it
+  is. The command names it on stderr with the block to add, and exits 1.
 
 For developer ergonomics outside the SDD pipeline. Not required for the automated
 pipeline.
@@ -1245,7 +1387,7 @@ how many files a single call's results can span:
   "refreshed". Instead,
   after results are computed, each **unique** result `file_path` is
   `statSync`'d (no lock, no re-parse, no DB write) and its disk mtime
-  compared against the indexed `files.mtime`. Newer-on-disk, or a failed
+  compared against the indexed `files.mtime`. Any difference, or a failed
   stat (file deleted/renamed since indexing — its coordinates are
   definitely untrustworthy), sets `stale: true` on that result; a file
   absent from the `files` table (nothing indexed to be stale against) is
@@ -1259,12 +1401,17 @@ how many files a single call's results can span:
 
 1. `fs.stat()` the `file_path`. Compare disk `mtime` against the chunk's stored
    `file_mtime`.
-2. If `disk_mtime <= stored_mtime` → return the result unchanged. Fast path.
-3. If `disk_mtime > stored_mtime` → the chunk is stale. Re-index **this file
+2. If mtime, size and ctime are the stored ones → return the result unchanged. Fast path.
+   If only the ctime differs (or none is stored, because the file was written under 50 ms
+   before it was read), hash the file: the same content hash is the same file. An edit that
+   puts the mtime back is caught here, and a `chmod` is not taken for one.
+3. If they differ → the chunk is stale; an older mtime counts, since `cp -p`,
+   `mv` and `tar` replace a file under one (D323). Re-index **this file
    only** (one tree-sitter parse, one `BEGIN IMMEDIATE` transactional
    delete-and-replace against the `chunks` table, `graph.db`, `chunk_fts`,
    `identifier_fts` — see §7.6; no `structure.lock` acquisition on this path).
-   The edges into and out of the file are then resolved again, within a
+   The edges out of the file are then resolved again, and those into it
+   unless other files see no change in it, within a
    250 ms budget (§10.3.1); files not reached are reported as
    `pending_edge_repairs`.
    Re-resolve the tool's result against the refreshed chunks. A single-file
@@ -1371,10 +1518,14 @@ across all MCP tools, and what to do with each one:
 | `resolution` | `VerifiedCaller` entries (`mast_callers`, `mast_rename_impact`) | How this call site was statically resolved to the queried declaration — one of ten values (`import`, `field_type`, `parameter_type`, `new_expression`, `same_file`, `checker`, `this_method`, `super_method`, `construction`, `static_method` — `this_method`/`super_method` added by F4, Stage 3, for `this.foo()`/`super.foo()` call sites; `construction` is `new X()`, listed as a caller of X's constructor when the class declares one and of the class otherwise; `static_method` is `X.make()` on a class). | High confidence. Safe to act on directly (e.g. as a rename/refactor site) without further verification. |
 | `reason` | `PotentialMatch` entries (`mast_callers`, `mast_rename_impact`) | Why this call site could **not** be statically resolved — currently always `identifier_match_no_resolved_edge`. | Mandatory review. This is a name-match, not a verified edge; confirm it is a real call site before acting on it. |
 | `file_busy_returning_stale_cache` | JIT-refresh tools' results/envelopes (`mast_signature`, `mast_exports`, `mast_callers`, `mast_dependencies`, `mast_rename_impact`) | A refresh **was attempted** (this file's JIT re-parse) and lost to genuine write contention (`populateFile`'s `BEGIN IMMEDIATE` exhausted its `busy_timeout`), so the previous, possibly-stale chunk was returned instead. | Contended, not wrong-by-design. Retry shortly — the contention is expected to clear (§7.6). |
-| `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd newer-on-disk than its indexed mtime, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
-| `index_empty` | Every primary-result read tool's envelope (M6) | Nothing is indexed at all — the empty result set is not "no match", it is "no index (yet)". | Run `mast init`/`mast index`, or — if a startup reindex is in progress — wait and retry. |
+| `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd with a different mtime than its indexed one, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
+| `index_empty` | Every primary-result read tool's envelope (M6) | Nothing is indexed at all — the empty result set is not "no match", it is "no index (yet)". | Run `mast init`/`mast index`, or — if a startup reindex is in progress — wait and retry. Over MCP a note beside the answer says which of the two applies. |
 | `unindexed_files` | Every primary-result read tool's envelope (D054). The five whose answer claims to be an exhaustive *set* — `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` — carry it whether or not they found anything, because a short list drawn from an incomplete corpus reads exactly like a complete one and is the form that gets acted on. The three that answer about one *named* thing — `mast_signature`, `mast_exports`, `mast_dependencies` — carry it only on an empty answer, where "absent" and "never indexed" are indistinguishable; a hit is correct however much else is missing. | This many files exist on disk and are **not in the index** — measured by the serve process and TTL-cached; the request never awaits a measurement, though it may schedule one (amortised, not free — `mcp/freshness-probe.ts` documents the residual). Where `index_empty` says "nothing is indexed", this says "the index is populated but behind": these results were ranked over a corpus missing N files. Advisory — it does not claim any of the N would have matched. Absent means either nothing is unindexed or no measurement has landed yet; the two are deliberately not distinguished on the wire, because both mean "no warning to give". | Do not conclude a symbol is absent. Call `mast_reindex`, then re-query. |
-| `pending_edge_repairs` / `pending_edge_repairs_hint` | `mast_callers`, `mast_implementors`, `mast_rename_impact` envelopes | That many indexed files have not had their edges resolved again after another file changed; a background run stopped at its time budget (§10.3.1). These three tools answer from edges, so the answer may be missing an entry from one of those files, or hold one that is out of date. Present only when the count is above zero. | Run `mast_reindex`, then ask again. |
+| `empty_because` | `mast_search`, `mast_project_skeleton`, `mast_exports`, `mast_signature`, `mast_callers`, `mast_rename_impact`, `mast_dependencies`, on an empty answer (D364–D366) | The question could not have found anything: there is no such file or folder in the index, no indexed file matches `file_pattern`, or the query has no word in it. The text says which. A `file_path` may be absolute, start with `./` or use `\`; the answer has it as the index does. | Correct the path or pattern and ask again. |
+| `pending_edge_repairs` / `pending_edge_repairs_naming_symbol` / `pending_edge_repairs_hint` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies`, `mast_signature` envelopes | That many indexed files have not had their edges resolved again after another file changed; a background run stopped at its time budget (§10.3.1). These tools answer from edges or resolved imports, so the answer may be missing an entry from one of those files, or hold one that is out of date. The tool resolves the waiting files that name the symbol before it answers, and for a member those that name its class, a class below that, a name either is exported again under, or a constant the member is bound to (§10.3.1, D352); `pending_edge_repairs_naming_symbol` counts those it did not get to, and is absent on a transitive answer. At 0 the answer can still change: a waiting file that names none of these can still decide it. `mast_dependencies` and `mast_signature` resolve the waiting files whose imports they read, and carry no such count (D353); the former carries the signal only when that file is still waiting or a changed file has not been announced to its importers yet. Present only when the count is above zero. | Nothing when the naming count is 0. Otherwise ask again, or run `mast_reindex` first. |
+| `answered_for` / `other_declarations` / `other_declarations_total` | `mast_callers`, `mast_rename_impact` envelopes | No `file_path` was given and several files declare the name (D331). The callers are those of the declaration in `answered_for`. `other_declarations` lists the other files, most called first, each with its line and its number of direct verified callers; none of those callers is in `verified_callers`. At most 20 are listed, and `other_declarations_total` gives the number when there are more. All three are absent when one file declares the name. | If the one you mean is in the list, ask again with its `file_path`. |
+| `no_entry_hint` / `calls_recorded_under` | `mast_callers`, `mast_rename_impact` envelopes | `no_entry_hint`: mast has no entry for the name in the file asked about, as for a constant that is not a function (D341). No caller can be verified; `potential_matches` holds the places that write the name. It also says when another file declares the name, and when no indexed code has it. `calls_recorded_under`: a constant of the name is set to a bound method (`const run = tool.run.bind(tool)`), and its calls are recorded under that method; each entry has the constant's file, the method, its file and its number of direct verified callers. It is also given beside an answer for a declaration of the same name, when no `file_path` was given. Both are absent otherwise. | With `calls_recorded_under`, ask again for that `symbol` and `file_path`. With the hint alone, review `potential_matches`: 0 verified callers does not mean unused. |
+| `unlinked_calls` | `mast_callers`, `mast_rename_impact` envelopes, for a `Class.method` that the index declares (D397) | `count` lines hold `.method(` and have no edge, so are in neither list: the type of the receiver was not known. `at_least: true` when more than 1,000 pieces of code hold the name and only those were read. `places` (file, line, text) when there are 10 or fewer; for a call that sets a field, the line is the class's. Not counted: comments, Markdown, the places in `potential_matches`, every line of a piece of code that has a linked call of some `.method` (one line is stored for each caller and callee, so the rest cannot be told from repeats), and calls not written `.method(`, such as `.method<T>(`. The checklist of `mast_rename_impact` has the count too. | Read the `places`, or search the text for `.method(`, before concluding that a method is unused or a rename is complete. |
 | `truncated` | `TypeContextEntry` (`mast_signature`'s `type_context`) | This referenced type's declaration was clipped at the 50-line cap. | Re-read the file directly (or call `mast_exports`/a narrower `mast_signature` query) for the full declaration if the clipped portion matters. |
 | `potential_truncated` | `CallersResponse.summary` / `RenameImpactResponse.summary` (`mast_callers`, `mast_rename_impact`) | The `identifier_fts` fetch behind `potential_matches` is capped at 50 entries; this carries the real, uncapped match count when the cap is hit (F10, Stage 3). Reports RAW fetch truncation only — `potential_matches` may still be smaller than the cap even when this field is present, because verified-overlap exclusion and checker-verdict filtering run AFTER the capped fetch (already visible via `checker_classified_*`). | The potential set is incomplete — narrow the query, or run `mast index --checker` to classify candidates away. |
 | `results_truncated` / `exports_truncated` | `SignatureResponse` / `ImplementorsResponse` / `ExportsResponse` envelopes (`mast_signature`, `mast_implementors`, `mast_exports`) | The result list is capped at `limit` (default 50, the same constant `potential_matches` uses); this carries the real, uncapped total when the cap is hit (D043). Unlike `potential_truncated` there is no post-cap filtering, so the returned page is always exactly `limit` long when this field is present. | A first page, not the answer. Pass a larger `limit` (max 500), or narrow with `file_path`. Before D043 these tools were unbounded: `mast_signature{symbol:'execute'}` over a 14k-file monorepo returned 580 declarations / 331k tokens in 78 s, which over MCP exceeded the client timeout and returned nothing. |
@@ -1447,8 +1598,8 @@ the RRF-fused list and is always present, starting at 1.
 class name); `null` for all other chunk types.
 
 **Zero-result assist (`suggestions`).** When a search returns no results — no
-FTS or ranker-D hit at all, or the `chunk_type` / `only_exported` filters emptied
-the set — the tool does not return a bare dead end. It runs a relaxation pass
+FTS or ranker-D hit within the scope and the `chunk_type` / `only_exported`
+filters — the tool does not return a bare dead end. It runs a relaxation pass
 and attaches a `suggestions` array of `{ symbol, file_path, reason }` "did you
 mean" candidates.
 
@@ -1522,7 +1673,8 @@ architectural overview in a single call.
 
 `directory` scopes the skeleton to a subtree of the project — essential for large
 monorepos where a full skeleton would be noisy. `max_depth` limits directory traversal
-depth relative to `directory` (or `project_root` if omitted). Both are optional;
+depth relative to `directory` (or `project_root` if omitted). `directory` is a
+whole folder: `src/api` does not take in `src/api-old` (D383). Both are optional;
 omitting both returns the full project skeleton.
 
 **Output:** array of `FileSkeleton`
@@ -1539,8 +1691,8 @@ omitting both returns the full project skeleton.
 ]
 ```
 
-Sourced entirely from the `chunks` table where `is_exported = true` — no tree-sitter
-reparsing at query time.
+Sourced from the exported rows of `symbols` and, for constants and enums, which have
+no row there, of `chunks` (D367). No tree-sitter reparsing at query time.
 
 **When used:** early in a task for orientation — "what services exist and what do they
 expose?" before deciding which files to query further. Replaces opening multiple
@@ -1551,7 +1703,19 @@ subtree to avoid noise from unrelated packages.
 
 ### `mast_exports`
 
-All exported symbols from a single file with type signatures. No function bodies.
+All a single file exports, with type signatures. No function bodies.
+
+It lists what the file declares and also what it exports by naming it (D361):
+`export { x } from`, `export * as ns from`, `export { x }` of an import,
+`export default x` (as `default`), `export = x` (as `export=`), namespaces and
+`export import`. An entry that comes from another module has that module in
+`from`. The names behind `export * from` are not repeated: `exports_all_of` lists
+those modules. CommonJS (`module.exports`) is not read. `partly_read: true` says
+that part of the file could not be parsed, so exports may be missing (D381);
+`mast_signature` gives `partly_read_files` (`{ count, paths }`) with an empty
+answer, and `mast_status` always. The mark is for an error that can move or hide a
+declaration, not for every parse error: tree-sitter reads some valid code as one
+(D340).
 
 **Input:**
 ```json
@@ -1606,6 +1770,8 @@ Declaration, TSDoc, and resolved parameter type context for a named symbol.
   "limit": 50
 }
 ```
+
+A constant and an enum are answered with their source as the `signature` (D367).
 
 `file_path` is optional. When omitted, matching symbols across the codebase are returned.
 If multiple matches are found and the caller only expects one, pass `file_path` to
@@ -1805,7 +1971,8 @@ differently:
   every method query (58% of symbols in the eval corpus), independent of whether a
   real caller existed. **A chunk a direct verified caller is in is not listed** (D156):
   the chunk that starts on the caller's declaration line, and a later piece of the same
-  symbol that holds the call line. The chunk of a class is listed when the call is in
+  symbol that holds the call line. For a file's
+  top-level code it is the chunk that holds the call line (R-15). The chunk of a class is listed when the call is in
   one of its methods, and a transitive caller leaves nothing out.
 
 **`summary.checker_classified_non_call_site` / `checker_classified_different_declaration`**
@@ -1966,7 +2133,8 @@ Section sources and semantics:
 - `declaration_sites` — the `symbols` table (multiple entries when the name is
   ambiguous and no `file_path` was given). Impact below is computed against the
   first match, same convention as `mast_callers`; the full list keeps an
-  ambiguous rename visible.
+  ambiguous rename visible, and `other_declarations` says how many callers each
+  of the others has (§9.0).
 - `verified_callers` — direct `POTENTIAL_CALL` edges, identical to
   `mast_callers`' verified set. **Direct callers only** — a rename edits call
   sites, and every call site is a direct caller; there is no `transitive`
@@ -2117,6 +2285,10 @@ stored and this run removed: a run that writes or deletes any file removes all o
 (§10.3.2). Both are `0` when the pass never ran. A nonzero count beside fewer verified
 callers means the pass's results are gone, not that the code stopped calling.
 
+`chunk_count` is counted by a full index. An incremental run adds what it wrote to the stored
+count and takes off what it removed, so two runs at once can leave the stored number slightly
+off; `mast_status` and `mast status` count the table each time.
+
 `parse_errors > 0` means one or more files were skipped due to tree-sitter parse failures. `write_errors > 0` means a file parsed successfully but its chunk/graph/FTS write failed — a distinct failure mode from a parse error (a chunk-store write failure must never be conflated with an unparseable file). The agent should call `mast_status` for details, or check the mast server log for the specific file paths.
 
 **When used:** immediately after the agent writes or edits files, before querying for
@@ -2134,7 +2306,7 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.4.0",
+  "schema_version": "1.8.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,
@@ -2154,12 +2326,33 @@ Index health snapshot.
 `writer` names the server that writes the index in the background, from
 `<state dir>/writer.json` (ADR 021): `pid`, `started_at`, `mast_version`,
 `schema_version`, and `is_this_server`, which is true when the answering server is
-that process. It is `null` when no server holds the writer lease, whatever
+that process. `runs_this_version` is reported beside it and answers a different
+question: whether that holder runs the same `mast_version` as the answering server. A
+writer that is another process is ordinary and expected; a writer that is another
+*build* is the case worth acting on, and nothing on disk shows it — `schema_version`
+is the same for both. Either field alone is ambiguous, which is why both are there. It is `null` when no server holds the writer lease, whatever
 `writer.json` says: a writer that is killed leaves the file behind. Only one server per state
 directory holds the writer lease; every other server answers reads and waits for it. A
 server that does not watch (`--no-watch`, a worktree) holds it only for its startup reindex,
 and after that neither holds it nor waits for it, so its own `writer` is usually `null`.
 `writer` is absent from `mast status` (the CLI), which reports the index only.
+
+`project_root` is the checkout the answer is about: the one `root` named, or the server's own.
+`watch_mode` is `watch` while this server watches it, `lazy` where each question compares the files
+first, and `null` for neither (another server may watch, or this is a one-shot `mast query`).
+
+`watched_paths` is the number of OS watches this server's file watch holds — one for the
+whole project on the current backend — or `null` when the server answering holds no watch: a
+`--no-watch` server, a worktree, one whose watcher has stopped, or a one-shot `mast query`,
+which never has one. It is `null` and never `0`: zero would read as a watch holding nothing.
+The field exists for D158: on 2026-10-09 six servers of 0.4.0 held 94,528 of this machine's
+122,880 file handles between them, one per watched path, and every process on the machine
+stopped being able to open files; nothing readable would have shown it. The watch is one
+subscription now (ADR 023), so the number is `1` while a watch exists and `0` once it has
+closed — it says that this server is watching, not how large the project is, which is
+`indexed_files`. On Linux the OS still holds one inotify watch per directory beneath the
+subscription, which this cannot count without a walk. It is this process's watch, not the
+machine's, so several servers on one repository each report their own.
 
 `schema_version` is `CURRENT_SCHEMA_VERSION` **as compiled into the running
 binary**, not the value stored in `index.json`. `index_schema_version` is the value
@@ -2172,6 +2365,19 @@ that, because it only runs at startup. Until 2026-10-08 only the binary's value 
 reported, so the difference could not be seen from the response (D138). See
 `adr/proposals/measurement-harness/PLAN-EXCERPT.md` § "D8 result" for the incident
 that motivated the first field.
+
+`index_mast_version` is the `mast_version` `index.json` says wrote the index, or
+`null` when the stamp does not say: no stamp, an unreadable one, or one written
+before the field existed. It is reported beside `index_schema_version` because
+neither subsumes the other. Two builds of one schema are interchangeable as far as
+the schema version is concerned, and one of them can be wrong: a server running old
+code at the current schema wrote this index for three days in 2026-10-07, losing
+`import` edges the whole time, while every version comparison in the tree agreed
+with itself (D080, S-2 in `docs/defects/SHAPES.md`). `mast_status`'s `writer` object
+answers the same question for a writer that is still running, and this field is what
+remains after it exits; `writer.mast_version` is the holder's build, and
+`runs_this_version` beside `is_this_server` says whether that build is the one
+answering.
 
 `parse_errors` is the count of files skipped during the last index run due to tree-sitter
 parse failures; `write_errors` is the count skipped due to a chunk/graph/FTS write
@@ -2270,8 +2476,8 @@ falling back to full-file `Read` instead of `mast_search`).
 
 - `scope: "session"` aggregates only this `mast serve` session's calls. `scope: "global"`
   aggregates the persistent metrics table on the shared volume (see §14).
-- `since_minutes` bounds the window for `scope: "global"`. Ignored when `scope` is
-  `"session"`. Defaults to 60.
+- `since_minutes` bounds the window for either scope. Without it every recorded call counts and
+  `window_started_at` is the time of the first (D394).
 
 **Output:** `EfficiencyResult`
 ```json
@@ -2321,7 +2527,9 @@ feedback signal without humans needing to inspect logs.
 
 mast uses **tree-sitter** with `tree-sitter-typescript` for all AST operations.
 tree-sitter is chosen over the TypeScript Compiler API for speed (C library, no
-tsc overhead) and extensibility to other languages via grammar plugins.
+tsc overhead) and extensibility to other languages via grammar plugins. Each parsed tree is
+copied once into plain JavaScript objects, which is what the extractors read: a read of a
+tree-sitter node is a call into the C library, and those were most of what extraction cost.
 
 ### 10.1 Chunking Strategy
 
@@ -2396,11 +2604,17 @@ namespace or a function has no chunk of its own, and its methods have none eithe
 **Type aliases are NOT decomposed**: `type T = { m(): void }` is one chunk and `m`
 has no row.
 
-**Anonymous default exports** (`export default function () {}`, `export default {}`):
-`symbol_name` is set to the filename without extension (e.g., `handler` for
-`handler.ts`). This is a heuristic and `mast_search` will surface these via FTS
-on the filename. A future v2 may resolve the alias from importers, but v1 keeps it
-simple.
+**Anonymous default exports** (`export default function () {}`, `export default {}`,
+`export default defineConfig({})`, `export = {}`; D360): `symbol_name` is the
+filename without extension (`handler` for `handler.ts`), or `default` when that
+holds a dot or is a name the file already declares or imports. A function or a
+class has a row in `symbols` too, flagged `is_default_export`, so callers that
+import it link to it, and a class's methods are `handler.run`. Any other value is
+a `block` chunk with no row; the calls inside it have its name as their caller.
+
+**Several names in one statement** (D361). In `export const a = 1, b = 2` the
+statement's chunk carries `a`. `b` has a chunk of its own when it is exported or is
+a function, and so does each name a destructuring pattern binds.
 
 **Named default exports** (2026-10-09, D148). `export default function main`,
 `export default class K` and `export default name;` flag the row of the
@@ -2408,7 +2622,7 @@ declaration (`symbols.is_default_export`); `is_exported` is unchanged by the
 last form. The name `default`, in `export { default as x } from` and
 `import { default as x }`, is looked up by that flag and not by name. An
 `export *` does not pass a default export on. A default export that is an
-expression has no flagged row and gets no edge. `import x from` is stored as
+expression other than a function or a class has no flagged row and gets no edge. `import x from` is stored as
 `import { default as x }` and placed the same way (D130).
 
 **Re-export aliases** (`export { foo as bar } from './x'`): the extractor
@@ -2419,10 +2633,24 @@ declaration; `export * from './x'` becomes a `re_export_files` row instead
 nothing: it exports the one name `ns`, a namespace, and no name behind it
 (D096), so a call written `ns.fn()` gets no edge. Marker rows exist to anchor the edge for
 `mast_rename_impact`'s barrel checklist and are **excluded from symbol lookups**
-(`querySymbolByName` filters kind `export`), so `mast_signature`/`mast_callers`
+(`querySymbolByName` filters kind `export`, and `module` below), so `mast_signature`/`mast_callers`
 keep resolving to the real declaration rather than the barrel. Import
 specifiers are resolved with the same §13.7 resolver used for `import`
 statements.
+
+**Top-level rows (R-15).** A call written outside every declaration that has a row (a
+statement, the value of a constant that holds no function, a namespace block, a default
+export that is an expression) runs as the file loads. When a file has such a call that may
+be linked, the file gets one `symbols` row of kind `module`, named `<top level>`, on line 0,
+and those calls are stored from it. The row is a caller and nothing else: it is not
+exported, has no chunk, and is excluded from symbol lookups. `mast_callers` and
+`mast_rename_impact` show it as `caller_symbol: "<top level>"` with the file and the line of
+the call. An edge is one per caller and callee, so a file that calls one function many times
+at its top level has one verified caller, at the first of the calls, and the chunks of the
+others stay in `potential_matches`. A file gets no such row when a parse error may have left the body
+of a function at the top level: an error at the top level itself, a missing brace, or an error that holds
+a brace without its partner. An error that stays inside one body does not count (D340): the grammar
+reads some valid code as one, such as an object type before a template.
 
 **A named import that is then exported (2026-10-07, D108).**
 `import { Foo as F } from './x'; export { F as Bar };` is recorded as
@@ -2497,6 +2725,16 @@ Rules:
 - Content before the first boundary heading becomes a preamble chunk whose
   `symbol_name` is the file name alone. A file with no headings is one
   preamble chunk.
+- A heading line is CommonMark's ATX heading: at most three spaces of indent, one
+  to six `#`, then a space, a tab or the end of the line (D230). So a heading may
+  be indented — `  ## Required Changes` starts a section — a bare `##` is a
+  heading with no text, and a `#` followed by anything else, a no-break space
+  included, is not a heading. Four spaces make indented code. Of the four, only
+  the indent occurs: 26 lines in 16 files of 5,505 across nine corpora, all of
+  them backstage changelogs, measured 2026-10-15. A `#` line inside an HTML
+  comment is read as a heading: no HTML block is modelled, and none of the 5,505
+  files had one. The check's reading of a file states the same departure as its
+  own, and reads it the CommonMark way under `--strict`.
 - `#` lines inside fenced code blocks (``` or ~~~) are not headings. Setext
   headings (`===`/`---` underlines) are not recognised. Spike s55 of
   `adr/proposals/checker-widening/` counted 11 underlines in 4 of 4,488 files
@@ -2510,6 +2748,9 @@ Rules:
   CommonMark runs it to the end of the document and every later heading is
   lost. The departure is narrow — a single bare closer further down still
   closes it, as in CommonMark.
+- A fence may open on the line of a list item, after its markers (`- ```sh`,
+  D380). It closes on a fence indented at most three spaces past the item's text,
+  or where a line indented less than that text ends the item.
 - Leading front matter — `---` on line 1 through the next `---` — holds no
   headings (D215). It stays in the preamble chunk's content. With no closing
   `---`, line 1 is an ordinary line. A document that opens with a `---` rule
@@ -2623,8 +2864,14 @@ the indexer.
 11. **Calls through a namespace import.** `import * as dom from './dom'; dom.append()` →
     `append` as `./dom` exports it, as `import { append } from './dom'; append()` is
     (stored with `resolution` `import`), and `new dom.Widget()` as `new Widget()` is
-    (`construction`). A local or a parameter called `dom` is not the namespace, and there
-    is then no edge by this rule.
+    (`construction`). A member read after the name is a name the module exports, and the
+    call is on it (R-24): `dom.Widget.create()` is `Widget.create` of that module (a
+    static method), `new dom.Widget().build()` and `const w = new dom.Widget();
+    w.build()` are `Widget.build`, and `dom.holder.tool.run()` is the chain from the
+    constant `holder` the module exports (`resolution` `static_method`, placed by the
+    namespace's module). A first member that is called or awaited is the module's
+    function, and a chain from what it returns is not read. A local or a parameter
+    called `dom` is not the namespace, and there is then no edge by this rule.
 12. **Calls through a namespace another file exports.** `import { dom } from './index';
     dom.append()`, where `index` has `export * as dom from './dom'` or `import * as dom
     from './dom'; export { dom }` (under that name or another) → `append` as `./dom`
@@ -2678,7 +2925,8 @@ the identifier match still lands in `identifier_fts` and surfaces as
 `potential_matches`):**
 
 - **A decorator with no parentheses.** `@Injectable` is applied but is not written as a
-  call, and no edge is stored for it. Nor is one stored for a decorator that is a constant
+  call, and no edge is stored for it. The class it is on, or in, is a potential match: the
+  names of its decorators are among the class's identifiers (D395). Nor is one stored for a decorator that is a constant
   holding a function (`export const Get = RouteFactory('get')`): a top-level constant
   that is not a function has no symbol. When a type of the same name is declared beside
   the constant, the edge goes to the type's row, as for any call of such a name (see
@@ -2784,7 +3032,8 @@ edges use) succeeded, not whether the edge survived to `graph.db`:
     coverage gap for qualified queries specifically — closing it (if ever) is
     the opt-in `mast index --checker` pass's (§10.3.2) territory, not this
     fix's; F5 deliberately does not attempt to guess a qualified name for an
-    unresolvable receiver.
+    unresolvable receiver. Since D397 the answer says how many such calls there are,
+    in `unlinked_calls`, and still attributes none of them.
 
 **Coverage characterisation.** Measured against the TypeScript checker on 2026-10-07,
 counting pairs of caller and callee where both are declarations mast indexes: 751 of 769
@@ -2819,7 +3068,10 @@ no `extends` clause never produces a `super_method` edge — an unresolvable
 `super.foo()` call falls through to the `identifier_fts` potential set instead
 of guessing. `this.foo()` inside a nested non-arrow function/method/generator
 body is NOT the class instance and is excluded before it ever reaches the
-resolver — arrow functions inherit the enclosing `this` and are not excluded.
+resolver — arrow functions inherit the enclosing `this` and are not excluded. A
+`this` a constant captured at the declaration is read there, so
+`const that = this` keeps reaching the class across such a function; see "A call
+on a local constant" (R-20).
 
 **A member the receiver's class does not declare.** When a call is written on a
 class (`this.foo()`, `super.foo()`, `repo.foo()` with `repo` typed by a field,
@@ -3040,10 +3292,22 @@ or has a parent with no row: awaiting such a value gives what its `then` says, a
 the walk ends. `await a.b<T>().m()`, which the grammar reads as `(await a.b)<T>().m()`
 (D103), is an `await` of the whole expression and of no step; in
 `(await a.b<T>().c()).m()` it is on a step the grammar does not say, and the chain is
-not read. A computed member (`a[k]`), a call of anything but a
-member or a function named where it is called (`a.b()().m()`, `(x ? f : g)().m()`),
-an `await` of what the chain starts at, a chain
-that starts at a namespace import, and a receiver declared with a union are not read.
+not read. A computed member (`a[k]`) whose array writes no element type (below), a
+call of anything but a member or a function named where it is called
+(`a.b()().m()`, `(x ? f : g)().m()`), an `await` of what the chain starts at, a
+chain that starts at a namespace import whose first member is called or awaited,
+and a receiver declared with a union are not read.
+
+**An element of an array.** `a[i].m()` and `for (const x of xs) x.m()` are calls on
+the element an annotation writes for the array: `xs: Foo[]`, `readonly Foo[]`,
+`Array<Foo>` and `ReadonlyArray<Foo>` are each an element of `Foo`, on a parameter,
+a field, a constructor parameter property, or the array a loop runs over. The
+element of a written array is what the compiler names, whatever the index is, and
+`noUncheckedIndexedAccess` adds `undefined` to it without changing the call's
+target. A union or a nested array element, a primitive, an array whose annotation is
+not written (`const xs = this.items; xs[0].m()`), a `for…in` key, and a `var` loop
+variable store no edge; the chain may go on from the element as from any receiver
+(`holders[0].tool.run()`) (R-27).
 
 Every row the walk read is recorded for the calling file (`chain_reads`), edge or no
 edge. An incremental run resolves the file again when the file of one of those rows is
@@ -3065,17 +3329,31 @@ from a parameter annotated with one type (`function f({ repo }: Ctx)`), is read 
 same way from that type. The extractor writes the call out with the chain it stands
 for; nothing more is stored, and the walk is the one above.
 
+A constant set from a cast is the type the cast names: `const x = e as C; x.m()`
+stores `C.m`, placed by the same file evidence a written annotation gets
+(resolution `cast_type`). The cast is the evidence — the compiler names `C`'s member
+whatever `e` was declared as. A cast to a union, to `any` or `unknown`, to a
+primitive, or to a name with no declaration stores no edge (R-21).
+
+A `this` written in a constant's expression is the one at the declaration, not the
+one at the call: `const that = this; function f() { that.m() }` in a method is the
+method's class, whatever `this` is in `f`, and `this.m()` written there is not read
+at all. That is what makes `const that = this` work across a function of its own
+`this` — an object-literal method or getter, a function expression, a nested
+function. A constant declared inside such a function takes that function's `this`,
+which says nothing, and stores no edge (R-20).
+
 No edge is stored through a `let` or a `var`, which may hold something else at the
 call; through a constant that is annotated, which has the type the annotation says
 (`const q: Base = this.sub()`), or that has a JSDoc `@type` before its declaration
 or before its value (D188); through a name with a default, a rest, an element of an
 array pattern, or a name under a computed or a quoted key; through a value of another
-form (a conditional, `a ?? b`, a cast, a call of a function); through a destructured
+form (a conditional, `a ?? b`, a call of a function); through a destructured
 parameter annotated with an intersection (D187); or for `(await t).m()` on such a
 name (D185). The name the expression starts at has to be the same declaration where
-the call is as where the constant is: the expression is read where the call is, and a
-block or a callback between the two that declares the name again ends it with no
-edge, though the constant holds what it held. A constant narrowed before the call
+the call is as where the constant is; `this` is the exception, read where the
+declaration is. A block or a callback between the two that declares the name again
+ends it with no edge, though the constant holds what it held. A constant narrowed before the call
 (`if (t instanceof Sub) t.m()`, `if (editor.hasModel()) editor.getModel()`) has the
 edge to the declared type's method, as a parameter does. A constant at the top level
 of a file, and one imported, are not read this way.
@@ -3583,6 +3861,15 @@ edges, then calls. Written file by file, a caller that sorted before its barrel
 got no edge (ledger D083), and a call of an inherited member is resolved along
 the `EXTENDS` edges, which have to be there first.
 
+**Files are extracted in worker threads** (`indexer/extraction-pool.ts`), at most four for
+the whole process however many worktrees it serves, and fewer on a machine with few
+processors. Threads start only when a run, or a round of repairs, has 16 files or more, so
+one edited file starts none unless many files have to be resolved again after it; they stop
+after ten seconds with nothing to do. They read ahead of the write batch, and results are
+used in walk order, so the index is the one a single thread would write. A file's mtime is
+read before the file is handed over. If a thread dies, the files it held are extracted on
+the main thread. The refresh a read tool makes of a single file never uses threads.
+
 **An incremental run resolves importers again.** Re-writing a file replaces its
 rows, and what other files' edges resolve to can change with it. So an
 incremental run also resolves again, without re-writing them:
@@ -3601,13 +3888,43 @@ Each such file is parsed again, its `imports` rows are replaced, so that a
 specifier is resolved against the files that exist now, and its edges are
 cleared and inserted by the staged pass above. Checker edges are kept.
 
+Until then, two things such a file stores are kept across the re-write: the types
+it says members and constants have (`member_types`, `constant_types`,
+`made_constants`, `bound_constants`) and the parents its types name (`EXTENDS`,
+`IMPLEMENTS` and the edges of an alias to what it names). In the transaction that
+re-writes a file, each row that points at one of its symbols is pointed at the new
+row of the same name and kind, and dropped if there is none. Other files read
+those rows to place a call through a member, so without this a call in a file that
+is itself current would go unplaced while another file waits (ledger D326). A
+parent keeps its rowid, since parents are read in the order they are written.
+
 A run may be given a time budget for this (`IndexOptions.edgeRepairBudgetMs`).
 The watcher and the startup run pass 2,000 ms; `mast index` and `mast_reindex`
 pass none. Files that re-export are always resolved, because other files resolve
 through them. The importing files not reached within the budget are recorded in
-the `edge_repair_pending` table and resolved by the next incremental run. While
-any are recorded, `mast_status` reports `pending_edge_repairs` and the three
+the `edge_repair_pending` table and resolved by the next incremental run, or by
+the server in the background, in slices of about a second. While any are recorded, `mast_status` reports `pending_edge_repairs` and the three
 edge tools carry the count (§9.0).
+
+An incremental run puts files on that list before the write that cuts their edges
+off, in the same hold of the lock, and marks each file it writes `unannounced`
+until the files importing it have been looked for. A run that is stopped between
+two batches therefore leaves a list the next run can finish (ledger D327). A full
+run over a finished index records every file as `unannounced` before it writes and
+clears them at its end (D328).
+
+The three edge tools do not wait for the whole list. A file that links to `X`
+contains the name `X`, or a name `X` is re-exported under, or imports it as a
+default; when that import was stored as leading nowhere it is resolved again, since
+its file may have been made after it. Before answering about `X` a tool resolves the
+waiting files for which one of those holds, for at most 2 s (`indexer/waiting-files.ts`),
+and says how many it left. A file that never names a member can still decide where a call
+of it leads, so for `Class.member` it also resolves the waiting files that name the class,
+a class below it, a name one of those is re-exported under, or a constant the member is
+bound to (ledger D352). It looks again after each round, because a file just linked can
+show another class below. It leaves `unannounced` files to the run that wrote them, and while
+there are any gives no count of those naming `X`. It holds the `structure` lock while it does, because an index run
+finds the files about to lose edges by the edges they hold.
 
 A read tool's query-time re-parse (§9.0) re-writes a file too, and resolves
 again in the same way, with a budget of 250 ms (ledger D080). That path takes no
@@ -3618,6 +3935,24 @@ write that follows waits at most 200 ms for another writer, as the re-write
 itself does (§7.6); if one loses that wait the work stops, the tool still
 answers, and the files stay recorded.
 
+**A re-written file, all or part of which looks the same to others.** Re-writing a file deletes
+the rows others point at. If everything other files could see of it is still there (each
+declaration with its kind, export flag and declaration hash, the edges that say what it is
+made of, and what the file re-exports), the edges, chain reads and star rows they hold into it are
+put back in the same transaction, by the kind and name of what they point at, and their
+files are not resolved again. Something added does not prevent this: a file that can now
+reach the new name is found by the name. The comparison reads the text of the file only,
+never which file a specifier leads to, so such a file is to others what a file that was not
+written is, and the rules here apply to it as to one. It is not done for a file whose own edges an
+earlier run left undone, nor for one with no `file_faces` row or one in another layout.
+
+If some of it changed, the same is done for the declarations that did not, and only the files
+with a reference to one that did are resolved again: an edge, a chain read, or a stored type of a
+member, a constant or its maker. A member changes with the class or namespace around it. A changed
+parent, `implements` or re-export counts as a change to all of the file, because the row a file
+points at is then not always the name it went through: a caller of `b` from `export { a as b }`
+points at `a`.
+
 Two more cases apply when a file is added. A relative `export *` that matched no
 indexed file is recorded in `star_reexport_unresolved`, and the barrels recorded
 there are read again, so a barrel written before the file it names gets its star
@@ -3626,6 +3961,12 @@ is resolved (the same name with another extension, or an `index` file in a
 directory of that name) have the files holding edges into them resolved again
 (ledger D091). The same is done for the files a deleted file stood in front of
 (ledger D095).
+
+A `declare module` block is stored with its specifier, whether or not that leads to a
+file. When a file is added or deleted, each stored specifier is resolved again. For one
+that now leads elsewhere, the row is changed, and the files it led to, the one it leads
+to, and the files with edges into either are resolved again. The file holding the block
+is not read again (ledger D354).
 
 An import row says which file a specifier points at, and that depends on which
 files exist, not on any name. So every file with an import resolved to a deleted
@@ -3664,17 +4005,17 @@ edge is made any more.)
 ### 10.3.2 TypeScript-Checker Enrichment Pass (`mast index --checker`)
 
 An **opt-in** CLI pass (`src/graph/checker-resolver.ts`) that uses the real
-TypeScript compiler to upgrade `potential_matches` the §10.3.1 heuristic
+TypeScript compiler, version 7 (`src/graph/ts-projects.ts`, ADR 025), to upgrade `potential_matches` the §10.3.1 heuristic
 resolver could not statically link. Reshaped from an originally-planned
 always-on background worker by a spike measurement: holding every workspace
-project's `ts.Program` alive at once peaked at 2.45 GB RSS, over a 2 GB gate
+project's program alive at once peaked at 2.45 GB RSS, over a 2 GB gate
 (IMPLEMENTATION_PLAN_VEXP.md Stage 1.1, `eval/spikes/checker-edges/REPORT.md`).
 The default `mast index` path is behaviourally untouched — this only runs with
 the `--checker` flag.
 
 **What it guarantees:**
 
-- Holds exactly **one** `ts.Program` at a time, disposed before the next
+- Holds exactly **one** program at a time, disposed before the next
   tsconfig project loads (the spike's cautionary tale: holding all programs
   alive made a "warm" re-check *slower* than cold, via GC pressure).
 - A file named by two projects is given to the one whose `tsconfig.json` is
@@ -3686,17 +4027,28 @@ the `--checker` flag.
 - Every candidate is one of the shipped `potential_matches` pool
   (`collectPotentialMatchCandidates`, shared with `mast_callers` — never a
   second definition of "what counts as a potential match").
-- `getAliasedSymbol` alias-chain following (bounded at 8 hops) on every
+- `getAliasedSymbol` alias-chain following on every
   resolution — without it, resolution collapses from ~38% to ~2% (spike
   finding; an import binding otherwise resolves to itself, not its target).
 - **False-green gate:** a checker edge is written ONLY when the resolved
-  declaration's `(file, line)` matches the queried symbol's own recorded
-  `(file, line)` (±3 lines, for decorator/JSDoc/overload offsets). A same-name
+  declaration is the queried one: the same file, and the queried symbol's
+  recorded line within the lines from the declaration's start to its name. A
+  same-named declaration a line or two away is another one (D369). Two of one
+  name on the same line are not told apart. A same-name
   collision (two unrelated declarations sharing a method name, an
   interface-typed receiver with multiple implementors, a shadowed import)
   resolves to a DIFFERENT declaration and is classified `resolves_to_different`
   — never written as a `checker` edge. A wrong "verified" edge is worse than no
   edge (adversarial fixtures: `src/graph/__tests__/checker-resolver.test.ts`).
+- **Every use in a candidate is judged, not the first (D370).** One use that
+  resolves to the queried declaration is enough for an edge. A candidate is
+  dismissed only when each of its uses is of another declaration, or when the
+  name is not used in it at all; one unresolved use keeps it to review.
+- **A use is any place the name stands for the value (D371).** A call through
+  `!`, parentheses, a cast or `(0, f)()`, a tagged template, `new`, `<View />`
+  and `@dec` are calls. `map(f)`, `{ f }`, `extends Base` and
+  `x instanceof Base` are uses that are not calls: they write no edge and stay
+  potential matches, since a rename has to change them.
 - **The caller is the declaration the call is written in.** A candidate is a
   chunk the name occurs in or near, and a chunk's stored text runs
   `context_lines` past its declaration. A call is looked for on the
@@ -3710,12 +4062,8 @@ the `--checker` flag.
   below the decorator: found by its line, since a getter and a setter, or a
   static and an instance method, share a name. When the class has no member
   there (the decorator is in a class nested in it) no edge is written (D157).
-  The pass finds such a decorator only when the class is a potential match
-  for the name for another reason, as when a member has the decorator's name
-  in another case (`@BeforeInsert() beforeInsert()`); it reads one call per
-  candidate, the first. A decorator written before `export` is above the
-  class's own lines and is not found. The resolver (§10.3.1) is what reads
-  decorators; the pass only has to not misplace the ones it meets.
+  A decorator on the class itself is the class's use, also when it is
+  written on a line above `export class`.
 - **`new X()` is stored as rule 9 of §10.3.1 stores it:** on `X.constructor`
   when the class declares one, on the class otherwise (D155).
 
@@ -3725,7 +4073,7 @@ the `--checker` flag.
 |---|---|
 | Resolves to the queried declaration | A `POTENTIAL_CALL` edge is written with `resolution: 'checker'` — joins `verified_callers` exactly like a heuristic edge, and dedupes with one on the same `(from_id, to_id, edge_type)` triple. |
 | Resolves to a DIFFERENT declaration | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_different_declaration`. |
-| Not a call site (comment, string, type position) | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_non_call_site`. This residue was 30–44% of the sampled potential pool in the Stage 1.1 spike — classifying it away is itself a major token win, independent of edge upgrades. |
+| Not a use of the value (comment, string, type position, another name's declaration) | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_non_call_site`. This residue was 30–44% of the sampled potential pool in the Stage 1.1 spike — classifying it away is itself a major token win, independent of edge upgrades. |
 | Unresolvable (dynamic dispatch, DI lookup, etc.) | No edge, no verdict — stays a genuine `potential_match`, exactly as before `--checker` ran. |
 
 **What stays potential — the checker pass does not close every gap:**
@@ -3733,16 +4081,19 @@ the `--checker` flag.
 - Files outside every discovered tsconfig project (roughly 22% of the
   monorepo sample) are left completely untouched; the CLI summary reports the
   count (`outside_ts_scope`), never a silent cap.
-  `discoverTsConfigProjects` finds every `tsconfig.json` under the project
+  Discovery finds every `tsconfig.json` under the project
   root whose `parseJsonConfigFileContent` resolves at least one file — a base
   config meant to be `extends`-ed (no own `"include"`) is skipped as
   `no_include_base_config`, and an unparseable config is skipped with the
   parser's own error text. Generic and project-shape-agnostic (unlike the
   Stage 1.1 spike's hardcoded 25-project list for this monorepo specifically).
-- A call site with no enclosing declared symbol (e.g. top-level script code,
-  a `block` chunk) still gets classified — so it never re-surfaces as review
-  noise — but no `checker` edge is written, since there is no valid `from_id`
-  to attach one to.
+- A confirmed call with no row to be the caller is left a `potential_match`, with
+  no verdict stored. In top-level code the caller is the file's top-level row
+  (§10.3.1), so this is a file without one (D333).
+- A name declared in several places is judged by all of them. When one is the
+  queried declaration and they belong to different classes or interfaces (a
+  value of type `A | B`), the call may reach either, so it is neither verified
+  nor dismissed and stays a `potential_match` (D332).
 - Cross-package calls where the target resolves into another workspace
   package's compiled `.d.ts` output (not the `.ts` source `mast` indexed) fail
   the `(file, line)` match safely — classified `resolves_to_different`, not a
@@ -3831,66 +4182,82 @@ the next scheduled reindex or the watcher (§11.4, on by default) reaches it. Th
 
 Installed by `mast install-hooks`:
 
-**`.git/hooks/post-commit`**
-```bash
-#!/bin/sh
-mast index "$(git rev-parse --show-toplevel)" --incremental
-```
+Both hooks hold this block, below the shebang and above anything that was there:
 
-**`.git/hooks/post-checkout`**
 ```bash
-#!/bin/sh
-mast index "$(git rev-parse --show-toplevel)" --incremental
+# >>> mast >>>
+# Brings the mast index up to date. Written by `mast install-hooks`.
+mast_bin=mast
+if [ -x node_modules/.bin/mast ]; then mast_bin=node_modules/.bin/mast; fi
+if command -v "$mast_bin" >/dev/null 2>&1; then
+  "$mast_bin" index "$(git rev-parse --show-toplevel)" --incremental || echo "mast: the index was not updated" >&2
+else
+  echo "mast: not installed here, so the index was not updated" >&2
+fi
+# <<< mast <<<
 ```
 
 Not required for the automated SDD pipeline — the startup hook covers the same
 scenario (files changed since last index).
 
-### 11.4 File Watching — `mast serve` (default on, `--no-watch` to opt out)
+### 11.4 File Watching — `mast serve` (`--watch`)
 
-Local interactive development has no equivalent of the container's startup
-ladder: git hooks are opt-in and fire only on commit/checkout, so a long-lived
-interactive session can leave newly-created files and symbols undiscoverable
-between explicit `mast_reindex` calls, even though JIT re-parse (§9.0) keeps
-every already-indexed file correct on read.
+JIT re-parse (§9.0) keeps every already-indexed file correct on read, and is
+structurally blind to a file that was never indexed. Something has to look for
+those, or a file created mid-session is invisible to every read tool and
+`mast_search` returns `{"results":[]}` for symbols that plainly exist on disk —
+the §0 failure mode. Two things can:
 
-Watching closes that gap and is **on by default** as of 2026-09-03. It was
-opt-in until then, on the reasoning that JIT staleness plus the startup ladder
-kept reads correct. That reasoning holds only for files the index already
-knows: JIT re-parses a *known* file whose mtime moved, and is structurally
-blind to one that was never indexed. So in the default configuration a file
-created mid-session was invisible to every read tool for the rest of the
-session, and `mast_search` returned `{"results":[]}` for symbols that plainly
-existed on disk — the §0 failure mode, reached through a default.
+- **A comparison at each question** (§8, `mast serve`), the default
+  since 1.0.0. It holds nothing between questions, so many sessions and
+  worktrees at once cost nothing while idle (ADR 024).
+- **A watcher**, with `--watch`. It was the default everywhere from 2026-09-03 until 1.0.0.
+  Each question is then spared the comparison, which took 13 ms on nest and
+  about 0.15 s on n8n and vscode. In return an answer in the first second or so
+  after an edit can miss it, and nothing in the answer says so (D344). A linked
+  worktree never watches.
 
-It remains a discovery-freshness optimization rather than a correctness
-mechanism, and it does not reopen the §3 no-daemon non-goal (it lives and dies
-with the serve process). `--no-watch` is for batch and container use, where the
-tree does not change under the server and the fd cost buys nothing.
+The watcher lives and dies with the serve process, so it does not reopen the §3
+no-daemon non-goal.
 
 Behaviour:
 
 - **Readiness is announced.** The watcher starts *after* the MCP transport is
-  accepting calls, and chokidar's initial scan runs with `ignoreInitial: true`
-  — correct, because the startup ladder has already indexed the tree, but it
-  means a file created before that scan completes is treated as pre-existing
-  and fires **no event at all**. When the scan finishes, `mast serve` writes
-  `[mast] watch: watching for changes` to stderr, once. Before this existed
+  accepting calls, and the backend delivers only what changes from the moment it
+  subscribes — it does not replay files that already existed, which is correct
+  because the startup ladder has already indexed the tree. What that leaves is a
+  window of its own: a file written while the subscription is being established
+  fires **no event at all**. So the watch writes a snapshot of the event source
+  (`watch-snapshot`) before subscribing, waits for the subscription to go live,
+  lets a settle period of 1 s pass, and then asks that snapshot what changed and
+  queues the answer — a handful of paths rather than a second walk. Only after
+  that catch-up pass does `mast serve` write `[mast] watch: watching for changes`
+  to stderr, once. Before this existed
   (D061) silence covered three different states — watching, not watching yet,
   and watcher failed to start — because only the failure paths wrote anything.
   A tool or operator that must not miss a change waits for this line.
-- A chokidar watcher covers `file_extensions` under the project root,
-  respecting `exclude_patterns` **and the state directory itself** — watching
-  the state dir would self-trigger on every index write. A dot directory that
-  `include_dot_dirs` does not name is not watched, matching the walk. A file
-  of any other extension is not watched at all: chokidar holds one open file
-  for every file it watches, for as long as the server runs, so the server's
-  cost in open files is the number of files it indexes and not the number
-  under the root. A symbolic link below the root is not watched either,
-  whatever it points at, because the walk follows none (D160); the root
-  itself may be a link. Until D158 only the
-  events were filtered, and every file under a watched directory was held
-  open (1,026 for this repository's 219 indexed files).
+- The watch is **one subscription over the project root** (`@parcel/watcher`;
+  ADR 023), covering `file_extensions` and respecting `exclude_patterns` **and
+  the state directory itself** — watching the state dir would self-trigger on
+  every index write. A dot directory that `include_dot_dirs` does not name is not
+  watched, matching the walk. Events for files the index would never read are
+  discarded by the same rules the walk applies, so a `.png` change starts no run.
+  The state directory and `.git` are pruned at the backend, which is the only
+  place mast's rules can be expressed before an event arrives. A symbolic link
+  below the root is neither indexed nor followed (D160), and the subscription
+  does not follow links. A project root that is itself a link is still the
+  project: the root is canonicalised once before anything compares it (D282).
+  What the whole tree costs is one OS watch rather than one per path, which is
+  what D158 needed: measured on n8n's 32,760 files, 17,182 OS watches and 9.2
+  minutes to ready became one open file and 2 seconds.
+- **A dropped batch is re-walked.** The backend reports lost events through the
+  subscription's error callback — on FSEvents, that the file system must be
+  re-scanned. Any error there means the batch is not to be trusted, so the events
+  are dropped rather than half-applied and the project is walked, every in-scope
+  file queued for one incremental run. A snapshot that cannot be read at the
+  catch-up gets the same treatment. Measured: a subscription made within about
+  half a minute of a large write answers with a burst of creates and those
+  errors, and with neither on the same tree at thirty seconds or older.
 - Events are debounced (~500ms) and coalesced: rapid saves of one file collapse
   to a single entry; distinct files within the window share one batch.
 - Each batch runs the existing **incremental indexer** (§7.1) (acquiring
@@ -3906,9 +4273,9 @@ Behaviour:
 - **Degradation:** watcher construction failure (EMFILE, permissions) or
   runtime watcher errors log a warning and the server keeps serving without
   watch. `--watch` can never take down MCP serving.
-- Shutdown: on stdin close, SIGTERM or SIGINT the watcher's work stops and the server
-  exits once an index run in flight has finished; the OS watches are left open (D161). A
-  second signal exits 1 at once (D259).
+- Shutdown: on stdin close, SIGTERM or SIGINT the watcher is closed — no batch starts, one in
+  flight is waited for, and the subscription is released — and the server exits once an index
+  run in flight has finished. A second signal exits 1 at once (D259).
 
 ---
 
@@ -3978,12 +4345,13 @@ TypeScript (Node.js LTS). Rationale:
 | Knowledge graph | `better-sqlite3` + `@types/better-sqlite3` | Synchronous API, WAL mode, recursive CTEs |
 | Query builder | `kysely` | Typed SQL query builder over the `better-sqlite3` connection |
 | AST parsing | `tree-sitter` + `tree-sitter-typescript` | Official Node.js bindings + TypeScript grammar |
+| Compiler, `--checker` only | `typescript-native` (`npm:typescript@7.1.2`) | A native program per platform, pinned exactly; loaded by nothing but the pass (ADR 025) |
 | Path resolution | `tsconfig-paths` | Resolves tsconfig `paths` aliases at index time |
 | Validation | `zod` | MCP tool inputs cross a trust boundary; validate `symbol`, `file_path`, `max_depth`, etc. before hitting the DB |
 | Locking | `proper-lockfile` | PID-based advisory lock; set `stale: 10000` (10s) to handle abrupt container exits |
 | CLI | `commander` | Standard TS CLI |
 | File walking | `fast-glob` | Glob pattern support for `exclude_patterns` |
-| File watching | `chokidar` | Powers `mast serve`'s watcher (§11.4, default on; `--no-watch` opts out) |
+| File watching | `@parcel/watcher` | Powers `mast serve`'s watcher (§11.4: with `--watch`) |
 | Token counting | `@anthropic-ai/tokenizer` | Counts `tokens_returned`/`tokens_full_file_upper_bound` for `_stats` (§14.5) |
 | Identifiers | `uuid` | Per-`mast serve`-session `session_id` for metrics attribution |
 
@@ -4019,8 +4387,9 @@ packages/mast/
 │   │       └── efficiency.ts        # mast_efficiency telemetry tool (§9, §14)
 │   ├── indexer/
 │   │   ├── index.ts                 # orchestrates the single indexing pass (§7.1)
+│   │   ├── extraction-pool.ts       # worker threads that extract files (extract-worker.ts)
 │   │   ├── walker.ts                # file discovery, exclude pattern matching, manifest diff
-│   │   ├── watcher.ts               # chokidar-backed `mast serve` watcher (§11.4)
+│   │   ├── watcher.ts               # `@parcel/watcher`-backed `mast serve` watcher (§11.4)
 │   │   └── import-resolver.ts       # tsconfig paths + pnpm workspace resolution (§13.7)
 │   ├── graph/
 │   │   ├── db.ts                    # better-sqlite3 + Kysely connection, schema init
@@ -4155,8 +4524,18 @@ This is nearer to the compiler's rule, not the same:
 - A `tsconfig.json` with no `paths` (after `extends`) is passed over for the next one
   up. The compiler would stop there.
 - Only files named `tsconfig.json` are read, not `tsconfig.build.json` or others.
-- Matchers are built once per process, so `mast serve` does not see an edited
-  `tsconfig.json` until it restarts.
+- An `extends` that names an installed package is read, but a change to that package is
+  not noticed until a `tsconfig.json` changes or the process ends.
+
+**When the settings change** (D351). `import_settings.json` holds the aliases and the workspace
+packages that the stored links were made with. Every incremental run, and every question to a server
+that does not watch, compares them with what is on disk. Where they differ, the files that name a
+module by something that changed are parsed again, and the files that use those are linked again.
+With `--watch`, an edit to a `tsconfig*.json`, `package.json` or `pnpm-workspace.yaml` in the project
+starts a run. A half-written `tsconfig.json` counts as one with no aliases, with a warning.
+
+**When the file comes later** (D358). An import by an alias or a package name that led to no file is
+linked when a file it can mean is added, as a relative import is.
 
 **2. pnpm workspace package names** (e.g. `@kluster-kinetic-01/shared`)
 
@@ -4467,10 +4846,10 @@ in-window targets, are both answerable from it without re-instrumenting.
 A 5K-file repo with ~50 tool calls per task × ~30 tasks per day produces ~1,500
 metrics rows per day. The table needs rotation to keep `SUM()` queries fast.
 
-- `mast metrics --rollup` (run weekly via a cron-style hook, or manually): aggregates
-  rows older than 30 days into the `metrics_daily` table, then deletes the raw rows.
-- `mast metrics --vacuum`: runs `VACUUM` on `graph.db` after a rollup to reclaim
-  space.
+- `mast metrics --rollup` (run weekly via a cron-style hook, or manually): rolls up
+  rows older than `--keep-days` (default 7). `metrics_daily` counts every call as it is made, so only
+  the raw rows are deleted, and the summaries read those days from it (D388).
+- `mast metrics --vacuum`: deletes daily totals older than `--keep-days` (default 90).
 - The rollup is non-destructive at the daily level: 90-day or 1-year historical
   analysis still works against `metrics_daily`.
 
@@ -4551,7 +4930,8 @@ ascending, take the value at rank `ceil(P/100 * N)`, no interpolation) computed 
 over the window's raw `duration_ms` values — `--by-tool`'s existing `Avg ms` column
 alone hides tail latency (this is the column that would have caught F8's 28 s
 outlier). `--json` emits the same rows as an array, each carrying
-`p50_duration_ms`/`p95_duration_ms` alongside the existing `avg_duration_ms`.
+`p50_duration_ms`/`p95_duration_ms` alongside the existing `avg_duration_ms`. Both are null (`-` in
+the table) for a tool whose raw rows have all been rolled up.
 
 Sample output (`mast metrics --locks`):
 

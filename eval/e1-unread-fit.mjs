@@ -44,7 +44,7 @@ const SPANS = ['fts_del', 'fts_ins', 'commit', 'rest', 'txn', 'lock'];
  * finding. Nothing is silently rounded into agreement.
  */
 const SELF_CHECK = [
-  // `eval/vscode-build.mjs:60-64` — the per-phase projection to the 150k target. Produced
+  // `eval/vscode-build.mjs` — the per-phase projection to the 150k target. Produced
   // by the median estimator, so that is the family they are checked against.
   // Every tolerance is 1e-4 — the width of the 4-dp rounding in the recorded constants, and
   // nothing more. Observed deviations are all <= 4.9e-5, so each check has about 2x headroom.
@@ -143,7 +143,7 @@ function fitBoth(runs, rungOf, extract) {
 
 function fitVerify() {
   const records = readJournal('e1-verify-runs.jsonl');
-  // The verify scorer's own selection rule (`e1-verify-score.mjs:29-36`): last write per
+  // The verify scorer's own selection rule (`e1-verify-score.mjs`): last write per
   // `corpus#rep` wins, a `void` removes the key. Reproduced rather than imported because
   // that scorer does the fold inline in `main()`.
   const done = new Map();

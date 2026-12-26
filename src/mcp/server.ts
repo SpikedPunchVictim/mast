@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +9,8 @@ import { createFileWriterLease, type WriterLease } from '../store/writer-lease.j
 import { createWriterRole } from './writer-role.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js';
-import { runIndex, isIndexRunInFlight, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
+import { watchIndexFile } from '../store/index-file.js';
+import { runIndex, isIndexRunInFlight, stopWaitingForOtherRuns, loadIndexMeta, BACKGROUND_EDGE_REPAIR_BUDGET_MS } from '../indexer/index.js';
 import { startWatchMode, type WatchHandle } from '../indexer/watcher.js';
 import { leaveNowOnSecondSignal, leaveWhenWorkIsDone, signalHandler } from './shutdown.js';
 import { deferSignalExitToOwner } from '../store/lock.js';
@@ -17,6 +19,12 @@ import { readIndexStamp } from '../store/index-stamp.js';
 import type { AppContext } from './context.js';
 import { createFreshnessProbe, type FreshnessProbe } from './freshness-probe.js';
 import { registerAllTools } from './register-tools.js';
+import { createCaptureServer } from './capture-server.js';
+import { createIndexDrain, createIndexRecords, createIndexSync, openServedRoot } from './root-index.js';
+import { createTurns } from './turns.js';
+import { createWorktreePreparer } from './worktree-preparer.js';
+import { registerRoutedTools } from './root-routing.js';
+import { createServedRoots } from './served-roots.js';
 import { CLI_VERSION } from '../cli/version.js';
 import { SERVER_INSTRUCTIONS } from './instructions.js';
 
@@ -179,27 +187,37 @@ export async function reindexAndRemeasure(
 
 export interface ServeOptions {
   readonly config: ResolvedConfig;
+  /**
+   * Resolves the settings again, as they are on disk now. Read for each question
+   * and each watched change, so an edit of `mast.config.json` needs no restart
+   * (D374). Default: the settings never change.
+   */
+  readonly readSettings?: () => ResolvedConfig;
   /** Skip the startup incremental reindex (not recommended). */
   readonly noStartupReindex?: boolean;
   /**
    * Watch source files and incrementally reindex on change (§11.4).
    *
-   * **Defaults to on** (`undefined` means watch). It was opt-in until
-   * 2026-09-03, on the theory that the startup ladder plus JIT staleness kept
-   * reads correct. Measurement said otherwise: JIT only re-parses files the
-   * index already knows, so a file CREATED during a session is invisible to
-   * every read tool until something reindexes — and nothing does. A watcher is
-   * the only mechanism here that closes that window without a per-query cost.
-   * Watcher construction failures degrade to serving without it, so the
-   * default cannot make the server fail to start.
+   * `undefined` means watch. `mast serve` always says: it watches only outside a
+   * git repository, or with `--watch` (ADR 024, T-9). A watcher holds one stream
+   * on the tree for as long as the session lives, and twenty sessions held
+   * twenty; a comparison at each question holds nothing between them.
    *
-   * Set `false` (CLI `--no-watch`) for container or batch use, where the tree
-   * does not change under the server and the fd cost is not worth paying.
+   * Set `false` and each query brings the index up to date first instead: see
+   * {@link refreshesOnQuery}. One or the other is needed. JIT staleness only
+   * re-parses files the index already knows, so with neither a file CREATED
+   * during a session is invisible to every read tool.
+   * Watcher construction failures degrade to serving without it.
    *
    * Only the writer runs the watcher (ADR 021), so this flag is what a writer
    * is allowed to do, not what every server does.
    */
   readonly watch?: boolean;
+  /**
+   * Answer from the index exactly as it is: no refresh at a question where
+   * nothing watches. Only `--no-watch --no-startup-reindex` together ask for it.
+   */
+  readonly servesIndexAsIs?: boolean;
   /**
    * The writer lease for this state directory (ADR 021). Defaults to the file
    * lease, which only one server per state directory can hold. Injection seam
@@ -227,9 +245,24 @@ export function lostWriterLeaseMessage(watches: boolean): string {
     : '[mast] writer: lost the writer lease; this server does not watch, so it does not wait for it again';
 }
 
+/**
+ * Reads the settings before a watch batch, which stops the watching if they changed.
+ *
+ * Settings that cannot be read leave those in force for the batch: every question
+ * already reports the broken file, and a batch that fails three times is dropped,
+ * so once the file is put back the answers would miss the edits (D396).
+ */
+export function readSettingsForBatch(readSettings: () => unknown): void {
+  try {
+    readSettings();
+  } catch (err) {
+    process.stderr.write(`[mast] watch: going on with the settings in force: ${err instanceof Error ? err.message : String(err)}\n`);
+  }
+}
+
 /** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
 export interface StartupLeaseOptions {
-  /** `watch` as serve() resolved it: `false` only for an explicit `--no-watch`, or a worktree. */
+  /** `watch` as serve() resolved it: `false` unless `--watch` was passed. */
   readonly watch: boolean;
   /** The startup work. Must settle whether or not it succeeded. */
   readonly startup: Promise<void>;
@@ -253,6 +286,14 @@ export function releaseLeaseAfterStartupIfNotWatching(options: StartupLeaseOptio
 }
 
 /**
+ * Whether each question brings the index up to date first (ADR 024, T-9): where
+ * nothing watches, unless the index was asked for exactly as it is.
+ */
+export function refreshesOnQuery(options: Pick<ServeOptions, 'watch' | 'servesIndexAsIs'>): boolean {
+  return options.watch === false && options.servesIndexAsIs !== true;
+}
+
+/**
  * Run the MAST MCP server.
  *
  * Implements the startup ladder from §7.4 (Step 4's embed half was excised in
@@ -270,7 +311,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   // run makes after emptying the index under the lock (D243). Any orphaned
   // lance/embed_cache/ left by a pre-Stage-7 state dir is removed here. See §7.4.
 
-  const { needsFullReindex } = await bootstrapState(config);
+  const { needsFullReindex } = await bootstrapState(config, { seedWorktree: options.noStartupReindex !== true });
 
   // M6 Part A: refuse before openDatabase (which would create graph.db as a
   // side effect and mask the never-indexed state this check exists to catch)
@@ -278,6 +319,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   assertServableIndex(config, { noStartupReindex: options.noStartupReindex });
 
   const db = openDatabase(config.resolved_state_dir);
+  const isOnDisk = watchIndexFile(config.resolved_state_dir);
 
   // M1 (eval/GITNEXUS_COMPARISON.md §15.1): chunks live in graph.db's
   // `chunks` table — `SqliteChunkStore` wraps the same `db` connection every
@@ -292,17 +334,71 @@ export async function serve(options: ServeOptions): Promise<void> {
   // real answer rather than `null`.
   const freshness = createFreshnessProbe(config, db);
 
+  // Declared here rather than beside the watcher below because `ctx` reads it: what
+  // a watch holds is only knowable while one is held, and `mast_status` asks at call
+  // time (D158).
+  let watchHandle: WatchHandle | null = null;
+
+  const keptRecords = createIndexRecords();
   const ctx: AppContext = {
     db,
     chunkStore,
     config,
     sessionId: randomUUID(),
     freshness,
+    keptRecords,
+    refreshesOnQuery: refreshesOnQuery(options),
+    watch: { watchedPathCount: () => watchHandle?.watchedPathCount() ?? null },
+  };
+
+  // A background run leaves the files it had no time for on the waiting list.
+  const turns = createTurns();
+  const repairDrain = createIndexDrain(config, turns, keptRecords);
+
+  const sync = refreshesOnQuery(options)
+    ? createIndexSync(config, db, freshness, repairDrain, turns, () => startupRun, keptRecords)
+    : null;
+  let startupRun = Promise.resolve();
+  const capture = createCaptureServer();
+  registerAllTools(capture.server, ctx);
+  const others = createServedRoots((other) => openServedRoot(other, turns, {
+    // The home index, made again since: the user asked for that one to be served as it is.
+    servesAsIs: options.servesIndexAsIs === true && other.resolved_project_root === config.resolved_project_root,
+  }));
+  const preparer = sync === null
+    ? null
+    : createWorktreePreparer({ homeConfig: config, others, turns, onWarn: (message) => { process.stderr.write(`${message}\n`); } });
+
+  // Set once the settings differ from those this server started with. Its own
+  // index and watcher are then done: what they do would undo the new settings,
+  // and `others` serves this checkout from then on (D374).
+  let isRetired = false;
+  const readSettings = (): ResolvedConfig => {
+    const now = options.readSettings?.() ?? config;
+    if (!isRetired && !isDeepStrictEqual(now, config)) {
+      isRetired = true;
+      if (watchHandle !== null) {
+        process.stderr.write('[mast] watch: the settings changed, so watching stopped; each question now compares the files on disk with the index\n');
+        void stopWatcher();
+      }
+    }
+    return now;
   };
 
   const server = createMastServer();
-
-  registerAllTools(server, ctx);
+  registerRoutedTools(server, {
+    home: {
+      tools: capture.tools,
+      beforeQuery: (reads) => sync === null ? Promise.resolve(true) : turns.awaited(() => sync.beforeQuery(reads)),
+      prepare: () => sync?.prepare() ?? Promise.resolve(),
+      isOnDisk: () => !isRetired && isOnDisk(),
+      close: () => Promise.resolve(),
+    },
+    homeConfig: config,
+    readSettings,
+    others,
+    turns,
+  });
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
@@ -314,28 +410,30 @@ export async function serve(options: ServeOptions): Promise<void> {
   // correctness; watch mode only keeps the FTS/graph index fresh between reads.
   // Only the writer runs it (ADR 021): see the writer role below.
 
-  let watchHandle: WatchHandle | null = null;
+
   // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
   let leaving = false;
-
   const startWatcher = (): void => {
-    if (options.watch === false || leaving || watchHandle !== null) return;
+    if (options.watch === false || leaving || isRetired || watchHandle !== null) return;
     try {
       watchHandle = startWatchMode({
         config,
         runBatch: async (paths) => {
+          readSettingsForBatch(readSettings);
+          if (isRetired) return;
           process.stderr.write(`[mast] watch: reindexing after ${paths.length} change(s)\n`);
           // Not primed: a burst of saves produces a burst of batches, and the
           // next `peekUnindexed` will schedule one measurement for all of them.
           await reindexAndRemeasure(config, freshness, { incremental: true });
+          repairDrain.start();
         },
         onWarn: (message) => process.stderr.write(`${message}\n`),
         // The success path now announces itself, because the failure path
         // always did: `startWatchMode`'s EMFILE degradation writes a warning,
         // so before this line silence meant "watching", "not watching yet" and
         // "watcher failed to start" alike, and an operator could not tell which
-        // (D061). Emitted once, after chokidar's initial scan, a settle period
-        // and a reconciliation pass (D067): files created before the pass are
+        // (D061). Emitted once, after the backend's subscription goes live, a settle
+        // period and a reconciliation pass (D067): files changed before the pass are
         // queued for reindex, and the OS watch has had the settle period to go
         // live. It is not a guarantee: a watch that goes live later than that is
         // still a gap, and nothing proves liveness.
@@ -351,8 +449,8 @@ export async function serve(options: ServeOptions): Promise<void> {
     const handle = watchHandle;
     if (handle === null) return;
     watchHandle = null;
-    // `stop` never rejects (see `WatchHandle.stop`), so this cannot end serving.
-    await handle.stop();
+    // `close` never rejects (see `WatchHandle.close`), so this cannot end serving.
+    await handle.close();
   };
 
   // ── Step 4: background reindex ────────────────────────────────────────────
@@ -366,6 +464,7 @@ export async function serve(options: ServeOptions): Promise<void> {
       // important half — the index is behind and nothing else will say so —
       // which is why it lives in `reindexAndRemeasure`'s `finally`.
       await reindexAndRemeasure(config, freshness, { incremental: !needsFullReindex, prime: true });
+      repairDrain.start();
     } catch (err) {
       process.stderr.write(`[mast] startup indexing failed: ${String(err)}\n`);
     }
@@ -378,7 +477,8 @@ export async function serve(options: ServeOptions): Promise<void> {
       freshness.refresh();
       return Promise.resolve();
     }
-    return startStartupReindex();
+    startupRun = startStartupReindex();
+    return startupRun;
   };
 
   // A server that takes the lease after startup missed every change made while
@@ -388,6 +488,7 @@ export async function serve(options: ServeOptions): Promise<void> {
   const catchUpAfterTakeover = async (): Promise<void> => {
     try {
       await reindexAndRemeasure(config, freshness, { incremental: true, prime: true });
+      repairDrain.start();
     } catch (err) {
       process.stderr.write(`[mast] writer takeover: catch-up reindex failed: ${String(err)}\n`);
     }
@@ -412,9 +513,12 @@ export async function serve(options: ServeOptions): Promise<void> {
         process.stderr.write('[mast] writer: took the writer lease, catching up before watching\n');
         await catchUpAfterTakeover();
       } else {
+        const startup = startStartup();
+        // Worktrees are copied from this checkout's index, so its own run goes first.
+        void startup.then(() => preparer?.start());
         releaseLeaseAfterStartupIfNotWatching({
           watch: options.watch !== false,
-          startup: startStartup(),
+          startup,
           release: () => writerRole.release(),
         });
       }
@@ -427,9 +531,11 @@ export async function serve(options: ServeOptions): Promise<void> {
     warn: (message) => process.stderr.write(`${message}\n`),
   });
 
-  // Once the client is gone (stdin close) or a signal arrives, a running watcher
-  // or writer would keep the process alive, so the process is ended. It is ended
-  // by `process.exit` and not by closing the watcher: see `leaveWhenWorkIsDone`.
+  // Once the client is gone (stdin close) or a signal arrives, the process is ended
+  // in order: the watcher is closed, an index run in flight is waited for, the index
+  // is closed, and then `process.exit`. The exit is explicit rather than left to the
+  // event loop — on a signal the MCP transport is still open. See
+  // `leaveWhenWorkIsDone`.
   // Attached once, here, rather than when a watcher starts: a takeover's catch-up
   // reindex can be running before any watcher exists, and a client that leaves
   // then must still be waited for, not left to a process that never exits.
@@ -440,13 +546,21 @@ export async function serve(options: ServeOptions): Promise<void> {
     if (leaveStarted) return;
     leaveStarted = true;
     leaving = true;
+    // Before anything waits for this server's runs: one may be in line behind another process's.
+    stopWaitingForOtherRuns();
     void leaveWhenWorkIsDone({
       // The role stops polling first, so no attempt takes the lease during the
       // wait for an index run. The lease is released last, in `closeIndex`, so
       // no other server starts writing while this one's run is still in flight.
-      stopWatching: async () => {
+      closeWatcher: async () => {
         writerRole.stop();
         await stopWatcher();
+        await sync?.stop();
+        // Told first, so it opens none after the rest are closed; closing them ends what it waits for.
+        const preparerStopped = preparer?.stop();
+        await others.closeAll();
+        await preparerStopped;
+        await repairDrain.stop();
       },
       isIndexing: isIndexRunInFlight,
       wait: () => new Promise((resolve) => { setTimeout(resolve, 50); }),

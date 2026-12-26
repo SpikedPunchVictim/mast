@@ -26,13 +26,13 @@
  * A file counts once, under the first heading that applies.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
 import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
+import { readFileManifest } from '../store/file-manifest.js';
 import type { StalePaths } from '../ast/types.js';
 import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
-import { walkProject } from './walker.js';
+import { hasChanged } from '../store/file-stamp.js';
+import { walkProject, type FileEntry } from './walker.js';
 
 export interface IndexFreshness {
   /**
@@ -92,18 +92,17 @@ export function stalePathsSample(freshness: IndexFreshness): StalePaths {
  * Costs one project walk plus one `files` scan per call, which is why it is
  * called from the status surfaces and not from the read tools. The walk stats
  * every file anyway, so the mtime comparisons below are free.
+ *
+ * @param walked a walk the caller has just made, so as not to make another.
  */
-export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<IndexFreshness> {
-  const manifestPath = join(config.resolved_state_dir, 'file_manifest.json');
-  const manifest: Record<string, number> = existsSync(manifestPath)
-    ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
-    : {};
+export async function measureFreshness(config: ResolvedConfig, db: Db, walked?: readonly FileEntry[]): Promise<IndexFreshness> {
+  const manifest = readFileManifest(config.resolved_state_dir);
 
-  const currentFiles = await walkProject(config);
-  const onDisk = new Map(currentFiles.map((e) => [e.relativePath, e.mtime]));
+  const currentFiles = walked ?? await walkProject(config);
+  const onDisk = new Map(currentFiles.map((e) => [e.relativePath, e]));
 
-  const rows = await db.selectFrom('files').select(['path', 'mtime', 'written_by']).execute();
-  const indexed = new Map(rows.map((r) => [r.path, r.mtime]));
+  const rows = await db.selectFrom('files').select(['path', 'mtime', 'ctime', 'size', 'content_hash', 'written_by']).execute();
+  const indexed = new Map(rows.map((r) => [r.path, r]));
   // A row another schema version wrote counts as changed: its content may be
   // current and its shape is not this version's (D142). An index run queues
   // the same rows, so what is counted here is what a run acts on.
@@ -113,16 +112,17 @@ export async function measureFreshness(config: ResolvedConfig, db: Db): Promise<
 
   const changedPaths: string[] = [];
   const unindexedPaths: string[] = [];
-  for (const [path, diskMtime] of onDisk) {
+  for (const [path, entry] of onDisk) {
     const manifestMtime = manifest[path];
-    const storedMtime = indexed.get(path);
+    const stored = indexed.get(path);
     // Absent from either record means it is not in the index: never walked
     // before, or walked and then lost when its parse or write failed.
-    if (manifestMtime === undefined || storedMtime === undefined) {
+    if (manifestMtime === undefined || stored === undefined) {
       unindexedPaths.push(path);
       continue;
     }
-    if (diskMtime > manifestMtime || diskMtime > storedMtime || writtenByAnotherVersion.has(path)) changedPaths.push(path);
+    // Different, not newer: a replacement can carry an older mtime (D323).
+    if (entry.mtime !== manifestMtime || writtenByAnotherVersion.has(path) || hasChanged(entry.path, entry, stored)) changedPaths.push(path);
   }
 
   // A path recorded by either side but no longer on disk. Deduplicated: the

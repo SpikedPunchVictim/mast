@@ -53,10 +53,10 @@ appending a comment to `a_first.ts` and `mast index --incremental` (`1 indexed, 
 `x.ts`: `export function run()` on line 1 and, ten lines down, `export const api = { run() {...} }`.
 `zc.ts`: `return api.run();`. After `mast init` and `mast index --checker`
 (`edges_upgraded: 0  non_call_site: 3  different_declaration: 1`): 4 verdict rows, among them
-`run@1 / src/zc.ts:2 / resolves_to_different`; `mast_callers run`: `verified_count: 0, potential_count: 0`.
+`run@1 / src/zc.ts / resolves_to_different`; `mast_callers run`: `verified_count: 0, potential_count: 0`.
 After changing `x.ts` to `export const api = { run };` and `mast index --incremental`
-(no `--checker`): 1 verdict row left (`use@2 / src/zc.ts:2 / non_call_site`). After
-`mast index --checker`: 4 rows, `run@1 / src/zc.ts:2 / resolves_to_queried`, and an edge
+(no `--checker`): 1 verdict row left (`use@2 / src/zc.ts / non_call_site`). After
+`mast index --checker`: 4 rows, `run@1 / src/zc.ts / resolves_to_queried`, and an edge
 `use -> run@1 POTENTIAL_CALL checker`. So the verdict the edit deleted was one that had become wrong.
 
 ## The hand-run scenarios as a script: `hand-scenarios.sh`, raw output `hand-scenarios.out.txt`
@@ -87,6 +87,6 @@ differently, so the two are not the same measurement.
   `interface Opts`, a full index points the edge at that file although the class imports `Opts`
   from elsewhere.
 - The checker accepts any declaration within three lines of the resolved one
-  (`checker-resolver.ts:299`): a method call became a `checker` edge to a different function.
+  (`checker-resolver.ts`): a method call became a `checker` edge to a different function.
 - On mast's own index (162 files), the most callers by edge for one file is 11 and by import 28
   (`src/ast/types.ts`).

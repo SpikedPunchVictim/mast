@@ -1,0 +1,10 @@
+agree     before 23282 after 23667 | of them top level 385 | other callers: gone 0 new 0
+wrong     before 0 after 0 | of them top level 0 | other callers: gone 0 new 0
+lacks     before 898 after 913 | of them top level 15 | other callers: gone 0 new 0
+extra     before 0 after 0 | of them top level 0 | other callers: gone 0 new 0
+unjudged  before 14 after 15 | of them top level 1 | other callers: gone 0 new 0
+wrong top level 0 
+lacking top level by callee: ZodClass.safeParse 14, ZodClass.parse 1
+unjudged top e.g. [
+  'packages/cli/vitest.config.base.ts:<top level> > packages/@n8n/vitest-config/node-decorators.ts:createVitestConfigWithDecorators'
+]

@@ -24,6 +24,8 @@ HOW IT WAS RUN
     g08-origin.mjs / union-families.mjs / paren-alias-scan.mjs                   (L8)   -> l8-tables.out.txt, union-families.out.txt, paren-alias-scan.out.txt
     l9-split.mjs / l9-cascade.mjs / site-shape.mjs / l9-explain.mjs              (L9)   -> l9-cascade.out.txt, l9-explain.out.txt, l9-tables.out.txt
     tab.mjs (table printer), sample-sites.mjs, sample-decl.mjs (read call sites in the source) -> samples-*.txt
+    split-limits.mjs (follow-up, 2026-10-18: the E/O split by the same-file and inline-literal
+    conditions D316/D318 require)                                                -> split-limits.out.txt
     work/*.jsonl.gz = the per-pair labelled results (g12c, g08o, g23x, g23-shape-all).
 
 0. RE-COUNT OF EACH GROUP AGAINST THE CURRENT LACKS                                             [measured]
@@ -281,6 +283,149 @@ HOW IT WAS RUN
         step up to 392, annotated consts 126. Unexplained: about 415 pairs (near misses 190, un-annotated const from a call 109, other chains 102, 14
         other), up to ~710 more cannot be placed without a graph.db.
 
+6. SPLIT OF A, E, P AND O BY THE LIMIT EACH RULE LEFT OPEN                       [measured 2026-10-18]
+   Instrument: split-limits.mjs <g12c.jsonl.gz> <vscode root> <mast repo root> <out>, output split-limits.out.txt.
+   It re-reads each E/O record's first call site in $T/vscode-ref, walks from the lacking call up to the callback
+   and from the callback to the declaration it is passed to (the same walk callback-classify.mjs does), and asks
+   the question each same-file rule asks: where is the declaration that writes the callback parameter's type,
+   and what form does it write?
+   Self-test: on the committed fixtures the four rules were pinned with (callback-parameter for A and P,
+   event-listener for E, object-literal-argument for O) the instrument puts all 17 known-positive pairs
+   in the read-now bin (5 E, 4 O, 6 A, 2 P), and the one negative shape it carries (`Set<Tool>.forEach`)
+   in the not-read bin. The vscode counts below are therefore measurements the instrument can make.
+   Card read at $T/s64/vscode.json: agree 212,899; wrong 249; lacks 23,201; extra 0; unjudged 5,636 (236,349 judged).
+
+   E  Event<X> listener — 492 pairs
+     read by D316 (same file, the receiver's type declares the member)                    1   0.2% of E
+     another file — needs the cross-file `type_args` half                              436  88.6% of E, 1.88% of lacks
+       this.field 323, parameter 110, local variable 3
+     receiver type not written (field, parameter or local with no annotation)           37   7.5%
+       this.field 26, identifier not found 7, un-annotated local 4
+     receiver not resolved (a call result or a dotted name)                              8   1.6%
+     same file, declared only as a getter                                                6   1.2%  (onDidStateChange)
+     not a member call                                                                   3   0.6%
+     same file, declared on an implemented interface, not the class                      1   0.2%  (onDidModelChange)
+   Read by D316: one — `standaloneServices.ts`, where `StandaloneConfigurationService` declares
+   `onDidChangeConfiguration: Event<IConfigurationChangeEvent>` and a constructor parameter property is
+   typed `StandaloneConfigurationService`, so the call on it is same-file. The other same-file
+   declarations are a getter (`public get onDidStateChange(): Event<ITaskEvent> {
+   return this._onDidStateChange.event; }`) or the interface the class implements
+   (`IReadonlyEditorGroupModel.onDidModelChange`); `recordEventTypes` reads neither, because it keys
+   `Class.member` and reads only a field, a property signature or a constructor parameter property.
+   The rest is another file's declaration (436) or no written type at all (37).
+
+   O  object-literal argument — 218 pairs
+     read by D318 (same file, the whole parameter an inline type literal)                 0
+     another file, named type — needs alias/interface resolution and the cross-file half 101  46.3% of O
+       createEditorServices 75 (its only declaration in the tree is the test helper in
+       fixtureUtils.ts: `options?: CreateServicesOptions`), registerCommandAndKeybindingRule 14, ...
+     same file, an intersection around an inline literal — not read                      49  22.5%
+       registerTerminalAction 23, registerActiveXtermAction 11, registerActiveInstanceAction 9,
+       registerContextualInstanceAction 6 (`options: IAction2Options & { run: (...) => ... }`:
+       D318 requires the whole annotation to be an object_type, and an intersection node is not one)
+     object literal in another position (variable, return, ...)                          17   7.8%
+     nested object literal (not a direct property of the argument object)                15   6.9%
+     another file, parameter writes no type                                              10   4.6%
+     new X({...}) argument                                                                8   3.7%  (new is not read; N is out of scope)
+     another file, parameter writes another type                                          6   2.8%
+     another file, intersection around an inline literal                                  5   2.3%
+     declaration not found (super(...))                                                   3   1.4%
+     callback not a property of an argument object (a call, other)                         3   1.4%
+     another file, union                                                                  1   0.5%
+   Read by D318: none. No declaration among the 218 writes the whole parameter as an inline type literal;
+   54 (24.8%) write one inside an intersection, which the rule does not read.
+   Test-only population: 79 of the 218 O pairs (36.2%) are in test/fixture paths (75 of them the
+   createEditorServices helper); 0 of the 492 E pairs are.
+
+   A  array-method callback — 1,455 pairs
+     read by D315 (a plain array annotation on a parameter, a this.field or a ctor property)   408  28.0% of A, 1.76% of lacks
+       this.field 298, parameter 110 (map 201, forEach 132, filter 25, find 23, some 14, every 6)
+     local with no annotation                                                                  300  20.6%
+     receiver not bound: dotted (a.b.map(cb))                                                  195  13.4%
+     receiver not bound: call result (f().map(cb))                                             194  13.3%
+     this.field with no annotation                                                              79   5.4%
+     receiver name not found in the scope (destructured, for-of, other)                         67   4.6%
+     local with an annotation — the rule binds no local                                          65   4.5%
+     this.field not declared in this class (inherited or declared elsewhere)                     39   2.7%
+     written, but not a plain array form (Map/Set/other)                                          31   2.1%
+     method not read (reduce: its first parameter is the accumulator)                            26   1.8%
+     parameter with no annotation                                                                19   1.3%
+     element access (xs[i].map(cb))                                                              15   1.0%
+     plain array whose element names no class (string[], ...)                                    12   0.8%
+     not a member call 4; receiver this 1
+   Read by D315: 408 (28.0%). The written plain array form is the rule's whole reach; 833 pairs
+   (57.3%) are a local, a dotted receiver, a call result or an untyped field, none of them bound.
+
+   P  .then callback — 145 pairs
+     read by D317 (a Promise<X> annotation on a parameter or a this.field)                       29  20.0% of P, 0.13% of lacks
+       parameter 18, this.field 11
+     receiver not bound: call result (loadFoo().then(cb))                                       77  53.1%
+     local with no annotation                                                                   10   6.9%
+     receiver not bound: dotted                                                                 10   6.9%
+     this.field with no annotation                                                              10   6.9%
+     written, but not Promise<X>                                                                 5   3.4%
+     receiver name not found in the scope                                                        2   1.4%
+     local with an annotation — the rule binds no local                                          2   1.4%
+   Read by D317: 29 (20.0%). The dominant limit is the call result (77, 53.1%): what a
+   promise-returning call holds is its return type, which this rule does not read.
+
+   What this changes in the reading of the five stages:
+     - A and P are measured too. The four measured classes hold for 408 + 1 + 29 + 0 = 438 of L7's
+       3,620 pairs (12.1%), which is 1.89% of vscode's 23,201 lacks and 0.19% of its 236,349 judged
+       pairs. A and P are read off the receiver's own annotation in the caller's file, so the
+       cross-file condition does not apply to them; what limits them is a receiver that is not bound
+       (a local, a dotted name, a call result) or writes no annotation.
+     - E and O are measured, and their same-file rules read 1 and 0 of their vscode pairs. The forms
+       the fixtures pin are forms the shape can take, not forms this corpus writes. The limits that
+       matter there are cross-file `type_args` (E) and named/compound parameter types (O):
+       436 + 162 = 598 pairs, 2.6% of the 23,201 lacks and 0.25% of the 236,349 judged pairs.
+       O's cross-file share alone is 123.
+
+   Caveats: name-based and syntax-only, like the rest of this journal. "Another file" means the receiver's
+   written type name is not declared in the caller's file; an inherited or aliased declaration lands there.
+   `this.field` is resolved by a field lookup in the enclosing class, so a field inherited from a base class
+   in the same file would count as "receiver type not written". Only the first call site of each pair is read.
+
+7. WHAT THE BATCH READS ON VSCODE, measured 2026-10-19                            [measured, caveats named]
+   This closes the "no vscode re-index" line in HOW IT WAS RUN. The corpus was indexed with the
+   build carrying R-20/R-21/R-24/R-27, D314-D320 and D321's fix: 10,180 files, +182,876 chunks,
+   the same file and chunk counts as s64. The card is $T/s64/vscode.json; corpus_hash and
+   program_files_hash are identical between the two cards, so the reference program is the same.
+   The s64 card predates the scorer's scored_files and repeated_symbol_keys fields, so compare
+   refuses it and its pass flag is not usable; the deltas are read directly.
+   POTENTIAL_CALL: agree +3,353, lacks -3,353, mast +3,359, wrong +6, unjudged 0, extra 0.
+   EXTENDS +24 and IMPLEMENTS +37, all lacks -> agree.
+   L7 pairs that moved (the g12c records): 1,253 of 3,620 - A 370, D 201, E 414, G 21, M 74,
+   O 129, P 23, V 21. The split's condition count for A/E/P/O was 1,030 (408 + 437 + 29 + 156);
+   the measured 936 is lower because the split counts a condition at the first call site,
+   name-based, while the resolver must also place the declaration and the class.
+   The six new wrong edges are declaration-site mismatches, not wrong calls: five are narrowed by
+   hasModel(): this is IActiveCodeEditor / IActiveNotebookEditor, where mast names the declared
+   interface; the sixth is a namespace-import call into marked.js where the reference names
+   marked.d.ts. mast has no flow narrowing.
+   The first re-index lost 7 agree -> lacks pairs. That was a regression of the deferred callback
+   re-walk, filed as D321 and fixed; the final card has 0.
+
+8. WHAT L8-F2 READS ON VSCODE, measured 2026-10-19                               [measured, caveats named]
+   The chain rule now answers with every member's declaration when the row it ends on is a union
+   alias: `f.when.own()` (a property), `f.get().own()` (a declared return) and
+   `const c = f.get(); c.own()` (a local from either) store one edge per member marked `(one of N)`,
+   where they stored nothing. Against the card from before this change: agree +806, wrong 0, lost 0,
+   unjudged 0 - compare passes.
+   F2's upper bound of 1,197 pairs is property 355 + call result 352 + local from a declared return
+   367 + imported/top-level const 123. The rule reaches the first three (1,074; 806 measured, 75%).
+   The 123 const pairs are not read: a call on an imported or top-level constant has no receiver
+   rule to place the alias (the probe `shared: Ctx; shared.own()` stores nothing), and a union
+   mid-chain whose members do not write the next member identically is not read either
+   (memberTypeProbe stops).
+   The first measurement stored 12 wrong edges - `lastFocusedList` unions of UI classes narrowed by
+   `instanceof` before the call (`getCommandsContext`, `files.ts:getFocus`). `targetCountOf` now
+   refuses a multi-row answer when a chain's root is tested or queried, as for a written union; that
+   removed the 12 and 164 pairs that had agreed. The 570 pairs s68 placed under a narrowing test
+   stay lacking, which is the design.
+   n8n packages/core and packages/cli: no judged pair moved in any bucket (the cards remain not
+   comparable for the program-file drift D319 recorded).
+
 NOT MEASURED / NOT DONE
   - No wrong edge a rule would add was measured; every risk above is inferred, except the final union build's 249 -> 249 on vscode, which is s38's.
   - The compiler was not run on any probe.
@@ -291,3 +436,5 @@ NOT MEASURED / NOT DONE
   - Only the first call site of each pair is examined; a pair with several sites may fail at another.
   - The card predates L4; G07 will fall further. Item overlaps with G07/G09/G11/G14 were not removed.
   - ESLint/Prettier/pnpm gate not run: scratch scripts, no tracked file touched; nothing committed; eval/results/ untouched.
+    (The follow-up in section 6 is separate: split-limits.mjs and its output are committed, the journal and the two
+    indexes are edited, and no production code or eval/results/ file was touched.)

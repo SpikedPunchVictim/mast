@@ -146,10 +146,12 @@ export class SqliteChunkStore implements ChunkStore {
     return rows.map(rowToChunkRecord);
   }
 
+  // Every row, not every `chunk_id`: that one reads the largest index of the
+  // table, 0.5 to 0.9 s on a large project when it is not in memory.
   async chunkCount(): Promise<number> {
     const row = await this.db
       .selectFrom('chunks')
-      .select((eb) => eb.fn.count<number>('chunk_id').as('count'))
+      .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirst();
     return row?.count ?? 0;
   }

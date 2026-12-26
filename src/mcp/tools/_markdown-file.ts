@@ -47,7 +47,14 @@ export function readMarkdownFile(projectRoot: string, requested: string): Markdo
   if (!isMarkdownPath(resolved.relativePath)) {
     return { ok: false, error: 'not a Markdown file; use mast_exports or mast_signature for code' };
   }
-  return { ok: true, relativePath: resolved.relativePath, scan: scanMarkdown(readFileSync(resolved.absolutePath, 'utf8')) };
+  let text: string;
+  try {
+    text = readFileSync(resolved.absolutePath, 'utf8');
+  } catch (error) {
+    // Of several files asked for, the others still get an answer (D390).
+    return { ok: false, error: `cannot be read (${(error as NodeJS.ErrnoException).code ?? String(error)})` };
+  }
+  return { ok: true, relativePath: resolved.relativePath, scan: scanMarkdown(text) };
 }
 
 export function isMarkdownPath(path: string): boolean {

@@ -13,8 +13,8 @@
 
 | # | Task | Status |
 |---|---|---|
-| F8 | `mast_project_skeleton` costs **~28 s/call** — 99% in `estimateFullFileBound`; `FULL_FILE_BOUND_CACHE_LIMIT=200` LRU-thrashes against 1,334 files (`telemetry/tokenizer.ts:68,97`). Cap the *work*, not the cache | **Complete** |
-| F9 | `mast init --extensions` / `--exclude` are parsed and **ignored** (`cli/init.ts:20–23`); `loadStateConfig` has zero callers outside `config.ts`, and `serve` *overwrites* the persisted config. Honour them or delete the flags | **Complete** |
+| F8 | `mast_project_skeleton` costs **~28 s/call** — 99% in `estimateFullFileBound`; `FULL_FILE_BOUND_CACHE_LIMIT=200` LRU-thrashes against 1,334 files (`telemetry/tokenizer.ts,97`). Cap the *work*, not the cache | **Complete** |
+| F9 | `mast init --extensions` / `--exclude` are parsed and **ignored** (`cli/init.ts–23`); `loadStateConfig` has zero callers outside `config.ts`, and `serve` *overwrites* the persisted config. Honour them or delete the flags | **Complete** |
 | M6 | `mast serve` silently bootstraps an empty state dir and answers every query `{"results":[]}` — indistinguishable from "symbol doesn't exist". Fail fast | **Complete** |
 | C1 | Unify confidence signals — MAST already computes `resolution` and `reason`; add the missing ones uniformly: `stale`/`file_busy` (done F2, extend per F7) and `truncated` (F10) | **Complete** |
 
@@ -166,7 +166,7 @@ when the flag is absent, so flag-absent `mast init` calls `resolveConfig` exactl
 before (byte-identical behavior) — the `extensions`/`excludePatterns` options only enter
 the merge when the CLI flag was actually passed.
 
-**`bootstrapState` idempotency, traced**: `cli/serve.ts:17` calls
+**`bootstrapState` idempotency, traced**: `cli/serve.ts` calls
 `resolveConfig({ stateDirOverride: opts.stateDir })` — no `projectRoot`, so `project_root`
 resolves to `cwd`, but `resolved_state_dir` is driven entirely by `stateDirOverride` (or
 the `MAST_STATE_DIR`/default fallback). Since F9 wires `resolveConfig` to call
@@ -215,7 +215,7 @@ non-mast violations (`application/ui/src/views/root-layout.tsx` import cycle;
 `application/api/src/domain/spec/fold-build-record-repository.ts` domain→db import).
 
 **Deviations**: none from the mandated design. **Noticed but not done**: the
-`mast.config.json` boundary (config.ts:71-88 comment) remains an unvalidated
+`mast.config.json` boundary (config.ts comment) remains an unvalidated
 `JSON.parse` cast per its documented precedent — only the NEW persisted-state-config
 boundary got the minimal shape validation the F9 mandate asked for; retrofitting
 `mast.config.json` itself with the same validation is a separate, unscoped decision

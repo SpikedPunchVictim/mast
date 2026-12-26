@@ -19,6 +19,10 @@ export class LocalTypeEnvironment {
   private readonly bareCallables = new Map<string, CallerResolution>();
   /** Receiver expression (`repo`, `this.repo`) → its resolved type name. */
   private readonly receiverTypes = new Map<string, { type: string; resolution: CallerResolution }>();
+  /** `xs` bound to `Foo[]` → `Foo`, the type `xs[i]` and a for-of over `xs` are. */
+  private readonly elementTypes = new Map<string, { type: string; resolution: CallerResolution }>();
+  /** `p` bound to `Promise<Foo>` → `Foo`, which `.then`'s callback is given (P). */
+  private readonly promiseValues = new Map<string, { type: string; resolution: CallerResolution }>();
 
   /** `import * as ns from './x'`, by local name: the module's specifier as written. */
   private readonly namespaceModules = new Map<string, string>();
@@ -50,6 +54,42 @@ export class LocalTypeEnvironment {
    */
   recordReceiverType(receiver: string, type: string, resolution: CallerResolution): void {
     if (!this.receiverTypes.has(receiver)) this.receiverTypes.set(receiver, { type, resolution });
+  }
+
+  /**
+   * An array binding: `receiver` is `xs` or `this.items`, and `type` is what one
+   * element is (`Foo` for `Foo[]`), with the rule that placed the binding.
+   */
+  recordElementType(receiver: string, type: string, resolution: CallerResolution): void {
+    if (!this.elementTypes.has(receiver)) this.elementTypes.set(receiver, { type, resolution });
+  }
+
+  /**
+   * The element type written for `receiver` (`xs: Foo[]` → `Foo`), or null.
+   * An array method's callback parameter is one element of what it is called
+   * on (R-26).
+   */
+  elementOf(receiver: string): { readonly type: string; readonly resolution: CallerResolution } | null {
+    return this.elementTypes.get(receiver) ?? null;
+  }
+
+  /** The value a `Promise<Foo>`-typed `receiver` holds, which `.then` is given (P). */
+  recordPromiseValue(receiver: string, type: string, resolution: CallerResolution): void {
+    if (!this.promiseValues.has(receiver)) this.promiseValues.set(receiver, { type, resolution });
+  }
+
+  /** The value written for `receiver` (`p: Promise<Foo>` → `Foo`), or null. */
+  promiseValueOf(receiver: string): { readonly type: string; readonly resolution: CallerResolution } | null {
+    return this.promiseValues.get(receiver) ?? null;
+  }
+
+  /**
+   * The element of `receiver`, as `resolveCall` reads the receiver itself:
+   * `xs[i].m()` and `for (const x of xs) x.m()` are calls on `Foo.m`.
+   */
+  resolveElementCall(receiver: string, method: string): { callee: string; resolution: CallerResolution } | null {
+    const binding = this.elementTypes.get(receiver);
+    return binding === undefined ? null : { callee: `${binding.type}.${method}`, resolution: binding.resolution };
   }
 
   /**

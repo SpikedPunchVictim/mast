@@ -1,0 +1,6 @@
+# After commit 3, on the parcel build. The five answers are the ones in drive-links.out.txt, which was taken on chokidar in 2026-10-09: the guard was never in the event path.
+change the real file -> batch
+change a file in the linked directory, through the link -> no batch
+change the target of the linked file -> no batch
+create a file in the linked directory -> no batch
+create a real file beside the links -> batch

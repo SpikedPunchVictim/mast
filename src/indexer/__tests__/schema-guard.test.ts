@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sqlite from 'better-sqlite3';
 import { openDatabase } from '../../graph/db.js';
 import { CURRENT_SCHEMA_VERSION } from '../../store/config.js';
+import { CLI_VERSION } from '../../cli/version.js';
 import { NewerIndexError } from '../../store/index-stamp.js';
 import { withLock } from '../../store/lock.js';
 import { loadIndexMeta, runIndex } from '../index.js';
@@ -52,6 +53,15 @@ describe('an index run over an index of another schema version', () => {
 
     expect(result.filesIndexed).toBe(0);
     expect(loadIndexMeta(configFor(dir).resolved_state_dir)?.schema_version).toBe(CURRENT_SCHEMA_VERSION);
+  });
+
+  // S-2. The stamp named the schema that built the index, and two builds of one
+  // schema are indistinguishable to it — which is the case that cost the most:
+  // D080's churn was a server running old code at the current schema, so every
+  // version comparison in the tree agreed with itself while the index lost edges.
+  // The build is recorded so that difference outlives the process that made it.
+  it('records the build that wrote the index, beside the schema it wrote', async () => {
+    expect(loadIndexMeta(configFor(dir).resolved_state_dir)?.mast_version).toBe(CLI_VERSION);
   });
 
   it('removes the graph the old version built before a full run', async () => {

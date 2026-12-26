@@ -1,0 +1,98 @@
+{
+  "check": "benchmark",
+  "name": "nest",
+  "commit": "c3bc75c97 2026-08-07",
+  "ran_at": "2026-12-24T07:06:24.392Z",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 12,
+    "memory_gb": 16,
+    "platform": "darwin",
+    "node": "v24.18.0",
+    "load_at_start": 2.740234375,
+    "load_at_end": 3.66455078125
+  },
+  "size": {
+    "code_files": 1291,
+    "markdown_files": 43,
+    "code_lines": 56896,
+    "chunks": 5270,
+    "symbols": 4533,
+    "call_links": 4218,
+    "links": 7464,
+    "imports": 3681,
+    "index_mb": 15
+  },
+  "full_index": {
+    "n": 3,
+    "median": 2534,
+    "p95": 2545,
+    "max": 2545,
+    "peak_mb": 512
+  },
+  "incremental_no_change": {
+    "n": 3,
+    "median": 299,
+    "p95": 307,
+    "max": 307
+  },
+  "server_first_answer_ms": 398,
+  "answers": {
+    "search by name": {
+      "n": 50,
+      "median": 21,
+      "p95": 28,
+      "max": 33,
+      "tokens_returned": 112519,
+      "tokens_whole_files": 392893
+    },
+    "search by words": {
+      "n": 50,
+      "median": 20,
+      "p95": 24,
+      "max": 25,
+      "tokens_returned": 113806,
+      "tokens_whole_files": 461542
+    },
+    "signature": {
+      "n": 50,
+      "median": 17,
+      "p95": 25,
+      "max": 27,
+      "tokens_returned": 10268,
+      "tokens_whole_files": 87598
+    },
+    "callers": {
+      "n": 50,
+      "median": 16,
+      "p95": 21,
+      "max": 22,
+      "tokens_returned": 21604,
+      "tokens_whole_files": 258736
+    },
+    "exports": {
+      "n": 50,
+      "median": 17,
+      "p95": 24,
+      "max": 47,
+      "tokens_returned": 4709,
+      "tokens_whole_files": 87598
+    },
+    "implementors": {
+      "n": 50,
+      "median": 15,
+      "p95": 22,
+      "max": 26,
+      "tokens_returned": 1069,
+      "tokens_whole_files": 9421
+    }
+  },
+  "after_one_edit": {
+    "n": 10,
+    "median": 50,
+    "p95": 86,
+    "max": 86,
+    "found": 10,
+    "false_unindexed": 0
+  }
+}

@@ -118,16 +118,19 @@ describe('loadFileMetaByPath', () => {
 });
 
 describe('searchFts with a scope covering every indexed file', () => {
+  const seedNeedle = async (chunkId: string, filePath: string, language: string): Promise<void> => {
+    await db.insertInto('chunks').values({
+      chunk_id: chunkId, file_path: filePath, start_line: 1, end_line: 1,
+      content: 'export function needleFunction(): void {}', chunk_type: 'function',
+      symbol_name: 'needleFunction', is_exported: 1, language, file_mtime: 1_700_000_000,
+    }).execute();
+  };
+
   it(`survives a language filter matching ${String(OVER_CEILING)} files`, async () => {
     await seedFiles(OVER_CEILING);
     // One matching chunk is enough — the ceiling is blown by the scope's IN
     // list, which is built from `files` and is independent of chunk count.
-    await db.insertInto('chunk_fts').values({
-      content: 'export function needleFunction(): void {}',
-      symbol_name: 'needleFunction',
-      chunk_id: 'c1',
-      file_path: pathAt(7),
-    }).execute();
+    await seedNeedle('c1', pathAt(7), 'typescript');
 
     const rows = await searchFts(db, 'needleFunction', { limit: 10, language: 'typescript' });
 
@@ -139,11 +142,8 @@ describe('searchFts with a scope covering every indexed file', () => {
     await db.insertInto('files')
       .values({ path: 'src/other.js', language: 'javascript', mtime: 1_700_000_000 })
       .execute();
-    for (const [id, filePath] of [['c1', pathAt(7)], ['c2', 'src/other.js']] as const) {
-      await db.insertInto('chunk_fts').values({
-        content: 'export function needleFunction(): void {}',
-        symbol_name: 'needleFunction', chunk_id: id, file_path: filePath,
-      }).execute();
+    for (const [id, filePath, language] of [['c1', pathAt(7), 'typescript'], ['c2', 'src/other.js', 'javascript']] as const) {
+      await seedNeedle(id, filePath, language);
     }
 
     const ts = await searchFts(db, 'needleFunction', { limit: 10, language: 'typescript' });

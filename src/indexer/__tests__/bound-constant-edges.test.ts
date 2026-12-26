@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { configFor, dumpGraph, dumpStoredRows, editFile, expectGraphEqualsFullIndex, indexFull, indexIncremental, makeProject, writeFiles } from './graph-fixture.js';
 
 // ---------------------------------------------------------------------------
@@ -156,7 +157,9 @@ describe('a call of a constant set to a method bound to its own value', () => {
     expect((await dumpStoredRows(configFor(dir))).boundConstants).toEqual([
       'exported src/lib.ts:declaredLater is run of src/types.ts:Tool@2',
       'exported src/lib.ts:fromHidden is run of src/types.ts:Tool@2',
-      // `types.Tool` is `Tool` of the module `import * as types` names (L2).
+      // `types.Tool` is `Tool` of the module `import * as types` names (L2),
+      // whether the value was made with it or annotated with it.
+      'exported src/lib.ts:fromSpaced is run of src/types.ts:Tool@2',
       'exported src/lib.ts:fromSpacedType is run of src/types.ts:Tool@2',
       'exported src/lib.ts:fromTwin is run of src/types.ts:Twin@13',
       'exported src/lib.ts:fromTyped is run of src/types.ts:ITool@12',
@@ -179,6 +182,7 @@ describe('a call of a constant set to a method bound to its own value', () => {
         call('src/use.ts:plain', RUN),
         call('src/use.ts:fromAParent', 'src/types.ts:Base.inherited'),
         call('src/use.ts:ofAHiddenValue', RUN),
+        call('src/use.ts:ofANamespacedClass', RUN),
         call('src/use.ts:ofANamespacedType', RUN),
         call('src/use.ts:ofATypedValue', 'src/types.ts:ITool.run'),
         call('src/use.ts:overloaded', 'src/types.ts:Tool.over'),
@@ -196,7 +200,12 @@ describe('a call of a constant set to a method bound to its own value', () => {
     writeFiles(dir, { 'src/types.ts': TYPES, 'src/lib.ts': LIB });
     await indexFull(dir);
 
-    expect(await callsFrom(dir, 'src/lib.ts')).toEqual([call('src/lib.ts:here', RUN), call('src/lib.ts:hereHidden', RUN)]);
+    expect(await callsFrom(dir, 'src/lib.ts')).toEqual([
+      call(`src/lib.ts:${FILE_TOP_LEVEL}`, 'src/types.ts:Dual'),
+      call(`src/lib.ts:${FILE_TOP_LEVEL}`, 'src/types.ts:Twin'),
+      call('src/lib.ts:here', RUN),
+      call('src/lib.ts:hereHidden', RUN),
+    ]);
   });
 
   it('reads the constant where the name is from: behind a star, and not past a name the module has', async () => {

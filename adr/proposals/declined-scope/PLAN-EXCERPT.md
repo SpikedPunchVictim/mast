@@ -157,7 +157,7 @@ that class is untouched.
   (as of this reading: **680** `index-run` cycles, hold p50 64 ms, p95 585 ms, **max
   1,802 ms**; count drifts upward as index runs accumulate) shows a max inside Q6's
   1.7–3 s band. This block previously dismissed it on the claim that "`index-run` takes
-  `structure.lock` once per `runIndex` call (`indexer/index.ts:181`)". **That claim is
+  `structure.lock` once per `runIndex` call (`indexer/index.ts`)". **That claim is
   false.** Line 181 is only the `caller: 'index-run'` label in the options literal;
   `runIndex` acquires the lock at **four** sites — cleanup (`:214`), per pass-1 batch
   (`:295`, commented "scoped to this batch only"), per pass-2 batch (`:365`), and the
@@ -194,9 +194,9 @@ closed, but because what remains of it can only be answered inside E1's ladder.
 - **F6 (batch Lance writes + version pruning)** — superseded by Stage 2; batching a
   store we're removing is wasted work.
 - **E3 (Phase 2 embed manifest check)** — already answered: `vectors.lance` has 55
-  manifests/256 KB because the embed path already batches (`indexer/index.ts:281`).
+  manifests/256 KB because the embed path already batches (`indexer/index.ts`).
 - **M5 (`edges` PK dedup)** — withdrawn; specified and tested intent
-  (`verified-callers.test.ts:413–444`), not a defect.
+  (`verified-callers.test.ts–444`), not a defect.
 - **Per-chunk quarantine on write failure** — decision was loud failure; a bad chunk
   fails its file loudly rather than being partially recovered.
 

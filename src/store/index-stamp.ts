@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { replaceJsonFile } from './state-dir.js';
 import { z } from 'zod';
 import type { IndexMeta } from '../ast/types.js';
 import { UserError } from '../user-error.js';
@@ -53,18 +54,38 @@ export class OlderIndexError extends UserError {
   }
 }
 
+/**
+ * Thrown by a read over a copy of another checkout's index that no run has yet
+ * compared with this checkout's files. Its rows describe another branch, and
+ * an answer drawn from them would look like any other answer (D329).
+ */
+export class SeededIndexError extends UserError {
+  constructor(stateDir: string) {
+    super(
+      `the index in ${stateDir} was copied from the main checkout and is still being compared with the files of ` +
+        `this worktree. Ask again in a moment. If no server is running here, run \`mast index --incremental\`.`,
+    );
+    this.name = 'SeededIndexError';
+  }
+}
+
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 // Loose: a stamp written before Stage 7.2 still carries a `model` key, and a
 // later version may add keys this one does not know.
 const StampSchema = z.looseObject({
   schema_version: z.string().regex(VERSION),
+  // Absent on every stamp written before S-2's field existed, which is most of
+  // them; a stamp without it names a schema and not a build.
+  mast_version: z.string().optional(),
   last_indexed: z.string().nullable().default(null),
   file_count: z.number().default(0),
   chunk_count: z.number().default(0),
   parse_errors: z.number().optional(),
   write_errors: z.number().optional(),
   seed_commit: z.string().optional(),
+  awaiting_first_run: z.boolean().optional(),
+  awaiting_links: z.boolean().optional(),
 });
 
 function versionParts(version: string): readonly number[] {
@@ -73,7 +94,7 @@ function versionParts(version: string): readonly number[] {
 }
 
 /** Negative when `a` is the older version, 0 when they are the same. */
-export function compareVersions(a: string, b: string): number {
+export function compareSchemaVersions(a: string, b: string): number {
   const left = versionParts(a);
   const right = versionParts(b);
   for (let i = 0; i < 3; i++) {
@@ -101,17 +122,20 @@ export function readIndexStamp(stateDir: string): IndexStamp {
   const parsed = StampSchema.safeParse(raw);
   if (!parsed.success) return { kind: 'unreadable' };
 
-  const { schema_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit } = parsed.data;
+  const { schema_version, mast_version, last_indexed, file_count, chunk_count, parse_errors, write_errors, seed_commit, awaiting_first_run, awaiting_links } = parsed.data;
   const meta: IndexMeta = {
     schema_version,
+    ...(mast_version !== undefined ? { mast_version } : {}),
     last_indexed,
     file_count,
     chunk_count,
     ...(parse_errors !== undefined ? { parse_errors } : {}),
     ...(write_errors !== undefined ? { write_errors } : {}),
     ...(seed_commit !== undefined ? { seed_commit } : {}),
+    ...(awaiting_first_run === true ? { awaiting_first_run } : {}),
+    ...(awaiting_links === true ? { awaiting_links } : {}),
   };
-  const order = compareVersions(schema_version, CURRENT_SCHEMA_VERSION);
+  const order = compareSchemaVersions(schema_version, CURRENT_SCHEMA_VERSION);
   if (order === 0) return { kind: 'current', meta };
   return { kind: order < 0 ? 'older' : 'newer', meta };
 }
@@ -148,6 +172,28 @@ function isEmptiedForRebuild(meta: IndexMeta): boolean {
   return meta.last_indexed === null && meta.file_count === 0 && meta.chunk_count === 0;
 }
 
+/** What an answer is drawn from: the files alone, or the links between them as well. */
+export type IndexReads = 'files' | 'links';
+
+/** True for a copied index until a run has finished over it. */
+export function isAwaitingFirstRun(meta: IndexMeta): boolean {
+  return meta.awaiting_first_run === true || meta.awaiting_links === true;
+}
+
+/**
+ * Records that the first run over a copied index has written every file, so
+ * that reads of the files alone need not wait for the links. Leaves any other
+ * stamp as it is.
+ */
+export function markFilesWritten(stateDir: string): void {
+  const stamp = readIndexStamp(stateDir);
+  if (stamp.kind !== 'current' || stamp.meta.awaiting_first_run !== true) return;
+  const { awaiting_first_run: _, ...meta } = stamp.meta;
+  const path = join(stateDir, 'index.json');
+  // A read that caught half a stamp would pass the guard.
+  replaceJsonFile(path, { ...meta, awaiting_links: true });
+}
+
 /**
  * The guard every read runs before it answers from stored rows.
  *
@@ -158,18 +204,35 @@ function isEmptiedForRebuild(meta: IndexMeta): boolean {
  *
  * @throws OlderIndexError over rows an older schema version wrote.
  * @throws NewerIndexError over rows a newer one wrote.
+ * @param reads what the answer is drawn from. `files` only for a tool that reads no call, import or type link.
+ * @throws SeededIndexError over another checkout's rows.
  */
-export function assertIndexOfThisVersion(stateDir: string): void {
+export function assertIndexOfThisVersion(stateDir: string, reads: IndexReads = 'links'): void {
   const stamp = readIndexStamp(stateDir);
   if (stamp.kind === 'newer') throw new NewerIndexError(stateDir, stamp.meta.schema_version);
   if (stamp.kind === 'older' && !isEmptiedForRebuild(stamp.meta)) {
     throw new OlderIndexError(stateDir, stamp.meta.schema_version);
   }
+  if (stamp.kind !== 'current') return;
+  if (stamp.meta.awaiting_first_run === true || (reads === 'links' && stamp.meta.awaiting_links === true)) throw new SeededIndexError(stateDir);
 }
 
 /** The schema version that built the index, or null when the stamp does not say. */
 export function stampedVersion(stamp: IndexStamp): string | null {
   return stamp.kind === 'absent' || stamp.kind === 'unreadable' ? null : stamp.meta.schema_version;
+}
+
+/**
+ * The build that wrote the index, or null when the stamp does not say — an
+ * absent or unreadable stamp, or one written before the field existed.
+ *
+ * Read beside `stampedVersion`, never instead of it: they answer different
+ * questions ("what shape are these rows" and "which code wrote them"), and a
+ * caller shown one of the two cannot see a divergence in it (D138).
+ */
+export function stampedMastVersion(stamp: IndexStamp): string | null {
+  if (stamp.kind === 'absent' || stamp.kind === 'unreadable') return null;
+  return stamp.meta.mast_version ?? null;
 }
 
 /**

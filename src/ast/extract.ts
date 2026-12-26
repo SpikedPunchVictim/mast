@@ -1,3 +1,5 @@
+import { listExports, type ExportList } from './export-list.js';
+import { mayHaveLooseBodies } from './unreadable-code.js';
 import { extname } from 'node:path';
 import { readFileSync, statSync } from 'node:fs';
 import { parseSource } from './parser.js';
@@ -5,6 +7,7 @@ import type { LanguageExtractor, FileExtraction, IdentifierRow } from './extract
 import type { Chunk } from './types.js';
 import { TypeScriptExtractor, extractSignatures, sha256, type ExtractedSignature } from './extractors/typescript.js';
 import { MarkdownExtractor } from './extractors/markdown.js';
+import { gitBlobHash } from '../store/file-stamp.js';
 
 export type { ExtractedSignature } from './extractors/typescript.js';
 
@@ -32,7 +35,12 @@ export function supportsExtension(extension: string): boolean {
 // Entry point
 // ---------------------------------------------------------------------------
 
-export type ExtractResult = FileExtraction;
+export interface ExtractResult extends FileExtraction {
+  /** Git blob id of the bytes that were parsed. */
+  readonly contentHash: string;
+  /** Length in bytes of what was parsed. */
+  readonly size: number;
+}
 
 /**
  * Extract chunks, symbols, imports, edges, and identifier rows from a single
@@ -54,7 +62,8 @@ export function extractFile(
     throw new Error(`No extractor registered for extension "${extension}"`);
   }
 
-  const src = readFileSync(filePath, 'utf-8');
+  const bytes = readFileSync(filePath);
+  const src = bytes.toString('utf-8');
   const mtime = statSync(filePath).mtimeMs / 1_000;
 
   // Relative path for chunk IDs and stored file_path field.
@@ -84,7 +93,7 @@ export function extractFile(
   const identifierRows = remapIdentifierRows(extraction.chunks, chunks, extraction.identifierRows)
     .filter((row) => row.identifiers.length > 0);
 
-  return { ...extraction, chunks, identifierRows };
+  return { ...extraction, chunks, identifierRows, contentHash: gitBlobHash(bytes), size: bytes.length };
 }
 
 /**
@@ -171,8 +180,29 @@ export function extractFileSignatures(absPath: string): readonly ExtractedSignat
   try {
     const src = readFileSync(absPath, 'utf-8');
     const tree = parseSource(src, extension);
-    return extractSignatures(tree, src);
+    return extractSignatures(tree, src, absPath);
   } catch {
     return [];
+  }
+}
+
+/** What a file exports, as it is on disk. */
+export interface FileExports extends ExportList {
+  readonly signatures: readonly ExtractedSignature[];
+  /** @see {@link FileExtraction.partlyRead} */
+  readonly partlyRead: boolean;
+}
+
+/** Nothing for a file that is not TypeScript or JavaScript, or cannot be read. */
+export function readFileExports(absPath: string): FileExports {
+  const nothing: FileExports = { signatures: [], listed: [], stars: [], partlyRead: false };
+  const extension = extname(absPath);
+  if (!(EXT_TO_EXTRACTOR.get(extension) instanceof TypeScriptExtractor)) return nothing;
+  try {
+    const src = readFileSync(absPath, 'utf-8');
+    const tree = parseSource(src, extension);
+    return { ...listExports(tree), signatures: extractSignatures(tree, src, absPath), partlyRead: mayHaveLooseBodies(tree) };
+  } catch {
+    return nothing;
   }
 }

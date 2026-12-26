@@ -21,9 +21,9 @@ Three things about the current delivery are verifiable from the code:
   it when the model is about to make the choice it governs, or after compaction.
 - "Prefer it over reading files or grepping" is one sentence of the 84. Most of the rest is
   the signal reference.
-- `src/mcp/server.ts:214` constructs `new McpServer({ name: 'mast', version: '0.1.0' })` —
+- `src/mcp/server.ts` constructs `new McpServer({ name: 'mast', version: '0.1.0' })` —
   no `instructions`, although the installed SDK (`@modelcontextprotocol/sdk` 1.30.0,
-  `dist/esm/server/index.d.ts:15`) accepts one. The literal `0.1.0` is also a second producer
+  `dist/esm/server/index.d.ts`) accepts one. The literal `0.1.0` is also a second producer
   of the package version (shape S-05; `package.json` says 0.3.0).
 
 `beads` solves the same problem with a `SessionStart` hook that injects a short primer and

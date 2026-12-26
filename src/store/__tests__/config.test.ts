@@ -87,6 +87,7 @@ function fixtureResolvedConfig(overrides: Partial<ResolvedConfig>): ResolvedConf
     file_extensions: ['.ts'],
     exclude_patterns: [],
     include_dot_dirs: [],
+    respect_gitignore: false,
     rrf_k: 60,
     declaration_exact_ranker: true,
     chunk_split_threshold: 100,
@@ -94,6 +95,7 @@ function fixtureResolvedConfig(overrides: Partial<ResolvedConfig>): ResolvedConf
     markdown_heading_depth: 2,
     resolved_state_dir: '/nonexistent',
     resolved_project_root: '/nonexistent',
+    state_dir_source: 'this test fixture',
     ...overrides,
   };
 }

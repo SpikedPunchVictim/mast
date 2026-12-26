@@ -1,0 +1,323 @@
+diff --git a/eval-suite/replay-check.mjs b/eval-suite/replay-check.mjs
+index 85ad538..0275be7 100644
+--- a/eval-suite/replay-check.mjs
++++ b/eval-suite/replay-check.mjs
+@@ -166,6 +166,7 @@ export const DUMPED_TABLES = [
+ export const TABLES_WITHOUT_LINES = {
+   // `mast status` reports these, and `verdictOf` fails while any is still waiting, so a
+   // pending repair cannot pass unnoticed without a line per row.
++  file_faces: 'a hash of rows that are dumped',
+   edge_repair_pending: 'the verdict fails while `mast status` reports a repair still pending',
+   // Written by a tool call, not by an index run. Nothing here calls a tool.
+   metrics: 'tool-call telemetry, which no index run writes',
+diff --git a/src/graph/db.ts b/src/graph/db.ts
+index 2c972c1..6107408 100644
+--- a/src/graph/db.ts
++++ b/src/graph/db.ts
+@@ -430,6 +430,7 @@ export interface MastDatabase {
+   readonly bound_constants: BoundConstantsTable;
+   readonly module_augmentations: ModuleAugmentationsTable;
+   readonly chain_reads: ChainReadsTable;
++  readonly file_faces: { readonly file_id: number; readonly face: string };
+   readonly edge_repair_pending: EdgeRepairPendingTable;
+   readonly star_reexport_unresolved: StarReexportUnresolvedTable;
+   readonly reexport_aliases: ReexportAliasesTable;
+@@ -552,6 +553,11 @@ CREATE TABLE IF NOT EXISTS module_augmentations (
+ );
+ CREATE INDEX IF NOT EXISTS idx_module_augmentations_file ON module_augmentations(file_id);
+ 
++CREATE TABLE IF NOT EXISTS file_faces (
++  file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
++  face     TEXT NOT NULL
++);
++
+ CREATE TABLE IF NOT EXISTS chain_reads (
+   from_file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+   to_id         INTEGER NOT NULL REFERENCES symbols(id) ON DELETE CASCADE,
+diff --git a/src/graph/file-face-types.ts b/src/graph/file-face-types.ts
+new file mode 100644
+index 0000000..de24017
+--- /dev/null
++++ b/src/graph/file-face-types.ts
+@@ -0,0 +1,8 @@
++import type { EdgeRecord, ImportRecord, SymbolRecord } from '../ast/types.js';
++import type { StarReExportRecord } from '../ast/extractor.js';
++export interface FileExtractionLike {
++  readonly symbols: readonly SymbolRecord[];
++  readonly edges: readonly EdgeRecord[];
++  readonly imports: readonly ImportRecord[];
++  readonly starReExports: readonly StarReExportRecord[];
++}
+diff --git a/src/graph/file-face.ts b/src/graph/file-face.ts
+new file mode 100644
+index 0000000..0fe6d0c
+--- /dev/null
++++ b/src/graph/file-face.ts
+@@ -0,0 +1,50 @@
++import { createHash } from 'node:crypto';
++import type { Db } from './db.js';
++import { listUnannouncedFiles } from './importer-repair.js';
++import type { FileExtractionLike } from './file-face-types.js';
++
++const HASH_LENGTH = 12;
++
++/** Leaves out what only the file itself sees: where things are, and bodies. */
++function outward(key: string, value: string | number | boolean | object | null | undefined): typeof value {
++  return /line$/i.test(key) || key === 'bodyHash' ? undefined : value;
++}
++
++/**
++ * What other files can see of a file, as sorted hashes: its declarations, what
++ * they are made of, and what it re-exports. Declarations that share a kind and
++ * a name are one entry, in order, so that links to them can be told apart.
++ */
++export function faceOf(file: FileExtractionLike): string {
++  const rows = new Set<string>();
++  const byKey = new Map<string, string[]>();
++  for (const symbol of file.symbols) {
++    const key = `${symbol.kind} ${symbol.name}`;
++    byKey.set(key, [...(byKey.get(key) ?? []), JSON.stringify(symbol, outward)]);
++  }
++  for (const [key, group] of byKey) rows.add(`S${key}${group.join()}`);
++  for (const edge of file.edges) if (!edge.edgeType.includes('CALL')) rows.add(`E${JSON.stringify(edge, outward)}`);
++  for (const star of file.starReExports) rows.add(`R${JSON.stringify(star, outward)}`);
++  for (const imported of file.imports) if (imported.exportedAs !== undefined) rows.add(`I${JSON.stringify(imported)}`);
++  return [...rows].map((row) => createHash('sha1').update(row).digest('hex').slice(0, HASH_LENGTH)).sort().join('');
++}
++
++/** Whether everything `before` showed is in `after` unchanged. */
++export function faceCovers(after: string, before: string): boolean {
++  const has = new Set<string>();
++  for (let i = 0; i < after.length; i += HASH_LENGTH) has.add(after.slice(i, i + HASH_LENGTH));
++  for (let i = 0; i < before.length; i += HASH_LENGTH) if (!has.has(before.slice(i, i + HASH_LENGTH))) return false;
++  return true;
++}
++
++/** The files of `faces` whose stored face the new one covers, so links into them stay right. */
++export async function filesKeepingLinks(db: Db, faces: ReadonlyMap<string, string>): Promise<ReadonlySet<string>> {
++  const unannounced = new Set(await listUnannouncedFiles(db));
++  const keeping = new Set<string>();
++  for (const [path, face] of faces) {
++    if (unannounced.has(path)) continue;
++    const stored = await db.selectFrom('file_faces as a').innerJoin('files as f', 'f.id', 'a.file_id').select('a.face').where('f.path', '=', path).executeTakeFirst();
++    if (stored !== undefined && faceCovers(face, stored.face)) keeping.add(path);
++  }
++  return keeping;
++}
+diff --git a/src/graph/populate.ts b/src/graph/populate.ts
+index da9390a..3998629 100644
+--- a/src/graph/populate.ts
++++ b/src/graph/populate.ts
+@@ -212,6 +212,8 @@ async function timed<T>(
+  * would otherwise have to be threaded past it in a fixed order.
+  */
+ export interface PopulateFileOptions {
++  /** What other files see of this one, and whether the links into it are still right. */
++  readonly face?: { readonly text: string; readonly keepsLinks: boolean };
+   /** See {@link ChunkWriter} — test-only chunk-write substitution. */
+   readonly chunkWriter?: ChunkWriter;
+   /** When supplied, this call's four write regions are accumulated into it. */
+@@ -627,7 +629,7 @@ async function writePopulatedFileRows(
+   // Before the delete below, whose cascade would take some of them uncounted.
+   const checkerResultsRemoved = await timed(spans, 'rest', () => removeCheckerResults(trx));
+ 
+-  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id));
++  const storedTypes = existing === undefined ? undefined : await timed(spans, 'rest', () => readStoredTypePointers(trx, existing.id, options.face?.keepsLinks === true));
+ 
+   // Delete-and-replace: FK cascades remove symbols, edges, imports.
+   const file = await timed(spans, 'rest', async () => {
+@@ -705,6 +707,7 @@ async function writePopulatedFileRows(
+     });
+   }
+ 
++  if (options.face !== undefined) await trx.insertInto('file_faces').values({ file_id: fileId, face: options.face.text }).execute();
+   if (storedTypes !== undefined) await timed(spans, 'rest', () => restoreStoredTypePointers(trx, storedTypes, fileId));
+ 
+   // Insert imports. Same batching as symbols above.
+diff --git a/src/graph/stored-type-pointers.ts b/src/graph/stored-type-pointers.ts
+index 9ced6d0..646e3d8 100644
+--- a/src/graph/stored-type-pointers.ts
++++ b/src/graph/stored-type-pointers.ts
+@@ -23,11 +23,24 @@ import { chunkRowsForSqlite } from './sqliteBatch.js';
+ interface Target {
+   readonly name: string;
+   readonly kind: string;
++  /** Which of the declarations with this kind and name it is. */
++  readonly nth: number;
++}
++
++function withOrdinals(symbols: readonly { readonly id: number; readonly name: string; readonly kind: string }[]): Map<number, Target> {
++  const seen = new Map<string, number>();
++  return new Map(symbols.map(({ id, name, kind }) => {
++    const nth = seen.get(`${kind} ${name}`) ?? 0;
++    seen.set(`${kind} ${name}`, nth + 1);
++    return [id, { name, kind, nth }];
++  }));
+ }
+ 
+ type Row<T extends keyof MastDatabase> = Selectable<MastDatabase[T]>;
+ 
+ export interface StoredTypePointers {
++  readonly reads: readonly Row<'chain_reads'>[];
++  readonly stars: readonly Row<'re_export_files'>[];
+   readonly targets: ReadonlyMap<number, Target>;
+   readonly members: readonly Row<'member_types'>[];
+   readonly constants: readonly Row<'constant_types'>[];
+@@ -37,7 +50,7 @@ export interface StoredTypePointers {
+ }
+ 
+ /** Reads what other files store about the rows of `fileId`. Call before they are deleted. */
+-export async function readStoredTypePointers(db: Db, fileId: number): Promise<StoredTypePointers> {
++export async function readStoredTypePointers(db: Db, fileId: number, everyLink = false): Promise<StoredTypePointers> {
+   const ownRows = db.selectFrom('symbols').select('id').where('file_id', '=', fileId);
+   const members = await db.selectFrom('member_types').selectAll().where('type_id', 'in', ownRows).where('owner_id', 'not in', ownRows).execute();
+   const constants = await db.selectFrom('constant_types').selectAll().where('type_id', 'in', ownRows).where('file_id', '!=', fileId).execute();
+@@ -52,21 +65,26 @@ export async function readStoredTypePointers(db: Db, fileId: number): Promise<St
+     .select(sql<number>`rowid`.as('rowid'))
+     .where('to_id', 'in', ownRows)
+     .where('from_id', 'not in', ownRows)
+-    .where('edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.IMPLEMENTS])
++    .$if(!everyLink, (qb) => qb.where('edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.IMPLEMENTS]))
+     .execute();
+ 
+-  const isEmpty = members.length + constants.length + made.length + bound.length + parents.length === 0;
+-  const symbols = isEmpty ? [] : await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).execute();
+-  return { targets: new Map(symbols.map(({ id, name, kind }) => [id, { name, kind }])), members, constants, made, bound, parents };
++  const reads = everyLink ? await db.selectFrom('chain_reads').selectAll().where('to_id', 'in', ownRows).where('from_file_id', '!=', fileId).execute() : [];
++  const stars = everyLink ? await db.selectFrom('re_export_files').selectAll().where('to_file_id', '=', fileId).where('from_file_id', '!=', fileId).execute() : [];
++  const isEmpty = reads.length + stars.length + members.length + constants.length + made.length + bound.length + parents.length === 0;
++  const symbols = isEmpty ? [] : await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).orderBy('id').execute();
++  return { reads, stars, targets: withOrdinals(symbols), members, constants, made, bound, parents };
+ }
+ 
+ /** Points the rows in `pointers` at the new rows of the same file, now `fileId`. Call after its symbols are inserted. */
+ export async function restoreStoredTypePointers(db: Db, pointers: StoredTypePointers, fileId: number): Promise<void> {
++  for (const batch of chunkRowsForSqlite(pointers.stars.map((row) => ({ ...row, to_file_id: fileId })))) {
++    await db.insertInto('re_export_files').values(batch).onConflict((oc) => oc.doNothing()).execute();
++  }
+   if (pointers.targets.size === 0) return;
+-  const key = ({ name, kind }: Target): string => `${kind} ${name}`;
++  const key = ({ name, kind, nth }: Target): string => `${kind} ${name} ${String(nth)}`;
+   const current = new Map<string, number>();
+   const symbols = await db.selectFrom('symbols').select(['id', 'name', 'kind']).where('file_id', '=', fileId).orderBy('id').execute();
+-  for (const symbol of symbols) if (!current.has(key(symbol))) current.set(key(symbol), symbol.id);
++  for (const [id, target] of withOrdinals(symbols)) current.set(key(target), id);
+ 
+   /** The row `id` is now, itself if it belongs to a file not re-written, or undefined if it is declared no more. */
+   const moved = (id: number): number | undefined => {
+@@ -103,6 +121,8 @@ export async function restoreStoredTypePointers(db: Db, pointers: StoredTypePoin
+   // table it would come after a parent written later, whose member of the same
+   // name would then be taken as the one inherited. The rowid is free, since
+   // nothing is inserted between the delete and this in the one transaction.
++  const reads = pointers.reads.flatMap((row) => { const to_id = moved(row.to_id); return to_id === undefined ? [] : [{ ...row, to_id }]; });
++  for (const batch of chunkRowsForSqlite(reads)) await db.insertInto('chain_reads').values(batch).onConflict((oc) => oc.doNothing()).execute();
+   for (const { rowid, from_id, to_id, edge_type, resolution, call_line, context, one_of } of pointers.parents) {
+     const parent = moved(to_id);
+     if (parent === undefined) continue;
+diff --git a/src/indexer/edge-repair.ts b/src/indexer/edge-repair.ts
+index 25bb259..860f36a 100644
+--- a/src/indexer/edge-repair.ts
++++ b/src/indexer/edge-repair.ts
+@@ -156,8 +156,8 @@ async function memberTypeChanges(db: Db, memo: EdgeRepairMemo, paths: readonly s
+  * files that hold an edge into one of `paths`, for the caller to put on the
+  * waiting list no later than the removal commits (D327).
+  */
+-export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[]): Promise<readonly string[]> {
+-  const holders = await findFilesWithEdgesInto(db, paths);
++export async function rememberBeforeRemoval(db: Db, memo: EdgeRepairMemo, paths: readonly string[], keeping: ReadonlySet<string> = new Set()): Promise<readonly string[]> {
++  const holders = await findFilesWithEdgesInto(db, paths.filter((path) => !keeping.has(path)));
+   for (const holder of holders) memo.holders.add(holder);
+   // The files about to go as well: a constant one of them exports has no row
+   // for a reader to have left a `chain_reads` row on, so its readers are
+@@ -494,11 +494,14 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
+   // Files that re-export are resolved in full, with the written files,
+   // whatever the budget — see `findReExporters`.
+   const reExporters = await findReExporters(db, toReResolve);
+-  const reExporterPaths = toReResolve.filter((path) => reExporters.has(path));
++  // A file an earlier run wrote and did not link has none of its own types stored.
++  // Compared before they are back, every one of them would look dropped.
++  const unlinked = new Set(leftUnannounced);
++  const reExporterPaths = toReResolve.filter((path) => reExporters.has(path) || unlinked.has(path));
+   const reExporterData = await prepareReResolve(reExporterPaths);
+   let filesReResolved = reExporterData.length;
+   edgeData.push(...reExporterData);
+-  const waiting = new Set(toReResolve.filter((path) => !reExporters.has(path)));
++  const waiting = new Set(toReResolve.filter((path) => !reExporters.has(path) && !unlinked.has(path)));
+   await insertGraphEdges(db, edgeData, inLock);
+ 
+   // What a group put out of date is recorded before the group is taken off
+diff --git a/src/indexer/index.ts b/src/indexer/index.ts
+index c42de30..0f83c4e 100644
+--- a/src/indexer/index.ts
++++ b/src/indexer/index.ts
+@@ -24,6 +24,7 @@ import {
+   removeCheckerResults,
+   type FileEdgeData,
+ } from '../graph/populate.js';
++import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
+ import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles, listUnannouncedFiles, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
+ import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
+ import { extractFile, type ExtractResult } from '../ast/extract.js';
+@@ -543,8 +544,8 @@ async function runIndexCounted(
+   // The files about to lose edges go on the waiting list before the rows go, so
+   // a query during this run is told its answer may be short, and a run that
+   // stops here leaves a list the next one finishes (D327).
+-  const rememberAndRecord = async (paths: readonly string[]): Promise<void> => {
+-    await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths));
++  const rememberAndRecord = async (paths: readonly string[], keeping?: ReadonlySet<string>): Promise<void> => {
++    await markEdgeRepairsPending(db, await rememberBeforeRemoval(db, repairMemo, paths, keeping));
+   };
+ 
+   await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
+@@ -786,8 +787,10 @@ async function runIndexCounted(
+       // still fails to index — it just fails loudly and is correctly
+       // classified, instead of silently amputating the file under a WARN and
+       // a miscounted `parseErrors`.
++      const faces = new Map(parsed.map((item) => [item.entry.relativePath, faceOf(item.result)]));
++      const keeping = options.incremental && process.env['KL_OFF'] === undefined ? await filesKeepingLinks(db, faces) : new Set<string>();
+       if (options.incremental) {
+-        await rememberAndRecord(parsed.map((item) => item.entry.relativePath));
++        await rememberAndRecord(parsed.map((item) => item.entry.relativePath), keeping);
+       }
+       const toWrite = parsed.map(({ entry, result, stamp }) => {
+         // `stamp` is the PRE-parse stamp captured in the parse loop above
+@@ -809,6 +812,7 @@ async function runIndexCounted(
+         };
+         const fileOptions: FileToPopulate['options'] = {
+           ...populateOptions,
++          face: { text: faces.get(entry.relativePath) ?? '', keepsLinks: keeping.has(entry.relativePath) },
+           replacesMtime: rows.get(entry.relativePath)?.mtime,
+           // Its own edges go in only once every file is written.
+           ...(overFinishedIndex ? { pendingEdgeRepairs: [entry.relativePath] } : {}),
+diff --git a/src/mcp/staleness.ts b/src/mcp/staleness.ts
+index ff5b7eb..459984d 100644
+--- a/src/mcp/staleness.ts
++++ b/src/mcp/staleness.ts
+@@ -1,3 +1,4 @@
++import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
+ import { existsSync } from 'node:fs';
+ import { join } from 'node:path';
+ import type { Db } from '../graph/db.js';
+@@ -243,10 +244,13 @@ export async function checkAndRefreshIfStale(
+   // files hold into them. What is needed to put those back is read first
+   // (D080). Read once: a write attempt that fails deletes nothing.
+   const memo = newEdgeRepairMemo();
++  const face = faceOf(result);
++  let keepsLinks: boolean | undefined;
+   const totalAttempts = MAX_POPULATE_RETRIES + 1;
+   for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+     try {
+-      if (attempt === 1) await rememberBeforeRemoval(db, memo, [filePath]);
++      keepsLinks ??= (await filesKeepingLinks(db, new Map([[filePath, face]]))).has(filePath);
++      if (attempt === 1) await rememberBeforeRemoval(db, memo, [filePath], new Set(keepsLinks ? [filePath] : []));
+       const { written } = await populateFileImpl(db, {
+         filePath,
+         language: result.language,
+@@ -261,6 +265,7 @@ export async function checkAndRefreshIfStale(
+       }, {
+         // Committed with the write: the file, whose own edges the write
+         // deleted, and the files that held edges into it.
++        face: { text: face, keepsLinks },
+         pendingEdgeRepairs: [filePath, ...memo.holders],
+         replacesMtime: storedMtime,
+       });

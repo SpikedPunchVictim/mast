@@ -18,7 +18,7 @@ via `spawnSync`) runs an eval script rather than the binary, and is one of the f
 
 The eval harness is the exception worth naming, because this design should borrow from it rather
 than reinvent it: **`eval/e1-common.mjs` already runs the shipped binary out of process** —
-`MAST_BIN` at `:27` resolves `dist/cli/index.js`, `:102` runs `status --json`, `:496` spawns
+`MAST_BIN` at `:27` resolves `dist/cli/index.js` runs `status --json` spawns
 `index` — with a spawn discipline that strips `NODE_OPTIONS`, sets `ENABLE_MAST_PHASE_TIMING`
 explicitly instead of inheriting it, and prefers `spawnSync` because `mast index` sets
 `process.exitCode = 1` on partial failure. What it does *not* do is install the package: it runs
@@ -28,7 +28,7 @@ nothing speaks to `mast serve` over a real transport.
 Three specific gaps follow from that, and the third is the reason to build this now.
 
 **The parity claim is narrower than it reads.** D0 (ADR 009) put the CLI at parity with the
-MCP read tools. `src/cli/__tests__/cli.test.ts:509`,
+MCP read tools. `src/cli/__tests__/cli.test.ts`,
 `describe('mast query — dispatch/serialization parity')`, is honest about its own scope in
 the comment above it: it asserts that `runQuery` reaches the same registered handler an MCP
 client would invoke, and returns its exact response text. Both sides of that comparison are
@@ -48,10 +48,10 @@ adversarial review caught that (S-07 — "is it not there, or did we not look?")
 
 | mutation | covered in-process today |
 |---|---|
-| delete a file | **yes** — `cli.test.ts:363` `describe('deleted file cleanup')`, four tests across chunk store, graph rows, `chunk_fts`, and a surviving peer |
-| delete then restore | **yes** — `fts-delete-guard.test.ts:143` |
-| edit without reindexing | **yes** — `cli.test.ts:262` `it('reports stale_files = 1 after modifying a file')` |
-| add a file with imports | **partly** — `chunk-store-growth.test.ts:86`, plus the resolver suites |
+| delete a file | **yes** — `cli.test.ts` `describe('deleted file cleanup')`, four tests across chunk store, graph rows, `chunk_fts`, and a surviving peer |
+| delete then restore | **yes** — `fts-delete-guard.test.ts` |
+| edit without reindexing | **yes** — `cli.test.ts` `it('reports stale_files = 1 after modifying a file')` |
+| add a file with imports | **partly** — `chunk-store-growth.test.ts`, plus the resolver suites |
 | **move / rename a file** | **no**, as of this ADR's date. `grep -rn "renameSync" --include='*.test.ts' src` returned nothing — the suite never moved a file. **Superseded later the same day:** the harness's first run turned this gap into LEDGER D030 (an S0), and its fix added the suite's only `renameSync` tests, in `src/indexer/__tests__/stability.test.ts`. The row is left as written because it is the prediction this ADR was making; the outcome is recorded here rather than by editing the claim away. |
 | **rename a symbol across call sites** | **no** |
 
@@ -88,13 +88,13 @@ carried over unchanged, because each one exists to stop a specific way a harness
 - **A harness that cannot go red is indistinguishable from one that always passes** (align's ADR
   025, decision 5). This is the discipline the first draft dropped, and it is the most important
   one. align pins scenarios to fail against known-broken versions via `expectFailOn`, and
-  `run.mjs:314-331` fails the whole run — independently of which target is being gated — when a
+  `run.mjs` fails the whole run — independently of which target is being gated — when a
   pinned-red scenario comes back green. mast has no second published version to pin against, so
   the red target is a **deliberately broken local build**: reverting `safeRealpath`'s
   `realpathSync.native` to `realpathSync` re-introduces D023, whose ledger row records that five
   tests fail under exactly that one-word mutation. Until a scenario has been observed red against
   it, that scenario's green means nothing.
-- **Every filter guards against matching nothing.** align has four (`run.mjs:82`, `:138`, `:144`,
+- **Every filter guards against matching nothing.** align has four (`run.mjs`, `:138`, `:144`,
   `:190`); the zero-scenario rule above is only the first. `--gate-target` gets the same guard —
   *"a gate target matching no results would silently report success"* is S-07 one level down.
 
@@ -116,7 +116,7 @@ Two assertion kinds have no analogue in align's harness:
 **The second one is a correction.** The first draft nominated `cliMatchesMcp` — CLI output
 versus MCP output for one query — as "the single highest-value thing the harness will do."
 That claim contradicts ADR 014 §5, which concludes from the same code that the two *cannot*
-diverge on content: `search-cmd.ts:162` calls `runQuery('mast_search', …)`, which registers
+diverge on content: `search-cmd.ts` calls `runQuery('mast_search', …)`, which registers
 the real tools and returns `result.content[0].text` unchanged. Four of the five surfaces the
 PLAN listed for it (`callers`, `exports`, `signature`, `skeleton`) have **no CLI command at
 all** — `buildProgram()` registers eleven commands and none of them is `mast callers` — so

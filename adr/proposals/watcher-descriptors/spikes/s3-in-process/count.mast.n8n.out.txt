@@ -1,0 +1,10 @@
+# count.mjs on the shipped build at 4d2d651, on n8n.
+{
+ "label": "n8n",
+ "root": "/Users/spikedpunchvictim/temp/enterprise-apps/n8n",
+ "os_watches_held": 0,
+ "watched_paths_reported": 1,
+ "agree": false,
+ "start_and_settle_ms": 1329,
+ "warnings": 0
+}

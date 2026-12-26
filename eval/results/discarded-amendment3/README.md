@@ -35,8 +35,8 @@ The schedule died at `A/T9/b1` with `No index.json`. The lock journal above reco
 {"kind":"failed","type":"structure","caller":"index-run","waitMs":5009}
 ```
 
-`waitMs 5009` matches `src/indexer/index.ts:241` exactly (`maxRetries: 5`,
-`retryIntervalMs: 1_000`), and `src/store/lock.ts:107` records `failed` and then
+`waitMs 5009` matches `src/indexer/index.ts` exactly (`maxRetries: 5`,
+`retryIntervalMs: 1_000`), and `src/store/lock.ts` records `failed` and then
 **throws**. An acquisition can only fail if something else holds the lock, so there
 were two concurrent `index-run` lock holders in one state dir. The second holder was
 never identified and the search was closed by decision; a re-run of the same cell
@@ -46,7 +46,7 @@ a T9 defect.
 
 **`T9-lock-race-index.json` reports 73,359 chunks and is not evidence the index
 landed.** That count is the pre-write counter — the trap already documented at
-`eval/e1-common.mjs:489` ("`chunksAdded` is incremented pre-write, so stdout can
+`eval/e1-common.mjs` ("`chunksAdded` is incremented pre-write, so stdout can
 report chunks that a failed write never persisted"). The database it describes was
 4,096 bytes with a 292,552-byte WAL. Zero pages landed after the first second.
 

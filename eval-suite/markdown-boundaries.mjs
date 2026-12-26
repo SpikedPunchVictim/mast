@@ -5,7 +5,10 @@
  *
  * S51 of `adr/proposals/checker-widening/spikes/s51-markdown-boundaries/diverge.mjs`
  * reduced to a check. The reference reading is `markdown-boundaries-lib.mjs`, which
- * imports nothing from the chunker. Rules: `MAST_SPEC.md` section 10.1.
+ * imports nothing from the chunker. The heading line is the one rule it must not borrow
+ * from it: it read the chunker's own regex until 2026-10-15, so the two agreed line for
+ * line on every file of nine corpora and a heading the chunker read wrongly could not
+ * show at all (D230). Rules: `MAST_SPEC.md` section 10.1.
  *
  * Not part of `pnpm gate`. Run it after a change to the Markdown chunker, from the
  * repository root, on the trees you care about:
@@ -20,7 +23,10 @@
  *
  * `--strict` also lists, as information only and without changing the exit code, the
  * files where strict CommonMark would read differently from the chunker, that is, where
- * the chunker's one departure (an unclosed fence opener is text) decides the outcome.
+ * one of the chunker's two departures decides the outcome: an unclosed fence opener is
+ * text rather than running to the end of the file, and a `#` line inside an HTML comment
+ * is a heading, no HTML block being modelled. Neither turned up in the nine corpora this
+ * was last run over (5,505 files, 2026-10-15), so a count here is worth reading.
  *
  * Writes the result to `--out`, or to `eval-suite/out/markdown-boundaries.json` (ignored
  * by git) without it. It refuses a path inside `eval/results/`, which holds published
@@ -121,6 +127,15 @@ function describeDifference(d) {
   return `    ${d.file}  built ${d.built.length} lines, reference ${d.reference.length}`;
 }
 
+/**
+ * The exit code for a set of roots: 1 when any two readings differ, and 1 when a root held
+ * no Markdown at all — a root the check read nothing from is not a root it agreed about,
+ * and `0 md files, 0 differ` exit 0 made the two the same thing (D232).
+ */
+export function exitCodeFor(results) {
+  return results.some((r) => r.differ.length > 0 || r.files === 0) ? 1 : 0;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const outPath = outPathOf({ out: args.out, cwd: process.cwd() });
@@ -131,6 +146,7 @@ async function main() {
   const results = args.roots.map((root) => checkRoot(resolve(root), builtLinesOf, { depth: DEPTH, strict: args.strict }));
   for (const r of results) {
     console.log(`${r.root}: ${r.files} md files, ${r.differ.length} differ`);
+    if (r.files === 0) console.log('    no Markdown file under this root, so this root was not checked');
     for (const d of r.differ) console.log(describeDifference(d));
     if (args.strict) {
       console.log(`  strict CommonMark would differ (information only): ${r.strictOnly.length}`);
@@ -140,7 +156,7 @@ async function main() {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify({ depth: DEPTH, strict: args.strict, results }, null, 1) + '\n');
   console.log(`written: ${outPath}`);
-  return results.some((r) => r.differ.length > 0) ? 1 : 0;
+  return exitCodeFor(results);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

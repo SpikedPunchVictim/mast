@@ -81,6 +81,7 @@ declare const Missing: new () => { build(): void };
       'POTENTIAL_CALL src/use.ts:secondLink -> src/tool.ts:Tool.build',
       'POTENTIAL_CALL src/use.ts:secondLink -> src/tool.ts:Tool.constructor',
       'POTENTIAL_CALL src/use.ts:staticOne -> src/tool.ts:Tool.constructor',
+      'POTENTIAL_CALL src/use.ts:throughNamespace -> src/tool.ts:Tool.build',
       'POTENTIAL_CALL src/use.ts:throughNamespace -> src/tool.ts:Tool.constructor',
     ], ['POTENTIAL_CALL']);
   });

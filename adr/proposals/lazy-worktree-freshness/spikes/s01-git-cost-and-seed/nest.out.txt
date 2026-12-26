@@ -1,0 +1,16 @@
+# $T/c/nest  tracked 2129
+Q1 mast walk             1334 files median 13.4 ms, max 14.3 (n=5)
+Q1 git rev-parse HEAD^{tree} median 15.3 ms, max 33.2 (n=5)
+Q1 git status -uall      median 100.3 ms, max 203.8 (n=5)
+Q1 git status -uno       median 78.9 ms, max 113.0 (n=5)
+Q2 walked by mast, not tracked by git 0 []
+Q3 worktree add 0.29 s, behind 50
+Q3 full index of main (contended) 7.37 s rc 0 files: 1334 indexed, 0 skipped  chunks: +5270 -0  duration: 6848ms
+Q3 full index of worktree (contended) 7.66 s rc 0 files: 1334 indexed, 0 skipped  chunks: +5251 -0  duration: 7145ms
+Q3 clone + restamp 0.24 s; restamped 1296 changed paths 116
+Q3 catch-up 2.30 s rc 0 files: 38 indexed, 1296 skipped  chunks: +455 -474  duration: 1902ms  re_resolved: 78
+Q3 state size  19M
+Q3 no-op incremental 0.44 s files: 0 indexed, 1334 skipped  chunks: +0 -0  duration: 53ms
+Q3 graph: seeded 34356 lines, full 34356; missing 0 extra 0
+Q1 worktree status -uall, 1 dirty median 71.0 ms, max 86.9 (n=5)
+Q3 incremental after 1 edit 0.47 s files: 1 indexed, 1333 skipped  chunks: +2 -1  duration: 74ms

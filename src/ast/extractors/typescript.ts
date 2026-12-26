@@ -1,9 +1,11 @@
+import { identifiersIn } from '../identifier.js';
+import { mayHaveLooseBodies } from '../unreadable-code.js';
 import { createHash } from 'node:crypto';
-import { extname } from 'node:path';
+import { basename, extname } from 'node:path';
 import { parseSource, type Tree, type SyntaxNode } from '../parser.js';
 import type { LanguageExtractor, FileExtraction, ExtractorOptions, IdentifierRow, StarReExportRecord } from '../extractor.js';
-import type { ChainStep, Chunk, ChunkType, ClassFieldNames, Language, MadeBy, StepArgument, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
-import { RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
+import type { CallbackParameter, ChainStep, Chunk, ChunkType, ClassFieldNames, EventSignature, Language, MadeBy, ObjectProperty, ParamSignature, StepArgument, SymbolFields, SymbolRecord, ImportRecord, EdgeRecord, CallerResolution, ParamEntry, TypedMember } from '../types.js';
+import { FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, RETURNED, TYPED_AS, UNION_SEPARATOR, UNLISTED_MEMBERS, UNNAMED_MEMBERS, UNNAMED_PARENT, UNTYPED, WHOLE_MODULE } from '../types.js';
 import { LocalTypeEnvironment } from '../../graph/local-type-env.js';
 import { getImportResolver } from '../../indexer/import-resolver.js';
 
@@ -21,7 +23,11 @@ import { getImportResolver } from '../../indexer/import-resolver.js';
  */
 export class TypeScriptExtractor implements LanguageExtractor {
   readonly language = 'typescript';
-  readonly extensions = ['.ts', '.tsx', '.js', '.jsx'] as const;
+  // `.mjs`/`.cjs` are not in `DEFAULT_FILE_EXTENSIONS`, so a project opts into
+  // them; without them here, naming one made every such file a parse error
+  // ("No extractor registered for extension"), which is a worse answer than
+  // "not indexed" (D181).
+  readonly extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'] as const;
 
   extract(src: string, filePath: string, fileMtime: number, options: ExtractorOptions): FileExtraction {
     const extension = extname(filePath);
@@ -72,7 +78,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
     // The default export has a name of its own, and `default` finds it by this
     // flag. Every top-level row of the name: a class merged with an interface
     // is exported as both (D148).
-    const defaultName = defaultExportName(nodeChildren(tree.rootNode));
+    const defaultName = defaultExportName(nodeChildren(tree.rootNode), filePath);
     const symbols = [
       ...symbolsFromChunks(chunks).map((s) => (s.name === defaultName ? { ...s, isDefaultExport: true as const } : s)),
       ...markerSymbols,
@@ -87,6 +93,9 @@ export class TypeScriptExtractor implements LanguageExtractor {
     const placedEdges = extractEdges(tree, filePath, src).map((e) =>
       e.member?.augments === true ? { ...e, toResolvedPath: resolver.resolve(e.toName, filePath).resolvedPath } : e);
     const edges = [...placedEdges, ...reExportEdges, ...localAliasRecords];
+    if (edges.some((e) => e.fromName === FILE_TOP_LEVEL)) {
+      symbols.push({ name: FILE_TOP_LEVEL, kind: 'module', line: FILE_TOP_LEVEL_LINE, isExported: false, declarationHash: null, bodyHash: null });
+    }
 
     // F5 (Stage 3): qualified compounds ("Class.method") for identifier_fts.
     // `searchIdentifiers` phrase-quotes its query term, and identifier_fts'
@@ -116,7 +125,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
     }
 
     const identifierRows: IdentifierRow[] = chunks.flatMap((chunk) => {
-      const base = extractIdentifiers(chunk.content);
+      const base = extractIdentifiers([chunk.content, ...(chunk.decorators ?? [])].join(' '));
       // Declaration self-discoverability: a method chunk's own qualified
       // name (constructor/getter/setter forms are already qualified, since
       // `symbol_name` is always `${className}.${methodName}` for chunk_type
@@ -136,7 +145,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
       return [{ chunk_id: chunk.chunk_id, identifiers }];
     });
 
-    return { language, chunks, symbols, imports, edges, identifierRows, starReExports };
+    return { language, chunks, symbols, imports, edges, identifierRows, starReExports, partlyRead: mayHaveLooseBodies(tree) };
   }
 
   extractChunks(
@@ -163,15 +172,13 @@ export class TypeScriptExtractor implements LanguageExtractor {
       if (nodeType(node) === 'export_statement') {
         const decl = getWrappedDeclaration(node);
         if (decl !== null) {
-          const name = getDeclName(decl);
-          if (name !== null) {
+          for (const name of declaredNames(decl)) {
             exportedNames.add(name);
             knownDeclNames.add(name);
           }
         }
       } else {
-        const name = getDeclName(unwrapAmbient(node));
-        if (name !== null) knownDeclNames.add(name);
+        for (const name of declaredNames(unwrapAmbient(node))) knownDeclNames.add(name);
       }
     }
 
@@ -218,7 +225,12 @@ export class TypeScriptExtractor implements LanguageExtractor {
 
       if (t === 'export_statement') {
         const decl = getWrappedDeclaration(node);
-        if (decl === null) continue; // export { } or export * from — no direct chunk
+        if (decl === null) {
+          const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+          // Null for `export { }`, `export * from` and `export default name`: what they export has its own chunk.
+          if (unnamed !== null) emitUnnamedDefault(node, unnamed, chunks, { lines, src, filePath, fileMtime, contextLines, chunkSplitThreshold, language: lang });
+          continue;
+        }
         declNode = decl;
         isExported = true;
       } else {
@@ -244,6 +256,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
         contextLines,
         chunkSplitThreshold,
         lang,
+        exportedNames,
       );
     }
 
@@ -279,6 +292,30 @@ export class TypeScriptExtractor implements LanguageExtractor {
 // Chunk emission
 // ---------------------------------------------------------------------------
 
+function emitUnnamedDefault(
+  statement: SyntaxNode,
+  { value, name, kind }: UnnamedDefault,
+  chunks: Chunk[],
+  file: Pick<PushChunksOpts, 'lines' | 'filePath' | 'fileMtime' | 'contextLines' | 'chunkSplitThreshold' | 'language'> & { readonly src: string },
+): void {
+  const { src, ...where } = file;
+  if (kind !== 'value') {
+    emitChunksForNode(value, true, chunks, where.lines, src, where.filePath, where.fileMtime, where.contextLines, where.chunkSplitThreshold, where.language, new Set(), name);
+    return;
+  }
+  pushChunks(chunks, {
+    ...where,
+    chunkType: 'block',
+    symbolName: name,
+    parentSymbol: null,
+    isExported: true,
+    startLine: nodeStartLine(statement),
+    endLine: nodeEndLine(statement),
+    declarationHash: declHashOf(statement, src),
+    bodyHash: bodyHashOf(statement, src),
+  });
+}
+
 function emitChunksForNode(
   node: SyntaxNode,
   isExported: boolean,
@@ -290,6 +327,10 @@ function emitChunksForNode(
   contextLines: number,
   chunkSplitThreshold: number,
   language: Language,
+  /** The names the file exports, for a statement that declares several. */
+  exportedNames: ReadonlySet<string> = new Set(),
+  /** What a default export with no name is called. */
+  defaultName: string | null = null,
 ): void {
   const t = nodeType(node);
   const startLine = nodeStartLine(node);
@@ -299,8 +340,11 @@ function emitChunksForNode(
   // is a block; only the ambient one is a function.
   switch (isAmbientFunction(node) ? 'function_declaration' : t) {
     case 'function_declaration':
-    case 'generator_function_declaration': {
-      const name = node.childForFieldName('name')?.text ?? null;
+    case 'generator_function_declaration':
+    case 'arrow_function':
+    case 'function_expression':
+    case 'generator_function': {
+      const name = defaultName ?? node.childForFieldName('name')?.text ?? null;
       pushChunks(chunks, {
         chunkType: 'function',
         symbolName: name,
@@ -316,20 +360,19 @@ function emitChunksForNode(
         language,
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
+        params: paramsOfDeclaration(node),
       });
       break;
     }
 
     case 'lexical_declaration':
     case 'variable_declaration': {
-      const declarator = findChildByType(node, 'variable_declarator');
-      if (declarator === null) break;
-      const valNode = declarator.childForFieldName('value');
-      const isFunc = isFunctionValue(valNode);
-      const name = declarator.childForFieldName('name')?.text ?? null;
+      const declarators = declaratorsOf(node);
+      const first = declarators[0];
+      if (first === undefined) break;
       pushChunks(chunks, {
-        chunkType: isFunc ? 'function' : 'block',
-        symbolName: name,
+        chunkType: first.fn !== null ? 'function' : 'block',
+        symbolName: first.names[0] ?? null,
         parentSymbol: null,
         isExported,
         startLine,
@@ -342,17 +385,44 @@ function emitChunksForNode(
         language,
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
+        ...(first.fn !== null ? { params: paramsOfDeclaration(first.fn) } : {}),
+      });
+      // The statement's chunk has one name. Another name of it that can be
+      // asked for, an export or a function, has a chunk of its own (D361).
+      const isExportStatement = node.parent !== null && nodeType(node.parent) === 'export_statement';
+      declarators.flatMap((declarator) => declarator.names.map((name) => ({ declarator, name }))).slice(1).forEach(({ declarator, name }) => {
+        const isNameExported = isExportStatement || exportedNames.has(name);
+        if (!isNameExported && declarator.fn === null) return;
+        const declaratorLine = nodeStartLine(declarator.node);
+        chunks.push({
+          chunk_id: sha256(`${filePath}:${declaratorLine}:${name}`),
+          file_path: filePath,
+          start_line: declaratorLine,
+          end_line: nodeEndLine(declarator.node),
+          content: expandContent(lines, declaratorLine, nodeEndLine(declarator.node), contextLines),
+          chunk_type: declarator.fn !== null ? 'function' : 'block',
+          symbol_name: name,
+          parent_symbol: null,
+          is_exported: isNameExported,
+          language,
+          file_mtime: fileMtime,
+          declaration_hash: declHashOf(declarator.node, src),
+          body_hash: bodyHashOf(declarator.node, src),
+          ...(declarator.fn === null ? {} : { params: paramsOfDeclaration(declarator.fn) }),
+        });
       });
       break;
     }
 
+    case 'class':
     case 'class_declaration':
     case 'abstract_class_declaration': {
-      const className = node.childForFieldName('name')?.text ?? null;
+      const className = defaultName ?? node.childForFieldName('name')?.text ?? null;
       const bodyNode = node.childForFieldName('body') ?? findChildByType(node, 'class_body');
 
       // Synthesized class_shell chunk
       const shellContent = synthesiseClassShell(node, bodyNode, src);
+      const shellEvents = bodyNode === null ? [] : eventSignaturesOf(bodyNode, false);
       chunks.push({
         chunk_id: chunkId(filePath, startLine),
         file_path: filePath,
@@ -368,11 +438,21 @@ function emitChunksForNode(
         declaration_hash: declHashOf(node, src),
         body_hash: bodyNode !== null ? classShellBodyHashOf(bodyNode, src) : sha256(''),
         ...classFieldsOf(bodyNode, className !== null && isMergedWithNamespace(node, className), language === 'javascript'),
+        ...(shellEvents.length === 0 ? {} : { events: shellEvents }),
+        decorators: decoratorNamesOf(node, bodyNode),
       });
 
       // Method chunks
       if (bodyNode !== null && className !== null) {
         for (const member of nodeNamedChildren(bodyNode)) {
+          // The shell holds signatures only, so this is where the block's text is found.
+          if (nodeType(member) === 'class_static_block') {
+            pushChunks(chunks, {
+              chunkType: 'block', symbolName: null, parentSymbol: className, isExported: false, startLine: nodeStartLine(member), endLine: nodeEndLine(member),
+              lines, filePath, fileMtime, contextLines, chunkSplitThreshold, language, declarationHash: declHashOf(member, src), bodyHash: bodyHashOf(member, src),
+            });
+            continue;
+          }
           if (!isMethodMember(member, bodyNode)) continue;
           const methodName = member.childForFieldName('name')?.text ?? null;
           if (methodName === null) continue;
@@ -398,6 +478,7 @@ function emitChunksForNode(
             declaration_hash: declHashOf(member, src),
             body_hash: bodyHashOf(member, src),
             ...(isStaticMember(member) ? { is_static: true as const } : {}),
+            params: paramsOfDeclaration(member),
           });
         }
       }
@@ -423,6 +504,8 @@ function emitChunksForNode(
         declarationHash: declHashOf(node, src),
         bodyHash: bodyHashOf(node, src),
         classFields: classFieldsOf(interfaceBody),
+        events: interfaceBody === null ? [] : eventSignaturesOf(interfaceBody, true),
+        ...(interfaceBody === null ? {} : { properties: objectPropertyList(interfaceBody, () => null) }),
       });
 
       // Method chunks, named as a class's are. A call on a receiver typed as
@@ -450,6 +533,7 @@ function emitChunksForNode(
             file_mtime: fileMtime,
             declaration_hash: declHashOf(member, src),
             body_hash: bodyHashOf(member, src),
+            params: paramsOfDeclaration(member),
           });
         }
       }
@@ -460,12 +544,15 @@ function emitChunksForNode(
       const name = node.childForFieldName('name')?.text ?? null;
       const parts = aliasPartsOf(node);
       const declared = [...parts.members, ...(parts.isWhole ? [] : [UNLISTED_MEMBERS])].sort();
+      const value = node.childForFieldName('value');
+      const properties = value === null ? [] : objectPropertyList(value, () => null);
       pushChunks(chunks, {
         chunkType: 'type',
         symbolName: name,
         parentSymbol: null,
         // The members of the alias's object types stop a walk as a field does (D115).
         classFields: declared.length === 0 ? {} : { class_fields: { instance: declared, static: [] } },
+        ...(properties.length === 0 ? {} : { properties }),
         isExported,
         startLine,
         endLine,
@@ -538,6 +625,12 @@ interface PushChunksOpts {
   bodyHash?: string;
   /** The fields of the declaration, kept on the chunk its symbol is read from. */
   classFields?: { readonly class_fields?: ClassFieldNames };
+  /** What a function or method writes for its parameters (R-25), on its symbol's chunk. */
+  params?: readonly ParamSignature[];
+  /** The `Event<X>` members a class or interface declares (R-22), on its symbol's chunk. */
+  events?: readonly EventSignature[];
+  /** The function-valued properties an interface or type alias declares (O), on its chunk. */
+  properties?: readonly ObjectProperty[];
 }
 
 /**
@@ -565,6 +658,9 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
       ...opts.classFields,
+      ...(opts.params === undefined ? {} : { params: opts.params }),
+      ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }),
+      ...(opts.properties === undefined || opts.properties.length === 0 ? {} : { properties: opts.properties }),
     });
     return;
   }
@@ -592,7 +688,7 @@ function pushChunks(chunks: Chunk[], opts: PushChunksOpts): void {
       file_mtime: fileMtime,
       declaration_hash: opts.declarationHash,
       body_hash: opts.bodyHash,
-      ...(subIndex > 0 ? { continues_declaration: true as const } : opts.classFields),
+      ...(subIndex > 0 ? { continues_declaration: true as const } : { ...opts.classFields, ...(opts.params === undefined ? {} : { params: opts.params }), ...(opts.events === undefined || opts.events.length === 0 ? {} : { events: opts.events }), ...(opts.properties === undefined || opts.properties.length === 0 ? {} : { properties: opts.properties }) }),
     });
 
     if (subEnd >= endLine) break;
@@ -683,12 +779,13 @@ export interface ExtractedSignature {
  * every top-level symbol and class method in `tree`. Used by `mast_signature`
  * and `mast_exports` so they report the declaration, not the function body.
  */
-export function extractSignatures(tree: Tree, src: string): ExtractedSignature[] {
+export function extractSignatures(tree: Tree, src: string, filePath: string): ExtractedSignature[] {
   const out: ExtractedSignature[] = [];
   const root = tree.rootNode;
 
   for (const node of nodeChildren(root)) {
-    const decl = topLevelDeclaration(node);
+    const unnamed = unnamedDefaultOf(node, nodeChildren(root), filePath);
+    const decl = topLevelDeclaration(node) ?? (unnamed === null || unnamed.kind === 'value' ? null : unnamed.value);
     if (decl === null) continue;
     // Doc precedes the `export` or `declare` wrapper when there is one.
     const docHost = node;
@@ -698,20 +795,22 @@ export function extractSignatures(tree: Tree, src: string): ExtractedSignature[]
     const t = isAmbient ? 'function_declaration' : nodeType(decl);
 
     switch (t) {
+      case 'arrow_function':
+        if (unnamed !== null) out.push(arrowSignatureFor(unnamed.name, decl, decl, docHost, root, src));
+        break;
       case 'function_declaration':
-      case 'generator_function_declaration': {
-        const name = decl.childForFieldName('name')?.text;
+      case 'generator_function_declaration':
+      case 'function_expression':
+      case 'generator_function': {
+        const name = unnamed?.name ?? decl.childForFieldName('name')?.text;
         if (name !== undefined) out.push(signatureFor(name, decl, docHost, root, src));
         break;
       }
       case 'lexical_declaration':
       case 'variable_declaration': {
-        const declarator = findChildByType(decl, 'variable_declarator');
-        const value = declarator?.childForFieldName('value') ?? null;
-        const name = declarator?.childForFieldName('name')?.text ?? null;
-        if (name !== null && value !== null && isFunctionValue(value)) {
-          out.push(arrowSignatureFor(name, decl, value, docHost, root, src));
-        }
+        declaratorsOf(decl).forEach(({ node: declarator, names: [name], fn }, index) => {
+          if (name !== undefined && fn !== null) out.push(arrowSignatureFor(name, index === 0 ? decl : declarator, fn, docHost, root, src));
+        });
         break;
       }
       case 'interface_declaration':
@@ -735,9 +834,10 @@ export function extractSignatures(tree: Tree, src: string): ExtractedSignature[]
         }
         break;
       }
+      case 'class':
       case 'class_declaration':
       case 'abstract_class_declaration': {
-        const className = decl.childForFieldName('name')?.text;
+        const className = unnamed?.name ?? decl.childForFieldName('name')?.text;
         if (className === undefined) break;
         out.push({
           name: className,
@@ -853,7 +953,7 @@ function typeNamesOf(node: SyntaxNode): string[] {
       if (first !== null && nodeType(first) === 'identifier') names.add(first.text);
     } else if (type === 'type_query') {
       // `typeof a.b.c` is asked about `a`.
-      let queried = within.namedChildren[0] ?? null;
+      let queried = nodeNamedChildren(within)[0] ?? null;
       while (queried !== null && nodeType(queried) === 'member_expression') queried = queried.childForFieldName('object');
       if (queried !== null && nodeType(queried) === 'identifier') names.add(queried.text);
     }
@@ -1016,7 +1116,7 @@ function fieldNameOf(name: SyntaxNode | null): string | null {
   const t = nodeType(name);
   if (t === 'string') return name.text.slice(1, -1);
   if (t !== 'computed_property_name') return name.text;
-  const inner = name.namedChildren[0] ?? null;
+  const inner = nodeNamedChildren(name)[0] ?? null;
   if (inner === null) return UNNAMED_MEMBERS;
   if (nodeType(inner) === 'string') return inner.text.slice(1, -1);
   if (nodeType(inner) === 'member_expression' && inner.childForFieldName('object')?.text === 'Symbol') return null;
@@ -1054,7 +1154,7 @@ function isMergedWithNamespace(node: SyntaxNode, className: string): boolean {
   const isTheNamespace = (statement: SyntaxNode): boolean => {
     const t = nodeType(statement);
     if (t === 'internal_module' || t === 'module') return statement.childForFieldName('name')?.text === className;
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner !== null && isTheNamespace(inner);
   };
   return nodeNamedChildren(root).some(isTheNamespace);
@@ -1081,7 +1181,7 @@ function isDeclaredOnce(node: SyntaxNode, name: string): boolean {
   const declares = (statement: SyntaxNode): boolean => {
     const t = nodeType(statement);
     if (t === 'class_declaration' || t === 'abstract_class_declaration' || t === 'interface_declaration') return statement.childForFieldName('name')?.text === name;
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner !== null && declares(inner);
   };
   return nodeNamedChildren(root).filter(declares).length <= 1;
@@ -1172,18 +1272,18 @@ function nodeType(node: SyntaxNode): string {
 }
 
 function nodeStartLine(node: SyntaxNode): number {
-  return node.startPosition.row + 1;
+  return node.startLine;
 }
 
 function nodeEndLine(node: SyntaxNode): number {
-  return node.endPosition.row + 1;
+  return node.endLine;
 }
 
-function nodeChildren(node: SyntaxNode): SyntaxNode[] {
+function nodeChildren(node: SyntaxNode): readonly SyntaxNode[] {
   return node.children;
 }
 
-function nodeNamedChildren(node: SyntaxNode): SyntaxNode[] {
+function nodeNamedChildren(node: SyntaxNode): readonly SyntaxNode[] {
   return node.namedChildren;
 }
 
@@ -1251,21 +1351,95 @@ function unwrapAmbient(node: SyntaxNode): SyntaxNode {
 
 /**
  * The name of the declaration a file exports as its default: the one written
- * after `export default`, or the identifier in `export default name;`. Null
- * when the file has no default export, or exports an expression or an unnamed
- * function or class. `export { name as default }` is a local alias and is not
+ * after `export default`, the identifier in `export default name;`, or what an
+ * unnamed function or class is called. Null when the file has no default
+ * export, or exports another expression. `export { name as default }` is a local alias and is not
  * read here.
  */
-function defaultExportName(topLevel: readonly SyntaxNode[]): string | null {
+function defaultExportName(topLevel: readonly SyntaxNode[], filePath: string): string | null {
   for (const node of topLevel) {
     if (nodeType(node) !== 'export_statement') continue;
     if (!nodeChildren(node).some((child) => nodeType(child) === 'default')) continue;
     const declared = getWrappedDeclaration(node)?.childForFieldName('name')?.text;
     if (declared !== undefined) return declared;
     const value = node.childForFieldName('value');
-    return value !== null && nodeType(value) === 'identifier' ? value.text : null;
+    if (value !== null && nodeType(value) === 'identifier') return value.text;
+    const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+    return unnamed === null || unnamed.kind === 'value' ? null : unnamed.name;
   }
   return null;
+}
+
+/** A default export that has no name of its own (D360). */
+interface UnnamedDefault {
+  /** The function, class or value, out of any brackets around it. */
+  readonly value: SyntaxNode;
+  readonly name: string;
+  /** A function and a class have a symbol. Any other value is a block, as a constant is. */
+  readonly kind: 'function' | 'class' | 'value';
+}
+
+/**
+ * What `statement` exports as the default under no name: a function or class
+ * written without one, or a value that is no name of the file
+ * (`defineConfig({…})`, `export = {…}`). It is called after the file.
+ *
+ * It is called `default` where the file's name would be taken for something
+ * else: a name the file declares or imports, or, with a dot in it
+ * (`cat.service`), the member of a class. No declaration can be called that.
+ */
+function unnamedDefaultOf(statement: SyntaxNode, topLevel: readonly SyntaxNode[], filePath: string): UnnamedDefault | null {
+  if (nodeType(statement) !== 'export_statement' || getWrappedDeclaration(statement) !== null) return null;
+  if (!nodeChildren(statement).some((child) => nodeType(child) === 'default' || nodeType(child) === '=')) return null;
+  let value = nodeNamedChildren(statement).find((child) => nodeType(child) !== 'comment' && nodeType(child) !== 'decorator');
+  while (value !== undefined && nodeType(value) === 'parenthesized_expression') {
+    value = nodeNamedChildren(value).find((child) => nodeType(child) !== 'comment');
+  }
+  if (value === undefined || nodeType(value) === 'identifier') return null;
+  const fileName = basename(filePath, extname(filePath));
+  const isTaken = fileName.includes('.') || namesInFileScope(topLevel).has(fileName);
+  const kind = isFunctionValue(value) ? 'function' : nodeType(value) === 'class' ? 'class' : 'value';
+  return { value, name: isTaken ? 'default' : fileName, kind };
+}
+
+/** Every name declared or imported at the top of a file. */
+function namesInFileScope(topLevel: readonly SyntaxNode[]): ReadonlySet<string> {
+  const names = new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]);
+  for (const node of topLevel) {
+    const declaration = topLevelDeclaration(node);
+    if (declaration === null) continue;
+    for (const name of declaredNames(declaration)) names.add(name);
+  }
+  return names;
+}
+
+/** The names a declaration declares: several for `const a = 1, { b, c: d } = x`, and one or none for any other. */
+function declaredNames(declaration: SyntaxNode): readonly string[] {
+  if (isVariableDeclaration(declaration)) return declaratorsOf(declaration).flatMap(({ names }) => names);
+  const name = getDeclName(declaration);
+  return name === null ? [] : [name];
+}
+
+function isVariableDeclaration(node: SyntaxNode): boolean {
+  return nodeType(node) === 'lexical_declaration' || nodeType(node) === 'variable_declaration';
+}
+
+interface Declarator {
+  readonly node: SyntaxNode;
+  readonly names: readonly string[];
+  /** The function the declarator's one name is, when its value is one. */
+  readonly fn: SyntaxNode | null;
+}
+
+function declaratorsOf(declaration: SyntaxNode): readonly Declarator[] {
+  return nodeNamedChildren(declaration)
+    .filter((child) => nodeType(child) === 'variable_declarator')
+    .map((node) => {
+      const target = node.childForFieldName('name');
+      const value = node.childForFieldName('value');
+      const isOneName = target !== null && nodeType(target) === 'identifier';
+      return { node, names: target === null ? [] : namesBoundBy(target), fn: isOneName && isFunctionValue(value) ? value : null };
+    });
 }
 
 /** The declaration a top-level node holds, under `export`, `declare`, both or neither. */
@@ -1510,11 +1684,7 @@ function getDeclName(node: SyntaxNode): string | null {
     return node.childForFieldName('name')?.text ?? null;
   }
 
-  if (t === 'lexical_declaration' || t === 'variable_declaration') {
-    const declarator = findChildByType(node, 'variable_declarator');
-    if (declarator === null) return null;
-    return declarator.childForFieldName('name')?.text ?? null;
-  }
+  if (isVariableDeclaration(node)) return declaratorsOf(node)[0]?.names[0] ?? null;
 
   return null;
 }
@@ -1548,7 +1718,10 @@ export function chunkId(filePath: string, startLine: number): string {
 
 /** Determine language from extension. */
 export function languageFromExt(ext: string): Language {
-  return ext === '.js' || ext === '.jsx' ? 'javascript' : 'typescript';
+  // A module file is JavaScript: `checkJs` semantics apply to it as they do to a
+  // `.js` one, and the rules that depend on that (a JSDoc cast, a member a
+  // `this.name = …` declares) were being skipped for it (D181).
+  return ext === '.js' || ext === '.jsx' || ext === '.mjs' || ext === '.cjs' ? 'javascript' : 'typescript';
 }
 
 /**
@@ -1592,10 +1765,24 @@ export function symbolsFromChunks(chunks: readonly Chunk[]): SymbolRecord[] {
       declarationHash: c.declaration_hash ?? null,
       bodyHash: c.body_hash ?? null,
       ...(c.is_static === true ? { isStatic: true as const } : {}),
-      ...(c.class_fields === undefined ? {} : { fields: c.class_fields }),
+      ...fieldsOfChunk(c),
     });
   }
   return records;
+}
+
+/**
+ * A symbol row's `fields`: a class's member names and a declaration's
+ * parameters, in one column (D115, R-25). Absent when it has neither.
+ */
+function fieldsOfChunk(c: Chunk): { readonly fields?: SymbolFields } {
+  const fields: SymbolFields = {
+    ...c.class_fields,
+    ...(c.params === undefined || c.params.length === 0 ? {} : { params: c.params }),
+    ...(c.events === undefined || c.events.length === 0 ? {} : { events: c.events }),
+    ...(c.properties === undefined || c.properties.length === 0 ? {} : { properties: c.properties }),
+  };
+  return Object.keys(fields).length === 0 ? {} : { fields };
 }
 
 /**
@@ -1803,8 +1990,7 @@ export function extractEdges(
     if (nodeType(node) === 'import_statement') continue;
     const decl = topLevelDeclaration(node);
     if (decl === null) continue;
-    const name = getDeclName(decl);
-    if (name !== null) sameFileNames.push(name);
+    sameFileNames.push(...declaredNames(decl));
   }
 
   const seedFileScope = (env: LocalTypeEnvironment): void => {
@@ -1819,9 +2005,29 @@ export function extractEdges(
   emitExportedNames(topLevel, edges, isJavaScript);
   emitModuleAugmentations(topLevel, edges);
 
+  // What is written outside every declaration with a row runs as the file
+  // loads, and the file's own row is its caller (R-15). Not where a function
+  // cut short may have left its body up here: its calls are not the file's.
+  const isWhole = !mayHaveLooseBodies(parsedTree);
+  const emitTopLevelCalls = (code: SyntaxNode): void => {
+    if (isWhole) emitCallEdges(FILE_TOP_LEVEL, FILE_TOP_LEVEL_LINE, null, code, edges, seedFileScope, lines, [], onCallSite);
+  };
+
   for (const node of topLevel) {
     const declNode = topLevelDeclaration(node);
-    if (declNode === null) continue;
+    if (declNode === null) {
+      const unnamed = unnamedDefaultOf(node, topLevel, filePath);
+      const body = unnamed?.value.childForFieldName('body') ?? null;
+      if (unnamed?.kind === 'class') {
+        emitClassEdges(unnamed.value, edges, seedFileScope, lines, onCallSite, isJavaScript, unnamed.name);
+      } else if (unnamed?.kind === 'function' && body !== null) {
+        const params = unnamed.value.childForFieldName('parameters') ?? unnamed.value.childForFieldName('parameter');
+        emitCallEdges(unnamed.name, nodeStartLine(unnamed.value), params, body, edges, seedFileScope, lines, [], onCallSite);
+      } else if (nodeType(node) !== 'import_statement') {
+        emitTopLevelCalls(node);
+      }
+      continue;
+    }
     const t = nodeType(declNode);
 
     if (t === 'class_declaration' || t === 'abstract_class_declaration') {
@@ -1836,17 +2042,21 @@ export function extractEdges(
       if (name !== null && body !== null) {
         emitCallEdges(name, nodeStartLine(declNode), declNode.childForFieldName('parameters'), body, edges, seedFileScope, lines, [], onCallSite);
       }
-    } else if (t === 'lexical_declaration' || t === 'variable_declaration') {
-      const declarator = findChildByType(declNode, 'variable_declarator');
-      const value = declarator?.childForFieldName('value') ?? null;
-      const name = declarator?.childForFieldName('name')?.text ?? null;
-      if (name !== null && value !== null && isFunctionValue(value)) {
-        const body = value.childForFieldName('body');
-        if (body !== null) {
-          const params = value.childForFieldName('parameters') ?? value.childForFieldName('parameter');
-          emitCallEdges(name, nodeStartLine(declNode), params, body, edges, seedFileScope, lines, [], onCallSite);
+    } else if (isVariableDeclaration(declNode)) {
+      const declarators = declaratorsOf(declNode);
+      if (declarators.every(({ fn }) => fn === null)) emitTopLevelCalls(declNode);
+      else declarators.forEach(({ node: declarator, names: [name], fn }, index) => {
+        if (fn === null || name === undefined) {
+          emitTopLevelCalls(declarator);
+          return;
         }
-      }
+        const body = fn.childForFieldName('body');
+        // The line its row is stored with: the statement's for the first name.
+        const line = nodeStartLine(index === 0 ? declNode : declarator);
+        if (body !== null) emitCallEdges(name, line, fn.childForFieldName('parameters') ?? fn.childForFieldName('parameter'), body, edges, seedFileScope, lines, [], onCallSite);
+      });
+    } else {
+      emitTopLevelCalls(declNode);
     }
   }
 
@@ -1930,8 +2140,9 @@ function emitClassEdges(
   lines: readonly string[],
   onCallSite?: (outcome: CallSiteOutcome) => void,
   isJavaScript = false,
+  defaultName: string | null = null,
 ): void {
-  const className = classNode.childForFieldName('name')?.text ?? null;
+  const className = defaultName ?? classNode.childForFieldName('name')?.text ?? null;
   if (className === null) return;
   const classLine = nodeStartLine(classNode);
 
@@ -2019,6 +2230,12 @@ function emitClassEdges(
       }
       continue;
     }
+    if (mt === 'class_static_block') {
+      // It runs as the class is made and has no name: its calls are the class's, as a static field's are (D381).
+      const block = findChildByType(member, 'statement_block');
+      if (block !== null) emitCallEdges(className, classLine, null, block, edges, seedFileScope, lines, classScopeBindings, onCallSite, true, fieldSources, fieldLiterals);
+      continue;
+    }
     if (!isMethodMember(member, bodyNode)) continue;
     const methodName = member.childForFieldName('name')?.text ?? null;
     if (methodName === null) continue;
@@ -2060,6 +2277,24 @@ function decoratorsOf(node: SyntaxNode): SyntaxNode[] {
 }
 
 /**
+ * What the decorators on a class, its members and their parameters name. Of
+ * `@a.b(c)` it is `a.b`: the arguments are not the decorator.
+ */
+function decoratorNamesOf(classNode: SyntaxNode, body: SyntaxNode | null): string[] {
+  const members = body === null ? [] : nodeNamedChildren(body);
+  const parameters = members.flatMap((member) => {
+    const list = member.childForFieldName('parameters');
+    return list === null ? [] : nodeNamedChildren(list);
+  });
+  const exported = classNode.parent !== null && nodeType(classNode.parent) === 'export_statement' ? [classNode.parent] : [];
+  return [...exported, classNode, ...(body === null ? [] : [body]), ...members, ...parameters].flatMap(decoratorsOf).flatMap((decorator) => {
+    const [named] = nodeNamedChildren(decorator);
+    if (named === undefined) return [];
+    return [(nodeType(named) === 'call_expression' ? named.childForFieldName('function') ?? named : named).text];
+  });
+}
+
+/**
  * A decorator written as a call (`@name(...)`) is a call from the declaration
  * it is on, and so is every call in its arguments. `@name` with no parentheses
  * is not read: it is not a call expression, and the scorecard's reference has
@@ -2078,7 +2313,7 @@ function emitDecoratorEdges(
   onCallSite?: (outcome: CallSiteOutcome) => void,
 ): void {
   for (const decorator of decorators) {
-    const call = decorator.namedChildren[0] ?? null;
+    const call = nodeNamedChildren(decorator)[0] ?? null;
     if (call === null || nodeType(call) !== 'call_expression') continue;
     emitCallEdges(fromName, fromLine, null, call, edges, seedFileScope, lines, [], onCallSite);
   }
@@ -2213,7 +2448,7 @@ function namespaceTypeOf(nested: SyntaxNode): SyntaxNode | null {
   while (root.parent !== null) root = root.parent;
   const unwrapped = (statement: SyntaxNode): SyntaxNode => {
     const t = nodeType(statement);
-    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? statement.namedChildren[0] ?? null : null;
+    const inner = t === 'export_statement' ? statement.childForFieldName('declaration') : t === 'expression_statement' || t === 'ambient_declaration' ? nodeNamedChildren(statement)[0] ?? null : null;
     return inner === null ? statement : unwrapped(inner);
   };
   const declared = nodeNamedChildren(root).map(unwrapped).filter((d) => (nodeType(d) === 'internal_module' || nodeType(d) === 'module') && d.childForFieldName('name')?.text === namespace.text);
@@ -2284,16 +2519,16 @@ function objectTypesOf(type: SyntaxNode): SyntaxNode[] {
  * a `context` string with no parentheses at all (e.g. the trimmed text
  * `program`), violating `EdgeRecord.context`'s "source text of the
  * call-site line" contract. Found by the D7 self-oracle test running over
- * mast's own `src/` corpus (`cli/index-cmd.ts:9`, `program.command(...)`);
+ * mast's own `src/` corpus (`cli/index-cmd.ts`, `program.command(...)`);
  * see IMPLEMENTATION_PLAN.md's D7 result for the finding.
  */
 function calleeLine(call: SyntaxNode): number {
-  const fn = call.childForFieldName('function') ?? call.namedChildren[0] ?? null;
+  const fn = call.childForFieldName('function') ?? nodeNamedChildren(call)[0] ?? null;
   if (fn !== null && nodeType(fn) === 'member_expression') {
     const property = fn.childForFieldName('property');
-    if (property !== null) return property.startPosition.row + 1;
+    if (property !== null) return property.startLine;
   }
-  return call.startPosition.row + 1;
+  return call.startLine;
 }
 
 /**
@@ -2371,10 +2606,17 @@ function emitCallEdges(
   for (const b of classScopeBindings) {
     // A field is read while `this` is the class, and on the side `this` is (D172).
     const isOfOtherSide = b.receiver.startsWith('this.') && (said === null || said.name !== className || (b.isStatic === true) !== (said.side === 'static'));
-    if (!(isOfOtherSide || (b.receiver === 'this' && !isOwn))) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    if (isOfOtherSide || (b.receiver === 'this' && !isOwn)) continue;
+    if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
+    else if (b.promise === undefined) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    if (b.promise !== undefined) env.recordPromiseValue(b.receiver, b.type, b.resolution);
   }
   if (paramsNode !== null) {
-    for (const b of collectParamBindings(paramsNode)) env.recordReceiverType(b.receiver, b.type, b.resolution);
+    for (const b of collectParamBindings(paramsNode)) {
+      if (b.element !== undefined) env.recordElementType(b.receiver, b.type, b.resolution);
+      else if (b.promise === undefined) env.recordReceiverType(b.receiver, b.type, b.resolution);
+      if (b.promise !== undefined) env.recordPromiseValue(b.receiver, b.type, b.resolution);
+    }
   }
   const names: ScopeNames = {
     declarations: localDeclarations(bodyNode),
@@ -2391,7 +2633,12 @@ function emitCallEdges(
       : {}),
   };
 
-  for (const site of collectCallSites(bodyNode, paramsNode)) {
+  const sites = collectCallSites(bodyNode, paramsNode);
+  // A function passed as an argument is read a second time with the parameters
+  // the declaration it is passed to writes for it (R-25).
+  const callbackParameters = callbackParametersIn(env, sites, names);
+  const withCallbacks = sitesWithCallbacks(sites, bodyNode, paramsNode, callbackParameters);
+  for (const site of withCallbacks) {
     const { call } = site;
     const isConstruction = nodeType(call) === 'new_expression';
     const parsed = isConstruction ? parseConstructed(call) : parseCallee(call);
@@ -2444,6 +2691,7 @@ function emitCallEdges(
         ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }),
         ...(isStaticScope && OWN_CLASS_RESOLUTIONS.has(resolved.resolution) ? { inStaticMethod: true as const } : {}),
         ...(resolved.through === undefined ? {} : { through: resolved.through }),
+        ...(resolved.callback === undefined ? {} : { callback: resolved.callback }),
         edgeType: 'POTENTIAL_CALL',
         resolution: resolved.resolution,
         callLine: line,
@@ -2458,11 +2706,11 @@ const OWN_CLASS_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set(['this_meth
 
 /** `import('./x')` with a literal specifier, awaited or not; the specifier, or null. */
 function dynamicImportSpecifier(value: SyntaxNode | null): string | null {
-  const call = value !== null && nodeType(value) === 'await_expression' ? value.namedChildren[0] ?? null : value;
+  const call = value !== null && nodeType(value) === 'await_expression' ? nodeNamedChildren(value)[0] ?? null : value;
   if (call === null || nodeType(call) !== 'call_expression') return null;
   const callee = call.childForFieldName('function');
   const args = call.childForFieldName('arguments');
-  const only = args !== null && args.namedChildren.length === 1 ? args.namedChildren[0] ?? null : null;
+  const only = args !== null && nodeNamedChildren(args).length === 1 ? nodeNamedChildren(args)[0] ?? null : null;
   if (callee === null || nodeType(callee) !== 'import' || only === null || nodeType(only) !== 'string') return null;
   return only.text.slice(1, -1);
 }
@@ -2496,6 +2744,10 @@ interface ReceiverBinding {
   readonly resolution: CallerResolution;
   /** A `this.field` binding of a static field, which the class has and an instance has not. */
   readonly isStatic?: boolean;
+  /** The element of an array-typed binding, for `receiver[i]` and a for-of over it (R-27). */
+  readonly element?: string;
+  /** The value of a `Promise<X>`-typed binding, which `.then`'s callback is given (P). */
+  readonly promise?: string;
 }
 
 /** Constructor parameter properties + plain field declarations → `this.x` bindings. */
@@ -2507,9 +2759,18 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
       const name = member.childForFieldName('name')?.text ?? null;
       // With no annotation, a field set from `new X()` is an X: what the value
       // `X` constructs, as for a local set that way, and not a type of the name (D206).
+      // `new ns.X()` names a class of another module, which a `this.field`
+      // binding cannot say (R-24), so it says nothing.
       const isAnnotated = findChildByType(member, 'type_annotation') !== null;
-      const type = isAnnotated ? annotationTypeName(member) : constructionIn(member.childForFieldName('value'))?.className ?? null;
+      const constructed = constructionIn(member.childForFieldName('value'));
+      const type = isAnnotated ? annotationTypeName(member) : constructed !== null && constructed.qualifier === undefined ? constructed.className : null;
       if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: isAnnotated ? 'field_type' : 'new_expression', isStatic: isStaticMember(member) });
+      // `tools!: Foo[]` also says what `this.tools[i]` and a for-of over it are.
+      const element = isAnnotated ? elementTypeOf(findChildByType(member, 'type_annotation')) : null;
+      if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element, isStatic: isStaticMember(member) });
+      // `pending!: Promise<Foo>` says what `this.pending.then((x) => …)` is given.
+      const promise = isAnnotated ? promiseValueOf(findChildByType(member, 'type_annotation')) : null;
+      if (name !== null && promise !== null) bindings.push({ receiver: `this.${name}`, type: promise, resolution: 'field_type', promise, isStatic: isStaticMember(member) });
     } else if (mt === 'method_definition' && member.childForFieldName('name')?.text === 'constructor') {
       const params = member.childForFieldName('parameters');
       if (params !== null) {
@@ -2518,6 +2779,10 @@ function collectClassFieldBindings(classBody: SyntaxNode): ReceiverBinding[] {
           const name = findChildByType(param, 'identifier')?.text ?? null;
           const type = annotationTypeName(param);
           if (name !== null && type !== null) bindings.push({ receiver: `this.${name}`, type, resolution: 'field_type' });
+          const element = elementTypeOf(findChildByType(param, 'type_annotation'));
+          if (name !== null && element !== null) bindings.push({ receiver: `this.${name}`, type: element, resolution: 'field_type', element });
+          const promise = promiseValueOf(findChildByType(param, 'type_annotation'));
+          if (name !== null && promise !== null) bindings.push({ receiver: `this.${name}`, type: promise, resolution: 'field_type', promise });
         }
       }
     }
@@ -2691,7 +2956,7 @@ function isTypeNameOfFile(at: SyntaxNode, name: string): boolean {
     // `import X = a.B`
     if (t === 'import_alias') return findChildByType(statement, 'identifier')?.text === name;
     const exported = t === 'export_statement' ? statement.childForFieldName('declaration') : statement;
-    const declaration = exported !== null && nodeType(exported) === 'ambient_declaration' ? exported.namedChildren[0] ?? null : exported;
+    const declaration = exported !== null && nodeType(exported) === 'ambient_declaration' ? nodeNamedChildren(exported)[0] ?? null : exported;
     return declaration !== null && LOCAL_TYPE_DECLARATION_TYPES.has(nodeType(declaration)) && declaration.childForFieldName('name')?.text === name;
   });
 }
@@ -2710,7 +2975,7 @@ function typeParameterAround(at: SyntaxNode, name: string): SyntaxNode | null {
       outside = NESTED_CLASS_TYPES.has(nodeType(node)) ? node : PARAMETER_TYPES.has(nodeType(node)) ? node.parent?.parent ?? null : null;
     }
     if (outside !== null && node.id === outside.id) continue;
-    const list = findChildByType(node, 'type_parameters');
+    const list = node.childForFieldName('type_parameters');
     const found = list === null ? undefined : nodeNamedChildren(list).find((p) => p.childForFieldName('name')?.text === name);
     if (found !== undefined) return found;
   }
@@ -2746,6 +3011,12 @@ function collectParamBindings(paramsNode: SyntaxNode): ReceiverBinding[] {
     const name = isThisParameter(param) ? null : findChildByType(param, 'identifier')?.text ?? null;
     const type = annotationTypeName(param);
     if (name !== null && type !== null) bindings.push({ receiver: name, type, resolution: 'parameter_type' });
+    // `xs: Foo[]` also says what `xs[i]` and a for-of over `xs` are.
+    const element = elementTypeOf(findChildByType(param, 'type_annotation'));
+    if (name !== null && element !== null) bindings.push({ receiver: name, type: element, resolution: 'parameter_type', element });
+    // `p: Promise<Foo>` says what `p.then((x) => …)` is given.
+    const promise = promiseValueOf(findChildByType(param, 'type_annotation'));
+    if (name !== null && promise !== null) bindings.push({ receiver: name, type: promise, resolution: 'parameter_type', promise });
   }
   return bindings;
 }
@@ -2769,6 +3040,14 @@ interface LocalDeclaration {
 interface LocalSource {
   readonly value: SyntaxNode;
   readonly path: readonly string[];
+  /**
+   * The value is written inside a function or class whose `this` is its own,
+   * not the scope's. `this` in it is that one's, and says nothing about the
+   * class the scope is a method of (R-20).
+   */
+  readonly ownThis: boolean;
+  /** The name is one element of the array `value` (`for (const x of xs)`, R-27). */
+  readonly element?: true;
 }
 
 /** The declared type of a destructured parameter, and the members of it a name was destructured by. */
@@ -2781,6 +3060,8 @@ interface ParameterSource {
 interface Construction {
   readonly className: string;
   readonly at: SyntaxNode;
+  /** `new ns.X()`: the local name an `import * as` bound, which places `X` (R-24). */
+  readonly qualifier?: string;
 }
 
 /** The names a declaration's own code can declare over the file's. */
@@ -3030,6 +3311,28 @@ function withOwnName(params: Set<string>, bodyNode: SyntaxNode): Set<string> {
   return ownName === undefined ? params : new Set([...params, ownName]);
 }
 
+/** The names exported by the other blocks of the namespace `block` is one of. One in another file is not seen. */
+function exportedByOtherBlocks(block: SyntaxNode): readonly string[] {
+  const name = block.childForFieldName('name')?.text;
+  let statement = block;
+  while (statement.parent !== null && NAMESPACE_WRAPPERS.has(nodeType(statement.parent))) statement = statement.parent;
+  return nodeNamedChildren(statement.parent ?? statement)
+    .map((sibling) => {
+      let inner = sibling;
+      for (let held = nodeNamedChildren(inner)[0]; held !== undefined && NAMESPACE_WRAPPERS.has(nodeType(inner)); held = nodeNamedChildren(inner)[0]) inner = held;
+      return inner;
+    })
+    .filter((sibling) => (nodeType(sibling) === 'internal_module' || nodeType(sibling) === 'module') && sibling !== block && sibling.childForFieldName('name')?.text === name)
+    .flatMap((sibling) => nodeNamedChildren(sibling.childForFieldName('body') ?? sibling))
+    .filter((child) => nodeType(child) === 'export_statement')
+    .flatMap((child) => {
+      const declared = getWrappedDeclaration(child);
+      return declared === null ? [] : declaredNames(declared);
+    });
+}
+
+const NAMESPACE_WRAPPERS: ReadonlySet<string> = new Set(['export_statement', 'expression_statement', 'ambient_declaration']);
+
 /** The nodes that bound a `let`, a `const`, a function or a class declared directly in them. */
 const BLOCK_SCOPE_TYPES = new Set(['statement_block', 'switch_body', 'for_statement', 'for_in_statement', 'catch_clause']);
 
@@ -3048,16 +3351,18 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
     constructed: Construction | null = null,
     imported: ReadonlyMap<string, ImportBinding> = new Map(),
     value: SyntaxNode | null = null,
+    ownThis = false,
+    element = false,
   ): void => {
     if (pattern === null) return;
     const paths = value === null ? null : memberPathsBoundBy(pattern);
     for (const name of namesBoundBy(pattern)) {
       const path = paths?.get(name);
-      const from = value === null || path === undefined ? {} : { from: { value, path } };
+      const from = value === null || path === undefined ? {} : { from: { value, path, ownThis, ...(element ? { element: true as const } : {}) } };
       found.push({ name, scope, isNestedParam: false, constructed, imported: imported.get(name) ?? null, ...from });
     }
   };
-  const visit = (node: SyntaxNode, block: SyntaxNode, fn: SyntaxNode): void => {
+  const visit = (node: SyntaxNode, block: SyntaxNode, fn: SyntaxNode, ownThis: boolean): void => {
     const t = nodeType(node);
     if (NAMED_LOCAL_DECLARATION_TYPES.has(t)) {
       // A class's name is a type identifier, which no binding pattern holds.
@@ -3072,7 +3377,14 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
 
     let innerBlock = block;
     let innerFn = fn;
-    if (NESTED_FUNCTION_TYPES.has(t)) {
+    // A function that is not an arrow has a `this` of its own, and a class in
+    // the body has the class's: what a declaration writes as `this` there is
+    // not the enclosing method's (R-20).
+    let innerOwnThis = ownThis;
+    if (NESTED_CLASS_TYPES.has(t)) {
+      innerOwnThis = true;
+    } else if (NESTED_FUNCTION_TYPES.has(t)) {
+      innerOwnThis = ownThis || t !== 'arrow_function';
       for (const name of declaredParams(node).keys()) found.push({ name, scope: node, isNestedParam: true, constructed: null, imported: null });
       // `function f() {}` as an expression binds `f` inside itself only, as a
       // parameter would (D163).
@@ -3084,8 +3396,23 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
       innerBlock = node;
     }
 
-    // `for (var x of xs)` declares `x` for the whole function, as any `var` does (D177).
-    if (t === 'for_in_statement') declare(node.childForFieldName('left'), node.childForFieldName('kind')?.text === 'var' ? fn : node);
+    // `for (const x of xs)` binds one element of what `xs` is, when the array's
+    // element type is written on it (R-27). `for (… in …)` binds a key, which
+    // says nothing, and a `var` may outlive the loop.
+    if (t === 'for_in_statement') {
+      const kind = node.childForFieldName('kind')?.text;
+      const left = node.childForFieldName('left');
+      const right = node.childForFieldName('right');
+      const isOf = nodeChildren(node).some((child) => nodeType(child) === 'of');
+      const bindsAnElement = isOf && (kind === 'const' || kind === 'let') && left !== null && nodeType(left) === 'identifier' && right !== null;
+      if (bindsAnElement) declare(left, node, null, new Map(), right, ownThis, true);
+      else declare(left, kind === 'var' ? fn : node);
+    }
+    if (t === 'internal_module' || t === 'module') {
+      const body = node.childForFieldName('body');
+      // What another block of the namespace exports is in scope in this one (D372).
+      if (body !== null) for (const name of exportedByOtherBlocks(node)) found.push({ name, scope: body, isNestedParam: false, constructed: null, imported: null });
+    }
     if (t === 'catch_clause') declare(node.childForFieldName('parameter'), node);
     // The grammar has no `using` declaration, and reads `using x = v` as an
     // assignment with the keyword in it. It declares `x` in its block (D191).
@@ -3102,20 +3429,29 @@ function localDeclarations(bodyNode: SyntaxNode): LocalDeclaration[] {
         const isConst = t === 'lexical_declaration' && nodeChildren(node).some((child) => nodeType(child) === 'const');
         const value = declarator.childForFieldName('value');
         const readAsValue = isConst && declarator.childForFieldName('type') === null && !isTypedByAComment(node) && (value === null || !isTypedByAComment(value));
-        declare(pattern, scope, isOneName ? constructionIn(value) : null, imported, readAsValue ? value : null);
+        declare(pattern, scope, isOneName ? constructionIn(value) : null, imported, readAsValue ? value : null, ownThis);
       }
     }
-    for (const child of nodeNamedChildren(node)) visit(child, innerBlock, innerFn);
+    for (const child of nodeNamedChildren(node)) visit(child, innerBlock, innerFn, innerOwnThis);
   };
-  visit(bodyNode, bodyNode, bodyNode);
+  visit(bodyNode, bodyNode, bodyNode, false);
   return found;
 }
 
-/** `new X()` as a construction, or null for any other expression and for `new a.B()`. */
+/** `new X()` as a construction, and `new ns.X()` as one placed by that namespace import. */
 function constructionIn(value: SyntaxNode | null): Construction | null {
   if (value === null || nodeType(value) !== 'new_expression') return null;
-  const ctor = value.childForFieldName('constructor') ?? value.namedChildren[0] ?? null;
-  return ctor !== null && nodeType(ctor) === 'identifier' ? { className: ctor.text, at: value } : null;
+  const ctor = value.childForFieldName('constructor') ?? nodeNamedChildren(value)[0] ?? null;
+  if (ctor === null) return null;
+  if (nodeType(ctor) === 'identifier') return { className: ctor.text, at: value };
+  // `new ns.X()`: a class named through a namespace import, which is a class of
+  // the module and not of this file (R-24).
+  const object = ctor.childForFieldName('object');
+  const property = ctor.childForFieldName('property');
+  if (nodeType(ctor) === 'member_expression' && object !== null && property !== null && nodeType(object) === 'identifier' && WRITTEN_MEMBER_NAMES.has(nodeType(property))) {
+    return { className: property.text, at: value, qualifier: object.text };
+  }
+  return null;
 }
 
 /**
@@ -3185,7 +3521,7 @@ const isSameNode = (a: SyntaxNode | null, b: SyntaxNode): boolean =>
 /** `node` without the brackets and `!` written around it. */
 function unwrapped(node: SyntaxNode | null): SyntaxNode | null {
   let at = node;
-  while (at !== null && (nodeType(at) === 'parenthesized_expression' || nodeType(at) === 'non_null_expression')) at = at.namedChildren[0] ?? null;
+  while (at !== null && (nodeType(at) === 'parenthesized_expression' || nodeType(at) === 'non_null_expression')) at = nodeNamedChildren(at)[0] ?? null;
   return at;
 }
 
@@ -3196,7 +3532,7 @@ function readThrough(node: SyntaxNode): readonly SyntaxNode[] {
     read.push(at);
     const t = nodeType(at);
     at = t === 'member_expression' || t === 'subscript_expression' ? at.childForFieldName('object')
-      : t === 'non_null_expression' || t === 'parenthesized_expression' ? at.namedChildren[0] ?? null
+      : t === 'non_null_expression' || t === 'parenthesized_expression' ? nodeNamedChildren(at)[0] ?? null
       : t === 'call_expression' ? at.childForFieldName('function')
       : null;
   }
@@ -3241,7 +3577,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
   };
   // The condition of a statement is written in brackets that are the statement's.
   const bracketed = (node: SyntaxNode | null): SyntaxNode | null =>
-    node !== null && nodeType(node) === 'parenthesized_expression' ? node.namedChildren[0] ?? null : node;
+    node !== null && nodeType(node) === 'parenthesized_expression' ? nodeNamedChildren(node)[0] ?? null : node;
   /** The parts of `node` that are a condition, each without the brackets that are the statement's. */
   const conditionsOf = (node: SyntaxNode, t: string): readonly (SyntaxNode | null)[] => {
     if (t === 'binary_expression') {
@@ -3295,7 +3631,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
     }
     const conditions = conditionsOf(node, t);
     for (const child of nodeNamedChildren(node)) {
-      const held = nodeType(child) === 'parenthesized_expression' ? child.namedChildren[0] ?? child : child;
+      const held = nodeType(child) === 'parenthesized_expression' ? nodeNamedChildren(child)[0] ?? child : child;
       if (conditions.some((c) => isSameNode(c, child))) visit(child, tests, at);
       else if (conditions.some((c) => isSameNode(c, held))) visit(held, tests, at);
       else visit(child, tests, condition);
@@ -3310,7 +3646,7 @@ function testsOfTree(root: SyntaxNode): ReadonlyMap<string, TestsOfScope> {
 /** Whether the receiver of `call`, as it is written, is tested or assigned to before the call. */
 function isReceiverTested(call: SyntaxNode): boolean {
   const written = call.childForFieldName('function');
-  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const callee = written !== null && nodeType(written) === 'await_expression' ? nodeNamedChildren(written)[0] ?? null : written;
   const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
   if (receiver === null) return false;
   const byScope = testsByTree.get(call.tree) ?? testsOfTree(call.tree.rootNode);
@@ -3335,7 +3671,7 @@ const CONDITION_PARENTS = new Set(['if_statement', 'while_statement', 'do_statem
  */
 function isReceiverQueried(call: SyntaxNode): boolean {
   const written = call.childForFieldName('function');
-  const callee = written !== null && nodeType(written) === 'await_expression' ? written.namedChildren[0] ?? null : written;
+  const callee = written !== null && nodeType(written) === 'await_expression' ? nodeNamedChildren(written)[0] ?? null : written;
   const receiver = callee !== null && nodeType(callee) === 'member_expression' ? callee.childForFieldName('object') : null;
   if (receiver === null) return false;
   const text = withoutSpace(receiver);
@@ -3387,6 +3723,12 @@ interface CallSite {
    * any import or top-level symbol of the same name.
    */
   readonly nestedParams: ReadonlyMap<string, string | null>;
+  /**
+   * Parameters of the nested functions around the call that are the callback
+   * of a call in another file (R-25): name to where the function was passed.
+   * A name here is also in `nestedParams`, with null for its type.
+   */
+  readonly callbackParameters: ReadonlyMap<string, CallbackParameter>;
 }
 
 const NESTED_FUNCTION_TYPES = new Set([
@@ -3407,15 +3749,31 @@ const NESTED_CLASS_TYPES = new Set(['class_declaration', 'abstract_class_declara
  * each one changes on the way down, see {@link CallSite}. It does not descend
  * into a parameter's decorators, which `emitDecoratorEdges` reads as a scope
  * of their own.
+ *
+ * `callbackParameters` gives the parameters a function nested in the body
+ * takes from the declaration the call around it reaches (R-25), by the node of
+ * that function; `callbackParametersIn` is what finds them.
  */
-function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = null): CallSite[] {
+function collectCallSites(
+  bodyNode: SyntaxNode,
+  paramsNode: SyntaxNode | null = null,
+  callbackParameters: ReadonlyMap<number, readonly (string | null)[]> = new Map(),
+  deferredCallbacks: ReadonlyMap<number, Omit<CallbackParameter, 'index'>> = new Map(),
+  outerParams: ReadonlyMap<string, string | null> = new Map(),
+): CallSite[] {
   const sites: CallSite[] = [];
-  const consider = (node: SyntaxNode, ownThis: boolean, nestedParams: ReadonlyMap<string, string | null>): void => {
+  const consider = (
+    node: SyntaxNode,
+    ownThis: boolean,
+    nestedParams: ReadonlyMap<string, string | null>,
+    nestedCallbacks: ReadonlyMap<string, CallbackParameter>,
+  ): void => {
     const t = nodeType(node);
     if (t === 'decorator') return;
 
     let innerOwnThis = ownThis;
     let innerParams = nestedParams;
+    let innerCallbacks = nestedCallbacks;
     // A class in a body has no symbol, so its calls are the enclosing declaration's, which is
     // the caller the compiler gives them. `this` in it, in a field initializer as in a method,
     // is the class's and not the enclosing one's (L3).
@@ -3423,15 +3781,35 @@ function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = 
       innerOwnThis = true;
     } else if (NESTED_FUNCTION_TYPES.has(t)) {
       innerOwnThis = ownThis || t !== 'arrow_function';
-      innerParams = new Map([...nestedParams, ...declaredParams(node)]);
+      const declared = new Map([...nestedParams, ...declaredParams(node)]);
+      // A parameter the function does not annotate is what the declaration of
+      // the function it is passed to writes for it (R-25): the two parameter
+      // lists are matched by position. A parameter that declares a type of its
+      // own keeps it, and a name this function does not declare is not bound.
+      const supplied = callbackParameters.get(node.id);
+      if (supplied !== undefined) {
+        for (const [name, type] of bindCallbackParameters(node, supplied, declared)) declared.set(name, type);
+      }
+      innerParams = declared;
+      // A parameter the declaration of another file writes is not known here:
+      // the call on it is written as one that file's row places (R-25).
+      const deferred = deferredCallbacks.get(node.id);
+      if (deferred !== undefined) {
+        const found = new Map(nestedCallbacks);
+        for (const [name, index] of parameterPositions(node)) {
+          if (declared.get(name) === null) found.set(name, { ...deferred, index });
+        }
+        innerCallbacks = found;
+      }
     } else if (t === 'call_expression' || t === 'new_expression') {
-      sites.push({ call: node, ownThis, nestedParams });
+      sites.push({ call: node, ownThis, nestedParams, callbackParameters: nestedCallbacks });
     }
-    for (const child of nodeNamedChildren(node)) consider(child, innerOwnThis, innerParams);
+    for (const child of nodeNamedChildren(node)) consider(child, innerOwnThis, innerParams, innerCallbacks);
   };
 
-  const outermost: ReadonlyMap<string, string | null> = new Map();
-  if (paramsNode !== null) consider(paramsNode, false, outermost);
+  const outermost: ReadonlyMap<string, string | null> = new Map(outerParams);
+  const noCallbacks: ReadonlyMap<string, CallbackParameter> = new Map();
+  if (paramsNode !== null) consider(paramsNode, false, outermost, noCallbacks);
   // The body is the scope itself, not something nested in it. An arrow whose
   // body is a single call hands that call in, and a field initializer can be
   // a function with parameters of its own; both are considered whole. Anything
@@ -3439,9 +3817,9 @@ function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = 
   // is the whole body of an arrow is read.
   const bodyType = nodeType(bodyNode);
   if (bodyType === 'call_expression' || bodyType === 'new_expression' || NESTED_FUNCTION_TYPES.has(bodyType)) {
-    consider(bodyNode, false, outermost);
+    consider(bodyNode, false, outermost, noCallbacks);
   } else {
-    for (const child of nodeNamedChildren(bodyNode)) consider(child, false, outermost);
+    for (const child of nodeNamedChildren(bodyNode)) consider(child, false, outermost, noCallbacks);
   }
   return sites;
 }
@@ -3456,6 +3834,36 @@ function collectCallSites(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = 
  */
 export function collectCalls(bodyNode: SyntaxNode, paramsNode: SyntaxNode | null = null): SyntaxNode[] {
   return collectCallSites(bodyNode, paramsNode).map((site) => site.call);
+}
+
+/**
+ * What a function-like node writes for each of its parameters, in the order a
+ * call gives them: the name it binds, the one class its annotation names, and
+ * the parameter types of a function type (R-25). Stored on the declaration's
+ * row, so a call in another file can read it.
+ */
+function paramsOfDeclaration(node: SyntaxNode): readonly ParamSignature[] {
+  const list = node.childForFieldName('parameters') ?? findChildByType(node, 'formal_parameters');
+  if (list === null) return [];
+  const params: ParamSignature[] = [];
+  for (const param of nodeNamedChildren(list)) {
+    // A `this` parameter takes no argument, and anything else in the list is
+    // not a parameter (a comment).
+    if (isThisParameter(param)) continue;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
+    const callback = callbackParameterTypes(param);
+    const annotation = findChildByType(param, 'type_annotation');
+    const written = annotation === null ? undefined : typesIn(annotation)[0];
+    const properties = written === undefined ? [] : objectPropertyList(written, () => null);
+    params.push({
+      name: pattern !== null && nodeType(pattern) === 'identifier' ? pattern.text : null,
+      type: annotationTypeName(param),
+      ...(callback === null ? {} : { callback }),
+      ...(properties.length === 0 ? {} : { properties }),
+    });
+  }
+  return params;
 }
 
 /** The parameters a function-like node declares: name to annotated type, or null. */
@@ -3486,6 +3894,597 @@ function declaredParamNames(fn: SyntaxNode): Set<string> {
   return names;
 }
 
+/**
+ * The parameters a declaration writes, in the order a call gives arguments to
+ * them, or null when two declarations of one name write different ones.
+ */
+type WrittenParameters = readonly SyntaxNode[] | null;
+
+/** What a file's own declarations write for their parameters, and the names it imports. */
+interface FileDeclarations {
+  /** By the name a call reaches the declaration by: `withTool`, `Runner.runAll`, `Runnable.each`. */
+  readonly parameters: ReadonlyMap<string, WrittenParameters>;
+  /**
+   * The type an `Event<X>`-typed member hands the listener it is called with,
+   * by the name a call reaches the member by: `Emitter.onEvent` → `[Tool]`
+   * (R-22). Another file's member has no entry: the type argument is stored
+   * nowhere yet.
+   */
+  readonly events: ReadonlyMap<string, readonly (string | null)[]>;
+  /**
+   * The function-valued properties of each type this file declares, by the
+   * type's name and then the property's (O): `Options.onReady → [Tool]`.
+   * Another file's type has no entry.
+   */
+  readonly properties: ReadonlyMap<string, ObjectProperties>;
+  readonly imported: ReadonlySet<string>;
+}
+
+const fileDeclarations = new WeakMap<Tree, FileDeclarations>();
+
+/**
+ * What the file `at` is written in declares, by the name a call reaches each
+ * declaration. Read once per parse: every call site that passes a function asks
+ * for it.
+ */
+function declarationsOfFile(at: SyntaxNode): FileDeclarations {
+  const known = fileDeclarations.get(at.tree);
+  if (known !== undefined) return known;
+  const topLevel = nodeChildren(at.tree.rootNode);
+  const parameters = new Map<string, WrittenParameters>();
+  const events = new Map<string, readonly (string | null)[]>();
+  const shapes = new Map<string, SyntaxNode>();
+  for (const node of topLevel) {
+    const declaration = topLevelDeclaration(node);
+    if (declaration === null) continue;
+    recordWrittenParameters(declaration, parameters);
+    recordEventTypes(declaration, events);
+    const name = declaration.childForFieldName('name')?.text;
+    const shape = objectShapeOfDeclaration(declaration);
+    if (name !== undefined && shape !== null) shapes.set(name, shape);
+  }
+  const properties = new Map<string, ObjectProperties>();
+  const resolve = (name: string, seen: ReadonlySet<string>): ObjectProperties | null => {
+    const shape = shapes.get(name);
+    if (shape === undefined || seen.has(name)) return null;
+    return objectPropertiesOf(shape, (inner) => resolve(inner, new Set([...seen, name])));
+  };
+  for (const [name, shape] of shapes) properties.set(name, objectPropertiesOf(shape, (inner) => resolve(inner, new Set([name]))));
+  const read: FileDeclarations = {
+    parameters,
+    events,
+    properties,
+    imported: new Set([...namedImportBindings(topLevel).keys(), ...namespaceImportModules(topLevel).keys()]),
+  };
+  fileDeclarations.set(at.tree, read);
+  return read;
+}
+
+/**
+ * The `Event<X>` members a class or interface body declares, by member name,
+ * with the one type each hands its listener (R-22). Read from the member's own
+ * annotation: a field, an interface property signature, or — for a class — a
+ * constructor parameter property.
+ */
+function eventSignaturesOf(body: SyntaxNode, isInterface: boolean): readonly EventSignature[] {
+  const found: EventSignature[] = [];
+  for (const member of nodeNamedChildren(body)) {
+    const t = nodeType(member);
+    if (t !== 'public_field_definition' && t !== 'property_signature') continue;
+    const name = member.childForFieldName('name')?.text;
+    const listener = eventListenerType(findChildByType(member, 'type_annotation'));
+    if (name !== undefined && listener !== null) found.push({ member: name, type: listener });
+  }
+  if (isInterface) return found;
+  // A constructor parameter property is a member too.
+  for (const member of nodeNamedChildren(body)) {
+    if (nodeType(member) !== 'method_definition' || member.childForFieldName('name')?.text !== 'constructor') continue;
+    const params = member.childForFieldName('parameters');
+    for (const param of params === null ? [] : nodeNamedChildren(params)) {
+      if (!nodeChildren(param).some((child) => PARAMETER_PROPERTY_MARKS.has(nodeType(child)))) continue;
+      const name = findChildByType(param, 'identifier')?.text;
+      const listener = eventListenerType(findChildByType(param, 'type_annotation'));
+      if (name !== undefined && listener !== null) found.push({ member: name, type: listener });
+    }
+  }
+  return found;
+}
+
+/**
+ * The type each `Event<X>`-typed member declares for its listener, recorded
+ * under the name a call reaches the member by (R-22). Only `Event` is read:
+ * its call signature hands the listener one `X`, and another generic name makes
+ * no claim this resolver can check.
+ */
+function recordEventTypes(declaration: SyntaxNode, into: Map<string, readonly (string | null)[]>): void {
+  const t = nodeType(declaration);
+  if (t !== 'class_declaration' && t !== 'abstract_class_declaration' && t !== 'interface_declaration') return;
+  const name = declaration.childForFieldName('name')?.text;
+  const body = declaration.childForFieldName('body') ?? findChildByType(declaration, t === 'interface_declaration' ? 'interface_body' : 'class_body');
+  if (name === undefined || body === null) return;
+  for (const event of eventSignaturesOf(body, t === 'interface_declaration')) into.set(`${name}.${event.member}`, [event.type]);
+}
+
+/**
+ * The one class an `Event<X>` annotation names for the listener, or null.
+ * `Event<Tool | Other>` names two, `Event<Tool[]>` none, and a type parameter
+ * says nothing the resolver can place.
+ */
+function eventListenerType(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  const written = typesIn(annotation)[0];
+  if (written === undefined || nodeType(written) !== 'generic_type') return null;
+  if (written.childForFieldName('name')?.text !== 'Event') return null;
+  const args = written.childForFieldName('type_arguments');
+  const only = args === null ? [] : typesIn(args);
+  if (only.length !== 1) return null;
+  const listener = instanceNameOf(only[0], false);
+  return listener === null || listener.includes(UNION_SEPARATOR) ? null : listener;
+}
+
+/** The parameters `declaration` writes, recorded under the name a call reaches it by. */
+function recordWrittenParameters(declaration: SyntaxNode, into: Map<string, WrittenParameters>): void {
+  const t = nodeType(declaration);
+  if (t === 'function_declaration' || t === 'generator_function_declaration' || t === 'function_signature') {
+    recordParameters(declaration.childForFieldName('name')?.text ?? null, declaration.childForFieldName('parameters'), into);
+    return;
+  }
+  if (t === 'lexical_declaration' || t === 'variable_declaration') {
+    const declarator = findChildByType(declaration, 'variable_declarator');
+    const value = declarator?.childForFieldName('value') ?? null;
+    // An annotation on the constant is what a call of it sees, and says the
+    // parameters itself; only a function written as the value is read here.
+    if (declarator === null || value === null || !isFunctionValue(value) || findChildByType(declarator, 'type_annotation') !== null) return;
+    recordParameters(declarator.childForFieldName('name')?.text ?? null, value.childForFieldName('parameters'), into);
+    return;
+  }
+  if (t === 'class_declaration' || t === 'abstract_class_declaration') {
+    const name = declaration.childForFieldName('name')?.text;
+    const body = declaration.childForFieldName('body') ?? findChildByType(declaration, 'class_body');
+    if (name === undefined || body === null) return;
+    for (const member of nodeNamedChildren(body)) {
+      const mt = nodeType(member);
+      const isMethod = mt === 'method_definition' || METHOD_SIGNATURE_TYPES.has(mt);
+      if (!isMethod || nodeChildren(member).some((child) => nodeType(child) === 'get' || nodeType(child) === 'set')) continue;
+      recordParameters(`${name}.${member.childForFieldName('name')?.text ?? ''}`, member.childForFieldName('parameters'), into);
+    }
+    return;
+  }
+  if (t === 'interface_declaration') {
+    const name = declaration.childForFieldName('name')?.text;
+    if (name === undefined) return;
+    for (const member of interfaceMethodsOf(declaration)) {
+      recordParameters(`${name}.${member.childForFieldName('name')?.text ?? ''}`, member.childForFieldName('parameters'), into);
+    }
+  }
+}
+
+function recordParameters(name: string | null, list: SyntaxNode | null, into: Map<string, WrittenParameters>): void {
+  if (name === null || list === null) return;
+  // An overload set or two merged declarations of one name may write different
+  // parameters: neither is read, rather than one that may not be the one called.
+  if (into.has(name)) {
+    into.set(name, null);
+    return;
+  }
+  into.set(name, writtenParameters(list));
+}
+
+/** The parameters of a parameter list, in the order arguments are given to them. */
+function writtenParameters(list: SyntaxNode): readonly SyntaxNode[] {
+  const parameters: SyntaxNode[] = [];
+  for (const param of nodeNamedChildren(list)) {
+    // A `this` parameter takes no argument, and anything else in the list is
+    // not a parameter (a comment).
+    if (isThisParameter(param)) continue;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    parameters.push(param);
+  }
+  return parameters;
+}
+
+/**
+ * The parameters a callback written at `param` has, by position: `param` is
+ * annotated with a function type, and each parameter of that type names one
+ * class, or null. A parameter the type gives no class — a union, an array, a
+ * type parameter with no constraint — is null, and so is one destructured.
+ */
+function callbackParameterTypes(param: SyntaxNode): readonly (string | null)[] | null {
+  const annotation = findChildByType(param, 'type_annotation');
+  const written = annotation === null ? undefined : typesIn(annotation)[0];
+  if (written === undefined || nodeType(written) !== 'function_type') return null;
+  const list = written.childForFieldName('parameters');
+  if (list === null) return null;
+  const types: (string | null)[] = [];
+  for (const each of nodeNamedChildren(list)) {
+    if (!PARAMETER_TYPES.has(nodeType(each))) continue;
+    const pattern = each.childForFieldName('pattern') ?? findChildByType(each, 'identifier');
+    types.push(pattern !== null && nodeType(pattern) === 'identifier' ? annotationTypeName(each) : null);
+  }
+  return types;
+}
+
+/**
+ * The parameters of `fn` that the call it is passed to gives a type, as name
+ * to type: the function's own parameter list and the function type the
+ * declaration writes, matched by position. A parameter that writes a type of
+ * its own keeps it, and one destructured binds no name.
+ */
+function bindCallbackParameters(
+  fn: SyntaxNode,
+  supplied: readonly (string | null)[],
+  declared: ReadonlyMap<string, string | null>,
+): [string, string][] {
+  const bound: [string, string][] = [];
+  for (const [name, position] of parameterPositions(fn)) {
+    const type = supplied[position] ?? null;
+    // Only a name this function declares, and only one it does not annotate.
+    if (type !== null && declared.get(name) === null) bound.push([name, type]);
+  }
+  return bound;
+}
+
+/**
+ * The parameters a function-like node declares, by name, with the position an
+ * argument is given at: a `this` parameter takes no argument and is not among
+ * them, and a destructured one binds no one name.
+ */
+function parameterPositions(fn: SyntaxNode): [string, number][] {
+  const positions: [string, number][] = [];
+  // `x => …` writes its one parameter in place of a list.
+  const single = fn.childForFieldName('parameter');
+  if (single !== null) {
+    if (nodeType(single) === 'identifier') positions.push([single.text, 0]);
+    return positions;
+  }
+  const list = fn.childForFieldName('parameters');
+  let position = 0;
+  for (const param of list === null ? [] : nodeNamedChildren(list)) {
+    if (isThisParameter(param)) continue;
+    const at = position++;
+    if (!PARAMETER_TYPES.has(nodeType(param))) continue;
+    const pattern = param.childForFieldName('pattern') ?? findChildByType(param, 'identifier');
+    if (pattern !== null && nodeType(pattern) === 'identifier') positions.push([pattern.text, at]);
+  }
+  return positions;
+}
+
+/**
+ * The parameters each function passed as an argument is given by the
+ * declaration the call reaches, by the node of that function (R-25).
+ *
+ * Only a declaration of this file is read. Another file's parameter list is
+ * not in the tree this pass has, and a call whose declaration is not here binds
+ * nothing: no edge rather than one guessed from a name. A call written with a
+ * type argument, through a chain, or with a spread is not read either — its
+ * positions are not the ones written.
+ */
+function callbackParametersIn(
+  env: LocalTypeEnvironment,
+  sites: readonly CallSite[],
+  names: ScopeNames,
+): CallbackBindings {
+  const bound = new Map<number, readonly (string | null)[]>();
+  const deferred = new Map<number, { readonly node: SyntaxNode; readonly passed: Omit<CallbackParameter, 'index'> }>();
+  for (const site of sites) {
+    const { call } = site;
+    if (nodeType(call) !== 'call_expression') continue;
+    const list = call.childForFieldName('arguments');
+    if (list === null || nodeType(list) !== 'arguments' || call.childForFieldName('type_arguments') !== null) continue;
+    const written = typesIn(list);
+    // A function given as an argument, or written as a property of one, may
+    // take its parameters from the declaration the call reaches (R-25, O).
+    if (!written.some((each) => isFunctionValue(each) || nodeType(each) === 'object') || written.some((each) => nodeType(each) === 'spread_element')) continue;
+    const parsed = parseCallee(call);
+    if (parsed === null || parsed.through !== undefined) continue;
+    // An array method's declaration is the library's, so it is never one this
+    // build stores, and `xs: Array<T>` binds the receiver to the head name
+    // `Array` first. The element type the annotation writes is what the first
+    // parameter of the function passed takes (R-26).
+    const elementTypes = elementCallbackTypes(env, site, parsed, names);
+    const elementArgument = written[0];
+    if (elementTypes !== null && elementArgument !== undefined && isFunctionValue(elementArgument)) {
+      bound.set(elementArgument.id, elementTypes);
+      continue;
+    }
+    // The same for a `.then` callback, which is given what a `Promise<X>`
+    // receiver holds (P).
+    const thenTypes = promiseCallbackTypes(env, site, parsed, names);
+    const thenArgument = written[0];
+    if (thenTypes !== null && thenArgument !== undefined && isFunctionValue(thenArgument)) {
+      bound.set(thenArgument.id, thenTypes);
+      continue;
+    }
+    const resolved = resolveCallSite(env, site, parsed, names);
+    if (resolved === null || resolved.through !== undefined) continue;
+    const file = declarationsOfFile(call);
+    // A name the file imports, and one a namespace import reaches, is the
+    // module's declaration, and is not read here.
+    const root = resolved.callee.split('.')[0] ?? resolved.callee;
+    const parameters = resolved.importModule !== undefined || file.imported.has(root) ? undefined : file.parameters.get(resolved.callee);
+    // Two declarations of the name in this file write parameters neither of which
+    // may be the one called: no binding at all, not a deferred one.
+    if (parameters === null) continue;
+    // A member this file declares `Event<X>` hands the listener passed at the
+    // first position one `X` (R-22). A member of another file keeps no type
+    // argument, so only a member declared here is read.
+    const listener = parameters === undefined && resolved.importModule === undefined ? file.events.get(resolved.callee) : undefined;
+    // A function written as a property of an argument object literal takes what
+    // the declaration writes for that property: the type literal is the only
+    // place its name and parameter types are written (O). A member of another
+    // file keeps no property types, so only this file's declaration is read.
+    if (parameters !== undefined) {
+      for (const [position, argument] of written.entries()) {
+        if (nodeType(argument) !== 'object') continue;
+        const parameter = parameters[position];
+        if (parameter === undefined) continue;
+        for (const [node, types] of literalCallbackTypes(parameter, argument, file)) bound.set(node, types);
+      }
+    } else {
+      // The declaration is another file's. Each function written as a property
+      // of an object argument is deferred by the property's name (O): the
+      // declaration's `properties` and the named type's row place it.
+      for (const [position, argument] of written.entries()) {
+        if (nodeType(argument) !== 'object') continue;
+        for (const property of nodeNamedChildren(argument)) {
+          if (nodeType(property) !== 'pair') continue;
+          const key = property.childForFieldName('key')?.text;
+          const value = property.childForFieldName('value');
+          if (key === undefined || value === null || !isFunctionValue(value)) continue;
+          deferred.set(value.id, {
+            node: value,
+            passed: { callee: resolved.callee, resolution: resolved.resolution, position, property: key, ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }) },
+          });
+        }
+      }
+    }
+    for (const [position, argument] of written.entries()) {
+      if (!isFunctionValue(argument)) continue;
+      if (parameters === undefined) {
+        if (listener !== undefined && position === 0) {
+          bound.set(argument.id, listener);
+          continue;
+        }
+        // The declaration is another file's: the call is written for that file's
+        // row to place, and stores no edge when it names no class (R-25).
+        deferred.set(argument.id, {
+          node: argument,
+          passed: { callee: resolved.callee, resolution: resolved.resolution, position, ...(resolved.importModule === undefined ? {} : { importModule: resolved.importModule }) },
+        });
+        continue;
+      }
+      const parameter = parameters[position];
+      const types = parameter === undefined ? null : callbackParameterTypes(parameter);
+      if (types !== null && types.some((type) => type !== null)) bound.set(argument.id, types);
+    }
+  }
+  return { bound, deferred };
+}
+
+/**
+ * The array methods whose first callback parameter is one element of the
+ * receiver, as `Array.prototype` declares them: `xs.forEach((x) => …)` gives
+ * `x` the element type. `reduce` is deliberately absent — its first parameter
+ * is the accumulator, and a call may pass an initial value of another type.
+ * `Map.forEach` is absent too: its first parameter is the map's value, which
+ * is the type argument E carries and this reads nowhere (R-22).
+ */
+const ELEMENT_CALLBACK_METHODS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'forEach', 'map', 'some', 'sort', 'toSorted']);
+
+/**
+ * The parameter types an array method's callback takes from the receiver, or
+ * null when the call is not one: `tools.forEach((t) => …)` makes its first
+ * parameter one element of `tools` (R-26). Only a receiver whose element type
+ * is written on it — a parameter, a field or a constructor parameter property
+ * of an array type (R-27) — and only where no local or nested parameter of the
+ * name shadows it.
+ */
+function elementCallbackTypes(
+  env: LocalTypeEnvironment,
+  site: CallSite,
+  parsed: ParsedCallee,
+  names: ScopeNames,
+): readonly (string | null)[] | null {
+  const { receiver, method } = parsed;
+  if (receiver === null || parsed.element === true || parsed.constructed !== undefined || parsed.through !== undefined) return null;
+  if (!ELEMENT_CALLBACK_METHODS.has(method)) return null;
+  const root = receiver.split('.')[0] ?? receiver;
+  if (site.ownThis && root === 'this') return null;
+  if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+  const element = env.elementOf(receiver);
+  return element === null ? null : [element.type];
+}
+
+/** The function-valued properties of a written object type, by name (O). */
+type ObjectProperties = ReadonlyMap<string, readonly (string | null)[]>;
+
+/**
+ * The function-valued properties an object type writes, by name (O). An
+ * intersection merges its parts, and a name two parts write differently is
+ * dropped; a union keeps only a name every member writes the same; a name the
+ * file declares is followed. Only a property written as a function type is
+ * read — a method signature is not, as `callbackParameterTypes` reads an
+ * annotation.
+ */
+function objectPropertiesOf(shape: SyntaxNode, resolve: (name: string) => ObjectProperties | null): ObjectProperties {
+  const t = nodeType(shape);
+  if (t === 'object_type' || t === 'interface_body') {
+    const found = new Map<string, readonly (string | null)[]>();
+    for (const member of nodeNamedChildren(shape)) {
+      const mt = nodeType(member);
+      if (mt !== 'property_signature' && mt !== 'public_field_definition') continue;
+      const name = member.childForFieldName('name')?.text;
+      const types = callbackParameterTypes(member);
+      if (name !== undefined && types !== null) found.set(name, types);
+    }
+    return found;
+  }
+  if (t === 'parenthesized_type') {
+    const inner = typesIn(shape)[0];
+    return inner === undefined ? new Map() : objectPropertiesOf(inner, resolve);
+  }
+  if (t === 'union_type' || t === 'intersection_type') {
+    const maps = membersOf(shape).map((part) => objectPropertiesOf(part, resolve));
+    const [first, ...rest] = maps;
+    if (first === undefined) return new Map();
+    if (t === 'union_type') {
+      const common = new Map<string, readonly (string | null)[]>();
+      for (const [name, types] of first) if (rest.every((map) => sameParameterTypes(map.get(name), types))) common.set(name, types);
+      return common;
+    }
+    const merged = new Map<string, readonly (string | null)[]>();
+    const conflicting = new Set<string>();
+    for (const map of maps) {
+      for (const [name, types] of map) {
+        const known = merged.get(name);
+        if (known === undefined) merged.set(name, types);
+        else if (!sameParameterTypes(known, types)) conflicting.add(name);
+      }
+    }
+    for (const name of conflicting) merged.delete(name);
+    return merged;
+  }
+  if (t === 'type_identifier') {
+    const name = shape.text;
+    return resolve(name) ?? new Map();
+  }
+  return new Map();
+}
+
+function sameParameterTypes(a: readonly (string | null)[] | undefined, b: readonly (string | null)[]): boolean {
+  return a !== undefined && a.length === b.length && a.every((type, i) => type === b[i]);
+}
+
+/** The same properties as a list, for a symbol row (O). */
+function objectPropertyList(shape: SyntaxNode, resolve: (name: string) => ObjectProperties | null): readonly ObjectProperty[] {
+  return [...objectPropertiesOf(shape, resolve)].map(([name, callback]) => ({ name, callback }));
+}
+
+/** The written shape a declaration's name stands for: an interface's body, or an alias's value (O). */
+function objectShapeOfDeclaration(declaration: SyntaxNode): SyntaxNode | null {
+  const t = nodeType(declaration);
+  if (t === 'interface_declaration') return declaration.childForFieldName('body') ?? findChildByType(declaration, 'interface_body');
+  if (t === 'type_alias_declaration') return declaration.childForFieldName('value');
+  return null;
+}
+
+/**
+ * The functions written as properties of the object literal `argument`, each
+ * with the parameter types the declaration writes for that property (O).
+ *
+ * An object type, an intersection's literal parts, a union every member agrees
+ * on, and a named type this file declares are read. A named type another file
+ * declares is not: its property types are stored on its own row, which the
+ * cross-file placement reads (D320).
+ */
+function literalCallbackTypes(parameter: SyntaxNode, argument: SyntaxNode, file: FileDeclarations): [number, readonly (string | null)[]][] {
+  const annotation = findChildByType(parameter, 'type_annotation');
+  const written = annotation === null ? undefined : typesIn(annotation)[0];
+  if (written === undefined) return [];
+  const declared = objectPropertiesOf(written, (name) => file.properties.get(name) ?? null);
+  if (declared.size === 0) return [];
+  const bound: [number, readonly (string | null)[]][] = [];
+  for (const property of nodeNamedChildren(argument)) {
+    if (nodeType(property) !== 'pair') continue;
+    const key = property.childForFieldName('key')?.text;
+    const value = property.childForFieldName('value');
+    const types = key === undefined ? undefined : declared.get(key);
+    if (types !== undefined && value !== null && isFunctionValue(value)) bound.push([value.id, types]);
+  }
+  return bound;
+}
+
+/**
+ * The parameter types a `.then` callback takes from its receiver, or null:
+ * `p.then((t) => …)` makes its first parameter the value a `Promise<X>`
+ * annotation holds (P). `catch`'s callback is given the rejection reason and
+ * `finally`'s nothing, so neither is read here, and a receiver with no written
+ * `Promise<X>` — a call result, a local — says nothing.
+ */
+function promiseCallbackTypes(
+  env: LocalTypeEnvironment,
+  site: CallSite,
+  parsed: ParsedCallee,
+  names: ScopeNames,
+): readonly (string | null)[] | null {
+  const { receiver, method } = parsed;
+  if (receiver === null || method !== 'then' || parsed.element === true || parsed.constructed !== undefined || parsed.through !== undefined) return null;
+  const root = receiver.split('.')[0] ?? receiver;
+  if (site.ownThis && root === 'this') return null;
+  if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+  const value = env.promiseValueOf(receiver);
+  return value === null ? null : [value.type];
+}
+
+/**
+ * The parameters of the nested functions `node` is written inside, outermost
+ * first, up to the scope's own body or parameter list. The scope's parameters
+ * the walk already reads through {@link ScopeNames}.
+ *
+ * A callback deferred to another file is walked again from the callback alone,
+ * so the parameters of the functions around it are not in the walk any more.
+ * They are still in scope for every call inside it — `progress` in
+ * `const report = (progress: Progress) => subscribe((s) => progress.report(s))`
+ * — and dropping them lost calls that agreed before the cross-file halves.
+ * The scope's own parameters are deliberately left out: they are read as the
+ * file's declarations are, which is what resolves a destructured parameter's
+ * members (`{ launch }: Options`) where seeding it as a bare null name would
+ * hide them.
+ */
+function enclosingParams(node: SyntaxNode, bodyNode: SyntaxNode, paramsNode: SyntaxNode | null): Map<string, string | null> {
+  const scopes: SyntaxNode[] = [];
+  for (let n = node.parent; n !== null; n = n.parent) {
+    if (n === paramsNode) break;
+    if (NESTED_FUNCTION_TYPES.has(nodeType(n))) scopes.push(n);
+    // A field initializer can itself be a function, with parameters of its own.
+    if (n === bodyNode) break;
+  }
+  const declared = new Map<string, string | null>();
+  for (const scope of scopes.reverse()) for (const [name, type] of declaredParams(scope)) declared.set(name, type);
+  return declared;
+}
+
+/**
+ * `sites` with the calls a callback parameter changed read again: those inside
+ * a function the call passes, which the first walk read without what the
+ * declaration says for them.
+ *
+ * A same-file binding walks the whole scope again, because the binding is in
+ * the scope's own map. A binding from another file touches only the function
+ * that was passed, and only that function's body is walked: a whole-scope walk
+ * would resolve every call in the scope twice, and a scope that registers one
+ * callback can hold hundreds of calls that say nothing about it.
+ */
+function sitesWithCallbacks(
+  sites: readonly CallSite[],
+  bodyNode: SyntaxNode,
+  paramsNode: SyntaxNode | null,
+  bindings: CallbackBindings,
+): readonly CallSite[] {
+  if (bindings.bound.size > 0) return collectCallSites(bodyNode, paramsNode, bindings.bound, deferredInfo(bindings.deferred));
+  if (bindings.deferred.size === 0) return sites;
+  const passed = [...bindings.deferred.values()];
+  // A callback inside another was read by the walk of the one around it.
+  const outermost = passed.filter(({ node }) => !passed.some(({ node: other }) => other.id !== node.id && other.startIndex <= node.startIndex && node.endIndex <= other.endIndex));
+  const inside = (site: CallSite, node: SyntaxNode): boolean => node.startIndex <= site.call.startIndex && site.call.endIndex <= node.endIndex;
+  const read: CallSite[] = sites.filter((site) => !outermost.some(({ node }) => inside(site, node)));
+  for (const { node } of outermost) read.push(...collectCallSites(node, null, new Map(), deferredInfo(bindings.deferred), enclosingParams(node, bodyNode, paramsNode)));
+  return read.sort((a, b) => a.call.startIndex - b.call.startIndex);
+}
+
+/** The deferred bindings by the node of the function each names. */
+function deferredInfo(deferred: CallbackBindings['deferred']): ReadonlyMap<number, Omit<CallbackParameter, 'index'>> {
+  return new Map([...deferred].map(([id, { passed }]) => [id, passed]));
+}
+
+/** What a call's function-valued arguments take from the declaration they are passed to. */
+interface CallbackBindings {
+  /** The parameters each function is given, for a declaration in the same file. */
+  readonly bound: ReadonlyMap<number, readonly (string | null)[]>;
+  /** Where each function is passed, for a declaration in another file, by the node of that function. */
+  readonly deferred: ReadonlyMap<number, { readonly node: SyntaxNode; readonly passed: Omit<CallbackParameter, 'index'> }>;
+}
+
 /** The parameters in a parameter list: name to annotated type, or null. */
 function paramsIn(list: SyntaxNode): Map<string, string | null> {
   const declared = new Map<string, string | null>();
@@ -3506,14 +4505,15 @@ const DEFAULTED_PATTERN_TYPES = new Set(['assignment_pattern', 'object_assignmen
 
 /**
  * Every name a binding pattern binds (`x`, `{ a, b: c }`, `[d, ...e]`). A
- * default value (`{ a = make() }`) is an expression, and no name in it is
- * bound.
+ * default value (`{ a = make() }`) and a computed key (`{ [key]: a }`) are
+ * expressions, and no name in them is bound.
  */
 function namesBoundBy(pattern: SyntaxNode): string[] {
   const bound: string[] = [];
   const visit = (node: SyntaxNode): void => {
     const nt = nodeType(node);
     if (nt === 'identifier' || nt === 'shorthand_property_identifier_pattern') bound.push(node.text);
+    if (nt === 'computed_property_name') return;
     if (DEFAULTED_PATTERN_TYPES.has(nt)) {
       const left = node.childForFieldName('left');
       if (left !== null) visit(left);
@@ -3537,6 +4537,8 @@ interface ResolvedCall {
   readonly importModule?: string;
   /** The members read between the receiver `callee` begins with and its method. */
   readonly through?: readonly ChainStep[];
+  /** The receiver is a parameter of a function passed as an argument, type unknown here (R-25). */
+  readonly callback?: CallbackParameter;
 }
 
 /** The rules whose receiver is a value or a class with members a chain can go on from. */
@@ -3547,6 +4549,7 @@ const CHAIN_ROOT_RESOLUTIONS: ReadonlySet<CallerResolution> = new Set<CallerReso
   'new_expression',
   'static_method',
   'return_type',
+  'cast_type',
 ]);
 
 /**
@@ -3563,6 +4566,18 @@ function resolveCallSite(
   depth = 0,
 ): ResolvedCall | null {
   const { through } = parsed;
+  // `ns.member…m()`: a chain whose head is a namespace import starts at a name
+  // the module exports — a class for a static method, a constant for a value —
+  // and the call is on it (R-24). A first step that is called or awaited is the
+  // module's function, and a chain from what it returns is not read.
+  if (through !== undefined && through.length > 0 && parsed.receiver !== null && parsed.returned !== true && parsed.constructed === undefined && parsed.element !== true) {
+    const module = namespaceReceiver(env, site, parsed.receiver, names);
+    const [first] = through;
+    if (module !== undefined && first !== undefined && first.called !== true && first.awaited !== true) {
+      const rest = through.slice(1).map((step) => withArgumentsRead(env, site, step, names, depth));
+      return { callee: `${first.member}.${parsed.method}`, resolution: 'static_method', importModule: module, ...(rest.length === 0 ? {} : { through: rest }) };
+    }
+  }
   if (through !== undefined) {
     const literal = literalRootOf(site, parsed, through, names);
     if (literal !== null) return resolveThroughLiteral(env, site, parsed.method, literal, names, depth);
@@ -3571,8 +4586,8 @@ function resolveCallSite(
   if (through === undefined) {
     // `this.f.m()` where the class has no binding for `f` (it inherits the
     // field, or `this` is what a `this` parameter says): `f` read as a member
-    // of what `this` is.
-    const thisField = direct === null && parsed.receiver !== null ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
+    // of what `this` is. An element of a field is not that member (R-27).
+    const thisField = direct === null && parsed.receiver !== null && parsed.element !== true ? /^this\.([^.]+)$/.exec(parsed.receiver) : null;
     const field = thisField?.[1];
     if (field === undefined) return direct;
     // The class's own field, set from a call and saying no type, is what the call returns.
@@ -3582,8 +4597,11 @@ function resolveCallSite(
     return fromSource ?? resolveCallSite(env, site, { receiver: 'this', method: parsed.method, through: [{ member: field }] }, names);
   }
   // A chain goes on from one class placed by the file's own evidence: not
-  // from a module (`ns.a.m()`) and not from a union.
-  if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR)) return null;
+  // from a module (`ns.a.m()`), not from a union, and not from a parameter of
+  // a function passed as an argument — what the first call returns is another
+  // file's to say, and `em.createQueryBuilder().update(…)` is not a call of
+  // `update` on `em`'s class (R-25).
+  if (direct === null || !CHAIN_ROOT_RESOLUTIONS.has(direct.resolution) || direct.callee.includes(UNION_SEPARATOR) || direct.callback !== undefined) return null;
   // The receiver may be a constant that was itself set from a chain.
   return { ...direct, through: [...(direct.through ?? []), ...through.map((step) => withArgumentsRead(env, site, step, names, depth))] };
 }
@@ -3624,13 +4642,31 @@ const MAX_LOCAL_SOURCES = 4;
 function resolveLocalSource(env: LocalTypeEnvironment, site: CallSite, source: LocalSource, method: string, names: ScopeNames, depth: number): ResolvedCall | null {
   if (depth >= MAX_LOCAL_SOURCES) return null;
   const value = unwrapValue(source.value);
+  // `const x = e as C`: the declaration states the constant's type, so the
+  // call is on a `C` however `e` was typed (R-21). `as any` and a cast to a
+  // union, an anonymous type or a primitive state no class to read.
+  const cast = castTypeName(value);
+  if (cast !== null) {
+    const through = source.path.map((member) => ({ member }));
+    return { callee: `${cast}.${method}`, resolution: 'cast_type', ...(through.length === 0 ? {} : { through }) };
+  }
   const t = nodeType(value);
   const parsed = t === 'identifier' || t === 'this' ? { receiver: value.text, method } : parseReceiver(value, method);
   if (parsed === null) return null;
   const root = parsed.receiver?.split('.')[0];
   if (root !== undefined && root !== 'this' && !isSameDeclaration(names, root, source.value, site.call)) return null;
+  // A `this` in the initializer is the one written where the constant is
+  // declared, not the one at the call: `const that = this` in a method and
+  // `that.m()` in a function of its own `this` is the method's class (R-20).
+  // A declaration inside such a function takes that function's `this`, which
+  // says nothing, and still resolves to no edge.
+  const at = root === 'this' ? { ...site, ownThis: source.ownThis } : site;
+  // A for-of name is one element of what the loop runs over, when that is a
+  // receiver whose element type is written (R-27).
+  const isElement = source.element === true && parsed.returned !== true && parsed.constructed === undefined && parsed.through === undefined;
+  const withElement = isElement ? { ...parsed, element: true as const } : parsed;
   const through = [...(parsed.through ?? []), ...source.path.map((member) => ({ member }))];
-  return resolveCallSite(env, site, { ...parsed, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
+  return resolveCallSite(env, at, { ...withElement, ...(through.length === 0 ? {} : { through }) }, names, false, depth + 1);
 }
 
 /**
@@ -3672,6 +4708,19 @@ function isSameDeclaration(names: ScopeNames, name: string, a: SyntaxNode, b: Sy
   return atA.scope.startIndex === atB.scope.startIndex && atA.scope.endIndex === atB.scope.endIndex;
 }
 
+/**
+ * The module an `import * as` bound `receiver`, when the name is that import
+ * where it is written at `at`: not a local, a nested function's parameter, or
+ * the scope's own parameter, and not `this` in a function of its own.
+ */
+function namespaceReceiver(env: LocalTypeEnvironment, site: CallSite, receiver: string, names: ScopeNames, at: SyntaxNode = site.call): string | undefined {
+  const root = receiver.split('.')[0] ?? receiver;
+  if (receiver !== root) return undefined;
+  if (site.ownThis && root === 'this') return undefined;
+  const isShadowed = visibleDeclaration(names.declarations, root, at) !== null || site.nestedParams.has(root) || names.ownParams.has(root);
+  return isShadowed ? undefined : env.namespaceModule(root);
+}
+
 /** `resolveCallSite` for the receiver as the existing rules read it, before any chain. */
 function resolveReceiver(
   env: LocalTypeEnvironment,
@@ -3682,8 +4731,18 @@ function resolveReceiver(
   depth = 0,
 ): ResolvedCall | null {
   const { receiver, method } = parsed;
-  if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names);
+  if (parsed.constructed !== undefined) return methodOfConstructed(parsed.constructed, method, names, env, site);
   if (receiver === null) return resolveName(env, method, site.call, names);
+  // `a[i].m()` and `for (const x of xs) x.m()`: a call on the element type the
+  // array's annotation writes (R-27). A local or a nested function's parameter
+  // of that name is not the binding, and `this` inside a nested function is
+  // that function's.
+  if (parsed.element === true) {
+    const root = receiver.split('.')[0] ?? receiver;
+    if (site.ownThis && root === 'this') return null;
+    if (visibleDeclaration(names.declarations, root, site.call) !== null || site.nestedParams.has(root)) return null;
+    return env.resolveElementCall(receiver, method);
+  }
 
   const root = receiver.split('.')[0] ?? receiver;
   if (site.ownThis && (root === 'this' || root === 'super')) return null;
@@ -3691,8 +4750,7 @@ function resolveReceiver(
   // `ns.f()` and `new ns.C()` through `import * as ns` name `f` and `C` of the
   // module, as a named import of them would. A local or a parameter called
   // `ns` is not the namespace.
-  const isShadowed = declared !== null || site.nestedParams.has(root) || names.ownParams.has(root);
-  const namespaceModule = receiver === root && !isShadowed ? env.namespaceModule(root) : undefined;
+  const namespaceModule = namespaceReceiver(env, site, receiver, names);
   if (namespaceModule !== undefined) return { callee: method, resolution: 'import', importModule: namespaceModule };
   // `new a.B()` is read through a namespace and through nothing else: the
   // rules below are for a method called on `a`, which `B` is not.
@@ -3704,16 +4762,20 @@ function resolveReceiver(
     if (declared.imported !== null) {
       return { callee: `${declared.imported.exported}.${method}`, resolution: 'static_method', importModule: declared.imported.module };
     }
-    if (declared.constructed !== null) return methodOfConstructed(declared.constructed, method, names);
+    if (declared.constructed !== null) return methodOfConstructed(declared.constructed, method, names, env, site);
     // `(await t).m()` is not read through a constant: what `await` gives is
     // not what the constant holds when that has a `then` (D185).
     return declared.from === undefined || isOnAnAwaited(site.call) ? null : resolveLocalSource(env, site, declared.from, method, names, depth);
   }
   if (site.nestedParams.has(root)) {
     const type = site.nestedParams.get(root) ?? null;
-    return type === null || receiver !== root
-      ? null
-      : { callee: `${type}.${method}`, resolution: 'parameter_type' };
+    if (type === null) {
+      // A parameter whose type the declaration of another file writes: the
+      // call is placed from that file's row when the edge is stored (R-25).
+      const callback = receiver === root ? site.callbackParameters.get(root) : undefined;
+      return callback === undefined ? null : { callee: `${root}.${method}`, resolution: 'parameter_type', callback };
+    }
+    return receiver !== root ? null : { callee: `${type}.${method}`, resolution: 'parameter_type' };
   }
   // A name destructured in the scope's own parameter list is a member of what
   // the parameter is annotated with.
@@ -3733,9 +4795,15 @@ function resolveReceiver(
  * `method` of the class a `new` constructed. The class is the name as the
  * `new` reads it, which a local or a parameter can be (D123). A name the file
  * does not know is kept: whether it is a class is settled when the edge is
- * stored.
+ * stored. One named through `import * as ns` is placed in the namespace's
+ * module (R-24).
  */
-function methodOfConstructed({ className, at }: Construction, method: string, names: ScopeNames): ResolvedCall | null {
+function methodOfConstructed(construction: Construction, method: string, names: ScopeNames, env: LocalTypeEnvironment, site: CallSite): ResolvedCall | null {
+  const { className, at, qualifier } = construction;
+  if (qualifier !== undefined) {
+    const module = namespaceReceiver(env, site, qualifier, names, at);
+    return module === undefined ? null : { callee: `${className}.${method}`, resolution: 'new_expression', importModule: module };
+  }
   const classDeclared = visibleDeclaration(names.declarations, className, at);
   if (classDeclared !== null && classDeclared.imported !== null) {
     return { callee: `${classDeclared.imported.exported}.${method}`, resolution: 'new_expression', importModule: classDeclared.imported.module };
@@ -3769,6 +4837,8 @@ interface ParsedCallee {
   readonly through?: readonly ParsedStep[];
   /** The receiver is a function, called: `through` begins with what it returns. */
   readonly returned?: true;
+  /** The call is on an element of `receiver`, which is an array (`a[i].m()`, R-27). */
+  readonly element?: true;
 }
 
 /** A step of a chain as it is written, before the names in its call are read. */
@@ -3887,7 +4957,7 @@ function isInAFieldInitializer(node: SyntaxNode): boolean {
  * receiver `a` for `new a.B()`, and null for anything else.
  */
 function parseConstructed(expr: SyntaxNode): ParsedCallee | null {
-  const ctor = expr.childForFieldName('constructor') ?? expr.namedChildren[0] ?? null;
+  const ctor = expr.childForFieldName('constructor') ?? nodeNamedChildren(expr)[0] ?? null;
   if (ctor === null) return null;
   if (nodeType(ctor) === 'identifier') return { receiver: null, method: ctor.text };
   if (nodeType(ctor) !== 'member_expression') return null;
@@ -3899,12 +4969,12 @@ function parseConstructed(expr: SyntaxNode): ParsedCallee | null {
 
 /** Extract `{ receiver, method }` from a call expression, or null if unhandled. */
 function parseCallee(call: SyntaxNode): ParsedCallee | null {
-  const written = call.childForFieldName('function') ?? call.namedChildren[0] ?? null;
+  const written = call.childForFieldName('function') ?? nodeNamedChildren(call)[0] ?? null;
   if (written === null) return null;
   // tree-sitter-typescript 0.23.2 reads `await f<T>(x)` as `(await f)<T>(x)`,
   // so the function of the call is the await expression (D103). A written
   // `(await f)(x)` is a parenthesized expression and does not come here.
-  const fn = nodeType(written) === 'await_expression' ? (written.namedChildren[0] ?? null) : written;
+  const fn = nodeType(written) === 'await_expression' ? (nodeNamedChildren(written)[0] ?? null) : written;
   if (fn === null) return null;
 
   if (nodeType(fn) === 'identifier') {
@@ -3922,7 +4992,7 @@ function parseCallee(call: SyntaxNode): ParsedCallee | null {
 /** `method` called on the expression `objectNode`, as `parseCallee` reads what is before the dot. */
 function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | null {
   // `new X().m()` and `(new X()).m()`: the receiver has no name, and is an `X`.
-  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' && !isJsDocCast(objectNode) ? (objectNode.namedChildren[0] ?? null) : objectNode);
+  const constructed = constructionIn(nodeType(objectNode) === 'parenthesized_expression' && !isJsDocCast(objectNode) ? (nodeNamedChildren(objectNode)[0] ?? null) : objectNode);
   if (constructed !== null) return { receiver: null, method, constructed };
   const receiver = receiverString(objectNode);
   if (receiver !== null) return { receiver, method };
@@ -3937,7 +5007,7 @@ function parseReceiver(objectNode: SyntaxNode, method: string): ParsedCallee | n
 function unwrapValue(node: SyntaxNode): SyntaxNode {
   const t = nodeType(node);
   if (isJsDocCast(node)) return node;
-  const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? node.namedChildren[0] : undefined;
+  const inner = t === 'parenthesized_expression' || t === 'non_null_expression' ? nodeNamedChildren(node)[0] : undefined;
   return inner === undefined ? node : unwrapValue(inner);
 }
 
@@ -3960,6 +5030,26 @@ const JSDOC_CAST = /@(?:type|satisfies)\b/;
  * it before the statement). Any comment with the tag counts, and the type it
  * names is not read: no edge is better than one to the class of `a`.
  */
+/**
+ * The name a TypeScript cast states, for `const x = e as C` (R-21): the type
+ * node the grammar writes last, when it is a single identifier that names
+ * something. `as any`, `as unknown`, a primitive and a union state no one class,
+ * and a qualified `ns.C` is a namespace rule rather than this one.
+ */
+function castTypeName(node: SyntaxNode): string | null {
+  if (nodeType(node) !== 'as_expression') return null;
+  const type = nodeNamedChildren(node)[nodeNamedChildren(node).length - 1];
+  if (type === undefined || nodeType(type) !== 'type_identifier') return null;
+  // A type parameter, or a type a block around declares, is not the file's of that name (D373).
+  return UNCASTABLE_TYPES.has(type.text) || instanceNameOf(type, false) === null ? null : type.text;
+}
+
+/** The names a cast to them says nothing about what the value is a member of. */
+const UNCASTABLE_TYPES: ReadonlySet<string> = new Set([
+  'any', 'unknown', 'never', 'string', 'number', 'boolean', 'object', 'symbol', 'bigint',
+  'void', 'undefined', 'null', 'Function', 'Object',
+]);
+
 function isJsDocCast(node: SyntaxNode): boolean {
   if (nodeType(node) !== 'parenthesized_expression' || !javaScriptTrees.has(node.tree)) return false;
   let at: SyntaxNode = node;
@@ -3984,7 +5074,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
     let called = false;
     let written: readonly (SyntaxNode | null)[] | null = null;
     if (nodeType(node) === 'await_expression') {
-      const inner = node.namedChildren[0];
+      const inner = nodeNamedChildren(node)[0];
       if (inner === undefined) return null;
       awaited = true;
       node = unwrapValue(inner);
@@ -3999,7 +5089,7 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
         const closing = closingParenthesisIn(node, objectNode);
         if (closing !== null && closing !== node.parent) return null;
         awaited = closing !== null;
-        fn = fn.namedChildren[0] ?? null;
+        fn = nodeNamedChildren(fn)[0] ?? null;
       }
       if (fn === null) return null;
       called = true;
@@ -4022,11 +5112,22 @@ function parseChain(objectNode: SyntaxNode, method: string): ParsedCallee | null
     through.unshift({ member: property.text, ...(called ? { called: true as const } : {}), ...(awaited ? { awaited: true as const } : {}), ...(written === null ? {} : { written }) });
     current = unwrapValue(object);
   }
+  // `a[i].m()`: the receiver is an element of what `a` is, and the members
+  // read above the subscript are the chain that follows it (R-27).
+  const element = elementReceiverOf(current);
+  if (element !== null) return { receiver: element, method, element: true, ...(through.length === 0 ? {} : { through }) };
   if (through.length === 0) return null;
   const constructed = constructionIn(current);
   if (constructed !== null) return { receiver: null, method, constructed, through };
   const t = nodeType(current);
   return t === 'identifier' || t === 'this' ? { receiver: current.text, method, through } : null;
+}
+
+/** The array a subscript reads an element of (`a` in `a[i]`), as a receiver string. */
+function elementReceiverOf(node: SyntaxNode): string | null {
+  if (nodeType(node) !== 'subscript_expression') return null;
+  const object = node.childForFieldName('object');
+  return object === null ? null : receiverString(object);
 }
 
 /** The nearest parenthesized expression around `node` that is `within` or inside it, or null. */
@@ -4048,9 +5149,9 @@ function closingParenthesisIn(node: SyntaxNode, within: SyntaxNode): SyntaxNode 
  */
 function unwrapAwaitedReceiver(node: SyntaxNode): SyntaxNode {
   if (nodeType(node) !== 'parenthesized_expression') return node;
-  const inner = node.namedChildren[0];
+  const inner = nodeNamedChildren(node)[0];
   if (inner === undefined || nodeType(inner) !== 'await_expression') return node;
-  const awaited = inner.namedChildren[0];
+  const awaited = nodeNamedChildren(inner)[0];
   return awaited ?? node;
 }
 
@@ -4157,6 +5258,45 @@ function annotationTypeName(node: SyntaxNode): string | null {
 /** `annotationTypeName` for the annotation itself, which a return type is too. */
 function instanceNameIn(annotation: SyntaxNode | null, readsConstraint = true): string | null {
   return instanceNameOf(annotation === null ? undefined : typesIn(annotation)[0], readsConstraint);
+}
+
+/**
+ * The element of an array type written `T[]`, `readonly T[]`, `Array<T>` or
+ * `ReadonlyArray<T>`, when `T` names one class: what `a[i]` and a for-of
+ * variable over `a` are (R-27). A union or a nested array names no one class,
+ * and a primitive or a type parameter names nothing a file declares.
+ */
+function elementTypeOf(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  return elementNameOf(typesIn(annotation)[0]);
+}
+
+function elementNameOf(written: SyntaxNode | undefined): string | null {
+  if (written === undefined) return null;
+  const t = nodeType(written);
+  if (t === 'readonly_type') return elementNameOf(typesIn(written)[0]);
+  if (t === 'array_type') return instanceNameOf(typesIn(written)[0], false);
+  if (t !== 'generic_type') return null;
+  const name = written.childForFieldName('name')?.text;
+  const args = written.childForFieldName('type_arguments');
+  if (name === undefined || args === null || (name !== 'Array' && name !== 'ReadonlyArray')) return null;
+  const only = typesIn(args);
+  return only.length === 1 ? instanceNameOf(only[0], false) : null;
+}
+
+/**
+ * The one class a `Promise<X>` annotation holds, which `.then`'s callback is
+ * given, or null (P). A promise of a union, of an array or of nothing names no
+ * one class, and a file that declares or imports its own `Promise` is read by
+ * that declaration instead (`promisedBy` answers null).
+ */
+function promiseValueOf(annotation: SyntaxNode | null): string | null {
+  if (annotation === null || nodeType(annotation) !== 'type_annotation') return null;
+  const written = typesIn(annotation)[0];
+  const value = written === undefined ? null : promisedBy(written);
+  if (value === null) return null;
+  const name = instanceNameOf(value, false);
+  return name === null || name.includes(UNION_SEPARATOR) ? null : name;
 }
 
 /** `instanceNameIn` for the type itself. */
@@ -4608,7 +5748,10 @@ function emitMemberTypes(ownerName: string, ownerLine: number, bodyNode: SyntaxN
       const annotation = findChildByType(member, 'type_annotation');
       if (annotation !== null) push(name, declaredTypeIn(annotation), { isStatic, isCall: false });
       else {
-        const made = constructionIn(member.childForFieldName('value'))?.className ?? null;
+        // `new ns.X()` names a class of another module, which a member type
+        // stored by name cannot say, so it says nothing (R-24).
+        const construction = constructionIn(member.childForFieldName('value'));
+        const made = construction !== null && construction.qualifier === undefined ? construction.className : null;
         push(name, made === null ? null : { name: made, awaited: false, more: [] }, { isStatic, isCall: false, constructed: true });
       }
     } else if (mt === 'method_definition' && name?.text === 'constructor') {
@@ -4910,17 +6053,10 @@ function emitModuleAugmentations(topLevel: readonly SyntaxNode[], edges: EdgeRec
 /**
  * Extract all identifier tokens from chunk content for `identifier_fts`.
  * Returns a whitespace-separated, deduplicated list of identifier strings.
- * Uses a word-boundary regex — sufficient for the unicode61 tokeniser's
- * identifier-boundary separators.
+ * The unicode61 tokeniser takes `$` for a separator, so `a$` is found as `a`.
  */
 export function extractIdentifiers(content: string): string {
-  const re = /\b[A-Za-z_$][A-Za-z0-9_$]*\b/g;
-  const seen = new Set<string>();
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) {
-    seen.add(m[0]);
-  }
-  return [...seen].join(' ');
+  return [...new Set(identifiersIn(content))].join(' ');
 }
 
 /**

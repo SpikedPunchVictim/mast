@@ -1,0 +1,17 @@
+seed copy                    2029 ms  cpu 516
+first run                   35364 ms  cpu 20939
+{"i":251,"s":13706,"rm":4772,"pend":1706,"phase":{"walk":4839,"parse":1621,"write":23209,"edges":5463,"finalise":174}}
+walk                          340 ms  cpu 735
+walk                          192 ms  cpu 601
+walk                          201 ms  cpu 567
+measureFreshness              305 ms  cpu 643
+measureFreshness              268 ms  cpu 665
+measureFreshness              310 ms  cpu 683
+no-op run                    1375 ms  cpu 1094
+beforeQuery                   402 ms  cpu 814
+mast_search                   926 ms  cpu 675
+beforeQuery                   744 ms  cpu 1520
+mast_search                    89 ms  cpu 82
+beforeQuery                   363 ms  cpu 678
+mast_search                    73 ms  cpu 67
+ 1:31  up 20 days, 15:31, 2 users, load averages: 13.28 11.52 12.39

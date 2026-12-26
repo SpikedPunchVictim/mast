@@ -23,7 +23,10 @@ dot directories.
 **Inferred from code, not run:** watch mode disagreed with the walker. chokidar was given
 only `exclude_patterns` and the state directory to ignore, so it watched every dot
 directory, `.git` included, and `shouldWatchPath` accepted `.history/x.ts`. Each such
-event queued an incremental run that then walked none of those files.
+event queued an incremental run that then walked none of those files. *(2026-10-17: the
+disagreement is structurally gone — one `WatchPathFilter` built from config now feeds both the
+events and the walk, ADR 023 — but the rules it settled are the ones that filter still
+carries.)*
 
 ## Options weighed
 
@@ -96,7 +99,9 @@ re-run by the author.
   a link inside a named directory still queues an index run that walks nothing. That
   mismatch predates this ADR for ordinary directories; naming `.claude`, where linked
   skill directories are common, makes it likelier. `mast walk` reports an entry that is
-  itself a link; it does not detect links further down.
+  itself a link; it does not detect links further down. *(2026-10-17: no longer true of
+  either side — the watch does not follow links and neither does the recovery walk, and both
+  skip them before asking the scope rules, ADR 023 stage 3 and D160.)*
 - `skill`, `setup` and `hook claude search` exit 0 without mentioning a rejected entry
   (reported by the second review, not re-run).
 - **A malformed value in `<state_dir>/config.json`** (a string where an array belongs)

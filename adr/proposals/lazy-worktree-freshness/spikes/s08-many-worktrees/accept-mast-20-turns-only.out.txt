@@ -1,0 +1,15 @@
+home status 216 ms {"rssMb":176,"cpu":"0:01.10","openFiles":44,"sqlite":5,"fsevents":0,"kqueues":3}
+error 11 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t11/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+error 12 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t12/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+error 15 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t15/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+error 17 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t17/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+error 18 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t18/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+error 19 the index in /private/tmp/claude-501/s/991572212638/scratchpad/wt/m21/t19/.mast was copied from the main checkout and is still being compared with the files of this worktree. Ask again in a moment. If
+first question in each of 20 worktrees 10 commits back: median 8308 ms, max 28106 ms; 0 said the index was behind; 6 errors
+same question again, nothing changed: median 1230 ms, max 6035 ms
+after one edited file: median 1083 ms, max 2974 ms; wrong answers: 0 of 40
+all 20 at once: 2863 ms, errors 0
+idle, 10 s apart {"rssMb":35,"cpu":"2:02.19","openFiles":77,"sqlite":38,"fsevents":0,"kqueues":3} {"rssMb":35,"cpu":"2:02.20","openFiles":77,"sqlite":38,"fsevents":0,"kqueues":3}
+foreign root: root: /usr is not a checkout of the repository at /private/tmp/claude-501/s/991572212638/scratchpad/c/mastrepo. This ser
+SQLITE_BUSY in the log: false | worktrees listed: 20
+ 1:59  up 20 days, 15:59, 2 users, load averages: 33.15 27.86 23.18

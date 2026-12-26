@@ -1,0 +1,98 @@
+{
+  "check": "benchmark",
+  "name": "vscode",
+  "commit": "f02500e8909 2026-12-22",
+  "ran_at": "2026-12-26T19:24:58.381Z",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 12,
+    "memory_gb": 16,
+    "platform": "darwin",
+    "node": "v24.18.0",
+    "load_at_start": 5.4921875,
+    "load_at_end": 7.05810546875
+  },
+  "size": {
+    "code_files": 11508,
+    "markdown_files": 278,
+    "code_lines": 3627506,
+    "chunks": 239241,
+    "symbols": 189274,
+    "call_links": 356880,
+    "links": 500654,
+    "imports": 128838,
+    "index_mb": 1121
+  },
+  "full_index": {
+    "n": 1,
+    "median": 121782,
+    "p95": 121782,
+    "max": 121782,
+    "peak_mb": 1784
+  },
+  "incremental_no_change": {
+    "n": 3,
+    "median": 531,
+    "p95": 794,
+    "max": 794
+  },
+  "server_first_answer_ms": 973,
+  "answers": {
+    "search by name": {
+      "n": 50,
+      "median": 315,
+      "p95": 609,
+      "max": 1243,
+      "tokens_returned": 658515,
+      "tokens_whole_files": 6395474
+    },
+    "search by words": {
+      "n": 50,
+      "median": 330,
+      "p95": 555,
+      "max": 764,
+      "tokens_returned": 195438,
+      "tokens_whole_files": 9098321
+    },
+    "signature": {
+      "n": 50,
+      "median": 156,
+      "p95": 266,
+      "max": 351,
+      "tokens_returned": 13616,
+      "tokens_whole_files": 1169152
+    },
+    "callers": {
+      "n": 50,
+      "median": 150,
+      "p95": 221,
+      "max": 380,
+      "tokens_returned": 18906,
+      "tokens_whole_files": 2717391
+    },
+    "exports": {
+      "n": 50,
+      "median": 157,
+      "p95": 312,
+      "max": 352,
+      "tokens_returned": 83353,
+      "tokens_whole_files": 1169152
+    },
+    "implementors": {
+      "n": 50,
+      "median": 141,
+      "p95": 185,
+      "max": 305,
+      "tokens_returned": 4179,
+      "tokens_whole_files": 159000
+    }
+  },
+  "after_one_edit": {
+    "n": 10,
+    "median": 528,
+    "p95": 1469,
+    "max": 1469,
+    "found": 10,
+    "false_unindexed": 0
+  }
+}

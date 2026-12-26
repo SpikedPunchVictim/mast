@@ -1,0 +1,6 @@
+# The guard where it was written (D160): inside isIgnoredPath, with an lstat per path. Built at c013733 + stage 3 commit 2. Fixture: symlink-fixture.sh, plus a link to a file and a link to a directory. It also holds one real .ts left by drive-links.mjs, which is not a link.
+readdir: linked isSymbolicLink=true isFile=false isDirectory=false
+readdir: src/linked-dir isSymbolicLink=true isFile=false isDirectory=false
+readdir: src/linkfile.ts isSymbolicLink=true isFile=false isDirectory=false
+nothing out of scope       -> linked, src/linked-dir, src/linkfile.ts, src/new1792278987619.ts, src/real.ts
+the caller excludes links  -> src/new1792278987619.ts, src/real.ts

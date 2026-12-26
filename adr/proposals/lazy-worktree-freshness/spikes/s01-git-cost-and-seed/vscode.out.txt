@@ -1,0 +1,20 @@
+# $T/c/vscode-new  tracked 21743
+Q1 mast walk             11786 files median 128.6 ms, max 134.2 (n=5)
+Q1 git rev-parse HEAD^{tree} median 15.7 ms, max 17.1 (n=5)
+Q1 git status -uall      median 188.7 ms, max 224.3 (n=5)
+Q1 git status -uno       median 39.1 ms, max 42.2 (n=5)
+Q2 walked by mast, not tracked by git 0 []
+Q3 worktree add 3.34 s, behind 50
+Q3 full index of main (contended) 772.93 s rc 0 files: 11786 indexed, 0 skipped  chunks: +239241 -0  duration: 772209ms
+Q3 full index of worktree (contended) 775.80 s rc 0 files: 11786 indexed, 0 skipped  chunks: +239178 -0  duration: 774998ms
+Q3 clone + restamp 2.02 s; restamped 11678 changed paths 209
+Q3 catch-up 471.00 s rc 0 files: 108 indexed, 11678 skipped  chunks: +8606 -8669  duration: 470263ms  re_resolved: 2992
+Q3 state size 1.3G
+Q3 no-op incremental 1.21 s files: 0 indexed, 11786 skipped  chunks: +0 -0  duration: 564ms
+Q3 graph: seeded 1669273 lines, full 1669273; missing 2 extra 2
+    edge|POTENTIAL_CALL|parameter_type|src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.ts:AgentHostMcpServerLogRegistry.record@1466|src/vs/base/common/observableInternal/base.ts:IO
+    identifier_fts|src/vs/workbench/contrib/chat/browser/widget/input/chatInputPickerActionItem.ts|f747aeb77b0a56896452f7bea7096376972fa7ae81d686be3726f75b0e35a2e5|return primaryButton secondaryButton export function trackCh
+    edge|POTENTIAL_CALL|parameter_type|src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts:McpServerRequestHandler.constructor@165|src/vs/base/common/observableInternal/base.ts:IObservableWithChange.read@65|207|co
+    identifier_fts|src/vs/workbench/contrib/chat/browser/widget/input/chatInputPickerActionItem.ts|f747aeb77b0a56896452f7bea7096376972fa7ae81d686be3726f75b0e35a2e5|return primaryButton secondaryButton export function trackCh
+Q1 worktree status -uall, 1 dirty median 823.9 ms, max 850.0 (n=5)
+Q3 incremental after 1 edit 4.14 s files: 1 indexed, 11785 skipped  chunks: +13 -12  duration: 3372ms

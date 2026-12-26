@@ -1,0 +1,14 @@
+0 files lost a stored type, 0 of them waiting
+right  was off by 1  broke 0  1 files  2418 ms + walk 2407 ms  types put back 0 in 0 ms  extensions/git/src/actionButton.ts|ActionButton.constructor
+right  was off by 1  broke 0  17 files  8584 ms + walk 1576 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.detach
+right  was off by 1  broke 0  1 files  809 ms + walk 1808 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.getGlobalConfig
+right  was off by 1  broke 0  1 files  730 ms + walk 1843 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.resetKeep
+right  was off by 23  broke 0  237 files  35673 ms + walk 1638 ms  types put back 0 in 0 ms  src/vs/base/browser/keyboardEvent.ts|IKeyboardEvent.preventDefault
+right  was off by 1  broke 0  23 files  3753 ms + walk 1588 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/list/listView.ts|ListView.getScrollTop
+right  was off by 16  broke 0  17 files  3042 ms + walk 2359 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/list/listWidget.ts|List.getFocusedElements
+right  was off by 40  broke 0  211 files  43370 ms + walk 1468 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/list/listWidget.ts|List.splice
+right  was off by 2  broke 0  8 files  1512 ms + walk 1553 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/tree/abstractTree.ts|AbstractTree.focusPreviousPage
+right  was off by 2  broke 0  36 files  7820 ms + walk 1637 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/tree/abstractTree.ts|AbstractTree.onKeyDown
+right  was off by 24  broke 0  125 files  20449 ms + walk 1716 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/tree/asyncDataTree.ts|AsyncDataTree.expand
+right  was off by 4  broke 0  73 files  19487 ms + walk 2057 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/tree/asyncDataTree.ts|AsyncDataTree.onDidChangeFocus
+12 of 12 right, 0 links broken (1104 symbols had a wrong link, 90 picked); time without the walk: median 7820 ms, max 43370 ms

@@ -94,7 +94,7 @@ function headingPart(path: string, scan: MarkdownScan, heading: string): PartRes
   if (found.kind === 'ambiguous') {
     return {
       ok: false,
-      error: `heading is ambiguous; ${disambiguationHint(found.candidates)}`,
+      error: `heading is ambiguous; ${disambiguationHint(scan, found.candidates)}`,
       candidates: found.candidates.map((h) => `${String(h.line)}-${String(h.subtreeEnd)} ${headingPathOf(path, h)}`),
     };
   }
@@ -109,15 +109,24 @@ function linePart(path: string, scan: MarkdownScan, startLine: number, endLine: 
   return { ok: true, relativePath: path, text: renderLineRange(path, scan, startLine, endLine) };
 }
 
-/** Name a candidate by its nearest ancestor, or point at line ranges when even that repeats. */
-function disambiguationHint(candidates: readonly MarkdownHeading[]): string {
+/** Name a candidate by its nearest ancestor, or point at line ranges when that path does not name it alone. */
+function disambiguationHint(scan: MarkdownScan, candidates: readonly MarkdownHeading[]): string {
   const [first] = candidates;
   const parent = first?.ancestors.at(-1);
-  // Siblings under one parent share this path, so suggesting it would just come back ambiguous (D237).
-  const isUnique = candidates.filter((h) => h.text === first?.text && h.ancestors.at(-1) === parent).length === 1;
-  return first !== undefined && parent !== undefined && isUnique
-    ? `name it with an ancestor, e.g. "${parent} > ${first.text}"`
-    : 'ask by start_line and end_line from the candidates';
+  if (first !== undefined && parent !== undefined) {
+    const path = `${parent} > ${first.text}`;
+    // The hint is a promise about what `findHeading` resolves, so ask it rather
+    // than assume it. Siblings under one parent share this path (D237); the path
+    // can be the request that was just ambiguous, because it is also another
+    // heading's whole text (D255); and an ancestor whose own text holds `>`
+    // cannot be spelled in a path at all (D255). A line holds one heading, so
+    // the line is the candidate's identity here.
+    const again = findHeading(scan, path);
+    if (again.kind === 'found' && again.heading.line === first.line) {
+      return `name it with an ancestor, e.g. "${path}"`;
+    }
+  }
+  return 'ask by start_line and end_line from the candidates';
 }
 
 /** The request's own fields, without any it left out (exactOptionalPropertyTypes). */

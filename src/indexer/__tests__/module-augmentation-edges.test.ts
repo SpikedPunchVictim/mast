@@ -137,4 +137,63 @@ export function use(m: Maker): void { m.make().run(); }
     await expectStoredEdges(dir, [], ['POTENTIAL_CALL']);
     await expectGraphEqualsFullIndex(dir);
   });
+
+  // D354: the block is in a file no later run reads again, so the run that adds or
+  // deletes the file it names has to find it by what the block says.
+  const BASE = 'export class Base { run(): void {} }\n';
+  const BOX = `import { Base } from './base.js';\nexport class Box extends Base {}\n`;
+  const useOf = (module: string): string => `import { Box } from '${module}';\nexport function go(b: Box): void { b.run(); }\n`;
+  const augmentationOf = (module: string): string => `export {};\ndeclare module '${module}' { interface Box { run(): void } }\n`;
+  const ALIASES = JSON.stringify({ compilerOptions: { paths: { '@app/*': ['./src/*'] } } });
+
+  it.each<{ readonly name: string; readonly files: Record<string, string>; readonly add: Record<string, string>; readonly remove: readonly string[] }>([
+    {
+      name: 'the file it names is added',
+      files: { 'src/base.ts': BASE, 'src/aug.ts': augmentationOf('./box.js'), 'src/use.ts': useOf('./box.js') },
+      add: { 'src/box.ts': BOX },
+      remove: [],
+    },
+    {
+      name: 'the file it names through an alias is added',
+      files: { 'tsconfig.json': ALIASES, 'src/base.ts': BASE, 'src/aug.ts': augmentationOf('@app/box'), 'src/use.ts': useOf('@app/box') },
+      add: { 'src/box.ts': BOX },
+      remove: [],
+    },
+    {
+      name: 'the file it names is deleted and a folder of that name stands in',
+      files: {
+        'src/base.ts': BASE,
+        'src/box.ts': 'export class Other {}\n',
+        'src/box/index.ts': BOX.replace('./base', '../base'),
+        'src/aug.ts': augmentationOf('./box'),
+        'src/use.ts': useOf('./box'),
+      },
+      add: {},
+      remove: ['src/box.ts'],
+    },
+    {
+      name: 'one of two blocks for the same class leads to a file only now',
+      files: {
+        'src/base.ts': BASE,
+        'src/aug.ts': `${augmentationOf('./box.js')}declare module './crate.js' { interface Box { run(): void } }\n`,
+        'src/use.ts': useOf('./crate.js'),
+      },
+      add: { 'src/crate.ts': BOX },
+      remove: [],
+    },
+  ])('is known for one when $name, and no longer when that is undone (D354)', async ({ files, add, remove }) => {
+    writeFiles(dir, files);
+    await indexFull(dir);
+
+    writeFiles(dir, add);
+    for (const path of remove) rmSync(join(dir, path));
+    await indexIncremental(dir);
+    await expectStoredEdges(dir, [], ['POTENTIAL_CALL']);
+    await expectGraphEqualsFullIndex(dir);
+
+    for (const path of Object.keys(add)) rmSync(join(dir, path));
+    writeFiles(dir, Object.fromEntries(remove.map((path) => [path, files[path] ?? ''])));
+    await indexIncremental(dir);
+    await expectGraphEqualsFullIndex(dir);
+  });
 });

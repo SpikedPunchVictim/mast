@@ -31,7 +31,7 @@ function readJournal(name) {
 /**
  * The scored run set: last write per key wins, a `void` removes the key.
  *
- * This is `e1-verify-score.mjs:29-36`'s selection rule, reproduced because that scorer does
+ * This is `e1-verify-score.mjs`'s selection rule, reproduced because that scorer does
  * the fold inline in `main()`. A plain `type === 'run'` filter is NOT equivalent — it admits
  * superseded duplicates and runs that were later voided, which is how `FINDINGS.md` §1 records
  * a naive filter returning 32 rows where `e1-fts-score.mjs` scores 30.

@@ -1,6 +1,6 @@
 # Adversarial review — M2 DECISION MEMO (Fable agent, 2026-08-04) — commissioned per §6 methodological rules; verdict SURVIVES-WITH-REQUIRED-CHANGES
 
-# ADVERSARIAL REVIEW — M2 DECISION MEMO (IMPLEMENTATION_PLAN.md:3879–4048)
+# ADVERSARIAL REVIEW — M2 DECISION MEMO (IMPLEMENTATION_PLAN.md–4048)
 
 All line numbers: `packages/mast/IMPLEMENTATION_PLAN.md` unless marked `HANDOFF` (= `packages/mast/HANDOFF_Q1.md`).
 

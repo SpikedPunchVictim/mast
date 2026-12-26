@@ -1,0 +1,6 @@
+no repair time: 13453 ms, 251 indexed, 1748 waiting, phases {"walk":684,"parse":3957,"write":4946,"edges":3746,"finalise":116}
+links still wrong: 1013 missing, 0 extra, in 413 files, onto 501 symbols; found by name 1012, NOT found 1
+   missing waiting=false packages/cli/src/modules/instance-ai/instance-ai.service.ts|InstanceAiService.getCheckpointRunPolicy|packages/@n8n/instance-ai/src/tracing/trace-replay.ts|IdRemapper.remapOutput|POTENTIAL_CALL
+reading the 1748 waiting files: 563 ms (after the check above had read some)
+every symbol called from another file (10519): waiting files to resolve first  p50 1  p90 27  p99 497  max 1748
+symbols with a wrong link (501): waiting files to resolve first  p50 2  p90 16  p99 463  max 635

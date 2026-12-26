@@ -30,10 +30,10 @@ From `eval/results/q1-reserve-decomp.json` (gate blocks at lines 92-93, 310-311,
 | kluster-anti | 28 | 128 | 280 | **45.7%** (128/280) | 26.1% (recorded) |
 | nest-external | 20 | 4 | 200 | 2.0% (4/200) | 4.0% (recorded) |
 
-The prose in `adr/proposals/retrieval-q1/PLAN-EXCERPT.md:850-853` ("D 26.1% vs L 45.7% (128/280
+The prose in `adr/proposals/retrieval-q1/PLAN-EXCERPT.md` ("D 26.1% vs L 45.7% (128/280
 slots); nest D 4% vs L 2%") agrees with the JSON for the two rows it quotes.
 
-What these numbers are: the pre-registered "doc-magnet" prediction (`PLAN-EXCERPT.md:748`) was that
+What these numbers are: the pre-registered "doc-magnet" prediction (`PLAN-EXCERPT.md`) was that
 decomposition would over-return doc chunks. It was **falsified, inverted** (`:850`): the shipped
 trigram arm returned more docs than decomposition.
 
@@ -42,8 +42,8 @@ What they are not:
 - Not the shipped pipeline. Arm L has no ranker D, and the queries are not agent queries. The
   anti set is "worded to defeat trigram FTS" (`eval/q1-final.mjs`, set table), so it is the
   worst case for FTS and the 45.7% is an upper-end figure for prose-like queries.
-- Over-representation, derived: `PLAN-EXCERPT.md:639` gives 9,420 of 10,943 kluster chunks with
-  an `identifier_fts` row. Docs have none (`markdown.ts:79`, `identifierRows: []`; `FINDINGS.md`
+- Over-representation, derived: `PLAN-EXCERPT.md` gives 9,420 of 10,943 kluster chunks with
+  an `identifier_fts` row. Docs have none (`markdown.ts`, `identifierRows: []`; `FINDINGS.md`
   1.4 measures the identity on 3 databases). So docs are about 1,523/10,943 = **13.9%** of the
   kluster corpus (inferred for kluster, from that identity) yet **45.7%** of arm-L slots on the anti set.
 - No relevance was judged for the docs. Whether a doc in the window was useful is unrecorded.
@@ -52,15 +52,15 @@ What they are not:
 
 `eval/results/ab-runs/search-log.jsonl` has 147 rows (Q1/OUTCOME: 69 lexical, 78 hybrid; pre-ranker-D,
 pre-vector-deletion, kluster `ab-state`, tasks whose text came from indexed `.md`). Every row records
-`excluded_docs` and the pre-exclusion `ranked_keys` (written at `eval/ab-search.mjs:112-116`).
+`excluded_docs` and the pre-exclusion `ranked_keys` (written at `eval/ab-search.mjs`).
 
 `grep -rn excluded_docs` over `eval/ eval-suite/ adr/ docs/ FINDINGS.md src/` returns only the writer,
-`eval/ab-search.mjs:116`. **No scorer reads it, and it is not in `FINDINGS.md` section 1.**
+`eval/ab-search.mjs`. **No scorer reads it, and it is not in `FINDINGS.md` section 1.**
 
 Recomputed from the log:
 
 - 1,653 doc chunks of 6,765 ranked pool slots = **24.4%**. The pool is `limit*5` (25-60, mostly 50),
-  per `ab-search.mjs:84`.
+  per `ab-search.mjs`.
 - Top-10 window: keys in the first 10 `ranked_keys` that are absent from `kept_keys` = 380 of 1,470
   slots = **25.9%**; 122 of 147 calls had at least one. Lexical arm 33.8% (233/690), hybrid arm
   18.8% (147/780).
@@ -73,13 +73,13 @@ Recomputed from the log:
   after doc exclusion (`returned < 10`).
 
 The 147 queries are real subagent queries. The same shard records that **0 of 147** reused the task's
-prose wording (`PLAN-EXCERPT.md:1501`; `vector-store-deletion/PLAN-EXCERPT.md` Gap 1.2): agents
+prose wording (`PLAN-EXCERPT.md`; `vector-store-deletion/PLAN-EXCERPT.md` Gap 1.2): agents
 rewrite into code tokens.
 
 ### 1.3 Corpus doc share - measured
 
-- vscode (Q1/SCALE): 1,026 of 138,440 chunks, **0.74%** (`retrieval-q1/PLAN-EXCERPT.md:1845`, quoted).
-- n8n (the E1 ladder): identifier-row ratio 0.9446-0.9568 (`FINDINGS.md:346`), so markdown is
+- vscode (Q1/SCALE): 1,026 of 138,440 chunks, **0.74%** (`retrieval-q1/PLAN-EXCERPT.md`, quoted).
+- n8n (the E1 ladder): identifier-row ratio 0.9446-0.9568 (`FINDINGS.md`), so markdown is
   **4.3%-5.5%** of chunks (1 minus the ratio, derived; the identity is measured on 3 databases only).
 - This repo, current `.mast/graph.db` (read-only sqlite, 2026-10-14; `mast_status` reports it not
   fresh, `freshness_cause: index_version`, 91 stale paths, 88 of them deleted fixtures): 316 files,
@@ -116,10 +116,10 @@ the queries also wrote the ADRs, so doc vocabulary leaks into the queries.
 - Whether doc chunks help any question. No gold set has a doc target except `eval/gold-set.json` q19
   (1 of 28 queries; `:176-188`); `gold-set-normal-r2.json`, `gold-set-nest.json`, `ab-tasks.json` and
   `declex-queries.json` have zero `.md` targets (grep count of `file_path ... .md`).
-- The Gap 5 bet. `vector-store-deletion/PLAN-EXCERPT.md:150-158` says "No Q1 stratum measured doc
+- The Gap 5 bet. `vector-store-deletion/PLAN-EXCERPT.md` says "No Q1 stratum measured doc
   retrieval - in either direction" and "current doc-query traffic is unmeasured". ADR 003
   lists it as re-entry criterion 2 ("a product shift making prose-first retrieval load-bearing").
-  `eval/results/m2-memo-review.md:59` made the same point. Nothing since has closed it.
+  `eval/results/m2-memo-review.md` made the same point. Nothing since has closed it.
 
 ---
 
@@ -128,24 +128,24 @@ the queries also wrote the ADRs, so doc vocabulary leaks into the queries.
 All **inferred from code** unless marked.
 
 1. **Doc chunks are ordinary `chunk_fts` rows.** `chunk_fts(content, symbol_name UNINDEXED,
-   chunk_id UNINDEXED, file_path UNINDEXED)`, trigram tokenizer (`src/graph/db.ts:586-592`). There is
+   chunk_id UNINDEXED, file_path UNINDEXED)`, trigram tokenizer (`src/graph/db.ts`). There is
    no `chunk_type` term in the ranking and no length prior beyond FTS5 `bm25()`.
-2. **The query is an OR of every token of 3+ characters** (`src/search/fts.ts:257-260`), so a
+2. **The query is an OR of every token of 3+ characters** (`src/search/fts.ts`), so a
    prose query also ORs `how`, `does`, `the`, `work`. Prose chunks are long (mean 2,771 chars here
    vs 738 for code, section 1.3) and cover more of an OR-query's terms. Which effect dominates
    (BM25 length normalisation or coverage) is **unmeasured**; section 1.1 shows the net is
    corpus- and query-dependent (2% to 45.7%).
 3. **Ranker D almost never fires on a doc.** It compares `LOWER(symbol_name)` to a symbol-shaped
-   token, or a `.token` suffix (`src/search/declex.ts:132`). A doc's `symbol_name` is
-   `file.md > A > B` (`markdown.ts:143`), which contains spaces and `>`, so the full match cannot
+   token, or a `.token` suffix (`src/search/declex.ts`). A doc's `symbol_name` is
+   `file.md > A > B` (`markdown.ts`), which contains spaces and `>`, so the full match cannot
    happen. The suffix match can: a preamble chunk is named `README.md`, so the token `MD` reaches
    it. A read-only count on this index finds about 88 of 1,155 doc chunks whose name ends in
    `.<token>`, 86 of them preambles (SQLite string-trick query, **approximate, not independently
    verified**). An eligible token needs an uppercase letter, `_`, `$` or letter-digit adjacency
-   (`declex.ts:61-68`), so `md` does not qualify but `MD` does.
+   (`declex.ts`), so `md` does not qualify but `MD` does.
 4. **RRF structurally favours declarations for symbol-shaped queries.** A doc is in the FTS list
    only; a declaration named in the query is in both lists. The best FTS-only chunk scores
-   1/61 = 0.01639 (`fused.ts:175`, `rrfScore`); a declaration at D rank 1 and FTS rank 5 scores
+   1/61 = 0.01639 (`fused.ts`, `rrfScore`); a declaration at D rank 1 and FTS rank 5 scores
    1/61 + 1/65 = 0.03178. So prose cannot outrank an exactly-named declaration (arithmetic;
    **inferred** for the shipped config). It can outrank code that is **not** a declaration of the
    named symbol: a call site, a `block` chunk, a body that mentions the name, or the second
@@ -156,23 +156,23 @@ All **inferred from code** unless marked.
    query, a declaration of a symbol called `work` anchors via D (if the token is eligible) while the
    explaining section ranks only on FTS. Not measured in either direction.
 6. **Query-time controls differ in kind.**
-   - `language` (`'markdown'` allowed, `mcp/tools/search.ts:19`) and `file_pattern` are
-     **pre-filters** inside both rankers' candidate pools (`fused.ts:106-112`, `scope.ts`).
-   - `chunk_type` (`'doc'` allowed, `search.ts:21`) is a **post-filter** applied after the pool is cut
-     to `candidateLimit = limit*4` (`fused.ts:130,182,248`). `chunk_type: 'doc'` therefore returns up
+   - `language` (`'markdown'` allowed, `mcp/tools/search.ts`) and `file_pattern` are
+     **pre-filters** inside both rankers' candidate pools (`fused.ts`, `scope.ts`).
+   - `chunk_type` (`'doc'` allowed, `search.ts`) is a **post-filter** applied after the pool is cut
+     to `candidateLimit = limit*4` (`fused.ts,182,248`). `chunk_type: 'doc'` therefore returns up
      to 40 pool candidates minus the code ones, and can return fewer than `limit` docs even when
      many exist. `language: 'markdown'` is the correct doc-only query.
    - `only_exported: true` excludes docs by construction (`is_exported: false`,
-     `markdown.ts:246`; spec section 10.1).
+     `markdown.ts`; spec section 10.1).
    - There is no way to say "code only" except `language` (one language at a time) or `file_pattern`.
-7. **Heading-path naming is not searchable.** `symbol_name` (the heading path, `markdown.ts:143`) is
+7. **Heading-path naming is not searchable.** `symbol_name` (the heading path, `markdown.ts`) is
    `UNINDEXED` in `chunk_fts`. The only heading text FTS sees is the section's own heading line,
    which is the first line of its content. Ancestors and the file name are display only, and reachable
    by ranker D only through the near-impossible matches in item 3. So question (c) in the brief is,
    on today's code, a question about **presentation**, not retrieval. Measuring a retrieval effect
    needs an index variant that writes the path into `content` or a second column, which is a design
    change and needs its own proposal.
-8. **A stale comment.** `markdown.ts:45` still says "docs participate in search via chunk_fts + vectors
+8. **A stale comment.** `markdown.ts` still says "docs participate in search via chunk_fts + vectors
    only"; vectors were deleted at `1522ef1`. The brief quoted this line. Harmless, but a
    comment asserting a property that is gone (defect-ledger standing rule).
 
@@ -182,7 +182,7 @@ All **inferred from code** unless marked.
 
 | | question | matters for how agents use mast? | cost to answer |
 |---|---|---|---|
-| (a) | Do doc chunks displace code results for code-token queries? | **Yes.** `CLAUDE.md` and `assets/skill.md:14-17` tell agents to query with code tokens. Section 1.4 shows docs filling about half of unscoped result slots on a docs-heavy repo, and agents scoping around it. Cost is slots and tokens, not just rank. | Low: needs no relevance judgments if the target is a code symbol. |
+| (a) | Do doc chunks displace code results for code-token queries? | **Yes.** `CLAUDE.md` and `assets/skill.md` tell agents to query with code tokens. Section 1.4 shows docs filling about half of unscoped result slots on a docs-heavy repo, and agents scoping around it. Cost is slots and tokens, not just rank. | Low: needs no relevance judgments if the target is a code symbol. |
 | (a') | Token cost of doc results (a doc chunk can run to `chunk_split_threshold` = 100 lines) | Yes, and `tokens_returned` is already in `metrics`. | Very low; mostly free from existing telemetry. |
 | (b) | Can a natural-language "how does X work" query find the right doc section? | **Unknown, probably secondary.** 0/147 agent queries were prose (section 1.2); 12/12 here were token bags; one used `language: markdown` deliberately. It matters if docs become a product surface (the Gap 5 trigger). | High: needs a prose query set and section-level relevance. |
 | (c) | Does heading-path naming help? | **Not measurable on today's code** (section 2.7). | Needs a code change first. |
@@ -204,16 +204,16 @@ down-weight, a hint in the tool description, or nothing). (b) bears on Gap 5 / r
   built to avoid self-retrieval; but vscode is 0.74% docs, so on its own it cannot show crowding);
   (iii) new queries generated from declarations in the docs-heavy corpora, using the existing
   derivation rules and leakage exclusions of `declex-build-queries.mjs`.
-- **Relevance.** The target declaration, as in Q1: mechanical, no judge. `ab-score.mjs:3-7` records why
+- **Relevance.** The target declaration, as in Q1: mechanical, no judge. `ab-score.mjs` records why
   mechanical grading was chosen over a blind grader.
 - **Arms.** Paired, same queries, same index: (all chunks) vs (`language` = the code language). Both are
   pre-filters, so the code-only arm gets a full candidate budget. Using a post-hoc filter of the
   all-chunks list would reproduce what `ab-search.mjs` did (over-fetch `limit*5`, then drop
   docs) and does not test displacement. Call `fusedSearch` directly with
-  `declaration_exact_ranker: true`: `fused.ts:26-38` says the function-level default is OFF, so a
+  `declaration_exact_ranker: true`: `fused.ts` says the function-level default is OFF, so a
   harness that omits it silently measures BM25 only.
 - **Metrics.** Primary: window membership of the target in top-10 (recall@10), paired, per query;
-  the Q1 program used NDCG@10 and recall@10 (`q1-final.mjs:33-51`, copyable, pure). Secondary: doc
+  the Q1 program used NDCG@10 and recall@10 (`q1-final.mjs`, copyable, pure). Secondary: doc
   share of top-10, `tokens_returned`. Name the estimator and the clustering (queries cluster by
   corpus and by target file); `eval/e1-stats.mjs` has CR1 and wild-cluster bootstrap.
   ADR 010 section 6 applies: size the bar from the noise of the **decision rule**, not the statistic,
@@ -226,7 +226,7 @@ down-weight, a hint in the tool description, or nothing). (b) bears on Gap 5 / r
 
 - **Queries.** The hard part. The Q1 program voided its first run because queries were harvested
   verbatim from documents in the corpus: arm L returned the source document as its sole hit for all
-  15 normal queries and scored 0.0000 (`retrieval-q1/PLAN-EXCERPT.md:146-190`). Three gold sets each
+  15 normal queries and scored 0.0000 (`retrieval-q1/PLAN-EXCERPT.md`). Three gold sets each
   encoded their own answer (ADR 010 context). For doc search this risk is acute because query and target
   are the same kind of text. Options, weakest to strongest on leakage:
   - Derive questions from each section's own prose: leaks by construction. Reject.
@@ -263,8 +263,8 @@ down-weight, a hint in the tool description, or nothing). (b) bears on Gap 5 / r
 
 | piece | state at HEAD |
 |---|---|
-| `fusedSearch` (`dist/search/fused.js`) | Present and shipped. The right entry point; no reimplementation, so no self-check against a copy is needed (contrast `q1-reserve-decomp.mjs:217-223`). |
-| NDCG and recall functions (`q1-final.mjs:33-51`, `q1-reserve-decomp.mjs:48-65`) | Pure, copyable. |
+| `fusedSearch` (`dist/search/fused.js`) | Present and shipped. The right entry point; no reimplementation, so no self-check against a copy is needed (contrast `q1-reserve-decomp.mjs`). |
+| NDCG and recall functions (`q1-final.mjs`, `q1-reserve-decomp.mjs`) | Pure, copyable. |
 | `e1-stats.mjs` (CR1, wild-cluster bootstrap), `e1-schedule.mjs` (`median`) | Present, shared; changing them affects every experiment (`ranker-d/EVAL.md`). |
 | `declex-queries.json`, `declex-build-queries.mjs` | Reusable for code-token queries; vscode-based. |
 | `ab-search.mjs`, `ab-rank-check.mjs` | **Not runnable at HEAD.** They import `dist/store/lance.js` and `dist/search/hybrid.js`; `dist/store/` has only `sqliteChunkStore.*` and `dist/search/` has no `hybrid.js` (checked by `ls`). The instruments are frozen at tag `mast-pre-vector-delete`. |
@@ -295,7 +295,7 @@ Main risks:
 2. **Instrument encodes its answer.** Three prior gold sets did. Deriving queries from the thing being
    scored is the repeat offender.
 3. **The harness measures the wrong configuration.** `declaration_exact_ranker` defaults OFF in
-   `fusedSearch` (`fused.ts:26-38`); the config layer turns it on. Also never open `graph.db`
+   `fusedSearch` (`fused.ts`); the config layer turns it on. Also never open `graph.db`
    with `immutable=1` (ADR 010, section 8) and run from the repo root.
 4. **Representativeness.** This repo's docs are 71% of its text and written by the same agents that
    query it. The 12-call telemetry is one repo, two sessions. A result on mast alone says little
@@ -344,7 +344,7 @@ Done for this note; a real registration must repeat it.
   name-based and coarse (its own caveat), and I grepped `excluded_docs` across `eval/`, `eval-suite/`,
   `adr/`, `docs/`, `FINDINGS.md` and `src/`; only the writer hits.
 - **Section 3 (dead hypotheses).** Read. No entry concerns doc chunks. The one doc-related refutation,
-  "doc-magnet prediction FALSIFIED, inverted", is in `retrieval-q1/PLAN-EXCERPT.md:850` and is **not**
+  "doc-magnet prediction FALSIFIED, inverted", is in `retrieval-q1/PLAN-EXCERPT.md` and is **not**
   in `FINDINGS.md` (grep for `magnet`: no hit). Per `CLAUDE.md`, a refuted hypothesis belongs in
   section 3.
 - **Section 4 (closed).** Q4, harvest-as-verdict-source, Q1/SCALE, IDFUSE, DECLEX and the vector deletion
@@ -362,7 +362,7 @@ Done for this note; a real registration must repeat it.
 - Whether the "1,893 `.md` files" figure belongs to this repo at any commit. I counted 126 tracked,
   120 indexed, 9,151 excluded under `integration/results/`.
 - The doc-chunk count in the Q1/OUTCOME `ab-state` beyond "187 indexed `.md` files"
-  (`retrieval-q1/PLAN-EXCERPT.md:1289`, quoted, not recomputed; the state is not reopened here). I also
+  (`retrieval-q1/PLAN-EXCERPT.md`, quoted, not recomputed; the state is not reopened here). I also
   did not check that the 187 figure agrees with the 14,464-chunk total.
 - Whether the 24.4% / 25.9% figures in section 1.2 would hold on non-leaky tasks: the tasks were
   built from `.md` text, and I cannot separate the leakage effect from ordinary crowding.

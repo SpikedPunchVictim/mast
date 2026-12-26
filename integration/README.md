@@ -137,7 +137,7 @@ Three step keys cover it:
 
 | step | does |
 |---|---|
-| `{ serve: { args: [...], waitForWatcher } }` | Opens ONE long-lived `mast serve`. Every later `mcpCall` routes through it until it is closed. `args` is passed verbatim and nothing is defaulted — including `--no-watch`, so a scenario testing the watcher can leave it on. `waitForWatcher: true` blocks until the server reports its watcher ready. |
+| `{ serve: { args: [...], waitForWatcher } }` | Opens ONE long-lived `mast serve`. Every later `mcpCall` routes through it until it is closed. `args` is passed verbatim and nothing is defaulted, so a scenario testing the watcher passes `--watch`. `waitForWatcher: true` blocks until the server reports its watcher ready. |
 | `{ serveStop: {} }` | Closes it. The runner also closes any open session in a `finally`, so a scenario that throws cannot leak a watcher-holding process into the next working copy. |
 | `retry: { timeoutMs, intervalMs }` | On an `mcpCall`, polls its `expect` to a deadline. |
 | `timeoutMs` | On a `run`, raises that command's cap above the 5-minute default. Rejected anywhere else, because a cap nothing reads is worse than no cap. |
@@ -161,9 +161,9 @@ record in `results.json` carries `capMs` beside `durationMs` for the same reason
 under a 300s cap and one at 290s read identically without it, and only one of them is about to
 start failing on somebody's CI box.
 
-`waitForWatcher` exists because `mast serve` accepts MCP calls *before* it is watching: chokidar's
-initial scan runs after the transport connects, and with `ignoreInitial: true` a file created
-inside that window is treated as pre-existing and fires no event at all. A scenario that mutates
+`waitForWatcher` exists because `mast serve` accepts MCP calls *before* it is watching: the
+subscription goes live after the transport connects and delivers only what changes from then on,
+so a file created inside that window fires no event at all. A scenario that mutates
 too early therefore tests nothing and reports FAIL — this one passed run alone and failed when it
 ran after the 26k-file n8n scenario, purely because the scan was slower under load (D061). It
 waits on the server's own readiness line, so the wait is as long as the scan takes and no longer,
@@ -173,7 +173,7 @@ Waiting on a log line is normally the wrong move (CLAUDE.md §5.6), and the exce
 exact: that line **is** the readiness contract for an out-of-process observer, because there is
 nothing else to observe. The literal lives in `lib/mcp-client.mjs`, not in scenarios.
 
-`retry` exists because a watcher's effect is asynchronous **by design** — chokidar debounces, the
+`retry` exists because a watcher's effect is asynchronous **by design** — the watcher debounces, the
 batch takes `structure.lock`, and the reindex takes as long as it takes. A fixed sleep would be
 either flaky or slow, and a sleep long enough to be safe would hide a watcher that had regressed
 to "eventually, after 30 seconds". Polling to a deadline states the real contract: *this becomes

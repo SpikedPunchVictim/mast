@@ -1,0 +1,13 @@
+# The shipped watcher at 4d2d651, on n8n. The ADR's chokidar column for this tree: 17,182 OS watches, 9.2 min to ready.
+{
+ "label": "n8n",
+ "library": "mast",
+ "root": "/Users/spikedpunchvictim/temp/enterprise-apps/n8n",
+ "tree_files": 32760,
+ "tree_dirs": 7154,
+ "fds_held": {
+  "REG": 1
+ },
+ "watched_paths_reported": 1,
+ "to_ready_ms": 1596
+}

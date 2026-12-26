@@ -26,13 +26,14 @@ import {
 const CALLER = (name: string): string =>
   `import { fn } from './barrel.js';\nexport function ${name}(): void { fn(); }\n`;
 const filesWith = (barrel: string): Record<string, string> => ({
-  'src/x.ts': `export function fn(): number { return 1; }\n`,
+  'src/x.ts': `class Base1 {}\nexport class Own extends Base1 {}\nexport function fn(): number { return 1; }\n`,
   'src/barrel.ts': barrel,
   'src/za.ts': CALLER('a'),
   'src/zb.ts': CALLER('b'),
   'src/zc.ts': CALLER('c'),
 });
-const X_EDITED = `export function fn(): number { return 2; }\n`;
+// A changed parent, which has every user of the file linked again, the barrel too.
+const X_EDITED = `class Base2 {}\nexport class Own extends Base2 {}\nexport function fn(): number { return 2; }\n`;
 
 // Both kinds of barrel: a star barrel loses its only row when the file behind
 // it is re-written, so it has to be recognised as a barrel before that.

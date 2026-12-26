@@ -1,0 +1,6 @@
+# The rule moved into the walk, read off the readdir Dirent (ADR 023 stage 3, commit 3). Fresh fixture, the same three links, and one real .ts left beside them by drive-links.mjs. Both arms now agree, and agree with 'mast index' -- which indexes 1 file on a fixture with no leftover.
+readdir: linked isSymbolicLink=true isFile=false isDirectory=false
+readdir: src/linked-dir isSymbolicLink=true isFile=false isDirectory=false
+readdir: src/linkfile.ts isSymbolicLink=true isFile=false isDirectory=false
+nothing out of scope       -> src/new1792279145320.ts, src/real.ts
+the caller excludes links  -> src/new1792279145320.ts, src/real.ts

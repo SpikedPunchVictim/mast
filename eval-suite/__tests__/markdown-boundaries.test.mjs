@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { referenceHeadingLines } from '../markdown-boundaries-lib.mjs';
-import { checkRoot, parseArgs, outPathOf, UsageError } from '../markdown-boundaries.mjs';
+import { checkRoot, exitCodeFor, parseArgs, outPathOf, UsageError } from '../markdown-boundaries.mjs';
 
 const SUITE = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -39,6 +39,14 @@ describe('referenceHeadingLines: headings and front matter', () => {
     expect(lines).toEqual([3]);
   });
 });
+
+
+/**
+ * A no-break space, written as an escape: the character itself is invisible in a source
+ * file, and `no-irregular-whitespace` refuses one. Which of the two follows a `#` is
+ * exactly what CommonMark's rule and a `\s` disagree about (D230).
+ */
+const NBSP = String.fromCharCode(0xa0);
 
 const at = (src, options) => referenceHeadingLines(src, 2, options);
 
@@ -94,6 +102,34 @@ describe('referenceHeadingLines: unclosed openers and the strict reading', () =>
   });
 });
 
+describe('referenceHeadingLines: HTML comments, which only the strict reading models', () => {
+  const COMMENTED = '# A\n\n<!--\n# not a heading\n-->\n\n# B\n';
+
+  // CommonMark's HTML block type 2: a line opening `<!--` runs to the first line holding
+  // `-->`, and no ATX heading starts inside it. The chunker reads one, measured 2026-10-15 —
+  // `COMMENTED` gives it `x.md > A | x.md > not a heading | x.md > B` — which is why the
+  // model is on the strict side, where CommonMark lives, and is reported rather than failed.
+  it('reads no heading inside an HTML comment', () => {
+    expect(at(COMMENTED, { strict: true })).toEqual([1, 7]);
+  });
+
+  it('reads the heading inside it by default, which is what the chunker reads', () => {
+    expect(at(COMMENTED)).toEqual([1, 4, 7]);
+  });
+
+  it('closes on a --> on the opener\'s own line, and the rest of that line is still the block', () => {
+    expect(at('# A\n\n<!-- # not a heading -->\n\n# B\n', { strict: true })).toEqual([1, 5]);
+  });
+
+  it('runs to the end of the file when the comment never closes', () => {
+    expect(at('# A\n\n<!--\n# not a heading\n', { strict: true })).toEqual([1]);
+  });
+
+  it('does not open a comment on a <!-- inside a fence', () => {
+    expect(at('# A\n\n```\n<!--\n```\n\n# B\n', { strict: true })).toEqual([1, 7]);
+  });
+});
+
 describe('referenceHeadingLines: line endings, byte-order mark, tabs', () => {
   it('reads fences in a file with CRLF line endings', () => {
     expect(at('# A\r\n\r\n```bash\r\n# inside\r\n```\r\n\r\n# B\r\n')).toEqual([1, 7]);
@@ -113,6 +149,36 @@ describe('referenceHeadingLines: line endings, byte-order mark, tabs', () => {
 
   it('does not take a fence line indented with a tab for a fence', () => {
     expect(at('# A\n\n\t```\n# H\n```\n\n# B\n')).toEqual([1, 4, 7]);
+  });
+});
+
+describe('referenceHeadingLines: which line is an ATX heading', () => {
+  // The reference read the chunker's own regex here, so it agreed with it line for line on
+  // every file of nine corpora and could not report a heading the chunker reads wrongly
+  // (D230). It now reads CommonMark's rule, and each case below is one the two disagreed on.
+  it('reads a heading indented by up to three spaces', () => {
+    expect(at('  ## Required Changes\n\nbody\n')).toEqual([1]);
+  });
+
+  it('reads no heading indented by four spaces, which is a code block', () => {
+    expect(at('    ## Not a heading\n')).toEqual([]);
+  });
+
+  it('reads a bare ## as a heading with no text', () => {
+    expect(at('# A\n\n##\n\nbody\n')).toEqual([1, 3]);
+  });
+
+  // `\s` is not CommonMark's whitespace, and the old reference's `\s+` made this a heading.
+  it('reads no heading where the # is followed by a no-break space', () => {
+    expect(at(`#${NBSP}A\n`)).toEqual([]);
+  });
+
+  it('reads a heading whose hashes are followed by a tab', () => {
+    expect(at('#\tA\n')).toEqual([1]);
+  });
+
+  it('reads no heading on an indented ## line inside a fence', () => {
+    expect(at('# A\n\n```\n  ## inside\n```\n')).toEqual([1]);
   });
 });
 
@@ -195,5 +261,21 @@ describe('outPathOf', () => {
 
   it('resolves a relative path against the working directory', () => {
     expect(outPathOf({ out: 'r.json', cwd: '/tmp/w' })).toBe('/tmp/w/r.json');
+  });
+});
+
+// D232: a root with no Markdown under it printed `0 md files, 0 differ` and exited
+// 0, so a check that had read nothing was indistinguishable from one that agreed.
+describe('exitCodeFor', () => {
+  it('fails a root with no Markdown file in it, which the check cannot have read', () => {
+    expect(exitCodeFor([{ files: 0, differ: [], strictOnly: [] }])).toBe(1);
+  });
+
+  it('passes a root whose two readings agree over files it did read', () => {
+    expect(exitCodeFor([{ files: 3, differ: [], strictOnly: [] }])).toBe(0);
+  });
+
+  it('fails a root whose readings differ', () => {
+    expect(exitCodeFor([{ files: 3, differ: [{ file: 'a.md' }], strictOnly: [] }])).toBe(1);
   });
 });

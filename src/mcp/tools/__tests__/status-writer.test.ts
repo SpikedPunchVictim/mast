@@ -12,6 +12,7 @@ import { runIndex } from '../../../indexer/index.js';
 import { openDatabase, type Db } from '../../../graph/db.js';
 import { SqliteChunkStore } from '../../../store/sqliteChunkStore.js';
 import { createFileWriterLease, WRITER_RECORD_FILE } from '../../../store/writer-lease.js';
+import { CLI_VERSION } from '../../../cli/version.js';
 import type { AppContext } from '../../context.js';
 import { registerStatusTool } from '../status.js';
 
@@ -32,7 +33,8 @@ function mockServer() {
   };
 }
 
-const RECORD = { started_at: '2026-10-14T09:00:00.000Z', mast_version: '0.5.0', schema_version: '1.4.0' };
+/** What a holder of this build records. Read from the manifest, so a version bump does not break it. */
+const RECORD = { started_at: '2026-10-14T09:00:00.000Z', mast_version: CLI_VERSION, schema_version: '1.4.0' };
 
 describe('mast_status reports the writer', () => {
   let dir: string;
@@ -81,14 +83,35 @@ describe('mast_status reports the writer', () => {
   it('reports this server as the writer when the recorded pid is this process', async () => {
     const result = await statusWithWriterFile(JSON.stringify({ pid: process.pid, ...RECORD }));
 
-    expect(result.writer).toEqual({ pid: process.pid, ...RECORD, is_this_server: true });
+    expect(result.writer).toEqual({ pid: process.pid, ...RECORD, is_this_server: true, runs_this_version: true });
   });
 
   it('reports another server as the writer, and not this one, when the recorded pid differs', async () => {
     const otherPid = process.pid + 1;
     const result = await statusWithWriterFile(JSON.stringify({ pid: otherPid, ...RECORD }));
 
-    expect(result.writer).toEqual({ pid: otherPid, ...RECORD, is_this_server: false });
+    expect(result.writer).toEqual({ pid: otherPid, ...RECORD, is_this_server: false, runs_this_version: true });
+  });
+
+  // The reason the two fields are separate. A writer running another build is
+  // not the same finding as a writer running another process, and it is the one
+  // that matters: D080's index churn was a server running old code at the
+  // current schema, where every version comparison in the tree agrees with
+  // itself. A pid alone cannot show it, and neither can `schema_version`.
+  it('reports a writer that runs a different build of mast', async () => {
+    const otherPid = process.pid + 1;
+    const result = await statusWithWriterFile(
+      JSON.stringify({ pid: otherPid, started_at: RECORD.started_at, mast_version: '0.0.1-old', schema_version: '1.4.0' }),
+    );
+
+    expect(result.writer).toEqual({
+      pid: otherPid,
+      started_at: RECORD.started_at,
+      mast_version: '0.0.1-old',
+      schema_version: '1.4.0',
+      is_this_server: false,
+      runs_this_version: false,
+    });
   });
 
   it('reports no writer when writer.json is malformed', async () => {

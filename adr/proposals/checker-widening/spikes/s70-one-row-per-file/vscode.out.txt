@@ -1,0 +1,11 @@
+agree     before 337659 after 350715 | of them top level 13056 | other callers: gone 0 new 0
+wrong     before 262 after 330 | of them top level 68 | other callers: gone 0 new 0
+lacks     before 26678 after 28209 | of them top level 2551 | other callers: gone 1020 new 0
+   gone e.g. extensions/copilot/src/extension/agents/vscode-node/githubOrgChatResourcesService.ts:IGitHubOrgChatResourcesService > extensions/copilot/src/util/vs/platform/instantiation/common/instantiation.ts:createDecorator
+extra     before 0 after 0 | of them top level 0 | other callers: gone 0 new 0
+unjudged  before 5635 after 5636 | of them top level 1 | other callers: gone 0 new 0
+wrong top level 68 extensions/vscode-colorize-perf-tests/test/colorize-fixtures/test-checker.ts:<top level> > extensions/vscode-colorize-perf-tests/test/colorize-fixtures/test-checker.ts:createAnonymousType
+lacking top level by callee: IConfigurationRegistry.registerConfiguration 121, IPath.join 59, ServicesAccessor.get 52, setTimeout 40, IEditorPaneRegistry.registerEditorPane 40, ContextKeyDefinedExpr.negate 39, IInstantiationService.createInstance 35, ICssStyle
+unjudged top e.g. [
+  'extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:<top level> > extensions/copilot/src/extension/typescriptContext/serverPlugin/src/common/typescripts.ts:ReferencedByVisitor.constructor'
+]

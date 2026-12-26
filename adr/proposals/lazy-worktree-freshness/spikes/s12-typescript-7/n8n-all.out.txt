@@ -1,0 +1,4 @@
+config errors []
+pairs in that file: before 61 after 61
+TypeScript 7 {"files":13384,"calls":280188,"answered":133221,"pairs":65224,"ms":{"start":10,"program":3170,"calls":26369,"edit: program":711,"edit: that file":249,"edit: every file":41550},"nodeRssMb":279,"nodePeakMb":795}
+peak memory of the process and its children: 2013 MB, exit 0

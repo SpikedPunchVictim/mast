@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { FILE_TOP_LEVEL } from '../../ast/types.js';
 import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -6,6 +7,7 @@ import { sql } from 'kysely';
 import { expect } from 'vitest';
 import { resolveConfig, type ResolvedConfig } from '../../store/config.js';
 import { openDatabase } from '../../graph/db.js';
+import { checkChunkSearchIndex } from '../../graph/__tests__/chunk-search-check.js';
 import { runIndex } from '../index.js';
 
 // ---------------------------------------------------------------------------
@@ -181,7 +183,18 @@ export async function expectStoredEdges(
   edgeTypes: readonly string[] = RESOLVED_EDGE_TYPES,
 ): Promise<void> {
   const dump = await dumpGraph(configFor(projectDir), { withResolution: false, edgeTypes });
-  expect(dump.edges).toEqual([...expected].sort());
+  expect(comparedEdges(dump.edges, expected)).toEqual([...expected].sort());
+}
+
+/**
+ * `stored` without the calls made from a file's top-level code, unless
+ * `expected` lists one. A fixture's `export const a = new A()` is a call of
+ * its own (R-15), and is there to give `a` a type: what those tests are about
+ * is who calls through it.
+ */
+export function comparedEdges(stored: readonly string[], expected: readonly string[]): readonly string[] {
+  const isTopLevel = (edge: string): boolean => edge.includes(`:${FILE_TOP_LEVEL} -> `);
+  return expected.some(isTopLevel) ? stored : stored.filter((edge) => !isTopLevel(edge));
 }
 
 /**
@@ -258,6 +271,14 @@ export interface StoredRowsDump {
   /** One line per chunk: place, type, names, export flag, a hash of its text. */
   readonly chunks: readonly string[];
   /**
+   * One line per chunk's FTS rows, what search reads: the chunk they index and a hash of
+   * the text. Keyed by the chunk and not by FTS5's rowid, which is a block the allocator
+   * hands out and moves between two indexes of one tree (measured 2026-10-15).
+   */
+  readonly chunkFts: readonly string[];
+  /** One line per chunk's identifier index row, what a potential match reads. */
+  readonly identifierFts: readonly string[];
+  /**
    * One line per edge row, with its call line and context, and the line of the row at each
    * end: two declarations of one name in a file are two rows (D121). Not a set: two calls are
    * two lines.
@@ -266,6 +287,7 @@ export interface StoredRowsDump {
   /** One line per file row: the schema version that wrote it (D142). */
   readonly fileMarks: readonly string[];
   /** One line per stored member type: the owner, the member, and the row of its type. */
+  readonly faces: readonly string[];
   readonly memberTypes: readonly string[];
   /** One line per row a file's chain walks read. */
   readonly chainReads: readonly string[];
@@ -275,7 +297,33 @@ export interface StoredRowsDump {
   readonly madeConstants: readonly string[];
   /** One line per constant set to a method bound to the value it was read from. */
   readonly boundConstants: readonly string[];
+  /** One line per module a file augments, and the name it adds there (D186). */
+  readonly moduleAugmentations: readonly string[];
 }
+
+/**
+ * The tables `dumpGraph` and `dumpStoredRows` between them read a line from. Every table of
+ * the schema is here or in `TABLES_WITHOUT_ROWS`.
+ */
+export const DUMPED_TABLES: readonly string[] = [
+  'files', 'symbols', 'edges', 're_export_files', 'imports',
+  'file_faces',
+  'reexport_aliases', 'star_reexport_unresolved', 'chunks', 'chunk_fts', 'identifier_fts',
+  'member_types', 'constant_types', 'made_constants', 'bound_constants',
+  'module_augmentations', 'chain_reads',
+];
+
+/** The tables of the schema neither dump reads a row from, and why each is left out. */
+export const TABLES_WITHOUT_ROWS: Readonly<Record<string, string>> = {
+  // `indexIncremental` leaves these for the repair pass, and `mast status` reports them.
+  // The T14 tests assert on the repair itself, so a row here is not a silent omission.
+  edge_repair_pending: 'read by the repair pass, which the T14 tests assert on',
+  // A tool call writes these, never an index run.
+  metrics: 'tool-call telemetry, which no index run writes',
+  metrics_daily: 'tool-call telemetry, which no index run writes',
+  // The `--checker` pass caches these, and the pass is off unless it is asked for.
+  checker_verdicts: 'the `--checker` pass cache, which no ordinary index run writes',
+};
 
 /**
  * The rows `dumpGraph` does not list (D134). Kept apart from it because its
@@ -315,6 +363,11 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
       chunks: chunkRows
         .map((c) => `${c.place} ${createHash('sha256').update(c.content).digest('hex').slice(0, 12)}`)
         .sort(),
+      chunkFts: await lines(sql<{ line: string }>`
+        SELECT file_path || ':' || chunk_id || ' ' || COALESCE(symbol_name, '') || ' ' || content AS line
+        FROM chunk_fts`),
+      identifierFts: await lines(sql<{ line: string }>`
+        SELECT file_path || ':' || chunk_id || ' ' || identifiers AS line FROM identifier_fts`),
       edgeRows: await lines(sql<{ line: string }>`
         SELECT e.edge_type || ' ' || ff.path || ':' || fs.name || '@' || fs.line ||
                ' -> ' || tf.path || ':' || ts.name || '@' || ts.line ||
@@ -326,6 +379,8 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
         WHERE COALESCE(e.resolution, '') != 'checker'`),
       fileMarks: await lines(sql<{ line: string }>`
         SELECT path || ' written by ' || COALESCE(written_by, 'another version') AS line FROM files`),
+      faces: await lines(sql<{ line: string }>`
+        SELECT f.path || ' shows ' || a.face AS line FROM file_faces a JOIN files f ON f.id = a.file_id`),
       memberTypes: await lines(MEMBER_TYPE_LINES),
       chainReads: await lines(sql<{ line: string }>`
         SELECT f.path || ' read ' || tf.path || ':' || ts.name || '@' || ts.line AS line
@@ -346,7 +401,23 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
                ' of ' || tf.path || ':' || ts.name || '@' || ts.line AS line
         FROM bound_constants c JOIN files f ON f.id = c.file_id
         JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
+      moduleAugmentations: await lines(sql<{ line: string }>`
+        SELECT f.path || ' augments ' || a.module || ' in ' || a.module_path || ' with ' || a.name AS line
+        FROM module_augmentations a JOIN files f ON f.id = a.file_id`),
     };
+  } finally {
+    await db.destroy();
+  }
+}
+
+/**
+ * The rows of `chunk_fts` read back from `chunks`, so the dump above cannot see
+ * one whose words are missing or left behind. FTS5's own comparison can.
+ */
+async function expectChunkSearchInStep(config: ResolvedConfig): Promise<void> {
+  const db = openDatabase(config.resolved_state_dir);
+  try {
+    await checkChunkSearchIndex(db);
   } finally {
     await db.destroy();
   }
@@ -369,9 +440,11 @@ export async function expectGraphEqualsFullIndex(
     const fresh = await dumpGraph(configFor(projectDir, freshStateDir), { withResolution: true });
     expect(stored).toEqual(fresh);
     const storedRows = await dumpStoredRows(configFor(projectDir));
+    await expectChunkSearchInStep(configFor(projectDir));
     const freshRows = await dumpStoredRows(configFor(projectDir, freshStateDir));
-    expect(options.withChunks ? storedRows : { ...storedRows, chunks: [] }).toEqual(
-      options.withChunks ? freshRows : { ...freshRows, chunks: [] },
+    const withoutChunks = (rows: StoredRowsDump): StoredRowsDump => ({ ...rows, chunks: [], chunkFts: [], identifierFts: [] });
+    expect(options.withChunks ? storedRows : withoutChunks(storedRows)).toEqual(
+      options.withChunks ? freshRows : withoutChunks(freshRows),
     );
   } finally {
     rmSync(freshStateDir, { recursive: true, force: true });

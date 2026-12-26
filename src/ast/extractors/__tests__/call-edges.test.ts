@@ -426,10 +426,10 @@ describe('extractEdges — POTENTIAL_CALL by position (D098)', () => {
     expect(calls(src)).toEqual([]);
   });
 
-  it('does not read a nested parameter as the outer parameter of the same name', () => {
+  it('reads a nested parameter by the element type, not the outer parameter of the same name', () => {
     const src = `export function f(e: Env, xs: Other[]): unknown { return xs.map((e) => e.record(1)); }`;
 
-    expect(calls(src)).toEqual([]);
+    expect(calls(src)).toEqual(['f -> Other.record [parameter_type]']);
   });
 
   it('reads a nested parameter by its own annotation, not the outer one', () => {
@@ -886,11 +886,11 @@ describe('extractEdges — a call through a namespace import', () => {
     `)).toEqual([]);
   });
 
-  it('stores nothing for a call of a member of something the namespace holds', () => {
+  it('reads a call of a member of something the namespace holds as a call on that name', () => {
     expect(calls(`
       import * as dom from './dom';
       export function go(): void { dom.Widget.create(); }
-    `)).toEqual([]);
+    `)).toEqual(['go -> ./dom:Widget.create (static_method)']);
   });
 
   it('stores nothing for `new a.B()` when `a` is a named import', () => {

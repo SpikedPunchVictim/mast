@@ -49,8 +49,8 @@ SAME frozen tier states (T1–T4) and the SAME frozen query set (`eval/scale-que
 
 **Pool per ranker, corrected to describe shipped behavior (AMENDMENT 1, F8):** the arms above
 are not uniformly "4×limit per ranker." `hybridSearch` passes `candidateLimit = limit*4`
-(`hybrid.ts:59`) into `searchFts`, which applies its OWN further `.limit(options.limit * 2)`
-(`fts.ts:92`) — so `chunk_fts`'s realized pool is `limit*4*2` = **effectively 8×limit**.
+(`hybrid.ts`) into `searchFts`, which applies its OWN further `.limit(options.limit * 2)`
+(`fts.ts`) — so `chunk_fts`'s realized pool is `limit*4*2` = **effectively 8×limit**.
 `searchVectors` and the new ranker I both take `candidateLimit` directly with no further
 multiplication — **4×limit each**, matching each other. Negligible for the measured top-10
 window; corrected here because the original text was wrong about what ships.
@@ -60,15 +60,15 @@ under Ranker I mechanics below.
 
 #### Ranker I — mechanics (mechanical, committed before measurement; verified against `src/search/fts.ts` and `src/graph/db.ts`)
 
-**Schema.** `identifier_fts` (`src/graph/db.ts:287-292`) is an FTS5 virtual table with a
+**Schema.** `identifier_fts` (`src/graph/db.ts`) is an FTS5 virtual table with a
 single indexed column `identifiers` (`chunk_id`, `file_path` UNINDEXED) and
 `tokenize = "unicode61 separators '.-_/()[]{}<>:;,=+*&|!?'"` — this is what "unicode61,
 exact-identifier semantics" means concretely: identifier-shaped separators split tokens, but
 there is no trigram sub-word matching the way `chunk_fts` has. **Population** is one row per
-chunk (`src/graph/populate.ts:187-214`, same transaction as `symbols`/`imports`): `identifiers`
+chunk (`src/graph/populate.ts`, same transaction as `symbols`/`imports`): `identifiers`
 is the deduplicated, space-joined set of `\b[A-Za-z_$][A-Za-z0-9_$]*\b` tokens extracted from
-the chunk's raw content by `extractIdentifiers` (`src/ast/extractors/typescript.ts:1430-1438`);
-markdown chunks get no row (`identifierRows: []`, `src/ast/extractors/markdown.ts:59`).
+the chunk's raw content by `extractIdentifiers` (`src/ast/extractors/typescript.ts`);
+markdown chunks get no row (`identifierRows: []`, `src/ast/extractors/markdown.ts`).
 
 **Term derivation from the raw query — registered explicitly (AMENDMENT 1, F1).** The
 original drafting left this unregistered; three different natural choices for turning the
@@ -76,19 +76,19 @@ query STRING into match-expression TERMS produce three different experiments, an
 wrong makes ranker I structurally inert on the exact stratum it exists to test. The
 registered choice: input terms = a token split of the RAW query by `/[A-Za-z0-9_$]+/` (the
 same character class `extractIdentifiers` indexes against, `$` included — a toFtsMatch-style
-split, `fts.ts:214-218`), with **NO camelCase splitting and NO lowercasing** — `identifier_fts`'s
-`unicode61` tokenizer case-folds AT MATCH TIME (`db.ts:286-292`), so an unlowercased query
+split, `fts.ts`), with **NO camelCase splitting and NO lowercasing** — `identifier_fts`'s
+`unicode61` tokenizer case-folds AT MATCH TIME (`db.ts`), so an unlowercased query
 token still matches a lowercased indexed token, and the indexed token is never sub-split
-(`extractIdentifiers`' regex captures whole identifiers, `typescript.ts:1430-1438`). Each
+(`extractIdentifiers`' regex captures whole identifiers, `typescript.ts`). Each
 surviving token — empty-filtered, NO length floor (unlike `chunk_fts`'s trigram minimum,
 `identifier_fts` has no such floor to respect) — is phrase-quoted
 (`"${term.replace(/"/g, '""')}"`) and OR-joined: the same builder reused verbatim from
-`searchIdentifierNearMiss` (`fts.ts:140-154`). An empty term list short-circuits to no query
+`searchIdentifierNearMiss` (`fts.ts`). An empty term list short-circuits to no query
 issued, contributing nothing to RRF for that query.
 
 **Why not the two other natural candidates (F1):**
 - **`splitIdentifierTerms`** — the ONLY production caller of the near-miss builder
-  (`hybrid.ts:287,295`) — camelCase-splits and lowercases (`fts.ts:170-184`): e.g.
+  (`hybrid.ts,295`) — camelCase-splits and lowercases (`fts.ts`): e.g.
   `scanCodeChord` → `scan`, `code`, `chord`. The indexed token for that declaration is the
   UNSPLIT whole `scancodechord` (case-folded, never sub-split — `unicode61` has no subword
   matching). Split terms can therefore NEVER match the unsplit indexed token: feeding ranker I
@@ -109,20 +109,20 @@ are left whole, matching the unsplit indexed token under case-folding.
 
 **Ranking — the correction already present in the pre-amendment draft, restated.** Neither
 shipped identifier_fts function ranks by relevance: `searchIdentifierNearMiss` and its exact-
-match sibling `searchIdentifiers` (`fts.ts:111-127`) both issue `.limit(n).execute()` with NO
+match sibling `searchIdentifiers` (`fts.ts`) both issue `.limit(n).execute()` with NO
 `ORDER BY` / `bm25()` — row order is FTS5's default (effectively rowid/insertion order). This
 is safe at both of their production call sites because order doesn't matter there:
 `searchIdentifiers` feeds `mast_callers`'s unordered `potential_matches` set
-(`src/search/potential-matches.ts:68`); `searchIdentifierNearMiss` feeds `hybridSearch`'s
-zero-result "identifier near-miss" advisory suggestions (`hybrid.ts:295`, inside
-`gatherSuggestions`, `hybrid.ts:259-301`) — unranked "did you mean" hints, never fused into an
+(`src/search/potential-matches.ts`); `searchIdentifierNearMiss` feeds `hybridSearch`'s
+zero-result "identifier near-miss" advisory suggestions (`hybrid.ts`, inside
+`gatherSuggestions`, `hybrid.ts`) — unranked "did you mean" hints, never fused into an
 RRF score. `identifier_fts` is referenced nowhere in `hybridSearch`'s RRF-fusion body
-(`hybrid.ts:61-119`, which builds only `ftsMap` from `searchFts`/`chunk_fts` and `vecMap` from
+(`hybrid.ts`, which builds only `ftsMap` from `searchFts`/`chunk_fts` and `vecMap` from
 `searchVectors`) — confirming it is absent from ranking today.
 
 Ranker I therefore adds one new, explicitly-ordered query: the term-derivation and match-
 expression-building step above, with an explicit `.orderBy(sql\`bm25(identifier_fts)\`, 'asc')`
-appended — the same pattern `searchFts` already uses for `chunk_fts` (`fts.ts:90-93`). No new
+appended — the same pattern `searchFts` already uses for `chunk_fts` (`fts.ts`). No new
 tokenizer, no schema change: the `identifiers` column and its unicode61 separator set are
 untouched; the only addition is the BM25 ORDER BY that neither shipped identifier_fts function
 currently has. Pool 4×limit, matching `searchVectors` (F8 above); ties and empty matches
@@ -137,7 +137,7 @@ match against the unsplit indexed token, not a sub-split).
 
 **Mechanism caveat: a TSDoc-prose double-count channel (AMENDMENT 1, F7).**
 `extractIdentifiers` sweeps ALL word tokens of the CONTEXT-EXPANDED chunk content —
-`context_lines: 3` (`src/store/config.ts:38`) prepends lines above the declaration, so the
+`context_lines: 3` (`src/store/config.ts`) prepends lines above the declaration, so the
 last ~2 lines of a leading TSDoc block land in the same text `extractIdentifiers` runs
 against, and their rare prose words end up in the `identifiers` bag alongside the
 declaration's own symbol tokens. A query that reuses one of those rare prose words gets an
@@ -340,7 +340,7 @@ from elsewhere; both were gaps this registration's own drafting left open.
 | 5 | Two reachable cells were unmapped or mapped perversely: (a) reverse-significant (L+I degrading LESS than H) fell to AMBIGUOUS though the parent had an a-fortiori discharge row for the analogous cell; (b) degenerate Wilcoxon (all-zero Δ′ — perfect closure) had no defined row. | Two rows added: reverse-significant → GAP CLOSED a fortiori (descriptive fusion finding, parent-precedent wording); degenerate/non-runnable Wilcoxon counts as "not significant" for the closure row, never blocks CI-based closure. | **Routed ideal closure to AMBIGUOUS** — away from GAP CLOSED, i.e. toward the incumbent. |
 | 6 | The 5pp bound's reachability corridor is tighter than stated: balanced outcomes pass only up to (7,7) non-zero pairs; a true-zero residual that perturbs individual pairs reaches CLOSED with only ~1/3 probability; "escalate by adding queries" had no pre-registered n or rule. | Escalation pre-registered now: committed generator (`eval/scale-build-queries.mjs`), pre-named seed 154, target n=300 S-ident queries from the same T1 pool excluding already-used targets, floor recalculated to ≈3.7pp; logged as an amendment if triggered. | **Toward perpetual AMBIGUOUS (pro-incumbent)** — structural, not a drafting slip. |
 | 7 | "Exact-identifier semantics" was overstated: `context_lines=3` puts the last ~2 TSDoc lines into the identifier bag, so rare TSDoc query words get an exact-token ranker-I match through a channel real agent queries (0/147 reused question wording) don't get — a partial double-count with `chunk_fts`. | Registered caveat; mandatory per-query diagnostic logging which query terms matched (symbol-token vs TSDoc-rare-word); descriptive-only sensitivity arm L+Isym (ranker I fed only symbol-shaped tokens); one-sentence generalization caveat (closure generalizes only to exactly-spelled identifier-bearing queries). | **Toward false GAP CLOSED + mechanism misattribution** — the one finding in this track that ran the other way, toward the challenger. |
-| 8 | "Pool 4×limit per ranker" misdescribed shipped arms: `chunk_fts` is effectively 8×limit (`hybrid.ts:59` candidateLimit=limit*4, `fts.ts:92` limit*2 → limit*8); vectors and ranker I are each 4×limit. | Text corrected; arms table now describes shipped behavior accurately. Negligible effect at the measured top-10 window. | **No direction — descriptive correction only.** |
+| 8 | "Pool 4×limit per ranker" misdescribed shipped arms: `chunk_fts` is effectively 8×limit (`hybrid.ts` candidateLimit=limit*4, `fts.ts` limit*2 → limit*8); vectors and ranker I are each 4×limit. | Text corrected; arms table now describes shipped behavior accurately. Negligible effect at the measured top-10 window. | **No direction — descriptive correction only.** |
 | 9 | Bootstrap pairing of reused-vs-new rows was flagged as a concern. | Moot given F3's full re-run — nothing pairs a reused row against a fresh one anymore. | **No direction — moot.** |
 | — | Design Reserve: declaration-exact ranker (degenerate field-boost form, overlaps L+Isym); MinHash/LSH over trigrams (answers a currently-unregistered question — fuzzy matching isn't the measured failure mode); agent-side query-class routing (fallback if fusion fails, availability≠adoption caveat noted). | Added to Design Reserve, reserve-only, none a commitment. | No direction — provenance: external LLM proposal evaluated against track evidence. |
 
@@ -514,9 +514,9 @@ Mined-from-old-data; fresh-set regression toward L is the live risk.
 #### Ranker D — mechanics (mechanical, committed before measurement)
 
 - Query terms: raw-token split `/[A-Za-z0-9_$]+/` (the Q1/IDFUSE registered derivation,
-  `deriveRankerITerms`, `eval/idfuse-ranker.mjs:58-60`; no camelCase split, no lowercasing).
+  `deriveRankerITerms`, `eval/idfuse-ranker.mjs`; no camelCase split, no lowercasing).
 - **Eligibility gate (primary arm):** only SYMBOL-SHAPED tokens participate — the F7 predicate
-  as actually implemented, `isSymbolShapedTerm` (`eval/idfuse-ranker.mjs:81-89`): a term
+  as actually implemented, `isSymbolShapedTerm` (`eval/idfuse-ranker.mjs`): a term
   qualifies if it contains an uppercase letter (`/[A-Z]/`), an underscore, a dollar sign, or a
   digit adjacent to a letter (`/[0-9][A-Za-z]|[A-Za-z][0-9]/`) — **minus the dead dot
   criterion**: the implementation also tests `term.includes('.')`, but the upstream split
@@ -527,17 +527,17 @@ Mined-from-old-data; fresh-set regression toward L is the live risk.
   reproduces this predicate but drops the dead clause rather than reimplementing dead code.
 - **Match rule:** a chunk is a candidate iff an eligible token equals, case-insensitively, the
   chunk's `symbol_name` OR its final dot-segment. Verified against the chunk schema
-  (`MAST_SPEC.md` §6.1, `src/ast/extractors/typescript.ts:280-330`): method chunks carry
-  `symbol_name = `${className}.${methodName}`` (`typescript.ts:324`, "qualified as
-  `ClassName.methodName`" per `MAST_SPEC.md:174`) — the raw `/[A-Za-z0-9_$]+/` split severs
+  (`MAST_SPEC.md` §6.1, `src/ast/extractors/typescript.ts`): method chunks carry
+  `symbol_name = `${className}.${methodName}`` (`typescript.ts`, "qualified as
+  `ClassName.methodName`" per `MAST_SPEC.md`) — the raw `/[A-Za-z0-9_$]+/` split severs
   the dot (same mechanism that splits `Class.method` queries into two OR terms for ranker I),
   so the method-name segment must match on its own. `class_shell` chunks carry the unqualified
-  class name (`symbol_name = className`, `typescript.ts:294`) and match on that directly — no
+  class name (`symbol_name = className`, `typescript.ts`) and match on that directly — no
   segment logic needed for `class_shell`.
 - **Ordering (deterministic):** full-name matches before segment-only matches; then fewer
   total same-name candidates first; then ascending chunk_id. Pool cap 4×limit (matching
-  `searchVectors`; `chunk_fts` is effectively 8× by shipped code — `hybrid.ts:59`
-  `candidateLimit = limit*4` into `searchFts`'s own `fts.ts:92` `limit*2`, per Q1/IDFUSE
+  `searchVectors`; `chunk_fts` is effectively 8× by shipped code — `hybrid.ts`
+  `candidateLimit = limit*4` into `searchFts`'s own `fts.ts` `limit*2`, per Q1/IDFUSE
   AMENDMENT 1 F8).
 - RRF k = 60, fused exactly as the other rankers. Empty term set / no matches → contributes
   nothing.
@@ -927,7 +927,7 @@ becomes L+D with no further ranking change.
    names are preserved (`deriveRankerDTerms`, `isEligiblePrimaryTerm`, `searchRankerD`) so
    "exactly as measured" is auditable line-against-line with the instrument.
 2. **Fusion**: third RRF map in `hybridSearch`, byte-matching
-   `reconstructWithRankerD` (`eval/declex-rank-check.mjs:161-208`): D queried at
+   `reconstructWithRankerD` (`eval/declex-rank-check.mjs`): D queried at
    `candidateLimit` (= limit × 4), rows ranked 1..n by the registered ordering,
    `rrfScore(dRank, rrf_k)` added to the sum, same downstream pipeline (top-pool →
    `getChunksByIds` → RRF sort → shell/method dedup → backfill).
@@ -982,7 +982,7 @@ eligibility gate. `pnpm align:check`: 2 pre-existing repo-level REDs outside
 stage, consistent with the handoff's pre-existing-debt note; 6.4 re-checks for NEW debt.
 **Design note (recorded before implementation):** `HybridSearchConfig.declaration_exact_ranker`
 is OPTIONAL with absent ⇒ OFF, gated `=== true`. Rationale: the eval instruments
-(`declex-rank-check.mjs:304`, idfuse equivalents) call the shipped `hybridSearch` to
+(`declex-rank-check.mjs`, idfuse equivalents) call the shipped `hybridSearch` to
 reconstruct measured arms — a function-level default-on would silently turn every future
 instrument H-arm reproduction into H+D, breaking Gate D reproducibility without an error.
 The memo's "default on" lives in `MastConfig` DEFAULTS (the product config chain), which

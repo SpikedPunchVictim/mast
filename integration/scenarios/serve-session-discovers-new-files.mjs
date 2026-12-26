@@ -22,22 +22,22 @@
 export default {
   id: 'serve-session-discovers-new-files',
   project: 'fixture',
-  description: 'A live `mast serve` session finds a file created after startup (watch default), and warns via unindexed_files when it cannot (D054).',
+  description: 'A live `mast serve` session finds a file created after startup (`--watch`), and warns via unindexed_files when it cannot (D054).',
   tags: ['serve', 'freshness'],
   writeSet: ['src/gamma.ts', 'src/delta.ts'],
   steps: [
     { install: 'target' },
     { run: 'index .', expect: { exit: 0 } },
 
-    // ---- Part 1: the watcher, which is on unless asked otherwise ------------
-    // The watcher starts AFTER the transport connects, and chokidar's initial scan
-    // (`ignoreInitial: true`) means a file created inside that window fires no event at all —
+    // ---- Part 1: the watcher, which `--watch` asks for ------------------
+    // The watcher starts AFTER the transport connects, and the subscription goes live only
+    // then, so a file created inside that window fires no event at all —
     // so mutating too early would report FAIL for a watcher that is working. Not hypothetical:
     // this scenario passed alone and failed when it ran after the 26k-file n8n scenario, purely
     // from load. `waitForWatcher` blocks on `serve`'s own readiness line (D061), so the wait is
     // as long as the scan actually takes and no longer, and a watcher that never comes up is an
     // explicit timeout rather than a silent pass.
-    { serve: { waitForWatcher: true } },
+    { serve: { args: ['--watch'], waitForWatcher: true } },
 
     // Baseline through the SESSION, not a fresh process: the symbol genuinely does not exist yet,
     // so the assertion below cannot be satisfied by a stale index or a lucky prefix match.
@@ -49,7 +49,7 @@ export default {
     { mutate: { kind: 'addFile', file: 'src/gamma.ts', content: 'export function gammaAddedWhileServing(): number {\n  return 7;\n}\n' } },
 
     // No `mast_reindex` call, and no `mast index` run — the watcher is the only thing that can
-    // make this pass. Polled rather than slept: chokidar debounces and the batch takes
+    // make this pass. Polled rather than slept: the watcher debounces and the batch takes
     // `structure.lock`, so the contract is "becomes true, within this long", not "is true now".
     {
       mcpCall: { tool: 'mast_search', arguments: { query: 'gammaAddedWhileServing' } },

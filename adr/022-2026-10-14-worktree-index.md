@@ -47,11 +47,74 @@ file watcher per worktree.
    can fetch over the network at every start; installing dependencies in each worktree.
    mast does not write `.mcp.json`, so this is guidance, not enforcement.
 
+## Amendment, 2026-10-15: a state directory outside the worktree is refused (D279)
+
+"A state directory given as an absolute path, or one outside the worktree" was left not
+guarded above. Measured on 2026-10-15, it is worse than that sentence says, and it is now
+decided.
+
+Every route reaches it. From a worktree, `mast index . --state-dir <main>/.mast` printed
+`files: 3 indexed, 0 skipped  chunks: +3 -2` and exited 0, leaving the main checkout's
+index holding the worktree's file set; so did `MAST_STATE_DIR`; so did a committed
+`mast.config.json` carrying an absolute `state_dir` — decision 4's hazard for `.mcp.json`,
+one file over — and so did the worktree's own `mast serve --state-dir <main>/.mast`, which
+is the server this bullet is about. None of them warned.
+
+The consequence is the worst class this project has. With `src/wip.ts` on disk and indexed,
+the worktree server's run left the main checkout answering `mast_search` for it with `[]`,
+and the response carried no `index_empty` and no `unindexed_files` to say so. A caller
+concludes the file is not there. The opposite direction is wrong too: asked from the main
+checkout, a search for the worktree's own file returns it. `freshnessCause`'s
+`root_mismatch` cannot see either, because its predicate is counted content and a worktree
+shares almost every file with its main checkout — its doc says as much about why it counts
+rather than compares roots.
+
+5. **A worktree writes only its own index.** When the resolved state directory is outside
+   the worktree root, writes are refused: `runIndex` throws for `mast index`, `mast init`,
+   `mast_reindex`, a `--reindex` read, the startup reindex and the watcher — the one place
+   every coarse write passes through — and the per-file refresh a read triggers, which
+   writes through `populateFile` without passing `runIndex`, is skipped, so the read answers
+   from the stored rows instead. The error names the worktree, the directory, and **which
+   layer supplied the path** (`--state-dir`, `MAST_STATE_DIR`, the config file by name, or
+   the default), because an unusable path is only actionable if the reader knows which of
+   the three to change.
+
+   Rejected: refusing the command outright, which would make a worktree whose MCP config
+   carries an absolute state directory serve no mast tools at all — the outcome ADR 021
+   rejected for the reader-only server. Rejected: a warning and continue, because the
+   failure mode here is a wrong answer that looks like a right one, and a warning is what
+   that class of failure survives.
+
+   Two limits, named rather than solved. The rule is on the worktree, not on sharing: two
+   unrelated checkouts deliberately sharing one state directory are untouched, since that
+   is the container case `pickStateConfigCustomization` exists to survive. And it guards the
+   index — rows, the stamp and the lock markers — not every incidental byte a server touches
+   in the directory it was pointed at.
+
+## Amendment, 2026-12-23: a worktree finds mast through `npx`, and setup writes it
+
+Decision 4 is replaced, by the user. It rejected `npx -y @spikedpunch/mast@<version>` because it "can
+fetch over the network at every start", and left `.mcp.json` as guidance.
+
+- **Measured** (X-19 in `proposals/lazy-worktree-freshness/EXPERIMENTS.md`): at a fixed version `npx`
+  starts from npm's cache, offline too, and answers take as long as with an installed mast. What it
+  costs is the start (0.7 to 0.9 s, and 5 to 8 s where many packages are installed globally) and the
+  memory of `npx` itself.
+- **`mast setup claude` writes that server into the project's `.mcp.json`.** It touches only an entry it
+  would have written, moves its version up and never down, and leaves out a source checkout, whose
+  version may not be published. A global install is the faster choice and is documented as that.
+- **The copy of the main checkout's index is made by the first `mast search` or `mast query` too**, not
+  only by `mast serve` and `mast index --incremental`. With nothing to copy they still refuse: a full
+  index can take minutes, and a search should not start one.
+- **The state directory ignores itself in git**, through a `.gitignore` in it, when mast makes the
+  directory or it is called `.mast`. In any other directory the file could hide what else is there.
+
+Not done: a `mast worktree add` command, since `git worktree add` now needs nothing after it. Not
+tested: Windows, where Claude Code may need `cmd /c` in front of `npx`.
+
 ## Not decided here
 
 - **A subagent that Claude Code puts in a worktree** uses its parent session's server,
   which points at the main checkout (inferred from how MCP servers are configured, not
   measured). A server-side rule cannot see it, and by the figures above subagents did most
   of the worktree reading, so this decision does not reach most of it.
-- **A state directory given as an absolute path, or one outside the worktree**, would
-  make a worktree's server index the worktree into another checkout's index. Not guarded.

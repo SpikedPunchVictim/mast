@@ -5,7 +5,7 @@
 // measurement-phase boundary).
 //
 // Ranker D queries the `chunks` table DIRECTLY (not `chunk_fts`/`identifier_fts`):
-// `chunk_fts.symbol_name` is stored UNINDEXED (`src/graph/db.ts:172-177`) — not
+// `chunk_fts.symbol_name` is stored UNINDEXED (`src/graph/db.ts`) — not
 // reachable via FTS5 MATCH — and the registered match rule ("equals the chunk's
 // own symbol_name OR its final dot-segment") is a structural string comparison,
 // not a full-text match, so a direct SQL predicate against `chunks.symbol_name`
@@ -13,13 +13,13 @@
 //
 // Term derivation (registration): raw-token split by `/[A-Za-z0-9_$]+/` — the
 // SAME character class idfuse-ranker.mjs's `deriveRankerITerms` uses
-// (`eval/idfuse-ranker.mjs:58-60`), reproduced here rather than imported so
+// (`eval/idfuse-ranker.mjs`), reproduced here rather than imported so
 // this file has no runtime dependency on a sibling instrument (both derive
 // from the one registered regex; drift would be caught by either file's own
 // tests).
 //
 // Eligibility gate (registration): `isSymbolShapedTerm` as actually
-// implemented (`eval/idfuse-ranker.mjs:81-89`) MINUS the dead dot criterion —
+// implemented (`eval/idfuse-ranker.mjs`) MINUS the dead dot criterion —
 // the registration's own words: "the implementation also tests
 // term.includes('.'), but the upstream split character class
 // `/[A-Za-z0-9_$]+/` never includes `.` in any surviving token ... Ranker D's
@@ -33,7 +33,7 @@ import { sql } from 'kysely';
 
 /**
  * Ranker D's candidate pool multiplier — 4x the caller's own `limit`, the
- * SAME convention as ranker I (`idfuse-ranker.mjs:31-40`, AMENDMENT 1 F8) and
+ * SAME convention as ranker I (`idfuse-ranker.mjs`, AMENDMENT 1 F8) and
  * `searchVectors`: the caller multiplies by 4 and passes the already-
  * multiplied limit directly; `searchRankerD` applies no further internal
  * multiplication.
@@ -52,7 +52,7 @@ export const DEFAULT_ESCAPE_CAP = 20;
 // ---------------------------------------------------------------------------
 
 /** Raw token split — identical character class to ranker I's own derivation
- * (`idfuse-ranker.mjs:58-60`); no camelCase split, no lowercasing. `Class.method`
+ * (`idfuse-ranker.mjs`); no camelCase split, no lowercasing. `Class.method`
  * splits into two independent terms (the dot is not in the character class). */
 export function deriveRankerDTerms(query) {
   return query.match(/[A-Za-z0-9_$]+/g) ?? [];
@@ -62,7 +62,7 @@ const DIGIT_ADJACENT_LETTER = /[0-9][A-Za-z]|[A-Za-z][0-9]/;
 
 /**
  * Symbol-shaped eligibility predicate for ranker D's PRIMARY arm — reproduces
- * `isSymbolShapedTerm` (`eval/idfuse-ranker.mjs:81-89`) MINUS the dead
+ * `isSymbolShapedTerm` (`eval/idfuse-ranker.mjs`) MINUS the dead
  * `term.includes('.')` clause (registration, see this file's header). A term
  * qualifies if it contains an uppercase letter, an underscore, a dollar sign,
  * or a digit adjacent to a letter.
@@ -100,7 +100,7 @@ function escapeLikeToken(token) {
  * case-insensitively (full-name match) OR whose `symbol_name` ends with
  * `.` + `token` case-insensitively (segment match — the only chunk type with
  * a dot in `symbol_name` is `method`, `symbol_name = `${className}.${methodName}``,
- * `typescript.ts:324`; a chunk with no dot can only ever full-name-match, per
+ * `typescript.ts`; a chunk with no dot can only ever full-name-match, per
  * the registration's "no segment logic needed for class_shell").
  *
  * Full-name equality is a plain parameterized `=` (no wildcard risk). Segment
@@ -293,7 +293,7 @@ export async function searchRankerD(db, query, { limit, escape = false, escapeCa
  * shell-counterpart (D returned the target's parent class_shell chunk via a
  * 'full' match — reachable only for `method` targets; the shell's existence
  * in `rows` is what the shipped hit-rule's `isCounterpart` would credit,
- * `scale-rank-check.mjs:92-101`).
+ * `scale-rank-check.mjs`).
  *
  * @param {RankerDRow[]} rows
  * @param {{chunk_id: string, chunk_type: string, parent_symbol: string|null}} target

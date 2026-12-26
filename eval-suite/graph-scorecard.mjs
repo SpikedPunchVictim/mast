@@ -35,13 +35,13 @@
  */
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { workspacePackageDirs } from './workspace-packages.mjs';
 import { programOptions } from './program-options.mjs';
-import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, reExportEnds, scoreSets, sourceBesideDeclaration } from './scorecard-lib.mjs';
+import { compareScorecards, emptyBuckets, formatComparison, formatScorecard, normalise, reExportEnds, scoreSets, severalEdgesPerMarker, sourceBesideDeclaration } from './scorecard-lib.mjs';
 
 const SUITE_DIR = dirname(fileURLToPath(import.meta.url));
 const PUBLISHED = resolve(SUITE_DIR, '..', 'eval', 'results');
@@ -130,7 +130,11 @@ function runScore({ flags }) {
   const ts = require('typescript');
   const Database = require('better-sqlite3');
   const started = Date.now();
-  const root = resolve(flags.root);
+  // The compiler reports the real path of a file it resolved through a
+  // symlink, so a root written through one (`/tmp` for `/private/tmp`) would
+  // leave every such file outside it — a different name, a different card, and
+  // a refusal to compare two runs of one tree (D310).
+  const root = realpathSync(resolve(flags.root));
   const prefix = flags.prefix ?? '';
   const configPath = resolve(root, flags.tsconfig);
   if (!existsSync(configPath)) usage(`no tsconfig at ${configPath}`);
@@ -173,6 +177,8 @@ function runScore({ flags }) {
       declared.add(key);
     }
     if (!scoredPaths.has(s.path)) continue;
+    // A file's top-level row is a caller and no declaration, so the compiler has none to match it with.
+    if (s.kind === 'module') continue;
     const kindKeys = (mastSymbols[s.kind] ??= new Set());
     if (kindKeys.has(key)) {
       repeatedRows++;
@@ -396,10 +402,12 @@ function runScore({ flags }) {
   /** The nearest enclosing declaration mast has a symbol for. A field initializer's is its class. */
   function callerOf(node) {
     for (let n = node.parent; n; n = n.parent) {
-      const key = ts.isVariableStatement(n) ? null : keyOfDecl(n);
+      const holdsNoFunction = ts.isVariableDeclaration(n) && !(n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)));
+      const key = ts.isVariableStatement(n) || holdsNoFunction ? null : keyOfDecl(n);
       if (key !== null && declared.has(key)) return key;
     }
-    return null;
+    const top = `${rel(node.getSourceFile().fileName)}:<top level>`;
+    return declared.has(top) ? top : (note('call at the top level of a file with no top-level row'), null);
   }
 
   /** member key -> the shapes declared under it, to tell an accessor pair from two members. */
@@ -664,6 +672,14 @@ function runScore({ flags }) {
     reExportPairs.push({ source: rowKeyOf(from), key: pairKey(rowKeyOf(from), rowKeyOf(end)) });
   }
   items['edge: RE_EXPORTS (to the declaration)'] = scoreEdges(reExportPairs, ref.reExports, (e) => e.marker);
+  {
+    const several = emptyBuckets();
+    for (const fromId of severalEdgesPerMarker(edgeRows.filter((e) => e.edge_type === 'RE_EXPORTS'))) {
+      const marker = symbolById.get(fromId);
+      if (marker !== undefined && scoredPaths.has(marker.path)) several.wrong.push(rowKeyOf(marker));
+    }
+    items['edge: RE_EXPORTS (one edge per marker)'] = several;
+  }
 
   const starPairs = starRows
     .map((r) => ({ source: pathOfFile.get(r.from_file_id), key: `${pathOfFile.get(r.from_file_id)} => ${pathOfFile.get(r.to_file_id)}` }))

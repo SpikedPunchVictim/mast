@@ -1,24 +1,19 @@
 import type { Command } from 'commander';
-import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig } from '../store/config.js';
+import { assertProjectRootIsDirectory, resolveConfig, withLeadingDot, writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
-import { runIndex } from '../indexer/index.js';
+import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
+import { runIndex, BUILD_COMMIT_AFTER_MS } from '../indexer/index.js';
 import { DEFAULT_FILE_EXTENSIONS } from '../store/defaults.js';
 
-/** Splits a comma-separated CLI flag value, trimming entries and dropping empties. */
+/**
+ * The entries of a comma-separated flag, trimmed, empty ones dropped. A comma
+ * inside braces belongs to a glob: `*.{gen,snap}.ts` is one entry (D385).
+ */
 function parseCommaSeparatedList(raw: string): readonly string[] {
   return raw
-    .split(',')
+    .split(/,(?![^{}]*\})/)
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
-}
-
-/**
- * Normalizes a user-supplied extension to the leading-dot form `MastConfig.file_extensions`
- * expects (`indexer/walker.ts`'s `walkProject` builds glob patterns as `**\/*${ext}`) — both
- * '.py' and 'py' are accepted on the CLI so users don't have to remember the internal form.
- */
-function normalizeExtension(ext: string): string {
-  return ext.startsWith('.') ? ext : `.${ext}`;
 }
 
 /**
@@ -28,7 +23,7 @@ function normalizeExtension(ext: string): string {
  */
 export function parseExtensionsFlag(raw: string | undefined): readonly string[] | undefined {
   if (raw === undefined) return undefined;
-  return parseCommaSeparatedList(raw).map(normalizeExtension);
+  return parseCommaSeparatedList(raw).map(withLeadingDot);
 }
 
 /**
@@ -61,18 +56,26 @@ export function registerInitCommand(program: Command): void {
         excludePatterns: parseExcludeFlag(opts.exclude),
       });
       assertProjectRootIsDirectory(config);
+      // The same predicate `runIndex` applies (D279), and it has to be here as
+      // well: init writes the config and the lock marker below, before that call,
+      // and `--no-index` never reaches it (D291). Everything downstream assumes
+      // those two files belong to the checkout mast was pointed at.
+      if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
 
       initLockMarkers(config.resolved_state_dir);
       writeStateConfig(config.resolved_state_dir, config);
       process.stdout.write(`Initialised ${config.resolved_state_dir}\n`);
 
       if (opts.index) {
-        const result = await runIndex(config, { incremental: false });
+        const result = await runIndex(config, { incremental: false, commitAfterMs: BUILD_COMMIT_AFTER_MS });
         process.stdout.write(
           `Indexed ${result.filesIndexed} files, ${result.chunksAdded} chunks in ${result.durationMs}ms` +
           (result.parseErrors > 0 ? ` (${result.parseErrors} parse errors — check stderr)` : '') +
+          (result.writeErrors > 0 ? ` (${result.writeErrors} files not written — check stderr)` : '') +
           '\n',
         );
+        // As `mast index` does: a file missing from the index must not look like success (D389).
+        if (result.writeErrors > 0) process.exitCode = 1;
       }
     });
 }

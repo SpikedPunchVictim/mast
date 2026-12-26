@@ -1,0 +1,195 @@
+      [9671] exec 1057 ms  CREATE TABLE IF NOT EXISTS files ( id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, language TEXT NOT NULL, mtime REAL NOT NULL
+      [9676] loop stalled 9664 ms 
+      [10023] loop stalled 92 ms 
+      [10166] all 140 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [10206] all 33 ms select "path" from "files"
+      [10209] loop stalled 182 ms 
+      [10591] loop stalled 162 ms 
+      [10765] all 100 ms select count("chunk_id") as "count" from "chunks"
+      [10766] loop stalled 141 ms 
+  prepare: 1165 ms, cpu 1442
+      [10847] loop stalled 76 ms 
+  walk and compare, nothing changed: 316 ms, cpu 1110
+      [11162] loop stalled 90 ms 
+      [11240] loop stalled 72 ms 
+  walk and compare, nothing changed: 269 ms, cpu 651
+      [11530] all 103 ms select "chunk_id", "symbol_name", bm25(chunk_fts) as "bm25_score", snippet(chunk_fts, 0, '**', '**', '...', 12) as "match_snippet"
+  search itself: 379 ms, cpu 463
+  search itself: 55 ms, cpu 58
+packages/cli/src/controllers/cta.controller.ts
+      [11870] loop stalled 521 ms 
+      [12064] loop stalled 70 ms 
+      [12240] all 175 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [12273] loop stalled 204 ms 
+      [12311] loop stalled 33 ms 
+      [12467] all 137 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [12467] loop stalled 138 ms 
+      [12656] all 115 ms select count("chunk_id") as "count" from "chunks"
+      [12661] loop stalled 155 ms 
+  index run: 802 ms, cpu 848
+   phases {"walk":435,"parse":16,"write":14,"edges":177,"finalise":159} total 802 left waiting 0
+      [12874] loop stalled 87 ms 
+      [13042] loop stalled 61 ms 
+  beforeQuery, for a search: 427 ms, cpu 1171
+  search itself: 77 ms, cpu 66
+   found true
+      [13166] loop stalled 74 ms 
+      [13257] loop stalled 42 ms 
+      [13570] loop stalled 81 ms 
+  beforeQuery again (what linking left): 481 ms, cpu 1205
+packages/cli/src/errors/execution-already-resuming.error.ts
+      [13659] loop stalled 85 ms 
+      [13844] loop stalled 69 ms 
+      [13989] loop stalled 42 ms 
+  index run: 342 ms, cpu 741
+   phases {"walk":236,"parse":4,"write":11,"edges":44,"finalise":46} total 342 left waiting 1
+      [14208] loop stalled 87 ms 
+      [14370] loop stalled 62 ms 
+      [14538] all 167 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [14570] loop stalled 195 ms 
+  beforeQuery, for a search: 612 ms, cpu 1206
+  search itself: 64 ms, cpu 73
+   found true
+      [14666] loop stalled 62 ms 
+      [14770] all 97 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [14770] loop stalled 99 ms 
+      [14942] all 95 ms select count("chunk_id") as "count" from "chunks"
+      [14943] loop stalled 130 ms 
+      [15285] loop stalled 89 ms 
+  beforeQuery again (what linking left): 703 ms, cpu 1318
+packages/cli/src/evaluation.ee/insights/eval-insights.service.ts
+      [15387] loop stalled 97 ms 
+      [15518] loop stalled 126 ms 
+      [15773] loop stalled 70 ms 
+      [15882] loop stalled 104 ms 
+      [15926] loop stalled 39 ms 
+      [16082] all 71 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [16096] loop stalled 80 ms 
+      [16149] loop stalled 48 ms 
+  index run: 780 ms, cpu 1168
+   phases {"walk":528,"parse":28,"write":23,"edges":148,"finalise":52} total 780 left waiting 2
+      [16408] loop stalled 112 ms 
+      [16604] loop stalled 62 ms 
+      [16719] all 114 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [16749] loop stalled 140 ms 
+      [16794] loop stalled 41 ms 
+      [16848] loop stalled 49 ms 
+  beforeQuery, for a search: 702 ms, cpu 1363
+  search itself: 78 ms, cpu 73
+   found true
+      [16931] loop stalled 78 ms 
+      [17041] all 104 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [17042] loop stalled 105 ms 
+      [17227] all 86 ms select count("chunk_id") as "count" from "chunks"
+      [17227] loop stalled 123 ms 
+      [17550] loop stalled 95 ms 
+  beforeQuery again (what linking left): 706 ms, cpu 1271
+packages/cli/src/executions/pre-execution-checks/index.ts
+      [17647] loop stalled 93 ms 
+      [17723] all 71 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [17859] loop stalled 207 ms 
+      [18185] loop stalled 87 ms 
+      [18224] loop stalled 34 ms 
+      [18426] loop stalled 32 ms 
+      [18503] loop stalled 67 ms 
+  index run: 867 ms, cpu 1134
+   phases {"walk":616,"parse":6,"write":9,"edges":163,"finalise":72} total 867 left waiting 3
+      [19096] all 116 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [19154] loop stalled 275 ms 
+      [19549] loop stalled 115 ms 
+      [19996] all 440 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [20054] all 53 ms select "path" from "files"
+      [20061] loop stalled 502 ms 
+      [20098] all 35 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [20120] loop stalled 54 ms 
+  beforeQuery, for a search: 1641 ms, cpu 1794
+  search itself: 127 ms, cpu 94
+   found true
+      [20278] loop stalled 134 ms 
+      [20386] all 94 ms select "from_f"."path" as "from", "to_f"."path" as "to" from "re_export_files" as "r" inner join "files" as "from_f" on "from_f"."
+      [20563] all 176 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [20564] loop stalled 272 ms 
+      [20752] all 175 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [20857] all 86 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [20869] loop stalled 288 ms 
+      [21136] all 210 ms select count("chunk_id") as "count" from "chunks"
+      [21138] loop stalled 264 ms 
+      [21548] all 50 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [21561] loop stalled 131 ms 
+  beforeQuery again (what linking left): 1384 ms, cpu 1489
+packages/cli/src/middlewares/index.ts
+      [21672] loop stalled 106 ms 
+      [21721] all 45 ms select "f"."path" from "edge_repair_pending" as "p" inner join "files" as "f" on "f"."id" = "p"."file_id" order by "f"."path"
+      [22072] all 349 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [22456] loop stalled 779 ms 
+      [22768] loop stalled 91 ms 
+      [23053] all 203 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [23054] loop stalled 205 ms 
+      [23095] loop stalled 36 ms 
+      [23378] all 233 ms select count("chunk_id") as "count" from "chunks"
+      [23378] loop stalled 278 ms 
+  index run: 1722 ms, cpu 1463
+   phases {"walk":1162,"parse":8,"write":15,"edges":252,"finalise":282} total 1721 left waiting 0
+      [23688] all 66 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [23722] loop stalled 160 ms 
+      [23925] loop stalled 84 ms 
+      [24237] all 305 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [24270] all 30 ms select "path" from "files"
+      [24275] loop stalled 340 ms 
+  beforeQuery, for a search: 924 ms, cpu 1495
+  search itself: 107 ms, cpu 87
+   found true
+      [24412] loop stalled 108 ms 
+      [24481] all 64 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [24481] loop stalled 64 ms 
+      [24583] loop stalled 59 ms 
+      [25633] all 122 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+  beforeQuery again (what linking left): 1253 ms, cpu 1482
+packages/cli/src/modules/agents/agent-runtime-reconstruction.service.ts
+      [25742] loop stalled 348 ms 
+      [25971] all 63 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [25995] loop stalled 248 ms 
+      [26801] loop stalled 233 ms 
+      [27285] all 466 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [27351] all 58 ms select "path" from "files"
+      [27359] loop stalled 538 ms 
+      [27415] all 56 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [27552] loop stalled 188 ms 
+      [27732] run 83 ms commit
+      [27834] loop stalled 273 ms 
+      [28141] all 277 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [28144] loop stalled 281 ms 
+      [28191] loop stalled 36 ms 
+      [28235] loop stalled 34 ms 
+      [28573] all 338 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [28768] all 166 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [28790] loop stalled 550 ms 
+      [29050] all 190 ms select count("chunk_id") as "count" from "chunks"
+      [29051] loop stalled 256 ms 
+  index run: 3387 ms, cpu 1391
+   phases {"walk":1759,"parse":125,"write":285,"edges":956,"finalise":258} total 3385 left waiting 3
+      [29547] all 92 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [29576] loop stalled 229 ms 
+      [29956] loop stalled 158 ms 
+      [30311] all 289 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [30359] all 42 ms select "path" from "files"
+      [30364] loop stalled 338 ms 
+      [30447] loop stalled 78 ms 
+      [30493] loop stalled 42 ms 
+  beforeQuery, for a search: 1445 ms, cpu 1842
+  search itself: 92 ms, cpu 84
+   found true
+      [30590] loop stalled 92 ms 
+      [30805] all 204 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [30807] loop stalled 206 ms 
+      [30858] loop stalled 31 ms 
+      [31133] all 88 ms select count("chunk_id") as "count" from "chunks"
+      [31139] loop stalled 201 ms 
+      [31869] all 113 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+  beforeQuery again (what linking left): 1304 ms, cpu 1291
+      [31895] loop stalled 198 ms 
+      [32002] loop stalled 102 ms 
+      [32036] all 32 ms select "f"."path" from "edge_repair_pending" as "p" inner join "files" as "f" on "f"."id" = "p"."file_id" order by "f"."path"
+      [32292] all 254 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [32602] loop stalled 595 ms 
+      [32652] close 48 ms undefined

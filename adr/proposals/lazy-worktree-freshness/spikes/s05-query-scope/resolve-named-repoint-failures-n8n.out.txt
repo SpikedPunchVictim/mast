@@ -1,0 +1,8 @@
+335 files lost a stored type, 335 of them waiting
+right  was off by 3  6 files  815 ms + walk 734 ms  types put back 567 in 1030 ms  packages/@n8n/agents/src/runtime/loop/agent-runtime.ts|AgentRuntime.constructor
+right  was off by 1  3 files  869 ms + walk 696 ms  types put back 567 in 410 ms  packages/@n8n/instance-ai/src/agent/system-prompt.ts|getDateTimeSection
+right  was off by 1  1 files  856 ms + walk 670 ms  types put back 567 in 901 ms  packages/@n8n/instance-ai/src/tracing/trace-replay.ts|IdRemapper.remapOutput
+right  was off by 1  11 files  1709 ms + walk 627 ms  types put back 567 in 536 ms  packages/cli/src/workflows/workflow.service.ts|WorkflowService.unarchive
+right  was off by 3  3 files  920 ms + walk 629 ms  types put back 567 in 690 ms  packages/testing/playwright/services/api-helper.ts|ApiHelpers.enableFeature
+right  was off by 24  25 files  2254 ms + walk 1502 ms  types put back 567 in 588 ms  packages/workflow/src/node-helpers.ts|getNodeParameters
+6 of 6 right (501 symbols had a wrong link, 6 picked); time without the walk: median 920 ms, max 2254 ms

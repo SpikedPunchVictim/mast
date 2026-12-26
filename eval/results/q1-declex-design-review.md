@@ -1,12 +1,12 @@
 # Q1/DECLEX adversarial design review (Fable, 2026-08-03, pre-measurement) — verbatim
-Registration at IMPLEMENTATION_PLAN.md:3439-3622, commit b90465b. All quantities computed
+Registration at IMPLEMENTATION_PLAN.md, commit b90465b. All quantities computed
 read-only from chunks tables, frozen query JSON, and a deterministic replication of the
 generator's pool + seed-153 shuffle — no search/ranking/FTS operation ran.
 
 ## F-1 (MOST IMPORTANT) — Harm gate a priori vacuous for the primary arm: D fires 0/150
 S-approx, 1/100 S-prose. HARM-CLEAN certain before measurement; CLOSED-BUT-HARMFUL
-unreachable. Root cause constructional: splitIdentifierTerms lowercases (fts.ts:170-184),
-the generator lowercases rare words (scale-build-queries.mjs:181) and S-prose words
+unreachable. Root cause constructional: splitIdentifierTerms lowercases (fts.ts),
+the generator lowercases rare words (scale-build-queries.mjs) and S-prose words
 (:252-254), so off-stratum queries are all-lowercase by derivation and the shape gate
 silences D (S-approx: 2/150 symbol-shaped tokens, digit-bearing, matching nothing; 0/150
 candidates — L+D bit-identical to L; BCa degenerate [0,0]). The realistic harm surface for
@@ -96,7 +96,7 @@ fresh-set numbers only; original-400 numbers appear solely under a separate head
 ## SOUND: provenance risk stated first + CLOSED pre-assigned extra scrutiny; fresh-set
 arithmetic (593/260/333) independently reproduced incl. exact first-260 replication;
 seed-154 reuse clean (IDFUSE escalation never fired), 155 reserved; isSymbolShapedTerm
-dead-dot description exact; symbol_name semantics verified (typescript.ts:324, :294); pool
+dead-dot description exact; symbol_name semantics verified (typescript.ts, :294); pool
 conventions verified; no-row-reuse; harm gate existing at all (AMENDMENT-2 lesson);
 triggers on all paths; Gate G; degenerate=ns; per-query D diagnostics; 16,000-row costs.
 

@@ -1,0 +1,39 @@
+== moduleResolution node, module commonjs, baseUrl: TypeScript 7
+config errors []
+TypeScript 7 {"files":1703,"calls":53106,"answered":30783,"pairs":23908,"ms":{"start":4,"program":168,"calls":2385},"nodeRssMb":467,"nodePeakMb":446}
+== moduleResolution node, module commonjs, baseUrl: TypeScript 5
+config errors []
+TypeScript 5 {"files":1703,"calls":53106,"answered":30783,"pairs":23908,"ms":{"program":1410,"calls":3708},"nodeRssMb":1271,"nodePeakMb":1213}
+{
+  five: 23908,
+  seven: 23908,
+  mast: 23002,
+  mastAndSeven: 22811,
+  mastAndFive: 22811
+}
+only TypeScript 5: 3 [
+  'packages/cli/src/middlewares/list-query/filter.ts:filterListQueryMiddleware => packages/cli/src/middlewares/list-query/dtos/user.filter.dto.ts:UserFilter.fromString',
+== TypeScript 7 with the old settings, against TypeScript 7 with settings it accepts
+{
+  five: 23908,
+  seven: 23908,
+  mast: 23002,
+  mastAndSeven: 22811,
+  mastAndFive: 22811
+}
+only TypeScript 5: 0 []
+only TypeScript 7: 0 []
+TypeScript 7 has, mast lacks: 1097 [
+  'packages/cli/src/active-workflow-manager.ts:ActiveWorkflowManager.add => packages/workflow/src/workflow-expression.ts:WorkflowExpression.acquireIsolate',
+  'packages/cli/src/modules/agent-evals/agent-eval-case-generation.service.ts:AgentEvalCaseGenerationService.invokeModel => packages/@n8n/agents/src/sdk/agent.ts:Agent.generate',
+  'packages/cli/src/modules/data-table/data-table-ddl.service.ts:DataTableDDLService.dropTable => packages/@n8n/typeorm/src/query-runner/QueryRunner.ts:QueryRunner.dropTable',
+  'packages/cli/src/modules/instance-ai/instance-ai.service.ts:InstanceAiService.cancelRun => packages/@n8n/instance-ai/src/runtime/run-state-registry.ts:RunStateRegistry.cancelThread',
+  'packages/cli/src/modules/mcp-registry/mcp-registry-test.controller.ts:McpRegistryTestController.seed => packages/@n8n/typeorm/src/entity-manager/EntityManager.ts:EntityManager.createQueryBuilder'
+]
+mast has, TypeScript 7 lacks: 191 [
+  'packages/cli/src/evaluation.ee/insights/eval-insights.service.ts:EvalInsightsService.invokeAgent => packages/@n8n/agents/src/sdk/agent.ts:Agent.constructor',
+  'packages/cli/src/modules/agents/builder/get-resource-locator-options.tool.ts:buildGetResourceLocatorOptionsTool => packages/@n8n/agents/src/sdk/tool.ts:Tool.description',
+  'packages/cli/src/modules/agents/builder/interactive/finish-setup.tool.ts:buildFinishSetupTool => packages/@n8n/agents/src/sdk/tool.ts:Tool.build',
+  'packages/cli/src/modules/agents/tools/input-data-tool.ts:createInputDataTool => packages/@n8n/agents/src/sdk/tool.ts:Tool.build',
+  'packages/cli/src/modules/instance-ai/eval/mock-handler.ts:createQuirksLookupTool => packages/@n8n/instance-ai/src/index.ts:Tool'
+]

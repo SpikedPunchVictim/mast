@@ -62,7 +62,7 @@ site list, and this site list was wrong twice** — which is the argument for fi
 
 Recorded 2026-08-18, appended rather than edited. The claim as written — "`POTENTIAL_CALL` is
 what the resolver emits when it *cannot* pin a call" — is **inverted**. A stored `POTENTIAL_CALL`
-row is a **successfully resolved** call: `populate.ts:728-736` takes `to_id` from `callToMap` and
+row is a **successfully resolved** call: `populate.ts` takes `to_id` from `callToMap` and
 returns `[]` when it is undefined, so an unresolved call produces **no row at all**. The edge
 type names the *class of call requiring file-evidence resolution*, not a failure to resolve.
 

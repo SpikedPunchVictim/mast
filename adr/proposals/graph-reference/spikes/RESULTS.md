@@ -31,11 +31,11 @@ line, not confirmed in the resolver):
 | 20 | `new X()`: construction itself. No stored edge points at a class (0 in the graph). | No. Case 5 covers a call on the constructed value, not the construction. |
 | 17 | `dice.pick()` where `dice` is typed by the function's contextual type (`const f: Edit = (project, dice) =>`), all in one test helper | No. Case 4 needs an annotated parameter. |
 | 2 | `env.recordImport()` on an annotated parameter of an arrow function nested in a function | Yes, case 4 |
-| 2 | calls to imported functions inside a function declared inside another function (`staleness.ts:294-295`) | Yes, case 1 |
+| 2 | calls to imported functions inside a function declared inside another function (`staleness.ts`) | Yes, case 1 |
 | 2 | `export const planCursor = (...) => planFlat(...)`: an arrow whose body is the call | Yes, case 6 |
 | 1 | a call in a default parameter value (`program: Command = buildProgram()`) | Yes, case 6 |
-| 1 | a call in a closure inside a long function (`import-resolver.ts:215`) | Yes, case 6 |
-| 1 | `countTokens(content)` inside a `try` (`tokenizer.ts:210`) | Yes, case 6 |
+| 1 | a call in a closure inside a long function (`import-resolver.ts`) | Yes, case 6 |
+| 1 | `countTokens(content)` inside a `try` (`tokenizer.ts`) | Yes, case 6 |
 
 So 9 of 751 pairs are calls the spec says mast catches and it does not; 37 are outside what
 the spec claims. None of the 9 has a ledger row yet: they are unconfirmed readings.
@@ -74,7 +74,7 @@ syntax tree (`detail` in the raw file); "claimed" is my reading of `MAST_SPEC.md
 | 17 | plain calls to an import or a same-file function; 15 are in three files, each read at one site: inside methods of an object literal | **Yes, cases 1 and 6** (D098) |
 | 2 | method call on the annotated parameter of a nested function expression | **Yes, case 4** (D098) |
 | 2 | `this.m()` in a class property initializer | Not stated (D098 e) |
-| 2 | `super.m()`: one to a grandparent's method, one to the direct parent's (`execute-single-context.ts:126`), not explained | Not stated (D099) |
+| 2 | `super.m()`: one to a grandparent's method, one to the direct parent's (`execute-single-context.ts`), not explained | Not stated (D099) |
 | 1 | `x.m()` where `x` is initialised with `new` | Yes, case 5; not read |
 | 2 | the accessor pairs (script limit, not a mast gap) | n/a |
 
@@ -116,7 +116,7 @@ Two small projects, to separate causes the n8n rows only suggest. Measured:
   no `field_type` edge, with a `@/` alias and with a relative import alike. Imported from its
   own file through the alias, it does. So the alias is not the cause; the re-export is.
 - `this.m()` to an inherited method: no edge. `super.m()` to the direct parent: edge, with or
-  without type arguments. So type arguments do not explain `execute-single-context.ts:126`.
+  without type arguments. So type arguments do not explain `execute-single-context.ts`.
 - A static call `X.make()`, and a receiver annotated `X | undefined`: no edge.
 - Position of the call (13 shapes): no edge inside a function declared in a function, a
   method of an object literal, an arrow whose body is the call, a default parameter value, a
@@ -129,7 +129,7 @@ Two small projects, to separate causes the n8n rows only suggest. Measured:
 This revises the first table above: of this repository's 9 "inside the six cases" pairs, 7
 match a fixture shape (2 nested function, 2 arrow body, 1 default value, 2 nested-arrow
 parameter). The fixture shows a call inside `try` and a call in a nested arrow callback do
-get edges, so `tokenizer.ts:210` and `import-resolver.ts:215` have some other cause, not
+get edges, so `tokenizer.ts` and `import-resolver.ts` have some other cause, not
 found.
 
 ### Found on the way
@@ -293,7 +293,7 @@ call.
 
 On n8n core, one of the 22 new edges is a pair the script does not produce: a function that
 calls itself from an object-literal method (`buildSecretsValueProxy`,
-`get-secrets-proxy.ts:18`). The script skips self-calls; the edge was read by hand and is
+`get-secrets-proxy.ts`). The script skips self-calls; the edge was read by hand and is
 right. So 12 of mast's 679 pairs there are outside the script (11 before), and 667 are among
 the 1,057.
 

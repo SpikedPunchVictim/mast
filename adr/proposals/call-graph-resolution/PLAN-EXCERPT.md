@@ -16,7 +16,7 @@ claim it; see each result's "What is explicitly NOT claimed" note.
 
 | # | Task | Status |
 |---|---|---|
-| F3 | `parseCallee`: unwrap `await_expression` (`typescript.ts:1360`) — one line | **Complete** |
+| F3 | `parseCallee`: unwrap `await_expression` (`typescript.ts`) — one line | **Complete** |
 | F4 | Implement `this.` / `super.` resolution (documented in §10.3.1, never built) | **Complete** |
 | F5 | `mast_callers` potential set for methods — **design change**, see below | **Complete** |
 | F10 | Surface `potential_truncated` (silent cap at 50; real count was 71) | **Complete** |
@@ -484,8 +484,8 @@ for two reasons found while building it.
 
 **1. The site count was wrong.** The risk was written as if one join consumed `resolvedPath`. Four
 sites consume it. Three are joins against `files.path` that match nothing when the casing disagrees —
-`resolveInFileOrReExportChain` (`populate.ts:1105`), `insertReExportFiles` (`populate.ts:1240`), and
-`resolveTypeContext` (`queries.ts:486`). The fourth, `queryDependencies` (`queries.ts:334`, the
+`resolveInFileOrReExportChain` (`populate.ts`), `insertReExportFiles` (`populate.ts`), and
+`resolveTypeContext` (`queries.ts`). The fourth, `queryDependencies` (`queries.ts`, the
 `mast_dependencies` tool), does not join at all: it hands `resolved_path` back to the caller, so a
 mis-cased import made it emit a path that matches no indexed file — wrong output rather than absent
 output. Two of the four run at *query* time and have no populate-side file map to fold against, so the

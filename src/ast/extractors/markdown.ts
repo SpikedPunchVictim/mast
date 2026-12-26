@@ -7,12 +7,24 @@ import { chunkId, sha256 } from './typescript.js';
 // ---------------------------------------------------------------------------
 
 /**
- * ATX heading: 1–6 `#` followed by whitespace and the heading text. A closing
- * `#` run is dropped only after whitespace, as CommonMark has it, so `## Learn
- * C#` keeps its `#` (D245). A text that is all `#` is a closing run with no text
- * before it, and is emptied where the regex is read (D256).
+ * ATX heading, as CommonMark has it: up to three spaces of indent, 1–6 `#`, then a space, a
+ * tab or the end of the line. Three things follow from reading the rule and not a looser
+ * one, and all three are lines that started no section before 2026-10-15 (D230):
+ *
+ *  - the indent, which the chunker required to be absent, so `  ## Required Changes` was
+ *    body text (26 lines in 16 files of 5,505 across nine corpora, measured 2026-10-15);
+ *  - `\s` is not CommonMark's whitespace, so a `#` followed by a no-break space is a
+ *    paragraph and not a heading;
+ *  - an opener may have no text after it, which makes a bare `##` a heading with none.
+ *
+ * A closing `#` run is dropped only after whitespace, so `## Learn C#` keeps its `#` (D245).
+ * A text that is all `#` is a closing run with no text before it, and is emptied where the
+ * regex is read (D256).
+ *
+ * The tail is `[ \t]*\r?$` and not `\s*$` for the reason `FENCE_RE` below gives: a CRLF
+ * line's `\r` must be absorbed without becoming the heading's text.
  */
-const HEADING_RE = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]+(.*?)(?:[ \t]+#+)?)?[ \t]*\r?$/;
 
 /**
  * Fence line: up to three spaces (a tab makes indented code, CommonMark counts it as four
@@ -21,6 +33,8 @@ const HEADING_RE = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
  * match `\r`, and a fence ending in one would otherwise never match or never be bare.
  */
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*?)\s*$/;
+/** One or more list markers and the space after them. Four spaces before the first make it code, not a list. */
+const LIST_MARKERS_RE = /^ {0,3}(?:(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})+/;
 
 /** Front matter delimiter: `---` alone on its line. */
 const FRONT_MATTER_RE = /^---\s*$/;
@@ -87,7 +101,7 @@ export class MarkdownExtractor implements LanguageExtractor {
 
   extract(src: string, filePath: string, fileMtime: number, options: ExtractorOptions): FileExtraction {
     const chunks = this.extractChunks(src, filePath, fileMtime, options.chunkSplitThreshold, options.markdownHeadingDepth);
-    return { language: 'markdown', chunks, symbols: [], imports: [], edges: [], identifierRows: [], starReExports: [] };
+    return { language: 'markdown', chunks, symbols: [], imports: [], edges: [], identifierRows: [], starReExports: [], partlyRead: false };
   }
 
   extractChunks(
@@ -194,6 +208,11 @@ export function scanMarkdown(src: string): MarkdownScan {
       }
       continue;
     }
+    const inList = parseListFence(lines[i] ?? '');
+    if (inList !== undefined) {
+      i = lastLineOfListFence(lines, i, inList);
+      continue;
+    }
     // An opener nothing below can close is read as text, not as a fence running to the end
     // of the file as CommonMark has it: in both files where this fires on the roots measured
     // (D216, spike s51), running to the end would drop headings the author wrote.
@@ -276,6 +295,41 @@ function parseFence(line: string): Fence | undefined {
   // CommonMark: a backtick fence's info string holds no backtick, so ```inline``` is code text.
   if (marker.startsWith('`') && info.includes('`')) return undefined;
   return { char: marker.charAt(0), length: marker.length, isBare: info.trim() === '' };
+}
+
+interface ListFence extends Fence {
+  /** The column the text of the list item starts at. */
+  readonly indent: number;
+}
+
+/** A fence opened on the line of a list item's marker: `- \`\`\`js`, `1. ~~~`, `- - \`\`\``. */
+function parseListFence(line: string): ListFence | undefined {
+  const markers = LIST_MARKERS_RE.exec(line)?.[0];
+  const fence = markers === undefined ? undefined : parseFence(line.slice(markers.length));
+  return markers === undefined || fence === undefined ? undefined : { ...fence, indent: columnsOf(markers) };
+}
+
+/**
+ * The last line of the code a list item's fence opens (D380). As CommonMark
+ * has it, the closing fence may be indented as far as the item's text and
+ * three more, and a line indented less than that text ends the item, and the
+ * code with it, whether or not a closing fence was seen.
+ */
+function lastLineOfListFence(lines: readonly string[], openedAt: number, fence: ListFence): number {
+  for (let i = openedAt + 1; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '') continue;
+    const indent = columnsOf(/^[ \t]*/.exec(line)?.[0] ?? '');
+    if (indent < fence.indent) return i - 1;
+    const closing = indent <= fence.indent + 3 ? parseFence(line.trimStart()) : undefined;
+    if (closing !== undefined && closing.isBare && closing.char === fence.char && closing.length >= fence.length) return i;
+  }
+  return lines.length - 1;
+}
+
+/** The width of `text` on screen, a tab going to the next multiple of four. */
+function columnsOf(text: string): number {
+  return [...text].reduce((column, char) => (char === '\t' ? column + 4 - (column % 4) : column + 1), 0);
 }
 
 /**

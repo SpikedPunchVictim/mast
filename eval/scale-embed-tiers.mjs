@@ -23,7 +23,7 @@
 //   0(c): lance vector count == tier chunk count.
 //   0(d): anti-join — zero vectors in the tier's lance table whose chunk_id is NOT
 //         in that tier's own chunks table. An out-of-tier vector leak would die
-//         silently at chunkStore.getChunksByIds (hybrid.ts:123), eating H-only
+//         silently at chunkStore.getChunksByIds (hybrid.ts), eating H-only
 //         candidate slots — an asymmetric arm distortion (F8, AMENDMENT 1 item 8).
 //         Computed as a Set-difference in JS (SQLite and LanceDB are different
 //         storage engines; there is no single-query join across them).

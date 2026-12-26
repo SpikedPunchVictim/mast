@@ -1,0 +1,6 @@
+# $T/c/vscode  tracked 17598
+Q1 mast walk             10180 files median 107.0 ms, max 115.4 (n=5)
+Q1 git rev-parse HEAD^{tree} median 14.0 ms, max 14.4 (n=5)
+Q1 git status -uall      median 467.7 ms, max 471.5 (n=5)
+Q1 git status -uno       median 308.6 ms, max 333.0 (n=5)
+Q2 walked by mast, not tracked by git 0 []

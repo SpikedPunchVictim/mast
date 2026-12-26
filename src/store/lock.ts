@@ -1,13 +1,15 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { createFileLockMetricsSink, type LockMetricsSink } from './lockMetrics.js';
+import { ensureStateDir } from './state-dir.js';
 
-// Stage 7.1 (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion") removed
-// the 'vectors' lock type along with runEmbed, its only acquirer — 'structure'
-// is the only lock type left. Kept as a union of one (rather than a bare
-// string) so call sites' `type: LockType` parameters need no signature change.
-export type LockType = 'structure';
+/**
+ * `structure` is held for one batch of writes at a time, so that others get a turn.
+ * `run` is held for a whole index run, so that no two work on one index in turn (D349).
+ * A run takes `run` first and `structure` inside it, never the other way round.
+ */
+export type LockType = 'structure' | 'run';
 
 /**
  * proper-lockfile's staleness window. Exported so the writer lease (ADR 021)
@@ -62,19 +64,90 @@ function markerPath(stateDir: string, type: LockType): string {
 /**
  * Ensure the marker files required by proper-lockfile exist in `stateDir`.
  * Must be called during `mast init` before any lock can be acquired.
+ *
+ * The marker is also where the holder records its pid — see
+ * {@link writeHolderPid}. Appending an empty string creates the file if it is
+ * absent and leaves any pid already in it alone, which is what `mast init` wants:
+ * it prepares the directory, and it does not hold the lock.
  */
 export function initLockMarkers(stateDir: string): void {
-  mkdirSync(stateDir, { recursive: true });
-  for (const type of ['structure'] as const) {
+  ensureStateDir(stateDir);
+  for (const type of ['structure', 'run'] as const) {
     writeFileSync(markerPath(stateDir, type), '', { flag: 'a' });
   }
 }
 
+/**
+ * Records this process as the holder, in the marker the lock sits beside.
+ *
+ * The lock directory itself cannot carry this. proper-lockfile creates it with
+ * `mkdir` and takes it over — or removes it — with a plain `rmdir`, so anything
+ * written inside it makes the next server's stale take-over fail `ENOTEMPTY`,
+ * breaking take-over outright. The marker is a file the library only ever uses
+ * to derive the lock directory's path, so its contents are free.
+ *
+ * Best effort: a marker that cannot be written costs the ownership test below,
+ * and a release that cannot prove ownership leaves the lock to go stale rather
+ * than risk removing someone else's.
+ */
+function writeHolderPid(marker: string): void {
+  try {
+    writeFileSync(marker, String(process.pid));
+  } catch {
+    // Best effort — see above.
+  }
+}
+
+/**
+ * True while the marker still names this process. Another server is another
+ * process, so a marker naming a different pid means that process holds the lock
+ * now. A marker that is absent, unreadable or empty answers false: the question
+ * is "may I act on this lock", and nothing readable is not permission.
+ *
+ * A pid is enough here for the same reason as in `writer-lease.ts`, and a recycled
+ * one is the case that decides it: the comparison is against this process's own
+ * pid, which no other running process holds, and a lock here is reclaimed by the
+ * clock (`STALE_MS`) rather than by probing whether an owner is alive — so nothing
+ * ever has to interpret a dead pid. See that file's note for the project that
+ * probed, and lost an exclusive lease permanently to one recycled pid.
+ */
+function markerNamesThisProcess(marker: string): boolean {
+  try {
+    return readFileSync(marker, 'utf-8').trim() === String(process.pid);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * For the holder of a lock, between two pieces of work: whether the lock is still its own.
+ * Seen at once, where the library notices a take-over only at its next refresh.
+ */
+export function stillHoldsLock(stateDir: string, type: LockType): boolean {
+  return markerNamesThisProcess(markerPath(stateDir, type));
+}
+
+/** Withdraws this process's claim, leaving the marker present and empty. */
+function clearHolderPid(marker: string): void {
+  try {
+    writeFileSync(marker, '');
+  } catch {
+    // Best effort — see {@link writeHolderPid}.
+  }
+}
+
 export interface AcquireOptions {
-  /** Number of additional retries after the first attempt (default: 5). */
+  /**
+   * Number of additional retries after the first attempt (default: 5). `Infinity` waits
+   * for as long as another holds the lock; any other failure is then thrown at once.
+   */
   maxRetries?: number;
   /** Milliseconds between retries (default: 1000). */
   retryIntervalMs?: number;
+  /** Called once, when the lock turns out to be held by another. */
+  onWait?: () => void;
+  /** Aborted to stop waiting for the lock: its reason is thrown. Does nothing once the lock is held. */
+  signal?: AbortSignal;
   /**
    * Label identifying the calling workflow in lock metrics (e.g.
    * `'index-run'`, `'jit-staleness'`) — the signal that distinguishes a
@@ -132,6 +205,8 @@ export async function acquireLock(
     caller = 'unknown',
     sink = createFileLockMetricsSink(stateDir),
     staleMs = STALE_MS,
+    onWait,
+    signal,
   } = options;
   const marker = markerPath(stateDir, type);
   const attemptStartMs = Date.now();
@@ -149,6 +224,7 @@ export async function acquireLock(
         onCompromised: (err: unknown) => { compromise = err; },
       });
       sink.record({ kind: 'acquired', type, caller, waitMs: Date.now() - attemptStartMs, timestamp: Date.now() });
+      writeHolderPid(marker);
 
       const acquiredAtMs = Date.now();
       return async () => {
@@ -156,7 +232,22 @@ export async function acquireLock(
         // its registry BEFORE calling the handler (`setLockAsCompromised`), so
         // calling `release()` now only yields `ERELEASED` — there is nothing
         // left of ours to release.
-        if (compromise === null) await release();
+        //
+        // That reasoning does not cover the window BEFORE the handler runs, and
+        // this is where that window bites: `onCompromised` fires from the
+        // library's refresh timer (`stale / 2`), so a caller can release a lock
+        // another process has already taken. Releasing it removes that process's
+        // directory — `unlock` removes whatever sits at the path, not the lock
+        // the handle came from — and a third caller then holds a lock whose only
+        // job is to keep it out. Measured with a stale take-over: the next
+        // `acquireLock` returned successfully while the successor still held it.
+        //
+        // So the marker decides, and it decides first: a release that cannot
+        // prove the lock is still ours leaves the directory alone, to go stale
+        // on its own.
+        const mine = markerNamesThisProcess(marker);
+        if (mine) clearHolderPid(marker);
+        if (compromise === null && mine) await release();
         // Recorded either way: the hold duration is real, and losing it would
         // make the metrics under-report exactly the runs worth looking at.
         sink.record({ kind: 'released', type, caller, holdMs: Date.now() - acquiredAtMs, timestamp: Date.now() });
@@ -164,8 +255,11 @@ export async function acquireLock(
       };
     } catch (err) {
       lastError = err;
+      if (maxRetries === Infinity && (err as NodeJS.ErrnoException).code !== 'ELOCKED') throw err;
+      if (attempt === 0) onWait?.();
       if (attempt < maxRetries) {
         await new Promise<void>((res) => setTimeout(res, retryIntervalMs));
+        signal?.throwIfAborted();
       }
     }
   }
@@ -176,12 +270,20 @@ export async function acquireLock(
   );
 }
 
-// Lock directories currently held by this process. A single signal handler
-// removes ALL of them on shutdown — a per-`withLock` handler would race if
-// more than one lock were held at once, because the first handler's
-// `process.exit` pre-empts the others, leaking the second lock until its stale
-// timeout. One registry + one handler also avoids piling up signal listeners.
-const heldLockDirs = new Set<string>();
+/** A lock this process acquired, with the marker that says whether it still holds it. */
+interface HeldLock {
+  /** The file proper-lockfile was pointed at; its contents name the holder. */
+  readonly marker: string;
+  /** The directory proper-lockfile created beside that marker. */
+  readonly dir: string;
+}
+
+// Locks currently held by this process. A single signal handler removes ALL of
+// them on shutdown — a per-`withLock` handler would race if more than one lock
+// were held at once, because the first handler's `process.exit` pre-empts the
+// others, leaking the second lock until its stale timeout. One registry + one
+// handler also avoids piling up signal listeners.
+const heldLocks = new Set<HeldLock>();
 let signalHandlerInstalled = false;
 
 // Set by an owner that ends the process itself after releasing its locks in
@@ -213,8 +315,15 @@ function installSignalHandlerOnce(): void {
     if (signalExitDeferred) return;
     // release() is async and can't be awaited in a signal handler, so remove
     // every held lock directory synchronously as a best-effort fallback.
-    for (const dir of heldLockDirs) {
-      try { rmSync(dir, { recursive: true, force: true }); } catch { /* already gone */ }
+    //
+    // The ownership test is the same one release() applies, and it is here for
+    // the same reason: after a stale take-over the directory at this path is the
+    // successor's, and removing it leaves two processes writing while each
+    // believes it is exclusive. A lock this process can no longer prove it holds
+    // is left to go stale on its own.
+    for (const held of heldLocks) {
+      if (!markerNamesThisProcess(held.marker)) continue;
+      try { rmSync(held.dir, { recursive: true, force: true }); } catch { /* already gone */ }
     }
     process.exit(1);
   };
@@ -241,8 +350,9 @@ export async function withLock<T>(
 ): Promise<T> {
   const release = await acquireLock(stateDir, type, options);
 
-  const lockDir = markerPath(stateDir, type) + '.lock';
-  heldLockDirs.add(lockDir);
+  const marker = markerPath(stateDir, type);
+  const held: HeldLock = { marker, dir: `${marker}.lock` };
+  heldLocks.add(held);
   installSignalHandlerOnce();
 
   // `release` can now throw ({@link LockCompromisedError}), so it cannot sit in
@@ -256,7 +366,7 @@ export async function withLock<T>(
     outcome = { ok: false, error };
   }
 
-  heldLockDirs.delete(lockDir);
+  heldLocks.delete(held);
   try {
     await release();
   } catch (releaseError) {

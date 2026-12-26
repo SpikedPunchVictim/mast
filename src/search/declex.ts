@@ -23,7 +23,8 @@
 
 import { sql, type SqlBool } from 'kysely';
 import type { Db } from '../graph/db.js';
-import { compileScopeMatcher, type ScopeMatcher, type SearchScope } from './scope.js';
+import { compileScopeMatcher, type ChunkFilter, type ScopeMatcher, type SearchScope } from './scope.js';
+import { isLongEnough, wordsOf } from './words.js';
 
 /**
  * Ranker D's candidate pool multiplier — 4x the caller's own `limit`, the
@@ -42,10 +43,10 @@ export const RANKER_D_POOL_MULTIPLIER = 4;
  * (`eval/idfuse-ranker.mjs`); no camelCase split, no lowercasing. `Class.method`
  * splits into two independent terms (the dot is not in the character class). */
 export function deriveRankerDTerms(query: string): string[] {
-  return query.match(/[A-Za-z0-9_$]+/g) ?? [];
+  return query.match(/[\p{ID_Continue}$]+/gu) ?? [];
 }
 
-const DIGIT_ADJACENT_LETTER = /[0-9][A-Za-z]|[A-Za-z][0-9]/;
+const DIGIT_ADJACENT_LETTER = /[0-9]\p{L}|\p{L}[0-9]/u;
 
 /**
  * Symbol-shaped eligibility predicate for ranker D's PRIMARY arm — reproduces
@@ -60,7 +61,8 @@ const DIGIT_ADJACENT_LETTER = /[0-9][A-Za-z]|[A-Za-z][0-9]/;
  */
 export function isEligiblePrimaryTerm(term: string): boolean {
   return (
-    /[A-Z]/.test(term) ||
+    // A letter of a script without capitals cannot show that it begins a name.
+    /[\p{Lu}\p{Lo}]/u.test(term) ||
     term.includes('_') ||
     term.includes('$') ||
     DIGIT_ADJACENT_LETTER.test(term)
@@ -102,7 +104,29 @@ interface ChunkMatchCandidate {
    * return and each `chunks.push` close over the same variable) — so scoping D
    * by `chunks.language` and FTS by `files.language` cannot disagree. */
   readonly language: string;
+  readonly is_exported: number;
   readonly match_type: 'full' | 'segment';
+}
+
+/**
+ * The query behind {@link matchToken}. The names are matched in an index of
+ * their own, and only the rows that match are read. A `chunks` row holds its
+ * source text, so matching in the table read all of it: 48 ms for each term on
+ * n8n, and 1.5 s when the pages were not in memory.
+ */
+export function chunksNamed(db: Db, token: string) {
+  const lower = token.toLowerCase();
+  const likePattern = `%.${escapeLikeToken(lower)}`;
+  return db
+    .selectFrom('chunks')
+    .select(['chunk_id', 'symbol_name', 'chunk_type', 'parent_symbol', 'file_path', 'language', 'is_exported'])
+    // NOTE: the doubled backslash below is JS template-literal escaping for a
+    // SINGLE literal backslash in the resulting SQL text (`ESCAPE '\'`) — a
+    // lone `\'` here would be parsed by JS as an escaped quote, silently
+    // dropping the backslash and producing invalid SQL (`ESCAPE ''`).
+    .where(sql<SqlBool>`chunks.rowid IN (
+      SELECT rowid FROM chunks WHERE symbol_name IS NOT NULL
+        AND (LOWER(symbol_name) = ${lower} OR symbol_name = ${token} OR LOWER(symbol_name) LIKE ${likePattern} ESCAPE '\\'))`);
 }
 
 /**
@@ -110,7 +134,7 @@ interface ChunkMatchCandidate {
  * case-insensitively (full-name match) OR whose `symbol_name` ends with
  * `.` + `token` case-insensitively (segment match — the only chunk type with
  * a dot in `symbol_name` is `method`, `symbol_name = `${className}.${methodName}``,
- * `typescript.ts:324`; a chunk with no dot can only ever full-name-match, per
+ * `typescript.ts`; a chunk with no dot can only ever full-name-match, per
  * the registration's "no segment logic needed for class_shell").
  *
  * Full-name equality is a plain parameterized `=` (no wildcard risk). Segment
@@ -119,18 +143,7 @@ interface ChunkMatchCandidate {
  */
 async function matchToken(db: Db, token: string): Promise<ChunkMatchCandidate[]> {
   const lower = token.toLowerCase();
-  const likePattern = `%.${escapeLikeToken(lower)}`;
-
-  const rows = await db
-    .selectFrom('chunks')
-    .select(['chunk_id', 'symbol_name', 'chunk_type', 'parent_symbol', 'file_path', 'language'])
-    .where('symbol_name', 'is not', null)
-    // NOTE: the doubled backslash below is JS template-literal escaping for a
-    // SINGLE literal backslash in the resulting SQL text (`ESCAPE '\'`) — a
-    // lone `\'` here would be parsed by JS as an escaped quote, silently
-    // dropping the backslash and producing invalid SQL (`ESCAPE ''`).
-    .where(sql<SqlBool>`(LOWER(symbol_name) = ${lower} OR LOWER(symbol_name) LIKE ${likePattern} ESCAPE '\\')`)
-    .execute();
+  const rows = await chunksNamed(db, token).execute();
 
   // `WHERE symbol_name IS NOT NULL` guarantees no row here has a null
   // symbol_name, but Kysely's column type (`string | null`, per the schema)
@@ -147,13 +160,14 @@ async function matchToken(db: Db, token: string): Promise<ChunkMatchCandidate[]>
         parent_symbol: r.parent_symbol,
         file_path: r.file_path,
         language: r.language,
+        is_exported: r.is_exported,
         match_type: matchType,
       };
     });
 }
 
 /**
- * Drop candidates outside the caller's scope.
+ * Drop candidates outside the caller's scope or filter.
  *
  * Applied to the merged pool BEFORE ordering and capping, not after, for two
  * reasons. The cap would otherwise be spent on rows that are about to be
@@ -168,9 +182,12 @@ async function matchToken(db: Db, token: string): Promise<ChunkMatchCandidate[]>
 function applyScope(
   candidates: readonly ChunkMatchCandidate[],
   matcher: ScopeMatcher | null,
+  { chunkType = null, onlyExported = false }: ChunkFilter,
 ): ChunkMatchCandidate[] {
-  if (matcher === null) return [...candidates];
-  return candidates.filter((c) => matcher(c.file_path, c.language));
+  return candidates.filter((c) =>
+    (matcher === null || matcher(c.file_path, c.language)) &&
+    (chunkType === null || c.chunk_type === chunkType) &&
+    (!onlyExported || c.is_exported === 1));
 }
 
 /** The final dot-segment of a symbol name (itself, if no dot present). */
@@ -213,6 +230,7 @@ export interface DeclexSearchOptions {
    * their behaviour is unchanged by this option existing.
    */
   readonly scope?: SearchScope | undefined;
+  readonly filter?: ChunkFilter | undefined;
 }
 
 export interface DeclexSearchResult {
@@ -250,7 +268,10 @@ export async function searchRankerD(
   options: DeclexSearchOptions,
 ): Promise<DeclexSearchResult> {
   const rawTerms = deriveRankerDTerms(query);
-  const primaryTerms = [...new Set(rawTerms.filter(isEligiblePrimaryTerm))];
+  // With no word long enough for the text search, a name is all there is to go
+  // by, so any word may be one (D364).
+  const mayBeName = wordsOf(query).some(isLongEnough) ? isEligiblePrimaryTerm : () => true;
+  const primaryTerms = [...new Set(rawTerms.filter(mayBeName))];
 
   // matchesByTerm caches every matchToken() call so the final candidate
   // assembly never re-queries the same term twice.
@@ -287,7 +308,7 @@ export async function searchRankerD(
       }
     }
   }
-  const candidates = applyScope([...byChunkId.values()], compileScopeMatcher(options.scope ?? {}));
+  const candidates = applyScope([...byChunkId.values()], compileScopeMatcher(options.scope ?? {}), options.filter ?? {});
 
   // Ordering: matchedName grouping (see JSDoc above) — count how many
   // candidates in THIS query's pool share the same (case-insensitive)

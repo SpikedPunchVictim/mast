@@ -1,0 +1,118 @@
+      [4882] loop stalled 4868 ms 
+      [5099] loop stalled 76 ms 
+      [5330] all 227 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [5392] all 56 ms select "path" from "files"
+      [5397] loop stalled 293 ms 
+      [5432] all 35 ms select "path", "mtime", "ctime", "size", "content_hash", "written_by" from "files"
+      [5443] loop stalled 41 ms 
+      [6812] loop stalled 172 ms 
+      [7078] all 154 ms select count("chunk_id") as "count" from "chunks"
+      [7083] loop stalled 210 ms 
+  prepare: 2273 ms, cpu 1414
+      [7165] loop stalled 77 ms 
+  walk and compare, nothing changed: 310 ms, cpu 1087
+      [7471] loop stalled 88 ms 
+      [7551] loop stalled 75 ms 
+  walk and compare, nothing changed: 262 ms, cpu 626
+      [7834] all 104 ms select "chunk_id", "symbol_name", bm25(chunk_fts) as "bm25_score", snippet(chunk_fts, 0, '**', '**', '...', 12) as "match_snippet"
+  search itself: 381 ms, cpu 453
+  search itself: 54 ms, cpu 57
+packages/cli/src/controllers/cta.controller.ts
+      [8171] loop stalled 520 ms 
+      [8339] loop stalled 63 ms 
+      [8501] all 161 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [8537] all 33 ms select "path" from "files"
+      [8540] loop stalled 196 ms 
+      [8717] all 133 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [8718] loop stalled 134 ms 
+      [8796] loop stalled 41 ms 
+  index run: 633 ms, cpu 714
+   phases {"walk":388,"parse":16,"write":12,"edges":171,"finalise":46} total 633 left waiting 0
+      [9008] loop stalled 83 ms 
+      [9177] loop stalled 64 ms 
+      [9215] all 36 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [9235] loop stalled 53 ms 
+  beforeQuery, for a search: 468 ms, cpu 1231
+      [10201] all 923 ms select "chunk_id", "symbol_name", "chunk_type", "parent_symbol", "file_path", "language" from "chunks" where "symbol_name" is not 
+  search itself: 984 ms, cpu 207
+   found true
+      [10250] loop stalled 984 ms 
+      [10331] loop stalled 40 ms 
+  beforeQuery again (what linking left): 381 ms, cpu 1127
+packages/cli/src/errors/execution-already-resuming.error.ts
+      [10639] loop stalled 88 ms 
+      [10721] loop stalled 77 ms 
+      [10884] loop stalled 63 ms 
+      [11007] loop stalled 43 ms 
+  index run: 377 ms, cpu 743
+   phases {"walk":284,"parse":2,"write":5,"edges":38,"finalise":47} total 377 left waiting 1
+      [11298] loop stalled 120 ms 
+      [11551] loop stalled 62 ms 
+  beforeQuery, for a search: 583 ms, cpu 1355
+      [11638] all 45 ms select "chunk_id", "symbol_name", "chunk_type", "parent_symbol", "file_path", "language" from "chunks" where "symbol_name" is not 
+  search itself: 96 ms, cpu 105
+   found true
+      [11688] loop stalled 97 ms 
+      [11769] loop stalled 43 ms 
+  beforeQuery again (what linking left): 456 ms, cpu 1226
+packages/cli/src/evaluation.ee/insights/eval-insights.service.ts
+      [12151] loop stalled 159 ms 
+      [12225] loop stalled 69 ms 
+      [12420] loop stalled 70 ms 
+      [12470] all 46 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [12483] loop stalled 58 ms 
+      [12527] loop stalled 39 ms 
+      [12622] run 78 ms commit
+      [12622] loop stalled 90 ms 
+      [12702] all 31 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [12715] loop stalled 38 ms 
+      [12840] all 77 ms select count("chunk_id") as "count" from "chunks"
+      [12849] loop stalled 129 ms 
+  index run: 706 ms, cpu 992
+   phases {"walk":356,"parse":27,"write":95,"edges":94,"finalise":133} total 706 left waiting 2
+      [13144] loop stalled 97 ms 
+      [13336] loop stalled 67 ms 
+      [13441] all 105 ms select "child_f"."path" as "childPath", "child"."name" as "childName", "parent_f"."path" as "parentPath", "parent"."name" as "pare
+      [13469] loop stalled 128 ms 
+  beforeQuery, for a search: 681 ms, cpu 1540
+      [13640] all 107 ms select "chunk_id", "symbol_name", "chunk_type", "parent_symbol", "file_path", "language" from "chunks" where "symbol_name" is not 
+  search itself: 160 ms, cpu 107
+   found true
+      [13692] loop stalled 158 ms 
+      [13739] all 44 ms select "f"."path", "i"."exported_as", "i"."resolved_path" from "imports" as "i" inner join "files" as "f" on "f"."id" = "i"."file_
+      [13739] loop stalled 42 ms 
+      [13843] loop stalled 52 ms 
+      [14142] loop stalled 78 ms 
+  beforeQuery again (what linking left): 527 ms, cpu 1227
+packages/cli/src/executions/pre-execution-checks/index.ts
+      [14226] loop stalled 79 ms 
+      [14336] loop stalled 105 ms 
+      [14526] loop stalled 65 ms 
+      [14653] loop stalled 44 ms 
+  index run: 439 ms, cpu 881
+   phases {"walk":343,"parse":1,"write":3,"edges":39,"finalise":52} total 439 left waiting 3
+      [14880] loop stalled 89 ms 
+      [15057] loop stalled 64 ms 
+  beforeQuery, for a search: 443 ms, cpu 1240
+      [15738] all 626 ms select "chunk_id", "symbol_name", "chunk_type", "parent_symbol", "file_path", "language" from "chunks" where "symbol_name" is not 
+  search itself: 685 ms, cpu 146
+   found true
+      [15788] loop stalled 685 ms 
+      [15874] loop stalled 41 ms 
+  beforeQuery again (what linking left): 471 ms, cpu 1170
+packages/cli/src/middlewares/index.ts
+      [16268] loop stalled 178 ms 
+      [16461] loop stalled 188 ms 
+      [16643] loop stalled 62 ms 
+      [16770] loop stalled 46 ms 
+  index run: 512 ms, cpu 985
+   phases {"walk":418,"parse":1,"write":4,"edges":39,"finalise":50} total 512 left waiting 0
+      [16976] loop stalled 75 ms 
+      [17152] loop stalled 61 ms 
+  beforeQuery, for a search: 428 ms, cpu 1232
+      [17247] all 48 ms select "chunk_id", "symbol_name", "chunk_type", "parent_symbol", "file_path", "language" from "chunks" where "symbol_name" is not 
+  search itself: 96 ms, cpu 101
+   found true
+      [17295] loop stalled 97 ms 
+      [17376] loop stalled 41 ms 
+  beforeQuery again (what linking left): 414 ms, cpu 1227

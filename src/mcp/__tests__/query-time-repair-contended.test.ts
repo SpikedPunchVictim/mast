@@ -53,7 +53,8 @@ describe('a query-time refresh whose edge repair meets a busy database', () => {
       'src/zc.ts': `import { fn } from './x.js';\nexport function use(): void { fn(); }\n`,
     });
     await indexFull(dir);
-    editFile(dir, 'src/x.ts', `export function fn(): number { return 2; }\n`);
+    // A changed return type: after an edit to a body alone, no caller has to be linked again.
+    editFile(dir, 'src/x.ts', `export function fn(): 2 { return 2; }\n`);
     const config = configFor(dir);
     db = openDatabase(config.resolved_state_dir);
     const stored = await db.selectFrom('files').select('mtime').where('path', '=', 'src/x.ts').executeTakeFirstOrThrow();

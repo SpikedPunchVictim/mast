@@ -1,7 +1,7 @@
 // The writer lease (ADR 021): one holder per state directory, visible in writer.json.
 // Real files in a temp directory, because the library's behaviour is the thing under test.
 
-import { mkdirSync, mkdtempSync, rmSync, existsSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
@@ -85,6 +85,75 @@ describe('createFileWriterLease', () => {
 
     await expect(lease.release()).resolves.toBeUndefined();
     expect(lostCount).toBe(1);
+  });
+});
+
+// D274: a lease that has lost its lock is no longer a lease this process can act
+// on, and the two things it acts on are not its to touch. Releasing one anyway
+// removed the *successor's* lock directory — proper-lockfile's `unlock` removes
+// whatever sits at the path, not the one it holds — and both `release()` and the
+// loss handler removed the successor's `writer.json`.
+//
+// A successor is another process, so its record names its own pid; that pid is
+// the only token this process has for "the lease is still mine". The lock
+// directory carries none: proper-lockfile makes it with `mkdir` and removes it
+// with a plain `rmdir`, so a file inside would make the next server's stale
+// take-over fail with `ENOTEMPTY` and break take-over outright.
+describe('a lease that lost its lock to another server (D274)', () => {
+  it('removes the record it wrote when the lease is taken away', async () => {
+    const stateDir = tmpStateDir();
+    const lease = createFileWriterLease({ stateDir, identity: IDENTITY, staleMs: FAST_STALE_MS });
+    await lease.tryAcquire();
+
+    // What another process does when it judges our lock stale.
+    rmSync(join(stateDir, 'writer.lock'), { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, PAST_REFRESH_MS));
+
+    expect(existsSync(join(stateDir, WRITER_RECORD_FILE))).toBe(false);
+  });
+
+  it('leaves the record the successor wrote', async () => {
+    const stateDir = tmpStateDir();
+    const loser = createFileWriterLease({ stateDir, identity: IDENTITY, staleMs: FAST_STALE_MS });
+    await loser.tryAcquire();
+    const successorRecord = JSON.stringify({ pid: 4242, ...IDENTITY, started_at: 'x' });
+    writeFileSync(join(stateDir, WRITER_RECORD_FILE), successorRecord);
+    rmSync(join(stateDir, 'writer.lock'), { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, PAST_REFRESH_MS));
+
+    await loser.release();
+
+    expect(readFileSync(join(stateDir, WRITER_RECORD_FILE), 'utf-8')).toBe(successorRecord);
+  });
+
+  it('does not release the lock the successor holds', async () => {
+    const stateDir = tmpStateDir();
+    const loser = createFileWriterLease({ stateDir, identity: IDENTITY, staleMs: FAST_STALE_MS });
+    await loser.tryAcquire();
+
+    // The successor takes the lease by the library's own rule: our directory
+    // looked stale to it. It then announces itself, as any server does.
+    const longAgo = new Date(Date.now() - 60_000);
+    utimesSync(join(stateDir, 'writer.lock'), longAgo, longAgo);
+    const successor = createFileWriterLease({ stateDir, identity: IDENTITY, staleMs: FAST_STALE_MS });
+    expect(await successor.tryAcquire()).toBe(true);
+    const successorRecord = readFileSync(join(stateDir, WRITER_RECORD_FILE), 'utf-8');
+    // Another process, so another pid. In-process both leases share `process.pid`.
+    writeFileSync(join(stateDir, WRITER_RECORD_FILE), JSON.stringify({ pid: 4242, ...IDENTITY, started_at: 'x' }));
+
+    // Released before this process noticed the loss, which is the whole window:
+    // the library's `onCompromised` fires from a timer up to `stale / 2` later.
+    await loser.release();
+
+    // A third server is refused while the successor still holds the lease. A
+    // `true` here is two writers on one index, which is what ADR 021 exists to
+    // prevent.
+    const third = createFileWriterLease({ stateDir, identity: IDENTITY, staleMs: FAST_STALE_MS });
+    expect(await third.tryAcquire()).toBe(false);
+
+    // Put the successor's own record back so it can release the lock it holds.
+    writeFileSync(join(stateDir, WRITER_RECORD_FILE), successorRecord);
+    await successor.release();
   });
 });
 

@@ -1,7 +1,7 @@
 /** What `leaveWhenWorkIsDone` needs from the process it ends. */
 export interface ShutdownDeps {
-  /** Stops the watcher's work without closing its OS watches. */
-  stopWatching(): Promise<void>;
+  /** Stops the watcher's work and releases its subscription. */
+  closeWatcher(): Promise<void>;
   /** True while an index run of this process has not returned. */
   isIndexing(): boolean;
   /** Resolves a short while later; how long is the caller's choice. */
@@ -17,16 +17,20 @@ export interface ShutdownDeps {
 }
 
 /**
- * Ends a server whose client has gone: stops the watcher, lets an index run
+ * Ends a server whose client has gone: closes the watcher, lets an index run
  * that is under way finish, closes the index, then exits. Never rejects.
  *
  * The runs waited for are the startup run, a watch batch and a `mast_reindex`
  * call. Any other tool call still being answered is cut off: its client is
  * gone, and what it writes to the index is one transaction.
  *
- * The process is ended by `exit` because the watches are still open. Closing
- * them is what took `mast serve` 22 to 25 s to leave nest (D161), and a process
- * whose event loop runs dry with them open pays the same at exit.
+ * The process is ended by `exit`, after the watcher is closed and the index is, so
+ * that the order is this function's and the exit code is too. The watcher closing
+ * was once the reason on its own: closing one of chokidar's watches left `mast
+ * serve` 22 to 25 s behind on nest (D161), so the process left with the watches
+ * open. ADR 023 replaced the backend that made that expensive, and they are closed
+ * on the first line now — but on a signal the MCP transport is still open, and a
+ * process that waits for its last handle does not get to choose its own exit.
  *
  * An index run is waited for, as it was when the process ended by running dry.
  * Cut off, it leaves the index behind the files, or empty after a start that
@@ -35,9 +39,9 @@ export interface ShutdownDeps {
  */
 export async function leaveWhenWorkIsDone(deps: ShutdownDeps): Promise<void> {
   try {
-    await deps.stopWatching();
+    await deps.closeWatcher();
   } catch (err) {
-    deps.warn(`[mast] shutdown: the watcher did not stop: ${String(err)}`);
+    deps.warn(`[mast] shutdown: the watcher did not close: ${String(err)}`);
   }
   // Said once, and only when there is something to wait for: an index run on a
   // large repository is minutes of silence otherwise (D259). The second signal

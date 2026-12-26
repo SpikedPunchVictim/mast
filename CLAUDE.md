@@ -89,8 +89,8 @@ node eval/results-writers.mjs [script...]
 - Read the signals before concluding anything is absent. `index_empty` means nothing is
   indexed at all; `unindexed_files` on a `mast_search` response means the results were
   ranked over a corpus missing that many files; `stale` on a result means its line numbers
-  may be wrong. `mast serve` watches by default, so in a normal session these stay quiet —
-  which is exactly why one appearing is worth stopping for. From the CLI, `mast search
+  may be wrong. `mast serve` brings the index up to date at each question, so in a normal session
+  these stay quiet — which is exactly why one appearing is worth stopping for. From the CLI, `mast search
   --reindex` refreshes first (the CLI has no watcher).
 
 ---
@@ -496,10 +496,49 @@ supporting output is not a comparison, even when both are correct in isolation.
 
 ### 11.7 Verify every citation you write
 
-`file:line`, commit SHAs, section numbers, test names, URLs. Cite it, then open it and confirm it
+Commit SHAs, section numbers, test names, URLs. Cite it, then open it and confirm it
 says what you claim. Citations decay, and a confidently wrong one costs a future reader more than
 no citation at all. This applies to citations handed to you by a tool, a subagent, or a reviewer —
 **verify borrowed citations before adopting them.**
+
+**A line number is not a citation.** Do not append one to a path — `src/graph/populate.ts` with
+`:2446` after it — in a committed document, neither in Markdown nor in a TSDoc or a code comment.
+Address the thing by name instead: a ledger row by its `D` number, a symbol by its class or
+function name, a passage by its heading, a file by its qualified path. Where a line number is
+genuinely the evidence — a verbatim quote of a program's own output, or the chunk id `chunkId`
+builds from a path and a line — keep it inside a fenced code block or a string literal, which is
+where data belongs.
+
+The reason is measured, not theoretical. The 0.6.0 tracker was assembled with nineteen `LEDGER.md`
+line citations and **all nineteen pointed at the wrong row within a day**, because rows are added
+at the top of that file: the row for `D260` sat at 49 and was cited at 43, which held `D265` (D270).
+`docs/defects/SHAPES.md` had already learned this the hard way and written it down — "the line
+numbers this row originally carried resolved to a blank line and an unrelated paragraph within a
+day" (D054) — and the lesson stayed in that one row for another 650 citations. A stale line number
+is worse than a missing one, because it resolves: the reader lands on a real paragraph and believes
+it is the one meant.
+
+Enforced, not trusted to memory: `src/__tests__/no-line-citations.test.ts` fails the gate over any
+living Markdown carrying a citation line number outside a fenced block, and over any code comment
+carrying one. It reads **three** spellings, because the sweep that motivated it read only one and
+the other two survived it — the `path.ext:1234` form, the prose form `(line N)` or `(lines N–M)`,
+and a document cited by line where there is no extension to match on, as in `ADR 021:N` (D272).
+
+**Dated records are exempt, and deliberately so.** A line number in a `PLAN-EXCERPT.md` shard, an
+`eval/results/` artifact or an archived session log is an observation made about a document at a
+version — "the registration at line 5151 says" — not an address the reader is meant to follow.
+Rewriting it would falsify a record of what was read. It is the same category as a stack trace, and
+the test names the paths it leaves aside.
+
+Code was swept by hand until 2026-10-16, on the argument that a `path:line` inside a string literal
+is usually real data — a chunk id, an expected search hit, a line of `mast_outline` output — and
+that nothing could tell the two apart. The first half is true and the check keeps it: a citation is
+reported only when it lies wholly inside a comment. **The second half was false.** A regular
+expression cannot tell them apart; a character-level scanner can, and `comment-citations.ts` is
+one. An impossibility asserted from the single approach that was tried is what licensed the weaker
+instrument, and the hand sweep removed 51 coordinates while leaving 73 (D272, D280). The scanner is
+adapted from the one in the grizzly-experiment repository that has run over that whole tree since
+2026-09-18.
 
 ### 11.8 Switch stance before you finish, not after
 

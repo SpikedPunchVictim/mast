@@ -16,6 +16,7 @@ const fresh: StatusReport = {
   initialised: true,
   schema_version: '3',
   index_schema_version: '3',
+  index_mast_version: '3',
   last_indexed: '2026-10-04T11:55:00.000Z',
   indexed_files: 412,
   chunk_count: 9000,
@@ -25,6 +26,7 @@ const fresh: StatusReport = {
   parse_errors: 0,
   write_errors: 0,
   pending_edge_repairs: 0,
+  partly_read_files: { count: 0, paths: [] },
   index_fresh: true,
   freshness_cause: null,
 };
@@ -55,6 +57,7 @@ const uninitialised: StatusReport = {
   initialised: false,
   schema_version: '3',
   index_schema_version: null,
+  index_mast_version: null,
   last_indexed: null,
   indexed_files: null,
   chunk_count: null,
@@ -64,6 +67,7 @@ const uninitialised: StatusReport = {
   parse_errors: null,
   write_errors: null,
   pending_edge_repairs: null,
+  partly_read_files: null,
   index_fresh: false,
   freshness_cause: 'not_initialised',
 };

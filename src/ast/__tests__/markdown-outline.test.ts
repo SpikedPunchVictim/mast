@@ -103,6 +103,26 @@ describe('findHeading', () => {
 
     expect(result.kind === 'ambiguous' ? result.candidates.map((h) => h.line) : []).toEqual([2, 4]);
   });
+
+  // D257: both readings stripped leading `#`s, so a heading whose own text
+  // begins with one could not be named by that text at all.
+  it('finds a heading whose own text starts with `#`, by that text (D257)', () => {
+    const result = findHeading(scanMarkdown('## #hashtag\ntext\n'), '#hashtag');
+
+    expect(result.kind === 'found' ? result.heading.line : 0).toBe(1);
+  });
+
+  it('finds a heading whose own text starts with `#`, by an ancestor path (D257)', () => {
+    const result = findHeading(scanMarkdown('# Guide\n## #hashtag\ntext\n'), 'Guide > #hashtag');
+
+    expect(result.kind === 'found' ? result.heading.line : 0).toBe(2);
+  });
+
+  it('reports both headings when a leading `#` reads as a marker and as text (D257)', () => {
+    const result = findHeading(scanMarkdown('## hashtag\n## #hashtag\n'), '#hashtag');
+
+    expect(result.kind === 'ambiguous' ? result.candidates.map((h) => h.line) : []).toEqual([1, 2]);
+  });
 });
 
 // D245: a trailing `#` run was stripped whether or not a space came before it.

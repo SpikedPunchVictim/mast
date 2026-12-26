@@ -5,7 +5,7 @@
 // is OFF even though the product default in `MastConfig` is ON).
 //
 // The fusion under test must byte-match the measured reconstruction in
-// `eval/declex-rank-check.mjs`'s `reconstructWithRankerD` (lines 161-211):
+// `eval/declex-rank-check.mjs`'s `reconstructWithRankerD`:
 // `searchRankerD(db, query, { limit: candidateLimit })` feeds a third
 // rank map into the same RRF sum FTS and vectors already feed.
 //
@@ -14,7 +14,7 @@
 // with the shape the AST extractor produces. Unlike `declex.test.ts` (which
 // calls `searchRankerD` directly and never touches FTS), these tests also
 // need to control FTS discoverability per chunk, so a second helper inserts
-// the matching `chunk_fts` row (shape taken from `graph/populate.ts:187-203`)
+// the matching `chunk_fts` row (shape taken from `graph/populate.ts`)
 // only for chunks that must be reachable by BM25 — a chunk that skips this
 // helper is, by construction, an FTS miss, which is exactly the "content
 // doesn't contain the query tokens" condition these tests need to isolate
@@ -50,7 +50,7 @@ afterEach(async () => {
 });
 
 /** Insert one row into `chunks`, same shape the AST extractor produces
- * (declex.test.ts's own convention, typescript.ts:280-330). */
+ * (declex.test.ts's own convention, typescript.ts). */
 async function insertChunk(o: {
   chunk_id: string;
   chunk_type: string;
@@ -74,22 +74,6 @@ async function insertChunk(o: {
   }).execute();
 }
 
-/** Insert the matching `chunk_fts` row (graph/populate.ts:187-203's own
- * insert shape) — call only for chunks that must be FTS-discoverable. */
-async function insertFts(o: {
-  chunk_id: string;
-  symbol_name: string | null;
-  file_path?: string;
-  content: string;
-}): Promise<void> {
-  await db.insertInto('chunk_fts').values({
-    content: o.content,
-    symbol_name: o.symbol_name,
-    chunk_id: o.chunk_id,
-    file_path: o.file_path ?? 'a.ts',
-  }).execute();
-}
-
 const hybridConfig = { rrf_k: 60 };
 
 // ---------------------------------------------------------------------------
@@ -102,7 +86,6 @@ describe('fusedSearch — declaration_exact_ranker OFF (absent/false)', () => {
     // full-match this chunk's own symbol_name, but the indexed CONTENT never
     // mentions it — an FTS miss by construction.
     await insertChunk({ chunk_id: 'anchor', chunk_type: 'function', symbol_name: 'ScanCodeChord', content: 'handles a keyboard shortcut binding' });
-    await insertFts({ chunk_id: 'anchor', symbol_name: 'ScanCodeChord', content: 'handles a keyboard shortcut binding' });
 
     const absent = await fusedSearch(db, { query: 'ScanCodeChord' }, hybridConfig, chunkStore);
     const explicitFalse = await fusedSearch(
@@ -125,7 +108,6 @@ describe('fusedSearch — declaration_exact_ranker OFF (absent/false)', () => {
 describe('fusedSearch — declaration_exact_ranker ON, D fires', () => {
   it('the same symbol-name-matched chunk enters the window through RRF', async () => {
     await insertChunk({ chunk_id: 'anchor', chunk_type: 'function', symbol_name: 'ScanCodeChord', content: 'handles a keyboard shortcut binding' });
-    await insertFts({ chunk_id: 'anchor', symbol_name: 'ScanCodeChord', content: 'handles a keyboard shortcut binding' });
 
     const { results } = await fusedSearch(
       db,
@@ -148,7 +130,6 @@ describe('fusedSearch — declaration_exact_ranker ON, D silent (no eligible ter
     // contributes zero rows regardless of the flag — the measured invariant
     // (D-silent implies the row is identical to L).
     await insertChunk({ chunk_id: 'prose', chunk_type: 'function', symbol_name: 'handler', content: 'binds a shortcut handler for input events' });
-    await insertFts({ chunk_id: 'prose', symbol_name: 'handler', content: 'binds a shortcut handler for input events' });
 
     const off = await fusedSearch(db, { query: 'binds a shortcut handler' }, hybridConfig, chunkStore);
     const on = await fusedSearch(
@@ -169,12 +150,10 @@ describe('fusedSearch — declaration_exact_ranker ON, D silent (no eligible ter
 describe('fusedSearch — RRF additivity when D and FTS agree', () => {
   it('a chunk present in both FTS and D ranks above an otherwise-equal chunk present in D only', async () => {
     await insertChunk({ chunk_id: 'both', chunk_type: 'function', symbol_name: 'UniqueTokenAlpha', content: 'function UniqueTokenAlpha() { return 1; }' });
-    await insertFts({ chunk_id: 'both', symbol_name: 'UniqueTokenAlpha', content: 'function UniqueTokenAlpha() { return 1; }' });
 
     // D-eligible (uppercase) but its content never mentions the token — an
     // FTS miss, so this chunk reaches the window through D alone.
     await insertChunk({ chunk_id: 'donly', chunk_type: 'function', symbol_name: 'UniqueTokenBeta', content: 'an unrelated function body' });
-    await insertFts({ chunk_id: 'donly', symbol_name: 'UniqueTokenBeta', content: 'an unrelated function body' });
 
     const { results } = await fusedSearch(
       db,
@@ -256,13 +235,10 @@ describe('fusedSearch — declex telemetry (Stage 6.3)', () => {
     const term = (n: number): string => Array.from({ length: n }, () => 'matchterm').join(' ');
 
     await insertChunk({ chunk_id: 'fts_top', chunk_type: 'function', symbol_name: 'topSym', content: term(10) });
-    await insertFts({ chunk_id: 'fts_top', symbol_name: 'topSym', content: term(10) });
 
     await insertChunk({ chunk_id: 'fts_displaced', chunk_type: 'function', symbol_name: 'displacedSym', content: term(5) });
-    await insertFts({ chunk_id: 'fts_displaced', symbol_name: 'displacedSym', content: term(5) });
 
     await insertChunk({ chunk_id: 'fts_bottom', chunk_type: 'function', symbol_name: 'bottomSym', content: term(1) });
-    await insertFts({ chunk_id: 'fts_bottom', symbol_name: 'bottomSym', content: term(1) });
 
     // D-only: no chunk_fts row, reached only through declex's direct
     // `chunks.symbol_name` predicate.
@@ -304,7 +280,6 @@ describe('fusedSearch — declex telemetry (Stage 6.3)', () => {
 
   it('D silent (flag on, no eligible terms): declex is absent', async () => {
     await insertChunk({ chunk_id: 'prose2', chunk_type: 'function', symbol_name: 'handler', content: 'binds a shortcut handler for input events' });
-    await insertFts({ chunk_id: 'prose2', symbol_name: 'handler', content: 'binds a shortcut handler for input events' });
 
     const { declex } = await fusedSearch(
       db,

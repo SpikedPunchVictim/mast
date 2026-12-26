@@ -65,6 +65,13 @@ describe('the hook entry stays cheap to start (ADR 017 section 5)', () => {
     expect(staticSpecifiers(readFileSync(BIN_ENTRY, 'utf8'))).not.toContain('./program.js');
   });
 
+  it('nothing the program imports loads the compiler of --checker (ADR 025)', () => {
+    const reached = offenders(resolve(SRC, 'cli', 'program.ts'));
+
+    expect(reached.some((r) => r.endsWith(' -> commander'))).toBe(true);
+    expect(reached.filter((r) => r.includes('-> typescript'))).toEqual([]);
+  });
+
   it('the bin entry dispatches hook before importing the program', () => {
     const source = readFileSync(BIN_ENTRY, 'utf8');
     expect(source.indexOf("'hook'")).toBeGreaterThan(-1);

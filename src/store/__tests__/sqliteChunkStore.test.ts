@@ -110,7 +110,7 @@ describe('SqliteChunkStore', () => {
   // path. `chunkToRow` produces an 11-column row; 3,000 rows × 11 = 33,000
   // bound parameters, past SQLite's 32,766 `MAX_VARIABLE_NUMBER`. On unfixed
   // code this throws `SqliteError: too many SQL variables` from the single
-  // multi-row INSERT at `sqliteChunkStore.ts:82`.
+  // multi-row INSERT at `sqliteChunkStore.ts`.
   it('replaceChunksForFile writes a whale-scale chunk set past the SQLite bound-parameter ceiling', async () => {
     const WHALE_COUNT = 3_000;
     const whaleChunks = Array.from({ length: WHALE_COUNT }, (_, i) =>

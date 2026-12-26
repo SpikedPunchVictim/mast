@@ -89,12 +89,14 @@ function runZed(opts: SetupOptions, env: SetupEnv, io: SetupIo): number {
     let code = 0;
     for (const rel of ZED_RULES_FILES.filter(exists)) {
       const path = join(opts.projectRoot, rel);
-      const plan = planMarkedBlock(io.readFile(path) ?? '', env.skillText, true);
-      if (!plan.changed) continue;
-      touched += 1;
-      code = Math.max(code, applyTextTarget(io, path, plan, opts, false));
+      code = Math.max(code, guarded(io, path, () => {
+        const plan = planMarkedBlock(io.readFile(path) ?? '', env.skillText, true);
+        if (!plan.changed) return 0;
+        touched += 1;
+        return applyTextTarget(io, path, plan, opts, false);
+      }));
     }
-    if (touched === 0) io.out(`${opts.projectRoot}: not installed (no mast block in any Zed rules file)`);
+    if (touched === 0 && code === 0) io.out(`${opts.projectRoot}: not installed (no mast block in any Zed rules file)`);
     return code;
   }
   const rel = firstExisting(ZED_RULES_FILES, exists);
@@ -110,7 +112,7 @@ function runZed(opts: SetupOptions, env: SetupEnv, io: SetupIo): number {
     return 1;
   }
   const path = join(opts.projectRoot, rel);
-  return applyTextTarget(io, path, planMarkedBlock(io.readFile(path) ?? '', env.skillText, false), opts, false);
+  return guarded(io, path, () => applyTextTarget(io, path, planMarkedBlock(io.readFile(path) ?? '', env.skillText, false), opts, false));
 }
 
 /** Returns the process exit code: 0 done, 1 refused or failed. */

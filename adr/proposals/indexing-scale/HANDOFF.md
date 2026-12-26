@@ -72,7 +72,7 @@ rung. `MECHANISM = CACHE_IMPLICATED`, level `PARTIAL`; `EXPONENT = EXPONENT_REDU
    and **fails in block 2**. Claim 2 does not rest on either — `b_hi(B)` and the duration-basis
    cross-check carry it.
 3. **`rho_D(T9)` carries no registered flag.** A4 demoted it to an unthresholded probe and the
-   scorer keys `D_HELPS_ANOMALY` to T1 only (`eval/e1-ab-score.mjs:224`), so the verdict prints
+   scorer keys `D_HELPS_ANOMALY` to T1 only (`eval/e1-ab-score.mjs`), so the verdict prints
    `findings: []` while the most model-breaking number in the run sits unflagged. Gap in the
    rule set, recorded, not retroactively repaired.
 
@@ -293,7 +293,7 @@ essentially exactly linear.
   E1-AB cannot separate read-miss volume from spill/eviction policy.
 - **Rule-set gaps E1-AB exposed, for the successor's registration** — three, all recorded in the
   RESULT and none repaired retroactively: (a) `D_HELPS_ANOMALY` is keyed to T1 only
-  (`eval/e1-ab-score.mjs:224`), so `rho_D(T9) <= 0.90` passes unflagged; (b) A5's INTERFERENCE
+  (`eval/e1-ab-score.mjs`), so `rho_D(T9) <= 0.90` passes unflagged; (b) A5's INTERFERENCE
   text says "any arm", which collides with D's positive-control role — the scorer's B-only
   reading is post-hoc; (c) `spread_finding` is written to the verdict JSON and printed nowhere
   by the reporter, so D/T1's 0.412 spread was invisible at the console.

@@ -98,7 +98,10 @@ agreement — S-03, caught before it shipped.
 - The SDD container and the integration harness pass `--no-watch` explicitly. For the
   harness this is load-bearing rather than cosmetic: a chokidar watcher over the 26,321-file
   n8n corpus would reindex underneath a running scenario and make its assertions
-  nondeterministic.
+  nondeterministic. *(2026-10-17: the watcher is `@parcel/watcher` now and holds one
+  subscription rather than one watch per path — ADR 023 — but this conclusion does not depend
+  on which: any watcher over that corpus reindexes underneath the scenario just the same, and
+  the harness still passes `--no-watch`.)*
 - `--reindex` **refreshes, it does not bootstrap.** It runs strictly after `runQuery`'s
   never-indexed guard, so a missing `graph.db` still fails fast with that guard's message
   instead of being created as a side effect of the flag.

@@ -211,6 +211,15 @@ function bindsWholeModule(aliasesJson: string | null): boolean {
   }
 }
 
+/** The constants bound to a member with one of `members` as its name (`const run = tool.run.bind(tool)`), of whatever class. */
+export async function findConstantsBoundTo(db: Db, members: Iterable<string>): Promise<{ path: string; name: string }[]> {
+  const found: { path: string; name: string }[] = [];
+  for (const batch of chunkValuesForSqlite([...members])) {
+    found.push(...await db.selectFrom('bound_constants as c').innerJoin('files as f', 'f.id', 'c.file_id').select(['f.path', 'c.name']).where('c.member', 'in', batch).execute());
+  }
+  return found;
+}
+
 export interface ImporterQuery {
   /** Names that changed, as stored: `fn`, `Class`, `Class.method`. */
   readonly names: readonly string[];
@@ -340,7 +349,7 @@ export interface ParentRef extends ClassRef {
 }
 
 /**
- * Each row with a stored parent edge, and its parents in the order they are
+ * Rows with a stored parent edge, and their parents in the order they are
  * written. A parent with no row is there as the row itself, under
  * `UNPLACED_PARENT`. Keyed by `classKey`.
  */
@@ -350,26 +359,29 @@ export function classKey(ref: ClassRef): string {
   return `${ref.path}\n${ref.name}`;
 }
 
-/** Every stored parent edge. Read before a write to know what the write removes. */
-export async function readHierarchy(db: Db): Promise<Hierarchy> {
-  const rows = await db
-    .selectFrom('edges as e')
-    .innerJoin('symbols as child', 'child.id', 'e.from_id')
-    .innerJoin('files as child_f', 'child_f.id', 'child.file_id')
-    .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
-    .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
-    .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
-    .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
-    .orderBy(sql`e.rowid`)
-    .execute();
-  const hierarchy = new Map<string, { child: ClassRef; parents: ParentRef[] }>();
-  for (const row of rows) {
-    const child = { path: row.childPath, name: row.childName };
-    const entry = hierarchy.get(classKey(child)) ?? { child, parents: [] };
-    entry.parents.push({ path: row.parentPath, name: row.parentName, edgeType: row.edgeType });
-    hierarchy.set(classKey(child), entry);
+/** The stored parent edges of the classes declared in `paths`. Read before a write to know what the write removes. */
+export async function readParents(db: Db, paths: readonly string[]): Promise<Map<string, { child: ClassRef; parents: ParentRef[] }>> {
+  const read = new Map<string, { child: ClassRef; parents: ParentRef[] }>();
+  for (const batch of chunkValuesForSqlite(paths)) {
+    const rows = await db
+      .selectFrom('files as child_f')
+      .innerJoin('symbols as child', 'child.file_id', 'child_f.id')
+      .innerJoin('edges as e', 'e.from_id', 'child.id')
+      .innerJoin('symbols as parent', 'parent.id', 'e.to_id')
+      .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
+      .select(['child_f.path as childPath', 'child.name as childName', 'parent_f.path as parentPath', 'parent.name as parentName', 'e.edge_type as edgeType'])
+      .where('child_f.path', 'in', batch)
+      .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+      .orderBy(sql`e.rowid`)
+      .execute();
+    for (const row of rows) {
+      const child = { path: row.childPath, name: row.childName };
+      const entry = read.get(classKey(child)) ?? { child, parents: [] };
+      entry.parents.push({ path: row.parentPath, name: row.parentName, edgeType: row.edgeType });
+      read.set(classKey(child), entry);
+    }
   }
-  return hierarchy;
+  return read;
 }
 
 /**
@@ -397,23 +409,31 @@ export function classesWithChangedParents(before: Hierarchy, after: Hierarchy): 
  * it re-writes: a class that lost an edge that way is one whose parents
  * changed, so the caller already has it in `classes`.
  */
-export function classesAtOrBelow(classes: readonly ClassRef[], hierarchy: Hierarchy): ClassRef[] {
-  const children = new Map<string, ClassRef[]>();
-  for (const { child, parents } of hierarchy.values()) {
-    for (const parent of parents) {
-      const list = children.get(classKey(parent));
-      if (list === undefined) children.set(classKey(parent), [child]);
-      else list.push(child);
-    }
-  }
+export async function findClassesAtOrBelow(db: Db, classes: readonly ClassRef[]): Promise<ClassRef[]> {
   const found = new Map(classes.map((ref) => [classKey(ref), ref]));
-  const queue = [...found.values()];
-  for (let ref = queue.pop(); ref !== undefined; ref = queue.pop()) {
-    for (const child of children.get(classKey(ref)) ?? []) {
-      if (found.has(classKey(child))) continue;
-      found.set(classKey(child), child);
-      queue.push(child);
+  for (let level = [...found.values()]; level.length > 0; ) {
+    const below: ClassRef[] = [];
+    const wanted = new Set(level.map(classKey));
+    for (const names of chunkValuesForSqlite([...new Set(level.map((ref) => ref.name))])) {
+      const rows = await db
+        .selectFrom('symbols as parent')
+        .innerJoin('files as parent_f', 'parent_f.id', 'parent.file_id')
+        .innerJoin('edges as e', 'e.to_id', 'parent.id')
+        .innerJoin('symbols as child', 'child.id', 'e.from_id')
+        .innerJoin('files as child_f', 'child_f.id', 'child.file_id')
+        .select(['parent_f.path as parentPath', 'parent.name as parentName', 'child_f.path as path', 'child.name as name'])
+        .distinct()
+        .where('parent.name', 'in', names)
+        .where('e.edge_type', 'in', [...PARENT_EDGE_TYPES, EdgeType.UNPLACED_PARENT])
+        .execute();
+      for (const { parentPath, parentName, path, name } of rows) {
+        const child = { path, name };
+        if (!wanted.has(classKey({ path: parentPath, name: parentName })) || found.has(classKey(child))) continue;
+        found.set(classKey(child), child);
+        below.push(child);
+      }
     }
+    level = below;
   }
   return [...found.values()];
 }
@@ -593,8 +613,9 @@ export async function listFilesWithUnresolvedImports(db: Db): Promise<string[]> 
 }
 
 /**
- * Paths of the files holding an `export *` whose module matched no indexed
- * file. When a file is added, any of them may be the barrel that names it.
+ * Paths of the files holding an `export *` of a relative path that matched no indexed
+ * file. When a file is added, any of them may be the barrel that names it. The ones
+ * through an alias or of a package are found by `reachedByName`.
  */
 export async function listFilesWithUnresolvedStars(db: Db): Promise<string[]> {
   const rows = await db
@@ -602,6 +623,7 @@ export async function listFilesWithUnresolvedStars(db: Db): Promise<string[]> {
     .innerJoin('files as f', 'f.id', 'u.file_id')
     .select('f.path')
     .distinct()
+    .where('u.module', 'like', '.%')
     .execute();
   return rows.map((row) => row.path);
 }
@@ -682,6 +704,54 @@ export async function markEdgeRepairsPending(db: Db, paths: readonly string[]): 
       .onConflict((oc) => oc.doNothing())
       .execute();
   }
+}
+
+/**
+ * Records that `path` was written and that the files importing it have not been
+ * looked for yet. Commit it with the write: until those files are on the list
+ * themselves, this is the only trace that they may be out of date (D327).
+ */
+export async function markUnannounced(db: Db, path: string): Promise<void> {
+  const file = await db.selectFrom('files').select('id').where('path', '=', path).executeTakeFirst();
+  if (file === undefined) return;
+  await db
+    .insertInto('edge_repair_pending')
+    .values({ file_id: file.id, unannounced: 1 })
+    .onConflict((oc) => oc.column('file_id').doUpdateSet({ unannounced: 1 }))
+    .execute();
+}
+
+/** {@link markUnannounced} for every file, before a run that writes them all. */
+export async function markAllUnannounced(db: Db): Promise<void> {
+  await db.deleteFrom('edge_repair_pending').execute();
+  await db
+    .insertInto('edge_repair_pending')
+    .columns(['file_id', 'unannounced'])
+    .expression((eb) => eb.selectFrom('files').select((s) => ['id', s.lit(1).as('unannounced')]))
+    .execute();
+}
+
+/** Undoes {@link markUnannounced} once the files importing `paths` are on the list. The paths stay on it. */
+export async function markAnnounced(db: Db, paths: readonly string[]): Promise<void> {
+  for (const batch of chunkValuesForSqlite(paths)) {
+    await db
+      .updateTable('edge_repair_pending')
+      .set({ unannounced: 0 })
+      .where('file_id', 'in', (qb) => qb.selectFrom('files').select('id').where('path', 'in', batch))
+      .execute();
+  }
+}
+
+/** Paths of the waiting files recorded by {@link markUnannounced}. */
+export async function listUnannouncedFiles(db: Db): Promise<string[]> {
+  const rows = await db
+    .selectFrom('edge_repair_pending as p')
+    .innerJoin('files as f', 'f.id', 'p.file_id')
+    .select('f.path')
+    .where('p.unannounced', '=', 1)
+    .orderBy('f.path')
+    .execute();
+  return rows.map((row) => row.path);
 }
 
 /** Removes `paths` from the waiting list, once each has been resolved again. */

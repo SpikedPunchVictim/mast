@@ -276,6 +276,26 @@ export function sourceBesideDeclaration(path, hasFile) {
   return path;
 }
 
+/**
+ * The markers carrying more than one RE_EXPORTS edge, by the marker's id.
+ *
+ * A marker is one file's re-export of one name from one module, and mast stores
+ * the declaration that reaches rather than the statement's own target — measured
+ * on 2026-10-15, every route lands on the declaration, whether the re-export was
+ * by name, through a star barrel, or of a name imported on another line. So one
+ * edge per marker is what a correct graph has, and a second is one too many
+ * whichever it reaches.
+ *
+ * It needs naming apart from the ends because the item that scores a chain's end
+ * cannot see it: an edge back to a marker whose own chain ends on the same
+ * declaration — the right one — agrees there and passes (D248).
+ */
+export function severalEdgesPerMarker(edges) {
+  const counts = new Map();
+  for (const e of edges) counts.set(e.from_id, (counts.get(e.from_id) ?? 0) + 1);
+  return [...counts].filter(([, count]) => count > 1).map(([fromId]) => fromId);
+}
+
 /** Hops followed from a marker before the walk gives up, as a cycle of markers would never end. */
 const MAX_RE_EXPORT_HOPS = 8;
 

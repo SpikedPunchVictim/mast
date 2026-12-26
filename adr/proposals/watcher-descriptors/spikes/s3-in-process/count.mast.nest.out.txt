@@ -1,0 +1,10 @@
+# count.mjs on the shipped build at 4d2d651. libuv sees none of it — the FSEvents client is native — so `agree: false` is a fact about the instrument, not a failed measurement.
+{
+ "label": "nest",
+ "root": "/Users/spikedpunchvictim/temp/enterprise-apps/nest",
+ "os_watches_held": 0,
+ "watched_paths_reported": 1,
+ "agree": false,
+ "start_and_settle_ms": 1332,
+ "warnings": 0
+}

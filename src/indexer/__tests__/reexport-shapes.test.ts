@@ -1,7 +1,10 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'vitest';
+import { openDatabase } from '../../graph/db.js';
+import { queryBarrelExports, querySymbolByName } from '../../graph/queries.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  configFor,
   editFile,
   expectEdges,
   expectGraphEqualsFullIndex,
@@ -976,5 +979,271 @@ describe('a name a file behind a star exports itself', () => {
     await indexIncremental(dir);
 
     await expectGraphEqualsFullIndex(dir);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D253 — the other arm of D242. A name the stars export with no row of its own
+// (`export const helper = mk()`) blanks the name behind the stars (D189), and
+// that check walked the whole closure without a depth, so a rowless export
+// *deeper* than the file that declares the name blanked the declaration in
+// front of it. The deeper file sorts first here, so a closure-wide check fires.
+// ---------------------------------------------------------------------------
+
+/** A name a file exports with no symbol row: a constant whose maker says nothing about its type. */
+const ROWLESS_SRC = `function mk(): number { return 0; }
+export const helper = mk();
+export const Client = mk();
+`;
+
+describe('a name the stars export with no row of its own', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('star-rowless');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not blank a nearer file that declares the name', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Client.send',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:helper',
+    ]);
+  });
+
+  // The D189 case this must not lose: with nothing between, the rowless export
+  // is what the name means, and there is no row to point an edge at.
+  it('still blanks a name no nearer file declares', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/n-top.ts': STAR('./a-deep.js'),
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, []);
+  });
+
+  it('still blanks a name a file at the same distance exports with no row', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': ROWLESS_SRC,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export function helper(): number { return 2; }\nexport class Client { send(): void {} }\n`,
+      'src/n-top.ts': `${STAR('./m-mid.js')}${STAR('./b-other.js')}`,
+      'src/b-other.ts': ROWLESS_SRC,
+      'src/z-user.ts': USER_SRC.replace('./m-barrel.js', './n-top.js'),
+    });
+
+    await expectEdges(dir, []);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D254 — the same rule in the read tools. `queryBarrelExports` lists every file
+// that transitively stars the declaring file without asking whether a file
+// between declares the name, so a barrel that shadows the name is reported as
+// needing an update it does not need, and the files behind it inherit the
+// claim.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// D268 — the same rule, reached through the walk's other caller.
+// `constantOfTheName` flattens the star closure and reads every file behind the
+// stars at once, so a constant further down counts against the one the nearest
+// file exports, and the name resolves to nothing at all.
+// ---------------------------------------------------------------------------
+
+describe('a constant a nearer star file shadows', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('constant-shadow');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A class, and a constant of it the maker does say the type of. */
+  const DEEP = 'export class Tool { run(): void {} }\nexport const holder = new Tool();\n';
+  const MID = `${STAR('./a-deep.js')}export class Other { run(): void {} }\nexport const holder = new Other();\n`;
+  const USER = `import { holder } from './n-top.js';\nexport function use(): void { holder.run(); }\n`;
+
+  it('takes the constant the nearest file exports, not nothing', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': DEEP,
+      'src/m-mid.ts': MID,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Other.run']);
+  });
+
+  // The control: with nothing between, the deeper constant is what the name
+  // means, and it resolves as it always has.
+  it('still takes a constant with nothing between it and the import', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': DEEP,
+      'src/n-top.ts': STAR('./a-deep.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/z-user.ts:use -> src/a-deep.ts:Tool.run']);
+  });
+
+  // The walk's other arm: a constant the maker says nothing about, so its type
+  // comes from the declaration's annotation (`constantTypeOf`) rather than from
+  // the maker (`constantOfTheName`).
+  it('takes the type the nearest annotation gives, not nothing', async () => {
+    const annotated = (type: string) =>
+      `function pick(): ${type} { return new ${type}(); }\nexport const holder: ${type} = pick();\n`;
+    writeFiles(dir, {
+      'src/a-deep.ts': `export class Tool { run(): void {} }\n${annotated('Tool')}`,
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export class Other { run(): void {} }\n${annotated('Other')}`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+      'src/z-user.ts': USER,
+    });
+
+    await expectEdges(dir, [
+      'POTENTIAL_CALL src/a-deep.ts:pick -> src/a-deep.ts:Tool',
+      'POTENTIAL_CALL src/m-mid.ts:pick -> src/m-mid.ts:Other',
+      'POTENTIAL_CALL src/z-user.ts:use -> src/m-mid.ts:Other.run',
+    ]);
+  });
+});
+
+// D296. Shadowing is per file, not a depth in the star closure. Two barrels
+// branched from one module each supply the name at a different depth, and the
+// deeper one is not behind the shallower one — nothing shadows it. The importer
+// sees two exports of one name, which is a duplicate export, and no single
+// constant answers it; the depth comparison picked the shallower branch's
+// constant and pointed the edge at it.
+describe('a constant two branches supply at different depths', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('constant-sibling-branches');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('resolves to nothing, because neither branch shadows the other (D296)', async () => {
+    writeFiles(dir, {
+      'src/x-deep.ts': 'export class Tool { run(): void {} }\nexport const holder = new Tool();\n',
+      'src/b-one.ts': STAR('./x-deep.js'),
+      'src/b-two.ts': 'export class Other { run(): void {} }\nexport const holder = new Other();\n',
+      'src/m-top.ts': `${STAR('./b-one.js')}${STAR('./b-two.js')}`,
+      'src/z-user.ts': "import { holder } from './m-top.js';\nexport function use(): void { holder.run(); }\n",
+    });
+
+    await expectEdges(dir, []);
+  });
+});
+
+describe('a star barrel that shadows the name it stars', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('barrel-shadow');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The `Client` rows of the given file, and the id of the one a rename would move. */
+  const clientOf = async (database: ReturnType<typeof openDatabase>, path: string) => {
+    const rows = (await querySymbolByName(database, 'Client')).filter((r) => r.file_path === path);
+    return { ids: rows.map((r) => r.id), fileId: rows[0]?.file_id ?? -1 };
+  };
+
+  it('is not listed, and nothing behind it is either', async () => {
+    writeFiles(dir, {
+      'src/a-deep.ts': 'export class Client { send(): void {} }\n',
+      'src/m-mid.ts': `${STAR('./a-deep.js')}export class Client { other(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-mid.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/a-deep.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('leaves a chain that does not shadow the name alone', async () => {
+    writeFiles(dir, {
+      'src/c-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/d-star.ts': STAR('./c-leaf.js'),
+      'src/e-star.ts': STAR('./d-star.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/c-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels.map((b) => `${b.file_path} ${b.via}`)).toEqual([
+        'src/d-star.ts star',
+        'src/e-star.ts star',
+      ]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  // D295. `export *` never passes a default export on, so a file whose only export
+  // of the name is a default does not shadow what its star brings: `import { Client }`
+  // from it still reaches the declaration, and every barrel behind it does too.
+  // `exportsTheNameItself` counted the default row as a shadow and cut the chain.
+  it('does not stop at a file whose only export of the name is a default (D295)', async () => {
+    writeFiles(dir, {
+      'src/l-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/m-default.ts': `${STAR('./l-leaf.js')}export default class Client { own(): void {} }\n`,
+      'src/n-top.ts': STAR('./m-default.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/l-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels.map((b) => `${b.file_path} ${b.via}`)).toEqual([
+        'src/m-default.ts star',
+        'src/n-top.ts star',
+      ]);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('stops at a file that re-exports the name by name, not only at a declaration', async () => {
+    writeFiles(dir, {
+      'src/h-leaf.ts': 'export class Client { send(): void {} }\n',
+      'src/i-other.ts': 'export class Client { other(): void {} }\n',
+      'src/j-named.ts': `${STAR('./h-leaf.js')}export { Client } from './i-other.js';\n`,
+      'src/k-top.ts': STAR('./j-named.js'),
+    });
+    await indexFull(dir);
+    const db = openDatabase(configFor(dir).resolved_state_dir);
+    try {
+      const { ids, fileId } = await clientOf(db, 'src/h-leaf.ts');
+      const barrels = await queryBarrelExports(db, ids, 'Client', fileId);
+
+      expect(barrels).toEqual([]);
+    } finally {
+      await db.destroy();
+    }
   });
 });

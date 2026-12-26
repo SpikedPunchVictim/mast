@@ -1,9 +1,13 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
+import { faceOf, filesKeepingLinks, type StillRight } from '../graph/file-face.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { extractFile } from '../ast/extract.js';
 import { populateFile, withBoundedWriteWait } from '../graph/populate.js';
+import { isRetryableBusySnapshot } from '../graph/busy.js';
+import { ctimeToStore, hasChanged, readDiskStamp, type DiskStamp } from '../store/file-stamp.js';
+import { isStateDirOutsideWorktree, stateDirOutsideWorktreeMessage } from '../store/worktree.js';
 import {
   newEdgeRepairMemo,
   rememberBeforeRemoval,
@@ -14,44 +18,6 @@ import {
 // ---------------------------------------------------------------------------
 // F13 — SQLITE_BUSY_SNAPSHOT retry classification
 // ---------------------------------------------------------------------------
-
-/** better-sqlite3 attaches a SQLite result code to the `code` property of every error it throws (`SqliteError`, `lib/sqlite-error.js`). */
-interface SqliteCodedError {
-  readonly code: string;
-}
-
-function hasSqliteCode(err: unknown): err is SqliteCodedError {
-  return err instanceof Error && 'code' in err && typeof (err as { code: unknown }).code === 'string';
-}
-
-/**
- * `SQLITE_BUSY_SNAPSHOT` (and plain `SQLITE_BUSY`) are the only codes this
- * function treats as recoverable.
- *
- * Originally (F13): F12's monotonic-guard `SELECT` turned `populateFile`'s
- * transaction into a read-then-write shape, which — under Kysely's deferred
- * `BEGIN` (`sqlite-driver.js:32-34`) — could make the transaction's snapshot
- * go stale if another writer committed in between; a fresh transaction takes
- * a fresh snapshot and usually succeeds (E7-r2, `eval/e7-round2.json`, 52
- * occurrences across 23/32 real runs).
- *
- * F11 moved `populateFile` to `BEGIN IMMEDIATE` (`graph/populate.ts`), which
- * eliminates that specific `SQLITE_BUSY_SNAPSHOT` failure mode at the source
- * — it takes the write reservation up front instead of discovering
- * contention on commit. This retry-then-map loop stays as the backstop §9.0
- * requires regardless: `populateFile`'s own short `busy_timeout`
- * (`IMMEDIATE_WRITE_BUSY_TIMEOUT_MS`) can still be legitimately exhausted
- * under real contention (surfacing as plain `SQLITE_BUSY`), and a retry with
- * a fresh transaction is still the correct response to either code. Any
- * other `SQLITE_*` code (constraint violation, corruption, disk full, ...)
- * is a genuinely unexpected failure, not TOCTOU noise — conflating it with
- * "busy" would repeat the parse_errors/write_errors misclassification this
- * codebase already fixed once (`indexer/__tests__/write-failures.test.ts`),
- * so it is deliberately excluded here and left to propagate.
- */
-function isRetryableBusySnapshot(err: unknown): boolean {
-  return hasSqliteCode(err) && (err.code === 'SQLITE_BUSY_SNAPSHOT' || err.code === 'SQLITE_BUSY');
-}
 
 /**
  * Bounded retry count for `populateFile` under a busy snapshot. Chosen small
@@ -110,7 +76,7 @@ export interface StalenessCheckOptions {
  * Returns the subset of `filePaths` to flag with `stale: true` (C1 split
  * this signal off the JIT-refresh tools' `file_busy_returning_stale_cache`
  * — no lock is ever taken here, so nothing is ever "busy" in that sense):
- * disk mtime newer than the indexed mtime, OR the stat failed (file
+ * disk mtime different from the indexed mtime, OR the stat failed (file
  * deleted/renamed — its coordinates are definitely untrustworthy). A path
  * absent from the `files` table is left out of the returned set entirely —
  * there is nothing indexed to be stale against, so no signal is invented.
@@ -124,15 +90,16 @@ export async function findStaleFiles(
 
   const rows = await db
     .selectFrom('files')
-    .select(['path', 'mtime'])
+    .select(['path', 'mtime', 'ctime', 'size', 'content_hash'])
     .where('path', 'in', filePaths)
     .execute();
 
   const stale = new Set<string>();
   for (const row of rows) {
     try {
-      const stat = statSync(join(config.resolved_project_root, row.path));
-      if (stat.mtimeMs / 1_000 > row.mtime) stale.add(row.path);
+      const absPath = join(config.resolved_project_root, row.path);
+      // Different, not newer: a replacement can carry an older mtime (D323).
+      if (hasChanged(absPath, readDiskStamp(absPath), row)) stale.add(row.path);
     } catch {
       // File deleted/renamed since indexing — coordinates are definitely
       // untrustworthy, flag rather than silently omit.
@@ -155,6 +122,18 @@ export interface StalenessCheckResult {
    * affected result objects rather than throwing.
    */
   readonly busy: boolean;
+}
+
+/**
+ * Said once per process. This condition holds for the whole session and this
+ * function runs per read, and a line per read is a line nobody reads.
+ */
+let warnedStateDirOutsideWorktree = false;
+
+function warnStateDirOutsideWorktreeOnce(config: ResolvedConfig): void {
+  if (warnedStateDirOutsideWorktree) return;
+  warnedStateDirOutsideWorktree = true;
+  process.stderr.write(`[mast] not refreshing from disk: ${stateDirOutsideWorktreeMessage(config)}\n`);
 }
 
 /**
@@ -201,16 +180,30 @@ export async function checkAndRefreshIfStale(
   options: StalenessCheckOptions = {},
 ): Promise<StalenessCheckResult> {
   const absPath = join(config.resolved_project_root, filePath);
-  let diskMtime: number;
+  let disk: DiskStamp;
   try {
-    const stat = statSync(absPath);
-    diskMtime = stat.mtimeMs / 1_000;
+    disk = readDiskStamp(absPath);
   } catch {
     // File deleted — nothing to refresh; callers handle missing results.
     return { refreshed: false, busy: false };
   }
 
-  if (diskMtime <= storedMtime) return { refreshed: false, busy: false };
+  // Different, not newer: a replacement can carry an older mtime (D323).
+  if (disk.mtime === storedMtime) {
+    const stored = await db.selectFrom('files').select(['mtime', 'ctime', 'size', 'content_hash']).where('path', '=', filePath).executeTakeFirst();
+    if (stored === undefined || !hasChanged(absPath, disk, stored)) return { refreshed: false, busy: false };
+  }
+  const ctime = ctimeToStore(disk);
+
+  // A worktree writes only its own index (D279). This path bypasses `runIndex` —
+  // it writes through `populateFile` directly — so it needs its own guard, or a
+  // read that refreshes one file is the write that corrupts another checkout's
+  // index. The read itself goes ahead from the stored rows, which is the point of
+  // refusing the write rather than the command.
+  if (isStateDirOutsideWorktree(config)) {
+    warnStateDirOutsideWorktreeOnce(config);
+    return { refreshed: false, busy: false };
+  }
 
   // File is stale — re-parse and persist it. No lock acquisition here (F11,
   // see this function's doc comment) — `populateFile`'s own `BEGIN IMMEDIATE`
@@ -249,16 +242,27 @@ export async function checkAndRefreshIfStale(
 
   // The write below deletes this file's rows and, by cascade, every edge other
   // files hold into them. What is needed to put those back is read first
-  // (D080). Read once: a write attempt that fails deletes nothing.
+  // (D080). Read once: a write attempt that fails deletes nothing. When nothing
+  // others can see of the file has changed, the write puts their edges back.
   const memo = newEdgeRepairMemo();
+  const face = faceOf(result);
+  let keeping: ReadonlyMap<string, StillRight> | undefined;
   const totalAttempts = MAX_POPULATE_RETRIES + 1;
   for (let attempt = 1; attempt <= totalAttempts; attempt++) {
     try {
-      if (attempt === 1) await rememberBeforeRemoval(db, memo, [filePath]);
+      if (keeping === undefined) {
+        const kept = await filesKeepingLinks(db, new Map([[filePath, face]]));
+        await rememberBeforeRemoval(db, memo, [filePath], kept);
+        keeping = kept;
+      }
       const { written } = await populateFileImpl(db, {
         filePath,
         language: result.language,
-        mtime: diskMtime,
+        mtime: disk.mtime,
+        ctime,
+        size: result.size,
+        contentHash: result.contentHash,
+        partlyRead: result.partlyRead,
         chunks: result.chunks,
         imports: result.imports,
         symbols: result.symbols,
@@ -266,7 +270,9 @@ export async function checkAndRefreshIfStale(
       }, {
         // Committed with the write: the file, whose own edges the write
         // deleted, and the files that held edges into it.
+        face: { text: face, keepsLinks: keeping.get(filePath) },
         pendingEdgeRepairs: [filePath, ...memo.holders],
+        replacesMtime: storedMtime,
       });
       // When the monotonic guard refused the write, another writer already
       // stored something newer, and that writer owns the edges.
@@ -297,12 +303,17 @@ export async function checkAndRefreshIfStale(
           written: [{ filePath, edges: records.edges, starReExports: records.starReExports }],
           deleted: [],
           canReResolve: (path) => existsSync(join(config.resolved_project_root, path)),
-          readRecords: (path): ReResolveRecords | undefined => {
-            try {
-              return extract(path);
-            } catch {
-              return undefined; // mid-write; its edges into other files are left as they are
+          projectRoot: config.resolved_project_root,
+          readRecords: (paths) => {
+            const read = new Map<string, ReResolveRecords>();
+            for (const path of paths) {
+              try {
+                read.set(path, extract(path));
+              } catch {
+                // mid-write; its edges into other files are left as they are
+              }
             }
+            return Promise.resolve(read);
           },
           budgetMs: options.edgeRepairBudgetMs ?? QUERY_TIME_EDGE_REPAIR_BUDGET_MS,
           inLock: (work) => work(),

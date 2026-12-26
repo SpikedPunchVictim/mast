@@ -65,6 +65,7 @@ export interface WalkReport {
   readonly file_extensions: readonly string[];
   readonly exclude_patterns: readonly string[];
   readonly include_dot_dirs: readonly IncludedDotDir[];
+  readonly respect_gitignore: boolean;
   readonly total_files: number;
   readonly directories: readonly WalkedDirectory[];
   /** Every walked file, project-relative, in walk order. */
@@ -113,6 +114,7 @@ export async function buildWalkReport(
     saved_config_file: existsSync(savedConfigFile) ? savedConfigFile : null,
     file_extensions: config.file_extensions,
     exclude_patterns: config.exclude_patterns,
+    respect_gitignore: config.respect_gitignore,
     include_dot_dirs: config.include_dot_dirs.map((directory) => {
       const count = files.filter(
         (file) => file.startsWith(`${directory}/`) && isFileInDotScope(file, [directory]),
@@ -155,6 +157,7 @@ export function formatWalkReport(report: WalkReport, options: { files: boolean }
     `file_extensions:   ${report.file_extensions.join(' ')}`,
     `exclude_patterns:  ${report.exclude_patterns.join(' ')}`,
     `include_dot_dirs:  ${report.include_dot_dirs.length === 0 ? '(none: no dot directory is walked)' : report.include_dot_dirs.map((d) => d.directory).join(' ')}`,
+    ...(report.respect_gitignore ? ['respect_gitignore: true (files git ignores are left out)'] : []),
   ];
 
   for (const dotDir of report.include_dot_dirs) {

@@ -1,0 +1,13 @@
+# The shipped watcher at 4d2d651 (ADR 023 stage 3, commit 4), on nest. to_ready_ms includes the 1,000 ms settle constant, so the work is about 500 ms. The ADR's chokidar column for this tree: 1,334 open files, 1,965 paths, 15.6 s.
+{
+ "label": "nest",
+ "library": "mast",
+ "root": "/Users/spikedpunchvictim/temp/enterprise-apps/nest",
+ "tree_files": 2228,
+ "tree_dirs": 678,
+ "fds_held": {
+  "REG": 1
+ },
+ "watched_paths_reported": 1,
+ "to_ready_ms": 1405
+}

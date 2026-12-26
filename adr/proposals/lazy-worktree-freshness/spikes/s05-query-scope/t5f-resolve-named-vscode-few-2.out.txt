@@ -1,0 +1,11 @@
+0 files lost a stored type, 0 of them waiting
+right  was off by 1  broke 0  1 files  2889 ms + walk 2392 ms  types put back 0 in 0 ms  extensions/git/src/repository.ts|Repository.getGlobalConfig
+right  was off by 16  broke 0  17 files  12870 ms + walk 3526 ms  types put back 0 in 0 ms  src/vs/base/browser/ui/list/listWidget.ts|List.getFocusedElements
+right  was off by 1  broke 0  2 files  5026 ms + walk 3417 ms  types put back 0 in 0 ms  src/vs/editor/common/languages.ts|ITokenizationRegistry.getDefaultBackground
+right  was off by 5  broke 0  3 files  7758 ms + walk 2441 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/common/state/sessionState.ts|getAllSessionRelatedPullRequestUrls
+right  was off by 3  broke 0  1 files  5727 ms + walk 3032 ms  types put back 0 in 0 ms  src/vs/platform/agentHost/common/state/sessionState.ts|withSessionComparisonMetadata
+right  was off by 1  broke 0  4 files  9041 ms + walk 2676 ms  types put back 0 in 0 ms  src/vs/platform/encryption/common/encryptionService.ts|ICommonEncryptionService.decrypt
+right  was off by 1  broke 0  3 files  7364 ms + walk 2704 ms  types put back 0 in 0 ms  src/vs/workbench/api/common/extHostTypes.ts|ChatResponseMarkdownWithVulnerabilitiesPart.constructor
+right  was off by 1  broke 0  3 files  6698 ms + walk 3090 ms  types put back 0 in 0 ms  src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatQuestionCarouselPart.ts|ChatQuestionCarouselPart.navigateToPreviousQuestion
+right  was off by 3  broke 0  7 files  6817 ms + walk 2069 ms  types put back 0 in 0 ms  src/vs/workbench/contrib/debug/common/debug.ts|IDebugService.removeFunctionBreakpoints
+9 of 9 right, 0 links broken (1104 symbols had a wrong link, 24 picked); time without the walk: median 6817 ms, max 12870 ms

@@ -1,0 +1,14 @@
+== n8n, files that changed
+388 files on this thread: 7433 ms
+2 workers: 4921 ms, last thread ready at 586 ms, this thread busy 641 ms, cpu 10.3 s, rss 1050 MB, results that differ: 0 
+4 workers: 2077 ms, last thread ready at 62 ms, this thread busy 70 ms, cpu 10.1 s, rss 1283 MB, results that differ: 0 
+6 workers: 1904 ms, last thread ready at 57 ms, this thread busy 158 ms, cpu 12.2 s, rss 1327 MB, results that differ: 0 
+8 workers: 1701 ms, last thread ready at 72 ms, this thread busy 268 ms, cpu 13.6 s, rss 1493 MB, results that differ: 0 
+== n8n, unchanged files waiting
+1706 files on this thread: 16727 ms
+4 workers: 5542 ms, last thread ready at 698 ms, this thread busy 875 ms, cpu 23.2 s, rss 1982 MB, results that differ: 0 
+6 workers: 3824 ms, last thread ready at 60 ms, this thread busy 256 ms, cpu 25.7 s, rss 2150 MB, results that differ: 0 
+8 workers: 4361 ms, last thread ready at 117 ms, this thread busy 1630 ms, cpu 29.6 s, rss 2416 MB, results that differ: 0 
+== n8n, one file
+1 files on this thread: 61 ms
+1 workers: 103 ms, last thread ready at 44 ms, this thread busy 4 ms, cpu 0.1 s, rss 88 MB, results that differ: 0 

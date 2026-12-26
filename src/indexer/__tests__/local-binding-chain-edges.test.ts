@@ -369,3 +369,284 @@ export function cycle(m: Maker): void { const a: any = b; const b = a2; const a2
     );
   });
 });
+
+// ---------------------------------------------------------------------------
+// R-20 (L9-THIS). `const that = this` is usually written so that a function
+// with a `this` of its own can still reach the class's. The constant was read
+// where the call is, so inside such a function the `this` it was set from was
+// that function's and the resolver refused: the s68 diagnosis measured 158
+// pairs with no edge in mast, in object-literal methods and getters, function
+// expressions and nested function declarations.
+// ---------------------------------------------------------------------------
+describe('a constant set from `this` (R-20)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('this-constant');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads `this` where the constant is declared, not where it is used', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder } from './types.js';
+export class User {
+  holder!: Holder;
+  own(): void {}
+  static ownStatic(): void {}
+  plain(): void { const that = this; that.own(); }
+  inArrow(): void { const that = this; const f = (): void => { that.own(); }; f(); }
+  inFunction(): void { const that = this; function f() { that.own(); } f(); }
+  inCallback(): void { const that = this; [1].forEach(function () { that.own(); }); }
+  throughAField(): void { const that = this; function f() { that.holder.tool.run(); } f(); }
+  fieldReadAtTheDeclaration(): void { const h = this.holder; function f() { h.tool.run(); } f(); }
+  inObjectMethod(): void { const that = this; const o = { m() { that.own(); } }; o.m(); }
+  inObjectGetter(): void { const that = this; const o = { get g() { that.holder.tool.run(); return 1; } }; void o.g; }
+  arrowInAFunction(): void { const that = this; function f() { [1].forEach(() => that.own()); } f(); }
+  inAFieldArrow = (): void => { const that = this; function f() { that.own(); } f(); };
+  static inAStatic(): void { const that = this; [1].forEach(function () { that.ownStatic(); }); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:User -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.arrowInAFunction -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.fieldReadAtTheDeclaration -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.inAStatic -> src/use.ts:User.ownStatic',
+        'POTENTIAL_CALL src/use.ts:User.inArrow -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inCallback -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inFunction -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.inObjectGetter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.inObjectMethod -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.plain -> src/use.ts:User.own',
+        'POTENTIAL_CALL src/use.ts:User.throughAField -> src/types.ts:Tool.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where the `this` the constant was set from is not the class’s', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder } from './types.js';
+export class User {
+  holder!: Holder;
+  own(): void {}
+  declaredInANestedFunction(): void { function f() { const that = this; that.own(); } f(); }
+  declaredInACallback(): void { [1].forEach(function () { const that = this; that.own(); }); }
+  letIsNotRead(): void { let that = this; function f() { that.own(); } f(); }
+  reassigned(o: User): void { let that = this; that = o; function f() { that.holder.tool.run(); } f(); }
+}
+`,
+    });
+
+    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R-27 (L9-ELEM/FOROF). A call on an element of an array, and on a for-of
+// variable, is a call on the element type the annotation writes. The s68
+// diagnosis measured ELEM 311, ELEM2 78 and FOROF 472 pairs with no edge in
+// mast: `a[i]` is a computed receiver the chain parser refused, and a for-of
+// variable was declared with no source at all.
+// ---------------------------------------------------------------------------
+describe('an element of a written array type (R-27)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('array-element');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads `a[i]` and a for-of variable as the element the annotation names', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Holder { tool!: Tool; }
+`,
+      'src/use.ts': `import type { Holder, Tool } from './types.js';
+export class User {
+  tools!: Tool[];
+  holders!: Holder[];
+  fromAParameter(tools: Tool[]): void { tools[0].run(); }
+  fromAField(): void { this.tools[0].run(); }
+  aChain(holders: Holder[]): void { holders[0].tool.run(); }
+  aFieldChain(): void { this.holders[0].tool.run(); }
+  readonlyArray(others: readonly Tool[]): void { others[0].run(); }
+  genericArray(more: Array<Tool>): void { more[0].run(); }
+  readonlyGenericArray(more: ReadonlyArray<Tool>): void { more[0].run(); }
+  aConstantFromAnElement(tools: Tool[]): void { const first = tools[0]; first.run(); }
+  aConstantChainFromAnElement(holders: Holder[]): void { const first = holders[0]; first.tool.run(); }
+  forOfAParameter(tools: Tool[]): void { for (const t of tools) t.run(); }
+  forOfAField(): void { for (const t of this.tools) t.run(); }
+  forOfAChain(holders: Holder[]): void { for (const o of holders) o.tool.run(); }
+  forOfALet(tools: Tool[]): void { for (let t of tools) t.run(); }
+}
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/use.ts:User.aChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aConstantChainFromAnElement -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aConstantFromAnElement -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.aFieldChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAChain -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAField -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfALet -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.forOfAParameter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.fromAField -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.fromAParameter -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.genericArray -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.readonlyArray -> src/types.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:User.readonlyGenericArray -> src/types.ts:Tool.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where no written array type says what the element is', async () => {
+    writeFiles(dir, {
+      'src/types.ts': `export class Tool { run(): void {} }
+export class Other { run(): void {} }
+`,
+      'src/use.ts': `import type { Tool } from './types.js';
+interface Pair { left: Tool[] }
+export class User {
+  tools!: Tool[];
+  fromALocal(): void { const tools = this.tools; tools[0].run(); }
+  fromACall(): void { make()[0].run(); }
+  aUnionElement(pair: (Tool | Other)[]): void { pair[0].run(); }
+  aPrimitiveElement(names: string[]): void { names[0].toFixed(); }
+  keyed(pair: Pair): void { for (const k in pair.left) k.toFixed(); }
+  nested(tools: Tool[][]): void { tools[0][0].run(); }
+}
+function make(): Tool[] { return []; }
+`,
+    });
+
+    await expectEdges(dir, ['POTENTIAL_CALL src/use.ts:User.fromACall -> src/use.ts:make'], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R-24 (L9-NS), the half the s68 diagnosis calls NS-H: a chain whose head is a
+// namespace import. `ns.T` read as an annotation already resolved; `ns.Tool.s()`,
+// `new ns.Tool().run()` and `ns.holder.tool.run()` did not, because a chain was
+// not allowed to start at a module and `new ns.X()` named no class to a local.
+// ---------------------------------------------------------------------------
+describe('a chain whose head is a namespace import (R-24)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('namespace-chain');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads the first member as a name of the module and the call as one on it', async () => {
+    writeFiles(dir, {
+      'src/mod.ts': `export class Tool {
+  static create(): Tool { return new Tool(); }
+  run(): void {}
+}
+export class Holder { tool: Tool = new Tool(); }
+export const holder: Holder = new Holder();
+export const flag: Tool = new Tool();
+`,
+      'src/use.ts': `import * as ns from './mod.js';
+export function aStaticMethod(): void { ns.Tool.create(); }
+export function aNewChain(): void { new ns.Tool().run(); }
+export function aNewConstant(): void { const t = new ns.Tool(); t.run(); }
+export function aConstantChain(): void { ns.holder.tool.run(); }
+export function aConstantOfTheModule(): void { ns.flag.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        'POTENTIAL_CALL src/mod.ts:Holder -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/mod.ts:Tool.create -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aConstantChain -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aConstantOfTheModule -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aNewChain -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aNewChain -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aNewConstant -> src/mod.ts:Tool',
+        'POTENTIAL_CALL src/use.ts:aNewConstant -> src/mod.ts:Tool.run',
+        'POTENTIAL_CALL src/use.ts:aStaticMethod -> src/mod.ts:Tool.create',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+
+  it('stores no edge where the name is not the namespace import at the call', async () => {
+    writeFiles(dir, {
+      'src/mod.ts': `export class Tool { run(): void {} }
+`,
+      'src/use.ts': `import * as ns from './mod.js';
+interface Fake { Tool: { run(): void } }
+export function shadowedByAParameter(ns: Fake): void { ns.Tool.run(); }
+export function shadowedByALocal(): void { const ns = { Tool: { run(): void {} } }; ns.Tool.run(); }
+export function shadowedInACallback(): void { [1].forEach((ns: Fake) => { ns.Tool.run(); }); }
+export function aNameTheModuleDoesNotExport(): void { ns.missing.run(); }
+`,
+    });
+
+    await expectEdges(dir, [], ['POTENTIAL_CALL']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R-21 (L9-CAST). `const x = e as C` states the constant's type: the compiler
+// names C's member, and the s68 diagnosis measured 124 such pairs with no edge
+// in mast. The cast was not unwrapped, so the constant had no source to read.
+// ---------------------------------------------------------------------------
+describe('a constant set from a TypeScript cast (R-21)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = makeProject('cast-constant');
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is read as the type the cast names', async () => {
+    writeFiles(dir, {
+      'src/types.ts': TYPES,
+      'src/use.ts': `import { Other } from './types.js';
+export function fromUnknown(e: unknown): void { const x = e as Other; x.run(); }
+export function fromACastOfACast(e: unknown): void { const x = e as unknown as Other; x.run(); }
+export async function awaited(e: unknown): Promise<void> { const x = (await e) as Other; x.run(); }
+export function toAUnion(e: unknown): void { const x = e as Other | undefined; x!.run(); }
+export function toAPrimitive(n: unknown): void { const x = n as number; x.toFixed(); }
+export function toAnUnsafeCast(h: unknown): void { const y = h as any; y.run(); }
+`,
+    });
+
+    await expectEdges(
+      dir,
+      [
+        ...TYPES_CALLS,
+        'POTENTIAL_CALL src/use.ts:fromUnknown -> src/types.ts:Other.run',
+        'POTENTIAL_CALL src/use.ts:fromACastOfACast -> src/types.ts:Other.run',
+        'POTENTIAL_CALL src/use.ts:awaited -> src/types.ts:Other.run',
+      ],
+      ['POTENTIAL_CALL'],
+    );
+  });
+});

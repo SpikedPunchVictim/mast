@@ -8,18 +8,19 @@
 // the same `chunks` table shipped code uses (`src/graph/db.ts`), and rows are
 // inserted with the SAME column shape the AST extractor produces (`chunk_id,
 // file_path, start_line, end_line, content, chunk_type, symbol_name,
-// parent_symbol, is_exported, language, file_mtime` — `typescript.ts:280-330`),
+// parent_symbol, is_exported, language, file_mtime` — `typescript.ts`),
 // not a hand-rolled shape.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CompiledQuery } from 'kysely';
 import { openDatabase } from '../../graph/db.js';
 import type { Db } from '../../graph/db.js';
 import {
   deriveRankerDTerms, isEligiblePrimaryTerm, deriveEligiblePrimaryTerms,
-  searchRankerD, RANKER_D_POOL_MULTIPLIER,
+  chunksNamed, searchRankerD, RANKER_D_POOL_MULTIPLIER,
 } from '../declex.js';
 
 // ---------------------------------------------------------------------------
@@ -104,7 +105,7 @@ describe('searchRankerD — Gate B known-answer fixtures', () => {
   });
 
   /** Insert one chunk row the same shape the AST extractor produces
-   * (typescript.ts:280-330) — chunk_id, symbol_name, chunk_type, parent_symbol
+   * (typescript.ts) — chunk_id, symbol_name, chunk_type, parent_symbol
    * are the columns ranker D reads; the rest are filled with harmless values. */
   async function insertChunk(o: {
     chunk_id: string;
@@ -266,5 +267,23 @@ describe('searchRankerD — Gate B known-answer fixtures', () => {
 
     const { rows } = await searchRankerD(db, 'FooBar BazQux', { limit: 40 });
     expect(rows.map((r) => r.chunk_id).sort()).toEqual(['onlyBaz', 'onlyFoo']);
+  });
+});
+
+describe('how a name is looked up', () => {
+  it('reads names from an index, never the rows of every chunk, which hold the source text', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mast-declex-plan-'));
+    const db = openDatabase(dir);
+    try {
+      const query = chunksNamed(db, 'openThing').compile();
+      const plan = await db.executeQuery<{ detail: string }>(CompiledQuery.raw(`explain query plan ${query.sql}`, [...query.parameters]));
+
+      const steps = plan.rows.map((row) => row.detail);
+      expect(steps.some((step) => step.includes('idx_chunks_symbol_name'))).toBe(true);
+      expect(steps).not.toContain('SCAN chunks');
+    } finally {
+      await db.destroy();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

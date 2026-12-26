@@ -286,7 +286,8 @@ describe('a record whose line no row of its name is on', () => {
     });
     await indexFull(dir);
     editFile(dir, 'src/z.ts', shifted);
-    editFile(dir, 'src/a.ts', `export function leaf(): number { return 2; }\n`);
+    // A changed return type: after an edit to a body alone, no caller has to be linked again.
+    editFile(dir, 'src/a.ts', `export function leaf(): 2 { return 2; }\n`);
     const db = openDatabase(configFor(dir).resolved_state_dir);
     try {
       await jitRefreshFile(db, configFor(dir), 'src/a.ts');

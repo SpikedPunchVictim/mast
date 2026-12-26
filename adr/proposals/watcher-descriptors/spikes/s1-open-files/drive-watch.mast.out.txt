@@ -1,0 +1,56 @@
+# The eight scenarios on the shipped watcher, 4d2d651 (ADR 023 stage 3, commit 4). Five runs, because the answers are not stable across runs: the instrument waits 1.5 s per step, so a delivery later than that prints 'no batch' exactly as a missing one does. Compare drive-watch.parcel.out.txt (stage 2, one run) and drive-watch.out.txt (chokidar, one run).
+## run 1
+backend: parcel (the shipped watcher)
+watched_path_count: 1
+change an existing .ts -> batch
+create a new .ts -> batch
+change the new .ts -> batch
+change a .png -> no batch
+rename notes.txt to notes.md -> batch
+change notes.md -> batch
+new directory with a .ts -> batch
+change the .ts in the new directory -> batch
+## run 2
+backend: parcel (the shipped watcher)
+watched_path_count: 1
+change an existing .ts -> batch
+create a new .ts -> batch
+change the new .ts -> batch
+change a .png -> no batch
+rename notes.txt to notes.md -> batch
+change notes.md -> batch
+new directory with a .ts -> batch
+change the .ts in the new directory -> batch
+## run 3
+backend: parcel (the shipped watcher)
+watched_path_count: 1
+change an existing .ts -> batch
+create a new .ts -> batch
+change the new .ts -> no batch
+change a .png -> batch
+rename notes.txt to notes.md -> batch
+change notes.md -> batch
+new directory with a .ts -> batch
+change the .ts in the new directory -> batch
+## run 4
+backend: parcel (the shipped watcher)
+watched_path_count: 1
+change an existing .ts -> batch
+create a new .ts -> batch
+change the new .ts -> batch
+change a .png -> no batch
+rename notes.txt to notes.md -> batch
+change notes.md -> batch
+new directory with a .ts -> batch
+change the .ts in the new directory -> batch
+## run 5
+backend: parcel (the shipped watcher)
+watched_path_count: 1
+change an existing .ts -> batch
+create a new .ts -> batch
+change the new .ts -> batch
+change a .png -> no batch
+rename notes.txt to notes.md -> batch
+change notes.md -> batch
+new directory with a .ts -> batch
+change the .ts in the new directory -> batch

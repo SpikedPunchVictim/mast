@@ -1,0 +1,763 @@
+diff --git a/MAST_SPEC.md b/MAST_SPEC.md
+index 731f5c2..d9a9706 100644
+--- a/MAST_SPEC.md
++++ b/MAST_SPEC.md
+@@ -628,9 +628,11 @@ Indexing is a single phase — there is no separate embedding step. `runIndex`:
+    (Stage 4.5 S1 — `adr/011-2026-08-17-indexing-scale.md`).
+ 6. Populate `graph.db` from AST imports and relationships, wrapped in a single
+    transaction per file (delete-and-replace). `mast index`, `mast init` and a query with `--reindex`,
+-   when no finished index is there, commit a batch of 16 files as one instead, and the edges of a
+-   batch likewise; if a file of a batch fails, the batch is undone and each of its files written by
+-   itself, so only that file is lost. A server never does this. Record `RE_EXPORTS` edges from
++   when no finished index is there, instead keep a transaction open for about 2 s
++   (`BUILD_COMMIT_AFTER_MS`) and `structure.lock` with it, over the files and later over their edges; each
++   batch of 16 files is a savepoint; if a file fails, the batch is undone and each of its files written by
++   itself, so only that file is lost. If SQLite ends the transaction, as on a full
++   disk, the run fails and the next one starts over. A server never does this. Record `RE_EXPORTS` edges from
+    `export { x }` clauses and `re_export_files` rows from `export * from '...'`
+    clauses.
+ 7. **Stability hash optimisation (incremental only):** the `declaration_hash`
+diff --git a/src/cli/index-cmd.ts b/src/cli/index-cmd.ts
+index 78fa595..9dd15e5 100644
+--- a/src/cli/index-cmd.ts
++++ b/src/cli/index-cmd.ts
+@@ -1,6 +1,6 @@
+ import type { Command } from 'commander';
+ import { assertProjectRootIsDirectory, resolveConfig } from '../store/config.js';
+-import { runIndex } from '../indexer/index.js';
++import { runIndex, BUILD_COMMIT_AFTER_MS } from '../indexer/index.js';
+ import { newWriteSpans } from '../graph/populate.js';
+ import { openDatabase, type OpenDatabaseOptions } from '../graph/db.js';
+ import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+@@ -208,7 +208,7 @@ export function registerIndexCommand(program: Command): void {
+ 
+       const result = await runIndex(config, {
+         incremental,
+-        oneCommitPerBatch: true,
++        commitAfterMs: BUILD_COMMIT_AFTER_MS,
+         onProgress,
+         dbOptions,
+         ...(writeSpans !== undefined ? { writeSpans } : {}),
+diff --git a/src/cli/init.ts b/src/cli/init.ts
+index ef6149b..cd7057e 100644
+--- a/src/cli/init.ts
++++ b/src/cli/init.ts
+@@ -2,7 +2,7 @@ import type { Command } from 'commander';
+ import { assertProjectRootIsDirectory, resolveConfig, writeStateConfig } from '../store/config.js';
+ import { initLockMarkers } from '../store/lock.js';
+ import { isStateDirOutsideWorktree, StateDirOutsideWorktreeError } from '../store/worktree.js';
+-import { runIndex } from '../indexer/index.js';
++import { runIndex, BUILD_COMMIT_AFTER_MS } from '../indexer/index.js';
+ import { DEFAULT_FILE_EXTENSIONS } from '../store/defaults.js';
+ 
+ /** Splits a comma-separated CLI flag value, trimming entries and dropping empties. */
+@@ -73,7 +73,7 @@ export function registerInitCommand(program: Command): void {
+       process.stdout.write(`Initialised ${config.resolved_state_dir}\n`);
+ 
+       if (opts.index) {
+-        const result = await runIndex(config, { incremental: false, oneCommitPerBatch: true });
++        const result = await runIndex(config, { incremental: false, commitAfterMs: BUILD_COMMIT_AFTER_MS });
+         process.stdout.write(
+           `Indexed ${result.filesIndexed} files, ${result.chunksAdded} chunks in ${result.durationMs}ms` +
+           (result.parseErrors > 0 ? ` (${result.parseErrors} parse errors — check stderr)` : '') +
+diff --git a/src/cli/query.ts b/src/cli/query.ts
+index 60d2b70..274b269 100644
+--- a/src/cli/query.ts
++++ b/src/cli/query.ts
+@@ -5,7 +5,7 @@ import { z, ZodError } from 'zod';
+ import type { Command } from 'commander';
+ import { seedFromMainCheckout } from '../store/seed.js';
+ import { resolveConfig, type ResolvedConfig } from '../store/config.js';
+-import { runIndex, type IndexResult } from '../indexer/index.js';
++import { runIndex, BUILD_COMMIT_AFTER_MS, type IndexResult } from '../indexer/index.js';
+ import { openDatabase } from '../graph/db.js';
+ import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+ import type { AppContext } from '../mcp/context.js';
+@@ -97,7 +97,7 @@ async function startFromMainCheckout(config: ResolvedConfig, options: RunQueryOp
+   if (!seedFromMainCheckout(config)) return false;
+   const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+   warn('[mast] new worktree: copied the index of the main checkout, now bringing it up to date');
+-  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
++  const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
+   await reindex(config);
+   return true;
+ }
+@@ -139,7 +139,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
+   // refreshes.
+   if (options.reindex === true) {
+     const warn = options.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+-    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, oneCommitPerBatch: true }));
++    const reindex = options.reindexer ?? ((c: ResolvedConfig) => runIndex(c, { incremental: true, commitAfterMs: BUILD_COMMIT_AFTER_MS }));
+     try {
+       const result = await reindex(config);
+       warn(
+diff --git a/src/graph/__tests__/commit-window.test.ts b/src/graph/__tests__/commit-window.test.ts
+new file mode 100644
+index 0000000..dffab4f
+--- /dev/null
++++ b/src/graph/__tests__/commit-window.test.ts
+@@ -0,0 +1,131 @@
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import Database from 'better-sqlite3';
++import { sql } from 'kysely';
++import { afterEach, beforeEach, describe, expect, it } from 'vitest';
++import { CommitWindow, CommitWindowLostError } from '../commit-window.js';
++import { openDatabase, type Db } from '../db.js';
++
++describe('CommitWindow', () => {
++  let dir: string;
++  let db: Db;
++  let now: number;
++  let locksHeld: number;
++  let window: CommitWindow;
++
++  beforeEach(() => {
++    dir = mkdtempSync(join(tmpdir(), 'mast-commit-window-'));
++    db = openDatabase(dir);
++    now = 0;
++    locksHeld = 0;
++    window = new CommitWindow(db, {
++      commitAfterMs: 100,
++      now: () => now,
++      inLock: async (work) => {
++        locksHeld++;
++        try { await work(); } finally { locksHeld--; }
++      },
++    });
++  });
++  afterEach(async () => {
++    await db.destroy();
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  const add = (path: string) => async (): Promise<void> => {
++    await sql`insert into files (path, language, mtime) values (${path}, 'typescript', 1)`.execute(db);
++  };
++  /** What another process sees: only what is committed. */
++  const committed = (): string[] => {
++    const other = new Database(join(dir, 'graph.db'), { readonly: true });
++    try {
++      return other.prepare<[], { path: string }>('select path from files order by path').all().map((row) => row.path);
++    } finally {
++      other.close();
++    }
++  };
++
++  it('keeps what is written uncommitted, under one lock, until the time is up', async () => {
++    await window.run(add('a'));
++    now = 99;
++    await window.run(add('b'));
++    await window.commitIfDue();
++
++    expect({ committed: committed(), locksHeld }).toEqual({ committed: [], locksHeld: 1 });
++  });
++
++  it('commits all of it and lets go of the lock when the time is up', async () => {
++    await window.run(add('a'));
++    await window.run(add('b'));
++    now = 100;
++    await window.commitIfDue();
++
++    expect({ committed: committed(), locksHeld }).toEqual({ committed: ['a', 'b'], locksHeld: 0 });
++  });
++
++  it('counts the time anew after a commit', async () => {
++    await window.run(add('a'));
++    now = 100;
++    await window.commitIfDue();
++    await window.run(add('b'));
++    now = 199;
++    await window.commitIfDue();
++
++    expect(committed()).toEqual(['a']);
++  });
++
++  it('commits what is left when it is told to', async () => {
++    await window.run(add('a'));
++    await window.commit();
++
++    expect({ committed: committed(), locksHeld }).toEqual({ committed: ['a'], locksHeld: 0 });
++  });
++
++  it('undoes only the work that failed', async () => {
++    await window.run(add('a'));
++    const failed = window.run(async () => {
++      await add('half')();
++      throw new Error('disk trouble');
++    });
++    await expect(failed).rejects.toThrow('disk trouble');
++    await window.run(add('b'));
++    await window.commit();
++
++    expect(committed()).toEqual(['a', 'b']);
++  });
++
++  // SQLite ends the whole transaction by itself on a full disk, among others. The work
++  // before it is gone too then, so this must not read as one failed file.
++  it('says so when the whole transaction is gone and not only the failed work', async () => {
++    await window.run(add('a'));
++    const failed = window.run(async () => {
++      await sql`rollback`.execute(db);
++      throw new Error('disk full');
++    });
++
++    await expect(failed).rejects.toBeInstanceOf(CommitWindowLostError);
++  });
++
++  it('leaves nothing behind when it is abandoned', async () => {
++    await window.run(add('a'));
++    await window.abandon();
++
++    expect({ committed: committed(), locksHeld }).toEqual({ committed: [], locksHeld: 0 });
++  });
++
++  it('takes in work done after `begin` alone', async () => {
++    await window.begin();
++    await add('a')();
++    await window.commit();
++
++    expect(committed()).toEqual(['a']);
++  });
++
++  it('fails when the lock cannot be had, and writes nothing', async () => {
++    const locked = new CommitWindow(db, { commitAfterMs: 100, inLock: () => Promise.reject(new Error('held by another')) });
++
++    await expect(locked.run(add('a'))).rejects.toThrow('held by another');
++    expect(committed()).toEqual([]);
++  });
++});
+diff --git a/src/graph/commit-window.ts b/src/graph/commit-window.ts
+new file mode 100644
+index 0000000..f0207d1
+--- /dev/null
++++ b/src/graph/commit-window.ts
+@@ -0,0 +1,129 @@
++import { sql } from 'kysely';
++import type { Db } from './db.js';
++
++export interface CommitWindowOptions {
++  /** How long a transaction may stay open before {@link CommitWindow.commitIfDue} commits it. */
++  readonly commitAfterMs: number;
++  /** Holds the index's write lock for as long as `work` runs. Rejects when it cannot be had. */
++  readonly inLock: (work: () => Promise<void>) => Promise<void>;
++  /** Milliseconds of a clock that only goes forward. */
++  readonly now?: () => number;
++  /** Told how long each commit took. */
++  readonly onCommit?: (ms: number) => void;
++}
++
++/** The transaction ended by itself, and with it work that had already been reported as done. */
++export class CommitWindowLostError extends Error {
++  constructor(cause: unknown) {
++    super(`the index's open transaction was lost: ${String(cause)}`, { cause });
++    this.name = 'CommitWindowLostError';
++  }
++}
++
++/**
++ * One transaction kept open over many pieces of work, for a build from scratch (X-32).
++ *
++ * Every commit writes the pages it touched again, so a full index that commits after each
++ * 16 files spends much of its time on that. The limit is a time and not a number of files
++ * because of who waits: another process gives up on the write lock after 5 s.
++ *
++ * Everything done with `db` while a window is open is part of it. So it is only for a
++ * process that does nothing else with the index, never for a server.
++ */
++export class CommitWindow {
++  private open: { readonly since: number; readonly release: () => Promise<void> } | undefined;
++  private readonly now: () => number;
++
++  constructor(private readonly db: Db, private readonly options: CommitWindowOptions) {
++    this.now = options.now ?? (() => performance.now());
++  }
++
++  /** Takes the lock and opens a transaction, unless one is open. */
++  async begin(): Promise<void> {
++    if (this.open !== undefined) return;
++    const release = await this.takeLock();
++    try {
++      await sql`begin immediate`.execute(this.db);
++    } catch (err) {
++      await release();
++      throw err;
++    }
++    this.open = { since: this.now(), release };
++  }
++
++  /**
++   * Runs `work`, which must write through the same `db`. When it fails, what it wrote is
++   * undone, what was written before it stays, and its error is thrown.
++   *
++   * @throws CommitWindowLostError when the earlier work could not be kept.
++   */
++  async run<T>(work: () => Promise<T>): Promise<T> {
++    await this.begin();
++    await sql`savepoint piece`.execute(this.db);
++    try {
++      const result = await work();
++      await sql`release piece`.execute(this.db);
++      return result;
++    } catch (err) {
++      try {
++        await sql`rollback to piece`.execute(this.db);
++        await sql`release piece`.execute(this.db);
++      } catch {
++        // SQLite rolls the whole transaction back by itself on a full disk or a failed
++        // read, and there is no savepoint left then.
++        throw new CommitWindowLostError(err);
++      }
++      throw err;
++    }
++  }
++
++  /**
++   * Commits if the window has been open long enough. Apart from {@link run}, so that a commit
++   * that fails is not taken for the failure of the last piece of work.
++   */
++  async commitIfDue(): Promise<void> {
++    if (this.open !== undefined && this.now() - this.open.since >= this.options.commitAfterMs) await this.commit();
++  }
++
++  /** Commits what is open and lets go of the lock. Does nothing when nothing is open. */
++  async commit(): Promise<void> {
++    if (this.open === undefined) return;
++    const start = performance.now();
++    try {
++      await sql`commit`.execute(this.db);
++    } catch (err) {
++      await this.abandon();
++      throw err;
++    }
++    this.options.onCommit?.(performance.now() - start);
++    await this.letGo();
++  }
++
++  /** Undoes what is open and lets go of the lock. For a run that failed. */
++  async abandon(): Promise<void> {
++    if (this.open === undefined) return;
++    try {
++      await sql`rollback`.execute(this.db);
++    } catch {
++      // Nothing was open any more: see `run`. The error that led here is the one to report.
++    }
++    await this.letGo();
++  }
++
++  private async letGo(): Promise<void> {
++    const held = this.open;
++    this.open = undefined;
++    await held?.release();
++  }
++
++  /** Takes the lock, which is held for a callback, and hands back what lets go of it. */
++  private takeLock(): Promise<() => Promise<void>> {
++    return new Promise((resolve, reject) => {
++      const held = this.options.inLock(() => new Promise<void>((done) => {
++        resolve(() => { done(); return held; });
++      }));
++      // Only a lock that was never had gets here first; later the promise is settled already.
++      held.catch(reject);
++    });
++  }
++}
+diff --git a/src/graph/populate.ts b/src/graph/populate.ts
+index c3c6f56..ba743c1 100644
+--- a/src/graph/populate.ts
++++ b/src/graph/populate.ts
+@@ -383,48 +383,20 @@ export async function populateFile(
+   data: Omit<FileIndexData, 'edges'>,
+   options: PopulateFileOptions = {},
+ ): Promise<PopulateFileResult> {
+-  return inImmediateTransaction(db, options.spans, (conn) => writeFileAndMarks(conn, data, options));
++  return inImmediateTransaction(db, options.spans, (conn) => populateFileInTransaction(conn, data, options));
+ }
+ 
+-/** One file for {@link populateFiles}. */
++/** One file for {@link populateFile}. */
+ export interface FileToPopulate {
+   readonly data: Omit<FileIndexData, 'edges'>;
+   readonly options: PopulateFileOptions;
+ }
+ 
+ /**
+- * {@link populateFile} for several files in one transaction: all are stored, or
+- * this throws and none is. The results are in the order of `files`.
+- *
+- * For a process that does nothing else with the index (T-5e). It keeps every
+- * other user of `db` waiting until the last file is in, and SQLite's write lock
+- * for as long, which a refresh for a question would not wait out.
+- */
+-export async function populateFiles(db: Db, files: readonly FileToPopulate[], spans?: WriteSpansMs): Promise<PopulateFileResult[]> {
+-  return inImmediateTransaction(db, spans, async (conn) => {
+-    const results: PopulateFileResult[] = [];
+-    for (const { data, options } of files) results.push(await writeFileAndMarks(conn, data, options));
+-    return results;
+-  });
+-}
+-
+-/**
+- * Commits what `work` writes through `conn` as one, or none of it. `conn` must
+- * be a connection held alone (`db.connection()`), and `work` must use no other.
++ * {@link populateFile} as part of a transaction that the caller opened on `conn`
++ * and will commit, and in which it undoes what a failed file left.
+  */
+-export async function inOneCommit<T>(conn: Db, work: () => Promise<T>): Promise<T> {
+-  await sql`begin immediate`.execute(conn);
+-  try {
+-    const result = await work();
+-    await sql`commit`.execute(conn);
+-    return result;
+-  } catch (err) {
+-    await sql`rollback`.execute(conn);
+-    throw err;
+-  }
+-}
+-
+-async function writeFileAndMarks(
++export async function populateFileInTransaction(
+   conn: Db,
+   data: Omit<FileIndexData, 'edges'>,
+   options: PopulateFileOptions,
+diff --git a/src/indexer/__tests__/one-commit-per-batch.test.ts b/src/indexer/__tests__/commit-after.test.ts
+similarity index 66%
+rename from src/indexer/__tests__/one-commit-per-batch.test.ts
+rename to src/indexer/__tests__/commit-after.test.ts
+index 934802e..4be19fa 100644
+--- a/src/indexer/__tests__/one-commit-per-batch.test.ts
++++ b/src/indexer/__tests__/commit-after.test.ts
+@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import Database from 'better-sqlite3';
++import { sql } from 'kysely';
+ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+ import type { Chunk } from '../../ast/types.js';
+ import { openDatabase } from '../../graph/db.js';
+@@ -10,7 +11,7 @@ import { SqliteChunkStore } from '../../store/sqliteChunkStore.js';
+ import { runIndex } from '../index.js';
+ import { expectGraphEqualsFullIndex } from './graph-fixture.js';
+ 
+-// A build from scratch by `mast index` commits a batch of files at a time (T-5e).
++// A build from scratch by `mast index` keeps a transaction open for a set time (X-32).
+ // What must not change is what a failure costs: the file that failed, and no other.
+ 
+ /** Reads the index as another process would: only what is committed. */
+@@ -33,7 +34,7 @@ class WatchedChunkStore extends SqliteChunkStore {
+   }
+ }
+ 
+-describe('a build from scratch with one commit per batch', () => {
++describe('a build from scratch that commits after a set time', () => {
+   let dir: string;
+   let config: ResolvedConfig;
+ 
+@@ -48,25 +49,25 @@ describe('a build from scratch with one commit per batch', () => {
+   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+ 
+   /** What another process sees of the index as each file is written. */
+-  async function seenDuring(incremental: boolean, oneCommitPerBatch: boolean): Promise<string[][]> {
++  async function seenDuring(incremental: boolean, commitAfterMs?: number): Promise<string[][]> {
+     const db = openDatabase(config.resolved_state_dir);
+     const store = new WatchedChunkStore(db);
+     const seen: string[][] = [];
+     store.onWrite = () => { seen.push(committedPaths(config.resolved_state_dir)); };
+     try {
+-      await runIndex(config, { incremental, oneCommitPerBatch, chunkStoreOverride: store });
++      await runIndex(config, { incremental, ...(commitAfterMs === undefined ? {} : { commitAfterMs }), chunkStoreOverride: store });
+     } finally {
+       await db.destroy();
+     }
+     return seen;
+   }
+ 
+-  it('shows another process none of a batch until all of it is written', async () => {
+-    expect(await seenDuring(false, true)).toEqual([[], [], []]);
++  it('shows another process nothing until the time is up', async () => {
++    expect(await seenDuring(false, 60_000)).toEqual([[], [], []]);
+   });
+ 
+   it('commits each file by itself when not asked to', async () => {
+-    expect(await seenDuring(false, false)).toEqual([[], ['a.ts'], ['a.ts', 'b.ts']]);
++    expect(await seenDuring(false)).toEqual([[], ['a.ts'], ['a.ts', 'b.ts']]);
+   });
+ 
+   it('commits each file by itself over an index a server may be answering from', async () => {
+@@ -85,7 +86,7 @@ describe('a build from scratch with one commit per batch', () => {
+     const seen: string[][] = [];
+     store.onWrite = () => { seen.push(stored()); };
+ 
+-    await runIndex(config, { incremental: false, oneCommitPerBatch: true, chunkStoreOverride: store });
++    await runIndex(config, { incremental: false, commitAfterMs: 60_000, chunkStoreOverride: store });
+     await db.destroy();
+ 
+     expect(seen).toEqual([[], ['a2'], ['a2', 'b2']]);
+@@ -96,15 +97,36 @@ describe('a build from scratch with one commit per batch', () => {
+     const store = new WatchedChunkStore(db);
+     store.onWrite = (filePath) => { if (filePath === 'b.ts') throw new Error('simulated write failure'); };
+ 
+-    const result = await runIndex(config, { incremental: false, oneCommitPerBatch: true, chunkStoreOverride: store });
++    const result = await runIndex(config, { incremental: false, commitAfterMs: 60_000, chunkStoreOverride: store });
+     await db.destroy();
+ 
+     expect({ indexed: result.filesIndexed, failed: result.writeErrors, stored: committedPaths(config.resolved_state_dir) })
+       .toEqual({ indexed: 2, failed: 1, stored: ['a.ts', 'c.ts'] });
+   });
+ 
++  it('commits between batches once the time is up', async () => {
++    for (let i = 0; i < 20; i++) writeFileSync(join(dir, `d${String(i).padStart(2, '0')}.ts`), `export const n${String(i)} = ${String(i)};\n`);
++
++    const counts = (await seenDuring(false, 0)).map((paths) => paths.length);
++
++    expect(counts).toEqual([...Array<number>(16).fill(0), ...Array<number>(7).fill(16)]);
++  });
++
++  // SQLite ends a transaction by itself on a full disk. Files counted as stored are gone with it.
++  it('fails when the open transaction is lost, and lets the next run start over', async () => {
++    const db = openDatabase(config.resolved_state_dir);
++    await sql`create trigger full_disk before insert on chunks when new.file_path = 'b.ts' begin select raise(rollback, 'disk full'); end`.execute(db);
++    await expect(runIndex(config, { incremental: false, commitAfterMs: 60_000 })).rejects.toThrow('disk full');
++    await sql`drop trigger full_disk`.execute(db);
++    await db.destroy();
++
++    await runIndex(config, { incremental: true, commitAfterMs: 60_000 });
++
++    expect(committedPaths(config.resolved_state_dir)).toEqual(['a.ts', 'b.ts', 'c.ts']);
++  });
++
+   it('stores the same graph', async () => {
+-    await runIndex(config, { incremental: false, oneCommitPerBatch: true });
++    await runIndex(config, { incremental: false, commitAfterMs: 60_000 });
+ 
+     await expectGraphEqualsFullIndex(dir);
+   });
+diff --git a/src/indexer/index.ts b/src/indexer/index.ts
+index cd226b6..95dc73a 100644
+--- a/src/indexer/index.ts
++++ b/src/indexer/index.ts
+@@ -16,17 +16,17 @@ import { SqliteChunkStore, type ChunkStore } from '../store/sqliteChunkStore.js'
+ import { openDatabase, readPragmaValue, type Db, type OpenDatabaseOptions } from '../graph/db.js';
+ import {
+   populateFile,
+-  populateFiles,
+-  inOneCommit,
++  populateFileInTransaction,
+   type FileToPopulate,
+   insertGraphEdges,
+   removeDeletedFiles,
+   removeCheckerResults,
+   type FileEdgeData,
+ } from '../graph/populate.js';
++import { CommitWindow, CommitWindowLostError } from '../graph/commit-window.js';
+ import { faceOf, filesKeepingLinks } from '../graph/file-face.js';
+ import { clearEdgeRepairsPending, countPendingEdgeRepairs, findImportersOfFiles, listUnannouncedFiles, markAllUnannounced, markEdgeRepairsPending } from '../graph/importer-repair.js';
+-import type { CheckerResultCounts, PopulateFileOptions, WriteSpansMs } from '../graph/populate.js';
++import type { CheckerResultCounts, PopulateFileOptions, PopulateFileResult, WriteSpansMs } from '../graph/populate.js';
+ import { extractFile, type ExtractResult } from '../ast/extract.js';
+ import { seedFromMainCheckout } from '../store/seed.js';
+ import { ctimeToStore, gitBlobHash, hasStoredContent, readDiskStamp, sameStamp, type DiskStamp } from '../store/file-stamp.js';
+@@ -38,6 +38,12 @@ import type { IndexMeta, FreshnessCause } from '../ast/types.js';
+ import type { IndexFreshness } from './freshness.js';
+ import { GaveWay, newEdgeRepairMemo, rememberBeforeRemoval, repairEdgesAfterWrites, type EdgeRepairMemo, type ReResolveRecords } from './edge-repair.js';
+ 
++/**
++ * How long `mast index` keeps a transaction open while it builds from scratch.
++ * Another process waits for it, and gives up after 5 s.
++ */
++export const BUILD_COMMIT_AFTER_MS = 2_000;
++
+ export interface IndexResult {
+   readonly filesIndexed: number;
+   readonly filesSkipped: number;
+@@ -208,12 +214,13 @@ export interface IndexOptions {
+    */
+   readonly parallelExtractor?: ParallelExtractor | null;
+   /**
+-   * Commits each batch of files as one when it builds an index from scratch,
+-   * which is faster (T-5e). Only for a process that does nothing else with the
+-   * index, so never inside a server. Over a finished index it has no effect:
++   * Builds an index from scratch in transactions that stay open this many
++   * milliseconds, which is faster than one per file (X-32). Callers pass
++   * {@link BUILD_COMMIT_AFTER_MS}. Only for a process that does nothing else with
++   * the index, so never inside a server. Over a finished index it has no effect:
+    * another process may be answering from that one, and refreshing files in it.
+    */
+-  readonly oneCommitPerBatch?: boolean;
++  readonly commitAfterMs?: number;
+   /**
+    * Test-only injection point (§4.4 DI): a fake `ChunkStore` used for chunk
+    * reads (`isFileUnchanged`, a full run's final `chunkCount()`) and, via
+@@ -425,12 +432,14 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
+   // function, and `--no-index` never calls it at all, so it applies the same
+   // predicate itself, ahead of its own first write (D291).
+   if (isStateDirOutsideWorktree(config)) throw new StateDirOutsideWorktreeError(config);
++  let building: CommitWindow | undefined;
+   indexRunsInFlight++;
+   try {
+-    return await runIndexCounted(config, requested);
++    return await runIndexCounted(config, requested, (window) => { building = window; });
+   } catch (err) {
++    await building?.abandon();
+     // What this run set out to make is there. What is left is what changed since.
+-    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true });
++    if (err instanceof FinishedByAnotherError) return await runIndexCounted(config, { ...requested, incremental: true }, () => undefined);
+     throw err;
+   } finally {
+     indexRunsInFlight--;
+@@ -440,6 +449,7 @@ export async function runIndex(config: ResolvedConfig, requested: IndexOptions):
+ async function runIndexCounted(
+   config: ResolvedConfig,
+   requested: IndexOptions,
++  onWindow: (window: CommitWindow) => void,
+ ): Promise<IndexResult> {
+   const startMs = Date.now();
+   // initLockMarkers is idempotent — safe to call on every run so that
+@@ -458,7 +468,6 @@ async function runIndexCounted(
+   // would be skipped as unchanged and never reach the edge pass (D137).
+   const overFinishedIndex = stamp.kind === 'current';
+   const options: IndexOptions = overFinishedIndex ? requested : { ...requested, incremental: false };
+-  const oneCommitPerBatch = requested.oneCommitPerBatch === true && !overFinishedIndex;
+ 
+   const lockOptions = {
+     // The same 5 s in all, asked often: a server finishing its waiting files
+@@ -480,16 +489,6 @@ async function runIndexCounted(
+       return Promise.resolve();
+     });
+   }
+-  /**
+-   * For a build from scratch, under the lock: `mast serve` started beside a first
+-   * `mast index` finds no index either, and waits for the lock. Without this it read
+-   * every file again over the index that was finished while it waited (D346).
+-   */
+-  const giveWayToFinished = async (): Promise<void> => {
+-    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
+-    await db.destroy();
+-    throw new FinishedByAnotherError(config.resolved_state_dir);
+-  };
+   const doExtract = options.extractFileFn ?? extractFile;
+   const threads = options.extractFileFn !== undefined ? null : options.parallelExtractor === undefined ? sharedExtractionPool() : options.parallelExtractor;
+   const extractInThread = (extractor: ParallelExtractor, path: string): Promise<ExtractOutcome> => extractor.extract({
+@@ -510,6 +509,23 @@ async function runIndexCounted(
+   // mutation — no lock needed.
+   const db = openDatabase(config.resolved_state_dir, options.dbOptions ?? {});
+ 
++  const window = requested.commitAfterMs === undefined || overFinishedIndex ? undefined : new CommitWindow(db, {
++    commitAfterMs: requested.commitAfterMs,
++    inLock: (work) => withLock(config.resolved_state_dir, 'structure', lockOptions, work),
++    onCommit: (ms) => { if (options.writeSpans !== undefined) options.writeSpans.commit += ms; },
++  });
++  if (window !== undefined) onWindow(window);
++  /**
++   * For a build from scratch, under the lock: `mast serve` started beside a first
++   * `mast index` finds no index either, and waits for the lock. Without this it read
++   * every file again over the index that was finished while it waited (D346).
++   */
++  const giveWayToFinished = async (): Promise<void> => {
++    if (overFinishedIndex || readIndexStamp(config.resolved_state_dir).kind !== 'current') return;
++    await db.destroy();
++    throw new FinishedByAnotherError(config.resolved_state_dir);
++  };
++
+   const hasFileRows =
+     mustEmpty || (await db.selectFrom('files').select('path').limit(1).executeTakeFirst()) !== undefined;
+   const notice = rebuildNotice(stamp, hasFileRows);
+@@ -786,12 +802,13 @@ async function runIndexCounted(
+ 
+     // Write phase — LOCKED, scoped to this batch only (F1). Bounds how long
+     // any caller (including a concurrent JIT re-parse) can be starved to
+-    // roughly one batch's writes, not the whole run.
+-    await withLock(config.resolved_state_dir, 'structure', lockOptions, async () => {
++    // roughly one batch's writes, not the whole run. A build from scratch has no
++    // such caller to answer to, and `window` holds the lock over several batches.
++    const writeBatch = async (): Promise<void> => {
++      await giveWayToFinished();
+       if (options.writeSpans !== undefined) {
+         options.writeSpans.lock += performance.now() - lockAcquireStart;
+       }
+-      await giveWayToFinished();
+       // populateFile now writes chunks + symbols + edges + imports + FTS in
+       // ONE per-file transaction (M1, §15.1) — a failure anywhere in it rolls
+       // back everything for that file, so there is no separate "chunk store
+@@ -845,16 +862,23 @@ async function runIndexCounted(
+         };
+         return { entry, result, data, options: fileOptions };
+       });
+-      // When one file fails, none of the batch is stored, and the loop below
+-      // writes each by itself. That names the one that failed and keeps the rest,
+-      // so the error is reported there and not here.
+-      const together = oneCommitPerBatch
+-        ? await populateFiles(db, toWrite, options.writeSpans).catch(() => undefined)
+-        : undefined;
++      // One savepoint for the batch and not one for each file: FTS5 writes what it has
++      // gathered at every savepoint. When a file fails, the batch is undone and the loop
++      // below writes each by itself, which names the one that failed and keeps the rest.
++      const together = await window?.run(async () => {
++        const results: PopulateFileResult[] = [];
++        for (const { data, options: fileOptions } of toWrite) results.push(await populateFileInTransaction(db, data, fileOptions));
++        return results;
++      }).catch((err: unknown) => {
++        if (err instanceof CommitWindowLostError) throw err;
++        return undefined;
++      });
+       for (const [i, { entry, result, data, options: fileOptions }] of toWrite.entries()) {
+         try {
+           const { chunksRemoved: removed, written, checkerResultsRemoved: checkerRows } =
+-            together?.[i] ?? await populateFile(db, data, fileOptions);
++            together?.[i] ?? (window === undefined
++              ? await populateFile(db, data, fileOptions)
++              : await window.run(() => populateFileInTransaction(db, data, fileOptions)));
+           if (!written) {
+             // Monotonic write-guard (F12 invariant 2, graph/populate.ts)
+             // rejected this write: some other writer — a concurrent JIT
+@@ -876,6 +900,8 @@ async function runIndexCounted(
+           filesIndexed++;
+           chunksAdded += result.chunks.length;
+         } catch (err) {
++          // Files counted as stored went with it: this run has nothing to finish.
++          if (err instanceof CommitWindowLostError) throw err;
+           process.stderr.write(`[mast] ERROR: chunk store write failed for ${entry.path} — file will be absent from the index: ${String(err)}\n`);
+           writeErrors++;
+           failedPaths.add(entry.relativePath);
+@@ -900,7 +926,13 @@ async function runIndexCounted(
+           .execute();
+       }
+       lockBodyEnd = performance.now();
+-    });
++    };
++    if (window === undefined) {
++      await withLock(config.resolved_state_dir, 'structure', lockOptions, writeBatch);
++    } else {
++      await writeBatch();
++      await window.commitIfDue();
++    }
+     if (options.writeSpans !== undefined) {
+       options.writeSpans.lock += performance.now() - lockBodyEnd;
+     }
+@@ -916,6 +948,7 @@ async function runIndexCounted(
+   // the time this starts, so every cross-file edge target this run could
+   // produce already exists, independent of how pass 2's own lock acquisitions
+   // are chunked.
++  await window?.commit();
+   const edgesStart = Date.now();
+   const inLock = async <T>(work: () => Promise<T>): Promise<T> => {
+     await options.betweenBatches?.();
+@@ -1003,8 +1036,15 @@ async function runIndexCounted(
+     edgeRepairsPending = repaired.pending;
+     filesReResolved = repaired.filesReResolved;
+   } else {
+-    if (oneCommitPerBatch) {
+-      await db.connection().execute((conn) => insertGraphEdges(conn, edgeData, (work) => inLock(() => inOneCommit(conn, work))));
++    if (window !== undefined) {
++      await insertGraphEdges(db, edgeData, async (work) => {
++        // No savepoint: a batch of links that fails fails the run, and all of it is undone.
++        await window.begin();
++        const result = await work();
++        await window.commitIfDue();
++        return result;
++      });
++      await window.commit();
+     } else {
+       await insertGraphEdges(db, edgeData, inLock);
+     }

@@ -7,7 +7,7 @@ import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { queryImplementors } from '../../graph/queries.js';
 import { findStaleFiles } from '../staleness.js';
-import { isIndexEmpty, DEFAULT_RESULT_LIMIT, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
+import { isIndexEmpty, DEFAULT_RESULT_LIMIT, unindexedFilesField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 
 export function registerImplementorsTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -21,6 +21,7 @@ export function registerImplementorsTool(server: McpServer, ctx: AppContext): vo
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
 
+      const waiting = await resolveWaitingFilesFor(ctx, args.interface_name);
       const allResults = await queryImplementors(ctx.db, args.interface_name);
 
       // D043. Capped before the staleness stat below, so a truncated response
@@ -57,7 +58,7 @@ export function registerImplementorsTool(server: McpServer, ctx: AppContext): vo
         ...(resultsTruncated !== undefined ? { results_truncated: resultsTruncated } : {}),
         ...indexEmptyField,
         ...unindexedFilesField(ctx, 'exhaustive-set', flaggedResults.length === 0),
-        ...(await pendingEdgeRepairsField(ctx)),
+        ...(await pendingEdgeRepairsField(ctx, waiting)),
         _stats: buildToolStats('mast_implementors', tokens, tokensFullFileBound, filesReferenced, durationMs),
       };
       void recordToolCall(ctx.db, {

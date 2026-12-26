@@ -1,0 +1,13 @@
+mast_search            {"query":"freshness walk config"} -> 25653 chars             chunk_fts chunks files metrics metrics_daily set | schema query,limit,language,file_pattern,chunk_type,only_exported
+mast_project_skeleton  {} -> 23233 chars                                            files symbols | schema directory,max_depth,file_pattern
+mast_exports           {"file_path":"src/indexer/index.ts"} -> 5945 chars           chunks files | schema file_path,limit
+mast_signature         {"symbol":"runIndex"} -> 2386 chars                          chunk_fts files imports reexport_aliases symbols | schema symbol,file_path,limit
+mast_callers           {"symbol":"runIndex"} -> 3437 chars                          checker_verdicts chunks edge_repair_pending edges files identifier_fts symbols | schema symbol,file_path,transitive,include_potential
+mast_dependencies      {"file_path":"src/indexer/index.ts"} -> 3784 chars           files imports | schema file_path
+mast_implementors      {"interface_name":"ChunkStore"} -> 561 chars                 edges files symbols | schema interface_name,limit
+mast_reindex           no call succeeded                                             | schema full
+mast_status            {} -> 613 chars                                               | schema 
+mast_efficiency        no call succeeded                                             | schema scope,since_minutes
+mast_rename_impact     {"symbol":"runIndex"} -> 3730 chars                          edges files re_export_files star_chain symbols | schema symbol,file_path
+mast_outline           no call succeeded                                             | schema paths,limit
+mast_section           no call succeeded                                             | schema sections

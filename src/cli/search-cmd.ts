@@ -46,7 +46,7 @@ interface SearchHit {
   readonly chunk_type?: string;
   readonly is_exported?: boolean;
   readonly content?: string;
-  // PER-RESULT, not top-level — `mcp/tools/search.ts:43` spreads it into each hit
+  // PER-RESULT, not top-level — `mcp/tools/search.ts` spreads it into each hit
   // whose file has changed since indexing. The formatter's top-level signal scan
   // therefore cannot see it, which is the whole of defect D029.
   readonly stale?: boolean;
@@ -73,6 +73,7 @@ export function formatSearchResults(responseText: string): string {
     // `mast_search` sets this only on the empty-result path (M6, ADR 008). Without
     // it, "the index is empty" and "this symbol does not exist" print identically.
     index_empty?: boolean;
+    empty_because?: string;
     // Field names taken from a captured `mast_search` response, not from memory —
     // an earlier version of this file guessed `returned_tokens`/`full_file_tokens`
     // and silently printed nothing, because the guess only ever met a hand-written
@@ -83,7 +84,7 @@ export function formatSearchResults(responseText: string): string {
   const lines: string[] = [];
 
   // Top-level flags. `mast_search` emits none of these — it reserves
-  // `file_busy_returning_stale_cache` for the other tools (mcp/tools/search.ts:33) —
+  // `file_busy_returning_stale_cache` for the other tools (mcp/tools/search.ts) —
   // so this branch is kept for shape compatibility and is NOT what protects search.
   // The three signals search really emits are handled below.
   const signals = Object.keys(res).filter(
@@ -107,6 +108,8 @@ export function formatSearchResults(responseText: string): string {
       // nothing to answer FROM must not read like a searched-and-not-found.
       lines.push('nothing is indexed at this path — this is not evidence the symbol is absent.');
       lines.push('run `mast index` first, or check `mast status` for the path being used.');
+    } else if (res.empty_because !== undefined) {
+      lines.push(`no matches: ${res.empty_because}`);
     } else {
       lines.push('no matches (mast indexes TypeScript, JavaScript, and Markdown only, and skips dot');
       lines.push('directories unless include_dot_dirs names them — a symbol anywhere else is');

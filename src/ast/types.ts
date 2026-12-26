@@ -62,6 +62,29 @@ export interface Chunk {
   readonly class_fields?: ClassFieldNames;
   /** On a `method`: declared `static`. Transient — see `declaration_hash`. */
   readonly is_static?: true;
+  /**
+   * On a function or a method: what it writes for each of its parameters, in
+   * the order a call gives them (R-25). Transient — see `declaration_hash`.
+   */
+  readonly params?: readonly ParamSignature[];
+  /**
+   * On a `class_shell`: the decorators on the class and on its members, as
+   * written, without `@`. The outline leaves them out, and a decorator
+   * without parentheses has no edge, so without this no answer lists it
+   * (D395). Not stored: it goes into the chunk's identifiers.
+   */
+  readonly decorators?: readonly string[];
+  /**
+   * On a class or an interface: the `Event<X>` members it declares, with the
+   * type argument each hands its listener (R-22). Transient — see
+   * `declaration_hash`.
+   */
+  readonly events?: readonly EventSignature[];
+  /**
+   * On an interface or a type alias: the function-valued properties it
+   * declares (O). Transient — see `declaration_hash`.
+   */
+  readonly properties?: readonly ObjectProperty[];
 }
 
 /**
@@ -79,6 +102,61 @@ export interface ClassFieldNames {
    * have. Absent when there is none.
    */
   readonly optional?: readonly string[];
+}
+
+/**
+ * What a declaration writes for one of its parameters, as `symbols.fields`
+ * holds it (R-25). `callback` is the type each parameter of a written function
+ * type names, in order, and null for one that names no class: what a function
+ * passed at this position takes.
+ */
+export interface ParamSignature {
+  /** The name bound, or null when the parameter is destructured. */
+  readonly name: string | null;
+  /** The one class the annotation names, or null for a union, an array, a type parameter. */
+  readonly type: string | null;
+  /** For a parameter annotated with a function type: what each of its parameters is. */
+  readonly callback?: readonly (string | null)[];
+  /**
+   * For a parameter annotated with an object type: its function-valued
+   * properties and the parameter types each takes (O). A named type has none
+   * here; `type` names it and its own row carries them.
+   */
+  readonly properties?: readonly ObjectProperty[];
+}
+
+/** A function-valued property of an object type, and what each of its parameters is (O). */
+export interface ObjectProperty {
+  readonly name: string;
+  readonly callback?: readonly (string | null)[];
+}
+
+/**
+ * A symbol row's `fields` as stored: a class's member names (D115), a function
+ * or method's parameters (R-25), or a type alias's members. One column holds
+ * all three, so a reader parses the key it wants and leaves the others.
+ */
+export interface SymbolFields {
+  readonly instance?: readonly string[];
+  readonly static?: readonly string[];
+  readonly optional?: readonly string[];
+  readonly params?: readonly ParamSignature[];
+  /**
+   * The `Event<X>` members the type declares, by member name (R-22): a call in
+   * another file hands the listener passed at the first position one `X`.
+   */
+  readonly events?: readonly EventSignature[];
+  /**
+   * The function-valued properties the type declares, by name (O): an object
+   * literal passed as a parameter of this type may hold a function there.
+   */
+  readonly properties?: readonly ObjectProperty[];
+}
+
+/** An `Event<X>`-typed member and the type its listener is given (R-22). */
+export interface EventSignature {
+  readonly member: string;
+  readonly type: string;
 }
 
 /**
@@ -303,8 +381,11 @@ export interface SymbolRecord {
   readonly isStatic?: true;
   /** On a declaration that is the file's default export (D148). */
   readonly isDefaultExport?: true;
-  /** On a class: its fields, which have no row of their own. Absent when it has none. */
-  readonly fields?: ClassFieldNames;
+  /**
+   * On a class: its fields, which have no row of their own; on a function or a
+   * method: its parameters (R-25). Absent when it has neither.
+   */
+  readonly fields?: SymbolFields;
 }
 
 export interface ImportRecord {
@@ -327,6 +408,35 @@ export interface ImportRecord {
   readonly isExternal: boolean;
   /** Resolved relative path for intra-monorepo imports; null for external. */
   readonly resolvedPath: string | null;
+}
+
+/**
+ * A call written inside a function that was passed as a call's argument, on a
+ * parameter of that function whose type the callee's declaration writes
+ * (R-25). The call cannot be placed where it is written — the declaration is
+ * usually another file's — so the edge is placed when it is stored, from the
+ * `params` that declaration's row carries.
+ */
+export interface CallbackParameter {
+  /** The declaration the function is passed to, as the call reaches its name. */
+  readonly callee: string;
+  /**
+   * Where that name comes from: the specifier of the namespace import that
+   * binds it, or absent when the calling file's own imports and declarations
+   * place it (the rule every call on a name gets).
+   */
+  readonly importModule?: string;
+  /** How the declaration was reached, which is how it is placed. */
+  readonly resolution: CallerResolution;
+  /** The position of the argument the function is passed at. */
+  readonly position: number;
+  /** The position of the parameter within the written function type. */
+  readonly index: number;
+  /**
+   * The property of an argument object literal the function is written under
+   * (O). Absent when the function is the argument itself.
+   */
+  readonly property?: string;
 }
 
 export interface EdgeRecord {
@@ -403,6 +513,13 @@ export interface EdgeRecord {
   /** On a `TYPED_AS` record: the member of `fromName` that `toName` is the type of. */
   readonly member?: TypedMember;
   /**
+   * On a call whose receiver is a parameter of a function passed as a call's
+   * argument: where that function was passed, so the call is placed from the
+   * callee's stored parameter list (R-25). `toName` is then the parameter's own
+   * name, which places nothing on its own.
+   */
+  readonly callback?: CallbackParameter;
+  /**
    * On a `this_method` or `super_method` call written in a static method,
    * where `this` is the class and `super` the class above it, so the member
    * called is a static one (D118).
@@ -448,6 +565,11 @@ export interface MastConfig {
    * `exclude_patterns` still applies inside them.
    */
   readonly include_dot_dirs: readonly string[];
+  /**
+   * Leave out the files git ignores (D068). Default false: a generated client
+   * that is not committed is code an agent may ask about.
+   */
+  readonly respect_gitignore: boolean;
   /** Reciprocal Rank Fusion constant k (default 60). */
   readonly rrf_k: number;
   /**
@@ -475,12 +597,34 @@ export interface MastConfig {
 
 export interface IndexMeta {
   schema_version: string;
+  /**
+   * The `mast_version` of the build that wrote this stamp, or absent when the
+   * build did not record one — every stamp written before this field existed.
+   *
+   * Recorded because `schema_version` cannot tell two builds of one schema
+   * apart, and that is the case that did the damage: D080's index churn was a
+   * server running old code at the current schema, where every version
+   * comparison in the tree agreed with itself (S-2). Unlike the writer record,
+   * which `mast_status` believes only while a lease is held, this survives the
+   * process that wrote it.
+   */
+  mast_version?: string;
   last_indexed: string | null;   // ISO 8601, null when never indexed
   file_count: number;
-  chunk_count: number;
+  chunk_count: number;           // a close estimate after an incremental run; `mast status` counts
   parse_errors?: number;         // files skipped in the last index run due to parse failures
   write_errors?: number;         // files skipped in the last index run due to chunk-store write failures — never conflated with parse_errors (GITNEXUS_COMPARISON.md §15.3 item 3)
   seed_commit?: string;          // git rev baked into Docker seed layer
+  /**
+   * Set on a copy of the main checkout's index until a run has compared it with
+   * this worktree's files. Reads refuse it. A run writes its stamp anew, without this.
+   */
+  awaiting_first_run?: boolean;
+  /**
+   * What `awaiting_first_run` becomes once that run has written every file and
+   * has yet to link them. Reads that use links still refuse it.
+   */
+  awaiting_links?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -541,7 +685,7 @@ export interface SearchResult {
   readonly related?: RelatedHint;
   /**
    * Stat-and-flag staleness (F7, split into its own field by C1). Set when
-   * this result's `file_path` stat'd newer-on-disk than its indexed mtime,
+   * this result's `file_path` stat'd with a different mtime than its indexed one,
    * or the stat failed (file deleted/renamed) — `mast_search` can return
    * results spanning dozens of files, so unlike the single-file JIT-refresh
    * tools (whose `file_busy_returning_stale_cache` field means a refresh was
@@ -571,7 +715,12 @@ export interface SearchSuggestion {
   readonly reason: string;
 }
 
-export interface SearchResponse {
+/** Present only on an empty answer, when the question could not have found anything: no such file, or a pattern no file matches. */
+export interface EmptyBecauseField {
+  readonly empty_because?: string;
+}
+
+export interface SearchResponse extends EmptyBecauseField {
   readonly results: readonly SearchResult[];
   /**
    * Present (possibly empty) only when `results` is empty — the zero-result
@@ -628,7 +777,7 @@ export interface FileSkeleton {
   readonly exports: readonly string[];
 }
 
-export interface ProjectSkeletonResponse {
+export interface ProjectSkeletonResponse extends EmptyBecauseField {
   readonly files: readonly FileSkeleton[];
   /** @see {@link SearchResponse.index_empty} — same empty-index signal, keyed on `files`. */
   readonly index_empty?: true;
@@ -654,16 +803,30 @@ export interface ExportsInput {
 }
 
 export interface ExportEntry {
+  /** `default` for `export default x`, `export=` for `export = x`. A default without a name has its file's. */
   readonly name: string;
   readonly kind: string;
   readonly signature: string;
   readonly line: number;
   readonly doc: string | null;
+  /** The module it is exported from, as written. Absent when this file declares it. */
+  readonly from?: string;
 }
 
-export interface ExportsResponse {
+/** Files the parser could not read all of, so that what they declare may be missing (D381). */
+export interface PartlyReadFiles {
+  readonly count: number;
+  /** The first few, by path. */
+  readonly paths: readonly string[];
+}
+
+export interface ExportsResponse extends EmptyBecauseField {
   readonly file_path: string;
   readonly exports: readonly ExportEntry[];
+  /** Modules of `export * from`, as written: what they export is exported here too, and is not in `exports`. */
+  readonly exports_all_of?: readonly string[];
+  /** Part of the file could not be read, and exports may be missing from the list (D381). */
+  readonly partly_read?: true;
   /**
    * The REAL, uncapped number of exported symbols in the file, present ONLY when the response was
    * capped to `limit` — never present-and-equal-to-the-page-size, and never
@@ -779,7 +942,7 @@ export interface SignatureResult {
   readonly file_busy_returning_stale_cache?: true;
 }
 
-export interface SignatureResponse {
+export interface SignatureResponse extends EmptyBecauseField {
   readonly results: readonly SignatureResult[];
   /**
    * The REAL, uncapped number of matching declarations, present ONLY when the response was
@@ -818,6 +981,15 @@ export interface SignatureResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /** On an empty answer: the symbol may be declared in a file that could only be read in part (D381). */
+  readonly partly_read_files?: PartlyReadFiles;
+  /**
+   * Present only when above zero, with {@link CallersResponse.pending_edge_repairs}'s
+   * meaning: a `type_context` may be missing an entry or give an old one (D353).
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
 }
 
@@ -854,6 +1026,15 @@ export type CallerResolution =
    * type `f` declares it returns, with any members read on the way.
    */
   | 'return_type'
+  /**
+   * `const x = e as C`: a constant whose declaration states its type with
+   * TypeScript's cast. The cast is the evidence — the compiler names `C`'s
+   * member whatever `e` was typed as — so the edge is `C.method`, placed by
+   * the file evidence a written annotation gets. A cast to a union, a
+   * primitive or a type written with a name that has no declaration is not
+   * read (R-21).
+   */
+  | 'cast_type'
   | 'same_file'
   /**
    * Additive (Stage 1.2, `mast index --checker`): the tree-sitter heuristic
@@ -905,9 +1086,89 @@ export interface PotentialMatch {
   readonly one_of?: number;
 }
 
-export interface CallersResponse {
+/** How the answers drawn from edges say that files are still waiting. See `CallersResponse`. */
+export type PendingEdgeRepairsFields = Pick<CallersResponse, 'pending_edge_repairs' | 'pending_edge_repairs_naming_symbol' | 'pending_edge_repairs_hint'>;
+
+/**
+ * The name of the row a file's top-level calls are stored from (R-15): calls
+ * written outside every declaration that has a row, which run as the file
+ * loads. Not a name code can declare, so no lookup by name finds it by chance.
+ */
+export const FILE_TOP_LEVEL = '<top level>';
+
+/** The line of that row: before the first, since the row is of no one place in the file. */
+export const FILE_TOP_LEVEL_LINE = 0;
+
+/** The method that calls of a constant are recorded under, when it is set to that method bound to a value (D341). */
+export interface CallsRecordedUnder {
+  /** The file that declares the constant. */
+  readonly constant_file_path: string;
+  /** What to ask for instead, with `file_path`. */
+  readonly symbol: string;
+  readonly file_path: string;
+  /** Direct verified callers of the method, through this constant or any other way. */
+  readonly verified_count: number;
+}
+
+/** What a tool that answers from edges adds for a name mast may have no entry for (D341). */
+export interface NameWithoutEntryFields extends EmptyBecauseField {
+  /**
+   * Present only when mast has no entry for the name, as for a constant that
+   * is not a function: why no caller is verified, and what to do about it.
+   */
+  readonly no_entry_hint?: string;
+  /** Present only when a constant of the name is set to a bound method, `tool.run.bind(tool)`. */
+  readonly calls_recorded_under?: readonly CallsRecordedUnder[];
+}
+
+/** A line that calls a member of the name asked about and has no edge. */
+export interface UnlinkedCallPlace {
+  readonly file_path: string;
+  /** The line of the call, or of the class when a field is set to the call. */
+  readonly line: number;
+  readonly context: string;
+}
+
+/** Calls of `.save` that mast could not link to a declaration, for an answer about `Draft.save`. */
+export interface UnlinkedCalls {
+  /** Lines, not calls. Any of them may be of another class or of a library. */
+  readonly count: number;
+  /** Present only when there were too many to read them all. */
+  readonly at_least?: true;
+  /** Present only when they are few enough to be read one by one. */
+  readonly places?: readonly UnlinkedCallPlace[];
+  readonly hint: string;
+}
+
+/** Present only when there are some: 0 verified callers then does not mean unused. */
+export interface UnlinkedCallsField {
+  readonly unlinked_calls?: UnlinkedCalls;
+}
+
+/** A file that declares the name asked about and was not answered for (D331). */
+export interface OtherDeclaration {
+  readonly file_path: string;
+  readonly line: number;
+  /** Direct verified callers of the name as that file declares it. */
+  readonly verified_count: number;
+}
+
+export interface CallersResponse extends NameWithoutEntryFields, UnlinkedCallsField {
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
+  /**
+   * Present, with `other_declarations`, only when no `file_path` was given and
+   * several files declare the name: the file whose declaration the callers
+   * below are of (D331).
+   */
+  readonly answered_for?: string;
+  /**
+   * The other files that declare the name, most called first. A caller of one
+   * of these is not in `verified_callers`: ask again with its `file_path`.
+   */
+  readonly other_declarations?: readonly OtherDeclaration[];
+  /** How many there are, present only when the list above was cut short. */
+  readonly other_declarations_total?: number;
   /**
    * §9.0 TOCTOU policy. `mast_callers` JITs only the FILE THAT DECLARES the
    * queried symbol (when `file_path` disambiguates it) — not the files each
@@ -940,6 +1201,14 @@ export interface CallersResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly summary: {
@@ -1008,11 +1277,24 @@ export interface BarrelExportSite {
  * symbols table, callers from POTENTIAL_CALL edges, review sites from
  * identifier_fts, barrels from RE_EXPORTS + re_export_files.
  */
-export interface RenameImpactResponse {
+export interface RenameImpactResponse extends NameWithoutEntryFields, UnlinkedCallsField {
   readonly symbol: string;
   readonly declaration_sites: readonly DeclarationSite[];
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
+  /**
+   * Present, with `other_declarations`, only when no `file_path` was given and
+   * several files declare the name: the file whose declaration the callers
+   * below are of (D331).
+   */
+  readonly answered_for?: string;
+  /**
+   * The other files that declare the name, most called first. A caller of one
+   * of these is not in `verified_callers`: ask again with its `file_path`.
+   */
+  readonly other_declarations?: readonly OtherDeclaration[];
+  /** How many there are, present only when the list above was cut short. */
+  readonly other_declarations_total?: number;
   readonly barrel_exports: readonly BarrelExportSite[];
   /** See {@link CallersResponse.file_busy_returning_stale_cache} — same envelope-vs-per-entry reasoning; `mast_rename_impact` shares `mast_callers`' JIT policy. */
   readonly file_busy_returning_stale_cache?: true;
@@ -1036,6 +1318,14 @@ export interface RenameImpactResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly summary: {
@@ -1068,7 +1358,7 @@ export interface DependencyEntry {
   readonly resolved_path?: string;
 }
 
-export interface DependenciesResponse {
+export interface DependenciesResponse extends EmptyBecauseField {
   readonly file_path: string;
   readonly imports: readonly DependencyEntry[];
   /** See {@link ExportsResponse.file_busy_returning_stale_cache} — same single-file envelope reasoning. */
@@ -1087,6 +1377,13 @@ export interface DependenciesResponse {
    * all-or-nothing case; this is the partial one.
    */
   readonly unindexed_files?: number;
+  /**
+   * Present only when above zero, with {@link CallersResponse.pending_edge_repairs}'s
+   * meaning: the imports of the file asked about may be out of date (D353).
+   */
+  readonly pending_edge_repairs?: number;
+  /** Present with `pending_edge_repairs`: what to run to finish them. */
+  readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
 }
 
@@ -1103,7 +1400,7 @@ export interface ImplementorResult {
   readonly methods: readonly string[];
   /**
    * Stat-and-flag staleness (F7, split into its own field by C1). Set when
-   * this result's `file_path` stat'd newer-on-disk than its indexed mtime,
+   * this result's `file_path` stat'd with a different mtime than its indexed one,
    * or the stat failed (file deleted/renamed) — `mast_implementors` can
    * return implementors spanning many files, so unlike the single-file
    * JIT-refresh tools (whose `file_busy_returning_stale_cache` field means a
@@ -1156,6 +1453,14 @@ export interface ImplementorsResponse {
    * so it may be missing or misplacing one from those files.
    */
   readonly pending_edge_repairs?: number;
+  /**
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
+   * answer, which can be missing a file that never names the symbol.
+   */
+  readonly pending_edge_repairs_naming_symbol?: number;
   /** Present with `pending_edge_repairs`: what to run to finish them. */
   readonly pending_edge_repairs_hint?: string;
   readonly _stats: ToolStats;
@@ -1293,9 +1598,50 @@ export interface StatusResult {
    * a divergence can only be seen with both in the response (D138).
    */
   readonly index_schema_version: string | null;
+  /**
+   * The `mast_version` that wrote the index, or null when the stamp does not
+   * say — it is absent from `index.json` or unreadable, or the index was written
+   * before the field existed.
+   *
+   * Reported because `index_schema_version` cannot show a server running old
+   * code at the current schema, and that is the case that has done damage here:
+   * D080's index churn, where every version comparison in the tree agreed with
+   * itself (S-2). Unlike `writer`, below, this outlives the process that wrote
+   * the index.
+   */
+  readonly index_mast_version: string | null;
   readonly last_indexed: string | null;
   readonly indexed_files: number;
   readonly chunk_count: number;
+  /**
+   * How many OS watches this server's file watch holds — one for the whole project
+   * on the current backend — or null when the server answering holds no watch: one
+   * without `--watch`, one whose watcher has stopped, or a one-shot
+   * `mast query`, which never has one.
+   *
+   * The field exists for D158: on 2026-10-09 six servers of 0.4.0 held 94,528 of this
+   * machine's 122,880 file handles between them — one per watched path — and every
+   * process on the machine stopped being able to open files, with nothing readable
+   * that would have shown it. The watch is one subscription now, so this reports a
+   * constant while a watch exists: it says that this server is watching, and a
+   * backend that went back to a handle per path would say so here again. The size of
+   * the project is `indexed_files`, not this.
+   *
+   * On Linux the OS still holds one inotify watch per directory beneath the
+   * subscription, which this cannot count without a walk.
+   *
+   * It is this process's watch, not the machine's: several servers on one
+   * repository each report their own.
+   */
+  readonly watched_paths: number | null;
+  /** The checkout this answer is about: the one `root` named, or the server's own. */
+  readonly project_root: string;
+  /**
+   * How the index follows the files on disk. `watch`: this server watches them.
+   * `lazy`: each question compares them first. Null: neither here; another
+   * server may watch.
+   */
+  readonly watch_mode: 'watch' | 'lazy' | null;
   /**
    * Files whose on-disk state the index does not reflect: content changed
    * since it was indexed, plus files present on disk but absent from the index
@@ -1312,6 +1658,8 @@ export interface StatusResult {
   readonly stale_paths: StalePaths;
   readonly parse_errors: number;
   readonly write_errors: number;
+  /** Read, but not all of it: declarations in these files may be missing (D381). `parse_errors` counts files that could not be read at all. */
+  readonly partly_read_files: PartlyReadFiles;
   /**
    * Indexed files whose edges are waiting to be resolved again after another
    * file changed. Not counted in `stale_files`. While it is above zero,
@@ -1341,6 +1689,14 @@ export interface StatusResult {
      * for a stray server checks this, and `pid`, to find which process it is.
      */
     readonly is_this_server: boolean;
+    /**
+     * True when the holder runs the same mast_version as the server answering.
+     * Separate from `is_this_server`, which compares processes: a writer that is
+     * another process is ordinary, and a writer running another build is the one
+     * worth acting on. It is the pair that distinguishes them, which is why both
+     * are reported rather than a single "this is fine" flag.
+     */
+    readonly runs_this_version: boolean;
   } | null;
 }
 

@@ -1,0 +1,40 @@
+waiting 2099
+right                6160 ms  naming left 0  extensions/git/src/actionButton.ts|ActionButton.constructor
+right                 171 ms  naming left 0  extensions/configuration-editing/src/configurationEditingMain.ts|getReplaceRange
+short, warned        2546 ms  naming left 884  extensions/git/src/repository.ts|Repository.log
+right                 158 ms  naming left 0  extensions/copilot/src/extension/xtab/common/lintErrors.ts|LintErrors._getRelevantDiagnostics
+short, warned        2749 ms  naming left 715  src/vs/base/browser/ui/list/listView.ts|ListView.element
+right                 181 ms  naming left 0  extensions/emmet/src/locateFile.ts|tryFile
+right                1850 ms  naming left 0  src/vs/base/browser/ui/list/listWidget.ts|MouseController.onViewPointer
+right                 171 ms  naming left 0  extensions/vscode-colorize-perf-tests/test/colorize-fixtures/test-checker.ts|makeFixingMapperForContext
+short, warned        3086 ms  naming left 557  src/vs/base/browser/ui/tree/abstractTree.ts|AbstractTree.style
+right                 172 ms  naming left 0  src/vs/code/electron-utility/sharedProcess/sharedProcessMain.ts|SharedProcessMain.constructor
+right                1786 ms  naming left 0  src/vs/base/common/oauth.ts|getDefaultMetadataForUrl
+right                 165 ms  naming left 0  src/vs/editor/contrib/dnd/browser/dnd.ts|DragAndDropController._onEditorMouseDropCanceled
+right                2458 ms  naming left 0  src/vs/editor/common/languages.ts|ITokenizationSupport.tokenizeEncoded
+right                4428 ms  naming left 0  src/vs/platform/agentHost/common/sessionConfigProperties.ts|toOwnChatConfig
+right                2068 ms  naming left 0  src/vs/platform/agentHost/common/state/sessionState.ts|createSessionState
+right                 169 ms  naming left 0  src/vs/platform/agentHost/node/claude/claudeSubagentResolver.ts|extractSpawningPromptFromTranscript
+right                1692 ms  naming left 0  src/vs/platform/agentHost/common/state/sessionState.ts|readSessionIsolatedChatWorktrees
+right                2174 ms  naming left 0  src/vs/platform/agentHost/node/sessionPermissions.ts|SessionPermissionManager.createToolReadyAction
+right                1881 ms  naming left 0  src/vs/platform/agentHost/node/claude/claudeTransportMode.ts|isClaudeAccountSetUp
+right                 173 ms  naming left 0  src/vs/platform/localTranscription/node/foundryLocalModelImport.ts|resolveOciBlob
+right                2683 ms  naming left 0  src/vs/platform/window/common/window.ts|hasNativeMenu
+right                2022 ms  naming left 0  src/vs/sessions/contrib/extensions/browser/agentsWindowExtensionsWidget.ts|AgentsWindowExtensionsWidget.canChangeEnablement
+right                2393 ms  naming left 0  src/vs/workbench/api/common/extHostTypes.ts|ChatResponseWorkspaceEditPart.constructor
+right, warned        5808 ms  naming left 23  src/vs/workbench/browser/parts/editor/editorPane.ts|EditorPane.setOptions
+short, warned        2549 ms  naming left 409  src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatQuestionCarouselPart.ts|ChatQuestionCarouselPart.addDisposable
+right                1851 ms  naming left 0  src/vs/workbench/contrib/chat/browser/agentSessions/agentSessionsViewer.ts|AgentSessionStatusIcon.updateActiveIconColor
+right                2692 ms  naming left 0  src/vs/workbench/contrib/chat/common/sessionObserver/chatSessionObserver.ts|IChatSuggestedRequestService.getSuggestedRequests
+right                2857 ms  naming left 0  src/vs/workbench/contrib/chat/browser/voiceClient/voiceToolDispatchService.ts|IVoiceToolDispatchDelegate.getSessionInfo
+right                2391 ms  naming left 0  src/vs/workbench/contrib/debug/common/debug.ts|IDebugService.canSetBreakpointsIn
+right                4401 ms  naming left 0  src/vs/workbench/contrib/chat/common/promptSyntax/languageProviders/promptModelResolver.ts|getAgentModelPolicyError
+right                2029 ms  naming left 0  src/vs/workbench/contrib/debug/common/debug.ts|IDebugSession.sendExceptionBreakpoints
+right                8032 ms  naming left 0  src/vs/workbench/contrib/mcp/common/mcpTaskManager.ts|McpTaskManager.getTask
+right                1720 ms  naming left 0  src/vs/workbench/contrib/files/browser/files.ts|IExplorerView.hasPhantomElements
+right, warned        2951 ms  naming left 302  src/vs/workbench/contrib/sessions/browser/chat/artifactAutopilotModel.ts|ArtifactAutopilotModel.save
+short, warned        2710 ms  naming left 350  src/vs/workbench/contrib/sessions/browser/views/sessionsList.ts|SessionsList.reveal
+right                 168 ms  naming left 0  src/vs/workbench/contrib/sessions/providers/remoteAgentHost/browser/devContainerAgentHostService.ts|DevContainerAgentHostService._skipFolder
+right, warned        3193 ms  naming left 1  src/vs/workbench/services/editor/common/editorGroupsService.ts|IEditorGroupsContainer.setSize
+right, warned        6640 ms  naming left 137  src/vs/workbench/services/configuration/browser/configuration.ts|FileServiceBasedRemoteUserConfiguration.reload
+{"right":29,"right, warned":4,"short, warned":5,"WRONG, NOT WARNED":0} of 38; median 2391 ms, p90 5808 ms, max 8032 ms

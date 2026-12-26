@@ -1,11 +1,29 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { MastConfig } from '../ast/types.js';
 import { ConfigEnvSchema } from '../env.js';
 import { DEFAULT_FILE_EXTENSIONS, DEFAULT_STATE_DIR } from './defaults.js';
 import { normalizeDotDirs } from '../indexer/scope.js';
 import { UserError } from '../user-error.js';
+import { ensureStateDir, replaceJsonFile } from './state-dir.js';
 
+// 1.8.0 (2026-12-25): what a file is read as changed, in ways no column shows:
+// unnamed default exports, every name of a `const` statement, JSX in `.js`,
+// names in any alphabet, code fences in lists (D360-D364, D372, D373, D380).
+// `files.partly_read` marks a file the parser could not read all of (D381).
+//
+// 1.7.0 (2026-12-25): `module_augmentations` has a row for a `declare module`
+// block that leads to no file, and the specifier of each (D354). An index
+// without them never learns that the file was added.
+//
+// 1.6.0 (2026-12-23): `chunk_fts` reads its text from `chunks` and keeps no copy
+// (T-22). `chunks` gained the key it is read by, so an old table cannot be used.
+//
+// 1.5.0 (2026-12-23): `files` holds the size, ctime and content hash each file
+// was read at (ADR 024). A row without them cannot tell an edit that kept the
+// mtime from no edit, and a new worktree's index is made by comparing hashes.
+//
 // 1.4.0 (2026-10-08): what the graph holds changed, in ways no column shows.
 // `reexport_aliases` has a row per `export { a as b }` and repair relies on it
 // (D112): an index built before has none, and there a change to `a` never
@@ -42,7 +60,7 @@ import { UserError } from '../user-error.js';
 // 1.1.0: vectors.lance gained a `content_hash` column so re-embedding is keyed
 // on chunk content, not just chunk_id (H1). A bump forces the §7.4 Step 2 wipe
 // so an old vectors table (without the column) is rebuilt rather than read.
-export const CURRENT_SCHEMA_VERSION = '1.4.0';
+export const CURRENT_SCHEMA_VERSION = '1.8.0';
 
 const DEFAULTS: MastConfig = {
   state_dir: DEFAULT_STATE_DIR,
@@ -67,6 +85,7 @@ const DEFAULTS: MastConfig = {
   // Opt-in, never a default: a dot directory is as likely to hold editor history
   // or a second checkout of the same source as anything worth searching (ADR 018).
   include_dot_dirs: [],
+  respect_gitignore: false,
   rrf_k: 60,
   declaration_exact_ranker: true,
   chunk_split_threshold: 100,
@@ -79,6 +98,16 @@ export interface ResolvedConfig extends MastConfig {
   readonly resolved_state_dir: string;
   /** Absolute path to the project root. */
   readonly resolved_project_root: string;
+  /**
+   * Which layer supplied `resolved_state_dir`, as a phrase for an error message:
+   * the flag, the environment variable, the config file by name, or the default.
+   *
+   * A path key like the two above, and recorded for the same reason: a state
+   * directory that turns out to be unusable is only actionable if the reader is
+   * told where it came from, and the precedence chain that produced it is not
+   * visible from the value (D279).
+   */
+  readonly state_dir_source: string;
 }
 
 export interface ResolveConfigOptions {
@@ -113,6 +142,7 @@ const CUSTOMIZATION_KEYS = [
   'file_extensions',
   'exclude_patterns',
   'include_dot_dirs',
+  'respect_gitignore',
   'rrf_k',
   'declaration_exact_ranker',
   'chunk_split_threshold',
@@ -130,17 +160,27 @@ const isFiniteNumber = (value: unknown): boolean => typeof value === 'number' &&
 // and \`mast index\` ran out of heap (exit 134, D264).
 const isLineCount = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 1;
 
+/** A whole suffix: `*.ts` or `{ts` in a list became the glob `**\/*.*.ts`, and nothing was indexed (D384, D385). */
+const isExtensionList = (value: unknown): boolean =>
+  isStringArray(value) && value.every((entry) => /^\.?[^\s.*?{}[\]()!/\\,][^\s*?{}[\]()!/\\,]*$/.test(entry));
+
+const EXTENSION_LIST = 'an array of extensions, such as [".ts", ".md"]';
+
+/** `ts` as `.ts`: without the dot, the walk found the files and a watcher did not know them. */
+export const withLeadingDot = (extension: string): string => (extension.startsWith('.') ? extension : `.${extension}`);
+
 /**
- * The type each key of `mast.config.json` must have, and how the message says
- * it. `include_dot_dirs` is checked after the merge, where its entries are
- * normalised too. A key not listed is let through unread: a config written for
+ * The type each key of `mast.config.json` and of the saved `config.json` must have, and how the message says
+ * it. A key not listed is let through unread: a config written for
  * an older mast may still carry one.
  */
 const PROJECT_CONFIG_SHAPES: readonly (readonly [key: keyof MastConfig, isValid: (value: unknown) => boolean, expected: string])[] = [
   ['state_dir', (value) => typeof value === 'string', 'a path'],
-  ['file_extensions', isStringArray, 'an array of extensions, such as [".ts", ".md"]'],
+  ['file_extensions', isExtensionList, EXTENSION_LIST],
   ['exclude_patterns', isStringArray, 'an array of glob patterns, such as ["**/docs/**"]'],
+  ['include_dot_dirs', isStringArray, 'an array of directory paths, such as [".agents"]'],
   ['rrf_k', isFiniteNumber, 'a number'],
+  ['respect_gitignore', (value) => typeof value === 'boolean', 'true or false'],
   ['declaration_exact_ranker', (value) => typeof value === 'boolean', 'true or false'],
   ['chunk_split_threshold', isLineCount, 'a whole number of 1 or more'],
   ['context_lines', isFiniteNumber, 'a number'],
@@ -164,65 +204,39 @@ function validateProjectConfig(parsed: unknown, configFile: string): Partial<Mas
   for (const [key, isValid, expected] of PROJECT_CONFIG_SHAPES) {
     if (key in record && !isValid(record[key])) throw new UserError(`${configFile}: ${key} must be ${expected}`);
   }
-  return record;
+  // Entries spelled one way, so that a setting can be told from the same one saved.
+  const settings: Partial<MastConfig> = record;
+  return {
+    ...settings,
+    ...(settings.file_extensions === undefined ? {} : { file_extensions: settings.file_extensions.map(withLeadingDot) }),
+    ...(settings.include_dot_dirs === undefined ? {} : { include_dot_dirs: normalizeDotDirs(settings.include_dot_dirs, configFile) }),
+  };
 }
 
 /**
- * Picks ONLY the customisation keys out of a persisted `<state_dir>/config.json`
- * — never `state_dir`/`project_root`/`resolved_state_dir`/`resolved_project_root`.
+ * The settings in a saved `<state_dir>/config.json`, never its paths.
  *
- * WHY this matters (path-portability hazard): `writeStateConfig` persists a
- * full `ResolvedConfig`, including ABSOLUTE paths resolved in a PREVIOUS
- * process. The SDD pipeline mounts the same workspace volume at different
- * container paths across runs, so an absolute path loaded back from a
- * previous container would silently resolve `resolved_state_dir` /
- * `resolved_project_root` to a location that doesn't exist (or worse, exists
- * but belongs to an unrelated project) in THIS container. Every path field
- * in the returned `ResolvedConfig` must always come from the CURRENT
- * resolution — never from disk.
+ * WHY no paths: a mast before 1.0.0 saved absolute ones, and the same volume can
+ * be mounted elsewhere the next time. Every path comes from this resolution.
  *
- * Unlike `mast.config.json` (see the precedent comment on `resolveConfig`
- * below, which trusts a plain `JSON.parse` cast because that file is
- * developer-authored and colocated with source control), a state
- * config.json is machine-written but crosses a trust boundary of its own —
- * an arbitrary file on disk that could be stale, foreign, or hand-edited.
- * Each picked key is minimally validated by shape (string array / number /
- * boolean) rather than trusted on cast; a key that fails validation is
- * dropped so DEFAULTS (or a lower-priority layer) fills it in instead of a
- * malformed value silently propagating.
+ * @throws UserError when the file is not JSON or a value has the wrong type:
+ * one used to be passed over in silence or used as it was (D384).
  */
-function pickStateConfigCustomization(source: Partial<MastConfig> | null): Partial<MastConfig> {
-  if (source === null) return {};
-
-  // `MastConfig`'s fields are `readonly` (immutable once constructed), but
-  // this function BUILDS one field at a time — a mutable local view keeps
-  // the assignments below straightforward. The returned value still exposes
-  // the standard `Partial<MastConfig>` (readonly) shape to callers.
-  const picked: { -readonly [K in keyof MastConfig]?: MastConfig[K] } = {};
-  if (isStringArray(source.file_extensions)) picked.file_extensions = source.file_extensions;
-  if (isStringArray(source.exclude_patterns)) picked.exclude_patterns = source.exclude_patterns;
-  if (isStringArray(source.include_dot_dirs)) picked.include_dot_dirs = source.include_dot_dirs;
-  if (typeof source.rrf_k === 'number') picked.rrf_k = source.rrf_k;
-  if (typeof source.declaration_exact_ranker === 'boolean') {
-    picked.declaration_exact_ranker = source.declaration_exact_ranker;
+function savedSettings(stateDir: string): Partial<MastConfig> {
+  const file = join(stateDir, 'config.json');
+  if (!existsSync(file)) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf-8'));
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    throw new UserError(
+      `${file} is not valid JSON: ${err.message}. Delete it: mast writes it again. ` +
+      'Only settings given to `mast init` or edited into that file are lost.',
+    );
   }
-  if (typeof source.chunk_split_threshold === 'number') picked.chunk_split_threshold = source.chunk_split_threshold;
-  if (typeof source.context_lines === 'number') picked.context_lines = source.context_lines;
-  if (typeof source.markdown_heading_depth === 'number') {
-    picked.markdown_heading_depth = source.markdown_heading_depth;
-  }
-
-  // Safety net for the path-portability rule above: fails loudly if a future
-  // edit to this function ever assigns a key outside CUSTOMIZATION_KEYS (e.g.
-  // a path key re-added by accident) instead of silently reintroducing the
-  // shared-volume hazard this function exists to prevent.
-  for (const key of Object.keys(picked)) {
-    if (!(CUSTOMIZATION_KEYS as readonly string[]).includes(key)) {
-      throw new Error(`pickStateConfigCustomization: unexpected key "${key}" outside CUSTOMIZATION_KEYS`);
-    }
-  }
-
-  return picked;
+  const saved = validateProjectConfig(parsed, file);
+  return Object.fromEntries(CUSTOMIZATION_KEYS.filter((key) => saved[key] !== undefined).map((key) => [key, saved[key]]));
 }
 
 /**
@@ -280,39 +294,37 @@ export function resolveConfig(options: ResolveConfigOptions = {}): ResolvedConfi
   const { MAST_STATE_DIR: envStateDir } = ConfigEnvSchema.parse(process.env);
   const stateDir = options.stateDirOverride ?? envStateDir ?? fileConfig.state_dir ?? DEFAULTS.state_dir;
   const resolvedStateDir = resolve(resolvedProjectRoot, stateDir);
+  // Which layer won, said the way an error message would say it. Recorded rather
+  // than recomputed by a caller: the chain is one place, and a second reader of
+  // it would be a second producer of the same answer (D279).
+  const stateDirSource =
+    options.stateDirOverride !== undefined
+      ? 'the --state-dir flag'
+      : envStateDir !== undefined
+        ? 'the MAST_STATE_DIR environment variable'
+        : fileConfig.state_dir !== undefined
+          ? `the state_dir key in ${configFile}`
+          : 'the built-in default (.mast)';
 
-  const stateConfig = pickStateConfigCustomization(loadStateConfig(resolvedStateDir));
+  const stateConfig = savedSettings(resolvedStateDir);
 
   const cliOverrides: Partial<MastConfig> = {
-    ...(options.extensions !== undefined ? { file_extensions: options.extensions } : {}),
+    ...(options.extensions !== undefined ? { file_extensions: options.extensions.map(withLeadingDot) } : {}),
     ...(options.excludePatterns !== undefined ? { exclude_patterns: options.excludePatterns } : {}),
   };
 
-  const merged: MastConfig = { ...DEFAULTS, ...stateConfig, ...fileConfig, ...cliOverrides };
-
-  // Validated after the merge, as the saved config can supply it. A malformed entry here does not fail
-  // loudly by itself: the walker would hand it to fast-glob as a pattern, which
-  // matches nothing and reports nothing, and the directory the user asked for
-  // stays out of the index with `index_fresh: true`.
-  const includeDotDirs: unknown = merged.include_dot_dirs;
-  if (!isStringArray(includeDotDirs)) {
-    throw new UserError(
-      `${configFile}: include_dot_dirs must be an array of directory paths, such as [".agents"]`,
-    );
+  if (options.extensions !== undefined && !isExtensionList(options.extensions)) {
+    throw new UserError('--extensions must be a list of extensions, such as .ts,.tsx,.md. To leave files out, use --exclude');
   }
-  // The saved config supplies the key when the project file leaves it out, so
-  // the message names whichever file the entries came from.
-  const includeDotDirsSource =
-    fileConfig.include_dot_dirs === undefined && stateConfig.include_dot_dirs !== undefined
-      ? join(resolvedStateDir, 'config.json')
-      : configFile;
+
+  const merged: MastConfig = { ...DEFAULTS, ...stateConfig, ...fileConfig, ...cliOverrides };
 
   return {
     ...merged,
-    include_dot_dirs: normalizeDotDirs(includeDotDirs, includeDotDirsSource),
     state_dir: stateDir,
     project_root: resolvedProjectRoot,
     resolved_state_dir: resolvedStateDir,
+    state_dir_source: stateDirSource,
     resolved_project_root: resolvedProjectRoot,
   };
 }
@@ -331,18 +343,23 @@ export function assertProjectRootIsDirectory(config: Pick<ResolvedConfig, 'resol
   }
 }
 
-/**
- * Load a previously-written config.json from the state directory.
- * Returns null if the file does not exist.
- */
-export function loadStateConfig(stateDir: string): Partial<MastConfig> | null {
-  const configPath = join(stateDir, 'config.json');
-  if (!existsSync(configPath)) return null;
-  return JSON.parse(readFileSync(configPath, 'utf-8')) as Partial<MastConfig>;
+/** The project file's settings, or none: `resolveConfig` has reported what is wrong with it. */
+function projectSettings(projectRoot: string): Partial<MastConfig> {
+  const file = join(projectRoot, 'mast.config.json');
+  return existsSync(file) ? validateProjectConfig(JSON.parse(readFileSync(file, 'utf-8')), file) : {};
 }
 
-/** Write the resolved config to `<stateDir>/config.json`. */
+/**
+ * Saves to `<stateDir>/config.json` the settings nothing else holds: those given
+ * to `mast init`, or edited into that file. One the project file supplies is left
+ * out, or it would still apply after being deleted there (D375); so is a default,
+ * which a later mast may change.
+ */
 export function writeStateConfig(stateDir: string, config: ResolvedConfig): void {
-  mkdirSync(stateDir, { recursive: true });
-  writeFileSync(join(stateDir, 'config.json'), JSON.stringify(config, null, 2));
+  ensureStateDir(stateDir);
+  const project = projectSettings(config.resolved_project_root);
+  const isHeldElsewhere = (key: (typeof CUSTOMIZATION_KEYS)[number]): boolean =>
+    [DEFAULTS[key], project[key]].some((value) => isDeepStrictEqual(value, config[key]));
+  const own = CUSTOMIZATION_KEYS.filter((key) => config[key] !== undefined && !isHeldElsewhere(key));
+  replaceJsonFile(join(stateDir, 'config.json'), Object.fromEntries(own.map((key) => [key, config[key]])));
 }

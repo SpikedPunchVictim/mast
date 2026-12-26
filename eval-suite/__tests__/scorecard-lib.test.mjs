@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreSets, countsOf, compareScorecards, formatComparison, sourceBesideDeclaration, reExportEnds } from '../scorecard-lib.mjs';
+import { scoreSets, countsOf, compareScorecards, formatComparison, sourceBesideDeclaration, reExportEnds, severalEdgesPerMarker } from '../scorecard-lib.mjs';
 
 const meta = (m) => ({ root: 'r', tsconfig: 'tsconfig.json', prefix: '', scored_typescript_files: 3, scored_files: ['a.ts'], repeated_symbol_keys: {}, ...m });
 const card = (items) => ({ meta: meta({}), items });
@@ -400,5 +400,21 @@ describe('reExportEnds', () => {
     const ends = reExportEnds([{ from_id: 1, to_id: 4 }, { from_id: 1, to_id: 5 }, { from_id: 4, to_id: 3 }, { from_id: 5, to_id: 3 }], five);
 
     expect(ends.filter((e) => e.fromId === 1).map((e) => e.endId)).toEqual([3]);
+  });
+});
+
+// D248 remainder: the item above keys on the declaration a chain ends on, so a
+// marker whose second edge leads back to the same declaration agrees there — as
+// in the fixture above, where both of marker 1's edges reach 3 — and a wrong
+// middle hop goes unseen.
+describe('severalEdgesPerMarker', () => {
+  it('names a marker with a second edge, whichever the second one reaches', () => {
+    const edges = [{ from_id: 1, to_id: 2 }, { from_id: 1, to_id: 4 }, { from_id: 4, to_id: 3 }];
+
+    expect(severalEdgesPerMarker(edges)).toEqual([1]);
+  });
+
+  it('names nothing when every marker has one edge', () => {
+    expect(severalEdgesPerMarker([{ from_id: 1, to_id: 2 }, { from_id: 4, to_id: 3 }])).toEqual([]);
   });
 });

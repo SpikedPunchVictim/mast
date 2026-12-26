@@ -138,10 +138,10 @@ export function summarizeLockMetricsJsonl(jsonlContent: string): LockMetricsSumm
       count: holds.length,
       hold_p50_ms: holdPercentiles.p50,
       hold_p95_ms: holdPercentiles.p95,
-      hold_max_ms: holds.length > 0 ? Math.max(...holds) : 0,
+      hold_max_ms: longest(holds),
       wait_p50_ms: waitPercentiles.p50,
       wait_p95_ms: waitPercentiles.p95,
-      wait_max_ms: waits.length > 0 ? Math.max(...waits) : 0,
+      wait_max_ms: longest(waits),
       failed_count: failedCountByCaller.get(caller) ?? 0,
     };
   });
@@ -166,4 +166,9 @@ export function readLockMetricsSummary(stateDir: string): LockMetricsSummary | n
   if (content.trim().length === 0) return null;
 
   return summarizeLockMetricsJsonl(content);
+}
+
+/** Not `Math.max(...durations)`: a log of 200,000 lines is more arguments than a call takes (D392). */
+function longest(durations: readonly number[]): number {
+  return durations.reduce((max, duration) => Math.max(max, duration), 0);
 }

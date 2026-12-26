@@ -1,0 +1,22 @@
+WRONG by 1  was off by 1  0 files  284 ms + walk 603 ms  indexed 0  packages/@n8n/instance-ai/src/tracing/trace-replay.ts|IdRemapper.remapOutput
+right  was off by 3  4 files  1098 ms + walk 531 ms  indexed 0  packages/@n8n/agents/src/runtime/loop/agent-runtime.ts|AgentRuntime.constructor
+right  was off by 1  1 files  260 ms + walk 553 ms  indexed 0  packages/@n8n/db/src/repositories/execution.repository.ts|ExecutionRepository.findIfAccessible
+right  was off by 1  1 files  250 ms + walk 522 ms  indexed 0  packages/@n8n/db/src/repositories/workflow-review-request.repository.ts|WorkflowReviewRequestRepository.findManyForInbox
+right  was off by 1  1 files  275 ms + walk 530 ms  indexed 0  packages/@n8n/db/src/repositories/workflow.repository.ts|WorkflowRepository.getWorkflowInfo
+right  was off by 1  1 files  285 ms + walk 903 ms  indexed 0  packages/@n8n/instance-ai/src/agent/system-prompt.ts|getDateTimeSection
+right  was off by 2  4 files  382 ms + walk 703 ms  indexed 0  packages/@n8n/instance-ai/src/types.ts|InstanceAiExecutionService.getNodeOutput
+right  was off by 1  1 files  267 ms + walk 632 ms  indexed 0  packages/@n8n/instance-ai/src/types.ts|InstanceAiWorkspaceService.listProjects
+right  was off by 1  4 files  253 ms + walk 525 ms  indexed 0  packages/@n8n/instance-ai/src/types.ts|WorkflowTaskService.updateBuildOutcome
+right  was off by 3  497 files  20508 ms + walk 585 ms  indexed 0  packages/cli/src/credentials/credentials.service.ts|CredentialsService.delete
+right  was off by 1  2 files  326 ms + walk 556 ms  indexed 0  packages/cli/src/executions/execution.service.ts|ExecutionService.createErrorExecution
+right  was off by 2  2 files  445 ms + walk 531 ms  indexed 0  packages/cli/src/modules/data-table/data-table.service.ts|DataTableService.findDataTablesByNamesInProject
+right  was off by 1  2 files  831 ms + walk 549 ms  indexed 0  packages/cli/src/modules/instance-ai/instance-ai.service.ts|InstanceAiService.clearTraceEvents
+right  was off by 1  1 files  488 ms + walk 533 ms  indexed 0  packages/cli/src/modules/mcp/tools/workflow-builder/get-workflow-best-practices.tool.ts|createGetWorkflowBestPracticesTool
+right  was off by 1  1 files  486 ms + walk 740 ms  indexed 0  packages/cli/src/modules/source-control.ee/source-control-import.service.ee.ts|SourceControlImportService.importDataTablesFromWorkFolder
+right  was off by 1  33 files  2407 ms + walk 1657 ms  indexed 0  packages/cli/src/public-api/public-api-controller.registry.ts|PublicApiControllerRegistry.activate
+right  was off by 1  7 files  796 ms + walk 610 ms  indexed 0  packages/cli/src/workflows/workflow.service.ts|WorkflowService.unarchive
+right  was off by 1  1 files  240 ms + walk 676 ms  indexed 0  packages/frontend/editor-ui/src/features/ai/chatHub/chat.utils.ts|isWaitingForApproval
+right  was off by 1  2 files  392 ms + walk 622 ms  indexed 0  packages/frontend/editor-ui/src/features/shared/nodeCreator/nodeCreator.utils.ts|transformNodeType
+WRONG by 3  was off by 3  2 files  432 ms + walk 1409 ms  indexed 0  packages/testing/playwright/services/api-helper.ts|ApiHelpers.enableFeature
+right  was off by 24  21 files  1285 ms + walk 1415 ms  indexed 0  packages/workflow/src/node-helpers.ts|getNodeParameters
+19 of 21 right (501 symbols had a wrong link, 22 picked); time without the walk: median 392 ms, max 20508 ms

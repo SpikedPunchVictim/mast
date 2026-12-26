@@ -8,7 +8,7 @@ registered esc-arm harm contrast is MISSING from the scorer output; computed, it
 significant off-stratum harm at every cap. Registration F-1 (3636-3638) and the verdict row
 promise "esc-arm harm contrast reported descriptively in its place" when both strata are
 HARM-NULL; the output contains only esc fire rates + match-count distribution
-(computeEscapeCapSweep, declex-score.mjs:488-507). Computed with the registered per-query
+(computeEscapeCapSweep, declex-score.mjs). Computed with the registered per-query
 block bootstrap: cap 20: s_approx -4.83pp [-9.17,-1.0]; s_prose -13.5pp [-19.75,-8.25];
 cap 5: s_prose -10.75pp [-16.5,-6.5]; cap 50: s_prose -13.5pp [-20.0,-8.0] — every cell
 excludes 0 in the harmful direction (esc fire rates 84.5-100% on the null strata: the only
@@ -37,7 +37,7 @@ composition rather than let ".9867 > H" read as exact-hit superiority.
 
 ## RF-4 (resolved — the exactly-zero F-4 delta is genuine, not an implementation artifact).
 Scorer compares measured rates against hardcoded F_R2_PROJECTION constants
-(declex-score.mjs:78-82); no shared code path, nothing cached; rates recomputed from raw:
+(declex-score.mjs); no shared code path, nothing cached; rates recomputed from raw:
 .9800 exactly, s_approx = L exactly, s_prose = L exactly. Mechanism per-row: (a) D-fired ⇒
 in-window at T4 in 144/144 original and 146/146 fresh cases (full-name/shell ordering puts
 the anchor at D-rank ~1; RRF lands it every time); (b) D-silent ⇒ L+D row-identical to L

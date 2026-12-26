@@ -1,6 +1,7 @@
 import { mkdtempSync, writeFileSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { countTokens as packageCountTokens } from '@anthropic-ai/tokenizer';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   countTokens,
@@ -31,6 +32,12 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe('countTokens', () => {
+  it.each(['', 'export const a = 1;\n', '<EOT> <META_START>', '\ufb01 \u00bd \u65e5\u672c \ud800'])('counts %j as the package does', (text) => {
+    expect(countTokens(text)).toBe(packageCountTokens(text));
+  });
 });
 
 describe('estimateFullFileBound', () => {
@@ -303,11 +310,9 @@ describe('estimateFullFileBound', () => {
 
   it('evicts the oldest entry once the raised cache bound is exceeded', () => {
     // Seeding via __seedFullFileCacheForTests (not real calls through
-    // estimateFullFileBound) is deliberate: countTokens profiles at ~22ms
-    // per call *regardless of content length* (a fixed per-invocation
-    // floor — see the doc comment on __seedFullFileCacheForTests), so
-    // driving FULL_FILE_BOUND_CACHE_LIMIT (8192) real reads through the
-    // public API to populate this test would cost ~3 minutes. Seeding goes
+    // estimateFullFileBound) is deliberate: driving
+    // FULL_FILE_BOUND_CACHE_LIMIT (8192) real reads through the public API
+    // would write and tokenize as many files to test an eviction. Seeding goes
     // through the same cacheTouch() insert-and-evict-oldest path production
     // code uses, against the real, unmodified exported constant — only the
     // (here irrelevant) cost of real tokenization is skipped.

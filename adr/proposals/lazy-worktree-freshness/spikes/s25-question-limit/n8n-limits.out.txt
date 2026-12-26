@@ -1,0 +1,48 @@
+== limit 700 run 1 deepCopy load 20.08 14.86 14.32
+edited    1891 ms  deepCopy: 36 of 81 callers, says 95 files wait
+edited     974 ms  jsonParse: 296 of 296 callers, says 86 files wait
+undone    1942 ms  deepCopy: 81 of 81 callers, says 57 files wait
+undone    1476 ms  jsonParse: 296 of 296 callers, says 54 files wait
+server memory 261 MB
+== limit 700 run 1 updateDisplayOptions load 16.79 14.66 14.27
+edited    3476 ms  updateDisplayOptions: 98 of 152 callers, says 90 files wait
+edited    2823 ms  jsonParse: 296 of 296 callers, says 84 files wait
+undone    2088 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+undone     980 ms  jsonParse: 296 of 296 callers, says 36 files wait
+server memory 276 MB
+== limit 2000 run 1 deepCopy load 19.87 15.79 14.71
+edited    2664 ms  deepCopy: 81 of 81 callers, says 57 files wait
+edited    1020 ms  jsonParse: 296 of 296 callers, says 54 files wait
+undone    1153 ms  deepCopy: 81 of 81 callers, says 57 files wait
+undone     898 ms  jsonParse: 296 of 296 callers, says 54 files wait
+server memory 432 MB
+== limit 2000 run 1 updateDisplayOptions load 18.86 15.96 14.81
+edited    2019 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+edited     701 ms  jsonParse: 296 of 296 callers, says 36 files wait
+undone     871 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+undone     578 ms  jsonParse: 296 of 296 callers, says 36 files wait
+server memory 315 MB
+== limit 2000 run 2 deepCopy load 16.80 15.70 14.74
+edited    1864 ms  deepCopy: 81 of 81 callers, says 57 files wait
+edited     512 ms  jsonParse: 296 of 296 callers, says 54 files wait
+undone     854 ms  deepCopy: 81 of 81 callers, says 57 files wait
+undone     704 ms  jsonParse: 296 of 296 callers, says 54 files wait
+server memory 474 MB
+== limit 2000 run 2 updateDisplayOptions load 14.85 15.33 14.63
+edited    1429 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+edited     488 ms  jsonParse: 296 of 296 callers, says 36 files wait
+undone     836 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+undone     647 ms  jsonParse: 296 of 296 callers, says 36 files wait
+server memory 318 MB
+== limit 700 run 2 deepCopy load 13.63 15.01 14.53
+edited    1554 ms  deepCopy: 67 of 81 callers, says 67 files wait
+edited     860 ms  jsonParse: 296 of 296 callers, says 63 files wait
+undone     868 ms  deepCopy: 81 of 81 callers, says 57 files wait
+undone     613 ms  jsonParse: 296 of 296 callers, says 54 files wait
+server memory 530 MB
+== limit 700 run 2 updateDisplayOptions load 11.75 14.49 14.36
+edited    1772 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+edited     622 ms  jsonParse: 296 of 296 callers, says 36 files wait
+undone     878 ms  updateDisplayOptions: 152 of 152 callers, says 36 files wait
+undone     605 ms  jsonParse: 296 of 296 callers, says 36 files wait
+server memory 360 MB

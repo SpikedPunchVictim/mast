@@ -1,0 +1,68 @@
+diff --git a/eval-suite/graph-scorecard.mjs b/eval-suite/graph-scorecard.mjs
+index f7de7f8..989b99b 100644
+--- a/eval-suite/graph-scorecard.mjs
++++ b/eval-suite/graph-scorecard.mjs
+@@ -400,10 +400,12 @@ function runScore({ flags }) {
+   /** The nearest enclosing declaration mast has a symbol for. A field initializer's is its class. */
+   function callerOf(node) {
+     for (let n = node.parent; n; n = n.parent) {
+-      const key = ts.isVariableStatement(n) ? null : keyOfDecl(n);
++      const holdsNoFunction = ts.isVariableDeclaration(n) && !(n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)));
++      const key = ts.isVariableStatement(n) || holdsNoFunction ? null : keyOfDecl(n);
+       if (key !== null && declared.has(key)) return key;
+     }
+-    return null;
++    const top = `${rel(node.getSourceFile().fileName)}:<top level>`;
++    return declared.has(top) ? top : (note('call at the top level of a file with no top-level row'), null);
+   }
+ 
+   /** member key -> the shapes declared under it, to tell an accessor pair from two members. */
+diff --git a/src/ast/extractors/typescript.ts b/src/ast/extractors/typescript.ts
+index 907a1d0..6bd98df 100644
+--- a/src/ast/extractors/typescript.ts
++++ b/src/ast/extractors/typescript.ts
+@@ -90,6 +90,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
+     // carries the file it resolves to, so the store need not resolve it again.
+     const placedEdges = extractEdges(tree, filePath, src).map((e) =>
+       e.member?.augments === true ? { ...e, toResolvedPath: resolver.resolve(e.toName, filePath).resolvedPath } : e);
++    if (placedEdges.some((e) => e.fromName === FILE_TOP_LEVEL)) symbols.push({ name: FILE_TOP_LEVEL, kind: 'module', line: 0, isExported: false, declarationHash: null, bodyHash: null });
+     const edges = [...placedEdges, ...reExportEdges, ...localAliasRecords];
+ 
+     // F5 (Stage 3): qualified compounds ("Class.method") for identifier_fts.
+@@ -1837,6 +1838,8 @@ function renamedBy(aliases: ReadonlyMap<string, string>): { aliases?: Readonly<R
+  * feature. Leaving it `undefined` (the default) costs one `undefined`-check
+  * per call site and zero allocation on the production path.
+  */
++export const FILE_TOP_LEVEL = '<top level>';
++const NO_CODE = new Set(['import_statement', 'comment', 'function_signature', 'empty_statement', 'enum_declaration', 'hash_bang_line']);
+ export function extractEdges(
+   parsedTree: Tree,
+   filePath: string,
+@@ -1876,9 +1879,15 @@ export function extractEdges(
+   emitExportedNames(topLevel, edges, isJavaScript);
+   emitModuleAugmentations(topLevel, edges);
+ 
++  const topLevelCalls = (statement: SyntaxNode): void => {
++    emitCallEdges(FILE_TOP_LEVEL, 0, null, statement, edges, seedFileScope, lines, [], onCallSite);
++  };
+   for (const node of topLevel) {
+     const declNode = topLevelDeclaration(node);
+-    if (declNode === null) continue;
++    if (declNode === null) {
++      if (!NO_CODE.has(nodeType(node))) topLevelCalls(node);
++      continue;
++    }
+     const t = nodeType(declNode);
+ 
+     if (t === 'class_declaration' || t === 'abstract_class_declaration') {
+@@ -1903,8 +1912,8 @@ export function extractEdges(
+           const params = value.childForFieldName('parameters') ?? value.childForFieldName('parameter');
+           emitCallEdges(name, nodeStartLine(declNode), params, body, edges, seedFileScope, lines, [], onCallSite);
+         }
+-      }
+-    }
++      } else topLevelCalls(declNode);
++    } else if (!NO_CODE.has(t)) topLevelCalls(declNode);
+   }
+ 
+   // A type-only import beside a value of the file with the same name: a use of

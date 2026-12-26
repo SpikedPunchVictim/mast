@@ -13,7 +13,7 @@ all the same: it holds no settled claim and no dead hypothesis about the rebuild
 
 `index.json` names the schema version that built the index. When it names another version,
 `runIndex` and `mast serve` delete `graph.db` and its sidecar files and index from nothing
-(`src/indexer/index.ts:317-320`, `src/mcp/startup.ts:94-103`, `src/store/derived-state.ts`).
+(`src/indexer/index.ts`, `src/mcp/startup.ts`, `src/store/derived-state.ts`).
 Seven ledger rows are open against that:
 
 | Row | Sev | What happens |
@@ -30,18 +30,18 @@ Seven ledger rows are open against that:
 
 1. **A version change rebuilds from nothing** (`MAST_SPEC.md` §7.4 Step 2, lines 616-623 and
    679-690). Kept. Only the way the old rows are removed changes.
-2. **Every index run makes the check, not only `mast serve`** (D113, `MAST_SPEC.md:673-677`). Kept.
+2. **Every index run makes the check, not only `mast serve`** (D113, `MAST_SPEC.md`). Kept.
 3. **`mast upgrade` warns of the rebuild before it happens** (ADR 014 §3). Kept; the rebuild
    itself now also says so when it happens.
 4. **`mast query` does not climb the startup ladder** (ADR 015, lines 126-130). This proposal
    changes one thing there: a read command checks the stamp. It still does not index.
 5. **A column added with `ALTER TABLE … ADD COLUMN` needs no version change**
-   (`MAST_SPEC.md:686-688`). Kept, and used for the per-file mark below.
-6. **`mast_status` reports the running binary's version** (`src/mcp/tools/__tests__/tools.test.ts:887`).
+   (`MAST_SPEC.md`). Kept, and used for the per-file mark below.
+6. **`mast_status` reports the running binary's version** (`src/mcp/tools/__tests__/tools.test.ts`).
    Kept, and the index's own version is added beside it.
 7. **Chunks live in `graph.db`** (ADR 006). This is why one transaction can clear everything.
 8. **Metrics are user history, not derived state** — not written down anywhere before now.
-   `derived-state.ts:5` says everything it removes "is rebuilt from source by a reindex",
+   `derived-state.ts` says everything it removes "is rebuilt from source by a reindex",
    which is false for the two metrics tables.
 
 Every released version (tags `v0.2.0` to `v0.4.1`) carries schema `1.3.0`, and none has the
@@ -182,7 +182,7 @@ index, so the scorecard covers its result and nothing about how it got there.
 | A killed first index is completed by `--incremental` | a test that stops a run after pass 1; replay check widened to report files skipped per step |
 | Rows of another version are rewritten | a test that empties one file's mark and runs `--incremental` |
 | A changed column | a test that builds a database with an older `symbols` table and rebuilds |
-| Readers refuse another version | tool-handler and CLI tests; `tools.test.ts:887` extended to the second field |
+| Readers refuse another version | tool-handler and CLI tests; `tools.test.ts` extended to the second field |
 | Nothing else stored changes on an incremental run | replay check, after D134 is closed |
 
 D134 is part of this work: the replay check and `dumpGraph` are widened to symbol flags,
@@ -212,6 +212,6 @@ Each step is red then green, and `pnpm gate` and the four scorecard comparisons 
   the clear waits up to the busy timeout and then fails. How often was not measured.
 - **Old-version repair of edges.** The mark is on a file's own row. Whether an old server can
   rewrite another file's edges without touching that file's row was not measured.
-- **The Docker seed** (`MAST_SPEC.md:3099-3103`, in §13.8). A seed of an older version takes the same path
+- **The Docker seed** (`MAST_SPEC.md`, in §13.8). A seed of an older version takes the same path
   as any older stamp. Inferred from code, not run.
 - **`0.1.0`** was not checked for its schema version.

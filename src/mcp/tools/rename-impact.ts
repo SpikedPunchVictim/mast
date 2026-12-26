@@ -9,29 +9,33 @@ import type {
   VerifiedCaller,
   PotentialMatch,
   CallerResolution,
+  UnlinkedCalls,
 } from '../../ast/types.js';
+import { findUnlinkedCalls } from '../../search/unlinked-calls.js';
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
-import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, pendingEdgeRepairsField } from './_helpers.js';
+import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 /**
  * Compose the "N verified sites, M review-required sites, K barrel exports"
  * framing the agent acts on. A sentence rather than only counts so the tool
  * output reads as a checklist even when the agent skims.
  */
-function buildChecklist(verified: number, potential: number, barrels: number): string {
+function buildChecklist(verified: number, potential: number, barrels: number, unlinked: UnlinkedCalls | undefined): string {
   return [
     `${verified} verified call site(s) to update`,
     `${potential} review-required identifier match(es)`,
     `${barrels} barrel export(s) to update`,
+    ...(unlinked === undefined ? [] : [`${unlinked.at_least === true ? 'at least ' : ''}${String(unlinked.count)} unlinked call(s) to check (unlinked_calls)`]),
   ].join(', ') + '.';
 }
 
 export function registerRenameImpactTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_rename_impact',
-    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped).',
+    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped). When several files declare the name and no file_path is given, the call sites are of the one in answered_for; other_declarations lists the rest with their verified_count. no_entry_hint says why nothing is verified for a constant that is not a function. For a Class.method, unlinked_calls counts the calls of that method name that could not be linked to any class, so may need the rename too.',
     {
       symbol: z.string().describe('Symbol to be renamed (methods qualified as ClassName.methodName)'),
       file_path: z.string().nullable().optional().describe('File that declares the symbol (disambiguates duplicate names)'),
@@ -39,7 +43,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
-      const filePath = args.file_path ?? null;
+      const filePath = args.file_path == null ? null : storedPath(ctx, args.file_path);
 
       // §9.0 staleness: same JIT policy as mast_callers — refresh the named
       // file so declaration/caller line numbers reflect disk. Busy flag goes
@@ -73,6 +77,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       let checkerClassifiedDifferentDeclaration = 0;
       let potentialTruncated: number | undefined;
 
+      const waiting = target === undefined ? undefined : await resolveWaitingFilesFor(ctx, args.symbol);
       if (target !== undefined) {
         // Direct callers only — a rename edits call sites, and every call site
         // is a direct caller; transitive callers need no edit (deliberate v1 scope).
@@ -99,6 +104,13 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
           via: b.via,
         }));
       }
+      const withoutEntry = target === undefined ? await answerWithoutEntry(ctx, args.symbol, filePath) : undefined;
+      if (withoutEntry !== undefined) {
+        potential_matches = withoutEntry.matches;
+        potentialTruncated = withoutEntry.truncatedMatchCount;
+      }
+
+      const unlinked = target === undefined ? undefined : await findUnlinkedCalls(ctx.db, ctx.config.context_lines, args.symbol, potential_matches);
 
       const filesReferenced = [
         ...new Set([
@@ -125,22 +137,26 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       const response: RenameImpactResponse = {
         symbol: args.symbol,
         ...body,
+        ...(unlinked === undefined ? {} : { unlinked_calls: unlinked }),
         // §9.0 TOCTOU policy: omitted when false, never present-and-false.
         ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...indexEmptyField,
         // Always, not only when empty: a rename checklist that is missing the
         // files nobody indexed is the exact input that produces a broken rename.
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
-        ...(await pendingEdgeRepairsField(ctx)),
+        ...(await pendingEdgeRepairsField(ctx, waiting)),
+        ...(await otherDeclarationsField(ctx, symbols)),
+        ...(withoutEntry !== undefined && filePath !== null ? await fileNotIndexedField(ctx, filePath) : {}),
+        ...(withoutEntry?.fields ?? (filePath === null ? await callsRecordedUnderField(ctx, args.symbol, null) : {})),
         summary: {
           declaration_count: declaration_sites.length,
           verified_count: verified_callers.length,
           potential_count: potential_matches.length,
           barrel_count: barrel_exports.length,
           checklist:
-            target === undefined
+            target === undefined && potential_matches.length === 0
               ? `Symbol "${args.symbol}" not found in the index — nothing to rename.`
-              : buildChecklist(verified_callers.length, potential_matches.length, barrel_exports.length),
+              : buildChecklist(verified_callers.length, potential_matches.length, barrel_exports.length, unlinked),
           checker_classified_non_call_site: checkerClassifiedNonCallSite,
           checker_classified_different_declaration: checkerClassifiedDifferentDeclaration,
           // F10: omitted-when-false — present only when the identifier-FTS cap was hit.

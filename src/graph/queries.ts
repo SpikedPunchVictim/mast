@@ -1,6 +1,7 @@
+import type { PartlyReadFiles } from '../ast/types.js';
 import { sql } from 'kysely';
 import type { Db } from './db.js';
-import { EdgeType } from './db.js';
+import { EdgeType, SymbolKind } from './db.js';
 import { pathPrefixUpperBound } from './path-range.js';
 import { declarationBehindLocalAlias, resolveInFileOrReExportChain } from './populate.js';
 import type {
@@ -278,7 +279,8 @@ export async function querySymbolByName(
     // Re-export marker rows (kind 'export', §10.1) exist only to anchor
     // RE_EXPORTS edges. Excluding them keeps signature/caller lookups
     // resolving to the real declaration — a barrel marker has no source body.
-    .where('s.kind', '!=', 'export');
+    // A file's top-level row is a caller and not a declaration (R-15).
+    .where('s.kind', 'not in', ['export', SymbolKind.MODULE]);
 
   if (filePath !== undefined) {
     q = q.where('f.path', '=', filePath);
@@ -334,18 +336,41 @@ export async function queryBarrelExports(
     via: 'named' as const,
   }));
 
-  // Star chain: every file that (transitively) `export *`s the declaring file.
+  // Star chain: every file that (transitively) `export *`s the declaring file
+  // and so carries the name on to its own consumers.
+  //
+  // The walk stops at a file that exports the name itself — by declaring it, or
+  // by re-exporting it by name. Such a file's own export shadows what its stars
+  // bring (the rule `resolveThroughStarChain` applies, D242), so it is not a
+  // barrel for the declaring file's name, and nothing behind it inherits that
+  // name from here either (D254). Blocking the file rather than only omitting
+  // it is what stops the propagation.
+  const exportsTheNameItself = () =>
+    db
+      .selectFrom('symbols as s')
+      .select('s.file_id')
+      .where('s.name', '=', symbolName)
+      // A marker row is a named re-export; `is_exported` covers a declaration.
+      .where((eb) => eb.or([eb('s.is_exported', '=', 1), eb('s.kind', '=', 'export')]))
+      // A default export does not carry this name to a consumer: `export *` never
+      // passes a default on, so `export default class Client` shadows nothing and
+      // the star still reaches the declaration (D295). Null is the pre-1.4.0 row,
+      // which had no flag to set and is a named export if it is here at all.
+      .where((eb) => eb.or([eb('s.is_default_export', '=', 0), eb('s.is_default_export', 'is', null)]));
+
   const starRows = await db
     .withRecursive('star_chain', (qb) =>
       qb
         .selectFrom('re_export_files')
         .select('from_file_id as id')
         .where('to_file_id', '=', declaringFileId)
+        .where('from_file_id', 'not in', exportsTheNameItself())
         .union(
           qb
             .selectFrom('re_export_files as rf')
             .innerJoin('star_chain', 'star_chain.id', 'rf.to_file_id')
-            .select('rf.from_file_id as id'),
+            .select('rf.from_file_id as id')
+            .where('rf.from_file_id', 'not in', exportsTheNameItself()),
         ),
     )
     .selectFrom('files as f')
@@ -530,7 +555,7 @@ export async function queryImplementors(
  *   3. Global fallback — any exported interface/type/class in the index
  *
  * External types (no resolved_path in the imports table) are omitted.
- * The signature is taken from `chunk_fts.content`; long content is truncated
+ * The signature is taken from `chunks.content`; long content is truncated
  * to `SIGNATURE_LIMIT` characters to keep responses compact.
  */
 export async function resolveTypeContext(
@@ -647,12 +672,7 @@ function exportedNameOf(
   return written > renamed ? localName : null;
 }
 
-/**
- * Fetch chunk content from `chunk_fts` and build a `TypeContextEntry`.
- *
- * FTS5 UNINDEXED columns support equality predicates in queries that do not
- * use MATCH — this is a plain predicate scan, not a full-text search.
- */
+/** Fetch the text of the symbol's first chunk and build a `TypeContextEntry`. */
 async function buildEntry(
   db: Db,
   name: string,
@@ -661,10 +681,11 @@ async function buildEntry(
   signatureLimit: number,
 ): Promise<TypeContextEntry> {
   const rows = await db
-    .selectFrom('chunk_fts')
+    .selectFrom('chunks')
     .select('content')
     .where('symbol_name', '=', name)
     .where('file_path', '=', filePath)
+    .orderBy('id')
     .limit(1)
     .execute();
 
@@ -691,22 +712,64 @@ export interface SkeletonRow {
 /** Return all exported top-level symbols, optionally within a directory prefix. */
 export async function queryProjectSkeleton(
   db: Db,
-  directoryPrefix?: string,
+  directoryPrefix = '',
 ): Promise<SkeletonRow[]> {
-  let q = db
+  // A constant and an enum have a chunk and no symbol row, and a re-exported
+  // name has a symbol row and no chunk (D367).
+  const names = db
     .selectFrom('symbols as s')
     .innerJoin('files as f', 'f.id', 's.file_id')
-    .select(['f.path as file_path', 's.name as symbol_name'])
+    .select(['f.path as file_path', 's.name as symbol_name', 's.line as line'])
     .where('s.is_exported', '=', 1)
-    .where('s.kind', '!=', 'method'); // methods surface via class_shell
-
-  if (directoryPrefix !== undefined) {
+    .where('s.kind', '!=', 'method') // methods surface via class_shell
+    .unionAll(db
+      .selectFrom('chunks')
+      .select(['file_path', sql<string>`symbol_name`.as('symbol_name'), 'start_line as line'])
+      .where('is_exported', '=', 1)
+      .where('chunk_type', '=', 'block')
+      .where('symbol_name', 'is not', null));
+  let q = db.selectFrom(names.as('n')).select(['n.file_path', 'n.symbol_name']);
+  if (directoryPrefix !== '') {
     // The prefix is caller-supplied, so LIKE here also meant a `_` or `%` in a
     // directory name silently widened the filter.
     q = q
-      .where('f.path', '>=', directoryPrefix)
-      .where('f.path', '<', pathPrefixUpperBound(directoryPrefix));
+      .where('n.file_path', '>=', directoryPrefix)
+      .where('n.file_path', '<', pathPrefixUpperBound(directoryPrefix));
   }
+  return q.orderBy('n.file_path', 'asc').orderBy('n.line', 'asc').execute();
+}
 
-  return q.orderBy('f.path', 'asc').orderBy('s.line', 'asc').execute();
+/** Whether the index holds a file whose path begins with `prefix`. */
+export async function hasFilesUnder(db: Db, prefix: string): Promise<boolean> {
+  const row = await db.selectFrom('files').select('path')
+    .where('path', '>=', prefix).where('path', '<', pathPrefixUpperBound(prefix))
+    .limit(1).executeTakeFirst();
+  return row !== undefined;
+}
+
+/** A constant that is not a function, or an enum: it has a chunk and no symbol row. */
+export interface ConstantRow {
+  readonly name: string;
+  readonly file_path: string;
+  readonly line: number;
+  readonly content: string;
+}
+
+/** Find the constants and enums of a name, optionally restricted to one file (D367). */
+export async function queryConstantsNamed(db: Db, name: string, filePath?: string): Promise<ConstantRow[]> {
+  let q = db
+    .selectFrom('chunks')
+    .select([sql<string>`symbol_name`.as('name'), 'file_path', 'start_line as line', 'content'])
+    .where('symbol_name', '=', name)
+    .where('chunk_type', '=', 'block');
+  if (filePath !== undefined) q = q.where('file_path', '=', filePath);
+  return q.orderBy('is_exported', 'desc').orderBy('file_path', 'asc').orderBy('start_line', 'asc').execute();
+}
+
+const PARTLY_READ_PATHS = 5;
+
+/** The files the parser could not read all of (D381). */
+export async function queryPartlyReadFiles(db: Db): Promise<PartlyReadFiles> {
+  const rows = await db.selectFrom('files').select('path').where('partly_read', '=', 1).orderBy('path').execute();
+  return { count: rows.length, paths: rows.slice(0, PARTLY_READ_PATHS).map((r) => r.path) };
 }

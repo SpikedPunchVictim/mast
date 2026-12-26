@@ -1,0 +1,6 @@
+import { join } from 'node:path'; import { execFileSync } from 'node:child_process'; const [m, a, b, repo] = process.argv.slice(2);
+const { dumpGraph } = await import(join(process.cwd(), 'rc.mjs')); const lib = await import(join(m, 'dist/graph/db.js'));
+const A = (await dumpGraph(lib, a)).lines, B = (await dumpGraph(lib, b)).lines; const kinds = {}; for (const l of A) { const k = l.split('|')[0]; kinds[k] = (kinds[k] ?? 0) + 1; } console.log(kinds);
+const changed = new Set(execFileSync('git', ['-C', repo, 'diff', '--name-only', process.argv[6], 'HEAD']).toString().trim().split('\n'));
+// Line numbers move when a target file is edited, so compare with and without them.
+const strip = (l) => l.replace(/@\d+/g, ''); for (const [label, f] of [['with target lines', (l) => l], ['without', strip]]) { const sa = new Set(A.map(f)), sb = new Set(B.map(f)); const files = new Set(); const add = (l) => { const p = l.split('|').map((x) => /^([^\s:]+\.(?:tsx?|jsx?|mjs|cjs|mts|cts|vue|md))(?::|$)/.exec(x)?.[1]).find(Boolean); if (p && !changed.has(p) && !/fts|chunk/.test(l.split('|')[0])) files.add(p); }; for (const l of sa) if (!sb.has(l)) add(l); for (const l of sb) if (!sa.has(l)) add(l); console.log(label, 'unchanged files whose stored rows differ:', files.size); }

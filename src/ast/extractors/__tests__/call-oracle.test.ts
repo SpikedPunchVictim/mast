@@ -59,7 +59,11 @@ function expectedCallSites(tree: Tree): SyntaxNode[] {
   const sites: SyntaxNode[] = [];
   for (const node of tree.rootNode.namedChildren) {
     const declNode = unwrapExport(node);
-    if (declNode === null) continue;
+    if (declNode === null || !DECLARATION_TYPES.has(declNode.type)) {
+      // Code outside every declaration is the file's own (R-15).
+      if (node.type !== 'import_statement') sites.push(...collectCalls(node));
+      continue;
+    }
     const t = declNode.type;
 
     if (t === 'class_declaration' || t === 'abstract_class_declaration') {
@@ -91,6 +95,8 @@ function expectedCallSites(tree: Tree): SyntaxNode[] {
       if (value !== null && value.type === 'arrow_function') {
         const body = value.childForFieldName('body');
         if (body !== null) sites.push(...collectCalls(body, value.childForFieldName('parameters')));
+      } else {
+        sites.push(...collectCalls(declNode));
       }
     }
   }

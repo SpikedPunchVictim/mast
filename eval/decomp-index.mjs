@@ -21,12 +21,12 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** Same token shape as `extractIdentifiers` (ast/extractors/typescript.ts:1430). */
+/** Same token shape as `extractIdentifiers` (ast/extractors/typescript.ts). */
 const TOKEN_RE = /[A-Za-z_$][A-Za-z0-9_$]*/g;
 
 /**
  * Split one identifier into its constituent words, mirroring the shipped
- * `splitIdentifierTerms` (search/fts.ts:170): camelCase, acronym boundaries, and
+ * `splitIdentifierTerms` (search/fts.ts): camelCase, acronym boundaries, and
  * snake/kebab separators, lowercased, filtered below 3 chars.
  */
 export function splitTerms(token) {

@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,9 +7,12 @@ import type { Harness, HookEvent } from './hook.js';
 import { readDoc } from './docs-cmd.js';
 import { buildHookCommand, hookFilePath, localBinCandidates, type SetupScope } from './setup-command.js';
 import { HOOK_DEFS, planFor, type Commands, type PlanMode, type PlanResult } from './setup-plan.js';
+import { mcpFilePath, planMcpFile } from './setup-mcp.js';
 import { runCursorRules, runStaticSetup, STATIC_HARNESSES } from './setup-static.js';
 import { detectInstallKind, type InstallKind } from './upgrade-cmd.js';
-import { PACKAGE_NAME } from './version.js';
+import { CLI_VERSION, PACKAGE_NAME } from './version.js';
+import { numberNotKept, readTextToChange } from './text-file.js';
+import { assertProjectRootIsDirectory } from '../store/config.js';
 
 /**
  * `mast setup <harness>` writes hook configuration and, for harnesses with a rules file
@@ -34,6 +37,10 @@ export interface SetupOptions {
 /** Everything about the machine `setup` reads, injected so tests never touch the real home. */
 export interface SetupEnv {
   readonly installKind: InstallKind;
+  /** This mast's own version, which `.mcp.json` is pinned to. */
+  readonly version: string;
+  /** Running out of the cache of `npx` or `pnpm dlx`: there may be no `mast` for a hook to run. */
+  readonly isTemporary: boolean;
   readonly home: string;
   readonly cliEntry: string;
   /** The text of `assets/skill.md`, which every rules file is rendered from. */
@@ -52,8 +59,16 @@ export interface SetupIo {
   err(line: string): void;
 }
 
-/** Re-emits `value` in the file's own indentation, line endings and trailing-newline state. */
+/**
+ * Re-emits `value` in the file's own indentation, line endings and trailing-newline state.
+ *
+ * @throws Error when `previous` holds a number that would be written back as another one.
+ */
 function serialize(value: object, previous: string | null): string {
+  const lost = previous === null ? null : numberNotKept(previous);
+  if (lost !== null) {
+    throw new Error(`the file was left unchanged, because it holds the number ${lost}, which would be written back as ${Number(lost)}. Add mast's entry by hand`);
+  }
   const indent = previous === null ? '  ' : (/^([ \t]+)\S/m.exec(previous)?.[1] ?? '  ');
   const trailingNewline = previous === null || previous.endsWith('\n');
   let text = JSON.stringify(value, null, indent) + (trailingNewline ? '\n' : '');
@@ -125,12 +140,73 @@ export function runSetup(opts: SetupOptions, env: SetupEnv, io: SetupIo): number
   if (staticHarness !== undefined) return runStaticSetup(staticHarness, opts, env, io);
   if (hookHarness === undefined) return 2;
 
+  if (hookHarness === 'claude' && !opts.global) {
+    const hookCode = env.isTemporary && !opts.remove ? skipHooks(io) : runHookSetup(hookHarness, opts, env, io);
+    // As with the rules step below: a failure stops here, except under --check.
+    if (hookCode !== 0 && !opts.check) return hookCode;
+    return Math.max(hookCode, runMcpSetup(opts, env, io));
+  }
+  if (env.isTemporary && !opts.remove) {
+    io.err(`mast setup: ${HOOKS_NEED_MAST}`);
+    return 1;
+  }
   const hookCode = runHookSetup(hookHarness, opts, env, io);
   if (hookHarness !== 'cursor') return hookCode;
   // A failed hooks step stops the rules step, except under --check, which reports both.
   if (hookCode !== 0 && !opts.check) return hookCode;
   const rulesCode = runCursorRules(opts, env, io);
   return hookCode !== 0 ? hookCode : rulesCode;
+}
+
+const HOOKS_NEED_MAST =
+  `the hooks run \`mast\`, which npx does not leave installed. Install it (npm install -g ${PACKAGE_NAME}), then run this again.`;
+
+function skipHooks(io: SetupIo): number {
+  io.out(`Note: no hooks were written: ${HOOKS_NEED_MAST}`);
+  return 0;
+}
+
+const MCP_STATUS = {
+  installed: 'installed', updated: 'updated', removed: 'removed', current: 'already up to date', absent: 'not installed',
+  kept: 'left as it is: its `mast` server is one mast setup did not write',
+} as const;
+
+/** The server entry in the project's `.mcp.json`. Returns the exit code, like {@link runSetup}. */
+function runMcpSetup(opts: SetupOptions, env: SetupEnv, io: SetupIo): number {
+  const path = mcpFilePath(opts.projectRoot);
+  if (env.installKind === 'source' && !opts.remove) {
+    io.out(`Note: ${path} was not touched: this mast is a source checkout, and npx may not have its version.`);
+    return 0;
+  }
+  try {
+    const raw = io.readFile(path);
+    const parsed = raw === null ? { ok: true as const, value: null } : parseJson(raw);
+    const plan = parsed.ok ? planMcpFile(parsed.value, env.version, opts.remove) : parsed;
+    if (!plan.ok) {
+      reportProblem(io, path, plan.problem);
+      return 1;
+    }
+    const wouldWrite = plan.status === 'installed' || plan.status === 'updated' || plan.status === 'removed';
+    if (opts.check) {
+      io.out(`${path}: ${plan.status === 'installed' ? 'not installed' : plan.status === 'updated' ? 'out of date' : MCP_STATUS[plan.status]}`);
+      return wouldWrite ? 1 : 0;
+    }
+    if (opts.dryRun) {
+      io.out(`${path}: ${MCP_STATUS[plan.status]} (dry run, nothing written)`);
+      if (wouldWrite) io.out(plan.next === null ? '(the file would be deleted)' : serialize(plan.next, raw).trimEnd());
+      return 0;
+    }
+    if (wouldWrite) {
+      if (plan.next === null) io.removeFile(path);
+      else io.writeFileAtomic(path, serialize(plan.next, raw));
+    }
+    io.out(`${path}: ${MCP_STATUS[plan.status]}`);
+    if (plan.status === 'installed') io.out('Note: commit this file, and everyone who clones the repository, and every worktree of it, gets this mast.');
+    return 0;
+  } catch (error) {
+    io.err(`mast setup: ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
 }
 
 function runHookSetup(harness: Harness, opts: SetupOptions, env: SetupEnv, io: SetupIo): number {
@@ -211,7 +287,7 @@ function runHookSetup(harness: Harness, opts: SetupOptions, env: SetupEnv, io: S
 
 export function createNodeSetupIo(): SetupIo {
   return {
-    readFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+    readFile: (path) => (existsSync(path) ? readTextToChange(path) : null),
     writeFileAtomic: (path, content) => {
       // Resolve a symlinked settings file first, or the rename would replace the link
       // (a dotfiles checkout, say) with a regular file.
@@ -241,11 +317,13 @@ export function registerSetupCommand(program: Command): void {
     .option('--dry-run', 'Print the file that would be written, and write nothing')
     .action((harness: string, path: string | undefined, opts: { global?: boolean; check?: boolean; remove?: boolean; dryRun?: boolean }) => {
       const projectRoot = resolve(path ?? '.');
+      // Writing the first file would make the folder of a mistyped path (D391).
+      assertProjectRootIsDirectory({ resolved_project_root: projectRoot });
       const moduleDir = dirname(fileURLToPath(import.meta.url));
       // The home directory is resolved here, at the edge, and nowhere below.
       process.exitCode = runSetup(
         { harness, projectRoot, global: opts.global === true, check: opts.check === true, remove: opts.remove === true, dryRun: opts.dryRun === true },
-        { installKind: detectInstallKind(moduleDir, projectRoot), home: homedir(), cliEntry: join(moduleDir, 'index.js'), skillText: readDoc('skill') },
+        { installKind: detectInstallKind(moduleDir, projectRoot), version: CLI_VERSION, isTemporary: /[\\/](?:_npx|dlx)[\\/]/.test(moduleDir), home: homedir(), cliEntry: join(moduleDir, 'index.js'), skillText: readDoc('skill') },
         createNodeSetupIo(),
       );
     });

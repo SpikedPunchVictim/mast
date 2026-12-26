@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { ResolvedConfig } from '../store/config.js';
 import { writeStateConfig } from '../store/config.js';
 import { initLockMarkers } from '../store/lock.js';
+import { seedFromMainCheckout } from '../store/seed.js';
 import { NewerIndexError, readIndexStamp } from '../store/index-stamp.js';
 import { clearDerivedState } from '../store/derived-state.js';
 
@@ -55,6 +56,16 @@ export function cleanupOrphanedVectorState(stateDir: string): void {
   }
 }
 
+export interface BootstrapOptions {
+  /** Where a Docker image keeps the index it was built with. */
+  readonly seedPath?: string;
+  /**
+   * False leaves a new worktree without an index. For a server told to make no
+   * index run: a copy of the main checkout's answers nothing until one has ended.
+   */
+  readonly seedWorktree?: boolean;
+}
+
 export interface BootstrapResult {
   /** True when a full (non-incremental) reindex must run, e.g. after a wipe. */
   readonly needsFullReindex: boolean;
@@ -64,7 +75,8 @@ export interface BootstrapResult {
  * Startup steps 1–2 of §7.4.
  *
  * Step 1 — bootstrap the state directory: copy the Docker-baked seed when the
- *   state dir is empty, ensure lock markers exist, persist the resolved
+ *   state dir is empty, or the main checkout's index when this is a linked
+ *   worktree with none, ensure lock markers exist, persist the resolved
  *   config, and best-effort remove orphaned pre-Stage-7 vector-store state
  *   (IMPLEMENTATION_PLAN.md "Stage 7: Vector-store deletion", decision 3).
  * Step 2 — enforce the schema-version guard: if the on-disk `index.json` was
@@ -80,12 +92,14 @@ export interface BootstrapResult {
  */
 export async function bootstrapState(
   config: ResolvedConfig,
-  seedPath: string = DEFAULT_SEED_PATH,
+  options: BootstrapOptions = {},
 ): Promise<BootstrapResult> {
   // Step 1.
+  const seedPath = options.seedPath ?? DEFAULT_SEED_PATH;
   if (!existsSync(config.resolved_state_dir) && existsSync(seedPath)) {
     await cp(seedPath, config.resolved_state_dir, { recursive: true });
   }
+  if (options.seedWorktree !== false) seedFromMainCheckout(config);
   initLockMarkers(config.resolved_state_dir);
   writeStateConfig(config.resolved_state_dir, config);
   // Runs on every startup, independent of the schema-version guard below —

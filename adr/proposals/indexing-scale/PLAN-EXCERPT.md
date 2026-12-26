@@ -20,7 +20,7 @@ two amendments.** The first draft's rationale was "one shared build, read twice"
 the **cost** of an index run, E2 reads the **content** of the graph it produced. AMENDMENT 1
 moved E1's decision onto the n8n tier ladder and E2's onto `nest`, and A3-MAT-8 below
 establishes that E2 cannot read a product build at all — `extractFile` takes no `onCallSite`
-parameter (`ast/extract.ts:44-50`), so E2 runs its own harness pass. **No build is shared
+parameter (`ast/extract.ts`), so E2 runs its own harness pass. **No build is shared
 between the two experiments any more.**
 
 What *is* shared, and still justifies one registration rather than two: the corpus pinning
@@ -68,7 +68,7 @@ subset. The first draft miscited it; corrected per A3-C5.)
 
 **Rungs are defined in chunks, because chunks are the exposure variable the fit uses**
 (A3-FATAL-2). The first draft stated targets in *files* — "≈1k / 2k / 5k / 8k / all
-indexed files" — and the cut rule in *chunks*, while `scale-build-tiers.mjs:36` cuts on
+indexed files" — and the cut rule in *chunks*, while `scale-build-tiers.mjs` cuts on
 chunk targets. The two units were simply incoherent, and every published figure downstream
 inherited the file-flavoured reading. Targets are now **geometric fractions of the realized
 total chunk count `C_total`** of the full n8n index at the pin, spanning **20×**:
@@ -138,7 +138,7 @@ checkouts themselves.
 **Index configuration is pinned too** (A1-F9). Every run indexes under `resolveConfig`'s
 **defaults as of this commit, with no overrides** — `file_extensions` `['.ts','.tsx',
 '.js','.jsx','.md']`, `exclude_patterns` `['**/node_modules/**','**/dist/**',
-'**/coverage/**','.kluster/**','**/*.test.ts','**/*.spec.ts']` (`store/config.ts:39-48`).
+'**/coverage/**','.kluster/**','**/*.test.ts','**/*.spec.ts']` (`store/config.ts`).
 The resolved config is recorded in every run manifest. An unpinned config is a free lever
 over `N` itself; note in particular that `.md` **is** indexed and that `*.test.js` /
 `*.spec.js` are **not** excluded, so neither the "source files" intuition nor the raw
@@ -179,7 +179,7 @@ run) those are the dominant non-corpus variance sources, and a naive small-to-la
 ordering would confound them with the exposure variable exactly.
 
 **Run P0 — the prerequisite full-n8n build, registered rather than assumed**
-(A3-FATAL-3). The tier manifest cannot be frozen without it: `scale-build-tiers.mjs:3-5`
+(A3-FATAL-3). The tier manifest cannot be frozen without it: `scale-build-tiers.mjs`
 reads a **completed `graph.db`** to obtain the per-file chunk counts the cut rule needs. The
 first draft, and AMENDMENT 1 after it, required this build implicitly and put it in **no
 gate, no run count and no cost line** — on a harness that, like every `eval/*.mjs`, imports
@@ -227,9 +227,9 @@ the product to serve a measurement is out of scope — E1 is an experiment, not 
 **Gate 2 no longer checks edge count** (A1-F2). The original text required the parse pass
 to match the full index on chunk count **and edge count**. That is structurally
 impossible: `insertEdges` silently drops every edge whose from/to name fails DB resolution
-(`graph/populate.ts:425` TSDoc; drop sites `:537`, `:543`) and dedupes on `PRIMARY KEY
-(from_id, to_id, edge_type)` via `.onConflict(doNothing())` (`populate.ts:556-567`,
-`graph/db.ts:257`), so N call sites between one symbol pair collapse to one row and every
+(`graph/populate.ts` TSDoc; drop sites `:537`, `:543`) and dedupes on `PRIMARY KEY
+(from_id, to_id, edge_type)` via `.onConflict(doNothing())` (`populate.ts`,
+`graph/db.ts`), so N call sites between one symbol pair collapse to one row and every
 call into an external package vanishes. No product-side extractor-level edge counter
 exists. The gate would therefore have voided R2 on every corpus, or been "satisfied" by
 the harness comparing its own extraction to its own extraction — proving nothing.
@@ -263,7 +263,7 @@ per A3-MAT-3/5/6:**
   writer therefore runs **repeat non-incremental indexes back-to-back** until the scored
   count is reached, and unscored calls are recorded but excluded. (Verified benign: a
   non-incremental reindex genuinely rewrites everything — `toIndex = currentFiles`,
-  `indexer/index.ts:232`, and the skip is gated on `options.incremental` at `:278` — so
+  `indexer/index.ts`, and the skip is gated on `options.incremental` at `:278` — so
   repeat passes are real write load, not no-ops.)
 - **Query payload: derived from the probed corpus's own index** (A3-MAT-3). The first draft
   reused Q1/SCALE's frozen probes (`eval/scale-queries.json`) — which are **vscode-specific**
@@ -287,13 +287,13 @@ imported from round 2's Arm B **server-side lock-hold** envelope on **nest** at 
 files** on a **pre-F11** build, and compared against **client wall clock of `mast query`
 CLI processes** — a different plane, corpus, scale, and build. Each `mast query` call is a
 fresh node process that resolves config, opens the DB and registers all tools
-(`cli/query.ts:79-113`), so at T9 scale it can plausibly exceed 755 ms with zero stalls.
+(`cli/query.ts`), so at T9 scale it can plausibly exceed 755 ms with zero stalls.
 **That bound is withdrawn** and replaced by the idle-baseline comparison above.
 
 **Reader lifecycle, stated as an unargued gap.** Production's topology is `mast serve`
 holding connections open; the probe uses process-per-call CLI readers, which rebuild the
 wal-index and reopen the DB every call. `mast query` does dispatch through the real MCP
-handlers (`cli/query.ts:142-155`), so the *read path* is the shipped one — but the
+handlers (`cli/query.ts`), so the *read path* is the shipped one — but the
 *connection lifecycle* is not, and that is exactly the dimension a WAL probe is sensitive
 to. Registered as a known external-validity limit of R5, not resolved.
 
@@ -316,7 +316,7 @@ idle-baseline comparison, not an absolute threshold that scale alone could satis
 **E1 — the growth exponent.** Fit `(durationMs − c) = a · N^b` by OLS on log–log over the
 **27 tier runs**; `b` is the growth exponent, `b = 1` is linear (cost per unit flat).
 
-**The fitted clock is `runIndex`'s own `durationMs`** (`indexer/index.ts:173` → `:414`),
+**The fitted clock is `runIndex`'s own `durationMs`** (`indexer/index.ts` → `:414`),
 not the external wall clock (A1-F4c — the first draft named two sources and fitted
 neither, which is a free lever). `c` is the calibration constant measured above. Both the
 **adjusted** fit (`durationMs − c`) and the **raw** fit (`durationMs`) are reported; **if
@@ -471,7 +471,7 @@ flatters that prior.** The HOLDS branch therefore carries the harder requirement
 upper bound rather than a point estimate near 1, trigger 1 above, and a mandatory
 adversarial results review before the verdict is recorded.
 
-**E2 — the §10.3.1 coverage band.** §10.3.1 reads, verbatim (`MAST_SPEC.md:2018-2024`):
+**E2 — the §10.3.1 coverage band.** §10.3.1 reads, verbatim (`MAST_SPEC.md`):
 "In a Fastify + DI service codebase, the resolver catches roughly the field/parameter/
 import cases — **typically 60–80% of real call sites** depending on how heavily the
 codebase uses factories and containers." Quantity: `edge_emitted ÷ total call sites
@@ -621,7 +621,7 @@ verdict:
    the committed seeded shuffle (seed 811). Each run records **both** clocks. Gate:
    `external − durationMs ≤ max(5%, 500 ms)`. The absolute floor is not slack — process
    boot, commander, config resolution and `openDatabase` all sit outside `startMs`
-   (`indexer/index.ts:173`), a fixed 150–300 ms that is 4–9% of a ~3.5 s T1 run, so a bare
+   (`indexer/index.ts`), a fixed 150–300 ms that is 4–9% of a ~3.5 s T1 run, so a bare
    5% rule would fire systematically on the *healthiest* small-tier runs (A1-F5 — the
    Q1/SCALE Gate-5 class, a gate firing on the ideal condition). Retakes are **capped at 2
    per run**; a third failure is logged as a finding rather than retaken, because selective
@@ -703,8 +703,8 @@ verdict:
    inconsistency in the author's favour.
 8. **E2 harness fidelity — the gate E2 never had** (A3-MAT-8). `extractFile` takes
    `(filePath, projectRoot, contextLines, chunkSplitThreshold, markdownHeadingDepth)` and
-   **no `onCallSite` parameter** (`ast/extract.ts:44-50`); the seam exists only on
-   `extractEdges` (`ast/extractors/typescript.ts:1148-1162`). **E2 therefore cannot ride a
+   **no `onCallSite` parameter** (`ast/extract.ts`); the seam exists only on
+   `extractEdges` (`ast/extractors/typescript.ts`). **E2 therefore cannot ride a
    Gate-0-verified product build.** It is a harness pass that self-reports *both* its
    numerator and its denominator — the one measurement in this registration with no
    independent check on either — while R2, a merely *descriptive* row, was given Gate 2.
@@ -714,8 +714,8 @@ verdict:
      uses, and for the same reason.
    - Its `edge_emitted` count must be **≥** the `POTENTIAL_CALL` row count in that build's
      `graph.db`. Greater-or-equal is the only sound direction: A1-F2 established that edge
-     rows are lossy (unresolved names dropped, `populate.ts:537,543`) and deduped
-     (`db.ts:257`) relative to extractor emissions, so equality is structurally impossible
+     rows are lossy (unresolved names dropped, `populate.ts,543`) and deduped
+     (`db.ts`) relative to extractor emissions, so equality is structurally impossible
      and a **lower** harness count would mean the harness is not seeing the whole corpus.
    - The harness records its own import path and the built `dist/` timestamp, so Gate 0's
      binary-identity claim extends to it rather than stopping at the product CLI.
@@ -790,14 +790,14 @@ review step, and it should be quoted at anyone who proposes skipping it.
 | # | Finding | Change | Direction the error ran |
 |---|---|---|---|
 | F1 | E2 tested a claim §10.3.1 scopes to "a Fastify + DI service codebase" against five corpora, **none of which depend on `fastify`** (verified: every non-`node_modules` `package.json` to depth 4 in all five). The "all five must miss" bar, presented as conservative, was near-automatic — and the consequence ("the spec must be rescoped") did not follow from missing a band on out-of-scope corpora. | `nestjs/nest` @ `f7fffd6` (3 fastify + 48 DI packages, already pinned, the project's honest-broker corpus) becomes E2's **sole decision-bearing** corpus, with an explicit registered caveat that it is a DI *framework*, not a DI *service*. P1–P5 demoted to external validity, licensing **no** spec change. | **Strongly flatters UNSUPPORTED** — the worst defect in the registration. |
-| F2 | Gate 2 required the parse pass to match the full index on **edge count**. Structurally impossible: `insertEdges` drops unresolved names (`populate.ts:537,543`) and dedupes on `PRIMARY KEY (from_id,to_id,edge_type)` (`db.ts:257`), and no product-side extractor-level edge counter exists. The gate would have voided R2 everywhere, or passed vacuously on harness-vs-harness. | Gate 2 now checks **file + chunk + symbol** counts. R2's scope narrowed in writing to Phase 1's chunk pipeline, explicitly excluding pass-2 resolution. | **Free lever** — the likely real outcome was a post-hoc redefinition of "edge count". |
+| F2 | Gate 2 required the parse pass to match the full index on **edge count**. Structurally impossible: `insertEdges` drops unresolved names (`populate.ts,543`) and dedupes on `PRIMARY KEY (from_id,to_id,edge_type)` (`db.ts`), and no product-side extractor-level edge counter exists. The gate would have voided R2 everywhere, or passed vacuously on harness-vs-harness. | Gate 2 now checks **file + chunk + symbol** counts. R2's scope narrowed in writing to Phase 1's chunk pipeline, explicitly excluding pass-2 resolution. | **Free lever** — the likely real outcome was a post-hoc redefinition of "edge count". |
 | F3 | Five unrelated repos made corpus **content** perfectly confounded with `N`. Q1/SCALE faced this exact problem and solved it with seeded nested subsets of one corpus; the reversal was justified nowhere. Worse, the registered escalation for AMBIGUOUS was *another corpus*, deepening the confound. | Decision-bearing axis is now a **seeded nested tier ladder inside n8n** (T1⊂…⊂T5, seed 811), the Q1/SCALE recipe verbatim on existing tooling. The five repos become a replication panel that carries no verdict. Escalation is more tiers/reps, never another corpus. | **Two-way** — content noise widens the CI (opposes), but the HOLDS branch's causal claim ("Stage 2's proof extends") was unsupportable by the design (flatters when it fires). |
 | F4 | Four statistical defects: (a) a pure power law with no additive constant biases `b` **downward**; (b) BCa on 5 clusters draws its acceleration from a 5-value jackknife, ~10% of resamples hold ≤2 distinct clusters, and no degenerate-resample handling was registered; (c) `total_index_ms` was never defined — R1 named two clocks and the fit named neither; (d) no reachability arithmetic, where Q1/SCALE published `n_min = 154`. | (a) 10 empty-corpus calibration runs measure `c`; both adjusted and raw fits reported, opposite sides of 1.35 → AMBIGUOUS. (b) BCa withdrawn; primary is OLS + HC3 over 15 points, with a wild cluster bootstrap as a registered sensitivity, disagreement → AMBIGUOUS. (c) `durationMs` fixed as the fitted clock. (d) `σ < 0.47` published as the residual-sd ceiling for HOLDS to be reachable. | **(a) and (b) flatter HOLDS; (c) free lever; (d) risked a predetermined AMBIGUOUS.** |
-| F5 | Gate 3's flat 5% clock-agreement rule fires on the *ideal* condition: `startMs` sits inside `runIndex` (`index.ts:173`) so 150–300 ms of process boot is 4–9% of a ~3.5 s T1 run. Remedy "re-take the run" cannot fix a structural offset — outcomes were an infinite loop, a de facto void of the cheapest anchor, or selective retention of fast-boot runs. | Gate becomes `max(5%, 500 ms)`; retakes capped at 2, then logged as a finding; both clocks recorded always. | **Opposes HOLDS** (selective retention would bias the slope up) — and it is the Q1/SCALE Gate-5 class repeating: a gate firing backwards. |
+| F5 | Gate 3's flat 5% clock-agreement rule fires on the *ideal* condition: `startMs` sits inside `runIndex` (`index.ts`) so 150–300 ms of process boot is 4–9% of a ~3.5 s T1 run. Remedy "re-take the run" cannot fix a structural offset — outcomes were an infinite loop, a de facto void of the cheapest anchor, or selective retention of fast-boot runs. | Gate becomes `max(5%, 500 ms)`; retakes capped at 2, then logged as a finding; both clocks recorded always. | **Opposes HOLDS** (selective retention would bias the slope up) — and it is the Q1/SCALE Gate-5 class repeating: a gate firing backwards. |
 | F6 | R5 imported thresholds across corpus, build, plane and instrument: 1,700 ms where round 1's own field is `wal_checkpoint_outliers_gt_1500ms`; 755 ms taken from a **pre-F11, nest, server-side lock-hold** envelope and applied to **client wall clock of per-call CLI processes**. Rung, denominator, pacing and payload all unregistered; no direction-of-error statement. | Threshold → **1,500 ms**. The 755 ms bound **withdrawn**, replaced by each corpus's own idle baseline (p99 within 2×). T1 **and** T5 both probed, ≥400 scored calls, 250 ms pacing, frozen payload. Reader-lifecycle mismatch registered as a known limit. Direction statement added. | **Flatters retirement** — every free parameter leaned the same way. |
 | F7 | E2's three-row table left "one corpus >80%, none in 60–80%" with **no verdict** — a reachable pattern with undefined machinery. | Table reduced to two exhaustive rows (≥60% / <60%). | **Toward the prior** — the gap would have been closed after the data existed. Q1/SCALE AMENDMENT-1 F3 class, repeating. |
 | F8 | The seam's denominator excludes calls in nested-scope bodies by design (D7), so callback-heavy code is absent from it and the measured yield **overestimates** coverage of the spec's "real call sites". The registration never said so. | Exclusion registered explicitly; raw `call_expression` count reported alongside visited sites so the excluded region is quantified. | **Opposes UNSUPPORTED** — but the registered quantity was silently not the spec's quantity. |
-| F9 | The index config was unpinned — a free lever over `N` itself. Defaults index `.md` and exclude `*.test.ts` but **not** `*.test.js` (`config.ts:39-48`), so the registration's raw-`find` anchor was wrong in both directions. | Config pinned in writing (defaults at this commit, no overrides), resolved config recorded per run, and the `find` figures re-labelled as the wrong anchor rather than a sanity check. | **Free lever, unknown direction.** |
+| F9 | The index config was unpinned — a free lever over `N` itself. Defaults index `.md` and exclude `*.test.ts` but **not** `*.test.js` (`config.ts`), so the registration's raw-`find` anchor was wrong in both directions. | Config pinned in writing (defaults at this commit, no overrides), resolved config recorded per run, and the `find` figures re-labelled as the wrong anchor rather than a sanity check. | **Free lever, unknown direction.** |
 | F10 | R2, R3 and R4 were measured with **no registered interpretation** — R4 with no threshold, no verdict row, and absent from the falsification criteria, its only consumer a post-hoc tuning decision. `b_file`/`b_chunk` disagreement unhandled. Sequencing unregistered: R5's second index overwrites the artifact R3 and E2 read. | A registered reading per supporting row (explicitly descriptive, verdict-free — including R4, where **no threshold is registered because none is justified**); trigger 5 for exponent disagreement; Gate 6 fixes R3/R4/E2-before-R5. | **Free levers.** |
 | F11 | Arithmetic audit: `N log N` effective exponent 1.120 ✓, 11.3 KB/chunk ✓, 3.29 ms/file ✓, trigger 1's p = 1/120 ✓ — all reproduced. One wobble: the span is 19,056/1,059 = **18.0×**, not 19, so b=1.35 costs 2.75× (not 2.8×) and b=2 costs 18× (not 19×). The shuffle seed was never printed, where Q1/SCALE printed 153. | Figures corrected; **seed = 811** stated in the registration. | **Trivial, flattered the threshold's rationale** by slightly overstating the pathology. |
 | F12 | `parse_errors` recorded-but-ungated was correctly argued, but no consistency trigger existed either: unparseable files consume time and yield zero chunks, so a parse-error rate rising with `N` inflates `ms/chunk` through an unmodelled channel. | Trigger 4: any tier whose parse-error *rate* exceeds 2× the median must be discussed before the verdict is recorded. | **Two-way, most plausibly opposes HOLDS.** |
@@ -806,8 +806,8 @@ review step, and it should be quoted at anyone who proposes skipping it.
 pins are real commits; S1's whale-file hazard is genuinely retired so trigger 2's
 `write_errors == 0` is enforceable rather than a deterministic rung-killer; ground-truth
 counts from `graph.db` rather than stdout is mechanically correct (`chunksAdded` is counted
-pre-write, `index.ts:282`); the "no parse-only product mode" admission is exact
-(`index-cmd.ts:12-20`); `mast query` dispatches through the real MCP handlers; the seeded
+pre-write, `index.ts`); the "no parse-only product mode" admission is exact
+(`index-cmd.ts`); `mast query` dispatches through the real MCP handlers; the seeded
 run-order shuffle; **Gate 0, the D8 binary-identity gate, in full**; chunk count as the
 exposure variable; log–log as the estimation scale; trigger 1; Gate 4's WAL rules,
 transcribed from the Q6 RESCOPE without drift; and the registered admission that no
@@ -860,16 +860,16 @@ in which the *repairs* were the vector.
 | # | Finding | Change | Direction the error ran |
 |---|---|---|---|
 | **FATAL-1** | **Trigger 1 contradicted the threshold's own rationale.** Under the `N log N` model used to justify `b = 1.35`, `ms/chunk ∝ log N` and rises **~41%** across the span (`ln 19056 / ln 1059 = 1.415`). Strict monotone increase in `ms/chunk` is therefore the **expected healthy signature** — and trigger 1 called it AMBIGUOUS. The registered escalation (more reps) tightens tier means and makes the monotone ordering *more* likely: an escalation that increases the chance of the outcome being escalated from. The `p = 1/120` exchangeability argument never applied, because `ms/chunk` is not exchangeable across tiers under the fitted model. | Trigger 1 re-derived onto **departure from the fitted law**: classical lack-of-fit `F(7, 18)` at α = 0.05 on the **adjusted** fit (raw reported as descriptive, since its known omitted constant guarantees curvature), **jointly** with a **5% endpoint-departure floor** — benchmarked against the `N log N` term's own **0.69%** curvature, computed and shown. What it detects is now stated: mixtures, not pure power laws. | **Toward AMBIGUOUS** — i.e. "safe rather than informative": a design that discharges nothing while appearing rigorous. Fix-induced. |
-| **FATAL-2** | **The ladder's rungs were cut in one unit and stated in another.** Targets read "≈1k / 2k / 5k / 8k / all indexed **files**"; the cut rule read cumulative **chunk** counts; `scale-build-tiers.mjs:36` cuts on chunk targets. Worse: **every published figure** — span 18.0×, `N log N` exponent 1.120, `Sxx ≈ 16.1`, `SE(b) ≈ σ/4.01`, `σ < 0.47` — was computed on the raw-`find` **file** counts that AMENDMENT 1, in the same document, called "the wrong anchor in both directions." | Rungs are now **geometric fractions of realized `C_total`** (`f_i = 20^{−(9−i)/8}`, 20× span, exactly even in `ln N`). All arithmetic re-derived from **geometry** (`Sxx_cluster = 8.414`, `σ_tier < 0.28`, `σ < 0.56`, `b_eff ≈ 1.10`) and the old figures withdrawn. New **Gate 1b** re-derives the whole power analysis from the frozen manifest's realized counts before any scoring, with a 20% geometry tolerance. | **Free lever, and a live incoherence** — the ladder as written could not be built as specified. Fix-induced. |
-| **FATAL-3** | **The tier manifest requires a full n8n index build first** — `scale-build-tiers.mjs:3-5` reads a completed `graph.db` for per-file chunk counts. That build appeared in **no gate, no run count, no cost line**, on a harness that imports `../dist/` directly, i.e. carrying D8's exact exposure while sitting outside the D8 gate. It is also a pre-freeze look at a T9-scale timing. | Promoted to **run P0**: under Gates 0 and 1 in full, own manifest entry, **excluded from every fit**, and **the peek is declared** — with the binding mitigation that this amendment (fractions, seed, threshold, estimator, triggers, gates) is committed **before** P0 runs, so the machinery is immutable by the time anything is seen. | **Free lever plus an ungated build** — the peek is of a duration at the ladder's top rung, the most informative single number in the experiment. Fix-induced. |
+| **FATAL-2** | **The ladder's rungs were cut in one unit and stated in another.** Targets read "≈1k / 2k / 5k / 8k / all indexed **files**"; the cut rule read cumulative **chunk** counts; `scale-build-tiers.mjs` cuts on chunk targets. Worse: **every published figure** — span 18.0×, `N log N` exponent 1.120, `Sxx ≈ 16.1`, `SE(b) ≈ σ/4.01`, `σ < 0.47` — was computed on the raw-`find` **file** counts that AMENDMENT 1, in the same document, called "the wrong anchor in both directions." | Rungs are now **geometric fractions of realized `C_total`** (`f_i = 20^{−(9−i)/8}`, 20× span, exactly even in `ln N`). All arithmetic re-derived from **geometry** (`Sxx_cluster = 8.414`, `σ_tier < 0.28`, `σ < 0.56`, `b_eff ≈ 1.10`) and the old figures withdrawn. New **Gate 1b** re-derives the whole power analysis from the frozen manifest's realized counts before any scoring, with a 20% geometry tolerance. | **Free lever, and a live incoherence** — the ladder as written could not be built as specified. Fix-induced. |
+| **FATAL-3** | **The tier manifest requires a full n8n index build first** — `scale-build-tiers.mjs` reads a completed `graph.db` for per-file chunk counts. That build appeared in **no gate, no run count, no cost line**, on a harness that imports `../dist/` directly, i.e. carrying D8's exact exposure while sitting outside the D8 gate. It is also a pre-freeze look at a T9-scale timing. | Promoted to **run P0**: under Gates 0 and 1 in full, own manifest entry, **excluded from every fit**, and **the peek is declared** — with the binding mitigation that this amendment (fractions, seed, threshold, estimator, triggers, gates) is committed **before** P0 runs, so the machinery is immutable by the time anything is seen. | **Free lever plus an ungated build** — the peek is of a duration at the ladder's top rung, the most informative single number in the experiment. Fix-induced. |
 | MAT-1 | AMENDMENT 1 replaced 5-cluster BCa with a 5-cluster **Rademacher** wild bootstrap — 2⁵ = **32** atoms. One degenerate method for another. CI construction, restricted-vs-unrestricted residuals and the studentization were all unregistered. Separately, HC3 over 15 runs at 5 x-values treats tier-level lack-of-fit as if it shrank with reps, which it does not, so `σ < 0.47` overstated the design's power. | 9 clusters (owner decision); **Webb 6-point weights** (6⁹ ≈ 10.1 M atoms); restricted residuals for testing, unrestricted for the percentile-t CI; studentized with CR1. **Both** reachability ceilings published, with the **cluster-level one named as the honest number** — and the 5-rung counterfactual (`σ_tier < 0.165`) shown, which is the quantitative case for widening. | **Flatters HOLDS** — an overstated power figure makes the discharge branch look reachable when it may not be. |
 | MAT-2 | E2 decides on `n = 1`, and the consequence was a mandate: "§10.3.1 must be rescoped or the figure removed." | **Owner decision: keep `n = 1`, soften the consequence.** Sub-60% now registers as **NOT ATTAINED** — "the band is not attained on the closest available Fastify+DI corpus" — evidence for a spec revisit, recorded as a spec-drift *candidate*, **not** a mandate. | **Toward the prior** (mast's own src = 40% already favours a miss); a single out-of-referent corpus cannot carry a spec change. |
 | MAT-3 | R5's payload was Q1/SCALE's frozen probes — **vscode-specific** (`supportsTelemetry` in `src/vs/platform/telemetry/common/telemetryUtils.ts`) — aimed at n8n tiers. Absent terms are the cheapest reads the engine performs: FTS5 returns empty early, ranker D never engages. | Payload **derived from the probed corpus's own `graph.db`** (10 declaration names, seed 811, stratified common/rare), committed as `eval/e1r5-queries-<corpus>.json` before the probe. | **Flatters retirement** — it suppresses exactly the contention R5 exists to find. |
 | MAT-4 | Falsification said the stall class is PRESENT on "**either** probed corpus"; the verdict table says a split is INDETERMINATE overall. Direct contradiction, introduced when AMENDMENT 1 added the second corpus to one and not the other. | Resolved **in the table's favour** — the table is what gets scored. Falsification now reads "on both probed corpora." | **Free lever** — an unresolved contradiction is resolved after the data by whoever reads it. Fix-induced. |
-| MAT-5 | Nothing required scored R5 calls to **overlap write activity**. 400 calls at K = 4 paced 250 ms ≈ 25 s of reader traffic against a single-digit-second T1 pass, so most scored calls would see no writer — diluting the ≥ 1% criterion by the duty cycle. | A call is **scored only if start and end fall strictly inside a writer run**; the writer repeats non-incremental indexes until the count is reached. (Verified benign: `toIndex = currentFiles`, `index.ts:232`, skip gated on `options.incremental` at `:278` — repeat passes are real write load.) | **Flatters retirement**, by roughly the duty cycle. |
+| MAT-5 | Nothing required scored R5 calls to **overlap write activity**. 400 calls at K = 4 paced 250 ms ≈ 25 s of reader traffic against a single-digit-second T1 pass, so most scored calls would see no writer — diluting the ≥ 1% criterion by the duty cycle. | A call is **scored only if start and end fall strictly inside a writer run**; the writer repeats non-incremental indexes until the count is reached. (Verified benign: `toIndex = currentFiles`, `index.ts`, skip gated on `options.incremental` at `:278` — repeat passes are real write load.) | **Flatters retirement**, by roughly the duty cycle. |
 | MAT-6 | The "p99 within **2×** idle baseline" clause was derived nowhere and is **vacuous at T9**: idle p99 ≥ 750 ms makes 2× ≥ 1,500 ms, implied by the row's other condition. | Replaced with an **absolute ≤ 250 ms excess** over the corpus's own idle p99 — an order of magnitude below round 1's smallest observed stall (1,700 ms). Direction noted: absolute is *harder* at T9, which opposes retirement. | **Flatters retirement**, and silently so — the clause reads as a second requirement while adding nothing. |
 | MAT-7 | Gate 7 exercised E2's and R5's verdict tables but **not E1's** — the only one carrying the headline verdict, and the only one whose AMBIGUOUS row has three independent feeding mechanisms. A scorer keying verdicts off the point estimate rather than the CI bounds passed all six registered cases. Case (c)'s "visibly lower" had no numeric margin. | New case **(g)**: E1's three rows and all three AMBIGUOUS mechanisms, including the **point-estimate killer** (`b̂ < 1.35`, CI upper > 1.35 ⇒ AMBIGUOUS, never HOLDS). New case **(h)**: trigger 1's lack-of-fit test, including the pair that verifies the 5% floor. Case (c) given numbers: adjusted recovers `b = 1.0` within ±0.05, raw at least 0.10 below adjusted. | **Toward HOLDS on every branch** — a point-estimate scorer fails toward HOLDS on exactly the noisy data where the distinction decides the experiment. |
-| MAT-8 | `extractFile` takes **no `onCallSite` parameter** (`ast/extract.ts:44-50`); the seam exists only on `extractEdges` (`typescript.ts:1148-1162`). **E2 cannot ride a Gate-0-verified build** — it is an ungated harness pass self-reporting *both* numerator and denominator. R2, a merely descriptive row, had Gate 2; E2's decision-bearing measurement had no fidelity gate at all. | New **Gate 8**: file/chunk/symbol counts must match the Gate-0 build exactly; `edge_emitted` must be **≥** the build's `POTENTIAL_CALL` row count (≥ because edge rows are lossy and deduped — A1-F2); harness import path and `dist/` timestamp recorded. Mismatch **voids E2**. Adding the seam to `extractFile` is explicitly out of scope — a product change to serve a measurement, same reasoning as `--parse-only`. | **Free lever on both terms of a ratio** — the single largest unchecked surface in the registration. |
+| MAT-8 | `extractFile` takes **no `onCallSite` parameter** (`ast/extract.ts`); the seam exists only on `extractEdges` (`typescript.ts`). **E2 cannot ride a Gate-0-verified build** — it is an ungated harness pass self-reporting *both* numerator and denominator. R2, a merely descriptive row, had Gate 2; E2's decision-bearing measurement had no fidelity gate at all. | New **Gate 8**: file/chunk/symbol counts must match the Gate-0 build exactly; `edge_emitted` must be **≥** the build's `POTENTIAL_CALL` row count (≥ because edge rows are lossy and deduped — A1-F2); harness import path and `dist/` timestamp recorded. Mismatch **voids E2**. Adding the seam to `extractFile` is explicitly out of scope — a product change to serve a measurement, same reasoning as `--parse-only`. | **Free lever on both terms of a ratio** — the single largest unchecked surface in the registration. |
 | MAT-9 | `n8n` was listed as panel rung **P5** *and* as the tier ladder's source, so the replication panel's top point was the ladder's top point. | **P5 dropped.** T9 *is* the full-n8n measurement. Panel = P1–P4 + `nest`, 15 replication runs. (`nest` still appears in both experiments — benign, because the E1 panel carries no verdict.) | **Flatters HOLDS** — the panel's job is to be external, and its heaviest point was internal. |
 | C1–C5 | Cosmetics: "each indexed once from cold" survived from `5b16b4d` against a 3-rep design; the "one registration, shared build" economy was dead post-A1 and post-MAT-8; the live index cited as both 14,605 and 14,610 chunks; "roughly doubles" understated the cost growth; `eval/make-subset.mjs` miscited as tier tooling. | All corrected: the shared-build rationale rewritten to name what *is* actually shared; the two chunk readings reconciled as the same index five chunks apart on 2026-08-11; cost restated in **n8n-index-equivalents** (≈ 13 t, ≈ 2.4× the original) rather than a minutes figure derived from the disavowed anchor; `scale-build-tiers.mjs` named as the tier constructor. | — |
 
@@ -901,7 +901,7 @@ reading) is noted and its underlying point kept.
 | id | finding | change | direction the error ran |
 |---|---|---|---|
 | **A4-FATAL-1** | **The verdict table contradicts its own prose on SUPER-LINEAR.** The table's row 2 fires on the **HC3 primary alone**; three separate unconditional sentences say otherwise — adjusted/raw disagreement ⇒ AMBIGUOUS, primary/sensitivity disagreement ⇒ AMBIGUOUS, and trigger 1 "Fires → AMBIGUOUS" — as does the table's own AMBIGUOUS row. Both texts cannot hold. The conflict is **reachable and expected**: a large `c` biases the *raw* exponent **down**, so "adjusted above 1.35, raw straddling" is the **signature of true super-linearity**, not of instability. `combineE1Verdict` had already resolved this in code, without an amendment. | **The table governs.** SUPER-LINEAR fires on the **adjusted HC3 primary's CI lower bound**. Concordant evidence of *different flavours of "not clean O(N)"* — trigger 1's mixture signal, a raw fit dragged down by the omitted constant — is reported as a **qualifier on the verdict**, never as a downgrade. **AMBIGUOUS is for conflicting evidence, not for concordant evidence of different kinds of bad.** Gate 7 gains the untested case `hc3Adj='above'` ∧ `lackOfFitFires` ∧ raw straddling. | **Toward the prior.** Resolving it the other way makes SUPER-LINEAR nearly unreachable on exactly the data pattern super-linearity produces, and routes it into AMBIGUOUS's "add rungs or reps" escalation — i.e. toward never recording a regression. The code's own (undocumented) choice ran *against* the prior; the defect was leaving a documented contradiction to be settled silently by an implementer. |
-| **A4-MAT-1** | **The calibration constant is silently optional.** `eval/e1-score.mjs:113` defaults `c = 0`. A driver that forgets to thread `e1-calibration.json` through produces adjusted ≡ raw with no error, and the adjusted/raw protection self-satisfies trivially. Gate 7 case (c) proves the machinery subtracts correctly — but only when `c` is passed, and the production call site is the one seam no test covers. | `c` is **required**; the raw fit passes an explicit sentinel rather than falling through a default. The calibration artifact's path is recorded in the scored output. | **Toward the prior** — this registration's own words: an omitted additive constant biases `b` **downward**. |
+| **A4-MAT-1** | **The calibration constant is silently optional.** `eval/e1-score.mjs` defaults `c = 0`. A driver that forgets to thread `e1-calibration.json` through produces adjusted ≡ raw with no error, and the adjusted/raw protection self-satisfies trivially. Gate 7 case (c) proves the machinery subtracts correctly — but only when `c` is passed, and the production call site is the one seam no test covers. | `c` is **required**; the raw fit passes an explicit sentinel rather than falling through a default. The calibration artifact's path is recorded in the scored output. | **Toward the prior** — this registration's own words: an omitted additive constant biases `b` **downward**. |
 | **A4-MAT-2** | **Gate 0 does not survive a resume.** `assertGate0` compares only `schema_version`. A mid-schedule rebuild of `dist/` at an unchanged `1.3.0` — this is an actively developed branch — passes, and the resumed half of the schedule then measures different code than `c` was calibrated on. `newestDistMtime` is insufficient (tsc rewrites only changed outputs). | A **content hash over every `dist/**/*.js`** is recorded in the schedule artifact and re-asserted at **every** start and restart; a mismatch voids the remainder of the schedule pending an explicit re-decision. | **Unknowable for `b`**; it inflates σ, against Gate 1b's whole reachability argument (`σ_tier < 0.282`). |
 | **A4-MAT-3** | **Resume censors exactly the runs the experiment exists to detect.** "Skip completed pairs" leaves incomplete attempts no trace. The likeliest interruption is an operator killing a run that *looks hung* — that is, a pathologically slow large-tier run, which is the super-linear signal itself. On restart it silently re-runs, now warmer, and only the faster second attempt enters the fit. | An **attempt-start line is journaled before the spawn**. On resume, a start with no completion is a logged finding and the re-attempt is flagged and counted against the retake cap. An unparseable trailing JSONL line is treated as an incomplete attempt — never as a completed pair. | **Toward the prior** — selective censoring of slow runs biases `b` down. |
 | **A4-MAT-4** | **Gate 1's tier clause had no enforcement anywhere.** "Tier file lists match the frozen tier manifest exactly" was registered, but the design verified pins for *panel* corpora only; the tier trees are built once and reused across 27 runs, unchecked. Compounding it, `materialiseTier` **hardlinks**, so the trees alias the n8n worktree's inodes — any in-place mutation during the ~2.3 h window changes tier content mid-schedule, and no tier run asserted the n8n pin. | Every tier run asserts `SELECT path FROM files` from its own `graph.db` equals the frozen manifest's file set exactly, and `file_count` matches. Every tier run also calls `assertCorpusPinned('n8n')`. | **Unknowable** — a polluted tree moves that rung's realized `N` and its time in the same direction, partially self-masking. Most likely surfaces as the rep-identity check firing, i.e. a **false** nondeterminism finding. |
@@ -909,10 +909,10 @@ reading) is noted and its underlying point kept.
 | **A4-MAT-6** | **Retake semantics were unregistered.** Gate 3 caps retakes at 2, but nothing said which take is fitted, or whether a thrice-failing run's data enters the fit at all. Retakes also run seconds after an identical run of the same tier — maximally warm — so replacements are systematically faster than what they replace. | The take that **passes** Gate 3 enters the fit. If all three attempts fail, **the first attempt's data enters the fit** and the failure is logged as a finding — never dropped. Every discarded take is recorded with both clocks; retake counts persist across resumes. | A1-F5's own analysis: selective retention of fast-boot runs biases the slope **up**. Selection in *either* direction is the defect, so nothing is dropped. |
 | **A4-MAT-7** | **VOID had no re-run path.** Trigger 2 says "Diagnose, then re-run", but the driver's design recorded a `write_errors` run VOID and continued — correct for not aborting 2.3 h, incomplete as a protocol. A 2-rep tier also breaks the shape of the "three reps report identical `chunk_count`" check and costs pure-error df. | VOID pairs are **not** "completed" for resume purposes and enter a post-schedule re-run queue. The scorer **refuses to fit** a ladder carrying unadjudicated voids. | Mostly variance (toward AMBIGUOUS, against the prior) — but a lost **T9** rep specifically weakens the top of the ladder, which is unknowable. |
 | **A4-MAT-8** | **R2 had no implementation plan** — a measured row with no schedule placement, no statement of which artifact Gate 2 compares against, and no cache discipline. This is the A3-FATAL-3 class that P0's promotion exists to fix. | R2 runs **after** the 42 scored runs, over each corpus's **rep-3 file list**, with Gate 2 against that rep's `graph.db` counts. **Registered limitation:** the parse pass runs page-cache warm against a cold full index, so the ratio **understates** the parse share. R2 is descriptive-only and carries no verdict. | **Free lever**, though a small one given R2 is verdict-free. |
-| **A4-C1** | **Gate 3's rationale is wrong about `openDatabase`, and contradicts the calibration paragraph.** `startMs` is `runIndex`'s first statement (`indexer/index.ts:173`); `openDatabase` is at `:188` — **inside** the fitted clock, and therefore inside `c`, exactly as the calibration paragraph says. Process boot, commander and `resolveConfig` *are* correctly outside (they run in `cli/index-cmd.ts` before `runIndex`). Separately, the calibration paragraph names `loadIndexMeta`, which `runIndex` never calls (defined `index.ts:497`, uncalled). | Both texts corrected here. **The fitted clock and `c` are unchanged** — the paragraph that governs `c` was already right; only Gate 3's justification prose was wrong, and it was copied verbatim into `eval/e1-schedule.mjs`, which is corrected too. | ~Neutral. Gate 3's clock is a cross-check and never enters the fit. Recorded because it is a second contradiction internal to the immutable text. |
+| **A4-C1** | **Gate 3's rationale is wrong about `openDatabase`, and contradicts the calibration paragraph.** `startMs` is `runIndex`'s first statement (`indexer/index.ts`); `openDatabase` is at `:188` — **inside** the fitted clock, and therefore inside `c`, exactly as the calibration paragraph says. Process boot, commander and `resolveConfig` *are* correctly outside (they run in `cli/index-cmd.ts` before `runIndex`). Separately, the calibration paragraph names `loadIndexMeta`, which `runIndex` never calls (defined `index.ts`, uncalled). | Both texts corrected here. **The fitted clock and `c` are unchanged** — the paragraph that governs `c` was already right; only Gate 3's justification prose was wrong, and it was copied verbatim into `eval/e1-schedule.mjs`, which is corrected too. | ~Neutral. Gate 3's clock is a cross-check and never enters the fit. Recorded because it is a second contradiction internal to the immutable text. |
 | **A4-C2** | **Gate 3's "~3.5 s T1" premise is stale by ~9×.** Realized T1 is 3,679 chunks; at P0's rate (73,359 chunks / 635,996 ms) that is ≈ 32 s, so the 5% term is ≥ 1.6 s at every rung and **the 500 ms floor is inert across all 42 runs.** | The floor **stays registered** — removing a gate term because this particular ladder happens not to need it would be tuning — but is recorded as inert, so no later reader mistakes it for load-bearing. | Neutral; a live-but-unnecessary safeguard. |
 | **A4-C3** | **R4's boundary reading is structurally zero in this topology.** `graph.db-wal` is 0 bytes after P0: the one-shot CLI drains the WAL at process exit. A per-rung curve of ~0 ms reads as "checkpointing is free at scale". | Readings are recorded and **labelled structurally zero in the artifact itself**, so the R4 curve cannot be quoted as evidence about `mast serve`'s checkpoint behaviour. | **Toward the adjacent prior** — the number the deferred `wal_autocheckpoint` decision (Q6 RESCOPE item 4) is registered to consume is exactly the one this would fake. |
-| **A4-C4** | **Instrument hygiene, four items.** The child process inherits the parent environment unpinned and unrecorded (`NODE_OPTIONS` — heap size, `--inspect` — would silently change performance); node version unrecorded; `mast index` never persists the resolved config the way `init` does, so "the resolved config recorded in every run manifest" was unsatisfied; child **stderr is discarded**, though parse-error *file names* go there (`index.ts:286`) while the record keeps only the count — and reps 1–2's state dirs are deleted, so diagnosis would have no file list. | All recorded per run: `process.version`, a stripped-and-recorded `NODE_OPTIONS`, the Gate-0 build's own `resolveConfig` output, a stderr tail. `MAST_STATE_DIR` asserted unset and no `mast.config.json` in any corpus root (verified across all six worktrees). | Unknowable; hygiene, but trigger 4 is undiagnosable without the stderr tail. |
+| **A4-C4** | **Instrument hygiene, four items.** The child process inherits the parent environment unpinned and unrecorded (`NODE_OPTIONS` — heap size, `--inspect` — would silently change performance); node version unrecorded; `mast index` never persists the resolved config the way `init` does, so "the resolved config recorded in every run manifest" was unsatisfied; child **stderr is discarded**, though parse-error *file names* go there (`index.ts`) while the record keeps only the count — and reps 1–2's state dirs are deleted, so diagnosis would have no file list. | All recorded per run: `process.version`, a stripped-and-recorded `NODE_OPTIONS`, the Gate-0 build's own `resolveConfig` output, a stderr tail. `MAST_STATE_DIR` asserted unset and no `mast.config.json` in any corpus root (verified across all six worktrees). | Unknowable; hygiene, but trigger 4 is undiagnosable without the stderr tail. |
 | **A4-C5** | Tier trees contain **only chunk-bearing files**, so their walk/stat cost scales with rung size where a real corpus pays a corpus-constant walk over all entries. | Recorded. Uniform across rungs ⇒ **no slope bias within the ladder**; mildly dilutive toward `b = 1`, and the walk is ≲1% of a run. Extends `e1-tiers.json`'s logged deviation, which covered zero-chunk *indexed* files only, not never-indexed directory entries. | Mildly **toward the prior**, immaterial at this magnitude. |
 | **A4-C6** | **Nesting makes every scored run content-warm** — all tiers share inodes with each other and with P0's build. | Recorded, not corrected: the experiment measures warm-cache indexing, **uniformly**, which is a scope statement rather than a defect. Residual: larger tiers' marginal files are touched by fewer prior runs, pointing `b` slightly **up**. | **Against** the prior, immaterial while n8n's sources fit in RAM. |
 
@@ -1219,7 +1219,7 @@ the *instrument*, not about `b`.
 
 | | mechanism | prediction |
 |---|---|---|
-| **H1** | Page-cache cliff: 11 B-tree indices maintained during bulk insert (`graph/db.ts:288–350`) against a database reaching ~440 MB, with SQLite's default ~2 MB page cache and no `cache_size`/`mmap_size` pragma set (`db.ts:370–385`). *(⚠️ the "~2 MB" is WRONG — it is ~16 MB; see CORRECTION 2026-08-13. H1's decision conditions are purely numeric and are unaffected.)* | `b_write ≥ 1.6` **and** `b_parse ≤ 1.25` **and** write's share of `durationMs` at T9 `≥ 60%` |
+| **H1** | Page-cache cliff: 11 B-tree indices maintained during bulk insert (`graph/db.ts–350`) against a database reaching ~440 MB, with SQLite's default ~2 MB page cache and no `cache_size`/`mmap_size` pragma set (`db.ts–385`). *(⚠️ the "~2 MB" is WRONG — it is ~16 MB; see CORRECTION 2026-08-13. H1's decision conditions are purely numeric and are unaffected.)* | `b_write ≥ 1.6` **and** `b_parse ≤ 1.25` **and** write's share of `durationMs` at T9 `≥ 60%` |
 | **H2** | Call/symbol resolution: pass 2's edge insertion scales with candidate sets that grow with the corpus. | `b_edges ≥ 1.6` **and** edges' share of `durationMs` rises monotonically T1→T9 |
 | **H3** | Parse itself: tree-sitter cost growing faster than linearly in content. | `b_parse ≥ 1.6` |
 | **H4** | Diffuse — no single phase carries it. | no phase reaches `b ≥ 1.6` |
@@ -1329,7 +1329,7 @@ consecutive rounds in which the unregistered choice was later resolved toward th
   unchanged; it is not an excuse to fit around the gap.
 - **The unattributed remainder** (`durationMs − Σ phase_ms`) is fitted and reported as a
   sixth series with its T9 share. Its registered reading is **"teardown, including WAL's
-  close-time checkpoint"** — `db.destroy()` (`index.ts:445`) runs after the `finalise` stamp
+  close-time checkpoint"** — `db.destroy()` (`index.ts`) runs after the `finalise` stamp
   (`:443`) and before `durationMs` (`:459`), making it the one size-coupled cost outside
   every phase. Reported rather than tolerated as slack, because Gate P's 10% tolerance is
   ~54 s at T9 and unattributed time is exactly where the mechanism could hide.
@@ -1698,7 +1698,7 @@ varying the page cache **at fixed corpus size** and watching whether write time 
 | WAL commit durability | `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` → **NORMAL** | `defines.gypi:15` |
 | T1 `graph.db` | **21,569,536 B = 20.57 MiB** = 1.32× the cache | `ls -l ~/.cache/mast-eval/e1/phase-run-T1-r3/graph.db`, re-measured today |
 | T9 `graph.db` | **439,140,352 B = 418.8 MiB** = 26.8× the cache | same, `phase-run-T9-r3` |
-| write structure | **one transaction per file** (~13,330 at T9) | `src/indexer/index.ts:369` and the `populateFile` loop beneath it |
+| write structure | **one transaction per file** (~13,330 at T9) | `src/indexer/index.ts` and the `populateFile` loop beneath it |
 
 The T1/T9 sizes discharge limit 2 of the `CORRECTION (2026-08-13)` above — the 21.6 MB figure
 was inherited there on the previous session's authority and is now first-hand.
@@ -2205,7 +2205,7 @@ seed-4409 shuffle, where drift is not a credible confound.
 ##### A10 — a review claim REJECTED after verification, recorded so it cannot recirculate
 
 The review states that `stdout_tail` will "now drop the `files:` line once `pragmas:` prints".
-**False.** `eval/e1-common.mjs:329` is `stdout.trim().split('\n').slice(-3)`, and a phase-timed
+**False.** `eval/e1-common.mjs` is `stdout.trim().split('\n').slice(-3)`, and a phase-timed
 run emits exactly three lines (`files:`, `phases:`, `pragmas:`), so all three are retained. This
 was also confirmed empirically last session against the real `dist` binary. Nothing is dropped.
 
@@ -2358,7 +2358,7 @@ not weakened by anything below.
 **What ran.** 30/30 registered runs, 0 voids, 0 driver findings, `scoreable: true`. Every run
 passed **Gate A** with the correct per-arm pragma echo. **Gate P2** is identical within every
 rung — T1 3,679 chunks (9 runs), T5 16,529 (12), T9 73,359 (9) — and those counts come from
-`readGraphCounts`'s `SELECT COUNT(*)` against `graph.db` (`eval/e1-common.mjs:493`), **not** the
+`readGraphCounts`'s `SELECT COUNT(*)` against `graph.db` (`eval/e1-common.mjs`), **not** the
 pre-write stdout counter, so the Q1/SCALE trap does not apply to them. `db_bytes` is
 byte-identical across arms at every rung. Every number in `eval/results/e1-ab-verdict.json`
 reproduces from the raw journal to four decimals; the adversarial reviewer recomputed them
@@ -2430,7 +2430,7 @@ Both cross-checks are published here so the claim does not rest on the write-pha
 
 **Claim 3 — STRENGTHENED, and it is the most interesting number in the run.** `rho_D(T9) =
 0.8486` carries **no registered flag**: A4 demoted `rho_D(T9)` to an unthresholded working-set
-probe, and the scorer accordingly keys `D_HELPS_ANOMALY` to T1 only (`eval/e1-ab-score.mjs:224`),
+probe, and the scorer accordingly keys `D_HELPS_ANOMALY` to T1 only (`eval/e1-ab-score.mjs`),
 where D correctly hurts at 1.2123. So the verdict JSON reads `findings: []` while the single
 most model-breaking observation sits in the level table unflagged. **That is a gap in the
 registered rule set, recorded here rather than repaired retroactively.** A5's INTERFERENCE text
@@ -2471,7 +2471,7 @@ three reviews had passed over.
 
 1. **EXPONENT_REDUCED fired by 0.0204.** `b_A − b_B = 1.9331 − 1.7127 = 0.2204` against
    `SLOPE_MATERIAL_DELTA = 0.20`. The threshold's own docstring
-   (`eval/e1-ab-score.mjs:57-63`) justifies 0.20 as "deliberately blunt … a marginal call
+   (`eval/e1-ab-score.mjs`) justifies 0.20 as "deliberately blunt … a marginal call
    decided by an unvalidated noise model is worse than a bar that can only fire on an obvious
    effect", citing σ ≈ 0.0085. On that σ the *bar* is ~20σ but the *outcome* is ~2.4σ. This is
    the marginal call the bar existed to refuse. **EXPONENT_REDUCED is reported at its registered
@@ -2529,7 +2529,7 @@ re-verified against the amalgamation and the scorer by the author before being r
 #### E1-FTS PRE-REGISTRATION — 2026-08-14, pre-run, post-adversarial-design-review
 
 **The question. H-DELETE-SCAN:** is the per-file FTS5 delete-scan at
-`src/graph/populate.ts:318-319` the mechanism behind the write phase's super-linear exponent?
+`src/graph/populate.ts` the mechanism behind the write phase's super-linear exponent?
 
 This supersedes the merge hypothesis the author drafted first. That draft is recorded here as
 withdrawn, not quietly replaced: it proposed that FTS5 segment merging produced the exponent, and
@@ -2566,7 +2566,7 @@ collected under this registration informed its design.
    The ordinary table uses its index; FTS5 cannot, because `xBestIndex`
    (`sqlite3.c:260775-260860`) will not consume an equality constraint on an ordinary column.
 
-2. **They run unconditionally on the cold path**, `populate.ts:318-319`, with no guard on whether
+2. **They run unconditionally on the cold path**, `populate.ts`, with no guard on whether
    the file was previously indexed. The comment there reads "Delete existing rows by file_path
    (UNINDEXED column, supported by FTS5)" — true about support, silent about cost, and that is
    where this hid through E1, E1-PHASE and E1-AB.
@@ -2604,7 +2604,7 @@ collected under this registration informed its design.
 | arm | what it does | role |
 |---|---|---|
 | **A** | control — the exact production path | every ratio is taken against this arm inside its own block |
-| **G** | identical, except the two DELETE statements at `populate.ts:318-319` are skipped under a driver-injected flag | the causal test, and the fix rehearsal |
+| **G** | identical, except the two DELETE statements at `populate.ts` are skipped under a driver-injected flag | the causal test, and the fix rehearsal |
 
 **Arm F — "skip FTS5 writes entirely" — is registered as CUT, with the reason.** It was the
 author's proposed causal arm and it is unusable: it shrinks the database by ~69%, and E1-AB
@@ -2638,7 +2638,7 @@ Four spans **tiling** the write phase, each **timed directly — none by subtrac
 Timed directly because a single blended `fts_ms` would mix a population with `b ≈ 2` (the deletes)
 against a roughly linear one (the inserts), and because `rest = write − fts` would silently absorb
 any cost the other timers missed — which is exactly how the author's first design would have
-produced a false null. The existing `phaseMs` record (`src/indexer/index.ts:81`) is unchanged;
+produced a false null. The existing `phaseMs` record (`src/indexer/index.ts`) is unchanged;
 these are additive.
 
 Timer overhead is quantitatively closed, not assumed: 43.5 ns per `Date.now()`, 0.016% of T1's
@@ -2648,7 +2648,7 @@ larger fraction of a small rung's time biases the slope, which is the one quanti
 ##### Gates
 
 - **Tiling ≥ 0.95** per run — the four spans must account for the write phase. The analogue of
-  E1-PHASE's `GATE_P_FLOOR` (`eval/e1-phase-schedule.mjs:32`), same floor and same reason.
+  E1-PHASE's `GATE_P_FLOOR` (`eval/e1-phase-schedule.mjs`), same floor and same reason.
 - **`db_bytes(G) == db_bytes(A)`** per rung. This is what makes arm G confound-free, so it is a
   gate and not an observation; a mismatch voids the arm.
 - **Gate 0 (binary identity) and Gate 3 (dual clocks)** inherited from E1-PHASE unchanged.
@@ -2695,7 +2695,7 @@ explanation of E1-AB's `rho_D(T9) = 0.8486`, which the scan mechanism does not o
 and which remains open.
 
 **Not shipped on the strength of this.** The fix — guarding both DELETEs on whether the file's
-`files` row previously existed, which the F12 monotonic-guard SELECT at `populate.ts:216-220`
+`files` row previously existed, which the F12 monotonic-guard SELECT at `populate.ts`
 already knows — is a separate change, verified by re-running **E1's full 9-rung ladder** against
 the committed scorer and the immutable 1.35 threshold. Arm G is a rehearsal of that guard, not the
 guard itself.
@@ -2795,7 +2795,7 @@ now removes the option of choosing once the two are seen to disagree.
 first schedule produced one false VOID because of it.
 
 **The defect.** Gate 3 retakes a cell up to three times. When every attempt misses,
-`selectFitted` (`eval/e1-schedule.mjs:187-191`, E1's, unchanged and unchangeable) retains the
+`selectFitted` (`eval/e1-schedule.mjs`, E1's, unchanged and unchangeable) retains the
 **first** attempt's clock and phases. The driver paired that with `run.write_spans` — the **last**
 attempt's. The tiling gate then divided one attempt's spans by another attempt's write phase.
 
@@ -2831,7 +2831,7 @@ inverted case would have put a mis-scaled `fts_del/write` into the record with n
 **Interruption detection must be repair-aware.** After the voided `T3/b1` pair was repaired, the
 summary reported **five INTERRUPTED attempts that never happened**.
 
-`orphanedAttempts` (`eval/e1-schedule.mjs:135-157`, E1's) counts every `attempt_start` for a cell
+`orphanedAttempts` (`eval/e1-schedule.mjs`, E1's) counts every `attempt_start` for a cell
 across the whole journal and subtracts the attempt count of the **last** terminal record. That is
 correct for a schedule in which each cell runs once. E1-FTS is the first schedule here to both
 repair pairs and resume, so a cell that legitimately ran twice — first pass, then repair — had
@@ -2892,7 +2892,7 @@ The verdict survived; five statements about it did not, and every correction bel
 re-verified against source and journal before being recorded.
 
 1. **"Byte-identical" was false — it is byte-COUNT identical.** The gate reads
-   `statSync(...).size` (`eval/e1-common.mjs:587`). Content was digested only on the 56-file smoke
+   `statSync(...).size` (`eval/e1-common.mjs`). Content was digested only on the 56-file smoke
    corpus (`src/graph/__tests__/write-spans.test.ts`). **No scored run's FTS content was ever
    verified**, and the schedule does not even record a `chunk_fts` row count. Size equality across
    15 pairs spanning five orders of magnitude is strong evidence for arm G's premise; it is not the
@@ -2939,7 +2939,7 @@ range of the blocks it was compared against, which is the within-block design de
 ##### What this does and does not license
 
 **Licensed.** The delete-scan is the mechanism. The fix — guarding both DELETEs on whether the
-file's `files` row previously existed, which the F12 SELECT at `populate.ts:216-220` already
+file's `files` row previously existed, which the F12 SELECT at `populate.ts` already
 knows — is worth building.
 
 **NOT licensed.** Any claim about the UPDATE path, where the deletes are real work and need a
@@ -3142,7 +3142,7 @@ Stage 7 deleted the vector store. **Read the STAGE 4.5 CORRECTION block at the e
 before acting on anything between here and Stage 5.**
 
 **S1 (added 2026-08-07, promoted from HANDOFF §5's defect list): batch
-`replaceChunksForFile`'s insert.** `src/store/sqliteChunkStore.ts:82` issues ONE
+`replaceChunksForFile`'s insert.** `src/store/sqliteChunkStore.ts` issues ONE
 multi-row `INSERT` for all of a file's chunks; at 11 columns/row, SQLite's
 32,766-parameter ceiling caps a single file at ~2,979 chunks, and a larger file's
 insert rolls back entirely — loud (`write_errors` + CLI exit 1) but the file is then
@@ -3337,7 +3337,7 @@ It is not primarily an implementation artifact.
   saturates" conclusion should be re-confirmed there before being treated as universal.
 
 **Latent defect found while measuring, and still present:** `runEmbed`
-(`indexer/index.ts:552–553`) slices pending chunks into 32-chunk windows, and
+(`indexer/index.ts–553`) slices pending chunks into 32-chunk windows, and
 `selectPendingChunks` is a pure filter over `getAllChunks()`, so those windows preserve
 **file order** — chunk lengths within a window are correlated, not random. Any future
 batching attempt must account for this: a file with one large class yields adjacent long
@@ -3476,12 +3476,12 @@ This is the one line above that is not merely historical.
 **What is new here is the contradiction, not the fact.** The codebase already knew the incremental
 path pays the deletes, in three committed places: `e1-fts-verdict.json`'s `what_this_is` ("it
 licenses nothing about the UPDATE path, where the deletes are real work"), the CLI's refusal to
-combine `--unsafe-skip-fts-deletes` with `--incremental` (`src/cli/index-cmd.ts:106`), and a test
-that pins it (`src/graph/__tests__/fts-delete-guard.test.ts:93`, "runs the delete-scan for a file
+combine `--unsafe-skip-fts-deletes` with `--incremental` (`src/cli/index-cmd.ts`), and a test
+that pins it (`src/graph/__tests__/fts-delete-guard.test.ts`, "runs the delete-scan for a file
 that was indexed before"). None of them was connected to Stage 4.5's "O(changed files) at any
 corpus size" claim, which has sat here contradicted and unmarked. That connection is the finding.
 
-The FTS guard is conditional (`graph/populate.ts:503`):
+The FTS guard is conditional (`graph/populate.ts`):
 
 ```ts
 const fileHadPreviousVersion = existing !== undefined;
@@ -3500,7 +3500,7 @@ is **unmeasured**. The 379 ms figure carries no citation anywhere in this docume
 harness measures incremental re-index cost at all.
 
 There is a second, smaller instance on the same path: `removeDeletedFiles`
-(`graph/populate.ts:1116`, deletes at `:1129-1130`) runs the same two full-scan FTS deletes per
+(`graph/populate.ts`, deletes at `:1129-1130`) runs the same two full-scan FTS deletes per
 *deleted* file, unconditionally. It must stay — `chunk_fts` / `identifier_fts` are FTS5 virtual
 tables and do not participate in the foreign-key cascade — but it carries the same per-corpus cost.
 

@@ -189,7 +189,7 @@ the same call site resolved independently with the checker.
 
 **Result: zero contradictions on the covered scenario.** Heuristic edge:
 `registerRoutes → handleLogin`, `resolution='import'`, line 3, context
-`handleLogin();`. Checker: resolves to `handler.ts:1`. Agreement.
+`handleLogin();`. Checker: resolves to `handler.ts`. Agreement.
 
 ### Q4b (bonus, beyond the plan's strict scope) — SEVERITY-ZERO FALSE-GREEN CONFIRMED
 

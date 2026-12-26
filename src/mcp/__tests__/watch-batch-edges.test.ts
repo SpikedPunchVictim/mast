@@ -11,7 +11,7 @@ import {
 } from '../../indexer/__tests__/graph-fixture.js';
 import { startWatchMode, type WatchHandle } from '../../indexer/watcher.js';
 import type { FreshnessProbe } from '../freshness-probe.js';
-import { reindexAndRemeasure } from '../server.js';
+import { readSettingsForBatch, reindexAndRemeasure } from '../server.js';
 
 // ---------------------------------------------------------------------------
 // T8 — the watcher path (D081; adr/proposals/incremental-graph-correctness).
@@ -29,6 +29,12 @@ const NO_PROBE: FreshnessProbe = {
   refresh: () => {},
   settled: () => Promise.resolve(),
 };
+
+describe('readSettingsForBatch', () => {
+  it('does not fail the batch when the settings cannot be read (D396)', () => {
+    expect(() => { readSettingsForBatch(() => { throw new Error('mast.config.json is not valid JSON'); }); }).not.toThrow();
+  });
+});
 
 describe('an edit picked up by the watcher', () => {
   let dir: string;
