@@ -501,9 +501,8 @@ not find it", never as "it does not exist" — `mast skill` says this to the mod
 
 **Git ignores `.mast/` by itself.** mast puts a `.gitignore` in it, because it is derived state,
 it is large, and it is machine-specific — on n8n, a 14k-file monorepo, it is 352 MB, almost all
-of it `graph.db`. Do not commit any of it, including `.mast/config.json`: that file is a
-*resolved* snapshot and carries absolute paths (`project_root`, `resolved_state_dir`) that mean
-nothing on anyone else's machine. The file meant to be committed is `mast.config.json` at
+of it `graph.db`. Do not commit any of it, including `.mast/config.json`: that file holds
+what `mast init` was told on this machine. The file meant to be committed is `mast.config.json` at
 the project root — see the next paragraph.
 
 **If you move the index into a directory that already exists, ignore it yourself.** A `state_dir`
@@ -695,9 +694,10 @@ otherwise would not), a symbolic link (mast does not follow them), a file, or a 
 directory with nothing walked below it.
 
 The `saved config` line appears when `mast init` or `mast serve` has saved a config in the
-state directory. That file supplies every key `mast.config.json` does not set, so an entry
-you delete from `mast.config.json` keeps applying until you set the key explicitly (`[]`
-for none). This is true of `exclude_patterns` and `file_extensions` as well.
+state directory. It holds the settings given to `mast init` or edited into that file, and
+supplies any key `mast.config.json` does not set. A setting you delete from `mast.config.json`
+goes back to its default. A mast before 1.0.0 saved every setting there, so if a deleted one
+still applies, delete `.mast/config.json`.
 
 **Why:** it is how you test a config change before paying for an index run. It calls the
 same walk `mast index` and `mast status` use, so its answer is what would be indexed. A
@@ -721,7 +721,7 @@ Options:
   --state-dir <dir>       State directory
 ```
 
-Prints a column-aligned table: tool name, call count, tokens returned, average duration, and efficiency ratio. Use `--rollup` + `--vacuum` periodically to keep the metrics database from growing unbounded.
+Prints a column-aligned table: tool name, call count, tokens returned, average duration, and efficiency ratio. Use `--rollup` + `--vacuum` periodically to keep the metrics database from growing unbounded. Rolled-up days still count in the table; only their percentiles are gone.
 
 ---
 
@@ -1200,7 +1200,7 @@ Token savings report for the current session or all time.
 ```typescript
 {
   scope:          "session" | "global",
-  since_minutes?: number              // global scope: restrict to last N minutes
+  since_minutes?: number              // restrict to the last N minutes
 }
 ```
 
@@ -1214,7 +1214,9 @@ The `counterfactual` field is a human-readable sentence: *"Would have cost ~14,2
 
 ## Configuration
 
-MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)).
+MAST reads configuration from `mast.config.json` in the project root, environment variables, or CLI flags. For `state_dir` the order is (highest to lowest): `--state-dir` → `MAST_STATE_DIR` env var → `mast.config.json` → `.mast`. For every other key it is: a `mast init` flag (`--extensions`, `--exclude`) → `mast.config.json` → the saved `<state_dir>/config.json` → built-in defaults. The saved file holds only what `mast init` was given or you edited into it, and supplies any key `mast.config.json` does not set (see [`mast walk`](#mast-walk-path)). A value that cannot work is refused, with the file and the key named.
+
+A running server reads the settings again at each question, so an edit needs no restart. If it was started with `--watch`, it stops watching at the first change of the settings and compares the files on disk at each question from then on.
 
 | Key                       | Default                                                                     | Description                                                                 |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------|
@@ -1348,7 +1350,7 @@ All three use `proper-lockfile`. One that a crashed process left behind counts a
   graph.db              SQLite — symbols, edges, imports, chunks, FTS5 tables, metrics
   file_manifest.json    mtime snapshot from the last index run
   index.json            schema version, file count, chunk count, last_indexed
-  config.json           resolved config written at init/serve time
+  config.json           settings given to `mast init` or edited here
   structure              marker for the `structure` lock
   writer                 marker for the writer lease
 ```

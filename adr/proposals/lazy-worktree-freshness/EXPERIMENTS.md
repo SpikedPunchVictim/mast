@@ -36,6 +36,25 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-42 — Every use judged by the compiler, not the first call (D369, D370, D371, D395) — built
+
+`--checker` with the group 1 build and with the fixes, compared by `spikes/s34-checker-uses/compare.py`.
+
+| | nest | n8n |
+|---|---|---|
+| Verified edges | 13 → 13 | 158 → 159, none lost |
+| Dismissed as not a use | 31,354 → 28,690 | 359,764 → 336,907 |
+| Dismissed as a use of something else | 2,418 → 4,316 | 17,046 → 30,245 |
+| Not settled | 196 → 906 | 7,062 → 16,767 |
+| Places no longer dismissed, so back on the review list | 895 | 9,713 |
+
+- The 14 sampled on nest were all real uses.
+- **The first n8n run crashed, and its summary did not say so.** `import * as x` names a file, and a file has no
+  parent though its type says it has one. nest has no such case among the names checked. It is a test now.
+- Time on nest was 7.9 s and 7.5 s. On n8n the two runs were at different loads (326 s and 73 s), so they say
+  nothing about speed.
+- Not told apart: two declarations of one name on one line. Uses in type positions are still dismissed, by design.
+
 ### X-41 — Filters inside the ranking query, and names under three letters (D363, D364) — built
 A filter used to be applied to the first rows the ranker had cut to, so a rare kind of declaration was
 filtered down to nothing. It is now a condition of the ranking query itself. n8n, one index, median of 5,

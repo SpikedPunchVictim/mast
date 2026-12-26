@@ -102,10 +102,17 @@ export function registerSkillCommand(program: Command): void {
         }
 
         const dryRun = opts.dryRun === true;
-        for (const { target, changed } of installSkillInto(targets, skill, { dryRun })) {
+        const outcomes = installSkillInto(targets, skill, { dryRun });
+        for (const { target, changed, problem } of outcomes) {
+          if (problem !== undefined) {
+            process.stderr.write(`  ${'left as it is'.padEnd(13)} ${target.file}: ${problem}.\n`);
+            process.exitCode = 1;
+            continue;
+          }
           const verb = !changed ? 'unchanged' : dryRun ? 'would update' : 'updated';
           process.stdout.write(`  ${verb.padEnd(13)} ${target.file}  (${target.agent})\n`);
         }
+        if (outcomes.every((o) => o.problem !== undefined)) return;
         process.stdout.write(dryRun
           ? '\nDry run — nothing written. Re-run without --dry-run to apply.\n'
           : '\nThe block is marked; re-running after an upgrade replaces it rather than adding a second copy.\n');

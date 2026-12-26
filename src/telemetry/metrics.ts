@@ -22,6 +22,32 @@ export interface RecordToolCallOptions {
   readonly declexJson?: string;
 }
 
+const heldCalls = new WeakMap<Db, RecordToolCallOptions[]>();
+
+/** How long a one-shot command waits for a writer before its call goes uncounted. */
+const HELD_CALLS_WAIT_MS = 100;
+
+/**
+ * For a command that closes the database once it has its answer: the tools do
+ * not wait for their record, so it would be lost with the connection (D387).
+ */
+export function holdToolCalls(db: Db): void {
+  heldCalls.set(db, []);
+}
+
+/** Writes what {@link holdToolCalls} kept. A failure loses the record, never the answer. */
+export async function writeHeldToolCalls(db: Db): Promise<void> {
+  const held = heldCalls.get(db) ?? [];
+  heldCalls.delete(db);
+  if (held.length === 0) return;
+  try {
+    await sql`PRAGMA busy_timeout = ${sql.lit(HELD_CALLS_WAIT_MS)}`.execute(db);
+    for (const call of held) await recordToolCall(db, call);
+  } catch {
+    // As in a server, where the write is made in the background: the answer stands.
+  }
+}
+
 /**
  * Persist a single tool-call record to `metrics` and upsert the
  * `metrics_daily` roll-up row for today.
@@ -33,6 +59,11 @@ export async function recordToolCall(
   db: Db,
   options: RecordToolCallOptions,
 ): Promise<void> {
+  const held = heldCalls.get(db);
+  if (held !== undefined) {
+    held.push(options);
+    return;
+  }
   const now = Date.now() / 1000; // unix epoch seconds
   const day = new Date().toISOString().slice(0, 10); // 'YYYY-MM-DD'
 
@@ -94,50 +125,76 @@ export interface MetricsSummary {
   readonly efficiency_ratio: number;
 }
 
+interface CallTotals {
+  readonly tool_name: string;
+  readonly calls: number;
+  readonly tokens_returned_total: number;
+  readonly tokens_full_file_total: number;
+  readonly avg_duration_ms: number;
+}
+
+/** One row per tool, from totals of any number of days. */
+function summarise(totals: readonly CallTotals[]): MetricsSummary[] {
+  const byTool = new Map<string, CallTotals>();
+  for (const row of totals) {
+    const sum = byTool.get(row.tool_name);
+    const calls = row.calls + (sum?.calls ?? 0);
+    byTool.set(row.tool_name, {
+      tool_name: row.tool_name,
+      calls,
+      tokens_returned_total: row.tokens_returned_total + (sum?.tokens_returned_total ?? 0),
+      tokens_full_file_total: row.tokens_full_file_total + (sum?.tokens_full_file_total ?? 0),
+      avg_duration_ms: (row.avg_duration_ms * row.calls + (sum?.avg_duration_ms ?? 0) * (sum?.calls ?? 0)) / calls,
+    });
+  }
+  return [...byTool.values()]
+    .sort((x, y) => (x.tool_name < y.tool_name ? -1 : 1))
+    .map((row) => ({
+      ...row,
+      efficiency_ratio: row.tokens_full_file_total > 0 ? 1 - row.tokens_returned_total / row.tokens_full_file_total : 0,
+    }));
+}
+
 /**
- * Aggregate `metrics` rows within the given time window.
- *
- * @param db - open database
- * @param sinceMs - unix epoch milliseconds; rows older than this are excluded
- * @param toolName - when provided, restrict to one tool
+ * The calls since a moment, by tool, those `mast metrics --rollup` deleted the
+ * rows of included (D388). `metrics_daily` counts every call as it is made, so
+ * for a whole day it knows at least as much as the rows still kept. The day the
+ * window begins in is counted from the rows alone, as a total of it would take
+ * in calls from before the window.
  */
 export async function queryMetricsSummary(
   db: Db,
   sinceMs: number,
   toolName?: string,
 ): Promise<MetricsSummary[]> {
-  const sinceEpochSec = sinceMs / 1000;
-
-  let q = db
+  const since = Math.max(0, sinceMs);
+  const kept = await db
     .selectFrom('metrics')
     .select((eb) => [
+      sql<string>`date(call_timestamp, 'unixepoch')`.as('day'),
       'tool_name',
       eb.fn.count<number>('id').as('calls'),
       eb.fn.sum<number>('tokens_returned').as('tokens_returned_total'),
       eb.fn.sum<number>('tokens_full_file_upper_bound').as('tokens_full_file_total'),
       eb.fn.avg<number>('duration_ms').as('avg_duration_ms'),
     ])
-    .where('call_timestamp', '>=', sinceEpochSec)
-    .groupBy('tool_name')
-    .orderBy('tool_name', 'asc');
+    .where('call_timestamp', '>=', since / 1000)
+    .$if(toolName !== undefined, (q) => q.where('tool_name', '=', toolName ?? ''))
+    .groupBy(['day', 'tool_name'])
+    .execute();
+  const daily = await db
+    .selectFrom('metrics_daily')
+    .select(['day', 'tool_name', 'calls', 'tokens_returned_total', 'tokens_full_file_total', 'avg_duration_ms'])
+    .where('day', '>', new Date(since).toISOString().slice(0, 10))
+    .$if(toolName !== undefined, (q) => q.where('tool_name', '=', toolName ?? ''))
+    .execute();
 
-  if (toolName !== undefined) {
-    q = q.where('tool_name', '=', toolName);
+  const byDay = new Map(kept.map((row) => [`${row.day} ${row.tool_name}`, row]));
+  for (const row of daily) {
+    const key = `${row.day} ${row.tool_name}`;
+    if (row.calls > (byDay.get(key)?.calls ?? 0)) byDay.set(key, row);
   }
-
-  const rows = await q.execute();
-
-  return rows.map((r) => ({
-    tool_name:             r.tool_name,
-    calls:                 Number(r.calls),
-    tokens_returned_total: Number(r.tokens_returned_total),
-    tokens_full_file_total: Number(r.tokens_full_file_total),
-    avg_duration_ms:       Number(r.avg_duration_ms),
-    efficiency_ratio:
-      Number(r.tokens_full_file_total) > 0
-        ? 1 - Number(r.tokens_returned_total) / Number(r.tokens_full_file_total)
-        : 0,
-  }));
+  return summarise([...byDay.values()]);
 }
 
 // ---------------------------------------------------------------------------
@@ -179,8 +236,9 @@ export function computeDurationPercentiles(durationsMs: readonly number[]): Dura
 }
 
 export interface MetricsSummaryWithPercentiles extends MetricsSummary {
-  readonly p50_duration_ms: number;
-  readonly p95_duration_ms: number;
+  /** Null when every call counted has been rolled up: a daily total has no durations of its own. */
+  readonly p50_duration_ms: number | null;
+  readonly p95_duration_ms: number | null;
 }
 
 /**
@@ -221,17 +279,40 @@ export async function queryMetricsSummaryWithPercentiles(
   }
 
   return base.map((summary) => {
-    const { p50, p95 } = computeDurationPercentiles(durationsByTool.get(summary.tool_name) ?? []);
+    const durations = durationsByTool.get(summary.tool_name);
+    if (durations === undefined) return { ...summary, p50_duration_ms: null, p95_duration_ms: null };
+    const { p50, p95 } = computeDurationPercentiles(durations);
     return { ...summary, p50_duration_ms: p50, p95_duration_ms: p95 };
   });
 }
 
 /**
- * Aggregate `metrics` rows for a single session.
+ * When the first call that a summary could count was made, or null for none.
+ * A rolled-up day is known by its date only.
+ */
+export async function firstCallAt(db: Db, sessionId?: string): Promise<Date | null> {
+  const kept = await db
+    .selectFrom('metrics')
+    .select((eb) => eb.fn.min<number | null>('call_timestamp').as('at'))
+    .$if(sessionId !== undefined, (q) => q.where('session_id', '=', sessionId ?? ''))
+    .executeTakeFirst();
+  const day = sessionId === undefined
+    ? await db.selectFrom('metrics_daily').select((eb) => eb.fn.min<string | null>('day').as('at')).executeTakeFirst()
+    : undefined;
+  const times = [
+    ...(kept?.at != null ? [kept.at * 1000] : []),
+    ...(day?.at != null && (kept?.at == null || day.at < new Date(kept.at * 1000).toISOString().slice(0, 10)) ? [Date.parse(day.at)] : []),
+  ];
+  return times.length === 0 ? null : new Date(Math.min(...times));
+}
+
+/**
+ * Aggregate `metrics` rows for a single session, from a moment on if one is given.
  */
 export async function querySessionSummary(
   db: Db,
   sessionId: string,
+  sinceMs = 0,
 ): Promise<MetricsSummary[]> {
   const rows = await db
     .selectFrom('metrics')
@@ -243,21 +324,12 @@ export async function querySessionSummary(
       eb.fn.avg<number>('duration_ms').as('avg_duration_ms'),
     ])
     .where('session_id', '=', sessionId)
+    .where('call_timestamp', '>=', sinceMs / 1000)
     .groupBy('tool_name')
     .orderBy('tool_name', 'asc')
     .execute();
 
-  return rows.map((r) => ({
-    tool_name:             r.tool_name,
-    calls:                 Number(r.calls),
-    tokens_returned_total: Number(r.tokens_returned_total),
-    tokens_full_file_total: Number(r.tokens_full_file_total),
-    avg_duration_ms:       Number(r.avg_duration_ms),
-    efficiency_ratio:
-      Number(r.tokens_full_file_total) > 0
-        ? 1 - Number(r.tokens_returned_total) / Number(r.tokens_full_file_total)
-        : 0,
-  }));
+  return summarise(rows);
 }
 
 // ---------------------------------------------------------------------------

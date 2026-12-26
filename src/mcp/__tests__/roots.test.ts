@@ -45,7 +45,7 @@ describe('one server for every worktree of a repository', () => {
     others = createServedRoots((config) => openServedRoot(config, turns));
     const routed = createCaptureServer();
     const server: McpServer = routed.server;
-    registerRoutedTools(server, { home, homeConfig, others, turns: createTurns() });
+    registerRoutedTools(server, { home, homeConfig, others, turns: createTurns(), readSettings: () => resolveConfig({ projectRoot: main }) });
     tools = routed.tools;
   });
 
@@ -99,6 +99,40 @@ describe('one server for every worktree of a repository', () => {
     writeFiles(root, { 'src/c.ts': "import { target } from './a.js';\nexport function newCaller(): number { return target(); }\n" });
 
     expect(await ask('mast_callers', { symbol: 'target', root })).toContain('newCaller');
+  });
+
+  describe.each(['the main checkout', 'a worktree'])('a mast.config.json edited while the server runs, in %s (D374)', (which) => {
+    const root = (): string => (which === 'a worktree' ? worktree : main);
+    const callers = (): Promise<string> => ask('mast_callers', { symbol: 'target', ...(which === 'a worktree' ? { root: worktree } : {}) });
+    const configure = (settings: object): void => { writeFiles(root(), { 'mast.config.json': JSON.stringify(settings) }); };
+
+    it('leaves out what a new exclude pattern names, and takes it back when the pattern goes', async () => {
+      expect(await callers()).toContain('callsIt');
+
+      configure({ exclude_patterns: ['src/b.ts'] });
+      expect(await callers()).not.toContain('callsIt');
+
+      rmSync(join(root(), 'mast.config.json'));
+      expect(await callers()).toContain('callsIt');
+    });
+
+    it('applies to mast_reindex', async () => {
+      await callers();
+      configure({ file_extensions: ['.ts', '.md'], exclude_patterns: ['src/b.ts'] });
+
+      await ask('mast_reindex', which === 'a worktree' ? { root: worktree } : {});
+
+      expect(await callers()).not.toContain('callsIt');
+    });
+
+    it('says which file is wrong while it cannot be read, and answers again once it can', async () => {
+      await callers();
+      writeFiles(root(), { 'mast.config.json': '{"exclude_patterns": [' });
+      await expect(callers()).rejects.toThrow(/mast\.config\.json is not valid JSON/);
+
+      configure({});
+      expect(await callers()).toContain('callsIt');
+    });
   });
 
   it('indexes nothing in a checkout it was asked to serve as it is', async () => {

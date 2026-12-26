@@ -42,7 +42,7 @@ export function resolveHookConfigLight(
     stringArrayOf(readJsonObject(join(stateDir, 'config.json')), 'file_extensions') ??
     DEFAULT_FILE_EXTENSIONS;
 
-  return { stateDir, fileExtensions };
+  return { stateDir, fileExtensions: fileExtensions.map((ext) => (ext.startsWith('.') ? ext : `.${ext}`)) };
 }
 
 function readJsonObject(file: string): Record<string, unknown> | null {

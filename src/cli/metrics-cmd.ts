@@ -24,7 +24,7 @@ import {
 function parseSince(value: string): number {
   const match = /^(\d+)([dhm])$/.exec(value);
   if (match === null) {
-    throw new Error(`Invalid --since value "${value}". Expected format: 7d, 24h, 30m`);
+    throw new UserError(`--since takes a number and a unit, as in 7d, 24h or 30m, not "${value}"`);
   }
   const n = match[1]!;
   const unit = match[2]!;
@@ -32,9 +32,18 @@ function parseSince(value: string): number {
   return Number(n) * multipliers[unit]!;
 }
 
+/** A negative number of days would put the cut in the future and delete every row (D388). */
+function parseKeepDays(value: string | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!/^\d{1,5}$/.test(value)) throw new UserError(`--keep-days takes a whole number of days, not "${value}"`);
+  return Number(value);
+}
+
 // ---------------------------------------------------------------------------
 // Table printer — per-tool efficiency (with D6's p50/p95 duration columns)
 // ---------------------------------------------------------------------------
+
+const duration = (ms: number | null): string => (ms === null ? '-' : String(ms));
 
 function printTable(rows: readonly MetricsSummaryWithPercentiles[]): void {
   if (rows.length === 0) {
@@ -48,8 +57,8 @@ function printTable(rows: readonly MetricsSummaryWithPercentiles[]): void {
     Math.max(header[1]!.length, ...rows.map((r) => String(r.calls).length)),
     Math.max(header[2]!.length, ...rows.map((r) => String(r.tokens_returned_total).length)),
     Math.max(header[3]!.length, ...rows.map((r) => r.avg_duration_ms.toFixed(1).length)),
-    Math.max(header[4]!.length, ...rows.map((r) => String(r.p50_duration_ms).length)),
-    Math.max(header[5]!.length, ...rows.map((r) => String(r.p95_duration_ms).length)),
+    Math.max(header[4]!.length, ...rows.map((r) => duration(r.p50_duration_ms).length)),
+    Math.max(header[5]!.length, ...rows.map((r) => duration(r.p95_duration_ms).length)),
     header[6]!.length,
   ];
 
@@ -68,8 +77,8 @@ function printTable(rows: readonly MetricsSummaryWithPercentiles[]): void {
         String(r.calls),
         String(r.tokens_returned_total),
         r.avg_duration_ms.toFixed(1),
-        String(r.p50_duration_ms),
-        String(r.p95_duration_ms),
+        duration(r.p50_duration_ms),
+        duration(r.p95_duration_ms),
         `${(r.efficiency_ratio * 100).toFixed(1)}%`,
       ]) + '\n',
     );
@@ -182,13 +191,13 @@ export function registerMetricsCommand(program: Command): void {
 
       try {
         if (opts.rollup === true) {
-          const keepDays = opts.keepDays !== undefined ? Number(opts.keepDays) : 7;
+          const keepDays = parseKeepDays(opts.keepDays, 7);
           const deleted = await rollupMetrics(db, keepDays);
           process.stdout.write(`Rolled up ${deleted} raw metric rows (kept last ${keepDays} days).\n`);
         }
 
         if (opts.vacuum === true) {
-          const keepDays = opts.keepDays !== undefined ? Number(opts.keepDays) : 90;
+          const keepDays = parseKeepDays(opts.keepDays, 90);
           const deleted = await vacuumMetrics(db, keepDays);
           process.stdout.write(`Vacuumed ${deleted} daily roll-up rows (kept last ${keepDays} days).\n`);
         }

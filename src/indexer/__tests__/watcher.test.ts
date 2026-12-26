@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { resolveConfig } from '../../store/config.js';
 import {
-  WatchScheduler, shouldWatchPath, startWatchMode, findFilesInScope, isIgnoredPath, watchPathFilter,
+  WatchScheduler, shouldWatchPath, isFolderInScope, startWatchMode, findFilesInScope, isIgnoredPath, watchPathFilter,
   type WatchPathFilter, type WatchHandle, type StartWatchModeOptions,
   type FsWatcher, type ListedEntry, type ReconciliationInput,
 } from '../watcher.js';
@@ -267,6 +267,25 @@ describe('shouldWatchPath', () => {
     for (const name of ['tsconfig.json', 'tsconfig.base.json', 'packages/a/package.json', 'pnpm-workspace.yaml']) {
       expect(shouldWatchPath(filter, `/proj/${name}`)).toBe(true);
     }
+  });
+
+  it('accepts an extension with two dots', () => {
+    expect(shouldWatchPath({ ...filter, extensions: ['.d.ts'] }, '/proj/src/index.d.ts')).toBe(true);
+  });
+
+  describe('a path that may be a folder (D368)', () => {
+    it.each([
+      ['/proj/src/gone', true],
+      ['/proj/src/v1.2', true],
+      ['/proj/out.log', false],
+      ['/proj/node_modules/pkg', false],
+      ['/proj/.git/refs', false],
+      ['/proj/.mast/tmp', false],
+      ['/elsewhere/src', false],
+      ['/proj', false],
+    ])('%s, which is not on disk: %s', (path, isFolder) => {
+      expect(isFolderInScope(filter, path)).toBe(isFolder);
+    });
   });
 
   it('rejects unwatched extensions', () => {
@@ -689,6 +708,27 @@ describe('startWatchMode', () => {
     }, { timeout: 45_000, interval: 50 });
   }, 60_000);
 
+  /** A folder moved or renamed is one event, with none for the files in it (D368). */
+  it.each([
+    ['renamed', 'src/new'],
+    ['given a dotted name', 'src/v1.2'],
+    ['moved out of the project', '../moved-out'],
+  ])('asks for a run when a folder is %s', async (_label, to) => {
+    const project = join(dir, 'project');
+    mkdirSync(join(project, 'src', 'old'), { recursive: true });
+    writeFileSync(join(project, 'src', 'old', 'a.ts'), 'export const a = 1;\n');
+    dir = project;
+    const batches: string[][] = [];
+    await new Promise<void>((resolve) => {
+      start({ onReady: resolve, runBatch: async (paths) => { batches.push([...paths]); } });
+    });
+    batches.length = 0;
+
+    renameSync(join(project, 'src', 'old'), join(project, to));
+
+    await vi.waitFor(() => { expect(batches.length).toBeGreaterThan(0); }, { timeout: 45_000, interval: 50 });
+  }, 60_000);
+
   /**
    * The spelling hazard, pinned. A project root may be reached through a symbolic
    * link, and the backend reports the canonical path *whatever* it was subscribed
@@ -991,7 +1031,8 @@ describe('startWatchMode — the catch-up, when the backend reports what changed
   it('queues only what is in scope, whatever the backend reported', async () => {
     const fake = new FakeWatcher();
     // The backend reports every path its event source touched, directories and
-    // extensions included, and it is not asked to pre-filter: which of these mast
+    // other extensions included. A directory counts: it may be one renamed, whose
+    // files have no event of their own (D368). The backend reports all of it, and it is not asked to pre-filter: which of these mast
     // indexes is decided by the same rule the events go through.
     fake.changed = [
       join(dir, 'src', 'a.ts'),
@@ -1002,7 +1043,7 @@ describe('startWatchMode — the catch-up, when the backend reports what changed
 
     const batches = await batchesAfterReconcile(fake);
 
-    expect(batches.flat().map((p) => basename(p))).toEqual(['a.ts']);
+    expect(batches.flat().map((p) => basename(p))).toEqual(['a.ts', 'src']);
   });
 
   it('drops the state directory from it, so the catch-up cannot trigger itself', async () => {

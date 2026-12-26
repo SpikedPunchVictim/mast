@@ -68,6 +68,13 @@ export interface Chunk {
    */
   readonly params?: readonly ParamSignature[];
   /**
+   * On a `class_shell`: the decorators on the class and on its members, as
+   * written, without `@`. The outline leaves them out, and a decorator
+   * without parentheses has no edge, so without this no answer lists it
+   * (D395). Not stored: it goes into the chunk's identifiers.
+   */
+  readonly decorators?: readonly string[];
+  /**
    * On a class or an interface: the `Event<X>` members it declares, with the
    * type argument each hands its listener (R-22). Transient — see
    * `declaration_hash`.

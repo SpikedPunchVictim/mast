@@ -236,6 +236,32 @@ index no longer keeps a second copy of your source, and every `declare module` b
   were edited or `mast index` was run in full.
 - **A search no longer reports files as unindexed that it has just indexed (D334).** Until the round that
   wrote them had linked them too, `unindexed_files` still counted them.
+- **An edit of `mast.config.json` applies at the next question (D374).** A running server read it once and
+  removed from the index files a newer setting had added. With `--watch`, the first such edit ends watching.
+- **A setting deleted from `mast.config.json` goes back to its default (D375).** A saved copy in `.mast/config.json`
+  kept it in force. If that happened to you before 1.0.0, delete that file.
+- **Settings that cannot work are refused, in both files (D384, D385).** `file_extensions: ["ts"]` works, `"*.ts"` is an
+  error and no longer indexes nothing, and `mast init --exclude "**/*.{a,b}.ts"` is one pattern.
+- **`--watch` follows a folder that is renamed or moved (D368).** Answers named the old paths until another file changed.
+- **`mast metrics` counts what it left out (D387, D388).** Searches made from the command line are recorded, and days
+  rolled up with `--rollup` stay in the summary. `--keep-days` with a negative number deleted everything; it is an error now.
+- **Exit codes (D389, D391, D393).** `mast init` exits 1 when a file could not be indexed, `mast status --json` when there
+  is no index, and `mast setup` for a folder that does not exist, which it used to create.
+- **A damaged index file is named or repaired (D382).** A cut-short `file_manifest.json` made every reindex fail.
+- **Smaller ones.** `mast upgrade` puts `beta.10` after `beta.2` (D386). One unreadable Markdown file no longer fails a whole
+  `mast_outline` or `mast_section` call (D390). `mast docs spec | head` and a mistyped `--since` end without a stack trace
+  (D392). `mast_efficiency` follows `since_minutes` for a session too (D394).
+- **`mast skill --install` and `mast setup` leave a file they cannot change exactly (D376 to D378).** They
+  could delete your text after a damaged mast block, garble a file that is not UTF-8, and round a very
+  long number in a settings file, all reported as success. They now name the file, change nothing in it
+  and exit 1.
+- **`mast index --checker` no longer drops real uses or credits a neighbour (D369 to D371).** It judged only
+  the first call of a name in a function, and dismissed `<View />`, `f!()`, `map(f)`, `@dec` and
+  `extends Base` as "not a call site", so `mast_rename_impact` could say there was nothing to change. A
+  call of one declaration was also credited to a same-named one up to three lines away. Run
+  `mast index --checker` again to replace the results of an earlier run.
+- **A class with a decorator is listed for that decorator (D395).** `@Injectable` without parentheses, or a
+  decorator mast could not link, was in no answer to "who uses this?". The class is now a potential match.
 - **`mast index --checker` no longer hides a call it is unsure of (D332).** On a value of type `A | B`, a
   call of a method both declare was given to one class and dropped from the callers of the other. It now
   stays listed to review for both. Calls of an overloaded function are no longer dismissed either.

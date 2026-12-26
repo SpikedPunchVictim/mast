@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { randomUUID } from 'node:crypto';
@@ -186,6 +187,12 @@ export async function reindexAndRemeasure(
 
 export interface ServeOptions {
   readonly config: ResolvedConfig;
+  /**
+   * Resolves the settings again, as they are on disk now. Read for each question
+   * and each watched change, so an edit of `mast.config.json` needs no restart
+   * (D374). Default: the settings never change.
+   */
+  readonly readSettings?: () => ResolvedConfig;
   /** Skip the startup incremental reindex (not recommended). */
   readonly noStartupReindex?: boolean;
   /**
@@ -236,6 +243,21 @@ export function lostWriterLeaseMessage(watches: boolean): string {
   return watches
     ? '[mast] writer: lost the writer lease, stopped watching and waiting for it again'
     : '[mast] writer: lost the writer lease; this server does not watch, so it does not wait for it again';
+}
+
+/**
+ * Reads the settings before a watch batch, which stops the watching if they changed.
+ *
+ * Settings that cannot be read leave those in force for the batch: every question
+ * already reports the broken file, and a batch that fails three times is dropped,
+ * so once the file is put back the answers would miss the edits (D396).
+ */
+export function readSettingsForBatch(readSettings: () => unknown): void {
+  try {
+    readSettings();
+  } catch (err) {
+    process.stderr.write(`[mast] watch: going on with the settings in force: ${err instanceof Error ? err.message : String(err)}\n`);
+  }
 }
 
 /** What {@link releaseLeaseAfterStartupIfNotWatching} needs. */
@@ -347,16 +369,33 @@ export async function serve(options: ServeOptions): Promise<void> {
     ? null
     : createWorktreePreparer({ homeConfig: config, others, turns, onWarn: (message) => { process.stderr.write(`${message}\n`); } });
 
+  // Set once the settings differ from those this server started with. Its own
+  // index and watcher are then done: what they do would undo the new settings,
+  // and `others` serves this checkout from then on (D374).
+  let isRetired = false;
+  const readSettings = (): ResolvedConfig => {
+    const now = options.readSettings?.() ?? config;
+    if (!isRetired && !isDeepStrictEqual(now, config)) {
+      isRetired = true;
+      if (watchHandle !== null) {
+        process.stderr.write('[mast] watch: the settings changed, so watching stopped; each question now compares the files on disk with the index\n');
+        void stopWatcher();
+      }
+    }
+    return now;
+  };
+
   const server = createMastServer();
   registerRoutedTools(server, {
     home: {
       tools: capture.tools,
       beforeQuery: (reads) => sync === null ? Promise.resolve(true) : turns.awaited(() => sync.beforeQuery(reads)),
       prepare: () => sync?.prepare() ?? Promise.resolve(),
-      isOnDisk,
+      isOnDisk: () => !isRetired && isOnDisk(),
       close: () => Promise.resolve(),
     },
     homeConfig: config,
+    readSettings,
     others,
     turns,
   });
@@ -375,11 +414,13 @@ export async function serve(options: ServeOptions): Promise<void> {
   // Set once shutdown has begun, so a writer step that finishes late starts no watcher.
   let leaving = false;
   const startWatcher = (): void => {
-    if (options.watch === false || leaving || watchHandle !== null) return;
+    if (options.watch === false || leaving || isRetired || watchHandle !== null) return;
     try {
       watchHandle = startWatchMode({
         config,
         runBatch: async (paths) => {
+          readSettingsForBatch(readSettings);
+          if (isRetired) return;
           process.stderr.write(`[mast] watch: reindexing after ${paths.length} change(s)\n`);
           // Not primed: a burst of saves produces a burst of batches, and the
           // next `peekUnindexed` will schedule one measurement for all of them.

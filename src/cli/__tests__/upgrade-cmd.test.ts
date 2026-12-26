@@ -6,17 +6,20 @@ import { findInstalledArtifacts, NO_INSTALLED_ARTIFACTS, type InstalledArtifacts
 import { BEGIN_MARKER } from '../skill-install.js';
 import { readFileOrNull } from '../installed-artifacts.js';
 import {
-  detectInstallKind, upgradeCommandFor, compareVersions, buildUpgradeReport, fetchLatestFromNpm,
+  detectInstallKind, upgradeCommandFor, comparePackageVersions, buildUpgradeReport, fetchLatestFromNpm,
   type InstallKind, type UpgradeFacts, type RegistryResponse,
 } from '../upgrade-cmd.js';
 
-describe('compareVersions', () => {
+describe('comparePackageVersions', () => {
   it.each([
     ['0.1.0', '0.2.0', -1], ['0.2.0', '0.1.0', 1], ['0.1.0', '0.1.0', 0],
     ['0.9.0', '0.10.0', -1],   // string compare would get this backwards
     ['1.0.0', '1.0.0-rc.1', 1], // a prerelease is older than its release
+    ['1.0.0-beta.10', '1.0.0-beta.2', 1], ['1.0.0-beta.2', '1.0.0-beta.10', -1], ['1.0.0-beta.2', '1.0.0-beta.2', 0],
+    ['1.0.0-beta', '1.0.0-beta.1', -1], ['1.0.0-beta.1', '1.0.0-beta', 1], ['1.0.0-1', '1.0.0-beta', -1],
+    ['1.0.0-beta', '1.0.0-1', 1], ['1.0.0-alpha', '1.0.0-beta', -1],
   ])('%s vs %s', (a, b, expected) => {
-    expect(Math.sign(compareVersions(a, b))).toBe(expected);
+    expect(Math.sign(comparePackageVersions(a, b))).toBe(expected);
   });
 });
 

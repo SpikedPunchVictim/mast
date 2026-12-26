@@ -155,3 +155,18 @@ one edited file. With 0.7 s the first answer about a function just changed in a 
 often short, though it said so: 15 to 25 of 48 callers on VS Code. With 2 s it was whole in all four tries there
 and in all eight on n8n. Where more than a hundred files wait it is still short, and the wait is
 longer. A question with no file waiting is as before. Measured in X-26 of `EXPERIMENTS.md`.
+
+## Amended 2026-12-25, with the fixes of the second bug hunt
+
+**The settings are read again at each question (D374).** That is two small files, so nothing is kept to
+compare them by. When they differ from what the server started with, it stops using its own index
+connection and watcher and serves its checkout the way it serves a worktree, a path that already
+existed for an index deleted under a running server (D350). It does not go back if the settings do.
+Considered and not done: changing the settings inside the running parts, as six of them hold the
+config; and restarting the watcher with the new ones, as `--watch` then has a second way to start for
+an edit made a few times a year. A watching server that sees new settings therefore stops watching,
+says so, and compares the disk at each question, which is what it does without `--watch`.
+
+**The saved `config.json` holds only what nothing else does (D375).** It was a copy of every resolved
+setting, so one deleted from `mast.config.json` lived on there. Dropping the file was considered: it
+is the only place that keeps `mast init --extensions` and `--exclude`.

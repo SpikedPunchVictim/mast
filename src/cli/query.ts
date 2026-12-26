@@ -8,6 +8,7 @@ import { resolveConfig, type ResolvedConfig } from '../store/config.js';
 import { runIndex, BUILD_COMMIT_AFTER_MS, type IndexResult } from '../indexer/index.js';
 import { openDatabase } from '../graph/db.js';
 import { SqliteChunkStore } from '../store/sqliteChunkStore.js';
+import { holdToolCalls, writeHeldToolCalls } from '../telemetry/metrics.js';
 import type { AppContext } from '../mcp/context.js';
 import { registerAllTools } from '../mcp/register-tools.js';
 import { createCaptureServer } from '../mcp/capture-server.js';
@@ -173,6 +174,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
     // there is no long-lived MCP connection to key session-scoped telemetry
     // (mast_efficiency's "session" scope) to.
     const ctx: AppContext = { db, chunkStore, config, sessionId: randomUUID() };
+    holdToolCalls(db);
 
     const { server, tools } = createCaptureServer();
     registerAllTools(server, ctx);
@@ -198,6 +200,7 @@ export async function runQuery(toolName: string, jsonArgs: string, options: RunQ
     }
 
     const result = await tool.handler(validatedArgs);
+    await writeHeldToolCalls(db);
     return result.content[0].text;
   } finally {
     await db.destroy();

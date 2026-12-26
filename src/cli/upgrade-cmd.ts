@@ -6,6 +6,7 @@ import { CLI_VERSION, PACKAGE_NAME } from './version.js';
 import { homedir } from 'node:os';
 import { findInstalledArtifacts, readFileOrNull, type InstalledArtifacts } from './installed-artifacts.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION } from '../store/config.js';
+import { compareSchemaVersions } from '../store/index-stamp.js';
 
 /**
  * `mast upgrade` — checks and instructs. It deliberately does NOT perform the upgrade.
@@ -72,7 +73,7 @@ export interface UpgradeFacts {
 }
 
 /** Semver compare, prerelease-aware. Returns <0, 0, or >0. */
-export function compareVersions(a: string, b: string): number {
+export function comparePackageVersions(a: string, b: string): number {
   const split = (v: string): { nums: readonly number[]; pre: string } => {
     const [core = '', ...rest] = v.split('-');
     return { nums: core.split('.').map((n) => Number(n) || 0), pre: rest.join('-') };
@@ -86,7 +87,21 @@ export function compareVersions(a: string, b: string): number {
   if (x.pre === y.pre) return 0;
   if (x.pre === '') return 1;
   if (y.pre === '') return -1;
-  return x.pre < y.pre ? -1 : 1;
+  return comparePrereleases(x.pre.split('.'), y.pre.split('.'));
+}
+
+/** By semver's rule 11: part by part, numbers by value and before words, and the shorter first (D386). */
+function comparePrereleases(a: readonly string[], b: readonly string[]): number {
+  for (const [i, left] of a.entries()) {
+    const right = b[i];
+    if (right === undefined) return 1;
+    if (left === right) continue;
+    const isNumber = [left, right].map((part) => /^\d+$/.test(part));
+    if (isNumber[0] && isNumber[1]) return Number(left) - Number(right);
+    if (isNumber[0] !== isNumber[1]) return isNumber[0] ? -1 : 1;
+    return left < right ? -1 : 1;
+  }
+  return -1;
 }
 
 /**
@@ -131,7 +146,7 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
                  ? 'That is the registry failing at its end, not a problem on your machine and not one mast can work around. Try again later.'
                  : 'The registry refused the request. That is about the request or the caller rather than your network; try again later, and report it if it persists.',
              `When you do upgrade:  ${upgradeCommandFor(f.installKind, f.packageManager)}`, '');
-  } else if (compareVersions(f.current, f.latest.version) >= 0) {
+  } else if (comparePackageVersions(f.current, f.latest.version) >= 0) {
     out.push(`Up to date — ${f.latest.version} is the latest release.`, '');
   } else {
     out.push(`${f.current} → ${f.latest.version} available`, '',
@@ -142,7 +157,7 @@ export function buildUpgradeReport(f: UpgradeFacts): string {
   // The half npm cannot tell them. Only warn when there is an index to lose.
   // An index a newer mast built is never emptied by this one: index and serve
   // stop over it (D129), so it is not a rebuild to budget for (D235).
-  if (f.indexedSchema !== null && compareVersions(f.indexedSchema, f.currentSchema) > 0) {
+  if (f.indexedSchema !== null && compareSchemaVersions(f.indexedSchema, f.currentSchema) > 0) {
     out.push(
       `Your index was built under schema ${f.indexedSchema}; this build expects ${f.currentSchema}, so a newer mast built it.`,
       // D263: not every `mast query` tool stops; the ones that read no stored rows answer.

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
 import type { IndexReads } from '../store/index-stamp.js';
 import type { ResolvedConfig } from '../store/config.js';
@@ -35,10 +36,12 @@ interface Entry {
   /** The checkout once it is open. */
   opened: ServedRoot | null;
   readonly projectRoot: string;
+  /** The settings it was opened with. */
+  readonly config: ResolvedConfig;
   users: number;
   /** A question used it, so it stays open for the next one. */
   asked: boolean;
-  /** Its index file is gone, and another entry has its place. */
+  /** Its index file is gone or its settings changed, and another entry has its place. */
   replaced: boolean;
 }
 
@@ -75,7 +78,7 @@ export function createServedRoots(
 
   const openEntry = (key: string, config: ResolvedConfig, asked: boolean): Entry => {
     const root = (closing.get(key) ?? Promise.resolve()).then(() => open(config));
-    const entry: Entry = { root, opened: null, projectRoot: key, users: 0, asked, replaced: false };
+    const entry: Entry = { root, opened: null, projectRoot: key, config, users: 0, asked, replaced: false };
     root.then((opened) => { entry.opened = opened; }, () => undefined);
     return entry;
   };
@@ -84,7 +87,7 @@ export function createServedRoots(
     const key = config.resolved_project_root;
     const known = entries.get(key);
     // Closed once its last question has its answer; this one does not wait for that.
-    if (known?.opened?.isOnDisk() === false) {
+    if (known !== undefined && (known.opened?.isOnDisk() === false || !isDeepStrictEqual(known.config, config))) {
       entries.delete(key);
       if (known.users === 0) closeEntry(key, known);
       else known.replaced = true;

@@ -79,14 +79,19 @@ Every other config key (`file_extensions`, `exclude_patterns`, `include_dot_dirs
    resolution)
 4. Built-in defaults
 
-**Path keys are never taken from the persisted state config.** `<state_dir>/config.json`
-stores a full resolved config, including the ABSOLUTE `state_dir`/`project_root`/
-`resolved_state_dir`/`resolved_project_root` from whichever process last wrote it. The
-SDD pipeline mounts the same workspace volume at different container paths across runs,
-so an absolute path loaded back from a previous container could silently point the
-resolver at a path that doesn't exist (or belongs to an unrelated project) in the
-current one. Only the customisation keys are read from the persisted file; the four
-path keys always come from the current resolution.
+**What the saved file holds.** `<state_dir>/config.json` has the customisation keys that nothing else
+supplies: those given to `mast init`, and any edited into it. A value equal to the default or to the
+one in `mast.config.json` is left out, so a key deleted from `mast.config.json` goes back to its
+default (D375). No path is saved, and one an older mast saved is not read: the same volume may be
+mounted elsewhere.
+
+**Values are checked in both files** and in `--extensions`. One of the wrong type, a `chunk_split_threshold`
+below 1 or an extension with a wildcard is refused with the file and the key named (D384). `ts` is read as `.ts`.
+
+**A running server follows the settings** (D374). It resolves them again for each question and each
+watched change. Once they differ from those it started with, the server's own index and watcher are
+retired for good, and the checkout is served as a worktree is, with the settings as they are then.
+While `mast.config.json` cannot be read, a question gets the error and no answer.
 
 ### 4.1 `mast.config.json`
 
@@ -195,8 +200,7 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 
 ```
 <state_dir>/
-├── config.json              # Resolved active config (written at init/serve; read back
-                             # on every resolution — §4, F9)
+├── config.json              # Settings given to `mast init` or edited here (§4)
 ├── index.json               # Index metadata: last_indexed, file_count, schema_version
 ├── file_manifest.json       # {path: mtime} snapshot from last index run
 ├── run.lock                 # Held for one whole index run, so that no two work here in turns (§7.6)
@@ -1018,7 +1022,7 @@ Options:
 ```
 
 `--extensions` and `--exclude` are honoured (F9, Stage 3.5): each is a comma-separated
-list, trimmed and with empty entries dropped; `--extensions` additionally normalizes
+list, trimmed and with empty entries dropped, where a comma inside braces belongs to the pattern (D385); `--extensions` additionally normalizes
 bare names to leading-dot form (`py` and `.py` are both accepted). They take priority
 over `mast.config.json` and any previously-persisted `<state_dir>/config.json` — see §4
 for the full priority chain.
@@ -1027,7 +1031,7 @@ Creates `<state_dir>/`, writes `config.json`, runs a full index. A `path` that i
 directory is refused before anything is written (`mast index` does the same), and a
 config mast rejects is printed by every command as one line, `mast: <message>`, exit 1. On every subsequent
 `mast init`/`mast index`/`mast serve`/`mast status`/`mast query`/`mast metrics` call
-against the same state directory, the customisation keys in `config.json` are read back
+against the same state directory, the keys in `config.json` are read back
 and applied unless a higher-priority source (CLI flags, `mast.config.json`) overrides
 them (§4).
 
@@ -2471,8 +2475,8 @@ falling back to full-file `Read` instead of `mast_search`).
 
 - `scope: "session"` aggregates only this `mast serve` session's calls. `scope: "global"`
   aggregates the persistent metrics table on the shared volume (see §14).
-- `since_minutes` bounds the window for `scope: "global"`. Ignored when `scope` is
-  `"session"`. Defaults to 60.
+- `since_minutes` bounds the window for either scope. Without it every recorded call counts and
+  `window_started_at` is the time of the first (D394).
 
 **Output:** `EfficiencyResult`
 ```json
@@ -2920,7 +2924,8 @@ the identifier match still lands in `identifier_fts` and surfaces as
 `potential_matches`):**
 
 - **A decorator with no parentheses.** `@Injectable` is applied but is not written as a
-  call, and no edge is stored for it. Nor is one stored for a decorator that is a constant
+  call, and no edge is stored for it. The class it is on, or in, is a potential match: the
+  names of its decorators are among the class's identifiers (D395). Nor is one stored for a decorator that is a constant
   holding a function (`export const Get = RouteFactory('get')`): a top-level constant
   that is not a function has no symbol. When a type of the same name is declared beside
   the constant, the edge goes to the type's row, as for any call of such a name (see
@@ -4024,13 +4029,24 @@ the `--checker` flag.
   resolution — without it, resolution collapses from ~38% to ~2% (spike
   finding; an import binding otherwise resolves to itself, not its target).
 - **False-green gate:** a checker edge is written ONLY when the resolved
-  declaration's `(file, line)` matches the queried symbol's own recorded
-  `(file, line)` (±3 lines, for decorator/JSDoc/overload offsets). A same-name
+  declaration is the queried one: the same file, and the queried symbol's
+  recorded line within the lines from the declaration's start to its name. A
+  same-named declaration a line or two away is another one (D369). Two of one
+  name on the same line are not told apart. A same-name
   collision (two unrelated declarations sharing a method name, an
   interface-typed receiver with multiple implementors, a shadowed import)
   resolves to a DIFFERENT declaration and is classified `resolves_to_different`
   — never written as a `checker` edge. A wrong "verified" edge is worse than no
   edge (adversarial fixtures: `src/graph/__tests__/checker-resolver.test.ts`).
+- **Every use in a candidate is judged, not the first (D370).** One use that
+  resolves to the queried declaration is enough for an edge. A candidate is
+  dismissed only when each of its uses is of another declaration, or when the
+  name is not used in it at all; one unresolved use keeps it to review.
+- **A use is any place the name stands for the value (D371).** A call through
+  `!`, parentheses, a cast or `(0, f)()`, a tagged template, `new`, `<View />`
+  and `@dec` are calls. `map(f)`, `{ f }`, `extends Base` and
+  `x instanceof Base` are uses that are not calls: they write no edge and stay
+  potential matches, since a rename has to change them.
 - **The caller is the declaration the call is written in.** A candidate is a
   chunk the name occurs in or near, and a chunk's stored text runs
   `context_lines` past its declaration. A call is looked for on the
@@ -4044,12 +4060,8 @@ the `--checker` flag.
   below the decorator: found by its line, since a getter and a setter, or a
   static and an instance method, share a name. When the class has no member
   there (the decorator is in a class nested in it) no edge is written (D157).
-  The pass finds such a decorator only when the class is a potential match
-  for the name for another reason, as when a member has the decorator's name
-  in another case (`@BeforeInsert() beforeInsert()`); it reads one call per
-  candidate, the first. A decorator written before `export` is above the
-  class's own lines and is not found. The resolver (§10.3.1) is what reads
-  decorators; the pass only has to not misplace the ones it meets.
+  A decorator on the class itself is the class's use, also when it is
+  written on a line above `export class`.
 - **`new X()` is stored as rule 9 of §10.3.1 stores it:** on `X.constructor`
   when the class declares one, on the class otherwise (D155).
 
@@ -4059,7 +4071,7 @@ the `--checker` flag.
 |---|---|
 | Resolves to the queried declaration | A `POTENTIAL_CALL` edge is written with `resolution: 'checker'` — joins `verified_callers` exactly like a heuristic edge, and dedupes with one on the same `(from_id, to_id, edge_type)` triple. |
 | Resolves to a DIFFERENT declaration | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_different_declaration`. |
-| Not a call site (comment, string, type position) | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_non_call_site`. This residue was 30–44% of the sampled potential pool in the Stage 1.1 spike — classifying it away is itself a major token win, independent of edge upgrades. |
+| Not a use of the value (comment, string, type position, another name's declaration) | Recorded in `checker_verdicts`; drops out of `potential_matches` and is counted in `summary.checker_classified_non_call_site`. This residue was 30–44% of the sampled potential pool in the Stage 1.1 spike — classifying it away is itself a major token win, independent of edge upgrades. |
 | Unresolvable (dynamic dispatch, DI lookup, etc.) | No edge, no verdict — stays a genuine `potential_match`, exactly as before `--checker` ran. |
 
 **What stays potential — the checker pass does not close every gap:**
@@ -4832,10 +4844,10 @@ in-window targets, are both answerable from it without re-instrumenting.
 A 5K-file repo with ~50 tool calls per task × ~30 tasks per day produces ~1,500
 metrics rows per day. The table needs rotation to keep `SUM()` queries fast.
 
-- `mast metrics --rollup` (run weekly via a cron-style hook, or manually): aggregates
-  rows older than 30 days into the `metrics_daily` table, then deletes the raw rows.
-- `mast metrics --vacuum`: runs `VACUUM` on `graph.db` after a rollup to reclaim
-  space.
+- `mast metrics --rollup` (run weekly via a cron-style hook, or manually): rolls up
+  rows older than `--keep-days` (default 7). `metrics_daily` counts every call as it is made, so only
+  the raw rows are deleted, and the summaries read those days from it (D388).
+- `mast metrics --vacuum`: deletes daily totals older than `--keep-days` (default 90).
 - The rollup is non-destructive at the daily level: 90-day or 1-year historical
   analysis still works against `metrics_daily`.
 
@@ -4916,7 +4928,8 @@ ascending, take the value at rank `ceil(P/100 * N)`, no interpolation) computed 
 over the window's raw `duration_ms` values — `--by-tool`'s existing `Avg ms` column
 alone hides tail latency (this is the column that would have caught F8's 28 s
 outlier). `--json` emits the same rows as an array, each carrying
-`p50_duration_ms`/`p95_duration_ms` alongside the existing `avg_duration_ms`.
+`p50_duration_ms`/`p95_duration_ms` alongside the existing `avg_duration_ms`. Both are null (`-` in
+the table) for a tool whose raw rows have all been rolled up.
 
 Sample output (`mast metrics --locks`):
 

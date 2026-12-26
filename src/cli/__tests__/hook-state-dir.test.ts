@@ -47,7 +47,8 @@ describe('resolveHookConfigLight agrees with resolveConfig', () => {
     ['mast.config.json sets them', { file_extensions: ['.ts', '.mjs'] }, undefined],
     ['persisted state config sets them', undefined, { file_extensions: ['.ts', '.mjs', '.cjs'] }],
     ['both: mast.config.json wins', { file_extensions: ['.ts'] }, { file_extensions: ['.mjs'] }],
-    ['persisted value of the wrong shape is dropped', undefined, { file_extensions: 'mjs' }],
+    ['written without the dot', { file_extensions: ['ts', '.mjs'] }, undefined],
+    ['persisted without the dot', undefined, { file_extensions: ['mjs'] }],
     ['persisted under a custom state_dir', { state_dir: 'cfgdir' }, { file_extensions: ['.mjs'] }],
   ])('file extensions: %s', (_name, configJson, stateJson) => {
     const root = project(configJson);

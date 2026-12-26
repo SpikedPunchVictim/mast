@@ -540,7 +540,7 @@ describe('NativeTsProjects.classify — a call outside the candidate\'s own line
       queriedLine: 1,
     });
 
-    expect(result).toMatchObject({ kind: 'resolves_to_queried', callLine: 3 });
+    expect(result).toMatchObject({ kind: 'resolves_to_queried', calls: [{ callLine: 3 }] });
     handle.dispose();
   });
 });
@@ -632,7 +632,7 @@ describe('runCheckerPass — orchestration (fake resolver)', () => {
     const fakeResolver = new FakeTsProjectResolver(
       discovery,
       new Map<string, CallSiteClassification>([
-        ['caller.ts::multiply', { kind: 'resolves_to_queried', callLine: 2, context: 'multiply(1, 2);' }],
+        ['caller.ts::multiply', { kind: 'resolves_to_queried', calls: [{ callLine: 2, context: 'multiply(1, 2);' }] }],
         ['caller.ts::subtract', { kind: 'non_call_site' }],
       ]),
     );
@@ -669,7 +669,7 @@ describe('runCheckerPass — orchestration (fake resolver)', () => {
       skipped: [],
     };
     const classifications = new Map<string, CallSiteClassification>([
-      ['caller.ts::multiply', { kind: 'resolves_to_queried', callLine: 2, context: 'multiply(1, 2);' }],
+      ['caller.ts::multiply', { kind: 'resolves_to_queried', calls: [{ callLine: 2, context: 'multiply(1, 2);' }] }],
       ['caller.ts::subtract', { kind: 'non_call_site' }],
     ]);
     const first = await runCheckerPass(db, chunkStore, config, { resolver: new FakeTsProjectResolver(discovery, classifications) });
@@ -775,7 +775,7 @@ describe('runCheckerPass — the caller is the innermost declaration around the 
     const fakeResolver = new FakeTsProjectResolver(
       { projects: [project(tmpDir, ['math.ts', 'oneline.ts'])], skipped: [] },
       new Map<string, CallSiteClassification>([
-        ['oneline.ts::multiply', { kind: 'resolves_to_queried', callLine: 1, context: 'multiply(1, 2);' }],
+        ['oneline.ts::multiply', { kind: 'resolves_to_queried', calls: [{ callLine: 1, context: 'multiply(1, 2);' }] }],
       ]),
     );
     const freshDb = openDatabase(config.resolved_state_dir);
@@ -794,7 +794,7 @@ describe('runCheckerPass — the caller is the innermost declaration around the 
     const fakeResolver = new FakeTsProjectResolver(
       { projects: [project(tmpDir, ['math.ts', 'service.ts'])], skipped: [] },
       new Map<string, CallSiteClassification>([
-        ['service.ts::multiply', { kind: 'resolves_to_queried', callLine: 4, context: 'multiply(1, 2);' }],
+        ['service.ts::multiply', { kind: 'resolves_to_queried', calls: [{ callLine: 4, context: 'multiply(1, 2);' }] }],
       ]),
     );
 
@@ -882,17 +882,17 @@ describe('a decorator on a member is that member\'s call', () => {
   }
 
   it('classify gives the line of the method a decorator is on', () => {
-    expect(classify('entity.ts', 2, 5)).toEqual({ kind: 'resolves_to_queried', callLine: 3, context: '@Before()', decoratedMemberLine: 4 });
+    expect(classify('entity.ts', 2, 5)).toEqual({ kind: 'resolves_to_queried', calls: [{ callLine: 3, context: '@Before()', decoratedMemberLine: 4 }] });
   });
 
   it('classify gives the constructor\'s line for a decorator on its parameter', () => {
-    expect(classify('others.ts', 8, 10)).toMatchObject({ kind: 'resolves_to_queried', callLine: 9, decoratedMemberLine: 9 });
+    expect(classify('others.ts', 8, 10)).toMatchObject({ kind: 'resolves_to_queried', calls: [{ callLine: 9, decoratedMemberLine: 9 }] });
   });
 
   it('classify gives no member line for a decorator on a class or on a field', () => {
     expect([classify('others.ts', 2, 3), classify('others.ts', 4, 7)]).toEqual([
-      { kind: 'resolves_to_queried', callLine: 2, context: '@lib.Before()' },
-      { kind: 'resolves_to_queried', callLine: 5, context: '@lib.Before()' },
+      { kind: 'resolves_to_queried', calls: [{ callLine: 2, context: '@lib.Before()' }] },
+      { kind: 'resolves_to_queried', calls: [{ callLine: 5, context: '@lib.Before()' }] },
     ]);
   });
 
@@ -901,10 +901,9 @@ describe('a decorator on a member is that member\'s call', () => {
 
     const [before] = await querySymbolByName(db, 'Before', 'lib.ts');
     const callers = await queryVerifiedCallers(db, [before!.id], false);
-    // `OnClass` is not found: its decorator is on the line above the class's
-    // own lines, and the name comes through a namespace import.
     expect(callers.map((c) => `${c.file_path} ${c.caller_symbol}`).sort()).toEqual([
       'entity.ts Entity.before',
+      'others.ts OnClass',
       'others.ts OnField',
       'others.ts OnParameter.constructor',
     ]);
@@ -914,7 +913,7 @@ describe('a decorator on a member is that member\'s call', () => {
     const fakeResolver = new FakeTsProjectResolver(
       { projects: [project(tmpDir, ['lib.ts', 'entity.ts'])], skipped: [] },
       new Map<string, CallSiteClassification>([
-        ['entity.ts::Before', { kind: 'resolves_to_queried', callLine: 3, context: '@Before()', decoratedMemberLine: 99 }],
+        ['entity.ts::Before', { kind: 'resolves_to_queried', calls: [{ callLine: 3, context: '@Before()', decoratedMemberLine: 99 }] }],
       ]),
     );
 
@@ -1086,8 +1085,8 @@ describe('runCheckerPass — `new X()` is a call of the constructor X declares (
     const fakeResolver = new FakeTsProjectResolver(
       { projects: [project(tmpDir, ['widgets.ts', 'caller.ts'])], skipped: [] },
       new Map<string, CallSiteClassification>([
-        ['caller.ts::Widget', { kind: 'resolves_to_queried', callLine: 2, context: 'new Widget();' }],
-        ['caller.ts::Plain', { kind: 'resolves_to_queried', callLine: 3, context: 'new Plain();' }],
+        ['caller.ts::Widget', { kind: 'resolves_to_queried', calls: [{ callLine: 2, context: 'new Widget();' }] }],
+        ['caller.ts::Plain', { kind: 'resolves_to_queried', calls: [{ callLine: 3, context: 'new Plain();' }] }],
       ]),
     );
     await runCheckerPass(db, chunkStore, config, { resolver: fakeResolver });
@@ -1229,7 +1228,7 @@ describe('checker results — removed when any file is written again (D150, D151
       const fakeResolver = new FakeTsProjectResolver(
         { projects: [project(tmpDir, ['math.ts', 'caller.ts', 'third.ts'])], skipped: [] },
         new Map<string, CallSiteClassification>([
-          ['caller.ts::multiply', { kind: 'resolves_to_queried', callLine: 2, context: 'multiply(1, 2);' }],
+          ['caller.ts::multiply', { kind: 'resolves_to_queried', calls: [{ callLine: 2, context: 'multiply(1, 2);' }] }],
         ]),
         () => duringThePass(db),
       );

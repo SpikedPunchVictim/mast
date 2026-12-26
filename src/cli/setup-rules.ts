@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BEGIN_MARKER, END_MARKER, spliceSkillBlock } from './skill-install.js';
+import { findSkillBlock, spliceSkillBlock } from './skill-install.js';
 
 /**
  * The static channel of `mast setup` (ADR 017 sections 2 and 6): rules files that carry the
@@ -48,26 +48,24 @@ export function planOwnedFile(existing: string | null, wanted: string, remove: b
   return { state: 'outdated', changed: true, next: wanted };
 }
 
-const hasBlock = (text: string): boolean => {
-  const begin = text.indexOf(BEGIN_MARKER);
-  return begin !== -1 && text.indexOf(END_MARKER) > begin;
-};
-
-function withoutBlock(text: string): string {
-  const begin = text.indexOf(BEGIN_MARKER);
-  const before = text.slice(0, begin).trimEnd();
+function withoutBlock(text: string, block: { readonly start: number; readonly end: number }): string {
+  const before = text.slice(0, block.start).trimEnd();
   // Only blank lines are dropped after the block: leading spaces on the next line are content.
-  const after = text.slice(text.indexOf(END_MARKER) + END_MARKER.length).replace(/^(?:[ \t]*\r?\n)+/, '');
+  const after = text.slice(block.end).replace(/^(?:[ \t]*\r?\n)+/, '');
   if (before === '') return after;
   return after === '' ? `${before}\n` : `${before}\n\n${after}`;
 }
 
-/** The marked block inside a file mast does not own (Zed's rules file). */
+/**
+ * The marked block inside a file mast does not own (Zed's rules file).
+ *
+ * @throws Error when the block's markers are damaged, see {@link findSkillBlock}.
+ */
 export function planMarkedBlock(existing: string, skillText: string, remove: boolean): TextPlan {
-  const present = hasBlock(existing);
-  if (remove) return { state: 'current', changed: present, next: present ? withoutBlock(existing) : existing };
+  const block = findSkillBlock(existing);
+  if (remove) return { state: 'current', changed: block !== null, next: block === null ? existing : withoutBlock(existing, block) };
   const next = spliceSkillBlock(existing, skillText);
-  if (!present) return { state: 'missing', changed: true, next };
+  if (block === null) return { state: 'missing', changed: true, next };
   return next === existing ? { state: 'current', changed: false, next } : { state: 'outdated', changed: true, next };
 }
 

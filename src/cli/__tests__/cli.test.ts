@@ -13,7 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { resolveConfig, writeStateConfig, loadStateConfig, CURRENT_SCHEMA_VERSION } from '../../store/config.js';
+import { recordToolCall } from '../../telemetry/metrics.js';
+import { resolveConfig, writeStateConfig, CURRENT_SCHEMA_VERSION } from '../../store/config.js';
 import { initLockMarkers, acquireLock, withLock } from '../../store/lock.js';
 import { runIndex, loadIndexMeta, freshnessCause } from '../../indexer/index.js';
 import type { IndexFreshness } from '../../indexer/freshness.js';
@@ -667,11 +668,11 @@ describe('mast query — dispatch/serialization parity', () => {
         } as unknown as McpServer;
         registerAllTools(captureServer, ctx);
 
-        // scope: 'global' with no since_minutes is timing-safe here — neither
-        // call path writes a metrics row for mast_efficiency itself
-        // (efficiency.ts never calls recordToolCall), and window_started_at
-        // for that combination is the fixed epoch constant, not wall-clock
-        // time, so no normalization is even needed for this one.
+        // Timing-safe: `mast_efficiency` records no call of its own, and without
+        // since_minutes the window starts at the first call, which is this one.
+        await recordToolCall(db, {
+          toolName: 'mast_search', tokensReturned: 1, tokensFullFileBound: 2, durationMs: 1, sessionId: 's', status: 'ok',
+        });
         const args = { scope: 'global' as const };
         const cliText = await runQuery('mast_efficiency', JSON.stringify(args), { path: isolatedDir });
         const expectedHandler = handlers.get('mast_efficiency');
@@ -763,6 +764,10 @@ describe('mast init — --extensions/--exclude flag parsing (F9)', () => {
     expect(parseExcludeFlag(' a , ,b ')).toEqual(['a', 'b']);
   });
 
+  it('keeps a brace pattern whole (D385)', () => {
+    expect(parseExcludeFlag('**/*.{gen,snap}.ts,dist/**')).toEqual(['**/*.{gen,snap}.ts', 'dist/**']);
+  });
+
   it('returns undefined when the flag is absent — flag absence keeps resolveConfig behavior byte-identical', () => {
     expect(parseExtensionsFlag(undefined)).toBeUndefined();
     expect(parseExcludeFlag(undefined)).toBeUndefined();
@@ -830,9 +835,9 @@ describe('mast init — --extensions/--exclude end-to-end (F9, M3 repro inverted
     // The regression this proves: before F9, bootstrapState's writeStateConfig
     // call persisted a FRESH default resolution over the customization every
     // time `mast serve` started, silently discarding `--extensions`/`--exclude`.
-    const persisted = loadStateConfig(config.resolved_state_dir);
-    expect(persisted?.file_extensions).toEqual(['.js']);
-    expect(persisted?.exclude_patterns).toEqual(['**/skipme.js']);
+    const persisted = resolveConfig({ projectRoot: tmpDir, stateDirOverride: config.resolved_state_dir });
+    expect(persisted.file_extensions).toEqual(['.js']);
+    expect(persisted.exclude_patterns).toEqual(['**/skipme.js']);
   });
 });
 

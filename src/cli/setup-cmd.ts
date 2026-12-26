@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,8 @@ import { mcpFilePath, planMcpFile } from './setup-mcp.js';
 import { runCursorRules, runStaticSetup, STATIC_HARNESSES } from './setup-static.js';
 import { detectInstallKind, type InstallKind } from './upgrade-cmd.js';
 import { CLI_VERSION, PACKAGE_NAME } from './version.js';
+import { numberNotKept, readTextToChange } from './text-file.js';
+import { assertProjectRootIsDirectory } from '../store/config.js';
 
 /**
  * `mast setup <harness>` writes hook configuration and, for harnesses with a rules file
@@ -57,8 +59,16 @@ export interface SetupIo {
   err(line: string): void;
 }
 
-/** Re-emits `value` in the file's own indentation, line endings and trailing-newline state. */
+/**
+ * Re-emits `value` in the file's own indentation, line endings and trailing-newline state.
+ *
+ * @throws Error when `previous` holds a number that would be written back as another one.
+ */
 function serialize(value: object, previous: string | null): string {
+  const lost = previous === null ? null : numberNotKept(previous);
+  if (lost !== null) {
+    throw new Error(`the file was left unchanged, because it holds the number ${lost}, which would be written back as ${Number(lost)}. Add mast's entry by hand`);
+  }
   const indent = previous === null ? '  ' : (/^([ \t]+)\S/m.exec(previous)?.[1] ?? '  ');
   const trailingNewline = previous === null || previous.endsWith('\n');
   let text = JSON.stringify(value, null, indent) + (trailingNewline ? '\n' : '');
@@ -277,7 +287,7 @@ function runHookSetup(harness: Harness, opts: SetupOptions, env: SetupEnv, io: S
 
 export function createNodeSetupIo(): SetupIo {
   return {
-    readFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+    readFile: (path) => (existsSync(path) ? readTextToChange(path) : null),
     writeFileAtomic: (path, content) => {
       // Resolve a symlinked settings file first, or the rename would replace the link
       // (a dotfiles checkout, say) with a regular file.
@@ -307,6 +317,8 @@ export function registerSetupCommand(program: Command): void {
     .option('--dry-run', 'Print the file that would be written, and write nothing')
     .action((harness: string, path: string | undefined, opts: { global?: boolean; check?: boolean; remove?: boolean; dryRun?: boolean }) => {
       const projectRoot = resolve(path ?? '.');
+      // Writing the first file would make the folder of a mistyped path (D391).
+      assertProjectRootIsDirectory({ resolved_project_root: projectRoot });
       const moduleDir = dirname(fileURLToPath(import.meta.url));
       // The home directory is resolved here, at the edge, and nowhere below.
       process.exitCode = runSetup(

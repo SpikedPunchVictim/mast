@@ -94,7 +94,7 @@ function versionParts(version: string): readonly number[] {
 }
 
 /** Negative when `a` is the older version, 0 when they are the same. */
-export function compareVersions(a: string, b: string): number {
+export function compareSchemaVersions(a: string, b: string): number {
   const left = versionParts(a);
   const right = versionParts(b);
   for (let i = 0; i < 3; i++) {
@@ -135,7 +135,7 @@ export function readIndexStamp(stateDir: string): IndexStamp {
     ...(awaiting_first_run === true ? { awaiting_first_run } : {}),
     ...(awaiting_links === true ? { awaiting_links } : {}),
   };
-  const order = compareVersions(schema_version, CURRENT_SCHEMA_VERSION);
+  const order = compareSchemaVersions(schema_version, CURRENT_SCHEMA_VERSION);
   if (order === 0) return { kind: 'current', meta };
   return { kind: order < 0 ? 'older' : 'newer', meta };
 }

@@ -154,6 +154,8 @@ export function registerStatusCommand(program: Command): void {
       json?: boolean;
     }) => {
       const status = await buildStatus({ path: projectPath, stateDir: opts.stateDir });
+      // Not a crash, and a script that reads only the exit code has to see it.
+      if (!status.initialised) process.exitCode = 1;
 
       if (opts.json) {
         process.stdout.write(JSON.stringify(status, null, 2) + '\n');
@@ -171,7 +173,6 @@ export function registerStatusCommand(program: Command): void {
           'A custom --state-dir is not remembered between runs; set `state_dir` in',
           'mast.config.json or export MAST_STATE_DIR to make it stick.',
         ].join('\n') + '\n');
-        process.exitCode = 1;
         return;
       }
 

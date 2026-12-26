@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import { compareVersions } from './upgrade-cmd.js';
+import { comparePackageVersions } from './upgrade-cmd.js';
 
 /**
  * The `mast` server in a repository's `.mcp.json`, which Claude Code reads in every
@@ -74,7 +74,7 @@ export function planMcpFile(existing: unknown, version: string, remove: boolean)
   }
   if (pinned === null) return { ok: true, next, status: 'kept' };
   // Never back: a teammate with an older mast must not take everyone else's down with it.
-  if (compareVersions(pinned, version) >= 0) return { ok: true, next, status: 'current' };
+  if (comparePackageVersions(pinned, version) >= 0) return { ok: true, next, status: 'current' };
   const known = serverShape.parse(server);
   next.mcpServers = {
     ...next.mcpServers,

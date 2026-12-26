@@ -125,7 +125,7 @@ export class TypeScriptExtractor implements LanguageExtractor {
     }
 
     const identifierRows: IdentifierRow[] = chunks.flatMap((chunk) => {
-      const base = extractIdentifiers(chunk.content);
+      const base = extractIdentifiers([chunk.content, ...(chunk.decorators ?? [])].join(' '));
       // Declaration self-discoverability: a method chunk's own qualified
       // name (constructor/getter/setter forms are already qualified, since
       // `symbol_name` is always `${className}.${methodName}` for chunk_type
@@ -439,6 +439,7 @@ function emitChunksForNode(
         body_hash: bodyNode !== null ? classShellBodyHashOf(bodyNode, src) : sha256(''),
         ...classFieldsOf(bodyNode, className !== null && isMergedWithNamespace(node, className), language === 'javascript'),
         ...(shellEvents.length === 0 ? {} : { events: shellEvents }),
+        decorators: decoratorNamesOf(node, bodyNode),
       });
 
       // Method chunks
@@ -2273,6 +2274,24 @@ function emitClassEdges(
 
 function decoratorsOf(node: SyntaxNode): SyntaxNode[] {
   return nodeNamedChildren(node).filter((child) => nodeType(child) === 'decorator');
+}
+
+/**
+ * What the decorators on a class, its members and their parameters name. Of
+ * `@a.b(c)` it is `a.b`: the arguments are not the decorator.
+ */
+function decoratorNamesOf(classNode: SyntaxNode, body: SyntaxNode | null): string[] {
+  const members = body === null ? [] : nodeNamedChildren(body);
+  const parameters = members.flatMap((member) => {
+    const list = member.childForFieldName('parameters');
+    return list === null ? [] : nodeNamedChildren(list);
+  });
+  const exported = classNode.parent !== null && nodeType(classNode.parent) === 'export_statement' ? [classNode.parent] : [];
+  return [...exported, classNode, ...(body === null ? [] : [body]), ...members, ...parameters].flatMap(decoratorsOf).flatMap((decorator) => {
+    const [named] = nodeNamedChildren(decorator);
+    if (named === undefined) return [];
+    return [(nodeType(named) === 'call_expression' ? named.childForFieldName('function') ?? named : named).text];
+  });
 }
 
 /**

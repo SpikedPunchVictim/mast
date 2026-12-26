@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve } from 'node:path';
 import { createParcelWatcherFactory } from './parcel-watcher.js';
@@ -186,11 +187,27 @@ const SETTINGS_FILE = /^(?:tsconfig.*\.json|package\.json|pnpm-workspace\.yaml)$
  */
 export function shouldWatchPath(filter: WatchPathFilter, absPath: string): boolean {
   if (isInStateDir(filter, absPath)) return false;
-  if (!filter.extensions.includes(extname(absPath)) && !SETTINGS_FILE.test(basename(absPath))) return false;
+  if (!filter.extensions.some((ext) => absPath.endsWith(ext)) && !SETTINGS_FILE.test(basename(absPath))) return false;
   const rel = relative(filter.projectRoot, absPath);
   if (leavesRoot(rel)) return false;
   if (!isFileInDotScope(rel, filter.dotDirs)) return false;
   return !filter.excludeRegexes.some((rx) => rx.test(rel));
+}
+
+/**
+ * True when an event is about a folder that may hold indexed files. A folder
+ * renamed or moved is reported by itself, with no event for the files in it, and
+ * their old paths stayed in the index (D368).
+ *
+ * One that is gone cannot be asked what it was, so its name decides: no
+ * extension, or only digits after the dot (`v1.2`). A file such as `out.log` is
+ * left out because some are created and deleted without end.
+ */
+export function isFolderInScope(filter: WatchPathFilter, absPath: string): boolean {
+  const found = lstatSync(absPath, { throwIfNoEntry: false });
+  const isFolder = found?.isDirectory() ?? /^(?:\.\d+)?$/.test(extname(absPath));
+  return isFolder && relative(filter.projectRoot, absPath) !== '' && !leavesRoot(relative(filter.projectRoot, absPath)) &&
+    !isIgnoredPath(filter, absPath, false);
 }
 
 /**
@@ -536,6 +553,8 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
   // Aborted by `close()` and `stop()`; cancels the settle wait and the reconciliation walk.
   const closing = new AbortController();
 
+  const isRelevant = (abs: string): boolean => shouldWatchPath(filter, abs) || isFolderInScope(filter, abs);
+
   /**
    * The catch-up. A subscription cannot say what it holds, only what changed while it
    * was being established, so this queues those paths — the window D067's pass exists
@@ -559,7 +578,7 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
 
     for (const path of input.paths) {
       const abs = resolve(path);
-      if (shouldWatchPath(filter, abs)) scheduler.notify(abs);
+      if (isRelevant(abs)) scheduler.notify(abs);
     }
   };
 
@@ -595,9 +614,11 @@ export function startWatchMode(options: StartWatchModeOptions): WatchHandle {
 
   // `unlink` feeds the same incremental run: deleted files are cleaned up by
   // the index run's manifest diff (removeDeletedFiles), not reimplemented here.
-  watcher.onFileEvent('add', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
+  const appearsOrGoes = (path: string): void => { if (isRelevant(resolve(path))) scheduler.notify(path); };
+  watcher.onFileEvent('add', appearsOrGoes);
+  watcher.onFileEvent('unlink', appearsOrGoes);
+  // Of a folder this says only that something in it changed, which has its own event.
   watcher.onFileEvent('change', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
-  watcher.onFileEvent('unlink', (path) => { if (shouldWatchPath(filter, resolve(path))) scheduler.notify(path); });
   // The backend's readiness only says its subscription is live; the OS watch may not
   // be delivering yet, and a file created in that gap fires no event (D067). So
   // readiness is announced after a settle period and a reconciliation pass, see

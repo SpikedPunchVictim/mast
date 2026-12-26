@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.js';
 import type { EfficiencyResult } from '../../ast/types.js';
-import { queryMetricsSummary, querySessionSummary } from '../../telemetry/metrics.js';
+import { firstCallAt, queryMetricsSummary, querySessionSummary } from '../../telemetry/metrics.js';
 import { TOKENIZER_LABEL } from '../../telemetry/tokenizer.js';
 
 export function registerEfficiencyTool(server: McpServer, ctx: AppContext): void {
@@ -14,15 +14,12 @@ export function registerEfficiencyTool(server: McpServer, ctx: AppContext): void
       since_minutes: z.number().int().min(1).optional().describe('Only include calls within the last N minutes (global scope only)'),
     },
     async (args) => {
-      const rows =
-        args.scope === 'session'
-          ? await querySessionSummary(ctx.db, ctx.sessionId)
-          : await queryMetricsSummary(
-              ctx.db,
-              args.since_minutes !== undefined
-                ? Date.now() - args.since_minutes * 60_000
-                : 0,
-            );
+      const sessionId = args.scope === 'session' ? ctx.sessionId : undefined;
+      const sinceMs = args.since_minutes === undefined ? undefined : Date.now() - args.since_minutes * 60_000;
+      const rows = sessionId === undefined
+        ? await queryMetricsSummary(ctx.db, sinceMs ?? 0)
+        : await querySessionSummary(ctx.db, sessionId, sinceMs);
+      const windowStart = sinceMs === undefined ? ((await firstCallAt(ctx.db, sessionId)) ?? new Date()) : new Date(sinceMs);
 
       const tokensReturned = rows.reduce((s, r) => s + r.tokens_returned_total, 0);
       const tokensFullFile = rows.reduce((s, r) => s + r.tokens_full_file_total, 0);
@@ -33,14 +30,9 @@ export function registerEfficiencyTool(server: McpServer, ctx: AppContext): void
         tokensFullFile > 0 ? 1 - tokensReturned / tokensFullFile : 0;
 
       const saved = tokensFullFile - tokensReturned;
-      const windowStartedAt =
-        args.scope === 'global' && args.since_minutes !== undefined
-          ? new Date(Date.now() - args.since_minutes * 60_000).toISOString()
-          : new Date(0).toISOString();
-
       const result: EfficiencyResult = {
         scope:                        args.scope,
-        window_started_at:            windowStartedAt,
+        window_started_at:            windowStart.toISOString(),
         tokens_returned:              tokensReturned,
         tokens_full_file_upper_bound: tokensFullFile,
         efficiency_ratio:             efficiencyRatio,

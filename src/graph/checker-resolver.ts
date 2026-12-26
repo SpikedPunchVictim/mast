@@ -89,22 +89,24 @@ export interface ClassifyInput {
   readonly queriedLine: number;
 }
 
+/** A call the compiler resolved to the declaration asked about. */
+export interface ResolvedCall {
+  readonly callLine: number;
+  readonly context: string;
+  /**
+   * Set when the call is a decorator on a method, an accessor or a
+   * constructor, or on one of its parameters: the line that member starts
+   * on, after its decorators. The call is the member's (§10.3.1), and a
+   * decorator above a method is on the class's lines, outside the
+   * method's own. A line and not a name: two members can have one name
+   * (a getter and a setter, a static and an instance method), and a
+   * class nested in the candidate can have a member of the same name.
+   */
+  readonly decoratedMemberLine?: number;
+}
+
 export type CallSiteClassification =
-  | {
-      readonly kind: 'resolves_to_queried';
-      readonly callLine: number;
-      readonly context: string;
-      /**
-       * Set when the call is a decorator on a method, an accessor or a
-       * constructor, or on one of its parameters: the line that member starts
-       * on, after its decorators. The call is the member's (§10.3.1), and a
-       * decorator above a method is on the class's lines, outside the
-       * method's own. A line and not a name: two members can have one name
-       * (a getter and a setter, a static and an instance method), and a
-       * class nested in the candidate can have a member of the same name.
-       */
-      readonly decoratedMemberLine?: number;
-    }
+  | { readonly kind: 'resolves_to_queried'; readonly calls: readonly [ResolvedCall, ...ResolvedCall[]] }
   | { readonly kind: 'resolves_to_different' }
   | { readonly kind: 'non_call_site' }
   | { readonly kind: 'unresolved' };
@@ -524,12 +526,14 @@ export async function runCheckerPass(
           }
 
           // result.kind === 'resolves_to_queried'. The declaration inside this
-          // one that the call is written in is a candidate of its own.
-          if (!isInnermostDeclaration(c, result.callLine, declarationsByFile.get(c.candidateFilePath) ?? [])) {
+          // one that a call is written in is a candidate of its own.
+          const declarationsInFile = declarationsByFile.get(c.candidateFilePath) ?? [];
+          const call = result.calls.find(({ callLine }) => isInnermostDeclaration(c, callLine, declarationsInFile));
+          if (call === undefined) {
             pending.push(verdict);
             continue;
           }
-          const fromSymbol = await callerRow(db, c, meta.id, result.decoratedMemberLine, declarationsByFile.get(c.candidateFilePath) ?? []);
+          const fromSymbol = await callerRow(db, c, meta.id, call.decoratedMemberLine, declarationsInFile);
           // With no row to write the edge from, the verdict is not stored
           // either: it takes the site off the review list, and a call known to
           // be real was then in neither list (D333).
@@ -542,7 +546,7 @@ export async function runCheckerPass(
           // one caller is listed under both (D155).
           const [constructorId] = await constructorIdsOf(db, c.symbolId);
 
-          pending.push({ kind: 'edge', fromId: fromSymbol.id, toId: constructorId ?? c.symbolId, callLine: result.callLine, context: result.context });
+          pending.push({ kind: 'edge', fromId: fromSymbol.id, toId: constructorId ?? c.symbolId, callLine: call.callLine, context: call.context });
         }
       } finally {
         handle.dispose();

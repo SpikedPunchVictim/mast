@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { isIndexRunInFlight } from '../indexer/index.js';
@@ -26,6 +27,12 @@ export interface RootRoutingOptions {
   /** The checkout the server runs in, which a call without `root` asks about. */
   readonly home: ServedRoot;
   readonly homeConfig: ResolvedConfig;
+  /**
+   * The settings `home` would be started with now, read for each question. Once
+   * they differ from `homeConfig`, `home` is asked nothing more, and `others`
+   * serves its checkout with the new ones (D374). Default: they never change.
+   */
+  readonly readSettings?: () => ResolvedConfig;
   readonly others: ServedRoots;
   readonly turns: Turns;
   /** Whether this process is indexing. Default: {@link isIndexRunInFlight}. */
@@ -37,6 +44,12 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
   const root = z.string().optional().describe(
     'Checkout to ask about: an absolute path in this repository or one of its git worktrees. Pass it when you work in a worktree the server was not started in. Default: the checkout the server was started in.',
   );
+  let homeConfig = options.homeConfig;
+  const settingsNow = (): ResolvedConfig => {
+    const read = options.readSettings?.() ?? homeConfig;
+    if (!isDeepStrictEqual(read, homeConfig)) homeConfig = read;
+    return homeConfig;
+  };
   for (const [name, tool] of options.home.tools) {
     server.tool(name, tool.description, { ...tool.schemaShape, root }, async ({ root: asked, ...args }) => {
       // To the end of the answer: what a round leaves waiting is handed to the
@@ -52,7 +65,8 @@ export function registerRoutedTools(server: McpServer, options: RootRoutingOptio
         if (!isFromEmptyIndex(result)) return result;
         return withNote(result, (options.isIndexing ?? isIndexRunInFlight)() ? EMPTY_AND_INDEXING : EMPTY);
       });
-      const config = asked === undefined ? options.homeConfig : configForRoot(options.homeConfig, asked);
+      const settings = settingsNow();
+      const config = asked === undefined ? settings : configForRoot(settings, asked);
       const result = await (config === options.homeConfig && options.home.isOnDisk() ? answer(options.home) : options.others.use(config, answer));
       return { content: [...result.content] };
     });

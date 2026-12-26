@@ -61,7 +61,7 @@ that changes it.
 | T-34 | A question also links the waiting files that carry its answer without naming the symbol (D352) | done, X-40 |
 | T-35 | Second bug hunt, what changes the index format, under one version: unnamed default exports, `export =`, JSX in `.js`, non-ASCII names, namespaces, casts, Markdown fences in lists, files read in part (D360, D361, D362, D364, D372, D373, D380, D381) | done |
 | T-36 | Second bug hunt, answers that are empty without a word: filters after the cut, short names, path spelling, file patterns, constants, skeleton scope (D363 to D367, D379, D383) | done: X-41 |
-| T-37 | Second bug hunt, `--checker`: wrong neighbour, first call only, real uses dropped (D369 to D371) | in progress |
-| T-38 | Second bug hunt, files of the user that mast damages (D376 to D378) | proposed |
-| T-39 | Second bug hunt, settings and watching: moved folders, a changed or deleted `mast.config.json`, values that cannot work (D368, D374, D375, D384, D385) | proposed; D374 and D375 need a design |
-| T-40 | Second bug hunt, the rest (D382, D386 to D394) | proposed |
+| T-37 | Second bug hunt, `--checker`: wrong neighbour, first call only, real uses dropped (D369 to D371) | done |
+| T-38 | Second bug hunt, files of the user that mast damages (D376 to D378) | done |
+| T-39 | Second bug hunt, settings and watching: moved folders, a changed or deleted `mast.config.json`, values that cannot work (D368, D374, D375, D384, D385) | done: the design is in ADR 024, amended 2026-12-25 |
+| T-40 | Second bug hunt, the rest (D382, D386 to D394) | done |

@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import type { ResolvedConfig } from '../store/config.js';
+import { readFileManifest } from '../store/file-manifest.js';
 import { CURRENT_SCHEMA_VERSION } from '../store/config.js';
 // The package version, from the one module that reads it out of the manifest —
 // the same source `mcp/server.ts` gives the writer lease as its identity.
@@ -597,9 +598,7 @@ async function runIndexCounted(
 
   // Load previous manifest for incremental comparison.
   const manifestPath = join(config.resolved_state_dir, 'file_manifest.json');
-  const prevManifest: Record<string, number> = existsSync(manifestPath)
-    ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
-    : {};
+  const prevManifest = readFileManifest(config.resolved_state_dir);
 
   const { files: currentFiles, settingsFiles } = options.walked ?? await walkWithSettings(config);
   const { stale, added, deleted } = diffManifest(currentFiles, prevManifest);

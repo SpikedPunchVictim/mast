@@ -26,10 +26,9 @@
  * A file counts once, under the first heading that applies.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Db } from '../graph/db.js';
 import { CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../store/config.js';
+import { readFileManifest } from '../store/file-manifest.js';
 import type { StalePaths } from '../ast/types.js';
 import { countPendingEdgeRepairs } from '../graph/importer-repair.js';
 import { hasChanged } from '../store/file-stamp.js';
@@ -97,10 +96,7 @@ export function stalePathsSample(freshness: IndexFreshness): StalePaths {
  * @param walked a walk the caller has just made, so as not to make another.
  */
 export async function measureFreshness(config: ResolvedConfig, db: Db, walked?: readonly FileEntry[]): Promise<IndexFreshness> {
-  const manifestPath = join(config.resolved_state_dir, 'file_manifest.json');
-  const manifest: Record<string, number> = existsSync(manifestPath)
-    ? (JSON.parse(readFileSync(manifestPath, 'utf-8')) as Record<string, number>)
-    : {};
+  const manifest = readFileManifest(config.resolved_state_dir);
 
   const currentFiles = walked ?? await walkProject(config);
   const onDisk = new Map(currentFiles.map((e) => [e.relativePath, e]));

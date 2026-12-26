@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Sqlite from 'better-sqlite3';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { recordToolCall } from '../../../telemetry/metrics.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { resolveConfig, CURRENT_SCHEMA_VERSION, type ResolvedConfig } from '../../../store/config.js';
 import { runIndex } from '../../../indexer/index.js';
@@ -958,6 +959,7 @@ describe('mast_efficiency', () => {
   // Fixed by giving this one assertion its own genuinely-unused session id
   // (same shared `db`, no new fixture needed) so "empty" is actually true.
   it('returns a valid session efficiency result (empty session)', async () => {
+    const before = Date.now();
     const isolated = createMockServer();
     registerEfficiencyTool(isolated.server, { ...ctx, sessionId: 'd4-genuinely-empty-session' });
 
@@ -972,9 +974,11 @@ describe('mast_efficiency', () => {
       counterfactual: string;
       tokenizer: string;
     };
+    // Nothing was recorded, so the window starts now, not in 1970 (D394).
+    expect(Date.parse(res.window_started_at)).toBeGreaterThanOrEqual(before);
     expect(res).toEqual({
       scope: 'session',
-      window_started_at: new Date(0).toISOString(),
+      window_started_at: res.window_started_at,
       calls_total: 0,
       tokens_returned: 0,
       tokens_full_file_upper_bound: 0,
@@ -1006,6 +1010,37 @@ describe('mast_efficiency', () => {
     // just above) is the honest, non-brittle version of "results present".
     expect(res.calls_total).toBeGreaterThan(0);
     expect(res.calls_by_tool['mast_search']).toBeGreaterThan(0);
+  });
+
+  it.each(['session', 'global'])('counts a %s from its first call, or from since_minutes ago (D394)', async (scope) => {
+    const isolated = createMockServer();
+    const sessionId = `d394-${scope}`;
+    registerEfficiencyTool(isolated.server, { ...ctx, sessionId });
+    const record = async (minutesAgo: number): Promise<number> => {
+      const at = Date.now() - minutesAgo * 60_000;
+      vi.useFakeTimers({ toFake: ['Date'], now: at });
+      try {
+        await recordToolCall(ctx.db, {
+          toolName: `tool-${scope}`, tokensReturned: 1, tokensFullFileBound: 2, durationMs: 1, sessionId, status: 'ok',
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      return at;
+    };
+    const first = await record(90);
+    await record(1);
+    const ask = async (args: { since_minutes?: number }) =>
+      await isolated.call('mast_efficiency', { scope, ...args }) as { window_started_at: string; calls_by_tool: Record<string, number> };
+
+    const all = await ask({});
+    expect(all.calls_by_tool[`tool-${scope}`]).toBe(2);
+    expect(Math.abs(Date.parse(all.window_started_at) - first)).toBeLessThan(5_000);
+
+    const recent = await ask({ since_minutes: 60 });
+    // Around midnight UTC the hour spans two days; the call of 90 minutes ago is in neither.
+    expect(recent.calls_by_tool[`tool-${scope}`]).toBe(1);
+    expect(Math.abs(Date.parse(recent.window_started_at) - (Date.now() - 3_600_000))).toBeLessThan(5_000);
   });
 
   it('since_minutes limits the global window', async () => {

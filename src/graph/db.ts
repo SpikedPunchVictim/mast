@@ -1,6 +1,7 @@
 import Sqlite from 'better-sqlite3';
 import { join } from 'node:path';
 import { Kysely, SqliteDialect, sql } from 'kysely';
+import { UserError } from '../user-error.js';
 import { withCachedStatements } from './statement-cache.js';
 import type { ColumnType, Generated } from 'kysely';
 
@@ -841,8 +842,20 @@ function switchToWal(sqlite: Sqlite.Database): void {
 const STATEMENTS_KEPT = 256;
 
 export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}): Db {
-  const sqlite = new Sqlite(join(stateDir, 'graph.db'));
+  const path = join(stateDir, 'graph.db');
+  const sqlite = new Sqlite(path);
+  try {
+    return connect(sqlite, options);
+  } catch (error) {
+    sqlite.close();
+    const isDamaged = error instanceof Sqlite.SqliteError && /^SQLITE_(NOTADB|CORRUPT)/.test(error.code);
+    if (!isDamaged) throw error;
+    // Not deleted here: another process may have it open, and this is a read for most callers.
+    throw new UserError(`${path} is damaged (${error.message}). Delete it, then run \`mast index\`: it is built from your files`);
+  }
+}
 
+function connect(sqlite: Sqlite.Database, options: OpenDatabaseOptions): Db {
   // WAL + FK must be set on the raw connection before Kysely wraps it.
   switchToWal(sqlite);
   sqlite.pragma('foreign_keys = ON');

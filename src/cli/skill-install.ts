@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readTextToChange } from './text-file.js';
 
 /**
  * `mast skill --install` — splices the MAST instructions into a project's agent config.
@@ -47,18 +48,37 @@ export function detectSkillTargets(projectRoot: string): readonly SkillTarget[] 
 }
 
 /**
+ * Where the managed block is in `text`, from its first marker to the end of its last, or null
+ * when there is none.
+ *
+ * @throws Error unless the markers are exactly one beginning with one end after it. With one
+ * missing there is no telling where the block stops and the user's text goes on (D376).
+ */
+export function findSkillBlock(text: string): { readonly start: number; readonly end: number } | null {
+  const begins = text.split(BEGIN_MARKER).length - 1;
+  const ends = text.split(END_MARKER).length - 1;
+  if (begins === 0 && ends === 0) return null;
+  const start = text.indexOf(BEGIN_MARKER);
+  const end = text.indexOf(END_MARKER);
+  if (begins !== 1 || ends !== 1 || end < start) {
+    throw new Error(
+      `the markers around mast's block are not one "BEGIN mast skill" line with one "END mast skill" line after it ` +
+      `(found ${begins} and ${ends}). Delete mast's text and its marker lines by hand, then run the command again`,
+    );
+  }
+  return { start, end: end + END_MARKER.length };
+}
+
+/**
  * Inserts or replaces the managed block. Returns the content unchanged when the block is
  * already present and identical, so a re-run is a genuine no-op rather than a whitespace diff.
+ *
+ * @throws Error when the block's markers are damaged, see {@link findSkillBlock}.
  */
 export function spliceSkillBlock(existing: string, skillText: string): string {
   const block = `${BEGIN_MARKER}\n\n${skillText.trimEnd()}\n\n${END_MARKER}`;
-  const begin = existing.indexOf(BEGIN_MARKER);
-  const end = existing.indexOf(END_MARKER);
-
-  if (begin !== -1 && end !== -1 && end > begin) {
-    const replaced = existing.slice(0, begin) + block + existing.slice(end + END_MARKER.length);
-    return replaced === existing ? existing : replaced;
-  }
+  const found = findSkillBlock(existing);
+  if (found !== null) return existing.slice(0, found.start) + block + existing.slice(found.end);
   const base = existing.trimEnd();
   return base === '' ? block + '\n' : `${base}\n\n${block}\n`;
 }
@@ -66,6 +86,8 @@ export function spliceSkillBlock(existing: string, skillText: string): string {
 export interface InstallOutcome {
   readonly target: SkillTarget;
   readonly changed: boolean;
+  /** Why the file was left as it is, when mast could not change it without damage. */
+  readonly problem?: string;
 }
 
 export function installSkillInto(
@@ -74,10 +96,15 @@ export function installSkillInto(
   options: { dryRun?: boolean } = {},
 ): readonly InstallOutcome[] {
   return targets.map((target) => {
-    const before = existsSync(target.path) ? readFileSync(target.path, 'utf8') : '';
-    const after = spliceSkillBlock(before, skillText);
-    const changed = after !== before;
-    if (changed && options.dryRun !== true) writeFileSync(target.path, after);
-    return { target, changed };
+    try {
+      const before = existsSync(target.path) ? readTextToChange(target.path) : '';
+      const after = spliceSkillBlock(before, skillText);
+      const changed = after !== before;
+      if (changed && options.dryRun !== true) writeFileSync(target.path, after);
+      return { target, changed };
+    } catch (error) {
+      // One file mast cannot write is no reason to leave the others out of date.
+      return { target, changed: false, problem: error instanceof Error ? error.message : String(error) };
+    }
   });
 }

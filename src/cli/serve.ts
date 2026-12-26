@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { resolveConfig } from '../store/config.js';
+import { resolveConfig, type ResolvedConfig } from '../store/config.js';
 import { serve, type ServeOptions } from '../mcp/server.js';
 import { checkoutOf } from '../store/worktree.js';
 
@@ -31,7 +31,8 @@ export function registerServeCommand(
       startupReindex: boolean;  // commander --no-startup-reindex sets to false
       watch?: boolean;          // undefined when neither flag is passed
     }) => {
-      const config = resolveConfig({ stateDirOverride: opts.stateDir });
+      const readSettings = (): ResolvedConfig => resolveConfig({ stateDirOverride: opts.stateDir });
+      const config = readSettings();
       const inWorktree = isWorktree(config.resolved_project_root);
       // M7: `--watch` cannot turn a worktree's watcher on. An MCP config that
       // passes it is committed, so shared by every worktree, and would start one
@@ -43,6 +44,7 @@ export function registerServeCommand(
       }
       await runServe({
         config,
+        readSettings,
         noStartupReindex: !opts.startupReindex,
         watch: opts.watch === true && !inWorktree,
         servesIndexAsIs: opts.watch === false && !opts.startupReindex,

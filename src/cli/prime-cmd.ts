@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Command } from 'commander';
 import { buildStatus, type StatusReport } from './status.js';
 import { PACKAGE_ROOT } from './docs-cmd.js';
-import { compareVersions } from '../store/index-stamp.js';
+import { compareSchemaVersions } from '../store/index-stamp.js';
 import { STALE_PATHS_CAP } from '../indexer/freshness.js';
 
 /** Absolute path of the shipped rules text; `assets` is in the package's `files`. */
@@ -41,7 +41,7 @@ export function renderPrime(status: StatusReport, rules: string, now: Date): str
   if (status.freshness_cause === 'index_version') {
     // This mast never empties an index a newer one built, and its server stops
     // before the handshake over one, so mast_reindex is no way out there (D235).
-    const isNewer = status.index_schema_version !== null && compareVersions(status.index_schema_version, status.schema_version) > 0;
+    const isNewer = status.index_schema_version !== null && compareSchemaVersions(status.index_schema_version, status.schema_version) > 0;
     return rules.trimEnd() + '\n\n' + [
       `The mast index at ${status.state_dir} was built by schema ${String(status.index_schema_version)}, ` +
         `and this mast reads schema ${status.schema_version}.`,
