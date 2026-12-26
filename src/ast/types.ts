@@ -708,7 +708,12 @@ export interface SearchSuggestion {
   readonly reason: string;
 }
 
-export interface SearchResponse {
+/** Present only on an empty answer, when the question could not have found anything: no such file, or a pattern no file matches. */
+export interface EmptyBecauseField {
+  readonly empty_because?: string;
+}
+
+export interface SearchResponse extends EmptyBecauseField {
   readonly results: readonly SearchResult[];
   /**
    * Present (possibly empty) only when `results` is empty — the zero-result
@@ -765,7 +770,7 @@ export interface FileSkeleton {
   readonly exports: readonly string[];
 }
 
-export interface ProjectSkeletonResponse {
+export interface ProjectSkeletonResponse extends EmptyBecauseField {
   readonly files: readonly FileSkeleton[];
   /** @see {@link SearchResponse.index_empty} — same empty-index signal, keyed on `files`. */
   readonly index_empty?: true;
@@ -808,7 +813,7 @@ export interface PartlyReadFiles {
   readonly paths: readonly string[];
 }
 
-export interface ExportsResponse {
+export interface ExportsResponse extends EmptyBecauseField {
   readonly file_path: string;
   readonly exports: readonly ExportEntry[];
   /** Modules of `export * from`, as written: what they export is exported here too, and is not in `exports`. */
@@ -930,7 +935,7 @@ export interface SignatureResult {
   readonly file_busy_returning_stale_cache?: true;
 }
 
-export interface SignatureResponse {
+export interface SignatureResponse extends EmptyBecauseField {
   readonly results: readonly SignatureResult[];
   /**
    * The REAL, uncapped number of matching declarations, present ONLY when the response was
@@ -1099,7 +1104,7 @@ export interface CallsRecordedUnder {
 }
 
 /** What a tool that answers from edges adds for a name mast may have no entry for (D341). */
-export interface NameWithoutEntryFields {
+export interface NameWithoutEntryFields extends EmptyBecauseField {
   /**
    * Present only when mast has no entry for the name, as for a constant that
    * is not a function: why no caller is verified, and what to do about it.
@@ -1322,7 +1327,7 @@ export interface DependencyEntry {
   readonly resolved_path?: string;
 }
 
-export interface DependenciesResponse {
+export interface DependenciesResponse extends EmptyBecauseField {
   readonly file_path: string;
   readonly imports: readonly DependencyEntry[];
   /** See {@link ExportsResponse.file_busy_returning_stale_cache} — same single-file envelope reasoning. */

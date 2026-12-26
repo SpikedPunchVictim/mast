@@ -73,6 +73,7 @@ export function formatSearchResults(responseText: string): string {
     // `mast_search` sets this only on the empty-result path (M6, ADR 008). Without
     // it, "the index is empty" and "this symbol does not exist" print identically.
     index_empty?: boolean;
+    empty_because?: string;
     // Field names taken from a captured `mast_search` response, not from memory —
     // an earlier version of this file guessed `returned_tokens`/`full_file_tokens`
     // and silently printed nothing, because the guess only ever met a hand-written
@@ -107,6 +108,8 @@ export function formatSearchResults(responseText: string): string {
       // nothing to answer FROM must not read like a searched-and-not-found.
       lines.push('nothing is indexed at this path — this is not evidence the symbol is absent.');
       lines.push('run `mast index` first, or check `mast status` for the path being used.');
+    } else if (res.empty_because !== undefined) {
+      lines.push(`no matches: ${res.empty_because}`);
     } else {
       lines.push('no matches (mast indexes TypeScript, JavaScript, and Markdown only, and skips dot');
       lines.push('directories unless include_dot_dirs names them — a symbol anywhere else is');

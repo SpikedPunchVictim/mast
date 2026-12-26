@@ -166,6 +166,12 @@ describe('formatSearchResults — the signals mast_search really emits (D029)', 
     expect(formatSearchResults(empty)).not.toEqual(formatSearchResults(miss));
   });
 
+  it('prints why a search could find nothing, in place of the general advice', () => {
+    const noSuchFiles = JSON.stringify({ results: [], suggestions: [], empty_because: 'no indexed file matches "lib/**"' });
+    expect(formatSearchResults(noSuchFiles)).toContain('no matches: no indexed file matches "lib/**"');
+    expect(formatSearchResults(noSuchFiles)).not.toMatch(/TypeScript/);
+  });
+
   it('says which languages are indexed when nothing matched, so absence is not overread', () => {
     const miss = JSON.stringify({ results: [], suggestions: [] });
     expect(formatSearchResults(miss)).toMatch(/TypeScript.*JavaScript.*Markdown/i);

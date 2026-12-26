@@ -167,6 +167,17 @@ index no longer keeps a second copy of your source, and every `declare module` b
 
 ### Fixed
 
+- **An empty answer says so when the question could not have found anything.** A `file_path` that is not in
+  the index, a `file_pattern` or `directory` no file matches, and a query without a word all gave a plain
+  empty list, which read as "nothing there". The answer now has `empty_because`. A path may also be absolute,
+  start with `./` or use `\` (D365, D366).
+- **`file_pattern` takes `{a,b}`**, a leading `./` and a trailing `/` (D366).
+- **`mast_search` with `chunk_type` or `only_exported` no longer misses matches** that ranked behind many of
+  another kind (D363).
+- **Names of one or two letters and names in any script can be searched for** (D364).
+- **`mast_signature` and `mast_project_skeleton` include constants and enums** (D367).
+- **`mast_project_skeleton` with `directory: "src/api"` no longer lists `src/api-old`**, and `max_depth` works
+  without a `directory` (D383).
 - **A default export without a name is indexed.** `export default defineConfig({…})`, an object, an arrow
   function, an unnamed function or class, and `export = {…}` were left out: search found nothing in such a
   file, and nothing called it. They now go by the name of the file (D360).

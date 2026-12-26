@@ -12,6 +12,7 @@ import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from 
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
 import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -26,7 +27,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
-      const filePath = args.file_path ?? null;
+      const filePath = args.file_path == null ? null : storedPath(ctx, args.file_path);
 
       // §9.0 TOCTOU policy. This JITs the file that DECLARES the symbol (not
       // each caller's file — see CallersResponse.file_busy_returning_stale_cache
@@ -50,6 +51,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
           // §9.0 TOCTOU policy: omitted when false, never present-and-false.
           ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
           ...indexEmptyField,
+          ...(filePath === null ? {} : await fileNotIndexedField(ctx, filePath)),
           ...unindexedFilesField(ctx, 'exhaustive-set', true),
           ...(await pendingEdgeRepairsField(ctx)),
           summary: {

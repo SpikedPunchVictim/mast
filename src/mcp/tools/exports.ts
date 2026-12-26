@@ -10,6 +10,7 @@ import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js
 import type { ListedExport } from '../../ast/export-list.js';
 import { readFileExports, type FileExports } from '../../ast/extract.js';
 import { extractDoc, jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT , unindexedFilesField} from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 export function registerExportsTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -22,12 +23,13 @@ export function registerExportsTool(server: McpServer, ctx: AppContext): void {
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir, 'files');
       const start = Date.now();
+      const filePath = storedPath(ctx, args.file_path);
 
-      const { busy } = await jitRefreshFile(ctx.db, ctx.config, args.file_path);
+      const { busy } = await jitRefreshFile(ctx.db, ctx.config, filePath);
 
-      const chunks = await ctx.chunkStore.getChunksByFilePath(args.file_path);
+      const chunks = await ctx.chunkStore.getChunksByFilePath(filePath);
 
-      const file = readFileExports(join(ctx.config.resolved_project_root, args.file_path));
+      const file = readFileExports(join(ctx.config.resolved_project_root, filePath));
       const all = entriesOf(chunks, file);
 
       // D043. `all` is already in memory, so the real total is its length — no
@@ -39,7 +41,7 @@ export function registerExportsTool(server: McpServer, ctx: AppContext): void {
 
       const text = JSON.stringify(exports);
       const tokens = countTokens(text);
-      const tokensFullFileBound = estimateFullFileBound([args.file_path], ctx.config.resolved_project_root);
+      const tokensFullFileBound = estimateFullFileBound([filePath], ctx.config.resolved_project_root);
       const durationMs = Date.now() - start;
 
       // M6 (§13.8 item 4): checked ONLY on the empty-result path.
@@ -47,7 +49,7 @@ export function registerExportsTool(server: McpServer, ctx: AppContext): void {
         ? { index_empty: true as const }
         : {};
       const response: ExportsResponse = {
-        file_path: args.file_path,
+        file_path: filePath,
         exports,
         ...(file.stars.length > 0 ? { exports_all_of: file.stars } : {}),
         ...(file.partlyRead ? { partly_read: true as const } : {}),
@@ -57,9 +59,10 @@ export function registerExportsTool(server: McpServer, ctx: AppContext): void {
         ...(busy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...unindexedFilesField(ctx, 'named-lookup', exports.length === 0),
         ...indexEmptyField,
-        _stats: buildToolStats('mast_exports', tokens, tokensFullFileBound, [args.file_path], durationMs),
+        ...(exports.length === 0 ? await fileNotIndexedField(ctx, filePath) : {}),
+        _stats: buildToolStats('mast_exports', tokens, tokensFullFileBound, [filePath], durationMs),
       };
-      const resultIdentities = exports.map((e) => ({ file_path: args.file_path, symbol_name: e.name }));
+      const resultIdentities = exports.map((e) => ({ file_path: filePath, symbol_name: e.name }));
       void recordToolCall(ctx.db, {
         toolName: 'mast_exports', tokensReturned: tokens, tokensFullFileBound,
         durationMs, sessionId: ctx.sessionId, status: 'ok',

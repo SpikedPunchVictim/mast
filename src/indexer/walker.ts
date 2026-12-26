@@ -19,6 +19,10 @@ export interface FileEntry extends DiskStamp {
  * `**`   — matches any sequence including `/`
  * `*`    — matches any sequence not containing `/`
  * `?`    — matches a single non-`/` character
+ * `{a,b}` — matches either, nested or not
+ * A leading `./` is dropped, and a trailing `/` stands for all under it. Every
+ * other character is itself, `[` and `(` too: they are common in the names of
+ * route folders.
  *
  * Lives in the walker (file-discovery domain) because both watch mode and the
  * MCP tools' `file_pattern` filters need the same glob semantics — and because
@@ -35,10 +39,18 @@ export interface FileEntry extends DiskStamp {
  * regex that matched neither the directory it named nor its contents.
  */
 export function globToRegex(pattern: string): RegExp {
+  return new RegExp(`^${globSource(pattern.replace(/^(?:\.\/)+/, '').replace(/\/$/, '/**'))}$`);
+}
+
+function globSource(pattern: string): string {
   let rx = '';
   let i = 0;
   while (i < pattern.length) {
-    if (pattern.startsWith('**/', i)) {
+    const braces = pattern.startsWith('{', i) ? bracesAt(pattern, i) : null;
+    if (braces !== null) {
+      rx += `(?:${braces.choices.map(globSource).join('|')})`;
+      i = braces.end;
+    } else if (pattern.startsWith('**/', i)) {
       // Optional, so `**\/x` matches a bare `x` at the root — fast-glob's
       // reading of the same pattern.
       rx += '(?:.+/)?';
@@ -57,7 +69,25 @@ export function globToRegex(pattern: string): RegExp {
       i += 1;
     }
   }
-  return new RegExp(`^${rx}$`);
+  return rx;
+}
+
+/** The choices of the `{a,b}` at `start`, and where it ends. Null when it is not closed or has no comma, which is plain text. */
+function bracesAt(pattern: string, start: number): { readonly choices: readonly string[]; readonly end: number } | null {
+  const choices: string[] = [];
+  let depth = 0;
+  let from = start + 1;
+  for (let i = start; i < pattern.length; i += 1) {
+    const char = pattern.charAt(i);
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if ((char === ',' && depth === 1) || depth === 0) {
+      choices.push(pattern.slice(from, i));
+      from = i + 1;
+    }
+    if (depth === 0) return choices.length > 1 ? { choices, end: i + 1 } : null;
+  }
+  return null;
 }
 
 /**

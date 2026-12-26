@@ -67,6 +67,9 @@ const PARITY_PATTERNS = [
   'good.ts',
   'src/my_file.ts',
   'ab?.ts',
+  '{src,beta}/**',
+  'src/**/*.{ts,tsx}',
+  '{good,src/{my_file,nothing}}.ts',
 ] as const;
 
 let tmpDir: string;

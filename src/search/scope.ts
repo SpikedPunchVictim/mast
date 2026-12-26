@@ -38,6 +38,12 @@ export interface SearchScope {
 }
 
 /** Predicate over one indexed row's `(file_path, language)` pair. */
+/** Which chunks of a file in scope count: part of each ranker's query, as the scope is (D363). */
+export interface ChunkFilter {
+  readonly chunkType?: string | null | undefined;
+  readonly onlyExported?: boolean | undefined;
+}
+
 export type ScopeMatcher = (filePath: string, language: string) => boolean;
 
 /**

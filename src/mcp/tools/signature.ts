@@ -6,9 +6,10 @@ import { assertIndexOfThisVersion } from '../../store/index-stamp.js';
 import type { SignatureResult, SignatureResponse } from '../../ast/types.js';
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
-import { queryPartlyReadFiles, querySymbolByName, resolveTypeContext } from '../../graph/queries.js';
+import { queryConstantsNamed, queryPartlyReadFiles, querySymbolByName, resolveTypeContext, type ConstantRow, type SymbolRow } from '../../graph/queries.js';
 import { extractFileSignatures, type ExtractedSignature } from '../../ast/extract.js';
-import { areStillWaiting, jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
+import { areStillWaiting, extractDoc, jitRefreshFile, isIndexEmpty, DEFAULT_RESULT_LIMIT, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 // TypeScript built-in types that are never worth resolving as user-defined types.
 const BUILTIN_TYPES = new Set([
@@ -19,6 +20,8 @@ const BUILTIN_TYPES = new Set([
   'InstanceType', 'Parameters', 'ConstructorParameters', 'Error',
 ]);
 
+
+type Declared = Pick<SymbolRow, 'name' | 'file_path' | 'line'> & Partial<Pick<ConstantRow, 'content'>>;
 
 export function registerSignatureTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -32,7 +35,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
-      const filePath = args.file_path ?? null;
+      const filePath = args.file_path == null ? null : storedPath(ctx, args.file_path);
 
       // §9.0 TOCTOU policy. When `file_path` narrows the query, every result
       // necessarily comes from that one file, so a single busy check up front
@@ -44,7 +47,11 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
         topLevelBusy = r.busy;
       }
 
-      const allSymbols = await querySymbolByName(ctx.db, args.symbol, filePath ?? undefined);
+      // A constant and an enum have a chunk and no symbol row (D367).
+      const allSymbols: readonly Declared[] = [
+        ...await querySymbolByName(ctx.db, args.symbol, filePath ?? undefined),
+        ...await queryConstantsNamed(ctx.db, args.symbol, filePath ?? undefined),
+      ];
 
       // D043: capped HERE, before the loop below, not after it. The loop parses
       // a file and resolves type context PER SYMBOL, which is where the 78
@@ -88,7 +95,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
         // Prefer an exact name+line match; fall back to name only.
         const sig =
           sigs.find((s) => s.name === sym.name && s.line === sym.line) ??
-          sigs.find((s) => s.name === sym.name);
+          (sym.content === undefined ? sigs.find((s) => s.name === sym.name) : undefined);
 
         const params = sig?.params ?? [];
         const returnType = sig?.returnType ?? null;
@@ -105,8 +112,8 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
           symbol: sym.name,
           file_path: sym.file_path,
           line: sym.line,
-          signature: sig?.signature ?? '',
-          doc: sig?.doc ?? null,
+          signature: sig?.signature ?? sym.content ?? '',
+          doc: sig?.doc ?? (sym.content === undefined ? null : extractDoc(sym.content)),
           params,
           return_type: returnType,
           type_context: typeContext,
@@ -141,6 +148,7 @@ export function registerSignatureTool(server: McpServer, ctx: AppContext): void 
           : {}),
         ...unindexedFilesField(ctx, 'named-lookup', results.length === 0),
         ...indexEmptyField,
+        ...(results.length === 0 && filePath !== null ? await fileNotIndexedField(ctx, filePath) : {}),
         ...(partlyRead.count > 0 ? { partly_read_files: partlyRead } : {}),
         ...(namesTypes ? await pendingEdgeRepairsField(ctx) : {}),
         _stats: buildToolStats('mast_signature', tokens, tokensFullFileBound, filesReferenced, durationMs),

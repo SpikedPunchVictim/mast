@@ -1,6 +1,7 @@
-import { sql, type SqlBool } from 'kysely';
+import { sql, type RawBuilder, type SqlBool } from 'kysely';
 import type { Db } from '../graph/db.js';
-import { resolveScopedPaths } from './scope.js';
+import { resolveScopedPaths, type ChunkFilter } from './scope.js';
+import { isLongEnough, wordsOf } from './words.js';
 import { chunkValuesForSqlite } from '../graph/sqliteBatch.js';
 
 // ---------------------------------------------------------------------------
@@ -9,13 +10,13 @@ import { chunkValuesForSqlite } from '../graph/sqliteBatch.js';
 
 export interface FtsSearchOptions {
   readonly limit: number;
-  readonly filePattern?: string | null;
-  readonly language?: string | null;
+  readonly filePattern?: string | null | undefined;
+  readonly language?: string | null | undefined;
+  readonly filter?: ChunkFilter | undefined;
 }
 
 export interface FtsSearchRow {
   readonly chunk_id: string;
-  readonly symbol_name: string | null;
   readonly bm25_score: number;
   readonly match_snippet: string;
 }
@@ -33,8 +34,11 @@ export interface FtsSearchRow {
  * through `./scope.ts`, which owns the glob and language semantics for every
  * ranker `fusedSearch` fuses — this function must not translate the pattern
  * itself, or the two rankers can disagree about what the caller asked for.
- * `chunk_type` and `only_exported` are post-filters applied by the caller
- * after fetching full chunk records from the chunk store.
+ * `filter` is part of the query for the same reason: applied afterwards, it
+ * emptied a window full of better matches of another kind (D363).
+ *
+ * A query with no word long enough for the trigram index is matched against
+ * the whole names of `identifier_fts` instead (D364).
  */
 export async function searchFts(
   db: Db,
@@ -45,8 +49,11 @@ export async function searchFts(
   // to MATCH lets FTS5 interpret `(`, `:`, `"`, `OR`, etc. as query syntax — a
   // query like `handleLogin(req` would throw "fts5: syntax error" and (because
   // this runs outside fusedSearch's try/catch) fail the whole search.
-  const matchExpr = toFtsMatch(query);
-  if (matchExpr === null) return [];
+  const words = wordsOf(query);
+  if (words.length === 0) return [];
+  const longWords = words.filter(isLongEnough);
+  const matchExpr = anyOf(longWords.length > 0 ? longWords : words);
+  const table = longWords.length > 0 ? 'chunk_fts' : 'identifier_fts';
 
   // SQLite FTS5 UNINDEXED columns support IN with a literal list reliably,
   // but LIKE and subquery IN may not be applied by the FTS5 query planner.
@@ -61,20 +68,21 @@ export async function searchFts(
   if (allowedPaths !== null && allowedPaths.length === 0) return [];
 
   const rowLimit = options.limit * 2;
+  const filter = filterSql(table, options.filter ?? {});
 
   // Build all WHERE conditions before ORDER BY / LIMIT.
   const ranked = (paths: readonly string[] | null): Promise<FtsSearchRow[]> => {
     let q = db
-      .selectFrom('chunk_fts')
+      .selectFrom(table)
       .select([
         'chunk_id',
-        'symbol_name',
-        sql<number>`bm25(chunk_fts)`.as('bm25_score'),
-        sql<string>`snippet(chunk_fts, 0, '**', '**', '...', 12)`.as('match_snippet'),
+        sql<number>`bm25(${sql.table(table)})`.as('bm25_score'),
+        sql<string>`snippet(${sql.table(table)}, 0, '**', '**', '...', 12)`.as('match_snippet'),
       ])
-      .where(sql<SqlBool>`chunk_fts MATCH ${matchExpr}`);
+      .where(sql<SqlBool>`${sql.table(table)} MATCH ${matchExpr}`);
     if (paths !== null) q = q.where('file_path', 'in', [...paths]);
-    return q.orderBy(sql`bm25(chunk_fts)`, 'asc').limit(rowLimit).execute();
+    if (filter !== null) q = q.where(filter);
+    return q.orderBy(sql`bm25(${sql.table(table)})`, 'asc').limit(rowLimit).execute();
   };
 
   if (allowedPaths === null) return ranked(null);
@@ -90,12 +98,12 @@ export async function searchFts(
   // re-applying the limit therefore reproduces the single-statement result
   // exactly. bm25 is negative, best-first is ascending — the same convention
   // the SQL above uses.
-  // Two parameters of the statement's budget are not path values: the MATCH
-  // expression and the LIMIT. Declaring them is not defensive padding — a
+  // Three parameters of the statement's budget are not path values: the MATCH
+  // expression, the chunk type and the LIMIT. Declaring them is not defensive padding — a
   // batch of exactly SQLITE_MAX_VARIABLES paths threw here, and the test at
   // `graph/__tests__/in-list-batching.test.ts` fails again if a future
-  // predicate binds a third without being counted.
-  const NON_PATH_BOUND_PARAMS = 2;
+  // predicate binds a fourth without being counted.
+  const NON_PATH_BOUND_PARAMS = 3;
   const batches = chunkValuesForSqlite(allowedPaths, 1, NON_PATH_BOUND_PARAMS);
   if (batches.length === 1) return ranked(allowedPaths);
 
@@ -201,13 +209,13 @@ export async function searchIdentifierNearMiss(
  */
 export function splitIdentifierTerms(query: string): string[] {
   const spaced = query
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')     // camelCase: fooBar -> foo Bar
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2'); // acronym: HTTPServer -> HTTP Server
+    .replace(/([\p{Ll}\p{Nd}])(\p{Lu})/gu, '$1 $2')     // camelCase: fooBar -> foo Bar
+    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, '$1 $2'); // acronym: HTTPServer -> HTTP Server
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const part of spaced.split(/[^A-Za-z0-9]+/)) {
+  for (const part of spaced.split(/[^\p{ID_Continue}]+|_+/u)) {
     const term = part.toLowerCase();
-    if (term.length < 3) continue;
+    if (!isLongEnough(term)) continue;
     if (seen.has(term)) continue;
     seen.add(term);
     out.push(term);
@@ -232,11 +240,8 @@ function buildIdentifierMatchExpr(symbolName: string): string | null {
 }
 
 /**
- * Turn a free-form query into a safe FTS5 MATCH expression for the trigram
- * `chunk_fts`: identifier-ish tokens (length ≥ 3, the trigram minimum), each
- * quoted as a phrase so no character is treated as query syntax, joined by
- * `OR`. Returns null when no usable token remains, so the caller can
- * short-circuit to an empty result instead of running an invalid query.
+ * Turn the words of a query into a safe FTS5 MATCH expression: each quoted as
+ * a phrase so no character is treated as query syntax, joined by `OR`.
  *
  * **F15 — why OR and not AND.** FTS5 ANDs bare space-separated phrases, so the
  * previous space-join required a chunk to contain *every* token. A conceptual
@@ -254,8 +259,19 @@ function buildIdentifierMatchExpr(symbolName: string): string | null {
  * pool and lets the ranker do the discriminating — which is what
  * `identifier_fts` (searchIdentifiers, below) has always done.
  */
-function toFtsMatch(query: string): string | null {
-  const tokens = (query.match(/[A-Za-z0-9_]+/g) ?? []).filter((t) => t.length >= 3);
-  if (tokens.length === 0) return null;
-  return tokens.map((t) => `"${t.replace(/"/g, '""')}"`).join(' OR ');
+function anyOf(words: readonly string[]): string {
+  return words.map((word) => `"${word}"`).join(' OR ');
+}
+
+/** The caller's {@link ChunkFilter} on a row of `table`, or null for none. */
+function filterSql(table: 'chunk_fts' | 'identifier_fts', filter: ChunkFilter): RawBuilder<SqlBool> | null {
+  const { chunkType = null, onlyExported = false } = filter;
+  if (chunkType === null && !onlyExported) return null;
+  // Only `chunk_fts` shares its rowids with `chunks`.
+  const conditions: RawBuilder<unknown>[] = [
+    sql.raw(table === 'chunk_fts' ? 'c.id = chunk_fts.rowid' : 'c.chunk_id = identifier_fts.chunk_id'),
+  ];
+  if (chunkType !== null) conditions.push(sql`c.chunk_type = ${chunkType}`);
+  if (onlyExported) conditions.push(sql`c.is_exported = 1`);
+  return sql<SqlBool>`EXISTS (SELECT 1 FROM chunks c WHERE ${sql.join(conditions, sql` AND `)})`;
 }

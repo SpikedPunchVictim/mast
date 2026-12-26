@@ -7,6 +7,7 @@ import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { queryDependencies } from '../../graph/queries.js';
 import { jitRefreshFile, areStillWaiting, isIndexEmpty, pendingEdgeRepairsField, unindexedFilesField } from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 export function registerDependenciesTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -18,15 +19,16 @@ export function registerDependenciesTool(server: McpServer, ctx: AppContext): vo
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
+      const filePath = storedPath(ctx, args.file_path);
 
-      const { busy } = await jitRefreshFile(ctx.db, ctx.config, args.file_path);
-      const isWaiting = await areStillWaiting(ctx, [args.file_path]);
+      const { busy } = await jitRefreshFile(ctx.db, ctx.config, filePath);
+      const isWaiting = await areStillWaiting(ctx, [filePath]);
 
-      const imports = await queryDependencies(ctx.db, args.file_path);
+      const imports = await queryDependencies(ctx.db, filePath);
 
       const text = JSON.stringify(imports);
       const tokens = countTokens(text);
-      const tokensFullFileBound = estimateFullFileBound([args.file_path], ctx.config.resolved_project_root);
+      const tokensFullFileBound = estimateFullFileBound([filePath], ctx.config.resolved_project_root);
       const durationMs = Date.now() - start;
 
       // M6 (§13.8 item 4): checked ONLY on the empty-result path.
@@ -34,14 +36,15 @@ export function registerDependenciesTool(server: McpServer, ctx: AppContext): vo
         ? { index_empty: true as const }
         : {};
       const response: DependenciesResponse = {
-        file_path: args.file_path,
+        file_path: filePath,
         imports,
         // §9.0 TOCTOU policy: omitted when false, never present-and-false.
         ...(busy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...unindexedFilesField(ctx, 'named-lookup', imports.length === 0),
         ...indexEmptyField,
+        ...(imports.length === 0 ? await fileNotIndexedField(ctx, filePath) : {}),
         ...(isWaiting ? await pendingEdgeRepairsField(ctx) : {}),
-        _stats: buildToolStats('mast_dependencies', tokens, tokensFullFileBound, [args.file_path], durationMs),
+        _stats: buildToolStats('mast_dependencies', tokens, tokensFullFileBound, [filePath], durationMs),
       };
       void recordToolCall(ctx.db, {
         toolName: 'mast_dependencies', tokensReturned: tokens, tokensFullFileBound,

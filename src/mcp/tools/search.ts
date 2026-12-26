@@ -8,6 +8,7 @@ import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js
 import { fusedSearch } from '../../search/fused.js';
 import { findStaleFiles } from '../staleness.js';
 import { isIndexEmpty , unindexedFilesField} from './_helpers.js';
+import { nothingToFindField, storedPattern } from './_asked.js';
 
 export function registerSearchTool(server: McpServer, ctx: AppContext): void {
   server.tool(
@@ -17,16 +18,17 @@ export function registerSearchTool(server: McpServer, ctx: AppContext): void {
       query: z.string().describe('Natural language or identifier-based search query'),
       limit: z.number().int().min(1).max(50).optional().describe('Max results to return (default: 10)'),
       language: z.enum(['typescript', 'javascript', 'markdown']).nullable().optional(),
-      file_pattern: z.string().nullable().optional().describe('Glob pattern to restrict results to matching files'),
+      file_pattern: z.string().nullable().optional().describe('Glob from the project root to restrict results to matching files: src/api/**, **/*.{ts,tsx}'),
       chunk_type: z.enum(['function', 'method', 'class_shell', 'interface', 'type', 'export', 'block', 'doc']).nullable().optional(),
       only_exported: z.boolean().optional().describe('Restrict to exported symbols only'),
     },
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir, 'files');
       const start = Date.now();
+      const filePattern = args.file_pattern == null ? null : storedPattern(ctx, args.file_pattern);
       const { results, suggestions, declex } = await fusedSearch(
         ctx.db,
-        args,
+        { ...args, file_pattern: filePattern },
         { rrf_k: ctx.config.rrf_k, declaration_exact_ranker: ctx.config.declaration_exact_ranker },
         ctx.chunkStore,
       );
@@ -70,6 +72,7 @@ export function registerSearchTool(server: McpServer, ctx: AppContext): void {
         results: flaggedResults,
         ...suggestionsField,
         ...indexEmptyField,
+        ...(flaggedResults.length === 0 ? await nothingToFindField(ctx, args.query, filePattern) : {}),
         ...unindexedField,
         _stats: buildToolStats('mast_search', tokens, tokensFullFileBound, filesReferenced, durationMs),
       };

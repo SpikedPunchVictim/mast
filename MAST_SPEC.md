@@ -731,13 +731,17 @@ construction) is symbol-gated and purely lexical-structural:
   is what D did until 2026-08-20 (`docs/defects/LEDGER.md` D031; this bullet read
   "applies no `file_pattern`/`language` pre-filter (same semantics as BM25)",
   and the parenthetical was wrong about BM25 too — BM25 pre-filtered throughout).
-  `chunk_type`/`only_exported` post-filters apply downstream unchanged. When
+  `chunk_type` and `only_exported` are part of both rankers' queries too, since
+  D363: applied afterwards, they emptied a window of better matches of another
+  kind. When
   `declaration_exact_ranker` is off, `mast_search` is BM25-only.
 - `file_pattern` is a **glob**, compiled by `globToRegex` (`indexer/walker.ts`) —
   the same primitive that matches `exclude_patterns` at index time and backs
   `mast_project_skeleton`'s own `file_pattern`, so one pattern selects one set of
   files everywhere. `*` does not cross `/`, `**` does, `?` is a single non-`/`
-  character, matching is case-sensitive, and every other character is literal.
+  character, `{a,b}` is either, a leading `./` is dropped and a trailing `/`
+  means all under it. Matching is case-sensitive, and every other character is
+  literal, `[` and `(` too, which are common in the names of route folders.
 
 Provenance: pre-registered and measured as Q1/DECLEX; shipped per the M2 decision
 memo as F18 (`adr/004-2026-08-06-ranker-d.md`). The measured **escape variant**
@@ -1513,6 +1517,7 @@ across all MCP tools, and what to do with each one:
 | `stale` | `mast_search` / `mast_implementors` per-result (F7) | This result's `file_path` stat'd with a different mtime than its indexed one, or the stat failed — **no refresh was attempted by design** (stat-and-flag, not JIT re-parse; see above). | Treat this result's line coordinates as untrustworthy. A `mast_reindex` call, or any JIT-refreshing tool call against the file, heals it. |
 | `index_empty` | Every primary-result read tool's envelope (M6) | Nothing is indexed at all — the empty result set is not "no match", it is "no index (yet)". | Run `mast init`/`mast index`, or — if a startup reindex is in progress — wait and retry. Over MCP a note beside the answer says which of the two applies. |
 | `unindexed_files` | Every primary-result read tool's envelope (D054). The five whose answer claims to be an exhaustive *set* — `mast_search`, `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_project_skeleton` — carry it whether or not they found anything, because a short list drawn from an incomplete corpus reads exactly like a complete one and is the form that gets acted on. The three that answer about one *named* thing — `mast_signature`, `mast_exports`, `mast_dependencies` — carry it only on an empty answer, where "absent" and "never indexed" are indistinguishable; a hit is correct however much else is missing. | This many files exist on disk and are **not in the index** — measured by the serve process and TTL-cached; the request never awaits a measurement, though it may schedule one (amortised, not free — `mcp/freshness-probe.ts` documents the residual). Where `index_empty` says "nothing is indexed", this says "the index is populated but behind": these results were ranked over a corpus missing N files. Advisory — it does not claim any of the N would have matched. Absent means either nothing is unindexed or no measurement has landed yet; the two are deliberately not distinguished on the wire, because both mean "no warning to give". | Do not conclude a symbol is absent. Call `mast_reindex`, then re-query. |
+| `empty_because` | `mast_search`, `mast_project_skeleton`, `mast_exports`, `mast_signature`, `mast_callers`, `mast_rename_impact`, `mast_dependencies`, on an empty answer (D364–D366) | The question could not have found anything: there is no such file or folder in the index, no indexed file matches `file_pattern`, or the query has no word in it. The text says which. A `file_path` may be absolute, start with `./` or use `\`; the answer has it as the index does. | Correct the path or pattern and ask again. |
 | `pending_edge_repairs` / `pending_edge_repairs_naming_symbol` / `pending_edge_repairs_hint` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies`, `mast_signature` envelopes | That many indexed files have not had their edges resolved again after another file changed; a background run stopped at its time budget (§10.3.1). These tools answer from edges or resolved imports, so the answer may be missing an entry from one of those files, or hold one that is out of date. The tool resolves the waiting files that name the symbol before it answers, and for a member those that name its class, a class below that, a name either is exported again under, or a constant the member is bound to (§10.3.1, D352); `pending_edge_repairs_naming_symbol` counts those it did not get to, and is absent on a transitive answer. At 0 the answer can still change: a waiting file that names none of these can still decide it. `mast_dependencies` and `mast_signature` resolve the waiting files whose imports they read, and carry no such count (D353); the former carries the signal only when that file is still waiting or a changed file has not been announced to its importers yet. Present only when the count is above zero. | Nothing when the naming count is 0. Otherwise ask again, or run `mast_reindex` first. |
 | `answered_for` / `other_declarations` / `other_declarations_total` | `mast_callers`, `mast_rename_impact` envelopes | No `file_path` was given and several files declare the name (D331). The callers are those of the declaration in `answered_for`. `other_declarations` lists the other files, most called first, each with its line and its number of direct verified callers; none of those callers is in `verified_callers`. At most 20 are listed, and `other_declarations_total` gives the number when there are more. All three are absent when one file declares the name. | If the one you mean is in the list, ask again with its `file_path`. |
 | `no_entry_hint` / `calls_recorded_under` | `mast_callers`, `mast_rename_impact` envelopes | `no_entry_hint`: mast has no entry for the name in the file asked about, as for a constant that is not a function (D341). No caller can be verified; `potential_matches` holds the places that write the name. It also says when another file declares the name, and when no indexed code has it. `calls_recorded_under`: a constant of the name is set to a bound method (`const run = tool.run.bind(tool)`), and its calls are recorded under that method; each entry has the constant's file, the method, its file and its number of direct verified callers. It is also given beside an answer for a declaration of the same name, when no `file_path` was given. Both are absent otherwise. | With `calls_recorded_under`, ask again for that `symbol` and `file_path`. With the hint alone, review `potential_matches`: 0 verified callers does not mean unused. |
@@ -1588,8 +1593,8 @@ the RRF-fused list and is always present, starting at 1.
 class name); `null` for all other chunk types.
 
 **Zero-result assist (`suggestions`).** When a search returns no results — no
-FTS or ranker-D hit at all, or the `chunk_type` / `only_exported` filters emptied
-the set — the tool does not return a bare dead end. It runs a relaxation pass
+FTS or ranker-D hit within the scope and the `chunk_type` / `only_exported`
+filters — the tool does not return a bare dead end. It runs a relaxation pass
 and attaches a `suggestions` array of `{ symbol, file_path, reason }` "did you
 mean" candidates.
 
@@ -1663,7 +1668,8 @@ architectural overview in a single call.
 
 `directory` scopes the skeleton to a subtree of the project — essential for large
 monorepos where a full skeleton would be noisy. `max_depth` limits directory traversal
-depth relative to `directory` (or `project_root` if omitted). Both are optional;
+depth relative to `directory` (or `project_root` if omitted). `directory` is a
+whole folder: `src/api` does not take in `src/api-old` (D383). Both are optional;
 omitting both returns the full project skeleton.
 
 **Output:** array of `FileSkeleton`
@@ -1680,8 +1686,8 @@ omitting both returns the full project skeleton.
 ]
 ```
 
-Sourced entirely from the `chunks` table where `is_exported = true` — no tree-sitter
-reparsing at query time.
+Sourced from the exported rows of `symbols` and, for constants and enums, which have
+no row there, of `chunks` (D367). No tree-sitter reparsing at query time.
 
 **When used:** early in a task for orientation — "what services exist and what do they
 expose?" before deciding which files to query further. Replaces opening multiple
@@ -1759,6 +1765,8 @@ Declaration, TSDoc, and resolved parameter type context for a named symbol.
   "limit": 50
 }
 ```
+
+A constant and an enum are answered with their source as the `signature` (D367).
 
 `file_path` is optional. When omitted, matching symbols across the codebase are returned.
 If multiple matches are found and the caller only expects one, pass `file_path` to

@@ -712,24 +712,58 @@ export interface SkeletonRow {
 /** Return all exported top-level symbols, optionally within a directory prefix. */
 export async function queryProjectSkeleton(
   db: Db,
-  directoryPrefix?: string,
+  directoryPrefix = '',
 ): Promise<SkeletonRow[]> {
-  let q = db
+  // A constant and an enum have a chunk and no symbol row, and a re-exported
+  // name has a symbol row and no chunk (D367).
+  const names = db
     .selectFrom('symbols as s')
     .innerJoin('files as f', 'f.id', 's.file_id')
-    .select(['f.path as file_path', 's.name as symbol_name'])
+    .select(['f.path as file_path', 's.name as symbol_name', 's.line as line'])
     .where('s.is_exported', '=', 1)
-    .where('s.kind', '!=', 'method'); // methods surface via class_shell
-
-  if (directoryPrefix !== undefined) {
+    .where('s.kind', '!=', 'method') // methods surface via class_shell
+    .unionAll(db
+      .selectFrom('chunks')
+      .select(['file_path', sql<string>`symbol_name`.as('symbol_name'), 'start_line as line'])
+      .where('is_exported', '=', 1)
+      .where('chunk_type', '=', 'block')
+      .where('symbol_name', 'is not', null));
+  let q = db.selectFrom(names.as('n')).select(['n.file_path', 'n.symbol_name']);
+  if (directoryPrefix !== '') {
     // The prefix is caller-supplied, so LIKE here also meant a `_` or `%` in a
     // directory name silently widened the filter.
     q = q
-      .where('f.path', '>=', directoryPrefix)
-      .where('f.path', '<', pathPrefixUpperBound(directoryPrefix));
+      .where('n.file_path', '>=', directoryPrefix)
+      .where('n.file_path', '<', pathPrefixUpperBound(directoryPrefix));
   }
+  return q.orderBy('n.file_path', 'asc').orderBy('n.line', 'asc').execute();
+}
 
-  return q.orderBy('f.path', 'asc').orderBy('s.line', 'asc').execute();
+/** Whether the index holds a file whose path begins with `prefix`. */
+export async function hasFilesUnder(db: Db, prefix: string): Promise<boolean> {
+  const row = await db.selectFrom('files').select('path')
+    .where('path', '>=', prefix).where('path', '<', pathPrefixUpperBound(prefix))
+    .limit(1).executeTakeFirst();
+  return row !== undefined;
+}
+
+/** A constant that is not a function, or an enum: it has a chunk and no symbol row. */
+export interface ConstantRow {
+  readonly name: string;
+  readonly file_path: string;
+  readonly line: number;
+  readonly content: string;
+}
+
+/** Find the constants and enums of a name, optionally restricted to one file (D367). */
+export async function queryConstantsNamed(db: Db, name: string, filePath?: string): Promise<ConstantRow[]> {
+  let q = db
+    .selectFrom('chunks')
+    .select([sql<string>`symbol_name`.as('name'), 'file_path', 'start_line as line', 'content'])
+    .where('symbol_name', '=', name)
+    .where('chunk_type', '=', 'block');
+  if (filePath !== undefined) q = q.where('file_path', '=', filePath);
+  return q.orderBy('is_exported', 'desc').orderBy('file_path', 'asc').orderBy('start_line', 'asc').execute();
 }
 
 const PARTLY_READ_PATHS = 5;

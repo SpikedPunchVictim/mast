@@ -14,6 +14,7 @@ import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
 import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
+import { fileNotIndexedField, storedPath } from './_asked.js';
 
 /**
  * Compose the "N verified sites, M review-required sites, K barrel exports"
@@ -39,7 +40,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
     async (args) => {
       assertIndexOfThisVersion(ctx.config.resolved_state_dir);
       const start = Date.now();
-      const filePath = args.file_path ?? null;
+      const filePath = args.file_path == null ? null : storedPath(ctx, args.file_path);
 
       // §9.0 staleness: same JIT policy as mast_callers — refresh the named
       // file so declaration/caller line numbers reflect disk. Busy flag goes
@@ -139,6 +140,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
         ...unindexedFilesField(ctx, 'exhaustive-set', false),
         ...(await pendingEdgeRepairsField(ctx, waiting)),
         ...(await otherDeclarationsField(ctx, symbols)),
+        ...(withoutEntry !== undefined && filePath !== null ? await fileNotIndexedField(ctx, filePath) : {}),
         ...(withoutEntry?.fields ?? (filePath === null ? await callsRecordedUnderField(ctx, args.symbol, null) : {})),
         summary: {
           declaration_count: declaration_sites.length,

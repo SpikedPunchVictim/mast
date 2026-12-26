@@ -36,6 +36,24 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-41 — Filters inside the ranking query, and names under three letters (D363, D364) — built
+A filter used to be applied to the first rows the ranker had cut to, so a rare kind of declaration was
+filtered down to nothing. It is now a condition of the ranking query itself. n8n, one index, median of 5,
+on a busy machine, so read the times as rough; the counts are exact.
+
+| `mast_search` | Before | After |
+|---|---|---|
+| `execute workflow`, no filter | 740 ms | 813 ms, same results |
+| `resolve user permission role`, no filter | 1,181 ms | 735 ms, same results |
+| `create`, interfaces only | 1,382 ms, 0 found | 546 ms, 10 found |
+| type and exported | 1,983 ms, 2 found | 1,108 ms, 10 found |
+| `id` | 5,245 ms, 0 found | 403 ms, 10 found |
+| `create`, `**/*.ts`, classes only | 4,860 ms, 1 found | 557 ms, 10 found |
+
+The old times are higher where it retried with looser queries after finding nothing. Listing constants in
+`mast_project_skeleton` costs 22% more text on the whole of n8n (1,586,715 to 1,941,845 characters) and
+names 1,999 files that were left out before. Script: `spikes/s33-filters-in-query/ask-both.mjs`.
+
 ### X-40 — Linking the files that carry an answer without naming the symbol (D352) — built
 
 - **Question.** Straight after some edits `mast_callers` misses callers, because the waiting file that decides the answer (a

@@ -4,7 +4,7 @@ import type { ChunkStore, ChunkRecord } from '../store/sqliteChunkStore.js';
 import { searchFts, searchIdentifierNearMiss, splitIdentifierTerms } from './fts.js';
 import { querySymbolsBySimilarity } from '../graph/queries.js';
 import { searchRankerD, type DeclexDiagnostics } from './declex.js';
-import { resolveScopedPaths, type SearchScope } from './scope.js';
+import { resolveScopedPaths, type ChunkFilter, type SearchScope } from './scope.js';
 
 // ---------------------------------------------------------------------------
 // Reciprocal Rank Fusion helpers
@@ -126,17 +126,20 @@ export async function fusedSearch(
   declex?: DeclexTelemetry;
 }> {
   const limit = input.limit ?? 10;
-  // Over-fetch so post-filters don't starve the final result set.
+  // Over-fetch so the shell/method dedup doesn't starve the final result set.
   const candidateLimit = limit * 4;
 
   // One scope, handed to every ranker — see this function's doc.
   const scope: SearchScope = { filePattern: input.file_pattern, language: input.language };
+
+  const filter: ChunkFilter = { chunkType: input.chunk_type, onlyExported: input.only_exported };
 
   // --- BM25 ---
   const ftsRows = await searchFts(db, input.query, {
     limit: candidateLimit,
     filePattern: scope.filePattern,
     language: scope.language,
+    filter,
   });
 
   // Build rank + metadata maps for RRF.
@@ -157,7 +160,7 @@ export async function fusedSearch(
   // re-running `searchRankerD` — see this function's return-type doc.
   let declexDiagnostics: DeclexDiagnostics | undefined;
   if (config.declaration_exact_ranker === true) {
-    const declex = await searchRankerD(db, input.query, { limit: candidateLimit, scope });
+    const declex = await searchRankerD(db, input.query, { limit: candidateLimit, scope, filter });
     declex.rows.forEach((r, i) => {
       dMap.set(r.chunk_id, i + 1);
     });
@@ -178,7 +181,7 @@ export async function fusedSearch(
   }
   scored.sort((a, b) => b.rrf - a.rrf);
 
-  // --- Fetch chunk data and apply post-filters ---
+  // --- Fetch chunk data ---
   const topIds = scored.slice(0, candidateLimit).map((s) => s.chunk_id);
   const chunkRecords = await chunkStore.getChunksByIds(topIds);
 
@@ -188,7 +191,7 @@ export async function fusedSearch(
   // would have produced with D excluded entirely (not merely zero-scored — a
   // D-only id has no rank without D, so it cannot appear in this list at
   // all), to isolate exactly what D changed. Computed against `chunkRecords`
-  // (PRE-dedup, PRE-post-filter) per this feature's contract — the fused rank
+  // (PRE-dedup) per this feature's contract — the fused rank
   // a consumer sees is the presentation-independent one.
   let declexTelemetry: DeclexTelemetry | undefined;
   if (dMap.size > 0 && declexDiagnostics !== undefined) {
@@ -244,21 +247,15 @@ export async function fusedSearch(
     };
   }
 
-  const filtered = chunkRecords.filter((c) => {
-    if (input.chunk_type != null && c.chunk_type !== input.chunk_type) return false;
-    if (input.only_exported === true && !c.is_exported) return false;
-    return true;
-  });
-
-  // Re-sort filtered chunks by their RRF score (getChunksByIds order is arbitrary).
+  // Re-sort the chunks by their RRF score (getChunksByIds order is arbitrary).
   const rrfByChunkId = new Map(scored.map((s) => [s.chunk_id, s.rrf]));
-  filtered.sort((a, b) => (rrfByChunkId.get(b.chunk_id) ?? 0) - (rrfByChunkId.get(a.chunk_id) ?? 0));
+  const ranked = [...chunkRecords].sort((a, b) => (rrfByChunkId.get(b.chunk_id) ?? 0) - (rrfByChunkId.get(a.chunk_id) ?? 0));
 
   // Post-RRF presentation pass (§9 mast_search): a method chunk and its class
   // shell repeat the same signature, so when both land in the window only the
   // higher-ranked one is returned, with a hint at the suppressed counterpart.
   // Ranking math is untouched; freed slots backfill from the RRF tail.
-  const deduped = dedupShellMethodCollisions(filtered, limit);
+  const deduped = dedupShellMethodCollisions(ranked, limit);
 
   const results: SearchResult[] = deduped.map(({ chunk: c, related }, i) => {
     const ftsMeta = ftsMap.get(c.chunk_id);
