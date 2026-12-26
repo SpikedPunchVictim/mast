@@ -10,6 +10,7 @@ import type {
 } from '../../ast/types.js';
 import { buildToolStats, recordToolCall, buildArgsJson, buildResultsJson } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
+import { findUnlinkedCalls } from '../../search/unlinked-calls.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers } from '../../graph/queries.js';
 import { jitRefreshFile, collectPotentialMatches, isIndexEmpty, unindexedFilesField, otherDeclarationsField, answerWithoutEntry, callsRecordedUnderField, pendingEdgeRepairsField, resolveWaitingFilesFor } from './_helpers.js';
 import { fileNotIndexedField, storedPath } from './_asked.js';
@@ -17,7 +18,7 @@ import { fileNotIndexedField, storedPath } from './_asked.js';
 export function registerCallersTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_callers',
-    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many). When several files declare the name and no file_path is given, the callers are of the one in answered_for; other_declarations lists the rest with their verified_count — ask again with file_path for those. no_entry_hint says why nothing is verified for a constant that is not a function; calls_recorded_under names the method to ask for when it is bound to one.',
+    'Call sites of a named symbol, partitioned into verified (graph-resolved) and potential (identifier-FTS) sets. Always check both sets — the graph only covers statically-linked call sites. Verified entries with resolution "checker" were proven by the opt-in `mast index --checker` TypeScript pass; the same pass drops non-call-site / wrong-declaration noise out of potential_matches (summary.checker_classified_* report how many). When several files declare the name and no file_path is given, the callers are of the one in answered_for; other_declarations lists the rest with their verified_count — ask again with file_path for those. no_entry_hint says why nothing is verified for a constant that is not a function; calls_recorded_under names the method to ask for when it is bound to one. For a Class.method, unlinked_calls counts the calls of that method name that could not be linked to any class: with some, 0 verified callers does not mean unused.',
     {
       symbol: z.string().describe('Symbol name whose callers to find'),
       file_path: z.string().nullable().optional().describe('File that defines the symbol (disambiguates overloaded names)'),
@@ -104,6 +105,8 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
         potentialTruncated = potentialResult.truncatedMatchCount;
       }
 
+      const unlinked = await findUnlinkedCalls(ctx.db, ctx.config.context_lines, args.symbol, potential_matches);
+
       const filesReferenced = [
         ...new Set([
           ...verified_callers.map((c) => c.file_path),
@@ -122,6 +125,7 @@ export function registerCallersTool(server: McpServer, ctx: AppContext): void {
       const response: CallersResponse = {
         verified_callers,
         potential_matches,
+        ...(unlinked === undefined ? {} : { unlinked_calls: unlinked }),
         // §9.0 TOCTOU policy: omitted when false, never present-and-false.
         ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...indexEmptyField,

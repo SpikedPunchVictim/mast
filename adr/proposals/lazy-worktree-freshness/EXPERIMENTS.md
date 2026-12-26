@@ -36,7 +36,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
-### X-43 — Say how many calls of `.m` mast could not link (`Class.m`) — proposed
+### X-43 — Say how many calls of `.m` mast could not link (`Class.m`) (D397) — built
 
 Asked for `Draft.save`, `mast_callers` neither verifies nor mentions `raw.save()` where `raw` is `any`. ADR 007 chose
 qualified names over listing every `.save`, which mixes classes. A count lists nothing, and says that the answer is short.
@@ -63,6 +63,20 @@ schema 1.6.0, load 9:
   callee. Not measured.
 - Finding the links by scanning every symbol name takes most of a second per method on vscode. Going from the files hit does not.
 - `count.mjs` is the first version. It counts pieces, Markdown included, and so counts too many.
+
+**As built, and a correction.** The figures above are too high. The stored text of a piece starts three lines before it
+and ends three after, which the spike did not know: it counted some lines twice, and its line numbers were off. The built
+version maps text to source lines (checked against the source of every piece in the three repositories; only members of
+interfaces differ) and counts a line once. `final.mjs`, the same 1,171 methods, fresh indexes, load 11:
+
+| | nest | n8n | vscode |
+|---|---|---|---|
+| Unlinked calls: none / 1 to 10 / more | 270 / 61 / 42 | 267 / 73 / 58 | 255 / 77 / 68 |
+| Median, p90, most | 0, 12, 125 | 0, 37, 3,077 | 0, 51, 1,147 |
+| No verified caller; of these with unlinked calls | 176; 70 | 173; 82 | 165; 71 |
+| Added time: median, p90, most (ms) | 0, 1, 12 | 4, 14, 137 | 22, 103, 471 |
+
+All 643 listed lines hold the call in the source, and 4 more are the line of the class whose field makes it.
 
 ### X-42 — Every use judged by the compiler, not the first call (D369, D370, D371, D395) — built
 

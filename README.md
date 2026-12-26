@@ -949,6 +949,7 @@ in the ordinary case, so read it, don't test for it.
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
 | `answered_for`, `other_declarations` | `mast_callers`, `mast_rename_impact` | several files declare the name and no `file_path` was given: the callers are those of the file in `answered_for`, and the other files are listed with how many callers each has. Ask again with `file_path` for one of them |
 | `no_entry_hint`, `calls_recorded_under` | `mast_callers`, `mast_rename_impact` | mast has no entry for the name, as for a constant that is not a function, so 0 verified callers does not mean unused: `potential_matches` has the places that write it. When the constant is a bound method (`const run = tool.run.bind(tool)`), `calls_recorded_under` names the method to ask for |
+| `unlinked_calls` | `mast_callers`, `mast_rename_impact`, for a `Class.method` | `count` more lines call a method of that name that mast could not link to any declaration, as `raw.save()` where `raw` is `any`. Any of them may be the method you asked about, or one of another class or a library, so 0 verified callers does not mean unused. With 10 or fewer, `places` lists them: read them. With `at_least`, there were too many to read them all |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate fetch was capped at 50; the field carries the real match count |
 | `truncated` | a `type_context` entry of `mast_signature` | that referenced type's declaration was clipped at 50 lines. The one signal that *is* always present, as a boolean |
 
@@ -1056,7 +1057,7 @@ Who calls a given symbol, split into verified callers (from the symbol graph) an
 }
 ```
 
-**Returns:** `{ verified_callers[], potential_matches[], summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ verified_callers[], potential_matches[], unlinked_calls?, summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** Impact analysis before a refactor requires knowing who depends on a symbol. Verified callers are graph-resolved (definitive, no false positives from name collisions). Potential matches are identifier-FTS hits where the call wasn't statically resolvable — they may be false positives but are worth reviewing. Separating the two lets the assistant reason about confidence: if `verified_count` is 3 and `potential_count` is 0, the refactor scope is well-understood. If `potential_count` is 15, there's more uncertainty. Running `mast index --checker` upgrades some potential matches to verified edges (or drops non-call-site noise) — the `checker_classified_*` counts report how many, and are 0 when the checker pass has never run.
 
@@ -1107,7 +1108,7 @@ Composed refactor checklist for renaming a symbol: declaration sites, verified c
 }
 ```
 
-**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], unlinked_calls?, summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** A rename touches more than call sites — barrel re-exports (`export { Foo } from './foo'`, possibly aliased) also need updating, and are easy to miss with a plain caller search. `mast_rename_impact` composes `mast_callers`' machinery with barrel-export detection so the assistant gets one checklist instead of three separate queries.
 

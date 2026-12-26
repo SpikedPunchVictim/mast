@@ -9,7 +9,9 @@ import type {
   VerifiedCaller,
   PotentialMatch,
   CallerResolution,
+  UnlinkedCalls,
 } from '../../ast/types.js';
+import { findUnlinkedCalls } from '../../search/unlinked-calls.js';
 import { buildToolStats, recordToolCall } from '../../telemetry/metrics.js';
 import { countTokens, estimateFullFileBound } from '../../telemetry/tokenizer.js';
 import { declarationsOf, querySymbolByName, queryOneOfCallers, queryVerifiedCallers, queryBarrelExports } from '../../graph/queries.js';
@@ -21,18 +23,19 @@ import { fileNotIndexedField, storedPath } from './_asked.js';
  * framing the agent acts on. A sentence rather than only counts so the tool
  * output reads as a checklist even when the agent skims.
  */
-function buildChecklist(verified: number, potential: number, barrels: number): string {
+function buildChecklist(verified: number, potential: number, barrels: number, unlinked: UnlinkedCalls | undefined): string {
   return [
     `${verified} verified call site(s) to update`,
     `${potential} review-required identifier match(es)`,
     `${barrels} barrel export(s) to update`,
+    ...(unlinked === undefined ? [] : [`${unlinked.at_least === true ? 'at least ' : ''}${String(unlinked.count)} unlinked call(s) to check (unlinked_calls)`]),
   ].join(', ') + '.';
 }
 
 export function registerRenameImpactTool(server: McpServer, ctx: AppContext): void {
   server.tool(
     'mast_rename_impact',
-    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped). When several files declare the name and no file_path is given, the call sites are of the one in answered_for; other_declarations lists the rest with their verified_count. no_entry_hint says why nothing is verified for a constant that is not a function.',
+    'Refactor checklist for renaming a symbol: declaration sites, verified call sites (graph), review-required identifier matches (FTS), and barrel re-exports. Composes mast_callers + graph re-export data in one call. Shares mast_callers\' potential-match semantics, including `mast index --checker` verdict filtering (summary.checker_classified_* report what was dropped). When several files declare the name and no file_path is given, the call sites are of the one in answered_for; other_declarations lists the rest with their verified_count. no_entry_hint says why nothing is verified for a constant that is not a function. For a Class.method, unlinked_calls counts the calls of that method name that could not be linked to any class, so may need the rename too.',
     {
       symbol: z.string().describe('Symbol to be renamed (methods qualified as ClassName.methodName)'),
       file_path: z.string().nullable().optional().describe('File that declares the symbol (disambiguates duplicate names)'),
@@ -107,6 +110,8 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
         potentialTruncated = withoutEntry.truncatedMatchCount;
       }
 
+      const unlinked = target === undefined ? undefined : await findUnlinkedCalls(ctx.db, ctx.config.context_lines, args.symbol, potential_matches);
+
       const filesReferenced = [
         ...new Set([
           ...declaration_sites.map((d) => d.file_path),
@@ -132,6 +137,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
       const response: RenameImpactResponse = {
         symbol: args.symbol,
         ...body,
+        ...(unlinked === undefined ? {} : { unlinked_calls: unlinked }),
         // §9.0 TOCTOU policy: omitted when false, never present-and-false.
         ...(fileBusy ? { file_busy_returning_stale_cache: true as const } : {}),
         ...indexEmptyField,
@@ -150,7 +156,7 @@ export function registerRenameImpactTool(server: McpServer, ctx: AppContext): vo
           checklist:
             target === undefined && potential_matches.length === 0
               ? `Symbol "${args.symbol}" not found in the index — nothing to rename.`
-              : buildChecklist(verified_callers.length, potential_matches.length, barrel_exports.length),
+              : buildChecklist(verified_callers.length, potential_matches.length, barrel_exports.length, unlinked),
           checker_classified_non_call_site: checkerClassifiedNonCallSite,
           checker_classified_different_declaration: checkerClassifiedDifferentDeclaration,
           // F10: omitted-when-false — present only when the identifier-FTS cap was hit.

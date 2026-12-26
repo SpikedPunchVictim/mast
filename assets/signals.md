@@ -35,6 +35,7 @@ presence is never `false`. `truncated` is the exception: it is always present on
 | `pending_edge_repairs` | `mast_callers`, `mast_implementors`, `mast_rename_impact`, with `pending_edge_repairs_hint` | that many indexed files have not had their call and inheritance edges resolved again after another file changed, so the answer may miss an entry from one of them. Run `mast_reindex`, then ask again |
 | `results_truncated` | `mast_signature`, `mast_implementors` | you got the first page, not the answer. The field carries the real total; raise `limit` or narrow the query |
 | `exports_truncated` | `mast_exports` | the same, for a module's export list |
+| `unlinked_calls` | `mast_callers`, `mast_rename_impact`, for a `Class.method` | `count` more lines call a method of that name that mast could not link to any declaration, as `raw.save()` where `raw` is `any`. Any of them may be the method you asked about, or one of another class or a library, so 0 verified callers does not mean unused. With 10 or fewer, `places` lists them: read them. With `at_least`, there were too many to read them all |
 | `potential_truncated` | `mast_callers`, `mast_rename_impact` | the unresolved-candidate set was capped; the real count is larger |
 | `truncated` | a type in `mast_signature`'s `type_context` | that declaration was clipped at 50 lines |
 

@@ -271,6 +271,10 @@ index no longer keeps a second copy of your source, and every `declare module` b
   `file_path` they answer for one of them, and could report 0 callers of a test fixture's copy with
   nothing about the function that had 196. `answered_for` now names the file, and
   `other_declarations` lists the others with how many callers each has.
+- **The same two tools say when calls of a method could not be linked (D397).** Asked for `Draft.save`, they said
+  nothing of `raw.save()` where `raw` is `any`, so a method in use could look unused. `unlinked_calls` now
+  counts such lines, and lists them when there are 10 or fewer. Of a sample of methods with no verified caller, 40% on nest,
+  47% on n8n and 43% on VS Code have some.
 - **The same two tools no longer make a constant look unused (D341).** For one that is not a function, such as
   `export const LIMIT = 5`, they answered 0 callers and "nothing to rename". They now list the places that
   write the name, and `no_entry_hint` says why none is verified. For a constant bound to a method,

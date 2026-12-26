@@ -1121,6 +1121,30 @@ export interface NameWithoutEntryFields extends EmptyBecauseField {
   readonly calls_recorded_under?: readonly CallsRecordedUnder[];
 }
 
+/** A line that calls a member of the name asked about and has no edge. */
+export interface UnlinkedCallPlace {
+  readonly file_path: string;
+  /** The line of the call, or of the class when a field is set to the call. */
+  readonly line: number;
+  readonly context: string;
+}
+
+/** Calls of `.save` that mast could not link to a declaration, for an answer about `Draft.save`. */
+export interface UnlinkedCalls {
+  /** Lines, not calls. Any of them may be of another class or of a library. */
+  readonly count: number;
+  /** Present only when there were too many to read them all. */
+  readonly at_least?: true;
+  /** Present only when they are few enough to be read one by one. */
+  readonly places?: readonly UnlinkedCallPlace[];
+  readonly hint: string;
+}
+
+/** Present only when there are some: 0 verified callers then does not mean unused. */
+export interface UnlinkedCallsField {
+  readonly unlinked_calls?: UnlinkedCalls;
+}
+
 /** A file that declares the name asked about and was not answered for (D331). */
 export interface OtherDeclaration {
   readonly file_path: string;
@@ -1129,7 +1153,7 @@ export interface OtherDeclaration {
   readonly verified_count: number;
 }
 
-export interface CallersResponse extends NameWithoutEntryFields {
+export interface CallersResponse extends NameWithoutEntryFields, UnlinkedCallsField {
   readonly verified_callers: readonly VerifiedCaller[];
   readonly potential_matches: readonly PotentialMatch[];
   /**
@@ -1253,7 +1277,7 @@ export interface BarrelExportSite {
  * symbols table, callers from POTENTIAL_CALL edges, review sites from
  * identifier_fts, barrels from RE_EXPORTS + re_export_files.
  */
-export interface RenameImpactResponse extends NameWithoutEntryFields {
+export interface RenameImpactResponse extends NameWithoutEntryFields, UnlinkedCallsField {
   readonly symbol: string;
   readonly declaration_sites: readonly DeclarationSite[];
   readonly verified_callers: readonly VerifiedCaller[];
