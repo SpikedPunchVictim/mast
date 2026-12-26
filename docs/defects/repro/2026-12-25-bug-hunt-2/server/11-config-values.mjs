@@ -1,0 +1,8 @@
+import { project, mast, put } from './lib.mjs';
+const F = { 'src/a.ts': 'export function alpha() {}\n', 'src/b.js': 'export function beta() {}\n', 'gen/g.ts': 'export function genfn() {}\n', 'docs/a.md': '# A\n' };
+const cases = [{ file_extensions: ['ts'] }, { file_extensions: [] }, { file_extensions: ['.TS'] }, { file_extensions: ['.ts', '.py'] }, { file_extension: ['.ts'] }, { exclude_patterns: ['gen'] }, { exclude_patterns: ['gen/'] }, { exclude_patterns: ['./gen/**'] }, { exclude_patterns: ['/gen/**'] }, { exclude_patterns: ['gen/**'] }, { exclude_patterns: ['**/*.{js,md}'] }, { chunk_split_threshold: 0 }, { context_lines: -1 }, { markdown_heading_depth: 0 }, { rrf_k: 'x' }, { respect_gitignore: 'yes' }, [], 'str', null];
+for (const c of cases) { const r = project({ ...F, 'mast.config.json': JSON.stringify(c) }); const out = mast(r, 'index'); console.log(JSON.stringify(c).padEnd(48), '|', out.trim().replace(/\n/g, ' ⏎ ').slice(0, 260), '|', mast(r, 'walk').match(/^\s*(walked|total|files).*$/im)?.[0] ?? ''); }
+// persisted layer
+for (const c of [{ chunk_split_threshold: 0 }, { file_extensions: '.ts' }, { exclude_patterns: 'x' }, { nonsense: 1 }]) { const r = project(F); put(r, { '.mast/config.json': JSON.stringify(c) }); console.log('persisted', JSON.stringify(c), '|', mast(r, 'index').trim().replace(/\n/g, ' ⏎ ').slice(0, 300)); }
+// a BOM or comment in the file
+for (const t of ['\uFEFF{"exclude_patterns":["gen/**"]}', '{ // c\n "exclude_patterns": ["gen/**"] }', '{"exclude_patterns":["gen/**"],}', '']) { const r = project(F); put(r, { 'mast.config.json': t }); console.log('text', JSON.stringify(t).slice(0, 50), '|', mast(r, 'index').trim().replace(/\n/g, ' ⏎ ').slice(0, 300)); }

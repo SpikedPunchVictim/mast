@@ -1,0 +1,4 @@
+// A name with a letter outside ASCII is in no potential match.
+import { project, mast, ask, show } from './lib.mjs';
+const mk=n=>({'a.ts':`export function ${n}(x: number) { return x; }\n`,'b.ts':`import { ${n} } from './a';\n\n\n\n\n\nexport function direct() { return ${n}(1); }\n\n\n\n\n\n\nexport function passed() { return [1].map(${n}); }\n`});
+for(const n of ['groesse','größe','größe_neu','naïveSort','価格','цена','$price','price$']){const r=project(mk(n));mast(r,'index');const c=ask(r,'mast_callers',{symbol:n});console.log(n.padEnd(10),'verified',JSON.stringify(c.verified_callers?.map(x=>x.caller_symbol)),'potential',JSON.stringify(c.potential_matches?.map(x=>x.file_path+' '+x.context)),'rename potential',ask(r,'mast_rename_impact',{symbol:n}).summary?.potential_count,'search',JSON.stringify(ask(r,'mast_search',{query:n}).results?.map(x=>x.symbol_name??x.symbol)))}
