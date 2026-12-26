@@ -48,19 +48,19 @@ the way an AI assistant asks them.
 |---|---:|---:|---:|
 | Lines of TypeScript and JavaScript | 56,896 | 1,889,905 | **3,627,506** |
 | Code files | 1,291 | 13,460 | 11,508 |
-| Symbols | 4,533 | 51,047 | 189,274 |
-| Call links (who calls what) | 4,218 | 68,730 | **356,880** |
-| All links, with `extends`, `implements` and the rest | 7,464 | 97,165 | 500,654 |
+| Symbols | 4,533 | 51,060 | 189,279 |
+| Call links (who calls what) | 4,218 | 68,735 | **356,911** |
+| All links, with `extends`, `implements` and the rest | 7,464 | 97,170 | 500,685 |
 | Imports | 3,681 | 52,100 | 128,838 |
 
 **Indexing**
 
 | | nest | n8n | VS Code |
 |---|---:|---:|---:|
-| Full index | 2.5 s | 38 s | 1 min 50 s |
-| Incremental, nothing changed | 0.30 s | 0.59 s | 0.50 s |
-| Peak memory, full index | 512 MB | 1.3 GB | 2.0 GB |
-| Index on disk | 15 MB | 352 MB | 1.1 GB |
+| Full index | 2.0 s | 34 s | 1 min 50 s |
+| Incremental, nothing changed | 0.37 s | 0.69 s | 0.57 s |
+| Peak memory, full index | 515 MB | 1.1 GB | 2.1 GB |
+| Index on disk | 15 MB | 355 MB | 1.1 GB |
 
 **What an assistant waits for an answer, and the tokens it saves.** Times are the median and 95th
 percentile of 50 questions, and each includes checking the whole repository for changed files first.
@@ -69,18 +69,18 @@ That is the most an assistant would read without mast, so the real saving is sma
 
 | | nest | n8n | VS Code | Tokens saved, up to |
 |---|---:|---:|---:|---:|
-| Who calls this? (`mast_callers`) | 16 / 21 ms | 180 / 224 ms | 145 / 260 ms | 92% / 97% / **99%** |
-| Show its signature (`mast_signature`) | 17 / 25 ms | 184 / 205 ms | 151 / 242 ms | 88% / 89% / **99%** |
-| What implements this? (`mast_implementors`) | 15 / 22 ms | 178 / 214 ms | 141 / 170 ms | 89% / 96% / 97% |
-| What does this file export? (`mast_exports`) | 17 / 24 ms | 183 / 260 ms | 150 / 264 ms | 95% / 87% / 93% |
-| Search by name (`mast_search`) | 21 / 28 ms | 213 / 262 ms | 281 / 548 ms | 71% / 84% / 90% |
-| Search by words (`mast_search`) | 20 / 24 ms | 232 / 267 ms | 249 / 368 ms | 75% / 84% / 98% |
-| **All 300 questions** | | | | **80% / 87% / 95%** |
+| Who calls this? (`mast_callers`) | 18 / 23 ms | 196 / 270 ms | 188 / 368 ms | 92% / 97% / **99%** |
+| Show its signature (`mast_signature`) | 20 / 30 ms | 198 / 235 ms | 178 / 286 ms | 88% / 88% / **99%** |
+| What implements this? (`mast_implementors`) | 17 / 22 ms | 193 / 214 ms | 162 / 260 ms | 89% / 96% / 97% |
+| What does this file export? (`mast_exports`) | 18 / 24 ms | 198 / 232 ms | 189 / 344 ms | 95% / 85% / 93% |
+| Search by name (`mast_search`) | 24 / 33 ms | 223 / 278 ms | 291 / 428 ms | 71% / 82% / 87% |
+| Search by words (`mast_search`) | 22 / 26 ms | 252 / 287 ms | 239 / 325 ms | 75% / 83% / 96% |
+| **All 300 questions** | | | | **80% / 86% / 94%** |
 
-On VS Code those 300 answers came to 974,007 tokens, against 20,708,490 for the files.
+On VS Code those 300 answers came to 961,992 tokens, against 15,405,843 for the files.
 
 **Straight after an edit.** A search for what was just added found it all 30 times. The median and
-slowest of 10 were 50 / 86 ms on nest, 443 / 503 ms on n8n and 498 / 963 ms on VS Code. "Who calls
+slowest of 10 were 58 / 89 ms on nest, 502 / 589 ms on n8n and 542 / 759 ms on VS Code. "Who calls
 this?" can take longer, because links have to be brought up to date first. After
 adding a function to a VS Code file that 1,120 others use, and one to a second file, it took about 2.2 s and
 the answer was complete. If the edit changes or removes something other files can use, those files have
@@ -91,9 +91,9 @@ the answer, and links them in the background.
 
 | Average per question | nest | n8n | VS Code |
 |---|---:|---:|---:|
-| Who calls this? | 432 against 5,174 | 358 against 13,813 | **378 against 54,347** |
-| Show its signature | 205 against 1,751 | 333 against 3,014 | 272 against 23,383 |
-| Search by name | 2,250 against 7,857 | 3,248 against 19,891 | 13,170 against 127,909 |
+| Who calls this? | 432 against 5,175 | 345 against 11,412 | **355 against 53,767** |
+| Show its signature | 205 against 1,752 | 365 against 2,988 | 275 against 23,431 |
+| Search by name | 2,250 against 7,858 | 3,392 against 18,872 | 12,756 against 95,658 |
 
 **Accuracy, checked against the TypeScript compiler.** On VS Code's main project (11,417 files),
 99.9% of the 350,952 call links that could be judged are right (271 are wrong), and mast finds 92.5%
@@ -101,10 +101,12 @@ of the calls the compiler does. On n8n's `cli` package (1,758 files) none of 23,
 finds 96.3%. Not counted: calls in files where mast has no entry for the top-level code (17,278 on
 VS Code), and calls whose target is not a plain name or property (12,607).
 
-**Conditions.** Measured on 2026-12-23 with the code that will become 1.0.0, on an Apple M2 Pro
+**Conditions.** Measured on 2026-12-26 with 1.0.0, on an Apple M2 Pro
 (12 cores, 16 GB) with Node 24.18, at nest `c3bc75c97`, n8n `9d9e9bf97e` and VS Code `f02500e8909`.
-Index times are the median of three runs. Other programs were using 1 to 3 of the 12 cores. Lines include blanks and comments. The raw results are in
-`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-23-second-run/`. To measure a repository of your own,
+Index times are the median of three runs. Other programs were using 1 to 4 of the 12 cores, the most during
+VS Code. The accuracy figures, and the 2.2 s for "who calls this?" after an edit, are from separate, earlier
+runs on pre-release code. Lines include blanks and comments. The raw results are in
+`adr/proposals/lazy-worktree-freshness/benchmark-2026-12-26/`. To measure a repository of your own,
 from a built checkout of mast:
 
 ```bash

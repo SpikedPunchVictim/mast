@@ -22,7 +22,7 @@ or incomplete and did not say so.
 **Before you upgrade:**
 
 - **Your index is rebuilt once.** The index schema goes from 1.4.0 to 1.8.0. Run `mast index` before
-  you open an agent session: it took about 2 s on nest, 36 s on n8n and 105 s on VS Code. `mast serve`
+  you open an agent session: it took about 2 s on nest, 34 s on n8n and 110 s on VS Code. `mast serve`
   also does it by itself, in the background, but takes longer. Nothing is lost: the index is made from your files.
 - **`mast serve` no longer watches files.** Pass `--watch` to get that back.
 - **`mast index --checker` needs TypeScript 7**, which comes with mast where there is a build for your platform.

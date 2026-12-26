@@ -1,0 +1,98 @@
+{
+  "check": "benchmark",
+  "name": "vscode",
+  "commit": "f02500e8909 2026-12-22",
+  "ran_at": "2026-12-26T19:21:26.819Z",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 12,
+    "memory_gb": 16,
+    "platform": "darwin",
+    "node": "v24.18.0",
+    "load_at_start": 7.1708984375,
+    "load_at_end": 5.4921875
+  },
+  "size": {
+    "code_files": 11508,
+    "markdown_files": 278,
+    "code_lines": 3627506,
+    "chunks": 239553,
+    "symbols": 189279,
+    "call_links": 356911,
+    "links": 500685,
+    "imports": 128838,
+    "index_mb": 1134
+  },
+  "full_index": {
+    "n": 1,
+    "median": 110951,
+    "p95": 110951,
+    "max": 110951,
+    "peak_mb": 1907
+  },
+  "incremental_no_change": {
+    "n": 3,
+    "median": 578,
+    "p95": 864,
+    "max": 864
+  },
+  "server_first_answer_ms": 1008,
+  "answers": {
+    "search by name": {
+      "n": 50,
+      "median": 275,
+      "p95": 393,
+      "max": 611,
+      "tokens_returned": 637819,
+      "tokens_whole_files": 4782891
+    },
+    "search by words": {
+      "n": 50,
+      "median": 253,
+      "p95": 349,
+      "max": 443,
+      "tokens_returned": 206986,
+      "tokens_whole_files": 5432504
+    },
+    "signature": {
+      "n": 50,
+      "median": 166,
+      "p95": 254,
+      "max": 382,
+      "tokens_returned": 13765,
+      "tokens_whole_files": 1171545
+    },
+    "callers": {
+      "n": 50,
+      "median": 166,
+      "p95": 324,
+      "max": 617,
+      "tokens_returned": 17767,
+      "tokens_whole_files": 2688358
+    },
+    "exports": {
+      "n": 50,
+      "median": 158,
+      "p95": 286,
+      "max": 352,
+      "tokens_returned": 81476,
+      "tokens_whole_files": 1171545
+    },
+    "implementors": {
+      "n": 50,
+      "median": 147,
+      "p95": 172,
+      "max": 218,
+      "tokens_returned": 4179,
+      "tokens_whole_files": 159000
+    }
+  },
+  "after_one_edit": {
+    "n": 10,
+    "median": 504,
+    "p95": 761,
+    "max": 761,
+    "found": 10,
+    "false_unindexed": 0
+  }
+}

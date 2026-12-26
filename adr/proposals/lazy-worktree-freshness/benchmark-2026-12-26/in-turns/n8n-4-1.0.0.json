@@ -1,0 +1,98 @@
+{
+  "check": "benchmark",
+  "name": "n8n",
+  "commit": "9d9e9bf97e 2026-08-08",
+  "ran_at": "2026-12-26T19:11:09.627Z",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 12,
+    "memory_gb": 16,
+    "platform": "darwin",
+    "node": "v24.18.0",
+    "load_at_start": 10.03857421875,
+    "load_at_end": 10.66650390625
+  },
+  "size": {
+    "code_files": 13460,
+    "markdown_files": 525,
+    "code_lines": 1889905,
+    "chunks": 74890,
+    "symbols": 51060,
+    "call_links": 68735,
+    "links": 97170,
+    "imports": 52100,
+    "index_mb": 355
+  },
+  "full_index": {
+    "n": 1,
+    "median": 37958,
+    "p95": 37958,
+    "max": 37958,
+    "peak_mb": 1072
+  },
+  "incremental_no_change": {
+    "n": 3,
+    "median": 685,
+    "p95": 930,
+    "max": 930
+  },
+  "server_first_answer_ms": 1244,
+  "answers": {
+    "search by name": {
+      "n": 50,
+      "median": 233,
+      "p95": 293,
+      "max": 313,
+      "tokens_returned": 169612,
+      "tokens_whole_files": 943624
+    },
+    "search by words": {
+      "n": 50,
+      "median": 248,
+      "p95": 304,
+      "max": 313,
+      "tokens_returned": 228827,
+      "tokens_whole_files": 1375280
+    },
+    "signature": {
+      "n": 50,
+      "median": 195,
+      "p95": 226,
+      "max": 240,
+      "tokens_returned": 18265,
+      "tokens_whole_files": 149401
+    },
+    "callers": {
+      "n": 50,
+      "median": 192,
+      "p95": 239,
+      "max": 338,
+      "tokens_returned": 17269,
+      "tokens_whole_files": 570614
+    },
+    "exports": {
+      "n": 50,
+      "median": 191,
+      "p95": 214,
+      "max": 228,
+      "tokens_returned": 22753,
+      "tokens_whole_files": 149401
+    },
+    "implementors": {
+      "n": 50,
+      "median": 188,
+      "p95": 218,
+      "max": 230,
+      "tokens_returned": 551,
+      "tokens_whole_files": 13074
+    }
+  },
+  "after_one_edit": {
+    "n": 10,
+    "median": 494,
+    "p95": 552,
+    "max": 552,
+    "found": 10,
+    "false_unindexed": 0
+  }
+}

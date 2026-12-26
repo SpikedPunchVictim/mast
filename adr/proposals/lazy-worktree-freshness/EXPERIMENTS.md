@@ -36,6 +36,41 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-44 — The README benchmark again, on 1.0.0 — published
+
+`eval-suite/benchmark.mjs`, three index runs and 300 questions per repository, one process at a time.
+Same commits of nest, n8n and VS Code as on 2026-12-23. Raw results: `benchmark-2026-12-26/`.
+
+| | nest | n8n | VS Code |
+|---|---:|---:|---:|
+| Full index, 23 December | 2.53 s | 38 s | 110 s |
+| Full index, 1.0.0 | 2.03 s | 34 s | 110 s |
+| `mast_callers` median, 23 December | 16 ms | 180 ms | 145 ms |
+| `mast_callers` median, 1.0.0 | 18 ms | 196 ms | 188 ms |
+
+The machine was busier: load about 10 at the start against 3 to 5, and other programs on up to 4 of 12
+cores, the most during VS Code. So a build from 23 December (not the exact one published that day) and
+1.0.0 were run in turns, one index run each time. Means of the runs, 23 December then 1.0.0:
+
+| In turns | nest, 3 runs each | n8n, 2 each | VS Code, 2 each |
+|---|---:|---:|---:|
+| Full index | 2.57, **2.13 s** | 43.3, **37.6 s** | 132, **113 s** |
+| Incremental, nothing changed | 326, 371 ms | 666, 699 ms | 532, 602 ms |
+| `mast_callers` | 17, 19 ms | 190, 198 ms | 155, 171 ms |
+| `mast_signature` | 19, 21 ms | 190, 199 ms | 159, 164 ms |
+| Search by name | 24, 26 ms | 222, 234 ms | 298, 283 ms |
+| Search after one edit | 56, 65 ms | 477, 496 ms | 510, 498 ms |
+
+- **The first index is faster on all three.** VS Code's older runs were 122 and 143 s, so its gain is
+  the least certain; the slower of the two 1.0.0 runs (115 s) still beat both.
+- **`mast_callers` costs 2, 8 and 16 ms more.** Other questions are a few milliseconds slower or within
+  the noise. 1.0.0 does more per question: it checks the settings files and that the index file is the
+  same one, and counts unlinked calls. Which of these costs what was not measured. Accepted: each closes a
+  silent wrong answer.
+- **Most of the 43 ms on VS Code in the published run was the machine,** not the version.
+- The whole-file token figures fell on n8n and VS Code while the answers stayed about the same size.
+  Why was not looked into.
+
 ### X-43 — Say how many calls of `.m` mast could not link (`Class.m`) (D397) — built
 
 Asked for `Draft.save`, `mast_callers` neither verifies nor mentions `raw.save()` where `raw` is `any`. ADR 007 chose
