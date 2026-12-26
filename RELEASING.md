@@ -77,6 +77,9 @@ running `pnpm up`. When a release bumps the schema:
 - [ ] `package.json` version bumped
 - [ ] `CHANGELOG.md`: the `Unreleased` heading becomes the version and date, and its compare link
       ends at the new tag
+- [ ] `pnpm audit --prod` reports nothing, or what it reports is understood
+- [ ] The packed tarball (`pnpm pack`) installs in an empty folder and `mast index` works there, with npm and with a
+      current pnpm, on macOS and in `node:24` containers (D398)
 - [ ] `pnpm typecheck && pnpm lint && pnpm build && pnpm test` green locally
 - [ ] Schema change, if any, called out in the release notes
 - [ ] Tag matches the version exactly

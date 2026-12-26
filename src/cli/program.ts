@@ -72,8 +72,27 @@ export async function runCli(
     await program.parseAsync([...argv]);
     return undefined;
   } catch (err) {
-    if (!(err instanceof UserError)) throw err;
-    writeError(`mast: ${err.message}\n`);
+    const message = err instanceof UserError ? err.message : missingBinaryAdvice(err);
+    if (message === undefined) throw err;
+    writeError(`mast: ${message}\n`);
     return 1;
   }
+}
+
+/**
+ * What to do when `better-sqlite3` was installed without its binary, or undefined for
+ * any other error. Its install script fetches the binary, and pnpm skips the
+ * scripts of dependencies unless told otherwise (D398).
+ */
+function missingBinaryAdvice(err: unknown): string | undefined {
+  const isMissing =
+    err instanceof Error &&
+    err.message.startsWith('Could not locate the bindings file') &&
+    err.message.includes('better_sqlite3.node');
+  if (!isMissing) return undefined;
+  return (
+    'the database library better-sqlite3 was installed without its binary, usually because the package manager ' +
+    'skipped its install script. With pnpm, install mast again with --allow-build=better-sqlite3, ' +
+    'or run `pnpm approve-builds` and choose better-sqlite3.'
+  );
 }

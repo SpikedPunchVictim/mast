@@ -11,9 +11,25 @@ and 1.0.0 change it.
 
 ## [Unreleased]
 
-**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.8.0: each file is
-now stored with its size, its content hash and the time of its last status change, the search
-index no longer keeps a second copy of your source, and every `declare module` block is recorded.
+## [1.0.0] - 2026-12-26
+
+**One server now answers for every git worktree of a repository, and nothing watches your files.** Each
+question brings the index up to date first, so many worktrees and sessions can be open without file
+watchers slowing the machine down. After an edit, only the files that use what changed are linked again.
+Two bug hunts over the code went into this release, and most of the fixes are for answers that were wrong
+or incomplete and did not say so.
+
+**Before you upgrade:**
+
+- **Your index is rebuilt once.** The index schema goes from 1.4.0 to 1.8.0. Run `mast index` before
+  you open an agent session: it took about 2 s on nest, 36 s on n8n and 105 s on VS Code. `mast serve`
+  also does it by itself, in the background, but takes longer. Nothing is lost: the index is made from your files.
+- **`mast serve` no longer watches files.** Pass `--watch` to get that back.
+- **`mast index --checker` needs TypeScript 7**, which comes with mast where there is a build for your platform.
+- **Settings that cannot work are now errors**, and a setting deleted from `mast.config.json` goes back to its
+  default. If an old one stays in force, delete `.mast/config.json`.
+- **Some commands exit 1 where they exited 0**: `mast init`, `mast status --json`, `mast setup` and
+  `mast skill --install`, when they could not do what was asked.
 
 ### Changed
 
@@ -85,10 +101,11 @@ index no longer keeps a second copy of your source, and every `declare module` b
   missing until the background had caught up. For a method, the waiting files that name its class, a
   subclass or a constant it is bound to are now linked before the answer too.
 - **`mast install-hooks` keeps every byte of a hook that is not UTF-8.**
-
 - **Searches no longer read every chunk to match a declaration's name.** On a repository of 14,000
   files each symbol-like word took about 50 ms, and over a second right after an edit; it now takes
   about 13 ms. An existing index gains the new database index the first time it is opened.
+- **The MCP SDK and zod are at least 1.32.0 and 4.6.6.** Older versions have known vulnerabilities. Most are in web
+  server and OAuth code that mast does not load.
 
 ### Added
 
@@ -219,23 +236,12 @@ index no longer keeps a second copy of your source, and every `declare module` b
 - **Links are no longer lost when a file changes and then changes back while mast is linking** (D342). A file
   linked from a text that was gone a moment later, as after an undo or a branch switch, counted as
   unchanged and kept the links of that text, with nothing to say so.
-- **Calls at the top level of a file are no longer dropped because of code elsewhere in it** (D340). mast's parser reads
-  some valid code as an error, such as an object type before a template, and one such spot hid every top-level
-  call in the file. Run `mast index` once if your index was built by a pre-release of 1.0.0.
 - **`mast install-hooks` no longer replaces your git hooks** (D338). It wrote over an existing `post-commit` or
   `post-checkout` without a word. It now adds its lines to a shell hook and leaves any other alone, saying so.
   It also works in a linked worktree, where it crashed, and with `core.hooksPath` or Husky, where it reported
   success for a directory git does not read. Run it again to update hooks it installed before.
 - **`npx @spikedpunch/mast setup` no longer writes hooks that cannot run** (D339). They called `mast`, which npx
   does not leave installed.
-- **"Who calls this?" straight after an edit links the files it needs before it answers** (D336).
-  Background linking took the lock first, so the question gave up on it and reported files still
-  waiting. On VS Code an answer after an edit of a file 107 others use left 18 of them, and now none.
-- **An index run that is stopped part way no longer leaves wrong links behind** (D335). If the file it
-  had just written used to re-export a name, files importing that name kept or lost links until they
-  were edited or `mast index` was run in full.
-- **A search no longer reports files as unindexed that it has just indexed (D334).** Until the round that
-  wrote them had linked them too, `unindexed_files` still counted them.
 - **An edit of `mast.config.json` applies at the next question (D374).** A running server read it once and
   removed from the index files a newer setting had added. With `--watch`, the first such edit ends watching.
 - **A setting deleted from `mast.config.json` goes back to its default (D375).** A saved copy in `.mast/config.json`
@@ -271,6 +277,9 @@ index no longer keeps a second copy of your source, and every `declare module` b
   `file_path` they answer for one of them, and could report 0 callers of a test fixture's copy with
   nothing about the function that had 196. `answered_for` now names the file, and
   `other_declarations` lists the others with how many callers each has.
+- **A mast installed with pnpm 10 or later says why it cannot start (D398).** pnpm skips the script that fetches the
+  database library's binary, and every command ended in a stack trace. Install with
+  `--allow-build=better-sqlite3`; the README's commands now do.
 - **The same two tools say when calls of a method could not be linked (D397).** Asked for `Draft.save`, they said
   nothing of `raw.save()` where `raw` is `any`, so a method in use could look unused. `unlinked_calls` now
   counts such lines, and lists them when there are 10 or fewer. Of a sample of methods with no verified caller, 40% on nest,
@@ -306,7 +315,7 @@ index no longer keeps a second copy of your source, and every `declare module` b
   the file was newer, so search kept answering with the old content while `mast status` said
   `index_fresh: true`, and a full `mast index` did not repair it. Any difference in mtime now
   counts. An index copied to another checkout or container whose files carry other mtimes is
-  re-read once on the next run. An edit that keeps its exact mtime is still not seen (D323).
+  re-read once on the next run (D323).
 - **A call inside a callback passed to another file keeps the parameters of the functions around
   it.** `const report = (progress: Progress) => subscribe((s) => progress.report(s))` stored the
   outer call but not `Progress.report`: a callback whose declaration is another file is read again
@@ -708,7 +717,8 @@ version.
 First release after mast was split out of the kluster monorepo on 2026-08-19 (see
 `docs/provenance/`). No earlier tag exists, so earlier changes are not recorded here.
 
-[Unreleased]: https://github.com/SpikedPunchVictim/mast/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/SpikedPunchVictim/mast/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SpikedPunchVictim/mast/compare/v0.4.0...v0.4.1

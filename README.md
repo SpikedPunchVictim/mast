@@ -116,9 +116,11 @@ node eval-suite/benchmark.mjs /path/to/git/checkout --name my-repo
 ## Requirements
 
 - **Node.js ≥ 22** (this repo pins the version it develops against in `.nvmrc`)
-- **A C++ toolchain**, for the two native modules (`better-sqlite3`, `tree-sitter`).
-  Prebuilt binaries cover most platforms; when none matches your Node ABI, `node-gyp`
-  builds from source and needs:
+- **A C++ toolchain on Linux on ARM**, such as Docker on an Apple silicon Mac: the `linux-arm64` binary that
+  `tree-sitter-typescript` and `tree-sitter-javascript` ship is an Intel one, so they are compiled at install.
+  With pnpm, add `--allow-build=tree-sitter-typescript --allow-build=tree-sitter-javascript` there. The image
+  `node:24` has what is needed; `node:24-slim` does not. Prebuilt binaries cover macOS and Linux on
+  Intel. Where none matches your platform or Node version, `node-gyp` builds from source and needs:
   - **macOS** — `xcode-select --install`
   - **Debian/Ubuntu** — `sudo apt install build-essential python3`
   - **Windows** — install the "Desktop development with C++" workload from Visual Studio
@@ -134,14 +136,21 @@ As a dev dependency of the project you want to index — recommended, because th
 is then pinned in your lockfile alongside everything else:
 
 ```bash
-pnpm add -D @spikedpunch/mast     # or: npm i -D / yarn add -D
+npm i -D @spikedpunch/mast
+pnpm add -D --allow-build=better-sqlite3 @spikedpunch/mast
 ```
 
 Or globally, if you want one `mast` across many checkouts:
 
 ```bash
-pnpm add -g @spikedpunch/mast
+npm i -g @spikedpunch/mast
+pnpm add -g --allow-build=better-sqlite3 @spikedpunch/mast
 ```
+
+mast's database library, `better-sqlite3`, fetches its binary in an install script. pnpm 10 and later skip such
+scripts unless you allow them, and mast cannot start without that one. pnpm also names four other packages whose
+scripts it skipped, and `pnpm add -D` then exits 1. mast is installed and works: those four come with their
+binaries for common platforms. `pnpm approve-builds` settles them.
 
 Verify:
 
