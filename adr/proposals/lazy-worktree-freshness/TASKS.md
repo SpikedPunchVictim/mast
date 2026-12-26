@@ -57,3 +57,4 @@ that changes it.
 | T-30 | One index run works on an index at a time and the others wait for it (D348, D349) | done 2026-12-25, X-34, X-36, X-37 |
 | T-31 | A server notices that its index was deleted or made again (D350) | done, X-38 |
 | T-32 | Links follow a change to tsconfig.json or a workspace package, and a file made after an import of it (D351, D358) | done, X-38 |
+| T-33 | A `declare module` block follows the file it names when that is added or replaced (D354), schema 1.7.0 | done |

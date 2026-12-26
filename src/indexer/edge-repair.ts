@@ -33,12 +33,15 @@ import {
   type ExportSurface,
   type ParentRef,
 } from '../graph/importer-repair.js';
+import { getImportResolver } from './import-resolver.js';
 import { reachedByName } from './import-settings.js';
 import {
   clearOutgoingEdges,
   findFilesWithEdgesInto,
   findUsersOfChanged,
+  findMovedAugmentations,
   readAugmentedModules,
+  storeMovedAugmentations,
   insertGraphEdges,
   insertReExportFiles,
   type FileEdgeData,
@@ -469,6 +472,10 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   for (const file of input.written) {
     for (const edge of file.edges) if (edge.member?.augments === true && typeof edge.toResolvedPath === 'string') augmentedModules.add(edge.toResolvedPath);
   }
+  // One in a file that did not change leads elsewhere once a file is added or deleted (D354).
+  const resolver = getImportResolver(input.projectRoot);
+  const moved = added.length + input.deleted.length === 0 ? [] : await findMovedAugmentations(db, (module, from) => resolver.resolve(module, from).resolvedPath);
+  for (const { before, now } of moved) for (const path of [before, now]) if (path !== '') augmentedModules.add(path);
   for (const path of [...augmentedModules, ...(await findFilesWithEdgesInto(db, [...augmentedModules]))]) candidates.add(path);
   // Where an import of a deleted or shadowed file points has changed even if
   // the importer names nothing that file exported (D093).
@@ -528,6 +535,8 @@ export async function repairEdgesAfterWrites(db: Db, input: EdgeRepairInput): Pr
   await inLock(async () => {
     const kept = new Set(toReResolve);
     await markEdgeRepairsPending(db, toReResolve);
+    // With the list, so a process that stops cannot leave the new paths and no files to link by them.
+    await storeMovedAugmentations(db, moved);
     // Only now that the files importing them are on the list themselves.
     await markAnnounced(db, leftUnannounced);
     await clearEdgeRepairsPending(db, [...candidates].filter((path) => !writtenPaths.has(path) && !kept.has(path)));

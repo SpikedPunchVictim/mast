@@ -58,8 +58,8 @@ describe('the row dumps see every table an index writes', () => {
   it('sees an augmented module a full index would not have', async () => {
     await withIndexedProject((stateDir) => mutateIndex(stateDir, async (db) => {
       await sql`
-        INSERT INTO module_augmentations (file_id, module_path, name)
-        SELECT id, './ghost', 'Ghost' FROM files LIMIT 1`.execute(db);
+        INSERT INTO module_augmentations (file_id, module, module_path, name)
+        SELECT id, './ghost', 'ghost.ts', 'Ghost' FROM files LIMIT 1`.execute(db);
     }));
   });
 });

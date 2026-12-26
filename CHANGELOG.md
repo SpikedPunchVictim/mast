@@ -11,9 +11,9 @@ and 1.0.0 change it.
 
 ## [Unreleased]
 
-**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.6.0: each file is
-now stored with its size, its content hash and the time of its last status change, and the search
-index no longer keeps a second copy of your source.
+**Upgrading rebuilds your index once.** The index schema goes from 1.4.0 to 1.7.0: each file is
+now stored with its size, its content hash and the time of its last status change, the search
+index no longer keeps a second copy of your source, and every `declare module` block is recorded.
 
 ### Changed
 
@@ -171,6 +171,9 @@ index no longer keeps a second copy of your source.
   elsewhere are linked again at the next question or `mast index` (D351).
 - **An import through an alias or of a workspace package may come before its file.** It was not linked
   when the file was made (D358).
+- A `declare module './box.js'` block indexed before `box.ts` was made, or whose file was replaced by
+  another of that name, is now taken into account at the next question or `mast index`. Until a full
+  index, `mast_callers` kept showing a caller it cannot be sure of as verified (D354).
 - **A `tsconfig.json` that cannot be read, at the root, is reported and passed over**, as one in a
   subdirectory was.
 - **Two index runs at once no longer lose callers.** They took turns in one index, and one could link a

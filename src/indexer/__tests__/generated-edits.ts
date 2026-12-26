@@ -24,6 +24,9 @@ import type { Round, Scenario } from './equivalence-scenarios.js';
 // two class names a call seldom landed two classes away from its receiver.
 // They draw from a third stream.
 //
+// Half the seeds have a file of `declare module` blocks (D354), from a fourth
+// stream. It mostly stays as it is while the files its blocks name come and go.
+//
 // Not generated: an import or re-export under an alias (scenario rows cover
 // both, since D112) and a path alias (D087).
 // ---------------------------------------------------------------------------
@@ -554,6 +557,17 @@ function renderAll(project: Project): Record<string, string> {
   return Object.fromEntries([...project].map(([path, spec]) => [path, render(path, spec)]));
 }
 
+const AUGMENTING_PATH = 'src/augments.ts';
+
+/** `declare module` blocks that add a method to classes some of the files may declare, or may once they exist. */
+function renderAugmentations(dice: Dice): string {
+  const blocks = dice.some(STEMS, 0.4).map((stem) => {
+    const added = dice.some([...CLASSES, ...DEEP_CLASSES, ...INTERFACES], 0.3).map((name) => `interface ${name} { m0(): void }`);
+    return `declare module '${specifier(AUGMENTING_PATH, stem)}' { ${added.join(' ')} }\n`;
+  });
+  return `export {};\n${blocks.join('')}`;
+}
+
 export interface GeneratedScenario extends Scenario {
   /** What each round did, in words, for the failure message. */
   readonly edits: readonly string[];
@@ -578,10 +592,14 @@ export function generateScenario(seed: number, steps: number): GeneratedScenario
     if (name !== undefined && stem !== undefined && deep.chance(0.5)) project.set(path, withImport(spec, stem, name));
   }
 
-  const files = renderAll(project);
+  const augmenting = new Dice(randomSource(seed ^ 0x1b873593));
+  const augments = augmenting.chance(0.5);
+  let augmentations: Record<string, string> = augments ? { [AUGMENTING_PATH]: renderAugmentations(augmenting) } : {};
+
+  const files = { ...renderAll(project), ...augmentations };
   const rounds: Round[] = [];
   const edits: string[] = [];
-  let before = files;
+  let before: Record<string, string> = files;
   while (rounds.length < steps) {
     const descriptions: string[] = [];
     // Mostly one edit to a round, sometimes two or three: a real save, a real commit.
@@ -598,7 +616,11 @@ export function generateScenario(seed: number, steps: number): GeneratedScenario
       const description = deep.pick(DEEP_EDITS)?.(project, deep) ?? null;
       if (description !== null) descriptions.push(description);
     }
-    const after = renderAll(project);
+    if (augments && augmenting.chance(0.15)) {
+      augmentations = { [AUGMENTING_PATH]: renderAugmentations(augmenting) };
+      descriptions.push(`other blocks in ${AUGMENTING_PATH}`);
+    }
+    const after = { ...renderAll(project), ...augmentations };
     const round: Record<string, string | null> = {};
     for (const [path, content] of Object.entries(after)) {
       if (before[path] !== content) round[path] = content;

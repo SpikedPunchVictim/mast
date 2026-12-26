@@ -402,7 +402,7 @@ export async function dumpStoredRows(config: ResolvedConfig): Promise<StoredRows
         FROM bound_constants c JOIN files f ON f.id = c.file_id
         JOIN symbols ts ON ts.id = c.type_id JOIN files tf ON tf.id = ts.file_id`),
       moduleAugmentations: await lines(sql<{ line: string }>`
-        SELECT f.path || ' augments ' || a.module_path || ' with ' || a.name AS line
+        SELECT f.path || ' augments ' || a.module || ' in ' || a.module_path || ' with ' || a.name AS line
         FROM module_augmentations a JOIN files f ON f.id = a.file_id`),
     };
   } finally {

@@ -1063,29 +1063,29 @@ async function insertConstantNames(db: Db, filePath: string, records: readonly E
 
 /**
  * Stores the names the `declare module` blocks of a file declare, each with
- * the file the block's specifier resolves to. Run for every file before any
+ * the file the block's specifier resolves to, if any. Run for every file before any
  * call is placed (`insertGraphEdges`): a call is placed by reading the module's
  * own file, and whether another file adds to what it reads has to be known
  * whichever file is stored first.
  */
 async function insertModuleAugmentations(db: Db, filePath: string, records: readonly EdgeRecord[]): Promise<void> {
-  const rows: { file_id: number; module_path: string; name: string }[] = [];
+  const rows: { file_id: number; module: string; module_path: string; name: string }[] = [];
   const file = records.some((record) => record.member?.augments === true)
     ? await db.selectFrom('files').select('id').where('path', '=', filePath).executeTakeFirst()
     : undefined;
   if (file === undefined) return;
   for (const record of records) {
-    if (record.member?.augments !== true || typeof record.toResolvedPath !== 'string') continue;
-    rows.push({ file_id: file.id, module_path: record.toResolvedPath, name: record.member.name });
+    if (record.member?.augments !== true) continue;
+    rows.push({ file_id: file.id, module: record.toName, module_path: record.toResolvedPath ?? '', name: record.member.name });
   }
   for (const batch of chunkRowsForSqlite(rows)) {
     await db.insertInto('module_augmentations').values(batch).onConflict((oc) => oc.doNothing()).execute();
   }
 }
 
-/** Whether any `declare module` block in the index names a module the index holds. */
+/** Whether any `declare module` block in the index leads to a file. Most that lead to none add to an installed package. */
 async function hasModuleAugmentations(db: Db): Promise<boolean> {
-  return (await db.selectFrom('module_augmentations').select('file_id').limit(1).executeTakeFirst()) !== undefined;
+  return (await db.selectFrom('module_augmentations').select('file_id').where('module_path', '!=', '').limit(1).executeTakeFirst()) !== undefined;
 }
 
 /**
@@ -1611,6 +1611,37 @@ async function insertEdgesReportingUnresolved(
   return unresolved;
 }
 
+/** A file whose `declare module` blocks for `module` lead to `now` and are stored as leading to `before`. Empty for no file. */
+export interface MovedAugmentation {
+  readonly fileId: number;
+  readonly module: string;
+  readonly before: string;
+  readonly now: string;
+}
+
+/**
+ * The `declare module` blocks that lead elsewhere than stored, as `resolve` says.
+ * Their own files did not change, so nothing else reads them again when the file
+ * they name is added or deleted (D354).
+ */
+export async function findMovedAugmentations(db: Db, resolve: (module: string, from: string) => string | null): Promise<MovedAugmentation[]> {
+  const rows = await db
+    .selectFrom('module_augmentations as m')
+    .innerJoin('files as f', 'f.id', 'm.file_id')
+    .select(['m.file_id', 'm.module', 'm.module_path', 'f.path'])
+    .distinct()
+    .execute();
+  return rows
+    .map((row) => ({ fileId: row.file_id, module: row.module, before: row.module_path, now: resolve(row.module, row.path) ?? '' }))
+    .filter(({ before, now }) => before !== now);
+}
+
+export async function storeMovedAugmentations(db: Db, moved: readonly MovedAugmentation[]): Promise<void> {
+  for (const { fileId, module, now } of moved) {
+    await db.updateTable('module_augmentations').set({ module_path: now }).where('file_id', '=', fileId).where('module', '=', module).execute();
+  }
+}
+
 /** The modules that a `declare module` block in one of `paths` names, as stored. */
 export async function readAugmentedModules(db: Db, paths: readonly string[]): Promise<string[]> {
   const modules = new Set<string>();
@@ -1621,6 +1652,7 @@ export async function readAugmentedModules(db: Db, paths: readonly string[]): Pr
       .select('m.module_path')
       .distinct()
       .where('f.path', 'in', batch)
+      .where('m.module_path', '!=', '')
       .execute();
     for (const row of rows) modules.add(row.module_path);
   }

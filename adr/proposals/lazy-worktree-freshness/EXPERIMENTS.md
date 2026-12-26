@@ -36,6 +36,18 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-39 — A `declare module` block whose file comes, goes or is replaced (D354) — built
+
+- **Question.** Does storing every block, and resolving the stored specifiers again when a file is added or deleted, give what a full
+  index gives, and what does it cost?
+- **How.** `generated-edits.ts` now gives half its seeds a file of such blocks, which mostly stays unchanged while the files they name
+  come and go. Same seeds with the lookup switched off and on. The lookup alone was timed on an index of VS Code.
+- **Result.** Seeds 1 to 60: 23 fail without the lookup, none with it. Seeds 100 to 400: all 301 pass. VS Code has 1,139 stored
+  names in 162 files, 1,052 of them leading to no file; the lookup took 18 ms at first and 1.4 to 1.6 ms after (one process, load
+  average about 12).
+- **Kept.** Schema 1.7.0. The path of a block that leads nowhere is empty and not null, so that the column can be added to an older
+  index, which a command-line read may write to before it is rebuilt.
+
 ### X-38 — A replaced index, and changed import settings — built
 
 - **Question.** Can a server notice that its index was deleted or made again (D350), and a run that `paths` or a workspace package's

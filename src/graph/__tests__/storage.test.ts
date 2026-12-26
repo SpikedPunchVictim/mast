@@ -224,6 +224,26 @@ describe('SQLite schema initialisation', () => {
 // version bump and without losing existing rows.
 // ---------------------------------------------------------------------------
 
+describe('module_augmentations — an index older than schema 1.7.0 (D354)', () => {
+  it('takes the rows a refresh of one file writes before the index is rebuilt', () => {
+    const stateDir = mkdtempSync(join(tmpdir(), 'mast-old-augmentations-'));
+    try {
+      const old = new Sqlite(join(stateDir, 'graph.db'));
+      old.exec('CREATE TABLE module_augmentations (file_id INTEGER NOT NULL, module_path TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (module_path, name, file_id))');
+      old.exec("INSERT INTO module_augmentations VALUES (1, 'src/box.ts', 'Box')");
+      old.close();
+
+      void openDatabase(stateDir).destroy();
+
+      const now = new Sqlite(join(stateDir, 'graph.db'));
+      expect(now.prepare('SELECT module, module_path, name FROM module_augmentations').all()).toEqual([{ module: '', module_path: 'src/box.ts', name: 'Box' }]);
+      now.close();
+    } finally {
+      rmSync(stateDir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('metrics table — additive column migration', () => {
   let migrationTmpDir: string;
 

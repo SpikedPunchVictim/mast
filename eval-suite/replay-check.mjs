@@ -320,7 +320,7 @@ export async function dumpGraph(mast, stateDir) {
       FROM bound_constants c JOIN files f ON f.id = c.file_id
       JOIN symbols t ON t.id = c.type_id JOIN files tf ON tf.id = t.file_id`.execute(db);
     const moduleAugmentations = await sql`
-      SELECT f.path AS f, a.module_path AS m, a.name AS n
+      SELECT f.path AS f, a.module || ' in ' || a.module_path AS m, a.name AS n
       FROM module_augmentations a JOIN files f ON f.id = a.file_id`.execute(db);
     const chainReads = await sql`
       SELECT f.path AS f, tf.path AS tf, t.name AS tn, t.line AS tl

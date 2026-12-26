@@ -212,11 +212,13 @@ interface ConstantTypesTable {
  * A name that a `declare module '<specifier>' { … }` block in `file_id`
  * declares, with the file the specifier resolves to. The names are those of
  * the classes, interfaces and functions it adds members or overloads to, which
- * the module's own file does not list. A specifier that resolves to no
- * indexed file has no row: nothing in the index can read the name.
+ * the module's own file does not list. A specifier that leads to no file has an
+ * empty `module_path`: the run that adds the file finds the block by its row (D354).
  */
 interface ModuleAugmentationsTable {
   readonly file_id: number;
+  /** As written. Empty in an index older than schema 1.7.0. */
+  readonly module: string;
   readonly module_path: string;
   readonly name: string;
 }
@@ -553,11 +555,12 @@ CREATE INDEX IF NOT EXISTS idx_bound_constants_name ON bound_constants(name);
 
 CREATE TABLE IF NOT EXISTS module_augmentations (
   file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module       TEXT NOT NULL,
   module_path  TEXT NOT NULL,
   name         TEXT NOT NULL,
-  PRIMARY KEY (module_path, name, file_id)
+  PRIMARY KEY (file_id, module, name)
 );
-CREATE INDEX IF NOT EXISTS idx_module_augmentations_file ON module_augmentations(file_id);
+CREATE INDEX IF NOT EXISTS idx_module_augmentations_module ON module_augmentations(module_path, name);
 
 CREATE TABLE IF NOT EXISTS file_faces (
   file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
@@ -908,6 +911,13 @@ export function openDatabase(stateDir: string, options: OpenDatabaseOptions = {}
   // takes long to read whole when it is not in memory. Partial, so that no other
   // query can be led to it and an ordinary insert does not pay.
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_imports_exported ON imports(file_id) WHERE exported_as IS NOT NULL');
+
+  // `module_augmentations.module` (schema 1.7.0, D354), for the same reason: a
+  // refresh of one file writes the column.
+  const augmentationColumns = new Set(
+    sqlite.prepare('PRAGMA table_info(module_augmentations)').all().map((c) => (c as { name: string }).name),
+  );
+  if (!augmentationColumns.has('module')) sqlite.exec("ALTER TABLE module_augmentations ADD COLUMN module TEXT NOT NULL DEFAULT ''");
 
   // `symbols.fields` (schema 1.4.0, D115), for the same reason.
   const symbolColumns = new Set(

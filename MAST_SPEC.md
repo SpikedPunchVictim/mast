@@ -211,8 +211,8 @@ This is the only configuration change needed in the SDD pipeline after `mast ini
 `index.json` example:
 ```json
 {
-  "schema_version": "1.6.0",
-  "index_schema_version": "1.6.0",
+  "schema_version": "1.7.0",
+  "index_schema_version": "1.7.0",
   "index_mast_version": "0.6.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "file_count": 142,
@@ -432,8 +432,18 @@ CREATE TABLE IF NOT EXISTS edge_repair_pending (
   file_id  INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS module_augmentations (
+  -- A class, interface or function that a `declare module '<module>' { … }` block of the
+  -- file adds to. A call placed by reading one of that name in `module_path` is not placed.
+  file_id      INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  module       TEXT NOT NULL,   -- as written (since 1.7.0)
+  module_path  TEXT NOT NULL,   -- the file it leads to, or '' for none (since 1.7.0)
+  name         TEXT NOT NULL,
+  PRIMARY KEY (file_id, module, name)
+);
+
 CREATE TABLE IF NOT EXISTS star_reexport_unresolved (
-  -- A relative `export * from` whose module matched no indexed file (§10.3.1).
+  -- An `export * from` whose module matched no indexed file (§10.3.1).
   -- Read when a file is added, to find the barrels that may name it.
   file_id  INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   module   TEXT NOT NULL,
@@ -854,7 +864,7 @@ whose mark is not this version's is treated as changed: an incremental run
 queues it and does not skip it as unchanged, and `measureFreshness` counts it
 under `changed`. The refresh on a read does not look at the mark.
 
-`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.6.0"`). A
+`CURRENT_SCHEMA_VERSION` is a constant in the mast binary (currently `"1.7.0"`). A
 version bump is required any time the SQLite schema or `index.json` fields change
 in a way that makes old on-disk state unreadable by the new code. Incrementing
 without a state wipe causes a corrupt or partial index; wiping without
@@ -875,7 +885,8 @@ rows, D112; `mast_signature` on `imports.aliases`). 1.5.0 is another: a `files` 
 without a content hash cannot be compared with the file. 1.6.0 changes the tables
 themselves: `chunk_fts` reads its text from `chunks`. Until such an index is rebuilt,
 `openDatabase` puts temporary triggers on the old tables, so that a read that refreshes
-one file keeps them right.
+one file keeps them right. 1.7.0 stores a `declare module` block that leads to no file,
+which an older index left out (D354).
 
 **Fast first-task latency.** With a baked seed (§13.8), Steps 1–3 typically complete
 in **2–4 seconds** on a cold container. Step 4 then catches up any files changed
@@ -1172,8 +1183,8 @@ Output:
 ```
 state_dir:      /workspace/.kluster/.mast
 project_root:   /workspace/.kluster
-schema_version: 1.6.0
-index_schema_version: 1.6.0
+schema_version: 1.7.0
+index_schema_version: 1.7.0
 index_mast_version: 0.6.0
 last_indexed:   2026-05-13T14:22:00Z (3 minutes ago)
 indexed_files:  142
@@ -2266,7 +2277,7 @@ Index health snapshot.
 ```json
 {
   "state_dir": "/workspace/.kluster/.mast",
-  "schema_version": "1.6.0",
+  "schema_version": "1.7.0",
   "last_indexed": "2026-05-13T14:22:00Z",
   "indexed_files": 142,
   "chunk_count": 1840,
@@ -3905,6 +3916,12 @@ is resolved (the same name with another extension, or an `index` file in a
 directory of that name) have the files holding edges into them resolved again
 (ledger D091). The same is done for the files a deleted file stood in front of
 (ledger D095).
+
+A `declare module` block is stored with its specifier, whether or not that leads to a
+file. When a file is added or deleted, each stored specifier is resolved again. For one
+that now leads elsewhere, the row is changed, and the files it led to, the one it leads
+to, and the files with edges into either are resolved again. The file holding the block
+is not read again (ledger D354).
 
 An import row says which file a specifier points at, and that depends on which
 files exist, not on any name. So every file with an import resolved to a deleted
