@@ -154,8 +154,8 @@ export function registerMetricsCommand(program: Command): void {
   program
     .command('metrics [path]')
     .description('Show token-efficiency metrics from the metrics database')
-    .option('--since <window>', 'Time window: 7d, 24h, 30m (default: 7d)', '7d')
-    .option('--by-tool', 'Break down by tool name (default: true)', true)
+    .option('--since <window>', 'Time window: 7d, 24h, 30m', '7d')
+    .option('--by-tool', 'Break down by tool name', true)
     .option('--rollup', 'Collapse raw rows older than --keep-days into daily roll-ups')
     .option('--vacuum', 'Delete daily roll-up rows older than --keep-days')
     .option('--keep-days <n>', 'Retention days for --rollup / --vacuum (default: 7 for rollup, 90 for vacuum)', undefined)

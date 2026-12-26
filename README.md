@@ -613,7 +613,10 @@ Options:
                         There is no fallback to TypeScript 5: the two can answer differently.
 ```
 
-**Why incremental:** The incremental path diffs the current file manifest against stored mtimes. Only stale, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
+`mast index --help` also lists `--phase-timing`, `--cache-size-mib`, `--mmap-size-mib` and
+`--unsafe-skip-fts-deletes`. They are for measuring mast itself; you do not need them.
+
+**Why incremental:** The incremental path diffs the current file manifest against what the last run recorded. Only changed, added, or deleted files are processed — for a large codebase this cuts index time from seconds to milliseconds on most runs.
 
 ---
 
@@ -729,6 +732,9 @@ Options:
   --rollup                Collapse raw rows older than --keep-days into daily roll-ups
   --vacuum                Delete daily roll-up rows older than --keep-days
   --keep-days <n>         Retention days (default: 7 for rollup, 90 for vacuum)
+  --by-tool               Break down by tool name (always on)
+  --locks                 Show how long index runs held and waited for the lock, by caller
+  --json                  Machine-readable output
   --state-dir <dir>       State directory
 ```
 
@@ -1068,7 +1074,7 @@ Who calls a given symbol, split into verified callers (from the symbol graph) an
 }
 ```
 
-**Returns:** `{ verified_callers[], potential_matches[], unlinked_calls?, summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ verified_callers[], potential_matches[], unlinked_calls?, answered_for?, other_declarations?, other_declarations_total?, summary: { verified_count, potential_count, transitive, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** Impact analysis before a refactor requires knowing who depends on a symbol. Verified callers are graph-resolved (definitive, no false positives from name collisions). Potential matches are identifier-FTS hits where the call wasn't statically resolvable — they may be false positives but are worth reviewing. Separating the two lets the assistant reason about confidence: if `verified_count` is 3 and `potential_count` is 0, the refactor scope is well-understood. If `potential_count` is 15, there's more uncertainty. Running `mast index --checker` upgrades some potential matches to verified edges (or drops non-call-site noise) — the `checker_classified_*` counts report how many, and are 0 when the checker pass has never run.
 
@@ -1119,7 +1125,7 @@ Composed refactor checklist for renaming a symbol: declaration sites, verified c
 }
 ```
 
-**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], unlinked_calls?, summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
+**Returns:** `{ symbol, declaration_sites[], verified_callers[], potential_matches[], barrel_exports[], unlinked_calls?, answered_for?, other_declarations?, other_declarations_total?, summary: { declaration_count, verified_count, potential_count, barrel_count, checklist, checker_classified_non_call_site, checker_classified_different_declaration }, _stats }`.
 
 **Why:** A rename touches more than call sites — barrel re-exports (`export { Foo } from './foo'`, possibly aliased) also need updating, and are easy to miss with a plain caller search. `mast_rename_impact` composes `mast_callers`' machinery with barrel-export detection so the assistant gets one checklist instead of three separate queries.
 
@@ -1171,7 +1177,7 @@ Trigger a synchronous reindex from within an MCP session.
 }
 ```
 
-**Returns:** `{ files_indexed, files_skipped, chunks_added, chunks_removed, parse_errors, write_errors, duration_ms }`.
+**Returns:** `{ files_indexed, files_skipped, chunks_added, chunks_removed, parse_errors, write_errors, stale_write_rejections, miscased_imports, pending_edge_repairs, checker_edges_removed, checker_verdicts_removed, duration_ms }`. `stale_write_rejections` counts files another run had already saved in a newer version, which is not a failure. `miscased_imports` counts imports whose path differs from the file's name only in upper or lower case.
 
 **Why:** Long-running editing sessions accumulate staleness — new symbols and files won't be found by `mast_search` until they're indexed (JIT staleness handling keeps *already-indexed* files' line coordinates correct on read, but can't discover a brand-new file or symbol). `mast_reindex` lets the assistant refresh the index on demand — for example, after a large refactor — without leaving the MCP session. The `full` flag is available when incremental state is suspected to be corrupt.
 
@@ -1185,7 +1191,7 @@ Health snapshot of the index.
 // no inputs
 ```
 
-**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, partly_read_files, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer }`. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `partly_read_files` (`{ count, paths }`) are files with code the parser could not read, usually half-written ones: what they declare may be missing. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies` and `mast_signature` may miss a link from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
+**Returns:** `{ state_dir, schema_version, index_schema_version, last_indexed, indexed_files, chunk_count, stale_files, stale_breakdown, stale_paths, parse_errors, write_errors, partly_read_files, pending_edge_repairs, index_fresh, freshness_cause, seed_commit?, writer, project_root, watch_mode, watched_paths, index_mast_version }`. `project_root` is the checkout the answer is about. `watch_mode` is `lazy` (each question checks for changed files first), `watch` (with `--watch`), or null when this server does neither. `index_mast_version` is the mast that built the index. `stale_breakdown` splits `stale_files` into `{ changed, unindexed, deleted }`, and `stale_paths` names the files behind each count, up to 20 per category. `partly_read_files` (`{ count, paths }`) are files with code the parser could not read, usually half-written ones: what they declare may be missing. `pending_edge_repairs` counts indexed files whose edges wait to be resolved again after another file changed; it is not part of `stale_files`, and while it is above zero `mast_callers`, `mast_implementors`, `mast_rename_impact`, `mast_dependencies` and `mast_signature` may miss a link from one of those files. `writer` is the server that holds the writer lease for this state directory (`{ pid, started_at, mast_version, schema_version, is_this_server }`), or `null` when none is recorded.
 
 `index_fresh` is `true` only when the index has been run at least once, `index_schema_version` (the version that built the index) equals `schema_version` (this binary's), `stale_files = 0` and `pending_edge_repairs = 0`. `freshness_cause` is `null` when fresh, and otherwise one of:
 
