@@ -18,6 +18,37 @@ import { registerSignatureTool } from '../signature.js';
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: [{ type: string; text: string }] }>;
 
+const BASE = 'export class Base { run() {} }\n';
+const MID = `import { Base } from './base.js';\nexport class Mid extends Base {}\n`;
+const USES_MID = `import { Mid } from './mid.js';\nexport function go(m: Mid) { m.run(); }\n`;
+const TOOL = (type: string): string => `export class Tool {\n  execute(x: ${type}) { return x; }\n}\nexport const tool: Tool = new Tool();\nexport const run = tool.execute.bind(tool);\n`;
+
+interface CarrierCase {
+  readonly name: string;
+  readonly symbol: string;
+  readonly files: Record<string, string>;
+  readonly edit: Record<string, string>;
+}
+
+/** In each, a waiting file that never says the symbol's own name decides who calls it (D352). */
+const CARRIED: readonly CarrierCase[] = [
+  { name: 'a base class made after its subclass', symbol: 'Base.run', files: { 'mid.ts': MID, 'use.ts': USES_MID }, edit: { 'base.ts': BASE } },
+  { name: 'a base class moved and exported again by name', symbol: 'Base.run', files: { 'base.ts': BASE, 'mid.ts': MID, 'use.ts': USES_MID }, edit: { 'base.ts': `export { Base } from './base2.js';\n`, 'base2.ts': BASE } },
+  { name: 'a base class moved and exported again with a star', symbol: 'Base.run', files: { 'base.ts': BASE, 'mid.ts': MID, 'use.ts': USES_MID }, edit: { 'base.ts': `export * from './base2.js';\n`, 'base2.ts': BASE } },
+  {
+    name: 'a method returning a class made later', symbol: 'Ctx.send',
+    files: { 'mid.ts': `import { Ctx } from './ctx.js';\nexport class App { make(): Ctx { return null as never; } }\n`, 'use.ts': `import { App } from './mid.js';\nexport function go(a: App) { a.make().send(); }\n` },
+    edit: { 'ctx.ts': 'export class Ctx { send(x?: number) { return x; } }\n' },
+  },
+  {
+    name: 'a constant holding an instance of a class made later', symbol: 'Ctx.send',
+    files: { 'mid.ts': `import { Ctx } from './ctx.js';\nexport const inst: Ctx = new Ctx();\n`, 'use.ts': `import { inst } from './mid.js';\nexport function go() { inst.send(); }\n` },
+    edit: { 'ctx.ts': 'export class Ctx { send() {} }\n' },
+  },
+  { name: 'a default export of a file made after its import', symbol: 'foo', files: { 'use.ts': `import q from './b.js';\nexport function go() { q(); }\n` }, edit: { 'b.ts': 'function foo() { return 1; }\nexport default foo;\n' } },
+  { name: 'a constant the method is bound to', symbol: 'Tool.execute', files: { 'tool.ts': TOOL('number'), 'use.ts': `import { run } from './tool.js';\nexport function go() { return run(1); }\n` }, edit: { 'tool.ts': TOOL('string') } },
+];
+
 describe('a question about a file that waits to be linked again', () => {
   let dir: string;
   let db: Db;
@@ -123,5 +154,13 @@ describe('a question about a file that waits to be linked again', () => {
 
     const found = JSON.stringify(response['verified_callers']).includes('use.ts');
     expect(found || String(response['pending_edge_repairs_hint']).includes('may still change this answer')).toBe(true);
+  });
+
+  it.each(CARRIED)('mast_callers finds the caller straight away through $name', async ({ symbol, files, edit }) => {
+    await editWithoutLinking(files, () => { writeFiles(dir, edit); });
+
+    const response = await call('mast_callers', { symbol });
+
+    expect(response['verified_callers']).toEqual([expect.objectContaining({ file_path: 'use.ts', caller_symbol: 'go' })]);
   });
 });

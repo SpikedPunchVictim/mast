@@ -36,7 +36,7 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
-### X-40 — Linking the files that carry an answer without naming the symbol (D352) — open, build proposed
+### X-40 — Linking the files that carry an answer without naming the symbol (D352) — built
 
 - **Question.** Straight after some edits `mast_callers` misses callers, because the waiting file that decides the answer (a
   re-export, a subclass, a binding) does not name the symbol. What does it cost to link those files before answering?
@@ -71,8 +71,8 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 - **Verdict.** `few-left.diff` dropped: slower, and no use when more than 50 wait. `prototype.diff` proposed. Its cost shows only
   for a class named in thousands of files, and the next question gets most of it back.
 - **Not covered.** A chain through a file that names none of these. When the 2 s run out on files that only name the class, files
-  that call the member could be left; not seen here. The 580 tests of `src/mcp` and the waiting files pass; the whole suite was
-  not run on the patch.
+  that call the member could be left; not seen here.
+- **Built** as `prototype.diff`, with one lookup of the waiting files fewer. The times above are of the patch and were not taken again.
 
 ### X-39 — A `declare module` block whose file comes, goes or is replaced (D354) — built
 

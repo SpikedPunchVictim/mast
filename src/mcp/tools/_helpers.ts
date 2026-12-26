@@ -141,7 +141,7 @@ export const WAITING_FILES_BUDGET_MS = 2_000;
 /** What {@link resolveWaitingFilesFor} left undone for one symbol. */
 export interface WaitingForSymbol {
   readonly symbol: string;
-  /** Waiting files that name the symbol, so may hold a link to it. */
+  /** Waiting files that name the symbol or what carries it, so may hold a link to it ({@link waitingFilesNaming}). */
   readonly naming: number;
 }
 
@@ -157,8 +157,17 @@ export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, tr
   const budgetMs = ctx.waitingFilesBudgetMs ?? WAITING_FILES_BUDGET_MS;
   const kept = ctx.keptRecords === undefined ? {} : { keptRecords: ctx.keptRecords };
   const startedAt = Date.now();
-  const naming = await waitingFilesNaming(db, config, symbol);
-  if (naming.length > 0 && budgetMs > 0) await resolveWaitingFiles(db, config, { only: naming, budgetMs, ...kept });
+  // Looked up again after each round: linking one file can put another on the
+  // list, or show one more to ask for, as a class below the one just linked.
+  const linked = new Set<string>();
+  let naming = await waitingFilesNaming(db, config, symbol);
+  while (naming.some((path) => !linked.has(path))) {
+    const left = budgetMs - (Date.now() - startedAt);
+    if (left <= 0) break;
+    for (const path of naming) linked.add(path);
+    await resolveWaitingFiles(db, config, { only: naming, budgetMs: left, ...kept });
+    naming = await waitingFilesNaming(db, config, symbol);
+  }
   if (transitive) {
     const left = budgetMs - (Date.now() - startedAt);
     if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left, ...kept });
@@ -167,8 +176,7 @@ export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, tr
   // The files importing an unannounced file are not on the list yet, so no
   // count of files naming the symbol says the answer is whole (D328).
   if ((await listUnannouncedFiles(db)).length > 0) return undefined;
-  // Looked up again: resolving one file can put another on the list.
-  return { symbol, naming: naming.length === 0 ? 0 : (await waitingFilesNaming(db, config, symbol)).length };
+  return { symbol, naming: naming.length };
 }
 
 /**
@@ -182,8 +190,8 @@ export async function resolveWaitingFilesFor(ctx: AppContext, symbol: string, tr
  *
  * `asked` is what {@link resolveWaitingFilesFor} returned for the symbol the
  * answer is about. With it the response also says how many of the waiting
- * files name that symbol. A file that names it can hold a link to it; one that
- * does not can still decide the answer, as a re-export or a subclass (D352).
+ * files name that symbol, its class or what else carries it. A file that names
+ * none of these can still decide the answer (D352).
  */
 export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingForSymbol): Promise<PendingEdgeRepairsFields> {
   const pending = await countPendingEdgeRepairs(ctx.db);
@@ -199,9 +207,9 @@ export async function pendingEdgeRepairsField(ctx: AppContext, asked?: WaitingFo
     pending_edge_repairs: pending,
     pending_edge_repairs_naming_symbol: asked.naming,
     pending_edge_repairs_hint: asked.naming === 0
-      ? `${waiting}. None of them names "${asked.symbol}", but one that links it to another file, such as a re-export or a subclass, may still change this answer. ` +
+      ? `${waiting}. None of them names "${asked.symbol}", but one that links it through another file may still change this answer. ` +
         'Ask again in a moment, or run mast_reindex to finish them all.'
-      : `${waiting}, and ${String(asked.naming)} of them name(s) "${asked.symbol}", so this answer may be incomplete. ` +
+      : `${waiting}, and ${String(asked.naming)} of them name(s) "${asked.symbol}" or something it is reached through, so this answer may be incomplete. ` +
         'Ask again to have more of them done, or run mast_reindex to finish them all.',
   };
 }

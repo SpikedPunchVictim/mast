@@ -5,7 +5,7 @@ import { extractFile } from '../ast/extract.js';
 import { gitBlobHash } from '../store/file-stamp.js';
 import { isRetryableBusySnapshot } from '../graph/busy.js';
 import type { Db } from '../graph/db.js';
-import { listPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
+import { findClassesAtOrBelow, findConstantsBoundTo, listPendingEdgeRepairs, listUnannouncedFiles } from '../graph/importer-repair.js';
 import { withBoundedWriteWait } from '../graph/populate.js';
 import type { ResolvedConfig } from '../store/config.js';
 import { withLock } from '../store/lock.js';
@@ -32,14 +32,18 @@ const READS_PER_TURN = 200;
 /**
  * The names a file can know `symbol` by: its own, and every name it is
  * re-exported under. A member is always called by its own name, except a
- * constructor, which is called by its class's.
+ * constructor, which is called by its class's. For a member, the names of
+ * {@link carriersOf} are added.
  */
 async function namesOf(db: Db, symbol: string): Promise<ReadonlySet<string>> {
   const parts = symbol.split('.');
   const last = parts.at(-1) ?? symbol;
   const isConstructor = last === 'constructor' && parts.length > 1;
   const names = new Set([isConstructor ? (parts.at(-2) ?? last) : last]);
-  if (parts.length > 1 && !isConstructor) return names;
+  if (parts.length > 1 && !isConstructor) {
+    for (const name of await carriersOf(db, parts.at(-2) ?? last, last)) names.add(name);
+    return names;
+  }
 
   const isDefault = await db
     .selectFrom('symbols')
@@ -49,46 +53,68 @@ async function namesOf(db: Db, symbol: string): Promise<ReadonlySet<string>> {
     .limit(1)
     .executeTakeFirst();
   if (isDefault !== undefined) names.add('default');
+  await addReexportedNames(db, names);
+  return names;
+}
+
+/** Adds every name that one of `names` is exported again under. */
+async function addReexportedNames(db: Db, names: Set<string>): Promise<void> {
   // A set grows while it is walked, so this follows a chain of renames.
   for (const name of names) {
     const rows = await db.selectFrom('reexport_aliases').select('exported_name').distinct().where('source_name', '=', name).execute();
     for (const row of rows) names.add(row.exported_name);
   }
+}
+
+/**
+ * The names by which a file that never says `member` can still decide who calls it (D352): its
+ * class, as a parent, a declared type or what a file passes on, the classes below that one, and
+ * the constants the member is bound to.
+ */
+async function carriersOf(db: Db, owner: string, member: string): Promise<ReadonlySet<string>> {
+  const names = new Set([owner]);
+  const declaring = await db.selectFrom('symbols as s').innerJoin('files as f', 'f.id', 's.file_id').select(['f.path', 's.name']).where('s.name', '=', owner).execute();
+  for (const { name } of await findClassesAtOrBelow(db, declaring)) names.add(name);
+  for (const { name } of await findConstantsBoundTo(db, new Set([member]))) names.add(name);
+  await addReexportedNames(db, names);
   return names;
 }
 
 /** The files of `paths` that import the default of a module which exports one of `names` as its default. */
-async function importingDefault(db: Db, names: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+async function importingDefault(db: Db, projectRoot: string, names: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  const givingIt = await db
+    .selectFrom('symbols as s')
+    .innerJoin('files as t', 't.id', 's.file_id')
+    .select('t.path')
+    // A marker row is a barrel passing some default on; which one is not looked at.
+    .where((eb) => eb.or([
+      eb.and([eb('s.is_default_export', '=', 1), eb('s.name', 'in', [...names])]),
+      eb.and([eb('s.kind', '=', 'export'), eb('s.name', '=', 'default')]),
+    ]))
+    .execute();
+  const giving = new Set(givingIt.map((row) => row.path));
   const rows = await db
     .selectFrom('edge_repair_pending as p')
     .innerJoin('files as f', 'f.id', 'p.file_id')
     .innerJoin('imports as i', 'i.file_id', 'p.file_id')
-    .select('f.path')
-    .distinct()
+    .select(['f.path', 'i.module', 'i.resolved_path'])
     .where('i.symbols', 'like', '%"default"%')
-    .where('i.resolved_path', 'in', (qb) =>
-      qb
-        .selectFrom('symbols as s')
-        .innerJoin('files as t', 't.id', 's.file_id')
-        .select('t.path')
-        // A marker row is a barrel passing some default on; which one is not looked at.
-        .where((eb) => eb.or([
-          eb.and([eb('s.is_default_export', '=', 1), eb('s.name', 'in', [...names])]),
-          eb.and([eb('s.kind', '=', 'export'), eb('s.name', '=', 'default')]),
-        ])))
     .execute();
-  return new Set(rows.map((row) => row.path));
+  // Stored as leading nowhere when the file it names was made after it.
+  const target = (row: (typeof rows)[number]): string | null => row.resolved_path ?? getImportResolver(projectRoot).resolve(row.module, row.path).resolvedPath;
+  return new Set(rows.filter((row) => giving.has(target(row) ?? '')).map((row) => row.path));
 }
 
 /**
- * The waiting files that can hold a link to `symbol`, in path order. May list
- * a file that holds none; one that cannot be read is listed.
+ * The waiting files that can hold a link to `symbol`, or decide where one
+ * leads, in path order. May list a file that does neither; one that cannot be
+ * read is listed.
  */
 export async function waitingFilesNaming(db: Db, config: ResolvedConfig, symbol: string): Promise<readonly string[]> {
   const waiting = await listPendingEdgeRepairs(db);
   if (waiting.length === 0) return [];
   const names = await namesOf(db, symbol);
-  const byDefault = names.has('default') ? await importingDefault(db, names) : new Set<string>();
+  const byDefault = names.has('default') ? await importingDefault(db, config.resolved_project_root, names) : new Set<string>();
   const written = [...names].filter((name) => name !== 'default');
   const found: string[] = [];
   for (const [i, path] of waiting.entries()) {

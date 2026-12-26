@@ -79,7 +79,11 @@ index no longer keeps a second copy of your source, and every `declare module` b
   they waited for the next change or for `mast_reindex`.
 - **`mast_dependencies` and `mast_signature` are right straight after an edit.** They link the file asked
   about first, and carry `pending_edge_repairs` when they cannot. `mast_callers` no longer says that an
-  answer is "not expected to change" while files wait: a re-export or a subclass could still change it.
+  answer is "not expected to change" while files wait.
+- **`mast_callers` finds callers through a file that does not name the method, straight after an edit.**
+  When a base class was moved to another file, for example, the callers of its inherited methods were
+  missing until the background had caught up. For a method, the waiting files that name its class, a
+  subclass or a constant it is bound to are now linked before the answer too.
 - **`mast install-hooks` keeps every byte of a hook that is not UTF-8.**
 
 - **Searches no longer read every chunk to match a declaration's name.** On a repository of 14,000

@@ -1150,9 +1150,10 @@ export interface CallersResponse extends NameWithoutEntryFields {
    */
   readonly pending_edge_repairs?: number;
   /**
-   * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 does not settle the answer: a re-export or a subclass can decide
-   * it without naming the symbol (D352). Absent on a transitive
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
@@ -1266,9 +1267,10 @@ export interface RenameImpactResponse extends NameWithoutEntryFields {
    */
   readonly pending_edge_repairs?: number;
   /**
-   * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 does not settle the answer: a re-export or a subclass can decide
-   * it without naming the symbol (D352). Absent on a transitive
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
@@ -1400,9 +1402,10 @@ export interface ImplementorsResponse {
    */
   readonly pending_edge_repairs?: number;
   /**
-   * Of those, the files that name the symbol asked about, so may hold a link to
-   * it. 0 does not settle the answer: a re-export or a subclass can decide
-   * it without naming the symbol (D352). Absent on a transitive
+   * Of those, the files that name the symbol asked about or, for a member, its
+   * class, a class below that or a constant it is bound to, so may hold a link
+   * to it or decide where one leads. 0 does not settle the answer: a file that
+   * names none of these can still decide it (D352). Absent on a transitive
    * answer, which can be missing a file that never names the symbol.
    */
   readonly pending_edge_repairs_naming_symbol?: number;
