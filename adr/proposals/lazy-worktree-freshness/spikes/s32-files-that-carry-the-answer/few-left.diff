@@ -1,0 +1,15 @@
+--- a/src/mcp/tools/_helpers.ts
++++ b/src/mcp/tools/_helpers.ts
+@@ -164,6 +164,12 @@
+     if (left > 0 && (await countPendingEdgeRepairs(db)) > 0) await resolveWaitingFiles(db, config, { budgetMs: left, ...kept });
+     return undefined;
+   }
++  // PROTOTYPE (D352): the few that name nothing asked about can still carry the answer.
++  const FEW = Number(process.env['MAST_FEW'] ?? '50');
++  const rest = await countPendingEdgeRepairs(db);
++  const spare = budgetMs - (Date.now() - startedAt);
++  if (spare > 0 && rest > 0 && rest <= FEW) await resolveWaitingFiles(db, config, { budgetMs: spare, ...kept });
++  if (process.env['MAST_FEW_LOG'] === '1') process.stderr.write(`[few] rest ${String(rest)} spent ${String(Date.now() - startedAt)} ms, extra ${String(spare > 0 ? Date.now() - startedAt - (budgetMs - spare) : 0)}, left ${String(await countPendingEdgeRepairs(db))}\n`);
+   // The files importing an unannounced file are not on the list yet, so no
+   // count of files naming the symbol says the answer is whole (D328).
+   if ((await listUnannouncedFiles(db)).length > 0) return undefined;

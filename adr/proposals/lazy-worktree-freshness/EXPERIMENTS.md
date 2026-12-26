@@ -36,6 +36,44 @@ The scripts are in `spikes/s14-after-an-edit/`; each starts with a line on how t
 
 ## 2026-12-25
 
+### X-40 — Linking the files that carry an answer without naming the symbol (D352) — open, build proposed
+
+- **Question.** Straight after some edits `mast_callers` misses callers, because the waiting file that decides the answer (a
+  re-export, a subclass, a binding) does not name the symbol. What does it cost to link those files before answering?
+- **How.** Two patches on d08e99a, in `spikes/s32-files-that-carry-the-answer/`.
+  `few-left.diff`: link everything when 50 files or fewer are left. `prototype.diff`: for `Class.member` also link the waiting
+  files that name the class, a class below it, a name it is re-exported under, or a constant the member is bound to; look again
+  after each round; and resolve a default import again that was stored as leading nowhere.
+  `ask-commits.mjs` checks out the last 40 n8n commits in turn under a running server and asks at once about the most called
+  symbol of the changed files, which 23 of them have. On vscode, `eval-suite/ask-after-edit.mjs` changed the signature of
+  `ExtUri.joinPath`, then of `URI.joinPath`; 4,588 files contain the word `URI`.
+- **Accuracy.** The seven saved cases that failed (six in `lead1d.mjs`, `bound` in `lead1c.mjs`) are right with either patch.
+  In the n8n commits and the vscode edits every first answer was complete with every build, the unpatched one too. So nothing
+  here shows how often a real edit meets the defect; one symbol was asked about for each commit.
+- **Time, n8n.** Median and slowest first answer:
+
+  | Build | Median | Slowest |
+  |---|---|---|
+  | `few-left.diff`, one run, load 14 to 25 | 1,641 ms | 9.6 s |
+  | none, the run before it, load 10 to 14 | 1,256 ms | 10.5 s |
+  | `prototype.diff`, runs 1 and 4 of 4 in turns, load 11 to 17 | 793 and 868 ms | 6.5 s both |
+  | none, runs 2 and 3 | 677 and 797 ms | 6.8 and 5.9 s |
+
+  With `few-left.diff` one question went from 1.2 to 6.5 s.
+- **Time, vscode.** Two runs each in turns, load 10 to 13. The question after the edit, and after undoing it:
+
+  | Asked | None | `prototype.diff` |
+  |---|---|---|
+  | `ExtUri.extname`, first | 3.5 to 4.1 s, 194 files left | 3.4 to 4.3 s, 191 left |
+  | `URI.revive`, first | 3.5 to 4.5 s, 93 left | 5.0 to 6.6 s, 0 left in three of four, 16 in one |
+  | `URI.joinPath`, second | 2.5 to 3.1 s | 0.4 to 0.6 s in three of four, 2.5 s in one |
+
+- **Verdict.** `few-left.diff` dropped: slower, and no use when more than 50 wait. `prototype.diff` proposed. Its cost shows only
+  for a class named in thousands of files, and the next question gets most of it back.
+- **Not covered.** A chain through a file that names none of these. When the 2 s run out on files that only name the class, files
+  that call the member could be left; not seen here. The 580 tests of `src/mcp` and the waiting files pass; the whole suite was
+  not run on the patch.
+
 ### X-39 — A `declare module` block whose file comes, goes or is replaced (D354) — built
 
 - **Question.** Does storing every block, and resolving the stored specifiers again when a file is added or deleted, give what a full

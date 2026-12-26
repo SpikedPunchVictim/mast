@@ -35,6 +35,7 @@ What was tried and what came of it, dead ends included, is in `EXPERIMENTS.md`.
 | s29 | Does one run at a time hold on n8n with many processes? | `spikes/s29-one-run-at-a-time/many-writers.mjs`; also `docs/defects/repro/2026-12-25-bug-hunt/par2.mjs` and the scripts of s28 | X-37 in `EXPERIMENTS.md` |
 | s30 | Are links right after tsconfig.json or a workspace package changes, and what does noticing it cost? | `spikes/s30-import-settings/prototype.diff`, `grid.mjs`, `target-later.mjs`, `settings-commits.mjs`, `ask-cost.mjs`, `cost.mjs`, `walk.mjs` | X-38 in `EXPERIMENTS.md` |
 | s31 | Does a server notice that its index was deleted or made again? | `spikes/s31-replaced-index/replaced.mjs`; the change is in the patch of s30 | X-38 in `EXPERIMENTS.md` |
+| s32 | What does it cost a question to link the waiting files that carry its answer without naming the symbol? | `spikes/s32-files-that-carry-the-answer/ask-commits.mjs`, `prototype.diff`, `few-left.diff`; `eval-suite/ask-after-edit.mjs` | X-40 in `EXPERIMENTS.md` |
 
 The scripts worth keeping were rewritten as tools in `eval-suite/`, where its README describes
 them. The ones above stay as they were run.
